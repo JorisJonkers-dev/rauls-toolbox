@@ -13,6 +13,21 @@ const MODEL: [u8; 4] = *b"MODL";
 /// The folder that the path in a record counts from. `[hypothesis]`: no page that was read says it.
 const FOLDER: &str = "meshes";
 
+/// How the files of the symbols for the editor begin, such as that of the place where somebody appears. Nobody sees one in the
+/// game: `[hypothesis]`. `[observed]` by reading the plugins of both games on 2026-12-27: 27 and 35 objects have such a file, about
+/// half of them with a number below 0x800, and all of them are symbols. A mod can have a table for a market, so the word alone
+/// does not count.
+const SYMBOLS: [&str; 4] = ["marker_", "markerx", "markercocheading.", "markerteleport."];
+
+/// Whether this is the path of a symbol for the editor.
+fn is_symbol(path: &str) -> bool {
+    let name = path.rsplit(['\\', '/']).next().unwrap_or(path);
+    SYMBOLS.iter().any(|symbol| {
+        let start = name.as_bytes().get(..symbol.len());
+        start.is_some_and(|start| start.eq_ignore_ascii_case(symbol.as_bytes()))
+    })
+}
+
 /// What a plugin says about an object of one kind. `KIND` is the type of its record as a number, because Rust takes no
 /// text there.
 ///
@@ -29,7 +44,7 @@ impl<const KIND: u32> Form for ObjectForm<KIND> {
 
     fn from_record(record: &FormRecord<'_>) -> Result<Self, FormError> {
         let model = match record.value(MODEL)? {
-            Some(Value::Text(path)) if !path.is_empty() => Some(format!("{FOLDER}\\{path}").into()),
+            Some(Value::Text(path)) if !path.is_empty() && !is_symbol(&path) => Some(format!("{FOLDER}\\{path}").into()),
             _ => None,
         };
         Ok(Self { model })
@@ -92,6 +107,27 @@ mod tests {
 
     fn model_of(stores: &nvsim_core::Stores, object: FormId) -> Option<Arc<str>> {
         model(stores.forms(), object)
+    }
+
+    #[test]
+    fn a_symbol_for_the_editor_has_no_model() {
+        for (path, is_seen) in [
+            (&b"MarkerXMade.NIF\0"[..], false),
+            (b"markerteleport.nif\0", false),
+            (b"markertable.nif\0", true),
+            (b"made\\MarkerMade.nif\0", true),
+            (b"up\\marker_made.nif\0", false),
+            (b"up/markerx.nif\0", false),
+            (b"up/marker.nif\0", true),
+            (b"marker\\up.nif\0", true),
+            (b"made\\upmarker.nif\0", true),
+            (b"mark.nif\0", true),
+        ] {
+            let object = object(1).sub(b"MODL", path);
+            let game = Game::new(&[("Base.esm", &[], &[object])]);
+            let found = model_of(&game.stores(), id(0, 1));
+            assert_eq!(found.is_some(), is_seen, "{}", path.escape_ascii());
+        }
     }
 
     #[test]

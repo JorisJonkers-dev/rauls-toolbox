@@ -440,6 +440,29 @@ fn who_asks_where_the_camera_is_knows_it_in_the_frame_of_a_door() {
 }
 
 #[test]
+fn a_free_camera_is_where_it_was_put_and_then_the_eyes_of_the_player_count_again() {
+    let mut app = app();
+    let anna = played(FIRST, person(ANNA, [METRE, 0.0, 0.0], 0));
+    frame(&mut app, vec![load(vec![anna])], 0.0);
+    let seen = |app: &App| {
+        let space = app.world().resource::<CameraSpace>().0;
+        (*app.world().resource::<CameraState>(), space)
+    };
+    let eyes = seen(&app);
+    let free = CameraState {
+        place: Vec3::new(4.0, 30.0, -7.0),
+        ..CameraState::default()
+    };
+    let room = Space::Inside(id(0, 0x200));
+    app.insert_resource(FreeCamera(Some((free, room))));
+    frame(&mut app, Vec::new(), 0.5);
+    assert_eq!(seen(&app), (free, Some(room)));
+    app.insert_resource(FreeCamera(None));
+    frame(&mut app, Vec::new(), 0.5);
+    assert_eq!(seen(&app).0, eyes.0);
+}
+
+#[test]
 fn of_two_bodies_with_one_player_the_one_that_was_there_stays() {
     let mut app = app();
     let anna = played(FIRST, person(ANNA, [0.0; 3], 0));

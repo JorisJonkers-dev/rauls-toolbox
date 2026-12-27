@@ -29,6 +29,7 @@ use nvsim_actors::rows::person::PersonRow;
 use nvsim_actors::{ActorCommand, FIRST, Look, Walk, player_of};
 use nvsim_core::{Answer, Answered, PeerId, ProjectionDelta, Tick};
 use nvsim_game::Command;
+use nvsim_world::Space;
 
 use crate::eyes::Eyes;
 use crate::predict::{Ahead, Mover};
@@ -47,6 +48,15 @@ impl Default for Me {
         Self(FIRST)
     }
 }
+
+/// The picture is seen from this place in this space, and not through the eyes of the player: a view, a flight, a photograph.
+/// The body stays in the world and does what the player wants, so whoever sets this decides when the player walks again.
+///
+/// It counts in the frame in which it is set before [`CameraSystems`](nvengine_world::CameraSystems), and until it is taken
+/// away.
+#[derive(Resource, Debug, Clone, Copy, PartialEq, Default)]
+// state: presentation
+pub struct FreeCamera(pub Option<(CameraState, Space)>);
 
 /// How a [`Wish`] becomes a command of the simulation.
 ///
@@ -311,44 +321,51 @@ pub fn hear_back(
     }
 }
 
-/// Puts the camera where the eyes of the player are, after [`hear_back`] and before the stage `Present`. Without a body of
-/// the player it stays where it is.
+/// Puts the camera where the eyes of the player are, or where the [`FreeCamera`] is, after [`hear_back`] and before the stage
+/// `Present`. Without either it stays where it is.
 pub fn see(
     frame: Res<'_, Frame>,
     settings: Res<'_, Settings>,
     mover: Res<'_, MoverOf>,
+    free: Res<'_, FreeCamera>,
     game: Option<Res<'_, RunningGame>>,
     mut own: ResMut<'_, OwnBody>,
     mut camera: ResMut<'_, CameraState>,
 ) {
     let seconds = seconds_of_a_tick(&settings);
     own.go_ahead(|id| (mover.0)(game.as_deref()?, id), seconds);
-    let Some((feet, view)) = own.shown(frame.fraction, seconds) else {
-        return;
+    let of_the_body = |(feet, view): (Vec3, View)| {
+        let height = number(settings.get(HEIGHT_OF_EYES)) / 100.0;
+        CameraState {
+            place: to_bevy(feet.into()) + direction_to_bevy([0.0, 0.0, 1.0]) * height,
+            rotation: view.rotation(),
+            field_of_view: number(settings.get(FIELD_OF_VIEW)).to_radians(),
+        }
     };
-    let height = number(settings.get(HEIGHT_OF_EYES)) / 100.0;
-    let seen = CameraState {
-        place: to_bevy(feet.into()) + direction_to_bevy([0.0, 0.0, 1.0]) * height,
-        rotation: view.rotation(),
-        field_of_view: number(settings.get(FIELD_OF_VIEW)).to_radians(),
+    let free = free.0.map(|(seen, _)| seen);
+    let shown = || own.shown(frame.fraction, seconds).map(of_the_body);
+    let Some(seen) = free.or_else(shown) else {
+        return;
     };
     if *camera != seen {
         *camera = seen;
     }
 }
 
-/// Says that the picture is seen from the worldspace or the inner cell in which the own body is, after [`see`]. Without a
-/// body it is seen from nowhere, so another game does not begin in the room of the last one. When nobody knows where the body
-/// is, it stays the last one.
+/// Says that the picture is seen from the worldspace or the inner cell in which the own body or the [`FreeCamera`] is, after
+/// [`see`]. Without both it is seen from nowhere, so another game does not begin in the room of the last one. When nobody
+/// knows where the body is, it stays the last one.
 pub fn be_there(
     own: Res<'_, OwnBody>,
+    free: Res<'_, FreeCamera>,
     rows: Option<Res<'_, RowHistory<ReferenceMirror>>>,
     mut space: ResMut<'_, CameraSpace>,
 ) {
     let row = |id| rows.as_ref()?.current(id);
-    let is = match own.id() {
-        Some(id) => row(id).and_then(|row| row.space).or(space.0),
-        None => None,
+    let is = match (free.0, own.id()) {
+        (Some((_, space)), _) => Some(space),
+        (None, Some(id)) => row(id).and_then(|row| row.space).or(space.0),
+        (None, None) => None,
     };
     if space.0 != is {
         space.0 = is;

@@ -12,7 +12,7 @@ use std::collections::HashMap;
 
 use crate::file::NifFile;
 use crate::links::{Result, wrong};
-use crate::model::{HIDDEN, LeftOut, ModelPart, Shown, Transform, Walk, Why};
+use crate::model::{LeftOut, ModelPart, Shown, Transform, Walk, Why};
 pub use skin::{BodyPart, Bone, Partition, Skin};
 
 /// A model with its nodes.
@@ -121,7 +121,7 @@ impl Figure {
             if walk.billboard(block)?.is_some() {
                 walk.links.leave_out(block, Why::Movement);
             }
-            let own_hidden = node.av.flags & HIDDEN != 0;
+            let own_hidden = walk.is_hidden(&node.av);
             let number = self.nodes.len();
             numbers.insert(block, number);
             self.nodes.push(Node {
@@ -163,7 +163,7 @@ impl Figure {
                 name: walk.links.text(block, shape.av.net.name)?,
                 node: next.above,
                 part,
-                hidden: next.hidden || shape.av.flags & HIDDEN != 0,
+                hidden: next.hidden || walk.is_hidden(&shape.av),
                 skin,
             });
         } else {

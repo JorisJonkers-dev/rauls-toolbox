@@ -4300,6 +4300,10 @@ name = "nvengine-app"
 version = "0.0.0"
 dependencies = [
  "bevy",
+ "flate2",
+ "nvdata-esm",
+ "nvdata-ini",
+ "nvdata-nif",
  "nvdata-resolve",
  "nvdata-testkit",
  "nvdiag-contract",
@@ -4309,6 +4313,7 @@ dependencies = [
  "nvengine-audio",
  "nvengine-extenders",
  "nvengine-input",
+ "nvengine-looks",
  "nvengine-loop",
  "nvengine-mirror",
  "nvengine-places",
@@ -4319,6 +4324,7 @@ dependencies = [
  "nvengine-testkit",
  "nvengine-ui",
  "nvengine-ui-bevy",
+ "nvengine-wgpu-screen",
  "nvengine-world",
  "nvplay-contract",
  "nvsim-actors",
@@ -4330,7 +4336,10 @@ dependencies = [
  "nvsim-save",
  "nvsim-testkit",
  "nvsim-time",
+ "nvsim-weather",
  "nvsim-world",
+ "serde",
+ "serde_json",
  "tracing",
 ]
 

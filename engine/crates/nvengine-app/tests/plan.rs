@@ -16,8 +16,10 @@ use std::io::Read as _;
 
 use bevy::math::Vec3;
 use nvdata_testkit::TempDir;
+use nvdata_testkit::lod_bsa::BsaBuilder;
 use nvengine_actors::MOUSE_SPEED;
 use nvengine_app::{Enters, Play};
+use nvengine_assets::AssetSource;
 use nvengine_loop::PluginFilesError;
 use nvengine_settings::{SettingValue, Settings};
 use nvengine_testkit::MadeUpWorld;
@@ -42,7 +44,12 @@ fn a_launch_plan_starts_a_game() {
         std::fs::write(path(plugin.as_str()), bytes).unwrap();
     }
     let speed = MOUSE_SPEED.name().to_owned();
+    for (name, text) in [("weak.bsa", "weak"), ("strong.bsa", "strong")] {
+        let archive = BsaBuilder::new().file("textures\\sign.dds", text.as_bytes());
+        std::fs::write(path(name), archive.build()).unwrap();
+    }
     let plan = LaunchPlan {
+        archives: vec![path("weak.bsa"), path("strong.bsa")],
         data_folders: vec![folder.path().to_string_lossy().into_owned()],
         plugins: vec![MadeUpWorld::PLUGIN.to_owned()],
         saves_folder: path("saves"),
@@ -66,6 +73,9 @@ fn a_launch_plan_starts_a_game() {
 
     let village = Play::of_plan(&plan.sealed(), enters).unwrap();
     assert_eq!(village.game, Game::NewVegas);
+    // The plan has the weakest archive first, for what is drawn as for what is simulated.
+    let sign = AssetSource::mount(&village.files).open("textures/sign.dds");
+    assert_eq!(sign.unwrap(), b"strong");
     let mut hands = Hands::on(village, None);
     let settings = hands.app.world().resource::<Settings>();
     assert_eq!(settings.get(MOUSE_SPEED), 59);

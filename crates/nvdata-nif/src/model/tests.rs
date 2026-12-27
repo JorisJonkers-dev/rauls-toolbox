@@ -234,6 +234,42 @@ fn what_is_not_known_is_named_and_the_rest_is_there() {
 }
 
 #[test]
+fn a_symbol_for_the_editor_is_hidden_when_the_file_says_that_it_has_some() {
+    let marked = |name: &str, flags: u32| {
+        let mut file = file();
+        let mut number = |text: &str| {
+            file.header.strings.push(text.as_bytes().to_vec());
+            i32::try_from(file.header.strings.len() - 1).unwrap()
+        };
+        let (name, own) = (number(name), number("BSX"));
+        let mut symbol = shape(&mut file).clone();
+        symbol.av.net.name = name;
+        let symbol = add(&mut file, names::TRI_SHAPE, Body::TriShape(symbol));
+        let bytes = [own.to_le_bytes(), flags.to_le_bytes()].concat();
+        add(&mut file, b"BSXFlags", Body::Opaque(bytes));
+        let root = add(
+            &mut file,
+            names::NODE,
+            Body::Node(node([0.0; 3], &[3, symbol])),
+        );
+        file.roots = vec![root];
+        let figure = crate::figure::Figure::of(&file).unwrap();
+        let hidden = figure.parts.iter().filter(|part| part.hidden).count();
+        let model = Model::of(&file).unwrap();
+        assert_eq!(model.parts.len() + hidden, 2, "{name}");
+        (model.parts.len(), left_out(&file))
+    };
+    let hidden = vec![("NiTriShape".to_owned(), Why::Hidden)];
+    for name in ["EditorMarker", "editormarker:0"] {
+        assert_eq!(marked(name, 0x21), (1, hidden.clone()), "{name}");
+        assert_eq!(marked(name, 0x01), (2, Vec::new()), "{name}");
+    }
+    for name in ["Editor", "TheEditorMarker", ""] {
+        assert_eq!(marked(name, 0x21), (2, Vec::new()), "{name}");
+    }
+}
+
+#[test]
 fn colours_count_without_a_flag_of_the_shader() {
     let mut file = file();
     let Body::TriShapeData(data) = &mut file.blocks[2].body else {
