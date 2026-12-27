@@ -36,7 +36,7 @@ use nvsim_time::stores::clock::clock_in;
 use nvsim_world::Space;
 use nvsim_world::stores::spaces::{SPACES, space_of};
 
-use self::making::{Begins, Making};
+use self::making::{Begins, Made, Making};
 use crate::arrive::Answers;
 use crate::beside::Notes;
 use crate::menu::close;
@@ -82,7 +82,7 @@ pub(crate) struct Session {
     since_save: Option<Duration>,
     /// A save is being written, and the player hears how it ends.
     is_saving: bool,
-    /// The game that the player waits for.
+    /// The game that the player waits for, a new one or a saved one.
     making: Making,
 }
 
@@ -114,12 +114,6 @@ fn begin(play: &Play, saves: Option<&SaveReader>) -> Result<RunningGame, String>
     Ok(game)
 }
 
-fn load(saves: &mut Saves, game: &mut RunningGame) -> Result<(), String> {
-    let loaded = saves.load(game, &newest(), &[]);
-    loaded.map_err(|why| not_loaded(&why))?;
-    Ok(())
-}
-
 fn not_loaded(why: &impl ToString) -> String {
     format!("The save cannot be loaded: {}", why.to_string())
 }
@@ -148,10 +142,6 @@ fn enter(game: &mut RunningGame, enters: &Enters) {
 }
 
 /// Does what the player wants in the first screen and in the pause.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "a game is made of what many crates have"
-)]
 pub(crate) fn follow(
     mut commands: Commands<'_, '_>,
     mut answers: Answers<'_, '_>,
@@ -159,8 +149,7 @@ pub(crate) fn follow(
     mut saves: ResMut<'_, Saves>,
     mut session: ResMut<'_, Session>,
     mut notes: ResMut<'_, Notes>,
-    mut game: Option<ResMut<'_, RunningGame>>,
-    play: Res<'_, Play>,
+    game: Option<Res<'_, RunningGame>>,
 ) {
     for Answered(answer) in &answers.read() {
         if let Some(wish) = start::Wish::of(answer) {
@@ -170,22 +159,14 @@ pub(crate) fn follow(
                 _ => {}
             }
         } else if let Some(wish) = pause::Wish::of(answer)
-            && let Some(game) = &mut game
+            && let Some(game) = &game
         {
             match wish {
                 pause::Wish::Save => match saves.save(game, newest()) {
                     Ok(()) => session.is_saving = true,
                     Err(why) => notes.tell(not_saved(&why)),
                 },
-                pause::Wish::Load => match load(&mut saves, game) {
-                    Ok(()) => {
-                        enter(game, &play.enters);
-                        notes.forget();
-                        session.since_save = Some(Duration::ZERO);
-                        close(&mut menus, pause::id());
-                    }
-                    Err(why) => notes.tell(why),
-                },
+                pause::Wish::Load => session.making.wants(Begins::Again(game.loader())),
                 pause::Wish::Leave(Leaving::ToFirstScreen) => {
                     commands.remove_resource::<RunningGame>();
                     notes.forget();
@@ -199,12 +180,17 @@ pub(crate) fn follow(
 }
 
 /// Puts the game that the player waits for into the world, when it is made.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "a game is made of what many crates have"
+)]
 fn take_up(
     mut commands: Commands<'_, '_>,
     mut menus: ResMut<'_, Menus>,
     mut saves: ResMut<'_, Saves>,
     mut session: ResMut<'_, Session>,
     mut notes: ResMut<'_, Notes>,
+    mut game: Option<ResMut<'_, RunningGame>>,
     portion: Option<Res<'_, Portion>>,
     play: Res<'_, Play>,
 ) {
@@ -213,17 +199,30 @@ fn take_up(
     }
     // A test and a picture count on it that every run has the same frames.
     let waits = portion.is_none_or(|portion| !portion.is_limited());
-    let Some((begins, made)) = session.making.goes_on(&play, &mut saves, waits) else {
+    let Some(made) = session.making.goes_on(&play, &mut saves, waits) else {
         return;
     };
+    let made = match made {
+        Ok(made) => made,
+        Err(why) => {
+            notes.tell(why);
+            return;
+        }
+    };
+    session.since_save = (!matches!(made, Made::New(_))).then_some(Duration::ZERO);
+    notes.forget();
     match made {
-        Ok(new) => {
-            session.since_save = (begins == Begins::Saved).then_some(Duration::ZERO);
+        Made::New(new) | Made::Saved(new) => {
             commands.insert_resource(new);
-            notes.forget();
             close(&mut menus, start::id());
         }
-        Err(why) => notes.tell(why),
+        Made::Again(loaded) => {
+            if let Some(game) = &mut game {
+                game.take_up(loaded);
+                enter(game, &play.enters);
+                close(&mut menus, pause::id());
+            }
+        }
     }
 }
 

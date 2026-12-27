@@ -1,41 +1,56 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! A game is made beside the frames. Its plugins are read for seconds, and in a frame that waited for them the window would
-//! hang and nothing on the loading screen would turn.
+//! A game is made beside the frames, and so is the state of a save for the game that runs. That takes seconds, and in a frame
+//! that waited for it the window would hang and nothing on the loading screen would turn.
 
 use std::fmt;
 use std::io;
 use std::thread::{Builder, JoinHandle};
 
-use nvengine_loop::{RunningGame, SaveReader, Saves};
+use nvengine_loop::{GameLoader, RunningGame, SaveReader, Saves};
+use nvsim_game::Loaded;
 
+use super::{newest, not_loaded};
 use crate::Play;
 
 /// What the player begins with.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub enum Begins {
     /// A new game.
     New,
-    /// The save.
+    /// The save, when no game runs.
     Saved,
+    /// The save, in the game that runs.
+    Again(GameLoader),
 }
 
-/// What came of it: a game before its first tick, or why there is none.
-pub type Made = Result<RunningGame, String>;
+/// What came of it.
+#[derive(Debug)]
+pub enum Made {
+    /// A game before its first tick.
+    New(RunningGame),
+    /// A game that goes on from the save.
+    Saved(RunningGame),
+    /// The state of the save, for the game that runs.
+    Again(Loaded),
+}
+
+/// What was made, or why nothing was.
+type Done = Result<Made, String>;
 
 /// Makes one game at a time.
 #[derive(Default)]
 pub struct Making {
     /// What somebody wants and no thread does yet.
     wanted: Option<Begins>,
-    thread: Option<(Begins, JoinHandle<Made>)>,
+    thread: Option<JoinHandle<Done>>,
 }
 
 impl fmt::Debug for Making {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Making")
             .field("wanted", &self.wanted)
-            .field("made", &self.thread.as_ref().map(|(begins, _)| begins))
+            .field("made", &self.thread.is_some())
             .finish()
     }
 }
@@ -56,39 +71,35 @@ impl Making {
     /// Goes on with it, and gives the game when it is there. A save that is being written is read when it is whole.
     ///
     /// Whoever counts the frames, as a test does, waits for it here (`waits`), and the game is there in the same frame each time.
-    pub fn goes_on(
-        &mut self,
-        play: &Play,
-        saves: &mut Saves,
-        waits: bool,
-    ) -> Option<(Begins, Made)> {
-        if waits && self.wanted == Some(Begins::Saved) {
+    pub fn goes_on(&mut self, play: &Play, saves: &mut Saves, waits: bool) -> Option<Done> {
+        if waits && self.wanted.is_some() {
             saves.wait();
         }
-        if let Some(begins) = self.wanted
-            && let Some(reader) = saves.reader()
+        if let Some(reader) = saves.reader()
+            && let Some(begins) = self.wanted.take()
         {
-            self.wanted = None;
             match start(play, begins, reader) {
-                Ok(thread) => self.thread = Some((begins, thread)),
+                Ok(thread) => self.thread = Some(thread),
                 Err(why) => {
-                    let why = format!("there is no thread to begin with: {why}");
-                    return Some((begins, Err(why)));
+                    return Some(Err(format!("There is no thread to begin with: {why}")));
                 }
             }
         }
-        let is_there = |(_, thread): &mut (_, JoinHandle<Made>)| waits || thread.is_finished();
-        let (begins, thread) = self.thread.take_if(is_there)?;
-        let made = thread.join();
-        let made = made.unwrap_or_else(|_| Err("the thread that made it panicked".to_owned()));
-        Some((begins, made))
+        let is_there = |thread: &mut JoinHandle<Done>| waits || thread.is_finished();
+        let made = self.thread.take_if(is_there)?.join();
+        Some(made.unwrap_or_else(|_| Err("The thread that made the game panicked.".to_owned())))
     }
 }
 
-fn start(play: &Play, begins: Begins, reader: SaveReader) -> io::Result<JoinHandle<Made>> {
+fn start(play: &Play, begins: Begins, reader: SaveReader) -> io::Result<JoinHandle<Done>> {
     let play = play.clone();
-    Builder::new().name("begin".to_owned()).spawn(move || {
-        let saves = (begins == Begins::Saved).then_some(&reader);
-        super::begin(&play, saves)
-    })
+    let makes = move || match begins {
+        Begins::New => super::begin(&play, None).map(Made::New),
+        Begins::Saved => super::begin(&play, Some(&reader)).map(Made::Saved),
+        Begins::Again(game) => {
+            let loaded = reader.read(&game, &newest(), &[]);
+            loaded.map(Made::Again).map_err(|why| not_loaded(&why))
+        }
+    };
+    Builder::new().name("begin".to_owned()).spawn(makes)
 }
