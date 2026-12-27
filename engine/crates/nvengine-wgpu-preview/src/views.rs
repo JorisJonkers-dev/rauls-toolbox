@@ -73,6 +73,8 @@ pub struct View {
     pub compares: Option<[i64; 2]>,
     /// What it changes is one step of a screen. One sees it in a whole sky and not in a pixel.
     pub is_faint: bool,
+    /// The light is like that of a weather of a game. The made-up place has no weather, and an option can count in such a light only.
+    pub is_in_a_weather: bool,
 }
 
 impl View {
@@ -88,6 +90,7 @@ impl View {
             enlarged: 1,
             compares: None,
             is_faint: false,
+            is_in_a_weather: false,
         }
     }
 
@@ -129,6 +132,11 @@ impl View {
 
     const fn faint(mut self) -> Self {
         self.is_faint = true;
+        self
+    }
+
+    const fn in_a_weather(mut self) -> Self {
+        self.is_in_a_weather = true;
         self
     }
 
@@ -193,6 +201,13 @@ pub const VIEWS: &[View] = &[
         [8, 12, 19, 10],
     )
     .faint(),
+    // Low over the grass into the sun, which shines through the blades and the leaves.
+    View::of(
+        "graphics.foliage-quality",
+        [-4.4, 1.2],
+        At::Sun([10.0, -12.0]),
+        AFTERNOON,
+    ),
     View::of(
         "graphics.god-rays",
         [7.7, -15.4],
@@ -201,6 +216,21 @@ pub const VIEWS: &[View] = &[
     )
     .angle(42.0)
     .needs(REAL_SKY),
+    // Over the meadow, with the sun behind.
+    View::of(
+        "graphics.grass-density",
+        [-3.4, 0.6],
+        place(-16.0, 0.0, -2.4),
+        MORNING,
+    ),
+    // From the rise along the grass on both sides of the road.
+    View::of(
+        "graphics.grass-distance",
+        [1.0, 42.0],
+        place(-3.4, 0.0, -30.0),
+        AFTERNOON,
+    )
+    .compares([20, 200]),
     // With 0 all lamps give light, and with the highest value all of this place do. The row of lamps is on the line between the two
     // pictures and below its handle, so half of each pool of light is in each.
     View::of(
@@ -211,6 +241,22 @@ pub const VIEWS: &[View] = &[
     )
     .angle(24.0)
     .compares([110, 0]),
+    // The end of the house, which the sun only grazes shortly before noon. The line between the two pictures goes over it.
+    View::of(
+        "graphics.natural-shading",
+        [-5.6, -6.6],
+        place(-10.5, 2.0, -14.5),
+        [8, 12, 11, 20],
+    )
+    .in_a_weather()
+    .needs(REAL_SKY),
+    // The flames close by, and their smoke before the sky.
+    View::of(
+        "graphics.particle-density",
+        [6.4, -15.6],
+        place(9.3, 1.6, -18.9),
+        EVENING,
+    ),
     View::of("graphics.preset", INTO_THE_SUN.0, INTO_THE_SUN.1, EVENING).air(Air::DustOutside),
     View::of("graphics.render-scale", WIRES.0, WIRES.1, AFTERNOON).enlarged(),
     View::of("graphics.saturation", HOUSE.0, HOUSE.1, MORNING),

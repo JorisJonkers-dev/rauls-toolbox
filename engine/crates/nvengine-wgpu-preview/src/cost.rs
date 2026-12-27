@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! How long the graphics card takes for a picture, how much of its memory the program has, and whether every shader of the picture
-//! is there.
+//! How long the graphics card takes for a picture, how much of its memory the program has, and whether every shader and every plant
+//! of the picture is there.
 
 #![allow(
     clippy::needless_pass_by_value,
@@ -12,7 +12,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
-use bevy::app::App;
+use bevy::app::{App, Update};
 use bevy::diagnostic::{DiagnosticsPlugin, DiagnosticsStore};
 use bevy::ecs::resource::Resource;
 use bevy::ecs::schedule::IntoScheduleConfigs;
@@ -21,6 +21,8 @@ use bevy::render::diagnostic::RenderDiagnosticsPlugin;
 use bevy::render::render_resource::PipelineCache;
 use bevy::render::renderer::RenderDevice;
 use bevy::render::{Render, RenderApp, RenderSystems};
+use nvengine_wgpu_plants::Field;
+use nvengine_wgpu_seam::PartSystems;
 
 /// For how many frames in a row the shaders have been the same, with none that is still compiled.
 #[derive(Resource, Debug, Clone, Default)]
@@ -46,11 +48,22 @@ pub fn add(app: &mut App) {
         app.add_plugins(RenderDiagnosticsPlugin);
     }
     let shaders = Shaders::default();
-    app.insert_resource(shaders.clone());
+    app.insert_resource(shaders.clone())
+        .add_systems(Update, grow.after(PartSystems));
     if let Some(render) = app.get_sub_app_mut(RenderApp) {
         render
             .insert_resource(shaders)
             .add_systems(Render, count.in_set(RenderSystems::Cleanup));
+    }
+}
+
+/// Grass and trees come a few hundred at a time, so a picture is not whole until all of them are there. Those of a game grow over
+/// some frames too, when it gets denser.
+fn grow(shaders: Res<'_, Shaders>, field: Option<Res<'_, Field>>, mut last: Local<'_, usize>) {
+    let Some(field) = field else { return };
+    let plants = field.plants();
+    if !field.is_settled() || std::mem::replace(&mut *last, plants) != plants {
+        shaders.begin();
     }
 }
 

@@ -5,17 +5,19 @@
 //! It is a made-up ferry landing at a lake of which a pond is left, with lime-washed walls, teal wood and tiled roofs between sand
 //! and flat hills. All of it is made here by code: no file is read, and nothing is taken from a game. It has something for each
 //! option: a road at a slant, thin wires and a fence, a barn with gaps in its wall, lamps beside the road that one sees from a
-//! rise at its south end, a flat west for a low sun, and hills far away.
+//! rise at its south end, a flat west for a low sun, grass and bushes beside the road, a camp fire that smokes, and hills far away.
 //!
-//! [`Landing::make`] is the one place where a larger town can take over: it gives the things, the ground and the lamps, and the
-//! views of [`crate::views`] say from where they are seen.
+//! [`Landing::make`] is the one place where a larger town can take over: it gives the things, the ground, the lamps, the plants
+//! and the fire, and the views of [`crate::views`] say from where they are seen.
 
 #![allow(
     clippy::many_single_char_names,
     reason = "corners, colours and places in a plane have the names that they have in a drawing"
 )]
 
+pub mod fire;
 mod paint;
+mod plants;
 mod shape;
 mod textures;
 mod water;
@@ -31,14 +33,16 @@ use bevy::mesh::Mesh;
 use nvdata_resolve::FormId;
 use nvengine_assets::material::{Gloss, MaterialTexture, TextureRole};
 use nvengine_assets::{AlphaUse, AssetLoader, Look, Material, Model, Part, TextureKind};
-use nvengine_render::place::{LampState, SourceId, WaterId, WaterState};
+use nvengine_render::place::{EmitterState, LampState, SourceId, WaterId, WaterState};
 use nvengine_render::{
     CellId, GroundPoint, GroundState, InstanceId, LandDirections, LandTexture, LayerState,
     MeshState, QuarterState,
 };
+use nvengine_wgpu_particles::Effects;
 use nvengine_world::axes::to_bevy;
 
 use paint::between;
+use plants::Meadow;
 use shape::Shape;
 
 /// How long a side of a cell is, in the units of a plugin.
@@ -65,6 +69,8 @@ pub struct Landing {
     pub ground: BTreeMap<CellId, Arc<GroundState>>,
     pub lamps: BTreeMap<SourceId, LampState>,
     pub waters: BTreeMap<WaterId, WaterState>,
+    pub emitters: BTreeMap<SourceId, EmitterState>,
+    pub meadow: Meadow,
     /// They keep what was made here, because the loader forgets what nobody holds.
     kept: Kept,
 }
@@ -74,6 +80,7 @@ pub struct Landing {
 struct Kept {
     models: Vec<Handle<Model>>,
     images: Vec<Handle<Image>>,
+    effects: Vec<Handle<Effects>>,
 }
 
 /// Goes from 0 to 1 between two numbers, soft at both ends.
@@ -146,6 +153,30 @@ fn id(number: u32) -> FormId {
     FormId::from_u64(0xFF_0000 + u64::from(number)).unwrap_or(FormId::MAX)
 }
 
+/// A place on the ground.
+fn on(x: f32, z: f32) -> Vec3 {
+    Vec3::new(x, height(x, z), z)
+}
+
+/// Where dry bushes stand, and how each is turned: thinner toward the road and not on it, and none where a house is.
+fn dry_bushes() -> Vec<(Vec3, f32)> {
+    let all = (0..230u8).map(|one| {
+        let turn = f32::from(one) * 2.4;
+        let x = turn.sin().signum() * (9.5 + 88.0 * turn.sin().powi(2));
+        (on(x, 58.0 - 1.45 * f32::from(one)), turn)
+    });
+    let all = all.filter(|(place, _)| place.y > -1.4 && is_free(place.x, place.z));
+    all.collect()
+}
+
+/// Whether neither a house nor the camp fire is there.
+fn is_free(x: f32, z: f32) -> bool {
+    let house = |east: f32, south: f32| (x - east).abs() < 7.0 && (z - south).abs() < 8.0;
+    let [east, south] = fire::AT;
+    let is_at_the_fire = (x - east).hypot(z - south) < 2.6;
+    !is_at_the_fire && !house(-14.0, 16.0) && !house(-11.5, -17.0) && !house(11.0, -31.0)
+}
+
 /// A part of a model: its shape, its texture and how its alpha counts.
 type Piece = (Shape, &'static str, Look);
 
@@ -155,6 +186,7 @@ impl Landing {
         meshes: &mut Assets<Mesh>,
         images: &mut AssetLoader<'_, Image>,
         models: &mut AssetLoader<'_, Model>,
+        effects: &mut AssetLoader<'_, Effects>,
     ) -> Self {
         let mut known = BTreeMap::new();
         for (name, kind, image) in textures::all() {
@@ -171,9 +203,8 @@ impl Landing {
                 material: material(&known, texture),
             });
             model.parts.extend(parts);
-            let path = format!("meshes/tern-landing/{name}.nif");
+            let path = self::model(name);
             landing.kept.models.push(models.put(&path, (), model));
-            let path: Arc<str> = path.into();
             for &(place, turned) in places {
                 number += 1;
                 let state = MeshState {
@@ -185,7 +216,6 @@ impl Landing {
                 landing.things.insert(InstanceId(id(number)), state);
             }
         };
-        let on = |x: f32, z: f32| Vec3::new(x, height(x, z), z);
         add(
             "ferry-house",
             ferry_house(),
@@ -220,18 +250,7 @@ impl Landing {
             crates(),
             &[(on(-6.6, -11.0), 0.4), (on(6.9, -22.0), 1.1)],
         );
-        // Bushes stand thinner toward the road and not on it, and none where a house is.
-        let bushes = (0..230u8).map(|one| {
-            let turn = f32::from(one) * 2.4;
-            let x = turn.sin().signum() * (9.5 + 88.0 * turn.sin().powi(2));
-            (on(x, 58.0 - 1.45 * f32::from(one)), turn)
-        });
-        let is_free = |place: &Vec3| {
-            let house = |x: f32, z: f32| (place.x - x).abs() < 7.0 && (place.z - z).abs() < 8.0;
-            place.y > -1.4 && !house(-14.0, 16.0) && !house(-11.5, -17.0) && !house(11.0, -31.0)
-        };
-        let bushes: Vec<_> = bushes.filter(|(place, _)| is_free(place)).collect();
-        add("bush", bush(), &bushes);
+        add("bush", bush(), &dry_bushes());
         let snags = [
             (19.0, -14.0, 0.4),
             (-24.0, -2.0, 2.2),
@@ -243,38 +262,47 @@ impl Landing {
         ];
         let snags: Vec<_> = snags.map(|(x, z, turn)| (on(x, z), turn)).into();
         add("snag", snag(), &snags);
-        landing.lamps = lamps(&posts, on(-7.9, -17.0) + Vec3::Y * 2.35);
+        // The model of a tuft stands nowhere by itself: the grass has it.
+        add(plants::TUFT, plants::tuft(), &[]);
+        let [x, z] = fire::AT;
+        let burns = on(x, z);
+        add(fire::NAME, fire::hearth(), &[(burns, 0.0)]);
+        let porch = on(-7.9, -17.0) + Vec3::Y * 2.35;
+        landing.lamps = lamps(&posts, porch, fire::lamp(burns));
+        let fire = SourceId {
+            form: id(0x1001),
+            number: 0,
+        };
+        landing.emitters = BTreeMap::from([(fire, fire::emitter(burns))]);
+        landing.meadow = Meadow::new();
         landing.ground = ground();
         let pond = WaterId::Placed(InstanceId(id(number + 1)));
         landing.waters = BTreeMap::from([(pond, water::pond())]);
         landing.kept.images = known.into_values().collect();
+        let burning = Effects::of(&fire::burns(), images);
+        let burning = effects.put(&model(fire::NAME), (), burning);
+        landing.kept.effects = vec![burning];
         landing
     }
 }
 
-/// The lamp of each post, and the one in the porch. They are warm, and throw no shadow, because there are many.
-fn lamps(posts: &[(Vec3, f32)], porch: Vec3) -> BTreeMap<SourceId, LampState> {
+/// The lamp of each post, the one in the porch, and the light of the fire. They are warm, and throw no shadow, because there are
+/// many.
+fn lamps(posts: &[(Vec3, f32)], porch: Vec3, fire: LampState) -> BTreeMap<SourceId, LampState> {
     let of_a_post = posts
         .iter()
         .map(|(place, _)| *place + Vec3::new(-1.35, LAMP - 0.35, 0.0));
-    let all = of_a_post.chain([porch]).zip(1..).map(|(place, number)| {
-        let lamp = LampState {
-            place,
-            colour: Vec3::new(1.9, 1.24, 0.6),
-            radius: 15.0,
-            exponent: 1.0,
-            shadow: false,
-            spot: None,
-        };
-        (
-            SourceId {
-                form: id(0x1000),
-                number,
-            },
-            lamp,
-        )
+    let lamps = of_a_post.chain([porch]).map(|place| LampState {
+        place,
+        colour: Vec3::new(1.9, 1.24, 0.6),
+        radius: 15.0,
+        exponent: 1.0,
+        shadow: false,
+        spot: None,
     });
-    all.collect()
+    let form = id(0x1000);
+    let all = (1..).map(|number| SourceId { form, number });
+    all.zip(lamps.chain([fire])).collect()
 }
 
 /// What a thing with this texture has besides its colours. The glazed tiles and the painted wood have bumps, and shine.
@@ -296,6 +324,10 @@ fn material(known: &BTreeMap<&str, Handle<Image>>, texture: &str) -> Material {
         }),
         ..Material::default()
     }
+}
+
+fn model(name: &str) -> Arc<str> {
+    format!("meshes/tern-landing/{name}.nif").into()
 }
 
 fn file(name: &str) -> String {

@@ -6,19 +6,22 @@ use bevy::image::Image;
 use nvengine_assets::TextureKind;
 
 use super::paint::{Tone, between, directions, noise, plates, rough, stones, texture, times};
+use super::{fire, plants};
 
 const LIME: Tone = [0.86, 0.84, 0.77];
 const TEAL: Tone = [0.17, 0.42, 0.42];
 const TILE: Tone = [0.66, 0.33, 0.22];
 
 /// Textures with their names.
-type Textures = Vec<(&'static str, TextureKind, Image)>;
+pub type Textures = Vec<(&'static str, TextureKind, Image)>;
 
 /// Every texture.
 pub fn all() -> Textures {
     let mut all = textures_of_houses();
     all.extend(textures_of_ground());
     all.extend(textures_with_holes());
+    all.extend(plants::pictures());
+    all.extend(fire::pictures());
     all
 }
 

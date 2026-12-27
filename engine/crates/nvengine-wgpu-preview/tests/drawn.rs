@@ -13,12 +13,13 @@
 mod on_the_page;
 
 use std::process::ExitCode;
+use std::time::Duration;
 
 use bevy::camera::{Camera, Camera3d};
 use bevy::ecs::query::With;
 use nvengine_loop::RunningGame;
 use nvengine_render::place::{Place, SourceId};
-use nvengine_render::{CameraState, SceneStage};
+use nvengine_render::{CameraState, SceneStage, Sky};
 use nvengine_render_wgpu::{Picture, adapter};
 use nvengine_settings::{SettingValue, Settings};
 use nvengine_testkit::MadeUpWorld;
@@ -228,6 +229,8 @@ fn worlds(page: &mut OnThePage) -> usize {
 
 fn one() {
     let mut page = OnThePage::new(SCREEN);
+    let time = |page: &OnThePage| page.app.world().resource::<Place>().time;
+    let time_before = time(&page);
     page.takes_no_times();
     page.uses("settings");
     page.go_to("graphics.style");
@@ -244,19 +247,47 @@ fn one() {
     assert!(preview.is_open && preview.option.is_none(), "{preview:?}");
     assert_eq!(worlds(&mut page), 0);
 
-    // The place that code made is there as long as the settings are, with its water and its lamps, and then it is gone. It is gone
-    // too when a game begins while they are open, but not a lamp of that game, which writes each only when that changes.
+    // The light of a weather is there for the option that needs one. Then the sky is the one from before, or none without the real
+    // one.
+    let sky = |page: &OnThePage| page.app.world().resource::<Sky>().0.clone();
+    page.go_to("graphics.natural-shading");
+    page.settle();
+    assert!(sky(&page).is_some_and(|sky| sky.is_of_weather));
+    page.go_to("graphics.style");
+    page.settle();
+    assert!(sky(&page).is_some_and(|sky| !sky.is_of_weather));
+    page.go_to("graphics.natural-shading");
+    page.settle();
+    page.choose("sky.real", SettingValue::Bool(false));
+    for _ in 0..3 {
+        page.frame();
+    }
+    assert!(sky(&page).is_none());
+    page.puts_back("sky.real");
+    page.menus().0.back();
+
+    // The place that code made is there as long as the settings are, with its water, its lamps, its plants and its fire, and then it
+    // is gone. It is gone too when a game begins while they are open, but not a lamp of that game, which writes each only when that
+    // changes.
     let stands = |page: &OnThePage| {
         let world = page.app.world();
         let place = world.resource::<Place>();
         let is_there = world.contains_resource::<SceneStage>();
-        (is_there, place.waters.len(), place.lamps.len())
+        let plants = [place.grasses.len(), place.trees.len()];
+        let others = [place.waters.len(), place.emitters.len()];
+        (is_there, plants, others, place.lamps.len())
     };
     for begins in [false, true] {
         page.go_to("graphics.bloom");
         page.settle();
-        let (is_there, waters, lamps) = stands(&page);
-        assert!(is_there && waters > 0 && lamps > 0, "{waters}, {lamps}");
+        let (is_there, plants, others, lamps) = stands(&page);
+        let is_all_there = plants
+            .iter()
+            .chain(&others)
+            .chain([&lamps])
+            .all(|all| *all > 0);
+        assert!(is_there && is_all_there, "{plants:?}, {others:?}, {lamps}");
+        assert_ne!(time(&page), time_before);
         if begins {
             let game = MadeUpWorld::with_all().start();
             page.app.insert_resource(RunningGame::new(game));
@@ -271,8 +302,15 @@ fn one() {
         for _ in 0..3 {
             page.frame();
         }
-        let left = (false, 0, usize::from(begins));
+        let left = (false, [0; 2], [0; 2], usize::from(begins));
         assert_eq!(stands(&page), left, "a game begins: {begins}");
+        // The time of a game that began goes on from its own beginning.
+        let time = time(&page);
+        let is_its_own = begins && time < Duration::from_secs(5);
+        assert!(
+            time == time_before || is_its_own,
+            "a game begins: {begins}, {time:?}"
+        );
         if !begins {
             page.uses("settings");
         }

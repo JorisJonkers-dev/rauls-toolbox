@@ -4854,6 +4854,7 @@ name = "nvengine-wgpu-preview"
 version = "0.0.0"
 dependencies = [
  "bevy",
+ "nvdata-nif",
  "nvdata-resolve",
  "nvdata-testkit",
  "nvengine-actors",
@@ -4869,6 +4870,8 @@ dependencies = [
  "nvengine-testkit",
  "nvengine-ui",
  "nvengine-ui-bevy",
+ "nvengine-wgpu-particles",
+ "nvengine-wgpu-plants",
  "nvengine-wgpu-screen",
  "nvengine-wgpu-seam",
  "nvengine-wgpu-water",

@@ -10,7 +10,8 @@
 //! value is drawn. In a game that is the world around the player, which stands still behind the pause. Without a game it is
 //! [`landing`], a small made-up place, seen as [`views`] says for each option.
 //!
-//! [`PreviewPlugins`] is this crate's one plugin group. It comes after those of the backend and of the menus.
+//! [`PreviewPlugins`] is this crate's one plugin group. It comes after those of the backend, of its plants and its particles, and of
+//! the menus.
 
 #![forbid(unsafe_code)]
 
