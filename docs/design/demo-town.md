@@ -81,7 +81,7 @@ avenue, which is at Z -268 M (-326.8 metres), X to the east and Z to the south.
  Z -24  ---- service lane ------------------------------------------
         [brick 5  ]a[ HOTEL 8 ]|  W |[ the TOWER   ]|  E |[ BANK 3 ][ parking ]
  Z  -8  [fell     ]a[Perihelion]| e  |[ 5, 11, 15   ]| a |[        ][ house 5 ]
- Z   0  ===================== Meridian Avenue =====================   X -76 to +76
+ Z   0  ===================== Meridian Avenue =====================   X -79 to +79
  Z   8  [shops ][ CINEMA    ]| s  |[  the square  ]| s  |[GROCERY 4][brick 6  ]
  Z  30  [  4   ][ Vesper    ]| t  |[ dry fountain ]| t  |[ round   ][floors   ]
         --------+-------------     ( the edge of the street, broken )     hang
@@ -99,23 +99,32 @@ avenue, which is at Z -268 M (-326.8 metres), X to the east and Z to the south.
 - **Rooms**: the lobby of the hotel and the grocery.
 - **Names**, all our own: Meridian Avenue, Hotel Perihelion, Vesper (the cinema), Tamarisk Trust (the bank), Brindle Grocery, Linden
   Radio, Odell Shoes. Beside them only words such as `HOTEL`, `PARKING` and `TONIGHT`.
-- **From afar** each building is its far models, a flat front with dark windows, and nothing else is made for the skyline. Some windows and
-  the sign of the cinema are lamps, so they are there at night.
+- **From afar** each building has a far model, a flat front with dark windows. The engine shows it nowhere yet: what is loaded, about 240
+  metres in each direction, is drawn as it is near, and beyond that it wants blocks of far things, which nobody makes for the town. Some
+  windows and the sign of the cinema are lamps, so they are there at night.
+- **What nobody sees** is not in a block: the upper sides of sills, ledges and frames that lie higher than 4.2 metres.
 
-Pieces of the kit `city`. An upper wall is one piece from the ground floor to the roof, 6 M wide: so a building of eight storeys is
-twenty things to draw and not two hundred, and the same wall stands in several buildings in another state and with another seed.
+Pieces of the kit `city`. An upper wall is one piece from the ground floor to the roof, 6 M wide, and the same wall stands in several
+buildings in another state and with another seed.
 
 | Pieces | Size in M | What |
 | --- | --- | --- |
-| `brick_6x<floors>_<a, b, c>`, `flat_…`, `office_…`, `hotel_…`, `shaft_…` | 6 wide, all floors | A wall with real windows: a hole, a sill, a frame, a pane, and a dark room or a curtain behind |
-| `round_3x<floors>`, `round_shop` | 3 by 3 | The corner of concrete and glass that goes round |
-| `<wall>_torn_…`, `floors_torn` | 6 to 12 | Where a corner fell: broken edges, floors that hang, bent steel, and the rubble at its foot |
-| `shop_6_<kind>`, `arcade_6`, `portal_6` | 6 by 4 high | Ground floors: windows, doors, boards, shutters, letters over the door |
-| `cornice_6_<kind>`, `corner_<floors>`, `roof_…`, `tank`, `stairhouse`, `vents` | | The upper edge, the edges and what is on the roofs |
-| `escape_<floors>`, `awning_6`, `blade_…`, `marquee`, `letters_…` | | What people hung on the walls |
-| `parking_…`, `bank_…`, `tower_…`, `skybridge` | | The buildings that are there once |
-| `avenue_4`, `cross`, `walk_4`, `edge_…` | 4 long | Streets with kerbs, worn lines, holes and broken ends |
-| `fountain`, `statue`, `planter`, `standard`, `bus`, `shelter`, `booth`, `news_stand` | | The square and the street. The statue is ours: three fins of bronze around a globe with a ring, and one of them broke |
+| `brick_6x<floors>_<a, b, c>`, `flat_…`, `office_…`, `hotel_…`, `shaft_…` | 6 wide, all floors | A wall with real windows: a hole, a sill, a frame, a pane, and a dark room or a curtain behind. `shaft` is the stone of the tower and the bank, with fins |
+| `<wall>_blind_…`, `rear_6_<wall>` | 6 wide | The sides to which nobody looks |
+| `<wall>_torn_…`, `floors_torn_…`, `heap_city_…` | 6 to 12 | Where a corner fell: broken edges, floors that hang, bent steel, and the rubble at its foot |
+| `round_office_6x3`, `round_shop_6` | 6 by 6 | The corner of concrete and glass that goes round |
+| `shop_6_<kind>`, `portal_6_<kind>` | 6 by 4 high | Ground floors: windows, doors, boards, letters over the door; and a front of stone with three tall openings |
+| `edge_6_<kind>`, `edge_corner_<kind>`, `roof_<size>`, `tank`, `stairhouse`, `mast_6`, `crown` | | Cornices, roofs and what is on them |
+| `escape_4_brick`, `blade_…`, `marquee`, `board_…`, `letters_…`, `light_<wall>` | | What people hung on the walls, and windows that are lit |
+| `deck_…`, `skybridge_…` | | The parking house, and the bridges between the houses |
+| `walk_6_<a, b, c>`, `walk_corner`, `trench_1`, `lane_…`, `alley_…`, `lot_…`, `square_30x24` | | The ground between the houses. The roads are those of the kit `streets` |
+| `fountain`, `statue`, `kiosk`, `standard`, `standard_light`, `wires_16`, `bus`, `bus_shelter`, `booth` | | The square and the street. The statue is ours: two blades of bronze around a globe with a ring, and one of them broke |
+| `lobby…`, `sconce`, `daylight_6`, `grocery`, `shelves_3`, `counter_3`, `leaves_…` | | The two rooms and their doors |
+
+**Blocks.** The pieces are how the city is built and not how it is drawn. Everything of one house that stands still becomes one model,
+`block_hotel` for example, and so do the walks round a block of houses, one arm of a street, and what lies along it. The model has one part
+for each material, so the card gets one order for each material of a house and not one for each window. A lamp that burns, a door, a tree
+and what one can open or take stay things of their own. The plan of the kit (`plan.rs`) does it, and a builder of a house does not notice.
 
 ## The kits
 
@@ -173,6 +182,8 @@ this plan, and the builder of the kit opens the named document before the piece 
 | Span; sag; wire over a street | 125 ft in the town, 250 ft on the road; 2 % of the span; at least 18 ft | RUS bulletin 1728F-804 | choice |
 | Street light | 30 ft high, about 120 ft apart; its arm 6 ft | [FHWA](https://highways.dot.gov/sites/fhwa.dot.gov/files/2022-09/StreetLightingPedestrianSafety.pdf) for height and distance; the arm is a choice | extract |
 | Canopy, pump island, diner | by the module and the doors above | [Preservation Brief 46](https://www.nps.gov/orgs/1739/upload/preservation-brief-46-gas-stations.pdf) of the National Park Service names the types and gives no size | read |
+| Storeys in a city | 12 ft in a house of offices, 9 ft in a hotel, 16 ft on the ground | Prudential Building, Buffalo, [HABS NY-5487](https://www.loc.gov/pictures/collection/hh/): 13 storeys in 167 ft, so nearly 13 ft each; the rest is a choice | extract |
+| The tower: a broad foot, then two steps back; piers that go through from the foot to the edge, 8 ft apart, with windows and dark panels between | 5 storeys, then 11, then 15, each 12 ft | Richfield Oil Building, Los Angeles, HABS CA-1987, twelve storeys with a mast. Its drawings could not be opened, so nothing was measured from them | choice |
 
 The MUTCD says of itself that it is in the public domain ([its questions](https://mutcd.fhwa.dot.gov/knowledge/faqs/faq_general.htm),
 extract), and so is what the Historic American Buildings Survey made (National Park Service, extract). Federal pages refused
@@ -363,6 +374,13 @@ the kits are judged.
 | 10 | `tower` | From the water tower over everything | 18:30, clear | Far models, the line of poles to the horizon: the worst case for the cost |
 | 11 | `rain-night` | The crossing of Alder and Second | 21:00, rain | Wet asphalt, lit windows, a street light that flickers |
 | 12 | `back-yard` | Behind lot 7 | 10:00, clear | Fence, washing in the wind, a wreck under a dead tree |
+| 13 | `dunes-evening` | On a crest of the dunes in the south-east, looking north | 16:00, clear | Sharp crests in a low sun, ripples, mountains at the horizon |
+| 14 | `wash-noon` | In the wash south of the county road | 12:00, clear | A dry bed with banks, gravel and bushes along it |
+| 15 | `grove-night` | West of the city, looking at the cliffs | 21:00, clear | Joshua trees before the stars, and whether one sees the way |
+| 16 | `avenue` | In the middle of Meridian Avenue at its west end, looking east | 15:00, clear | The whole city: the worst case for the cost of a street |
+| 17 | `square` | Beside the fountain, up at the tower | 14:00, clear | Stone, bronze and light brick, broken windows in groups |
+| 18 | `cinema-night` | On the crossing in the west, looking at the cinema and the hotel | 22:30, clear | A sign that flickers, lit windows, street lamps |
+| 19 | `hotel-lobby` | In the lobby of the hotel, at its door | 14:00, clear | Columns, a chandelier, two lifts, what guests left |
 
 ## What it may cost
 
@@ -378,13 +396,36 @@ All aims, for the worst view (10) at 2560 by 1440 on the middle machine of
 | `roadstop` | diner 30,000; station 25,000; sign 5,000 | 400 each | 70,000 | 200 | 8 kinds, 85 MiB |
 | `things` | car 12,000; a small thing 100 to 800 | car 150; small things none | 250,000 | 600 | 10 kinds, 105 MiB |
 | `people` and `clothes` | body and head 14,000; hair 3,000; clothes 8,000 | 1,500 from 25 m | 200,000 for eight people | 60 | 40 sheets of 1024, 110 MiB |
-| `city` (#731) | an upper wall of five storeys 1,500 to 2,500; a building 15,000 to 30,000 (aims) | a wall 40, a building 600 | 12,000 from afar; in the city itself 350,000, and the town is not in that view | 60 from afar; 700 in the city | 8 kinds of its own, 85 MiB |
+| `city` (#731) | an upper wall of five storeys 1,500 to 2,500; a building 15,000 to 30,000 (aims) | a wall 40, a building 600 | 12,000 from afar; in the city itself 920,000, and the town is not in that view ([measured](#what-the-town-costs)) | 60 from afar; 400 in the city | 55 surfaces with those of the other kits, 150 MiB |
 | Land and plants | as #422 and #677 | | 150,000 | 100 | 6 kinds, 65 MiB |
 | **Sum** | | | **900,000** | **1,810** | **625 MiB** |
 
 A kind of material is two pictures of 2048 by 2048, 512 points to a metre where a tile covers 4 m: 5.3 MiB for the colours
 and 5.3 MiB for the bumps with the shine, with all their sizes. Limits: 1,000,000 triangles, 2,000 drawn objects, 700 MiB.
-`Kit::budget` holds a kit's row, and a test of T1 adds them up. Lamps that throw a shadow: at most four in one view.
+`Kit::budget` holds a kit's row. No test adds them up yet. Lamps that throw a shadow: at most four in one view.
+
+### What the town costs
+
+Measured on 27 December 2026 with a Radeon RX 7900 XTX at 1920 by 1080 with ultra, the town with every kit but the people and pictures of
+512 pixels. The last column is the same town without the desert.
+
+| View | Frames in a second | Half within | 99 of 100 within | Of it the card | Draw calls | Drawn objects | Triangles | Without the desert |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `alder-north` | 255 | 3.94 ms | 4.24 ms | 3.66 ms | 351 | 8,236 | 2,957,552 | 286 |
+| `sinkhole-dawn` | 258 | 3.87 ms | 4.28 ms | 3.59 ms | 405 | 9,744 | 3,311,275 | 304 |
+| `back-yard` | 256 | 3.90 ms | 4.16 ms | 3.62 ms | 375 | 7,723 | 3,347,126 | 281 |
+| `junction` | 312 | 3.18 ms | 3.78 ms | 2.59 ms | 224 | 5,781 | 2,215,033 | 334 |
+| `avenue` | 323 | 3.09 ms | 3.64 ms | 2.12 ms | 78 | 1,039 | 1,823,833 | 346 |
+
+- **Thirteen of the nineteen views have more triangles than the limit, and ten more drawn objects.** The table above counts far models beyond
+  60 metres. They exist, and the engine does not use them for what is loaded. It draws every piece near, also behind the houses.
+- **In the city the desert is a third of it**: 680,000 of the triangles of the avenue. A creosote bush has up to 5,700, and 34 large ones
+  have 170,000.
+- **With far models beyond 60 metres** the avenue would have 680,000 triangles of the city, and the worst place, the edge of the hole,
+  900,000. The row of the city in the table counts that way. The first aim, 350,000, was a guess and is not met.
+- **Most triangles of the city are small things near the ground**: the roads have 190,000, nine cars and a bus with what stands around them
+  180,000, the litter 99,000, and all houses together about 490,000.
+- **The files** have 517 MiB at 512 pixels.
 
 ## How a picture is judged
 

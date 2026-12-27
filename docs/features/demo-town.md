@@ -3,17 +3,17 @@
 Summary: make Tamarisk Junction, a made-up desert town of the 1950s with its plugin, archive and views, from code alone (`cargo run -p nvdev-town -- write`).
 
 A town to look at, walk through and measure the engine with, for whoever has no game at hand. Tamarisk Junction is a road stop on
-County Road 7 with two blocks of houses along Alder Street, long left to the sun and the rain. Everything in it is made by code:
-its plan, its shapes, its materials and its name. Nothing comes from a game, and nothing is made after a place, a model or a sign
-of one.
+County Road 7 with two blocks of houses along Alder Street, long left to the sun and the rain, and a small city behind the hole
+at the end of that street. Everything in it is made by code: its plan, its shapes, its materials and its name. Nothing comes from a
+game, and nothing is made after a place, a model or a sign of one.
 
 It is written as the files that a game has, a plugin and an archive, so the engine opens it as it opens a game.
 
 ## State
 
 Partly built. The plan of the town, the desert around it, the weathers, the files, the houses, the streets, the poles with their wires and
-lamps, the road stop, and the cars, yards and furniture are there. The people come as a kit of their own; until it is there, nobody is in the
-town and nothing else changes.
+lamps, the road stop, the cars, yards and furniture, and the city are there. The people come as a kit of their own; until it is there,
+nobody is in the town and nothing else changes.
 
 ## How to use it
 
@@ -29,7 +29,7 @@ That writes three files into `.synth/town/`, which Git does not see:
 | --- | --- |
 | `Town.esm` | The world with its land, cells and weathers, every kind of thing, where each one stands, the rooms, and the people |
 | `Town.bsa` | The models, those that are seen from afar, and the pictures of the materials |
-| `views.json` | Fifteen views to look at: where the eye is, what it looks at, the hour and the weather |
+| `views.json` | Nineteen views to look at: where the eye is, what it looks at, the hour and the weather |
 
 Open the folder with the example `town_walk` of `nvengine-app` to walk through it.
 
@@ -106,6 +106,24 @@ The town lies in a desert after the Mojave, 800 metres from side to side:
 
 The same seed gives the same desert.
 
+### The city
+
+Three blocks along Meridian Avenue, north of the hole in which Alder Street ends, as people of about 1950 dreamt of the time to come:
+
+- the **tower**, fifteen storeys of stone fins with bronze between them, set back twice, with a globe on its crown. Seen from the town it
+  stands in the middle of the street;
+- **Hotel Perihelion** with its name on the roof, whose lobby can be entered: a desk with a box for each key, two lifts of which one stands
+  open, a chandelier that hangs aslant;
+- the cinema **Vesper** with its marquee and an upright sign that flickers, the **Tamarisk Trust**, a parking house with open decks, shops
+  on the ground floors, and houses of flats and offices behind them;
+- the **Brindle Grocery** in the house whose corner goes round, which can be entered too;
+- a square with a dry fountain and a statue, a bus that got no further, lamps, wires, two bridges between the houses that broke in the
+  middle, and wrecks.
+
+From the west to the east the houses are worn, kept, worn and broken. One lost its corner, and one sees the paper on the walls of its
+rooms; in another the floors hang from their steel. A fire went through some windows of the tower. At night a few windows, three street
+lamps and two signs have light.
+
 ### A new kit
 
 A kit is a folder below `crates/nvdev-town/src/kits/` with a `mod.rs` that has `pub fn kit() -> &'static dyn Kit`. The build finds
@@ -114,7 +132,10 @@ it, and no list names it. The words that it is written in are in `crates/nvdev-t
 ## Limits and known faults
 
 - A house costs more than the plan of the town gives it: from 38,000 to 54,000 triangles and not 18,000. The engine does not
-  draw far models yet, so a view over the whole town draws every house as if one stood before it: 4,080 things, twice the limit.
+  draw far models yet, so it draws all that is loaded as if one stood before it, also what is behind a house. Thirteen of the nineteen
+  views have more than the 1,000,000 triangles of the plan, and ten more than its 2,000 things. The most are 3.35 million and 9,744.
+- From farther away than about 240 metres the city is not drawn at all.
+- The rooms do not know the hour: the light in them, and the day behind the panes, are the same at night.
 - The road stop has up to a fifth more things to draw in a view than the plan gives it, and a car up to 16,000 triangles and not 12,000.
 - The weathers are in the files, and [the sky of the engine](engine-sky.md) does not read them yet: each view has a clear sky, also
   those in dust and in rain.
