@@ -20,6 +20,7 @@ nvdata-records = { path = "../../../crates/nvdata-records" }
 nvdata-resolve = { path = "../../../crates/nvdata-resolve" }
 nvdata-testkit = { path = "../../../crates/nvdata-testkit" }
 nvdata-vfs = { path = "../../../crates/nvdata-vfs" }
+nvengine-actors = { path = "../nvengine-actors" }
 nvengine-app = { path = "../nvengine-app" }
 nvengine-assets = { path = "../nvengine-assets" }
 nvengine-audio = { path = "../nvengine-audio" }
@@ -31,6 +32,7 @@ nvengine-render = { path = "../nvengine-render" }
 nvengine-settings = { path = "../nvengine-settings" }
 nvengine-world = { path = "../nvengine-world" }
 nvplay-contract = { path = "../../../crates/nvplay-contract" }
+nvsim-actors = { path = "../../../crates/nvsim-actors" }
 nvsim-core = { path = "../../../crates/nvsim-core" }
 nvsim-game = { path = "../../../crates/nvsim-game" }
 nvsim-menu = { path = "../../../crates/nvsim-menu" }

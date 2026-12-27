@@ -13,8 +13,8 @@ use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use every_asset::{
-    FAR_ROWS, MADE_ROWS, PART_ROWS, PROBLEM_ROWS, Part, RECORD_ROWS, REFUSED_ROWS, START_ROWS,
-    Seen, UNUSED_ROWS,
+    FAR_ROWS, MADE_ROWS, PART_ROWS, PEOPLE_ROWS, PROBLEM_ROWS, Part, RECORD_ROWS, REFUSED_ROWS,
+    START_ROWS, Seen, UNUSED_ROWS,
 };
 use nvdata_land::heights::SIDE;
 use nvdata_land::write::{Heights, encode_btxt, encode_vhgt};
@@ -31,6 +31,7 @@ use nvdata_testkit::lod_bsa::BsaBuilder;
 use nvdata_testkit::menu::{Inside, Part as Element};
 use nvdata_testkit::plugin_file::{GroupSpec, PluginFile, RecordSpec};
 use nvdata_testkit::{TempDir, write_file};
+use nvsim_testkit::looks::{GarmentSpec, PersonSpec, SexSpec, garment, on_the_head, person, race};
 use nvsim_testkit::{CellSpec, cell, inner_cells, land_texture, object, placed, worldspace};
 
 const GAME: RootKind = RootKind::Game;
@@ -664,4 +665,82 @@ fn the_far_land_is_counted_for_each_worldspace_that_has_some() {
     let none = "worldspaces without a file of far land, which `raul lod generate` can make";
     assert_eq!(start(none), 1);
     assert!(!table.text().contains(SECRET), "{}", table.text());
+}
+
+#[test]
+fn everybody_is_counted_with_what_they_lack() {
+    /// The place of a body.
+    const BODY: u32 = 1 << 2;
+    let world = TempDir::new("every-asset-people");
+    let data = world.path().join("fnv").join("Data");
+    let of_race = |numbers: &[u32]| -> Vec<_> {
+        let one = |number: &u32| (*number, format!("{SECRET}\\body.nif"), String::new());
+        numbers.iter().map(one).collect()
+    };
+    let sex = SexSpec {
+        // A head, a mouth and two eyes, and a body with two hands.
+        head: of_race(&[0, 2, 6, 7]),
+        body: of_race(&[0, 1, 2]),
+        ..SexSpec::default()
+    };
+    let whole = PersonSpec {
+        skeleton: format!("{SECRET}\\bones.nif"),
+        race: 0x60,
+        ..PersonSpec::default()
+    };
+    // Her hair has no file and her robe no model.
+    let lacking = PersonSpec {
+        is_female: true,
+        hair: 0x61,
+        things: vec![0x62],
+        ..whole.clone()
+    };
+    let nobody = PersonSpec::default();
+    let robe = GarmentSpec {
+        covers: BODY,
+        ..GarmentSpec::default()
+    };
+    let hair = on_the_head(b"HAIR", 0x61, "nowhere.nif", "");
+    let plugin = PluginFile::new()
+        .group(GroupSpec::top(b"HAIR").record(hair))
+        .group(GroupSpec::top(b"RACE").record(race(0x60, &[sex.clone(), sex])))
+        .group(GroupSpec::top(b"ARMO").record(garment(b"ARMO", 0x62, &robe)))
+        .group(
+            GroupSpec::top(b"NPC_")
+                .record(person(0x63, &whole))
+                .record(person(0x64, &lacking))
+                .record(person(0x65, &nobody)),
+        );
+    write_file(&data, &format!("{SECRET}.esm"), &plugin.build());
+    let folder = format!("meshes/{SECRET}");
+    for name in ["bones", "body"] {
+        write_file(&data, &format!("{folder}/{name}.nif"), &figure());
+    }
+    for name in ["mtidle", "male/mtforward", "male/mtfastforward"] {
+        let file = format!("{folder}/locomotion/{name}.kf");
+        write_file(&data, &file, &animations());
+    }
+    let Seen { findings, table } = looked_at(&Roots {
+        game: data,
+        fallout3: None,
+        mods: None,
+    });
+    assert_eq!(findings.failures(), []);
+    let people = |what, how, fine| table.number(GAME, [PEOPLE_ROWS, what, how, fine], "people");
+    let missing = |what, how| people(what, how, "missing");
+    assert_eq!(people("everybody", "whole", ""), 1, "{}", table.text());
+    assert_eq!(people("everybody", "something is missing", ""), 2);
+    assert_eq!(missing("race", "no record names one"), 1);
+    assert_eq!(people("race", "as the records say", ""), 2);
+    let gone = "the record names a file that is not there";
+    assert_eq!(missing("hair", gone), 1);
+    let no_model = "a garment on the body names no model";
+    assert_eq!(missing("clothes", no_model), 1);
+    assert_eq!(people("body", "hidden by what they wear", ""), 1);
+    // The walks of men are not for her.
+    let no_name = "no file has the name that it is looked for by";
+    assert_eq!(missing("a movement to stand", no_name), 0);
+    assert_eq!(missing("a movement to walk", no_name), 1);
+    assert_eq!(missing("a movement to run", no_name), 1);
+    assert!(!table.text().contains(SECRET));
 }

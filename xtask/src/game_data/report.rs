@@ -178,6 +178,14 @@ const SECTIONS: &[Section] = &[
         numbers: &[("Number", Cell::Count("number"))],
     },
     Section {
+        id: "people",
+        title: "The people of the plugins",
+        about: "Everybody is put together from the records as in play, and each file that is needed is read. Somebody is \
+                whole when nothing is missing. Nobody saw whether they look right.",
+        words: ["What", "How it is", "Counts against them"],
+        numbers: &[("People", Cell::Count("people"))],
+    },
+    Section {
         id: "walk",
         title: "What was not looked at",
         about: "",

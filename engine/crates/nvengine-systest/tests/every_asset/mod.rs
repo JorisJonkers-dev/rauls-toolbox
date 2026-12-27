@@ -13,6 +13,7 @@
 mod convert;
 mod far_land;
 mod menus;
+mod people;
 mod start;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -32,6 +33,7 @@ pub const FAR_ROWS: &str = "far land";
 pub const START_ROWS: &str = "start";
 pub const RECORD_ROWS: &str = "start records";
 pub const PROBLEM_ROWS: &str = "start problems";
+pub const PEOPLE_ROWS: &str = "people";
 
 /// So many files are one piece of work. The pieces run side by side.
 const PIECE_FILES: usize = 64;
@@ -155,6 +157,7 @@ pub fn files(parts: &[Part]) -> u64 {
 pub fn everything(parts: &[Part], done: impl Fn(u64) + Sync, sofar: impl Fn(&Table)) -> Seen {
     let mut seen = Seen::default();
     let mut placed = Vec::new();
+    let contexts = Contexts::get();
     for part in parts {
         let mut models = Placed::new();
         // The folder with the mods has no order for their plugins.
@@ -165,7 +168,7 @@ pub fn everything(parts: &[Part], done: impl Fn(u64) + Sync, sofar: impl Fn(&Tab
             };
             let table = &mut seen.table;
             guarded(&mut seen.findings, "engine_start", &folder, |_| {
-                models = start::start(part, table);
+                models = start::start(part, table, contexts);
             });
             sofar(&seen.table);
         }
@@ -181,7 +184,6 @@ pub fn everything(parts: &[Part], done: impl Fn(u64) + Sync, sofar: impl Fn(&Tab
         seen.table.merge(far);
         sofar(&seen.table);
     }
-    let contexts = Contexts::get();
     let files: Vec<_> = parts.iter().map(Part::files).collect();
     let pieces: Vec<_> = placed
         .iter()
