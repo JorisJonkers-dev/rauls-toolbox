@@ -3,18 +3,20 @@
 //! The loading screen opens when a game starts or is loaded, at a door and after a fast journey, and goes when the place is
 //! there.
 //!
-//! A place is there when no file is read any more for what is seen of it. A place whose files are all known already is there at
-//! once, and nobody sees a loading screen for it. When several play together each machine looks at its own files, so each has a
-//! screen of its own.
+//! A place is there when no file is read any more for what is seen of it, and all of it is in the picture. A small place whose
+//! files are all known already is there at once, and nobody sees a loading screen for it. When several play together each
+//! machine looks at its own files, so each has a screen of its own.
 
 #![expect(
     clippy::needless_pass_by_value,
     reason = "Bevy hands a system its parameters by value"
 )]
 
+mod journey;
+
 use std::time::Duration;
 
-use bevy::app::{App, Plugin, PostUpdate};
+use bevy::app::{App, Plugin, PostUpdate, Update};
 use bevy::ecs::message::MessageReader;
 use bevy::ecs::resource::Resource;
 use bevy::ecs::schedule::IntoScheduleConfigs;
@@ -23,14 +25,16 @@ use bevy::image::Image;
 use bevy::math::Vec3;
 use bevy::time::{Real, Time};
 use nvengine_assets::{Animation, FaceColours, FaceShapes, Loads, Model, Skeleton, SkinnedModel};
-use nvengine_loop::RunningGame;
-use nvengine_render::CameraState;
+use nvengine_loop::{RunningGame, Stage};
+use nvengine_render::{CameraState, StillToCome};
 use nvengine_ui::UiAnswer;
 use nvengine_ui::screens::{pause, start};
 use nvengine_ui_bevy::{Answered, Coming, DarkSystems, LoadingScreen, Playing};
-use nvengine_world::CameraSpace;
+use nvengine_world::{CameraSpace, Near, Portion};
 use nvsim_world::Space;
 
+pub use self::journey::Journey;
+use crate::share::ToTheCard;
 use crate::{Names, Play};
 
 /// Nobody goes so far between two pictures, in metres: two cells. Whoever does made a fast journey.
@@ -51,6 +55,9 @@ impl Plugin for ArrivePlugin {
     fn build(&self, app: &mut App) {
         // What is seen of a place is asked for at the end of the frame, and before that nobody knows whether it is there.
         app.init_resource::<Arrival>()
+            .init_resource::<Journey>()
+            .init_resource::<Portion>()
+            .add_systems(Update, journey::make_ready.in_set(Stage::Mirror))
             .add_systems(PostUpdate, watch.before(DarkSystems));
     }
 }
@@ -72,7 +79,7 @@ pub(crate) struct Arrival {
 struct Way {
     /// A new game begins.
     new_game: bool,
-    /// How many files were on their way at most, and how many are.
+    /// How much was on its way at most, and how much is: files, cells and things.
     most: usize,
     left: usize,
     /// How much is loaded. It never gets less.
@@ -87,7 +94,7 @@ impl Way {
     /// How much of the bar is full when the game is there and nothing of the place yet.
     const BEGUN: f32 = 0.12;
 
-    /// So many files are on their way now, after a picture that was seen for so long. `is_somewhere` says that the player is in
+    /// So much is on its way now, after a picture that was seen for so long. `is_somewhere` says that the player is in
     /// the world, or that there is none.
     fn step(&mut self, left: usize, is_somewhere: bool, seen: Duration) {
         self.quiet = if left == self.left {
@@ -163,9 +170,15 @@ fn begins(answer: &UiAnswer) -> Option<bool> {
     }
 }
 
-/// How many files are on their way for what is seen of a place.
+/// So few things that wait for their place in the picture are there after a few frames, so no screen opens for them.
+const FEW: usize = 200;
+
+/// How many files are on their way for what is seen of a place, and what else of it is not in the picture yet.
 #[derive(SystemParam)]
 struct Files<'w> {
+    near: Option<Res<'w, Near>>,
+    things: Option<Res<'w, StillToCome>>,
+    to_the_card: Option<Res<'w, ToTheCard>>,
     models: Option<Res<'w, Loads<Model>>>,
     pictures: Option<Res<'w, Loads<Image>>>,
     skeletons: Option<Res<'w, Loads<Skeleton>>>,
@@ -185,6 +198,20 @@ impl Files<'_> {
         let faces = self.faces.as_ref().map_or(0, |all| all.pending());
         let colours = self.colours.as_ref().map_or(0, |all| all.pending());
         models + pictures + skeletons + people + clips + faces + colours
+    }
+
+    /// How many cells, things and shaders are not there for the picture yet, and 1 more while bytes are on their way to the card.
+    fn unseen(&self) -> usize {
+        let cells = self.near.as_ref().map_or(0, |near| near.coming());
+        let things = self.things.as_ref().map_or(0, |left| left.all());
+        let bytes = self.to_the_card.as_ref().map_or(0, |bytes| bytes.0);
+        cells + things + usize::from(bytes > 0)
+    }
+
+    /// Whether so much is missing that nobody should see it come.
+    fn are_many(&self) -> bool {
+        let cells = self.near.as_ref().is_some_and(|near| near.coming() > 0);
+        self.left() > 0 || cells || self.unseen() > FEW
     }
 }
 
@@ -246,16 +273,24 @@ fn is_elsewhere(before: Option<(Space, Vec3)>, now: Option<(Space, Vec3)>) -> bo
 /// Looks whether the player came to another place, and how much of it is there.
 fn watch(
     mut arrival: ResMut<'_, Arrival>,
+    mut journey: ResMut<'_, Journey>,
     mut screen: ResMut<'_, LoadingScreen>,
     here: Here<'_>,
     files: Files<'_>,
     time: Option<Res<'_, Time<Real>>>,
 ) {
     let place = here.place();
-    let left = files.left();
+    let left = files.left() + files.unseen();
     let is_new = is_elsewhere(arrival.seen_from, place);
     arrival.seen_from = place;
-    if is_new && left > 0 && arrival.way.is_none() {
+    if journey.from != place {
+        journey.from = place;
+    }
+    if is_new && journey.is_under_way() {
+        journey.ends();
+    }
+    let is_far = journey.is_under_way() || is_new && files.are_many();
+    if is_far && arrival.way.is_none() {
         arrival.way = Some(Way::default());
     }
     let is_waiting = arrival.waits.is_some();
@@ -263,7 +298,7 @@ fn watch(
         return;
     };
     if !is_waiting {
-        let is_somewhere = place.is_some() || here.game.is_none();
+        let is_somewhere = !journey.is_under_way() && (place.is_some() || here.game.is_none());
         way.step(left, is_somewhere, time.map_or_default(|time| time.delta()));
     }
     let coming = here.coming(way, place.is_some() && !is_waiting);
@@ -277,6 +312,9 @@ fn watch(
     }
     arrival.way = None;
     screen.coming = None;
+    if journey.is_under_way() {
+        journey.ends();
+    }
 }
 
 #[cfg(test)]

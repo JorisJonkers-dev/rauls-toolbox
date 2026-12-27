@@ -14,7 +14,8 @@ Each engine crate exports one plugin group. `EnginePlugins` lists the groups, so
 | --- | --- |
 | `src/session.rs` | Begins, saves, loads and leaves a game, as the player wants it in the first screen and in the pause. There is one save. |
 | `src/share.rs` | Says how much of a frame goes to what comes in, which is cells, things, files and their bytes on the card: an eighth in play and more behind a loading screen, so that a new place comes in over many frames and makes none of them late. |
-| `src/arrive.rs` | Opens the loading screen when a game begins or is loaded, at a door and after a fast journey, and says how many of the files of the place are read. What begins a game waits until the player sees the screen. |
+| `src/arrive.rs` | Opens the loading screen when a game begins or is loaded, at a door and after a fast journey, and says how much of the place is read and in the picture. What begins a game waits until the player sees the screen. |
+| `src/arrive/journey.rs` | `Journey` makes a place far away ready before the player is sent there, while he sees the loading screen. Whoever sends him asks it first. |
 | `src/rest.rs` | Lets the world rest while whoever plays alone is in a menu, by the command of the simulation for it. A conversation rests the world by itself. |
 | `src/pointer.rs` | Holds the pointer of the mouse in the window while somebody plays, and lets it go in a menu and when they go to another window. |
 | `src/talk.rs` | Shows a conversation, and hands on what the player says. |
