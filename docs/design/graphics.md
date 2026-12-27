@@ -207,7 +207,7 @@ as values with a type and a range (D40, package E10 of existing-mods.md).
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Fog by distance, clouds, rain, lightning | `sky.distance_fog`, `clouds`, `rain_and_snow`, `lightning` | as the weather says | no | #592, #575, V3, V8b | in the frame | none | all | records |
 | God rays | `air.god_rays` | — | no | G4 | 0.2 ms | `graphics.god-rays`: 0 to 100 | off | a strength, a length |
-| Light in dust and fog | `lighting.light_shafts`, `air.fog_banks` | — | G4, #606 | G4; much faster: #685 | 1.0 ms, then 0.3 ms | `graphics.volumetric-lighting`: off, high, ultra | off | a density |
+| Light in dust and fog | `lighting.light_shafts`, `air.fog_banks` | — | G4, #606 | G4, #685 | 0.3 ms with High, 0.5 ms with Ultra | `graphics.volumetric-lighting`: off, high, ultra | off | a density |
 | Fog with height, haze | `air.fog_with_height`, `air.far_haze` | — | no | none: after #592 and V3 | 0.1 ms | `graphics.height-fog` | off | two numbers |
 | Clouds that throw shadows | `air.cloud_shadows` | — | no | none: after V3 | 0.1 ms | `graphics.cloud-shadows` | off | nothing |
 | A sky worked out from the air, clouds with depth | `sky.modern_sky` | — | the air of the real sky | none | open | | the real sky, or that of the game | nothing |

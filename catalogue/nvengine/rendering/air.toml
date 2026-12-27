@@ -16,7 +16,7 @@ evidence = ["engine/crates/nvengine-wgpu-screen/src/air/drawn.rs#fn a_pole_throw
 id = "fog_banks"
 title = "Shows dust and mist that hang in a place and take the light"
 status = "partial"
-notes = "Bevy: boxes of fog that the sun lights through its shadows [documented] Bevy 0.20.1 documentation, FogVolume. Ours: together with rendering.lighting.light_shafts, which is the light in them. Built: a box with a place, a size, a density and a colour, in which the light of the sun is seen and ends where a shadow begins. Missing: nothing in a game has such a box yet, and there is no light in one while the world is drawn with fewer pixels than the picture. Needs: rendering.shadows.sun_shadows."
+notes = "Bevy: boxes of fog that the sun lights through its shadows [documented] Bevy 0.20.1 documentation, FogVolume. Ours: together with rendering.lighting.light_shafts, which is the light in them. Built: a box with a place, a size, a density and a colour, in which the light of the sun is seen and ends where a shadow begins. It is drawn by a grid of cells in front of the camera, also while the world is drawn with fewer pixels than the picture. Missing: nothing in a game has such a box yet. Needs: rendering.shadows.sun_shadows."
 evidence = ["engine/crates/nvengine-wgpu-screen/src/air/drawn.rs#fn light_in_fog_ends_where_a_shadow_begins"]
 
 [[item]]

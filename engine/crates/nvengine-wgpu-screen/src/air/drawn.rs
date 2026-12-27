@@ -4,17 +4,12 @@
 //! there, and each check compares two pictures that differ in one thing only.
 
 use bevy::asset::Assets;
-use bevy::camera::MainPassResolutionOverride;
 use bevy::color::Color;
 use bevy::diagnostic::{DiagnosticPath, DiagnosticsStore};
 use bevy::ecs::entity::Entity;
-use bevy::ecs::query::With;
-use bevy::math::{Quat, UVec2, Vec2, Vec3};
+use bevy::math::{Quat, Vec2, Vec3};
 use bevy::mesh::{Mesh, Mesh3d};
 use bevy::pbr::{MeshMaterial3d, StandardMaterial};
-use bevy::render::RenderApp;
-use bevy::render::camera::ExtractedCamera;
-use bevy::render::view::Msaa;
 use bevy::shape::Cuboid;
 use bevy::transform::components::Transform;
 use nvengine_looks::Costs;
@@ -23,11 +18,15 @@ use nvengine_render_wgpu::Picture;
 use nvengine_settings::SettingValue;
 use nvengine_sky::REAL;
 use nvengine_testkit::places::Street;
-use nvengine_wgpu_screen::air::{FogBox, GOD_RAYS, VOLUMETRIC_LIGHTING};
-use nvengine_wgpu_seam::{CameraNeeds, SceneCamera};
+use nvengine_wgpu_screen::air::{Fineness, FogBox, GOD_RAYS, VOLUMETRIC_LIGHTING};
+use nvengine_wgpu_seam::CameraNeeds;
 
 use crate::made_up::{MadeUp, looks};
 use crate::{SIZE, differ, text};
+
+/// The settings of another folder that change how the world is drawn.
+const ANTI_ALIASING: &str = "graphics.anti-aliasing";
+const RENDER_SCALE: &str = "graphics.render-scale";
 
 /// Where the camera is.
 const HIGH: Vec3 = Vec3::new(0.0, 300.0, 0.0);
@@ -39,21 +38,21 @@ pub fn drawn() {
     let stands = *air.0.app.world().resource::<CameraState>();
     air.look(HIGH, Quat::IDENTITY);
     let _ = air.picture();
-    air.sample(Msaa::Off);
     // Only now, because more of the land is there after the camera was somewhere else.
     air.look(stands.place, stands.rotation);
     let first = air.picture();
     // Somebody else may need the depths too, and then they stay when the rays go.
-    for (samples, depths) in [(Msaa::Off, false), (Msaa::Sample4, true)] {
-        air.sample(samples);
+    for (samples, depths) in [("off", false), ("msaa-4x", true)] {
+        air.set(ANTI_ALIASING, text(samples));
         air.0.app.insert_resource(CameraNeeds {
             depths,
             ..CameraNeeds::default()
         });
         a_pole_throws_rays_away_from_the_sun(&mut air);
         light_in_fog_ends_where_a_shadow_begins(&mut air);
+        no_light_comes_through_a_wall(&mut air);
     }
-    air.sample(Msaa::Off);
+    air.set(ANTI_ALIASING, text("off"));
     air.0.app.insert_resource(CameraNeeds::default());
     under_the_plain_sky_both_are_off(&mut air);
     air.look(stands.place, stands.rotation);
@@ -82,12 +81,12 @@ fn a_pole_throws_rays_away_from_the_sun(air: &mut Air) {
     let turned = Transform::default().looking_to(sun, Vec3::Y).rotation;
     let to_pole = sun * 20.0 + side * 0.75 - up * half.y;
     let pole = air.block(HIGH + to_pole, turned, half);
-    rays_go_past_the_pole(air, place, 4.0);
-    // The world has a quarter of the pixels, in the corner of the picture, as when somebody scales it up afterwards. The rest is of
-    // one colour, on which a ray is seen less.
-    air.draw_the_world_with(Some(UVec2::from(SIZE) / 2));
-    rays_go_past_the_pole(air, place, 2.0);
-    air.draw_the_world_with(None);
+    // Also when the world has a quarter of the pixels and is scaled up afterwards.
+    for scale in [100, 50] {
+        air.scale(scale);
+        rays_go_past_the_pole(air, place);
+    }
+    air.scale(100);
 
     // The sun is behind the camera or far outside of the picture, and another pole is where the first one was in it.
     for turn in [std::f32::consts::PI, 1.2].map(Quat::from_rotation_y) {
@@ -112,8 +111,11 @@ fn a_pole_throws_rays_away_from_the_sun(air: &mut Air) {
     air.0.at(15, 0);
 }
 
-/// The lines from the sun that go through the pole are darker than those above it, by so much at least. The sun is at this place.
-fn rays_go_past_the_pole(air: &mut Air, sun: Vec2, least: f32) {
+/// The lines from the sun that go through the pole are darker than those above it. The sun is at this place.
+///
+/// The rays are a hint and no more, so the numbers are small: past the pole a pixel gets 4 to 5 of the 255 steps of a screen, and
+/// behind it 2 to 3. Two pictures without a ray are the same to the last bit, so 1 is already far from chance.
+fn rays_go_past_the_pole(air: &mut Air, sun: Vec2) {
     air.set_rays(0);
     let without = air.picture();
     air.set_rays(100);
@@ -132,7 +134,7 @@ fn rays_go_past_the_pole(air: &mut Air, sun: Vec2, least: f32) {
         let behind = gained([away, away * 0.4]);
         let past = gained([away, -away * 0.4]);
         assert!(
-            past > behind + least,
+            past > behind + 1.0,
             "{away} to the right it is {past} past the pole and {behind} behind it"
         );
     }
@@ -140,7 +142,7 @@ fn rays_go_past_the_pole(air: &mut Air, sun: Vec2, least: f32) {
     for away in [-12.0, -20.0] {
         let [above, below] = [-0.4, 0.4].map(|slope| gained([away, away.abs() * slope]));
         assert!(
-            above > 4.0 && (above - below).abs() < 4.0,
+            above > 3.0 && (above - below).abs() < 1.0,
             "{away} to the left it is {above} above and {below} below"
         );
     }
@@ -174,7 +176,11 @@ fn light_in_fog_ends_where_a_shadow_begins(air: &mut Air) {
         colour: Vec3::ONE,
     };
     let fog = air.0.app.world_mut().spawn(fog).id();
-    for word in ["high", "ultra"] {
+    // In the last one the world has a quarter of the pixels and is scaled up afterwards.
+    for (word, scale) in [("high", 100), ("ultra", 100), ("high", 50)] {
+        air.scale(scale);
+        air.set_fog("off");
+        let without = air.picture();
         air.set_fog(word);
         let with = air.picture();
         // The height of the picture is 2 * 14 * tan(22.5 degrees) = 11.6 metres in the middle of the box.
@@ -185,18 +191,107 @@ fn light_in_fog_ends_where_a_shadow_begins(air: &mut Air) {
         let [beam, other] = [0.95, -0.95].map(light);
         let shades = [0.0, 2.1, -2.1].map(light);
         for shade in shades {
+            // The fog takes away light of the sky behind it, and in a beam the sun gives a part of that back. At this hour that is
+            // 9 to 12 of the 255 steps of a screen. Without a shadow it would be the same everywhere.
             assert!(
-                shade < 2.0 && beam > shade + 10.0 && other > shade + 10.0,
-                "{word}: {beam} and {other} in the beams, {shade} beside them"
+                shade < 2.0 && beam > shade + 6.0 && other > shade + 6.0,
+                "{word}, {scale} percent: {beam} and {other} in the beams, {shade} beside them"
             );
         }
     }
+    air.scale(100);
     air.set_fog("off");
     assert_eq!(differ(&air.picture(), &without), 0, "the fog is left");
+
+    // Two plates that look to the camera. One stands before the fog, so nothing of the beam behind it is seen there. The other is in
+    // the middle of the fog.
+    let mut plate = |far: f32, side: f32| {
+        let place = HIGH + up * far + across * side;
+        air.block(place, turned, Vec3::new(0.45, 0.1, 0.45))
+    };
+    let plates = [plate(10.8, 0.95), plate(14.0, -0.95)];
+    air.fog_is_as_exact(0.2);
+    let before = |[x, y]: [u32; 2]| {
+        let at = Vec2::new(0.5 * aspect(), 0.5 - 0.95 / 8.9) * height();
+        // The half of the plate is 9 pixels.
+        x.abs_diff(at.as_uvec2().x) <= 6 && y.abs_diff(at.as_uvec2().y) <= 6
+    };
+    air.set_fog("off");
+    let without = air.picture();
+    air.set_fog("high");
+    let with = air.picture();
+    let changed = differ_where(&with, &without, before);
+    assert_eq!(changed, 0, "light before a wall in front of the fog");
+    let far = differ_where(&with, &without, |place| !before(place));
+    assert!(far > 5_000, "only {far} pixels have fog");
+
+    // Nothing is remembered of another view, and nothing changes while nothing moves.
+    let camera = *air.0.app.world().resource::<CameraState>();
+    air.look(HIGH + up * 9.0, camera.rotation);
+    assert!(differ(&air.picture(), &with) > 5_000);
+    air.look(HIGH, camera.rotation);
+    for _ in 0..2 {
+        assert_eq!(differ(&air.picture(), &with), 0, "there is grain");
+    }
+
+    // With a quarter of the pixels the fog is as good, and still nothing of it is seen on the plate in front of it.
+    air.scale(50);
+    air.fog_is_as_exact(0.2);
+    let with = air.picture();
+    air.set_fog("off");
+    let without = air.picture();
+    let changed = differ_where(&with, &without, before);
+    assert_eq!(changed, 0, "light before a wall in a smaller world");
+    let far = differ_where(&with, &without, |place| !before(place));
+    assert!(far > 5_000, "only {far} pixels of a smaller world have fog");
+    air.scale(100);
     let world = air.0.app.world_mut();
-    for one in blocks.into_iter().chain([fog]) {
+    for one in blocks.into_iter().chain(plates).chain([fog]) {
         world.despawn(one);
     }
+}
+
+/// A wall stands askew in the middle of fog, and the sun is behind it. So all the fog before it is in its shadow, and what the
+/// camera sees of it is not brighter than without the fog.
+fn no_light_comes_through_a_wall(air: &mut Air) {
+    let sun = air.sun();
+    let camera = Transform::default().looking_to(sun, Vec3::Y);
+    air.look(HIGH, camera.rotation);
+    let middle = HIGH + sun * 8.0;
+    let askew = camera.rotation * Quat::from_rotation_y(0.5);
+    let wall = air.block(middle, askew, Vec3::new(3.0, 3.0, 0.1));
+    let without = air.picture();
+    let fog = FogBox {
+        place: middle,
+        size: Vec3::splat(12.0),
+        density: 0.1,
+        colour: Vec3::ONE,
+    };
+    let fog = air.0.app.world_mut().spawn(fog).id();
+    // The wall is as high as nine tenths of the picture. These places are well inside of it.
+    let [x, y] = [SIZE[0] / 2, SIZE[1] / 2];
+    let on_the_wall = |place: [u32; 2]| place[0].abs_diff(x) < 40 && place[1].abs_diff(y) < 40;
+    for word in ["high", "ultra"] {
+        air.set_fog(word);
+        let with = air.picture();
+        let both = with.pixels().zip(without.pixels());
+        let (mut brighter, mut beside) = (0, 0);
+        for ((place, one), (_, other)) in both {
+            let is_brighter = one.into_iter().zip(other).any(|(one, other)| one > other);
+            if on_the_wall(place) {
+                brighter += usize::from(is_brighter);
+            } else {
+                beside += usize::from(is_brighter);
+            }
+        }
+        assert_eq!(brighter, 0, "{word}: light comes through the wall");
+        // Fog also takes light away, so only the pixels close to the sun become brighter. There were 3,470.
+        assert!(beside > 2_000, "{word}: only {beside} pixels have light");
+    }
+    air.set_fog("off");
+    let world = air.0.app.world_mut();
+    world.despawn(wall);
+    world.despawn(fog);
 }
 
 /// Without the real sky there is no sun in the picture and no shadow on the ground.
@@ -270,24 +365,9 @@ impl Air {
         (camera.place, camera.rotation) = (place, rotation);
     }
 
-    /// Whether a pixel has one depth or several. The setting for it is one of another folder.
-    fn sample(&mut self, samples: Msaa) {
-        let world = self.0.app.world_mut();
-        let mut cameras = world.query_filtered::<Entity, With<SceneCamera>>();
-        let camera = cameras.single(world).expect("there is one camera");
-        world.entity_mut(camera).insert(samples);
-    }
-
-    /// With how many pixels the world is drawn, when it is not as many as the picture has.
-    fn draw_the_world_with(&mut self, size: Option<UVec2>) {
-        let world = self.0.app.sub_app_mut(RenderApp).world_mut();
-        let mut cameras = world.query_filtered::<Entity, With<ExtractedCamera>>();
-        let camera = cameras.single(world).expect("there is one camera");
-        let mut camera = world.entity_mut(camera);
-        match size {
-            Some(size) => camera.insert(MainPassResolutionOverride(size)),
-            None => camera.remove::<MainPassResolutionOverride>(),
-        };
+    /// With how many percent of the pixels along each side the world is drawn.
+    fn scale(&mut self, percent: i64) {
+        self.set(RENDER_SCALE, SettingValue::Integer(percent));
     }
 
     fn set_rays(&mut self, strength: i64) {
@@ -296,6 +376,22 @@ impl Air {
 
     fn set_fog(&mut self, word: &str) {
         self.set(VOLUMETRIC_LIGHTING.name(), text(word));
+    }
+
+    /// With high and with ultra a pixel with fog is on average less than so many of the 255 steps of a screen from the exact
+    /// picture.
+    fn fog_is_as_exact(&mut self, most: f32) {
+        self.set_fog("off");
+        let without = self.picture();
+        self.set_fog("high");
+        self.0.app.insert_resource(Fineness::Pixels(256));
+        let exact = self.picture();
+        self.0.app.world_mut().remove_resource::<Fineness>();
+        for word in ["high", "ultra"] {
+            self.set_fog(word);
+            let off = off(&self.picture(), &exact, &without);
+            assert!(off < most, "{word} is {off} steps from the exact picture");
+        }
     }
 
     fn set(&mut self, name: &str, value: SettingValue) {
@@ -350,6 +446,33 @@ fn light_at(picture: &Picture, place: Vec2) -> f32 {
         (sum + all / 3.0, count + 1.0)
     });
     sum / count
+}
+
+/// How far the pixels with fog are from the exact picture on average, in the steps of a screen, of which each colour has 255.
+fn off(picture: &Picture, exact: &Picture, without: &Picture) -> f32 {
+    let exact = exact.pixels().zip(without.pixels());
+    let with_fog = picture.pixels().zip(exact);
+    let with_fog = with_fog.filter(|(_, (exact, without))| exact != without);
+    let (sum, count) = with_fog.fold((0.0, 0.0), |(sum, count), ((_, one), ((_, exact), _))| {
+        let parts = one.into_iter().zip(exact).take(3);
+        let all: f32 = parts
+            .map(|(one, exact)| f32::from(one.abs_diff(exact)))
+            .sum();
+        (sum + all / 3.0, count + 1.0)
+    });
+    assert!(count > 1_000.0, "only {count} pixels have fog");
+    sum / count
+}
+
+/// How many pixels of these places are not the same to the last bit.
+fn differ_where(one: &Picture, other: &Picture, is_meant: impl Fn([u32; 2]) -> bool) -> usize {
+    let both = one.pixels().zip(other.pixels());
+    both.filter(|((place, one), (_, other))| is_meant(*place) && one != other)
+        .count()
+}
+
+fn height() -> f32 {
+    f32::from(u16::try_from(SIZE[1]).expect("it is small"))
 }
 
 /// How much wider than high the picture is.

@@ -4,20 +4,25 @@
 
 use bevy::app::{App, TaskPoolPlugin};
 use bevy::ecs::entity::Entity;
-use bevy::light::{DirectionalLight, FogVolume, VolumetricFog, VolumetricLight};
+use bevy::light::DirectionalLight;
 use bevy::math::Vec3;
-use bevy::transform::components::Transform;
 use nvengine_app::EnginePlugins;
 use nvengine_assets::AssetPlugins;
-use nvengine_looks::LooksPlugins;
+use nvengine_looks::{LOOK, LooksPlugins, QUALITY};
 use nvengine_render::Scene;
 use nvengine_settings::{SettingDef, SettingKey, SettingValue, Settings, declare};
 use nvengine_sky::{Civil, REAL, SkyTime};
 use nvengine_wgpu_seam::SceneCamera;
 
+use super::fog::LitFog;
 use super::rays::RaysFrom;
-use super::{FogBox, GOD_RAYS, REAL_SKY, RENDER_SCALE, VOLUMETRIC_LIGHTING};
+use super::{
+    Fineness, FogBox, GOD_RAYS, OF_THE_MOON, REAL_SKY, VOLUMETRIC_LIGHTING, plainness_of_a_sun,
+};
 use crate::ScreenPlugins;
+
+/// How many percent of the pixels of the window the world is drawn with along each side, as another folder has it.
+const RENDER_SCALE: &str = "graphics.render-scale";
 
 struct Made {
     app: App,
@@ -75,6 +80,27 @@ impl Made {
 }
 
 #[test]
+fn light_is_seen_best_in_the_air_from_a_low_sun_and_least_from_the_moon() {
+    let near = |one: f32, other: f32| (one - other).abs() < 1e-6;
+    // Up to five degrees, and at 40 and more.
+    let sine = |degrees: f32| degrees.to_radians().sin();
+    for low in [-1.0, 0.0, 5.0] {
+        assert!(near(plainness_of_a_sun(sine(low)), 1.0), "{low}");
+    }
+    for high in [40.0, 60.0, 90.0] {
+        assert!(near(plainness_of_a_sun(sine(high)), 0.5), "{high}");
+    }
+    let hours = (5..=40_u8).map(|degrees| plainness_of_a_sun(sine(f32::from(degrees))));
+    let hours: Vec<_> = hours.collect();
+    for pair in hours.windows(2) {
+        // It never jumps while the sun goes up.
+        assert!(pair[0] >= pair[1] && pair[0] - pair[1] < 0.03, "{pair:?}");
+    }
+    let least = hours.into_iter().fold(1.0, f32::min);
+    assert!(OF_THE_MOON < least / 2.0, "the moon is {OF_THE_MOON}");
+}
+
+#[test]
 fn rays_come_from_the_sun_by_day_and_from_the_moon_at_night() {
     let mut made = Made::new();
     made.set(GOD_RAYS.name(), SettingValue::Integer(40));
@@ -96,11 +122,17 @@ fn rays_come_from_the_sun_by_day_and_from_the_moon_at_night() {
             rays.direction.y > 0.0,
             "at {minutes} it is below the horizon"
         );
-        assert!(rays.strength > 0.0 && rays.strength <= 0.4);
         let by_day = rays.direction == sun;
+        // The setting is 40 of 100, of which a low sun has two fifths and the moon a fifth of that.
+        let most = if by_day { 0.16 } else { 0.032 };
+        assert!(
+            rays.strength > 0.0 && rays.strength < most + 1e-6,
+            "at {minutes}: {rays:?}"
+        );
         assert!(by_day || rays.direction == moon);
         count[usize::from(!by_day)] += 1;
-        if by_day && rays.strength > 0.39 {
+        if by_day && sun.y > 0.04 {
+            assert!(rays.strength > 0.079, "at {minutes}: {rays:?}");
             assert!(rays.colour.max_element() > 0.3, "at {minutes}: {rays:?}");
         } else if !by_day {
             // The moon gives far less light.
@@ -119,15 +151,14 @@ fn fog_is_lit_while_the_setting_is_on_and_nothing_stays() {
     let mut made = Made::new();
     made.at(15 * 60);
     made.light("high");
-    // The steps on the camera, and whether the light and the box have their part.
-    let state = |made: &Made, fog: Option<Entity>| {
-        let world = made.app.world();
-        let steps = world.entity(made.camera).get::<VolumetricFog>();
-        let is_lit = world.entity(made.sun).contains::<VolumetricLight>();
-        let is_there = fog.map(|fog| world.entity(fog).contains::<FogVolume>());
-        (steps.map(|fog| fog.step_count), is_lit, is_there)
+    let lit = |made: &Made| {
+        made.app
+            .world()
+            .entity(made.camera)
+            .get::<LitFog>()
+            .cloned()
     };
-    assert_eq!(state(&made, None), (None, false, None), "there is no fog");
+    assert_eq!(lit(&made), None, "there is no fog");
 
     let fog = FogBox {
         place: Vec3::new(1.0, 2.0, 3.0),
@@ -135,19 +166,37 @@ fn fog_is_lit_while_the_setting_is_on_and_nothing_stays() {
         density: 0.3,
         colour: Vec3::new(1.0, 0.5, 0.25),
     };
-    let fog = made.app.world_mut().spawn(fog).id();
-    for (word, steps) in [("high", 32), ("ultra", 64)] {
+    let entity = made.app.world_mut().spawn(fog).id();
+    let mut cells = Vec::new();
+    for word in ["high", "ultra"] {
         made.light(word);
-        assert_eq!(state(&made, Some(fog)), (Some(steps), true, Some(true)));
+        let lit = lit(&made).expect("there is fog, and light");
+        assert_eq!((lit.boxes, lit.light), (vec![fog], made.sun));
+        let Fineness::Grid(sides) = lit.fineness else {
+            panic!("{word} is worked out pixel by pixel");
+        };
+        cells.push(sides.iter().product::<u32>());
     }
+    assert!(cells[1] > cells[0], "{cells:?}");
+    // It is brightest while the sun is low.
+    let mut brighter = |hour: u16| {
+        made.at(hour * 60);
+        made.app.update();
+        lit(&made).expect("the sun is up").brighter
+    };
+    let [noon, afternoon, evening] = [12, 15, 16].map(&mut brighter);
+    assert!(
+        0.7 < noon && noon < afternoon && afternoon < evening && evening <= 1.5,
+        "{noon} at noon, {afternoon} at three, {evening} at four"
+    );
     // It follows a change.
-    made.app.world_mut().get_mut::<FogBox>(fog).unwrap().density = 0.6;
+    let thicker = FogBox {
+        density: 0.6,
+        ..fog
+    };
+    made.app.world_mut().entity_mut(entity).insert(thicker);
     made.app.update();
-    let there = made.app.world().entity(fog);
-    let (volume, at) = there.components::<(&FogVolume, &Transform)>();
-    assert!((volume.density_factor - 0.6).abs() < 1e-6);
-    assert_eq!(at.translation, Vec3::new(1.0, 2.0, 3.0));
-    assert_eq!(at.scale, Vec3::new(4.0, 5.0, 6.0));
+    assert_eq!(lit(&made).unwrap().boxes, [thicker]);
 
     // Fog without a light would only be dark, and a light without shadows does not say where a beam ends.
     let shadows = |made: &mut Made, on: bool| {
@@ -158,18 +207,41 @@ fn fog_is_lit_while_the_setting_is_on_and_nothing_stays() {
         made.app.update();
     };
     shadows(&mut made, false);
-    assert_eq!(state(&made, Some(fog)), (None, false, Some(false)));
+    assert_eq!(lit(&made), None);
     shadows(&mut made, true);
 
-    made.set(RENDER_SCALE, SettingValue::Integer(99));
-    assert_eq!(state(&made, Some(fog)), (None, false, Some(false)));
-    made.set(RENDER_SCALE, SettingValue::Integer(100));
-    assert_eq!(state(&made, Some(fog)), (Some(64), true, Some(true)));
+    // It is there with fewer pixels too.
+    made.set(RENDER_SCALE, SettingValue::Integer(50));
+    assert!(lit(&made).is_some());
 
+    // Only a measurement wants the exact way, and only while the setting is on.
+    made.app.insert_resource(Fineness::Pixels(1024));
+    made.app.update();
+    assert_eq!(lit(&made).unwrap().fineness, Fineness::Pixels(1024));
     made.light("off");
-    assert_eq!(state(&made, Some(fog)), (None, false, Some(false)));
+    assert_eq!(lit(&made), None);
+    made.app.world_mut().remove_resource::<Fineness>();
     made.light("high");
     assert_eq!(REAL.name(), REAL_SKY);
     made.set(REAL_SKY, SettingValue::Bool(false));
-    assert_eq!(state(&made, Some(fog)), (None, false, Some(false)));
+    assert_eq!(lit(&made), None);
+}
+
+/// The look decides while the player has not chosen a value.
+#[test]
+fn the_original_look_has_no_light_in_the_air() {
+    let mut made = Made::new();
+    made.app.update();
+    let values = |made: &Made| {
+        let settings = made.app.world().resource::<Settings>();
+        (settings.get(GOD_RAYS), settings.get(VOLUMETRIC_LIGHTING))
+    };
+    assert_eq!(values(&made), (0, "off".to_owned()));
+    let words = [LOOK.name(), QUALITY.name()];
+    let enhanced = ["enhanced", "high"].map(|word| SettingValue::Text(word.to_owned()));
+    for (name, word) in words.into_iter().zip(enhanced) {
+        made.set(name, word);
+    }
+    made.app.update();
+    assert_eq!(values(&made), (60, "high".to_owned()));
 }

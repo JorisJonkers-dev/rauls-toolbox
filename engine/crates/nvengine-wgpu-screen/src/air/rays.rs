@@ -29,6 +29,10 @@ use nvengine_wgpu_seam::{PartSystems, SceneCamera};
 
 pub use draw::PASS;
 
+use super::{plainness, smooth};
+
+/// How strong the rays of a low sun are with the setting at 100. With 1 a house in front of the sun would lose its dark corners.
+const STRONGEST: f32 = 0.4;
 /// From this height above the horizon on the rays are as strong as they get, as the sine of it. It is about two degrees.
 const RISEN: f32 = 0.035;
 /// So far outside of the picture the sun may be until no ray is left, in heights of the picture.
@@ -57,7 +61,8 @@ impl RaysFrom {
             sky.air.halo
         };
         let glow = glow.max_element();
-        let strength = strength * smooth(0.0, RISEN, direction.y);
+        let risen = smooth(0.0, RISEN, direction.y);
+        let strength = strength * STRONGEST * plainness(sky) * risen;
         // The glow has the colour of the air, and a ray that of the light that falls on the ground.
         let colour = light.direct / light.direct.max_element().max(1.0e-6);
         (strength > 0.0 && glow > 0.0).then_some(Self {
@@ -89,12 +94,6 @@ impl Seen {
         let left = 1.0 - smooth(0.0, OUTSIDE, outside.length());
         (left > 0.0).then_some(Self { at, left })
     }
-}
-
-/// From 0 below `from` to 1 above `to`, without an edge.
-fn smooth(from: f32, to: f32, at: f32) -> f32 {
-    let part = ((at - from) / (to - from)).clamp(0.0, 1.0);
-    part * part * (3.0 - 2.0 * part)
 }
 
 /// Adds the system and the passes.
