@@ -8,7 +8,7 @@ use bevy::asset::{Asset, Handle};
 use bevy::ecs::system::SystemParamItem;
 use bevy::image::Image;
 use bevy::reflect::TypePath;
-use nvdata_nif::particles::{System, SystemKind};
+use nvdata_nif::particles::{Particles, System, SystemKind};
 use nvdata_nif::surface::AlphaRule;
 use nvengine_assets::material::{Compare, Factor, Mixture};
 use nvengine_assets::{AssetLoader, ConvertCtx, Converter, EngineAsset, TextureKind};
@@ -16,8 +16,46 @@ use nvengine_particles::{Rule, idle};
 
 /// The systems of particles of one model. A model without one has none, and neither has one that is missing or that cannot be
 /// read: the reader of what stands there says what is wrong with a file.
+///
+/// [`AssetLoader`] gives them for the path of a model. Code can put some of its own there, for an emitter that has no file.
 #[derive(Asset, TypePath, Debug, Default)]
-pub struct Effects(pub Vec<Effect>);
+pub struct Effects(pub(crate) Vec<Effect>);
+
+impl Effects {
+    /// Makes the systems of a model ready that code made, and asks for their textures.
+    #[must_use]
+    pub fn of(particles: &Particles, images: &mut AssetLoader<'_, Image>) -> Self {
+        let mut effects = Self::without_textures(particles);
+        effects.ask_for_textures(images);
+        effects
+    }
+
+    fn without_textures(particles: &Particles) -> Self {
+        let systems = particles.systems.iter().enumerate();
+        let effects = systems.filter_map(|(number, system)| {
+            let kind = Kind::of(system);
+            // Particles that are models of their own are not drawn yet. One without births is never seen.
+            let is_drawn = system.kind != SystemKind::Meshes;
+            let rule = Rule::of(particles, number).filter(|rule| is_drawn && rule.most() > 0)?;
+            let path = system.textures.first().filter(|path| !path.is_empty());
+            Some(Effect {
+                rule: Arc::new(rule),
+                kind,
+                cut: Cut::of(system, kind),
+                path: path.cloned(),
+                texture: None,
+            })
+        });
+        Self(effects.collect())
+    }
+
+    fn ask_for_textures(&mut self, images: &mut AssetLoader<'_, Image>) {
+        for effect in &mut self.0 {
+            let path = effect.path.as_deref();
+            effect.texture = path.map(|path| images.load(path, TextureKind::Colour));
+        }
+    }
+}
 
 /// One system of particles.
 #[derive(Debug)]
@@ -118,10 +156,7 @@ impl EngineAsset for Effects {
     }
 
     fn complete(&mut self, images: &mut SystemParamItem<'_, '_, Self::Needs>) {
-        for effect in &mut self.0 {
-            let path = effect.path.as_deref();
-            effect.texture = path.map(|path| images.load(path, TextureKind::Colour));
-        }
+        self.ask_for_textures(images);
     }
 }
 
@@ -134,25 +169,11 @@ impl Converter for EffectsConverter {
     type Out = Effects;
 
     fn convert(bytes: &[u8], _: &ConvertCtx<()>) -> Result<Effects, String> {
-        let Ok(particles) = idle(bytes) else {
-            return Ok(Effects::default());
-        };
-        let systems = particles.systems.iter().enumerate();
-        let effects = systems.filter_map(|(number, system)| {
-            let kind = Kind::of(system);
-            // Particles that are models of their own are not drawn yet. One without births is never seen.
-            let is_drawn = system.kind != SystemKind::Meshes;
-            let rule = Rule::of(&particles, number).filter(|rule| is_drawn && rule.most() > 0)?;
-            let path = system.textures.first().filter(|path| !path.is_empty());
-            Some(Effect {
-                rule: Arc::new(rule),
-                kind,
-                cut: Cut::of(system, kind),
-                path: path.cloned(),
-                texture: None,
-            })
-        });
-        Ok(Effects(effects.collect()))
+        let particles = idle(bytes);
+        Ok(particles.map_or_else(
+            |_| Effects::default(),
+            |particles| Effects::without_textures(&particles),
+        ))
     }
 }
 

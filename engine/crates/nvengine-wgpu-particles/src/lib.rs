@@ -42,6 +42,7 @@ use nvengine_assets::ConverterPlugin;
 use nvengine_wgpu_seam::PartSystems;
 
 pub use draw::Drawn;
+pub use file::Effects;
 pub use settings::PARTICLE_DENSITY;
 
 /// Draws the particles of the scene.
