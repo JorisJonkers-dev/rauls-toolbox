@@ -19,6 +19,7 @@ Role: `adapter`. The design is in [original-places.md](../../../docs/design/orig
 | `CameraNeeds` | What the parts need of the camera: pictures of the depths, the [normals and the movement](#the-normals-and-the-movement), and colours brighter than white |
 | `nvengine_wgpu_seam::normals::stored`, `normals` | The piece that reads and writes a stored normal, and what a material says so that its normals are right |
 | `nvengine_wgpu_seam::movement::corners` | The piece for a material that moves its corners by itself |
+| `Samplers` | One sampler for each way in which a texture is read. Who puts a texture on the graphics card takes its sampler from here, because all materials share a list with little room |
 | `alone` | An app in which a part draws into memory without the backend, for its tests |
 | `pane` | A pane before the camera that shows the normals or the movement as colours, for tests and for whoever builds with them |
 

@@ -28,7 +28,7 @@ use bevy::render::texture::GpuImage;
 use bevy::render::{Extract, ExtractSchedule, RenderApp};
 use nvengine_looks::{Line, add_line};
 use nvengine_settings::{SettingDef, SettingKey, Settings, declare};
-use nvengine_wgpu_seam::{CameraNeeds, PartSystems};
+use nvengine_wgpu_seam::{CameraNeeds, PartSystems, Samplers};
 
 use crate::Effect;
 
@@ -174,6 +174,7 @@ fn follow(
     filtered: Extract<'_, '_, Res<'_, Filtered>>,
     images: Extract<'_, '_, Res<'_, Assets<Image>>>,
     mut on_card: ResMut<'_, RenderAssets<GpuImage>>,
+    mut samplers: ResMut<'_, Samplers>,
     device: Res<'_, RenderDevice>,
     mut seen: Local<'_, u64>,
 ) {
@@ -185,7 +186,7 @@ fn follow(
         if let (Some(image), Some(on_card)) = (images.get(*id), on_card.get_mut(*id))
             && let ImageSampler::Descriptor(sampler) = &image.sampler
         {
-            on_card.sampler = device.create_sampler(&sampler.as_wgpu());
+            on_card.sampler = samplers.of(sampler, &device);
         }
     }
 }
