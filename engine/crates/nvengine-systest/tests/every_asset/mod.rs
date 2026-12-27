@@ -14,6 +14,7 @@ mod convert;
 mod far_land;
 mod menus;
 mod people;
+mod shown;
 mod start;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -182,6 +183,11 @@ pub fn everything(parts: &[Part], done: impl Fn(u64) + Sync, sofar: impl Fn(&Tab
             far_land::blocks(part, &mut far);
         });
         seen.table.merge(far);
+        let mut menus = Seen::default();
+        guarded(&mut seen.findings, "engine_menus", &folder, |_| {
+            shown::menus(part, &mut menus);
+        });
+        seen.merge(menus);
         sofar(&seen.table);
     }
     let files: Vec<_> = parts.iter().map(Part::files).collect();

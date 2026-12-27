@@ -32,6 +32,7 @@ nvdata-bsa = { path = "../nvdata-bsa" }
 nvdata-dds = { path = "../nvdata-dds" }
 nvdata-esm = { path = "../nvdata-esm" }
 nvdata-face = { path = "../nvdata-face" }
+nvdata-font = { path = "../nvdata-font" }
 nvdata-inflate = { path = "../nvdata-inflate" }
 nvdata-menu = { path = "../nvdata-menu" }
 nvdata-nif = { path = "../nvdata-nif" }
