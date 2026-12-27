@@ -15,7 +15,25 @@ use crate::model::write::{Blocks, NEWEST, av, shape_of, turning};
 use crate::motion::write::{add_colours, add_movement};
 use crate::motion::{Curve, Movement};
 use crate::surface::write::controller;
-use crate::surface::{Changes, SurfaceMotion};
+use crate::surface::{BillboardKind, Changes, SurfaceMotion};
+
+const VALUE_NODE: &[u8] = b"BSValueNode";
+const ODD_NUMBER: NifError =
+    NifError::Inconsistent("a node of values and its number do not belong together");
+
+/// A `BSValueNode` with its number, and with its flag when it turns with the camera.
+fn value_node(node: NiNode, turns: Option<BillboardKind>, addon: u32) -> Result<Body> {
+    let flags = match turns {
+        None => 0,
+        Some(BillboardKind::Value(flags)) if flags & 1 == 1 => flags,
+        // The reader takes one without its flag for a node that rests (claim C45 of the surfaces).
+        Some(_) => return Err(ODD_NUMBER),
+    };
+    let mut bytes = Body::Node(node).write(NEWEST)?;
+    put_u32(&mut bytes, addon);
+    bytes.push(flags);
+    Ok(Body::Opaque(bytes))
+}
 
 impl Particles {
     /// A file with these particles, for the newest of the two games. [`Particles::of`] gives the same ones for it when
@@ -35,6 +53,7 @@ impl Particles {
         let mut systems = self.systems.iter();
         for (number, object) in self.objects.iter().enumerate() {
             let kind = match &object.kind {
+                ObjectKind::Node(None) if object.addon.is_some() => VALUE_NODE,
                 ObjectKind::Node(None) => names::NODE,
                 ObjectKind::Node(Some(kind)) => kind.block().as_bytes(),
                 ObjectKind::Master { .. } => MASTER,
@@ -64,10 +83,14 @@ impl Particles {
                 children: tree.children[number].clone(),
                 effects: Vec::new(),
             };
-            let body = match &object.kind {
-                ObjectKind::Node(None) => Body::Node(node(own)),
-                ObjectKind::Node(Some(kind)) => turning(node(own), *kind)?,
-                ObjectKind::Master { most, systems } => {
+            let body = match (&object.kind, object.addon) {
+                (ObjectKind::Node(turns), Some(addon)) => value_node(node(own), *turns, addon)?,
+                (_, Some(_)) | (ObjectKind::Node(Some(BillboardKind::Value(_))), None) => {
+                    return Err(ODD_NUMBER);
+                }
+                (ObjectKind::Node(None), None) => Body::Node(node(own)),
+                (ObjectKind::Node(Some(kind)), None) => turning(node(own), *kind)?,
+                (ObjectKind::Master { most, systems }, None) => {
                     let is_system = |one: &usize| {
                         let object = self.objects.get(*one);
                         object.is_some_and(|object| object.kind == ObjectKind::System)
@@ -82,8 +105,8 @@ impl Particles {
                     put_i32s_counted(&mut bytes, &self.links(systems)?, "systems")?;
                     Body::Opaque(bytes)
                 }
-                ObjectKind::Shape(None) => Body::TriShape(shape_of(own, -1, -1)),
-                ObjectKind::Shape(Some(part)) => {
+                (ObjectKind::Shape(None), None) => Body::TriShape(shape_of(own, -1, -1)),
+                (ObjectKind::Shape(Some(part)), None) => {
                     let still = part
                         .surface
                         .as_ref()
@@ -95,7 +118,7 @@ impl Particles {
                     }
                     Body::TriShape(out.shape_without_controller(part, own, -1)?)
                 }
-                ObjectKind::System => {
+                (ObjectKind::System, None) => {
                     let system = systems.next().ok_or(DIFFER)?;
                     let shape = shape_of(own, -1, -1);
                     Body::Opaque(self.system(&mut out, system, link, shape)?)

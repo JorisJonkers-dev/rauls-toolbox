@@ -74,7 +74,7 @@ How a sequence repeats, how fast it runs and how several are mixed is the busine
 
 A block of particles names things of the model: the node that a box stands on, the mesh that sparks leave, the model of a splinter. So the reader gives the tree too, as `Particles::objects`, and each such field is a number in that list. The triangles of a shape are there when particles leave it or look like it. What shows and hides an object is in `Object::shown`, for the object where it hangs.
 
-**Nothing is worked out.** Modifiers are not sorted by their order, angles are not turned into directions, and no particle moves. That is the business of whoever moves them. `Particles::to_file` makes a file of the same fields, for tests and tools, and reading that gives the same again.
+**Nothing is worked out.** Modifiers are not sorted by their order, angles are not turned into directions, and no particle moves. That is the business of whoever moves them. Most effects of the games have their births in a sequence of the file: `Particles::play` puts what its tracks give in the place of what the controllers have of their own. `Particles::to_file` makes a file of the same fields, for tests and tools, and reading that gives the same again.
 
 `Model` and `Figure` are as they were: they name a system of particles in `left_out` and go on.
 
