@@ -35,7 +35,7 @@ A new option of the picture needs a line in `VIEWS` in `src/views.rs`. Without o
 | `needs` | Another option without which this one does nothing: a switch that has to be on (`needs`), or a choice that has to have a word (`needs_word`). While that is not so, the page says what is needed |
 | `enlarged` | What is too fine for the page. It shows a part of the picture of the game with each pixel three times as large, and the whole picture on the full screen |
 | `compares` | The two values of the test and of the sheet, when the lowest and the highest value of the option say little |
-| `is_in_a_weather` | An option that counts in the light of a weather of the game only. The made-up place has no weather, so its light is taken for one |
+| `is_in_a_weather` | An option that counts in the light of a weather of the game only. The made-up place has no weather, so its light is taken for one. The lamps in the barn burn too, and one sees them through its gate |
 | `is_faint` | What changes a pixel by one step of a screen only, so the test takes that for a difference |
 
 `tests/drawn.rs` then looks at whether enough of the picture with the lowest value differs from the one with the highest. This writes both into files, and the page around them:

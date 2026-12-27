@@ -82,7 +82,8 @@ pub struct View {
     pub compares: Option<[i64; 2]>,
     /// What it changes is one step of a screen. One sees it in a whole sky and not in a pixel.
     pub is_faint: bool,
-    /// The light is like that of a weather of a game. The made-up place has no weather, and an option can count in such a light only.
+    /// The light is like that of a weather of a game, and the lamps in the barn burn as those of a room of one. The made-up place
+    /// has no weather, and an option can count in such a light only.
     pub is_in_a_weather: bool,
     /// The colours of the place, for an option that changes something of them.
     pub tint: Option<Tint>,
@@ -272,12 +273,13 @@ pub const VIEWS: &[View] = &[
         NIGHT,
     )
     .tinted(Tint::ColdNight),
-    // The end of the house, which the sun only grazes shortly before noon. The line between the two pictures goes over it.
+    // Outside and in a room: the side of the barn, which the sun only grazes about noon, and through its open gate the lamps on the
+    // floor and on the walls. The line between the two pictures goes through the gate.
     View::of(
         "graphics.natural-shading",
-        [-5.6, -6.6],
-        place(-10.5, 2.0, -14.5),
-        [8, 12, 11, 20],
+        [-4.6, 17.6],
+        place(-11.0, 1.5, 16.0),
+        [8, 12, 12, 40],
     )
     .in_a_weather()
     .needs(REAL_SKY),
