@@ -3,6 +3,8 @@
 //! What is different in a model on one person: its textures, the shape and the colour of the face, and the parts that are not
 //! shown.
 
+use std::sync::Arc;
+
 use bevy::asset::{Assets, Handle};
 use bevy::ecs::system::{Res, SystemParam};
 use bevy::image::Image;
@@ -11,7 +13,7 @@ use nvengine_assets::material::Shading;
 use nvengine_assets::{
     AssetLoader, FaceColours, FaceShapes, Part, Skeleton, SkinnedModel, TextureKind,
 };
-use nvengine_render::{ModelChanges, PartsOf, SkinModel};
+use nvengine_render::{FaceNumbers, ModelChanges, PartsOf, SkinModel};
 
 /// The files of one model on one person.
 pub struct Files {
@@ -68,11 +70,42 @@ impl Loaders<'_> {
     }
 }
 
+/// What there is to work out for one model on one person. It holds all that it needs, so any thread can do it.
+#[derive(Default)]
+pub struct Work {
+    /// The number of the part that is the face, its mesh, and the shapes with how much of each this person has.
+    shape: Option<(usize, Mesh, FaceShapes, Arc<FaceNumbers>)>,
+    colours: Option<(FaceColours, Arc<FaceNumbers>)>,
+}
+
+/// What came out of that.
+#[derive(Default)]
+pub struct Face {
+    /// The number of the part that is the face, with its mesh in the shape of this person.
+    pub mesh: Option<(usize, Mesh)>,
+    /// What the numbers do to the colours of the skin, when they do anything.
+    pub picture: Option<Image>,
+}
+
+impl Work {
+    /// Does it. That takes some milliseconds.
+    pub fn does(self) -> Face {
+        let mesh = self.shape.and_then(|(at, mesh, shapes, numbers)| {
+            let mesh = shapes.on(&mesh, &numbers.both_sides, &numbers.one_side)?;
+            Some((at, mesh))
+        });
+        let picture = self
+            .colours
+            .and_then(|(colours, numbers)| colours.picture(&numbers.both_sides, &numbers.one_side));
+        Face { mesh, picture }
+    }
+}
+
 /// The files with faces that are there.
 #[derive(SystemParam)]
 pub struct Faces<'w> {
     shapes: Res<'w, Assets<FaceShapes>>,
-    pub colours: Res<'w, Assets<FaceColours>>,
+    colours: Res<'w, Assets<FaceColours>>,
 }
 
 impl Faces<'_> {
@@ -81,25 +114,41 @@ impl Faces<'_> {
         shapes && files.colours.iter().all(|file| self.colours.contains(file))
     }
 
-    /// The number of the part that is the face, with its mesh in the shape of this person. A file with shapes is for one part:
-    /// the one with the most corners for which it has enough.
-    pub fn on(
+    /// What there is to do for a model on a person. All of the files are there.
+    pub fn work(
         &self,
         files: &Files,
         changes: &ModelChanges,
         model: &SkinnedModel,
-        shown: &[bool],
         meshes: &Assets<Mesh>,
-    ) -> Option<(usize, Mesh)> {
+    ) -> Work {
+        let colours = files.colours.as_ref().zip(changes.shade.as_ref());
+        let colours = colours.and_then(|(file, (_, numbers))| {
+            Some((self.colours.get(file)?.clone(), Arc::clone(numbers)))
+        });
+        Work {
+            shape: self.shape(files, changes, model, meshes),
+            colours,
+        }
+    }
+
+    /// A file with shapes is for one part: the one with the most corners for which it has enough.
+    fn shape(
+        &self,
+        files: &Files,
+        changes: &ModelChanges,
+        model: &SkinnedModel,
+        meshes: &Assets<Mesh>,
+    ) -> Option<(usize, Mesh, FaceShapes, Arc<FaceNumbers>)> {
         let shapes = self.shapes.get(files.shapes.as_ref()?)?;
         let numbers = changes.shape.as_ref()?;
+        let shown = shown(&model.names, changes.without.as_deref());
         let parts = model.parts.iter().enumerate().filter(|(at, _)| shown[*at]);
         let parts = parts.filter_map(|(at, part)| Some((at, meshes.get(&part.mesh)?)));
         let fitting = parts.filter(|(_, mesh)| shapes.fits(mesh.count_vertices()));
         let (at, mesh) =
             fitting.max_by_key(|(at, mesh)| (mesh.count_vertices(), usize::MAX - at))?;
-        let mesh = shapes.on(mesh, &numbers.both_sides, &numbers.one_side)?;
-        Some((at, mesh))
+        Some((at, mesh.clone(), shapes.clone(), Arc::clone(numbers)))
     }
 }
 

@@ -3,6 +3,7 @@
 //! The figures without a graphics card: what is made is read from the entities.
 
 use std::fs;
+use std::time::{Duration, Instant};
 
 use bevy::asset::AssetApp;
 use bevy::diagnostic::FrameCountPlugin;
@@ -13,7 +14,7 @@ use nvdata_testkit::TempDir;
 use nvengine_assets::{
     AssetPlugins, AssetReport, AssetSource, FaceColours, FaceShapes, GameFiles, Layers, Loads,
 };
-use nvengine_render::{RenderBackend, SceneFrame};
+use nvengine_render::{PartsOf, RenderBackend, SceneFrame};
 use nvengine_testkit::person::{ARMS, Clothes, Stance, body, body_with, person, plain, skeleton};
 
 use super::*;
@@ -223,6 +224,52 @@ fn somebody_is_the_plain_figure_until_a_picture_had_the_skin_in_it() {
     assert_eq!([2, 3].map(|local| drawing.parts(local)), [[2, 0], [0, 1]]);
     drawing.load(&all);
     assert_eq!(drawing.parts(2), [0, 1]);
+}
+
+#[test]
+fn a_frame_without_time_dresses_one_and_a_face_is_worked_out_beside_the_frames() {
+    let mut drawing = Drawing::new();
+    let one = dressed(0.0, &[BODY]);
+    drawing.load(&[(1, &one)]);
+    drawing
+        .app
+        .insert_resource(Portion::of(Some(Duration::ZERO)));
+    let left = |drawing: &Drawing| drawing.app.world().resource::<StillToCome>().people;
+    let [two, three] = [2.0, 3.0].map(|metres| dressed(metres, &[BODY]));
+    let all = [(1, &one), (2, &two), (3, &three)];
+    for people in [1, 0] {
+        drawing.frame(&all);
+        assert_eq!(left(&drawing), people);
+    }
+    assert!([2, 3].iter().all(|local| drawing.parts(*local)[1] == 1));
+
+    // Numbers of their own, for a file that does not say anything.
+    let mut four = dressed(4.0, &[BODY]);
+    let numbers = Arc::new(FaceNumbers::default());
+    let changes = ModelChanges {
+        shade: Some((PartsOf::All, numbers)),
+        ..ModelChanges::default()
+    };
+    let skin = four.skin.as_mut().unwrap();
+    skin.models = skin
+        .models
+        .iter()
+        .map(|model| SkinModel {
+            changes: Some(Arc::new(changes.clone())),
+            ..model.clone()
+        })
+        .collect();
+    drawing.frame(&[(4, &four)]);
+    assert_eq!((left(&drawing), drawing.parts(4)), (1, [2, 0]));
+    let begins = Instant::now();
+    while left(&drawing) > 0 {
+        assert!(
+            begins.elapsed() < Duration::from_secs(30),
+            "nobody works it out"
+        );
+        drawing.frame(&[(4, &four)]);
+    }
+    assert_eq!(drawing.parts(4), [2, 1]);
 }
 
 #[test]
