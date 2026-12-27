@@ -43,18 +43,22 @@ use bevy::mesh::{Indices, Mesh, Mesh3d, MeshVertexAttributeId, PrimitiveTopology
 use bevy::pbr::{MeshMaterial3d, StandardMaterial};
 use bevy::render::render_resource::PipelineCache;
 use bevy::render::{Render, RenderApp, RenderSystems};
+use bevy::tasks::{AsyncComputeTaskPool, Task, TaskPool, block_on};
 use bevy::transform::components::{GlobalTransform, Transform};
-use nvengine_assets::{AlphaUse, FaceColours, Matcher, Part, Place, Skeleton, SkinnedModel};
+use nvengine_assets::{AlphaUse, Matcher, Part, Place, Skeleton, SkinnedModel};
 use nvengine_loop::Stage;
 use nvengine_render::{
     FaceNumbers, FigureState, InstanceId, ModelChanges, PlainPart, Shape, SkinModel, SkinState,
+    StillToCome,
 };
 use nvengine_wgpu_seam::{SceneCamera, ViewBuffer};
+use nvengine_world::Portion;
 
 use crate::backend::{Inbox, WgpuBackend};
+use crate::draw::LATER;
 use crate::surface::{self, Own, SurfaceKey, SurfaceMaterial};
 
-use self::own::{Faces, Files, Loaders};
+use self::own::{Face, Faces, Files, Loaders, Work};
 
 /// The colour of a plain figure. It is a choice of this engine.
 const PLAIN: Color = Color::srgb(0.68, 0.62, 0.54);
@@ -198,6 +202,8 @@ struct Coming {
     skeleton: (Arc<str>, Handle<Skeleton>),
     models: Arc<[SkinModel]>,
     files: Vec<Files>,
+    /// What is worked out for this person alone, one for each model, as soon as the files are there.
+    faces: Option<Task<Vec<Face>>>,
 }
 
 /// A bone of somebody.
@@ -220,6 +226,8 @@ pub fn add(app: &mut App, backend: &WgpuBackend) {
             .add_systems(Render, look_at_shaders.in_set(RenderSystems::Cleanup));
     }
     app.insert_resource(whole)
+        .init_resource::<Portion>()
+        .init_resource::<StillToCome>()
         .insert_resource(Crowd {
             inbox: backend.inbox(),
             figures: HashMap::new(),
@@ -326,6 +334,7 @@ fn take(mut commands: Commands<'_, '_>, mut crowd: ResMut<'_, Crowd>, mut loader
                 files: models.map(|model| loaders.files(model)).collect(),
                 skeleton: (Arc::clone(&skin.skeleton), loaders.skeleton(&skin.skeleton)),
                 models: skin.models,
+                faces: None,
             });
         }
         crowd.figures.insert(id, figure);
@@ -393,8 +402,15 @@ struct Workshop<'w> {
     matcher: Matcher<'w>,
 }
 
-/// Puts on every skin whose files are there, and takes the plain figure away from who does not need it any more.
-fn dress(mut commands: Commands<'_, '_>, mut crowd: ResMut<'_, Crowd>, mut workshop: Workshop<'_>) {
+/// Puts on the skins whose files are there, as many as the portion of this frame allows, and takes the plain figure away from who
+/// does not need it any more.
+fn dress(
+    mut commands: Commands<'_, '_>,
+    mut crowd: ResMut<'_, Crowd>,
+    mut workshop: Workshop<'_>,
+    portion: Res<'_, Portion>,
+    mut still_to_come: ResMut<'_, StillToCome>,
+) {
     let Crowd {
         figures,
         shapes,
@@ -403,21 +419,26 @@ fn dress(mut commands: Commands<'_, '_>, mut crowd: ResMut<'_, Crowd>, mut works
         ready,
         ..
     } = &mut *crowd;
-    // The face of one person takes some milliseconds, so there is one new face in a frame, and the others wait.
-    let mut has_face = false;
+    let is_limited = portion.is_limited();
+    let portion = portion.begins();
+    let (mut has_one, mut left) = (false, 0);
     for figure in figures.values_mut() {
         let coming = figure.coming.take_if(|coming| {
-            let is_face = coming.files.iter().any(Files::has_face);
-            let comes = !(is_face && has_face) && workshop.has(coming);
-            has_face |= comes && is_face;
+            // All faces are begun at once, also those of who is dressed in a later frame.
+            let is_there = workshop.has(coming) && workshop.has_faces(coming, is_limited);
+            let comes = is_there && !(has_one && portion.is_over());
+            has_one |= comes;
+            left += usize::from(!comes);
             comes
         });
-        if let Some(coming) = coming {
+        if let Some(mut coming) = coming {
             if let Some(before) = figure.worn.take() {
                 before.take_off(&mut commands);
             }
             let models = coming.models.iter().zip(&coming.files);
+            let mut faces = coming.faces.take().map(block_on).into_iter().flatten();
             let fits = models.map(|(model, files)| {
+                let face = faces.next().unwrap_or_default();
                 let changes = model.changes.as_ref();
                 let key = FitKey {
                     skeleton: Arc::clone(&coming.skeleton.0),
@@ -425,10 +446,12 @@ fn dress(mut commands: Commands<'_, '_>, mut crowd: ResMut<'_, Crowd>, mut works
                     changes: changes.map(|changes| Arc::as_ptr(changes).addr()),
                 };
                 fits.get(key, || {
-                    workshop.fit(shades, &coming.skeleton, (model, files))
+                    workshop.fit(shades, &coming.skeleton, (model, files), face)
                 })
             });
-            let fits = fits.collect();
+            let fits: Vec<_> = fits.collect();
+            let parts = fits.iter().map(|fitted| fitted.parts.len()).sum::<usize>();
+            portion.costs(LATER * u32::try_from(parts).unwrap_or(u32::MAX));
             figure.worn = Some(Worn::on(&mut commands, figure.entity, coming, fits));
             figure.changed = true;
         }
@@ -455,6 +478,9 @@ fn dress(mut commands: Commands<'_, '_>, mut crowd: ResMut<'_, Crowd>, mut works
             }
             figure.show_plain(&mut commands, shapes, &mut workshop);
         }
+    }
+    if still_to_come.people != left {
+        still_to_come.people = left;
     }
 }
 
@@ -559,12 +585,35 @@ impl Workshop<'_> {
         self.skeletons.contains(&coming.skeleton.1) && coming.files.iter().all(has)
     }
 
+    /// Whether the faces of a skin are worked out, once all of its files are there. That is done beside the frames. Where frames
+    /// have no limit it is there when somebody asks, because a picture has to be the same in every run.
+    fn has_faces(&self, coming: &mut Coming, is_limited: bool) -> bool {
+        if !coming.files.iter().any(Files::has_face) {
+            return true;
+        }
+        let task = coming.faces.get_or_insert_with(|| {
+            let none = ModelChanges::default();
+            let models = coming.models.iter().zip(&coming.files);
+            let work = models.map(|(body, files)| {
+                let changes = body.changes.as_deref().unwrap_or(&none);
+                let model = self.models.get(&files.model);
+                let work = |model| self.faces.work(files, changes, model, &self.meshes);
+                model.map_or_default(work)
+            });
+            let work: Vec<_> = work.collect();
+            let pool = AsyncComputeTaskPool::get_or_init(TaskPool::default);
+            pool.spawn(async move { work.into_iter().map(Work::does).collect() })
+        });
+        !is_limited || task.is_finished()
+    }
+
     /// Puts a model on a skeleton, with what is changed in it. All of the files are there.
     fn fit(
         &mut self,
         shades: &mut Shared<usize, DrawnShade>,
         (skeleton_path, bones): &(Arc<str>, Handle<Skeleton>),
         (body, files): (&SkinModel, &Files),
+        Face { mesh, picture }: Face,
     ) -> Fitted {
         let skeleton = self.skeletons.get(bones).expect("the skeleton is there");
         let model = self.models.get(&files.model).expect("the model is there");
@@ -574,24 +623,16 @@ impl Workshop<'_> {
         let fit = self
             .matcher
             .fit((skeleton_path, skeleton), (&body.path, model), head);
-        let shade = files.colours.as_ref().zip(changes.shade.as_ref());
-        let shade = shade.map(|(file, (parts, numbers))| {
+        let shade = changes.shade.as_ref().map(|(parts, numbers)| {
             let key = Arc::as_ptr(numbers).addr();
-            let colours = self.faces.colours.get(file);
-            let shade = shades.get(key, || {
-                let picture =
-                    |colours: &FaceColours| colours.picture(&numbers.both_sides, &numbers.one_side);
-                let picture = colours.and_then(picture);
-                DrawnShade {
-                    picture: picture.map(|picture| self.images.add(picture)),
-                    _numbers: Arc::clone(numbers),
-                }
+            let shade = shades.get(key, || DrawnShade {
+                picture: picture.map(|picture| self.images.add(picture)),
+                _numbers: Arc::clone(numbers),
             });
             (parts, shade)
         });
         let shown = own::shown(&model.names, changes.without.as_deref());
-        let shaped = self.faces.on(files, changes, model, &shown, &self.meshes);
-        let (shaped, mut mesh) = shaped.unzip();
+        let (shaped, mut mesh) = mesh.unzip();
         let mut parts = Vec::new();
         let all = model.parts.iter().zip(&model.names).zip(fit.parts);
         for (at, ((part, name), fit)) in all.enumerate() {
