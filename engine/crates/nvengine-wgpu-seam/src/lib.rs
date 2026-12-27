@@ -24,6 +24,7 @@ mod camera;
 mod light;
 pub mod movement;
 pub mod normals;
+pub mod pane;
 mod view;
 
 use bevy::app::{App, Plugin, PluginGroup, PluginGroupBuilder, PostUpdate, Update};
