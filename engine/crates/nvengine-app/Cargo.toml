@@ -35,6 +35,7 @@ nvengine-settings = { path = "../nvengine-settings" }
 nvengine-sky = { path = "../nvengine-sky" }
 nvengine-ui = { path = "../nvengine-ui" }
 nvengine-ui-bevy = { path = "../nvengine-ui-bevy" }
+nvengine-wgpu-particles = { path = "../nvengine-wgpu-particles" }
 nvengine-world = { path = "../nvengine-world" }
 nvplay-contract = { path = "../../../crates/nvplay-contract" }
 nvsim-actors = { path = "../../../crates/nvsim-actors" }
