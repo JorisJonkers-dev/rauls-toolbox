@@ -20,6 +20,8 @@
 mod before;
 #[path = "picture/flow.rs"]
 mod flow;
+#[path = "picture/foot.rs"]
+mod foot;
 #[path = "picture/ground.rs"]
 mod ground;
 #[path = "picture/light.rs"]
@@ -115,6 +117,10 @@ fn all_steps() {
     step("there is no hole between two cells", ground::no_hole);
     step("a cell that is far away is gone", ground::far_is_gone);
     step("a hill throws its shadow on the ground", ground::shadows);
+    step(
+        "a low foot has its shadow, and a wall no stripes",
+        foot::shadow,
+    );
     step("each point mixes the textures by itself", ground::mixed);
     step("the room has only what is in it", ground::room);
     step("an arrow points where it is solid", turned::arrows);
@@ -276,10 +282,12 @@ impl Shown {
         let made_up = made_up.and("Surface.esp", surfaces::plugin());
         let made_up = made_up.and("Many.esp", many::plugin());
         let made_up = made_up.and("Mixed.esp", mixed::plugin());
+        let made_up = made_up.and("Foot.esp", foot::plugin());
         let files = people::files().into_iter().chain(turned::files());
         let files = files.chain(light::files()).chain(lit::files());
         let files = files.chain(shapes::files()).chain(surfaces::files());
         let files = files.chain(many::files()).chain(mixed::files());
+        let files = files.chain(foot::files());
         let made_up = made_up.with_files(files);
         let folder = world::show(&mut app, target, &made_up, &Yard);
         // Else the picture stays empty on a card that refuses something, and nobody reads why.

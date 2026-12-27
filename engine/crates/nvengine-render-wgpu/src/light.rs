@@ -54,10 +54,11 @@ pub const NATURAL_SHADING: SettingKey<bool> = SettingKey::new("graphics.natural-
 /// nearly white.
 const SUN: f32 = 2000.0;
 pub const SKY: f32 = 300.0;
-/// So far above a surface the shadow on it is looked up, in dots of its picture times the square root of two. Without that a
-/// surface throws shadows on itself, and with much of it a shadow begins away from the foot that throws it. Bevy has 1.8. With 0.6
-/// slopes got darker all over in pictures of real places, and with none they had stripes.
-const ABOVE: f32 = 1.0;
+/// So far above a surface the shadow on it is looked up, in dots of its map times the square root of two. A thing loses so much
+/// of its height in its shadow, which takes a foot from somebody far away. With too little of it a surface throws shadows on
+/// itself: two points of a plain wall beside each other differ by up to 15 of 255 with 0.6, by 7 with 1.0 and by 3 with this.
+/// Bevy has 1.8.
+const ABOVE: f32 = 1.3;
 
 /// The widest cone that Bevy can have, in radians from its middle to its side. That is 170 degrees from side to side.
 const WIDEST: f32 = 85.0 / 180.0 * PI;

@@ -84,7 +84,8 @@ In a program of the engine there are six [settings](engine-settings.md):
 - **With the enhanced look** a side that the sun only grazes is as light as in the real world (`graphics.natural-shading`). With the
   original look it is darker, and nothing else is another one.
 - **Houses, posts and all else throw shadows** away from the sun or the moon. They are long when it is low and turn with the hours. The
-  light of the one goes out before that of the other comes. Without either there is none. The shadow of somebody begins at their feet.
+  light of the one goes out before that of the other comes. Without either there is none. Far from the camera a shadow has not all of
+  a low thing, such as a foot: it loses some centimetres of the height.
 - **Stars come out in the order of their brightness** as the sun goes down, and the full moon hides the faint ones. Nothing is
   seen through the dark side of the moon, which has a faint light of its own around a new moon.
 - **The Milky Way turns with the stars.** It is bright on a night without the moon, best in the direction of its middle: low in the
