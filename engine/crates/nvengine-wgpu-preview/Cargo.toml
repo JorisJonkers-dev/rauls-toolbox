@@ -25,7 +25,6 @@ nvengine-wgpu-screen = { path = "../nvengine-wgpu-screen" }
 nvengine-wgpu-seam = { path = "../nvengine-wgpu-seam" }
 nvengine-world = { path = "../nvengine-world" }
 nvsim-world = { path = "../../../crates/nvsim-world" }
-tracing.workspace = true
 
 [dev-dependencies]
 nvdata-testkit = { path = "../../../crates/nvdata-testkit" }
