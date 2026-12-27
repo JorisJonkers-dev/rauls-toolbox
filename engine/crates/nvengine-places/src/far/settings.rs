@@ -32,7 +32,7 @@ pub(super) fn defs() -> [SettingDef; 4] {
             "How far you see buildings and other large things, in cells of 59 metres. The largest ones are \
              seen three times as far. With 0 there are none beyond the cells around you.",
             0..=128,
-            24,
+            20,
         ),
         SettingDef::number(
             TREES,

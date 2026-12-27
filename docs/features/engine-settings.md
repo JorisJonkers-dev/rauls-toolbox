@@ -41,7 +41,7 @@ The settings that are there now:
 | `graphics.terrain-specular`: whether the ground shines where its textures have gloss. In the original game it is dull | on or off | off, and on in the style Enhanced | at once |
 | `graphics.natural-shading`: whether by day, in the light of a weather of the game, a side that the sun only grazes is as light as in the real world. Without it such a side is darker | on or off | off, and on in the style Enhanced | at once |
 | `far.land`: how many cells away the finest land of the far view is seen. Each coarser one is seen twice as far | 1 to 32 | 8 | at once |
-| `far.things`, `far.trees`: how many cells away far things and far trees are seen. Things that are marked for it are seen three times as far | 0 to 128 | 24 | at once |
+| `far.things`, `far.trees`: how many cells away far things and far trees are seen. Things that are marked for it are seen three times as far | 0 to 128 | 20 for things, 24 for trees | at once |
 | `far.memory`: the most memory of the graphics card for the far view, in megabytes | 32 to 4096 | 350 | at once |
 | `sky.real`: whether the sky is [the real one](engine-sky.md) | on or off | on | at once |
 | `sky.place`: from where the real sky is seen. `game` is where the game is set | `game`, `las-vegas`, `washington` | `game` | at once |
