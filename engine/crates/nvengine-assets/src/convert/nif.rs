@@ -14,6 +14,7 @@ use nvdata_nif::motion::{Motion, Movement};
 use nvdata_nif::surface::{Changes, SurfaceMotion};
 use nvengine_world::axes::{direction_to_bevy, to_bevy};
 
+use super::segments::{self, SEGMENT};
 use super::{ConvertCtx, Converter, material, skin};
 use crate::material::{Material, Shading};
 use crate::model::{AlphaUse, Draft, Look, Model};
@@ -103,6 +104,9 @@ pub(super) fn draft(part: &ModelPart) -> Result<Draft, String> {
     }
     if let Some(uv) = &part.uv {
         mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, uv.clone());
+    }
+    if let Some(segments) = segments::of_corners(part) {
+        mesh.insert_attribute(SEGMENT, segments);
     }
     let material = material(part);
     // What the corners of a hair store are no colours: claim C26 of `specs/actors/looks-of-a-person.md`.
