@@ -10,7 +10,7 @@ alters a reader of game files lands only after this lane passed on a machine tha
 
 ## State
 
-Built. Sixteen test files in the root workspace and one in the engine workspace make up the lane. It needs a real install,
+Built. Seventeen test files in the root workspace and one in the engine workspace make up the lane. It needs a real install,
 so CI does not run it on a pull request; it runs on machines that have the game.
 
 ## How to make a report that you can send
@@ -74,6 +74,58 @@ the readers `report.md` is there already and says that the engine is not in it y
 After the build each part took one to two seconds for each GB, with 3 GB of made-up textures and small models and the files in
 the memory of a fast machine. Models and sounds of a game are more work and a disk is slower, so give a whole install some
 minutes more. While the tests read, a line says how far they are, and the report says how long each part took.
+
+## Which functions your mods call
+
+The same run counts which script functions your mods call, and finds the number by which a compiled script calls each. No
+page that was read states these numbers. To run only this:
+
+```sh
+cargo xtask game-data --game "/path/to/Fallout New Vegas" --mods "<folder of an Instance>" -- -E 'test(called_functions)'
+```
+
+It writes two files into the folder of the report, and two more for Fallout 3 when you name it:
+
+- `game_data_called_functions.new_vegas.page.txt`, a page for people:
+  - how many scripts keep a text that fits their bytes, and why the others do not fit;
+  - the families of functions, the one first whose missing functions most mods call;
+  - each function with how many mods call it, how often, how often the game does, its number and in how many
+    different scripts the two were seen together, and whether it has a row or a body;
+  - the numbers for which no name is certain, and the names that were not paired, with the reason.
+- `game_data_called_functions.new_vegas.lines.txt`, the functions once more with tabs between, for a program.
+
+Four places are read: the compiled scripts of plugins, the texts that plugins keep beside them, the conditions in records,
+and the text files in `nvse/plugins/scripts` and `nvse/user_defined_functions`. Every mod in the folder counts, also one that
+no Profile uses.
+
+**How a name gets its number.** The text of a script and its bytes are compared, statement by statement. When all of it
+fits, the name at each call belongs to the number at the same place. When anything differs, the script pairs nothing and
+only its numbers count. Some calls are compared less closely: those inside the arguments of an extender's function, and
+those behind which more words stand than the bytes have, because the compiler of the game leaves such words out. Two
+different scripts have to agree on them. A name with two numbers, a number with two names, and a number that a page gives to
+another plugin are told and not paired. A text in which somebody changed only a name, to that of a function with the same
+arguments, fits all the same. So the page says in how many different scripts each pair was seen, and one or two say less. A
+copy of a script is no other script.
+
+**What came out for the games alone**, without a mod (`[observed]` by this count):
+
+| | New Vegas with its add-ons | Fallout 3 with its add-ons |
+| --- | ---: | ---: |
+| Compiled scripts | 14,514 | 11,841 |
+| Their text fits | 14,503 | 11,835 |
+| There is no text | 3 | 1 |
+| Functions that are called | 440 | 368 |
+| Of these, with a certain number | 323 | 278 |
+| Of these, seen with it in one script only | 43 | 47 |
+| Names that share their number with another name | 60 | 26 |
+
+All 230 functions that have a number in both games have the same one in both. Where a condition can name a function too,
+its number in a script is that of the condition and 0x1000 more: 109 functions of New Vegas and 89 of Fallout 3, and none
+is another. A called function without a certain number stands in conditions only, or shares its number with another name,
+and one of New Vegas was seen with two numbers.
+
+**What is in the files.** Names of functions and numbers. A name that is not on our list of functions is written only when it
+stands at a call of a text that fits. No line of a script is in them, and no name of a script, a mod or a file.
 
 ## How to run the whole lane
 
@@ -143,6 +195,13 @@ The task sets `NVENGINE_GAME_DATA_REQUIRED=1` itself.
 - The program folder of a game, above its data folder, is not in `report.md`. Another test of the lane reads the
   programs in it.
 - When a reader panics, the lane prints the line of code and not the text of the panic, which could quote the file.
+- The count of functions was tried on the files of both games and on made-up mods, not on real ones. So no call of an
+  extender's function was met in a real file yet.
+- Two names of one function, such as a short and a long one, are told apart from a changed text only by a row that has both
+  names. Without such a row neither gets the number.
+- Scripts in the second language of the extender are counted by the numbers in their bytes.
+- In a text file only names of our list count, or names that a plugin showed at a call.
+- A mod that others need counts as one mod. How many need it is not counted.
 - The script decoder runs with an empty function table, so every call counts as an opcode not in the table
   (`game_data_script_decode.rs`).
 - The test-file table in `docs/testing.md` lists every `tests/game_data*.rs` file; `cargo xtask game-data` runs the
@@ -154,12 +213,13 @@ The task sets `NVENGINE_GAME_DATA_REQUIRED=1` itself.
   write (`nvdata_testkit::game_data::Table`). The lists of kinds and of blocks are in
   `crates/nvdev-systest/tests/every_file/`, and what the engine does is in
   `engine/crates/nvengine-systest/tests/every_asset/`. Nextest profile `game-data` in `.config/nextest.toml`. Helper:
-  `nvdata_testkit::game_data` in [`nvdata-testkit`](../../crates/nvdata-testkit/).
+  `nvdata_testkit::game_data` in [`nvdata-testkit`](../../crates/nvdata-testkit/). The count of functions is
+  `nvdata_script::pairing` in [`nvdata-script`](../../crates/nvdata-script/).
 - Test files: `crates/nvdata-bsa/tests/game_data_archives.rs`, `crates/nvdata-esm/tests/game_data_plugins.rs`,
-  `crates/nvdata-pe/tests/game_data_executables.rs`, `crates/nvdata-vfs/tests/game_data_precedence.rs` and twelve in
+  `crates/nvdata-pe/tests/game_data_executables.rs`, `crates/nvdata-vfs/tests/game_data_precedence.rs` and thirteen in
   `crates/nvdev-systest/tests/` (`assets`, `load_order`, `lodwright_plugins`, `loot_plugins`, `observed_archives`,
-  `observed_faces_lips_and_trees`, `observed_plugins`, `observed_textures`, `records`, `script_decode`, `table_files`,
-  `ttwright_archives`), and `engine/crates/nvengine-systest/tests/game_data_table_engine.rs`. The four observed files count
+  `observed_faces_lips_and_trees`, `observed_plugins`, `observed_textures`, `records`, `script_decode`,
+  `table_called_functions`, `table_files`, `ttwright_archives`), and `engine/crates/nvengine-systest/tests/game_data_table_engine.rs`. The four observed files count
   what the specs in `specs/observations/` claim and print numbers only.
 - Components: [nvdata](../components/nvdata.md), [nvdev](../components/nvdev.md). The rules for game data are in
   [LEGAL.md](../../LEGAL.md). The unit tests of the task are in `xtask/src/game_data.rs`.
