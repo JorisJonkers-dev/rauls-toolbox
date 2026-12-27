@@ -16,6 +16,7 @@
 #![forbid(unsafe_code)]
 
 mod convert;
+mod face;
 mod figure;
 mod loader;
 pub mod material;
@@ -30,9 +31,10 @@ use bevy::image::ImagePlugin;
 use bevy::mesh::MeshPlugin;
 
 pub use convert::{
-    ConvertCtx, Converter, DdsConverter, EngineAsset, KfConverter, NifConverter, SkeletonConverter,
-    SkinConverter,
+    ColoursConverter, ConvertCtx, Converter, DdsConverter, EngineAsset, KfConverter, NifConverter,
+    ShapesConverter, SkeletonConverter, SkinConverter,
 };
+pub use face::{FaceColours, FaceShapes};
 pub use figure::{
     Animation, Bone, Doubts, Filed, Fit, Found, MAX_BONES, Matcher, Moves, PartFit, Place, Pose,
     Skeleton, SkinnedModel,
@@ -80,5 +82,7 @@ impl PluginGroup for AssetPlugins {
             .add(ConverterPlugin::<SkeletonConverter>::default())
             .add(ConverterPlugin::<SkinConverter>::default())
             .add(ConverterPlugin::<KfConverter>::default())
+            .add(ConverterPlugin::<ShapesConverter>::default())
+            .add(ConverterPlugin::<ColoursConverter>::default())
     }
 }

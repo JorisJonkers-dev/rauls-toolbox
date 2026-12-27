@@ -3,8 +3,10 @@
 //! Models with a skin from NIF files: with the bones that move their corners, or standing in the pose of
 //! the file.
 
+use std::collections::HashSet;
+
 use nvdata_nif::NifFile;
-use nvdata_nif::figure::{Figure, FigurePart};
+use nvdata_nif::figure::{BodyPart, Figure, FigurePart};
 use nvdata_nif::model::{LeftOut, ModelPart, Transform};
 
 use super::nif::{draft, is_mirrored};
@@ -37,7 +39,9 @@ impl Converter for SkinConverter {
 
     fn convert(bytes: &[u8], _: &ConvertCtx<()>) -> Result<SkinnedModel, String> {
         let mut figure = Figure::read(bytes).map_err(|error| error.to_string())?;
-        figure.parts.retain(|part| !part.hidden);
+        figure
+            .parts
+            .retain_mut(|part| !part.hidden && is_whole_body(part));
         check(&figure)?;
         let rest = figure.places(|_, node| node.transform);
         // `check` made sure that no number is too large.
@@ -52,9 +56,11 @@ impl Converter for SkinConverter {
         let mut model = SkinnedModel {
             nodes: nodes.collect(),
             gaps,
+            hangs_from: figure.hangs_from,
             ..SkinnedModel::default()
         };
-        for part in figure.parts {
+        for mut part in figure.parts {
+            model.names.push(std::mem::take(&mut part.name));
             let moved = Moved::of(part, &rest);
             // The bones have the place of the part, so its corners stay in its own space.
             let mut draft = draft(&moved.part)?;
@@ -77,9 +83,38 @@ pub(super) fn standing(file: &NifFile) -> Result<(Vec<Draft>, Vec<LeftOut>), Str
     let figure = Figure::of(file).map_err(|error| error.to_string())?;
     let rest = figure.places(|_, node| node.transform);
     let parts = figure.parts.into_iter();
-    let parts = parts.filter(|part| part.skin.is_some() && !part.hidden);
+    let parts = parts.filter_map(|mut part| {
+        let is_shown = part.skin.is_some() && !part.hidden && is_whole_body(&mut part);
+        is_shown.then_some(part)
+    });
     let parts = parts.map(|part| draft(&Moved::of(part, &rest).stand()));
     Ok((parts.collect::<Result<_, _>>()?, figure.left_out))
+}
+
+/// Takes off what closes a body where a limb came off, and says whether anything is left. Nobody has lost a limb yet.
+/// Which numbers of a body part stand for it is claim C13 of `specs/nif/skins-and-animations.md`, and that it is not seen
+/// on a whole body is claim C18 of `specs/actors/looks-of-a-person.md`.
+fn is_whole_body(part: &mut FigurePart) -> bool {
+    let pieces = part.skin.iter().flat_map(|skin| &skin.partitions);
+    let closes = |body: BodyPart| matches!(body.number, 100..=113 | 200..=213);
+    let mut caps = HashSet::new();
+    for piece in pieces.filter(|piece| piece.body_part.is_some_and(closes)) {
+        for triangle in &piece.triangles {
+            // The reader made sure that each corner is there. The two lists can begin a triangle at another corner.
+            let mut corners = triangle.map(|corner| piece.vertices[usize::from(corner)]);
+            corners.sort_unstable();
+            caps.insert(corners);
+        }
+    }
+    if caps.is_empty() {
+        return true;
+    }
+    part.part.triangles.retain(|triangle| {
+        let mut corners = *triangle;
+        corners.sort_unstable();
+        !caps.contains(&corners)
+    });
+    !part.part.triangles.is_empty()
 }
 
 /// Whether the figure is one that the engine has room for.
@@ -250,6 +285,7 @@ fn four(bones: &[(usize, f32)]) -> Corner {
 mod tests {
     use bevy::math::Vec3;
     use bevy::mesh::{Mesh, VertexAttributeValues};
+    use nvdata_nif::figure::Partition;
     use nvdata_nif::model::Tangents;
     use nvengine_world::axes::to_bevy;
 
@@ -315,7 +351,7 @@ mod tests {
     /// Where a graphics card puts the corners of the first part at rest.
     fn drawn(figure: &Figure) -> Vec<Vec3> {
         let (model, skeleton) = (skinned(figure), own_skeleton(figure));
-        let fit = model.fit(&skeleton);
+        let fit = model.fit(&skeleton, None);
         assert!(fit.doubts.is_empty(), "{}", fit.doubts);
         let bones = skeleton.places(&skeleton.rest());
         let bones: Vec<_> = fit.parts[0].matrices(&bones).collect();
@@ -397,6 +433,49 @@ mod tests {
         };
         assert_eq!(others(&still(&figure)), [true, false]);
         assert_eq!(others(&skinned(&figure).drafts), [false, true]);
+    }
+
+    #[test]
+    fn what_closes_a_body_where_a_limb_came_off_is_not_seen_on_a_whole_one() {
+        let mut figure = arm();
+        let part = &mut figure.parts[0];
+        // A second triangle with the same corners looks to the other side.
+        part.part.triangles = vec![[0, 1, 2]];
+        part.part.positions.push([0.0; 3]);
+        part.part.triangles.push([1, 3, 2]);
+        let piece = |number, vertices| Partition {
+            body_part: Some(BodyPart { flags: 1, number }),
+            bones: vec![0],
+            vertices,
+            weights_per_vertex: 1,
+            weights: vec![1.0; 3],
+            weight_bones: vec![0; 3],
+            triangles: vec![[1, 2, 0]],
+        };
+        let arm = |numbers: [u16; 2]| {
+            let mut figure = figure.clone();
+            let skin = figure.parts[0].skin.as_mut().unwrap();
+            skin.partitions = vec![
+                piece(numbers[0], vec![0, 1, 2]),
+                piece(numbers[1], vec![1, 3, 2]),
+            ];
+            figure
+        };
+        let shown = |figure: &Figure| -> Vec<Vec<usize>> {
+            let of = |drafts: &[Draft]| -> Vec<Vec<usize>> {
+                let corners = drafts
+                    .iter()
+                    .map(|draft| draft.mesh.indices().unwrap().iter());
+                corners.map(Iterator::collect).collect()
+            };
+            assert_eq!(of(&skinned(figure).drafts), of(&still(figure)));
+            of(&skinned(figure).drafts)
+        };
+        // An arm, and the section of the torso beside it.
+        assert_eq!(shown(&arm([3, 3000])), [[0, 1, 2, 1, 3, 2]]);
+        assert_eq!(shown(&arm([3, 103])), [[0, 1, 2]]);
+        assert_eq!(shown(&arm([213, 3])), [[1, 3, 2]]);
+        assert_eq!(shown(&arm([100, 200])), [[]; 0] as [[usize; 0]; 0]);
     }
 
     #[test]

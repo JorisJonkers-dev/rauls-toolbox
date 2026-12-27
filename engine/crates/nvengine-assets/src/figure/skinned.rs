@@ -27,6 +27,8 @@ use crate::report::Gaps;
 pub struct SkinnedModel {
     /// The parts, in the order of the file.
     pub parts: Vec<Part>,
+    /// The name of each part.
+    pub names: Vec<String>,
     pub(crate) drafts: Vec<Draft>,
     /// What of the file is not shown.
     pub(crate) gaps: Gaps,
@@ -34,6 +36,8 @@ pub struct SkinnedModel {
     pub(crate) nodes: Vec<Node>,
     /// The bones of each part, in the order in which its corners count them.
     pub(crate) bones: Vec<Vec<SkinBone>>,
+    /// The bone from which the file says that it hangs.
+    pub(crate) hangs_from: Option<String>,
 }
 
 /// A node of the file of a model.
@@ -84,8 +88,15 @@ impl SkinnedModel {
     /// it were fastened to it in the pose of the file. When there is none, the first bone of the
     /// skeleton stands for the root of the file. So a model with none of its bones in the skeleton
     /// keeps the pose of its file and goes with the first bone as a whole.
+    ///
+    /// A part without a skin that has no bone of the skeleton above it hangs from the one that its file
+    /// [says](nvdata_nif::figure::Figure::hangs_from), and then its places count from that bone. For a
+    /// model that is worn on the head, `head` is the bone of the head. Its places count from that bone too,
+    /// but it is turned as the figure is at rest and not as the bone, unless its file has turned it like the
+    /// bone already. `[observed]`, claim C13 of `specs/actors/looks-of-a-person.md`.
     #[must_use]
-    pub fn fit(&self, skeleton: &Skeleton) -> Fit {
+    pub fn fit(&self, skeleton: &Skeleton, head: Option<&str>) -> Fit {
+        let hook = self.hook(skeleton, head);
         let mut doubts = Doubts::default();
         let mut carried: Vec<Carried> = Vec::with_capacity(self.nodes.len());
         for node in &self.nodes {
@@ -116,6 +127,14 @@ impl SkinnedModel {
             for bone in bones {
                 let node = bone.node.map(usize::from);
                 let node = node.and_then(|node| Some((self.nodes.get(node)?, carried.get(node)?)));
+                let found = node.is_some_and(|(_, carried)| carried.bone.is_some());
+                if let Some(hook) = hook.as_ref().filter(|_| !bone.of_skin && !found) {
+                    let place = node.map_or(Affine3A::IDENTITY, |(_, carried)| carried.beside);
+                    let bind = Some(hook.on(place * bone.bind)).filter(is_whole);
+                    fit.bones.push(hook.bone);
+                    fit.binds.push(bind.unwrap_or(Affine3A::IDENTITY).into());
+                    continue;
+                }
                 let (number, bind) = node.map_or((None, bone.bind), |(node, carried)| {
                     // What only hangs from a node goes with the one above it, and nothing is wrong then.
                     if bone.of_skin || carried.found.is_some() || carried.bone.is_none() {
@@ -136,6 +155,47 @@ impl SkinnedModel {
             doubts = Doubts::default();
         }
         Fit { parts, doubts }
+    }
+
+    /// What parts hang from that have no bone of the skeleton, when the file or whoever asks names one.
+    fn hook(&self, skeleton: &Skeleton, head: Option<&str>) -> Option<Hook> {
+        let find = |name: &str| skeleton.find(name);
+        let of_file = self.hangs_from.as_deref().and_then(find);
+        let bone = of_file.or_else(|| head.and_then(find))?.bone;
+        if head.is_none() {
+            return Some(Hook {
+                bone,
+                turn: Affine3A::IDENTITY,
+            });
+        }
+        let places = skeleton.places(&skeleton.rest());
+        let there = places.get(usize::from(bone))?.affine();
+        let turn = there.inverse() * Affine3A::from_translation(there.translation.into());
+        Some(Hook { bone, turn })
+    }
+}
+
+/// Where the parts of a model are fastened that name no bone of the skeleton.
+struct Hook {
+    bone: u16,
+    /// From the space of the file to that of the bone.
+    turn: Affine3A,
+}
+
+impl Hook {
+    /// From the space of a part to that of the bone, for its way to the space of the file.
+    fn on(&self, way: Affine3A) -> Affine3A {
+        let (turn, own) = (self.turn.matrix3, way.matrix3);
+        let axes = [
+            (turn.x_axis, own.x_axis),
+            (turn.y_axis, own.y_axis),
+            (turn.z_axis, own.z_axis),
+        ];
+        // Within eight degrees.
+        let is_turned = axes
+            .iter()
+            .all(|(one, other)| one.normalize_or_zero().dot(other.normalize_or_zero()) > 0.99);
+        if is_turned { way } else { self.turn * way }
     }
 }
 
@@ -189,6 +249,7 @@ impl EngineAsset for SkinnedModel {
             of_skin: false,
         };
         Self {
+            names: vec![String::new()],
             drafts: vec![cube],
             bones: vec![vec![bone]],
             ..Self::default()
@@ -206,7 +267,9 @@ impl EngineAsset for SkinnedModel {
 
 #[cfg(test)]
 mod tests {
-    use bevy::math::Vec3;
+    use std::f32::consts::FRAC_PI_2;
+
+    use bevy::math::{Quat, Vec3};
 
     use super::*;
     use crate::figure::Bone;
@@ -272,7 +335,7 @@ mod tests {
         let bones = (0..4).map(|node| bone(node, true)).collect();
         let model = model(nodes, bones);
         let skeleton = skeleton(&["Root", "Hip"]);
-        let fit = model.fit(&skeleton);
+        let fit = model.fit(&skeleton, None);
         assert_eq!(fit.parts[0].bones, [0, 1, 1, 1]);
         // The scene stands for the root, so it is a metre above the ten of the first bone.
         assert_eq!(heights(&fit, &skeleton), [11.0, 20.0, 21.0, 22.0]);
@@ -287,7 +350,7 @@ mod tests {
             vec![node("Hand", None), node("NECK", None)],
             vec![bone(0, true), bone(1, true)],
         );
-        let fit = model.fit(&skeleton(&["Hand", "Neck", "Hand"]));
+        let fit = model.fit(&skeleton(&["Hand", "Neck", "Hand"]), None);
         assert_eq!(fit.parts[0].bones, [0, 1]);
         assert!(fit.doubts.twice.contains("Hand") && fit.doubts.other_case.contains("NECK"));
         assert!(fit.doubts.missing.is_empty());
@@ -299,11 +362,61 @@ mod tests {
         let nodes = || vec![node("Hip", None), node("Lamp", Some(0))];
         let lamp = model(nodes(), vec![bone(1, false)]);
         let known = skeleton(&["Hip"]);
-        let fit = lamp.fit(&known);
+        let fit = lamp.fit(&known, None);
         assert_eq!(heights(&fit, &known), [11.0]);
         assert!(fit.doubts.is_empty());
-        let fit = lamp.fit(&skeleton(&["Tail"]));
+        let fit = lamp.fit(&skeleton(&["Tail"]), None);
         assert!(fit.doubts.missing.contains("Lamp"));
+    }
+
+    /// A head whose bone lies on its side and has a ring of a metre to its own right.
+    #[test]
+    fn what_has_no_bone_hangs_from_the_one_that_its_file_names_or_from_the_head_as_the_figure_stands()
+     {
+        let lying = Quat::from_rotation_z(FRAC_PI_2);
+        let head = Bone {
+            name: "Head".to_owned(),
+            parent: None,
+            rest: Place {
+                translation: Vec3::Y * 10.0,
+                rotation: lying,
+                ..Place::default()
+            },
+        };
+        let skeleton = Skeleton::new(vec![head]).unwrap();
+        let places = skeleton.places(&skeleton.rest());
+        // Its root is a metre above the origin of the file.
+        let mut ring = model(vec![node("Ring", None)], vec![bone(0, false)]);
+        let right = |ring: &SkinnedModel, on_head: Option<&str>| {
+            let fit = ring.fit(&skeleton, on_head);
+            assert_eq!(fit.parts[0].bones, [0]);
+            let matrix = fit.parts[0].matrices(&places).next().unwrap();
+            (matrix.transform_point3(Vec3::X), fit.doubts.is_empty())
+        };
+        let is = |(place, is_sure): (Vec3, bool), there: Vec3, sure: bool| {
+            assert!(place.distance(there) < 1e-5 && is_sure == sure, "{place}");
+        };
+        is(right(&ring, None), Vec3::new(-1.0, 11.0, 0.0), false);
+        is(right(&ring, Some("Head")), Vec3::new(1.0, 11.0, 0.0), true);
+        is(
+            right(&ring, Some("Tail")),
+            Vec3::new(-1.0, 11.0, 0.0),
+            false,
+        );
+        ring.hangs_from = Some("Head".to_owned());
+        is(right(&ring, None), Vec3::new(-1.0, 11.0, 0.0), true);
+        is(right(&ring, Some("Tail")), Vec3::new(1.0, 11.0, 0.0), true);
+        // A bone of a skin goes on being one.
+        ring.bones[0][0].of_skin = true;
+        is(
+            right(&ring, Some("Head")),
+            Vec3::new(-1.0, 11.0, 0.0),
+            false,
+        );
+        // This file has the turn of the bone at its root, so the ring is not turned a second time.
+        ring.bones[0][0].of_skin = false;
+        ring.nodes[0].place = Affine3A::from_quat(lying.inverse());
+        is(right(&ring, Some("Head")), Vec3::new(1.0, 10.0, 0.0), true);
     }
 
     #[test]
@@ -313,7 +426,7 @@ mod tests {
             vec![bone(0, true), bone(1, true)],
         );
         let skeleton = Skeleton::placeholder(());
-        let fit = model.fit(&skeleton);
+        let fit = model.fit(&skeleton, None);
         assert_eq!(heights(&fit, &skeleton), [1.0, 2.0]);
         assert!(fit.doubts.is_empty());
     }
@@ -326,7 +439,7 @@ mod tests {
             for node in &mut nodes {
                 node.place = Affine3A::from_scale(Vec3::splat(size));
             }
-            let fit = model(nodes, vec![bone(1, true)]).fit(&skeleton(&["Root"]));
+            let fit = model(nodes, vec![bone(1, true)]).fit(&skeleton(&["Root"]), None);
             assert_eq!(fit.parts[0].binds, [Mat4::IDENTITY]);
         }
     }

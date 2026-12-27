@@ -24,8 +24,13 @@ pub struct Matcher<'w> {
 
 impl Matcher<'_> {
     /// Puts a model on a skeleton: [`SkinnedModel::fit`].
-    pub fn fit(&mut self, skeleton: Filed<Skeleton>, model: Filed<SkinnedModel>) -> Fit {
-        let fit = model.1.fit(skeleton.1);
+    pub fn fit(
+        &mut self,
+        skeleton: Filed<Skeleton>,
+        model: Filed<SkinnedModel>,
+        head: Option<&str>,
+    ) -> Fit {
+        let fit = model.1.fit(skeleton.1, head);
         self.tell(skeleton.0, model.0, &fit.doubts);
         fit
     }

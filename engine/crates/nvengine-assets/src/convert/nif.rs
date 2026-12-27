@@ -15,7 +15,7 @@ use nvdata_nif::surface::{Changes, SurfaceMotion};
 use nvengine_world::axes::{direction_to_bevy, to_bevy};
 
 use super::{ConvertCtx, Converter, material, skin};
-use crate::material::Material;
+use crate::material::{Material, Shading};
 use crate::model::{AlphaUse, Draft, Look, Model};
 use crate::report::Gaps;
 
@@ -105,7 +105,9 @@ pub(super) fn draft(part: &ModelPart) -> Result<Draft, String> {
         mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, uv.clone());
     }
     let material = material(part);
-    if let Some(colours) = &part.colours {
+    // What the corners of a hair store are no colours: claim C26 of `specs/actors/looks-of-a-person.md`.
+    let colours = part.colours.as_ref();
+    if let Some(colours) = colours.filter(|_| material.shading != Shading::Hair) {
         let has_alpha = material.vertices.is_none_or(|vertices| vertices.alpha);
         // `[hypothesis]`: they are stored like the colours of a texture. Their alpha is 1 where it does not count.
         let linear = |&[r, g, b, a]: &[f32; 4]| {
@@ -202,7 +204,7 @@ mod tests {
     use bevy::mesh::VertexAttributeValues;
     use nvdata_nif::model::{AlphaTest, Tangents};
     use nvdata_nif::motion::{Channel, Curve, Key, Sequence, Target, Track};
-    use nvdata_nif::surface::{self, Shader, ShaderFlag, Surface, Timing};
+    use nvdata_nif::surface::{self, Shader, ShaderFlag, ShaderKind, Surface, Timing};
 
     use super::*;
     use crate::material::TextureRole;
@@ -476,6 +478,24 @@ mod tests {
                 assert_eq!(alpha.to_bits(), expected.to_bits(), "{flags} {count}");
             }
         }
+    }
+
+    #[test]
+    fn what_the_corners_of_a_hair_store_is_no_colour() {
+        let hair = Surface {
+            shader: Some(Shader {
+                kind: ShaderKind::Hair,
+                ..Shader::default()
+            }),
+            ..Surface::default()
+        };
+        let part = ModelPart {
+            colours: Some(vec![[0.1, 1.0, 1.0, 1.0]; 3]),
+            surface: Some(hair),
+            ..flat()
+        };
+        let hair = draft(&part).unwrap();
+        assert!(hair.mesh.attribute(Mesh::ATTRIBUTE_COLOR).is_none());
     }
 
     #[test]

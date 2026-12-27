@@ -5,6 +5,7 @@
 use std::sync::Arc;
 
 use bevy::asset::Asset;
+use bevy::math::{Quat, Vec3};
 use bevy::reflect::TypePath;
 use nvdata_nif::motion::{Repeat, TextKey, TransformTrack};
 use nvengine_world::axes::to_bevy;
@@ -60,6 +61,8 @@ pub struct Moves {
     tracks: Arc<[BoneTrack]>,
     /// No bone is here twice.
     bones: Vec<Moved>,
+    /// The bone that carries the way and has no track, so that it stands where the figure stands.
+    root: Option<u16>,
     /// The bones of the animation that do not fit.
     pub doubts: Doubts,
 }
@@ -115,9 +118,16 @@ impl Animation {
             // It has no names. The report has its file already.
             doubts = Doubts::default();
         }
+        let bone = |number: u16| &skeleton.bones()[usize::from(number)];
+        let root = skeleton.find(&self.accumulation_root);
+        let root = root.map(|found| found.bone).filter(|root| {
+            let is_below = |moved: &Moved| bone(moved.bone).parent == Some(*root);
+            !known[usize::from(*root)] && bones.iter().any(is_below)
+        });
         Moves {
             tracks: Arc::clone(&self.tracks),
             bones,
+            root,
             doubts,
         }
     }
@@ -133,7 +143,19 @@ impl Moves {
     /// not move keeps its place, and so does a move, a turn or a scale of which its track says nothing
     /// (claim C21 of `specs/nif/skins-and-animations.md`): the one of rest, or of the animation that was
     /// played on the pose before. A bone that the skeleton has in a mirror stays in it.
+    ///
+    /// One bone is different: the one that carries the way of the figure. The files of both games have that way alone in its
+    /// track, from the origin on, and all else in the track of the bone below it, with the height and the turn that both have
+    /// together at rest. So without a track it is at the origin and not at rest: claim C39 of the same page, whose first half is
+    /// `[observed]`.
     pub fn play(&self, pose: &mut Pose, time: f32) {
+        if let Some(place) = self
+            .root
+            .and_then(|root| pose.places.get_mut(usize::from(root)))
+        {
+            place.translation = Vec3::ZERO;
+            place.rotation = Quat::IDENTITY;
+        }
         for Moved { bone, track, side } in &self.bones {
             let Some(place) = pose.places.get_mut(usize::from(*bone)) else {
                 continue;
@@ -233,6 +255,45 @@ mod tests {
                 ..TransformTrack::default()
             },
         }
+    }
+
+    /// A person whose root is a metre up and turned, and does not move: it stands with the bone below it, that has all of it.
+    #[test]
+    fn the_bone_that_carries_the_way_has_no_height_of_its_own() {
+        let bone = |name: &str, parent, metres| Bone {
+            name: name.to_owned(),
+            parent,
+            rest: crate::figure::Place {
+                translation: Vec3::Y * metres,
+                rotation: Quat::from_rotation_y(metres),
+                ..crate::figure::Place::default()
+            },
+        };
+        let bones = vec![
+            bone("Way", None, 1.0),
+            bone("Hip", Some(0), 0.0),
+            bone("Foot", Some(1), -1.0),
+        ];
+        let skeleton = Skeleton::new(bones).unwrap();
+        let of = |bones: &[&str], root: &str| {
+            let tracks = bones.iter().map(|bone| track(bone, 70.0)).collect();
+            let moves = Animation {
+                accumulation_root: root.to_owned(),
+                tracks,
+                ..animation(Repeat::Stay)
+            };
+            skeleton.pose(&moves.fit(&skeleton), 1.0).places[0]
+        };
+        let (rest, origin) = (skeleton.rest().places[0], crate::figure::Place::default());
+        assert_eq!(of(&["Hip"], "Way"), origin);
+        // An animation of a foot alone says nothing of where the figure is.
+        assert_eq!(of(&["Foot"], "Way"), rest);
+        assert_eq!(of(&["Hip"], ""), rest);
+        // With a track it is where that says.
+        assert_eq!(
+            of(&["Way", "Hip"], "Way").translation,
+            to_bevy([70.0, 0.0, 0.0])
+        );
     }
 
     #[test]

@@ -4115,6 +4115,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvdata-face"
+version = "0.0.0"
+dependencies = [
+ "workspace-hack",
+]
+
+[[package]]
 name = "nvdata-inflate"
 version = "0.0.0"
 dependencies = [
@@ -4352,6 +4359,7 @@ dependencies = [
  "bevy",
  "nvdata-bsa",
  "nvdata-dds",
+ "nvdata-face",
  "nvdata-nif",
  "nvdata-testkit",
  "nvdata-vfs",
@@ -4600,6 +4608,7 @@ name = "nvengine-render-wgpu"
 version = "0.0.0"
 dependencies = [
  "bevy",
+ "nvdata-face",
  "nvdata-land",
  "nvdata-nif",
  "nvdata-resolve",
@@ -4674,6 +4683,7 @@ dependencies = [
  "nvdata-resolve",
  "nvdata-testkit",
  "nvdata-vfs",
+ "nvengine-actors",
  "nvengine-app",
  "nvengine-assets",
  "nvengine-audio",
@@ -4685,6 +4695,7 @@ dependencies = [
  "nvengine-settings",
  "nvengine-world",
  "nvplay-contract",
+ "nvsim-actors",
  "nvsim-core",
  "nvsim-game",
  "nvsim-menu",
