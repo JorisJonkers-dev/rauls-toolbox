@@ -63,10 +63,18 @@ fn binned<P: BinnedPhaseItem>(phases: Option<&ViewBinnedRenderPhases<P>>) -> usi
 
 fn sorted<P: SortedPhaseItem>(phases: Option<&ViewSortedRenderPhases<P>>) -> usize {
     let phases = phases.into_iter().flat_map(|phases| phases.values());
-    // Those that are drawn with one before them have no range of their own.
     let calls = phases.map(|phase| {
-        let items = phase.items.values();
-        items.filter(|item| !item.batch_range().is_empty()).count()
+        // The first of those that are drawn together has the range of all of them, and what the others have is old.
+        let mut items = phase.items.values();
+        let mut calls = 0;
+        while let Some(first) = items.next() {
+            let together = first.batch_range().len();
+            calls += usize::from(together > 0);
+            if together > 1 {
+                items.nth(together - 2);
+            }
+        }
+        calls
     });
     calls.sum()
 }
