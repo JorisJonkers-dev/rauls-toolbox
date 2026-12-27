@@ -37,6 +37,11 @@ const MAX_PROPERTIES: usize = 64;
 /// The flag of a node or a shape that is not shown (claim M1).
 pub(crate) const HIDDEN: u32 = 1;
 
+/// The bit of a `BSXFlags` block that says that the file has symbols for the editor, and what the name of each of them begins
+/// with, in letters of any size (claim M9).
+const HAS_SYMBOLS: u32 = 1 << 5;
+const SYMBOL: &[u8] = b"EditorMarker";
+
 /// Blocks that begin like a `NiNode` and only group what is below them (claim M2).
 const NODES: [&[u8]; 5] = [
     b"NiBillboardNode",
@@ -216,7 +221,7 @@ pub enum Why {
     Unknown,
     /// A shape that a skeleton moves.
     Skin,
-    /// A shape or a node that the file says not to show, with what is below it (claim M1).
+    /// A shape or a node that the file says not to show, or a symbol for the editor, with what is below it (claims M1 and M9).
     Hidden,
     /// A shape without a triangle, or a solid one without anything in it.
     Empty,
@@ -351,6 +356,22 @@ pub(crate) struct Walk<'a> {
     triangles: usize,
     /// What shows and hides the nodes and the shapes, each with the one above it.
     shown: Vec<(SurfaceMotion, Shown)>,
+    /// The texts of a file that has symbols for the editor.
+    names: Option<&'a [Vec<u8>]>,
+}
+
+/// Whether a file says that it has symbols for the editor.
+fn has_symbols(file: &NifFile) -> bool {
+    file.blocks.iter().any(|block| {
+        let kind = file.header.block_types.get(usize::from(block.type_index));
+        let Body::Opaque(bytes) = &block.body else {
+            return false;
+        };
+        // The number of its name comes first.
+        let flags = bytes.get(4..).and_then(|rest| rest.first_chunk());
+        kind.is_some_and(|kind| kind == b"BSXFlags")
+            && flags.is_some_and(|flags| u32::from_le_bytes(*flags) & HAS_SYMBOLS != 0)
+    })
 }
 
 impl<'a> Walk<'a> {
@@ -363,7 +384,18 @@ impl<'a> Walk<'a> {
             vertices: 0,
             triangles: 0,
             shown: Vec::new(),
+            names: has_symbols(file).then_some(&file.header.strings),
         })
+    }
+
+    /// Whether nobody sees a node or a shape in the game: the file hides it, or it is a symbol for the editor.
+    pub(crate) fn is_hidden(&self, av: &crate::block::AvObject) -> bool {
+        let is_symbol = |names: &[Vec<u8>]| {
+            let name = usize::try_from(av.net.name).ok();
+            let name = name.and_then(|name| names.get(name)?.get(..SYMBOL.len()));
+            name.is_some_and(|name| name.eq_ignore_ascii_case(SYMBOL))
+        };
+        av.flags & HIDDEN != 0 || self.names.is_some_and(is_symbol)
     }
 
     /// Notes that the way comes to a block, which may happen once.
@@ -475,7 +507,7 @@ impl<'a> Walk<'a> {
         av: &crate::block::AvObject,
         outer: &Above,
     ) -> Result<Option<(Transform, Shown)>> {
-        if av.flags & HIDDEN != 0 {
+        if self.is_hidden(av) {
             self.links.leave_out(block, Why::Hidden);
             return Ok(None);
         }
