@@ -19,6 +19,7 @@ mod adapter;
 mod backend;
 mod draw;
 mod figures;
+mod flow;
 mod ground;
 mod light;
 mod picture;
@@ -33,6 +34,7 @@ use bevy::diagnostic::FrameCountPlugin;
 use bevy::light::LightPlugin;
 use bevy::pbr::PbrPlugin;
 use bevy::render::RenderPlugin;
+use bevy::render::pipelined_rendering::PipelinedRenderingPlugin;
 use bevy::tasks::available_parallelism;
 use bevy::transform::TransformPlugin;
 use bevy::window::{ExitCondition, Window, WindowPlugin};
@@ -41,6 +43,7 @@ use nvengine_wgpu_seam::SeamPlugin;
 
 pub use adapter::adapter;
 pub use backend::WgpuBackend;
+pub use flow::{draw_after_the_game, draw_beside_the_game};
 pub use light::NATURAL_SHADING;
 pub use picture::Picture;
 pub use work::Work;
@@ -52,7 +55,8 @@ pub enum Target {
     /// program adds before this group.
     Window(Box<Window>),
     /// To memory, and there is no window. That is for checks: nothing is drawn until
-    /// [`Picture::of`] asks for it.
+    /// [`Picture::of`] asks for it, and the picture is drawn after the frame of the game and not beside the next one
+    /// ([`draw_beside_the_game`]).
     Memory {
         /// Pixels from left to right.
         width: u32,
@@ -84,7 +88,8 @@ impl PluginGroup for WgpuPlugins {
             // beside a window, so a frame takes as long as it does there.
             tasks.compute.min_threads = available_parallelism().div_ceil(2);
         }
-        PluginGroupBuilder::start::<Self>()
+        let has_window = window.is_some();
+        let group = PluginGroupBuilder::start::<Self>()
             .add(TaskPoolPlugin {
                 task_pool_options: tasks,
             })
@@ -96,12 +101,20 @@ impl PluginGroup for WgpuPlugins {
                 ..WindowPlugin::default()
             })
             .add(RenderPlugin::default())
+            // Takes the drawing out of the app at the very end, so every other plugin finds it.
+            .add(PipelinedRenderingPlugin)
             .add(CameraPlugin)
             .add(LightPlugin)
             .add(CorePipelinePlugin)
             .add(PbrPlugin::default())
             .add(SeamPlugin)
-            .add(BackendPlugin(self.0))
+            .add(BackendPlugin(self.0));
+        if has_window {
+            group
+        } else {
+            // A picture is of the frame that was just played. Whoever measures frames switches it on.
+            group.disable::<PipelinedRenderingPlugin>()
+        }
     }
 }
 
@@ -119,6 +132,7 @@ impl Plugin for BackendPlugin {
         figures::add(app, &backend);
         sky::add(app, &backend);
         ground::add(app, &backend);
+        flow::add(app);
         if let Target::Memory { width, height } = self.0 {
             picture::add(app, width, height);
         }

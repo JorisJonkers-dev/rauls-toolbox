@@ -28,6 +28,15 @@ Bevy draws entities. The systems of this crate run after the stage `Present` and
 
 When another backend takes its place, everything that it drew goes.
 
+### Beside the game or after it
+
+`src/flow.rs` has two ways to go from one frame to the next:
+
+- **Beside each other**: a thread draws the last frame while the next one is played, and the graphics card draws the one before. So a frame takes as long as the slowest of the three. A window always draws so.
+- **One after the other**: a picture is of the frame that was just played, and nothing goes on when `App::update` returns. So an app that draws into memory begins, and a `Picture` always goes back to it, because a check needs a picture that is the same in every run.
+
+A program that draws into memory and wants to know how fast a window would be calls `draw_beside_the_game`, then `App::update` as often as it likes, and at the end `draw_after_the_game`. Between the two nobody can look at the render world, because the other thread has it. The card may have two frames before it, as with a window of Bevy, and then the drawing waits. Without that the frames would pile up before the card, and the time of one would say nothing.
+
 ## People
 
 `src/figures.rs` draws the `Figures` of the scene. Somebody is a plain figure or has a skin, and is always one of the two.
@@ -71,6 +80,8 @@ What is the engine's own choice here: the plain figure and its colour, the cube,
 Each quarter of a cell is one mesh with 512 triangles and one material. The material is Bevy's own with other colours and other directions (`src/ground.wesl`), so the ground takes the light of the sun and the lamps, the shadows and the fog like everything else.
 
 The colour of a pixel starts as the first texture of the quarter. Then each layer is mixed over it by its opacity at that place, in their order, and at the end it is multiplied by the colour of the points. The opacities of four layers are one picture with a pixel for each of the 17 by 17 points, which the graphics card mixes between them. So each point has what the plugin states. A layer that covers nothing at a pixel is not read there.
+
+**Drawn at once.** Quarters differ in nothing but their textures and their values, so Bevy keeps those of all quarters in shared lists (`bindless` at `Cover`) and draws every quarter in view with one call. Without the lists each quarter is a call of its own, in the picture, in the one before it and in every picture of a shadow. On the systems of Apple that is still so, because nothing is drawn there with a list of buffers (`src/surface.rs`). A material of your own has the same choice: when many different ones can be in the picture, give it `bindless` too.
 
 **Bumps and gloss.** A texture set can name a second file, with a direction for each spot in red, green and blue and the gloss in the alpha: claims C16 to C18 of [surfaces](../../../specs/nif/surfaces.md). They are mixed by the same opacities as the colours, and then they are the direction and the shine of the pixel for the sun and for every lamp. How strong and how wide a shine is, by the gloss and by the exponent of the land texture, is in `gloss.wesl` of [the seam](../nvengine-wgpu-seam#what-the-shaders-do). A set can say that it has no gloss, and then nothing of it shines. Nor does one whose file has no alpha ([surfaces](#surfaces)).
 
@@ -228,6 +239,8 @@ Its steps with the ground are in `tests/picture/ground.rs`. A ray for each of 3,
 Its steps with bumps and gloss are in `tests/picture/shapes.rs`, on a flat cell under one lamp. Eight strips have directions that lean to eight sides, and each is as bright as its angle to the lamp says. On black ground only the shine is seen. There is none until the setting is on, and then a high exponent makes it brighter in its middle and smaller, and with the mark of the set or with an alpha of 0 there is none.
 
 Its steps with the surfaces of things are in `tests/picture/surfaces.rs`. Tiles lie, stand and hang in rows, some in a mirror and some without the directions of their corners, and each of eight leaning textures makes them as bright as the angle to the lamp says. In the dark each tile glows in the colours that are worked out by hand. Ten tiles without light lie over a grey one, each mixed in another way, and are compared with numbers too, some of them in a fog.
+
+Its step with many things is in `tests/picture/many.rs`: 8,000 things of 100 models with five kinds of surfaces, on 16 cells of land. It holds two counts and no time, because a time says something about one machine at one moment: how often the graphics card is told to draw (`Work`), and how many places are written while the camera moves. Neither may follow the number of things.
 
 Its steps with the normals and the movement are in `tests/picture/before.rs`. The yard, the hills, a room, the ground with bumps, the tiles that lean and a person are the same to the last bit when a part asks for both. A box that the game moves, an arm that bends and somebody who takes the place of somebody else have the movement that their places say, and the strips of the ground and the tiles face to the sides to which their textures lean.
 
