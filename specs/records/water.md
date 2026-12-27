@@ -25,6 +25,7 @@ Nothing is quoted from the pages.
 | GECK Wiki, GetWaterTrait | https://geckwiki.com/index.php?title=GetWaterTrait | 2026-11-21, as claim C3 of [this page](../script/jip-textures-water-weather-worldspace.md) has it |
 | GECK Wiki, GetWaterNoiseTexture | https://geckwiki.com/index.php?title=GetWaterNoiseTexture | 2026-11-21, claim C4 there |
 | GECK Wiki, GetCellFlag, GetWorldspaceFlag | https://geckwiki.com/index.php?title=GetCellFlag | 2026-11-21 |
+| GECK Wiki, WaterType, and the page of the same name in the CreationKit Wiki | https://geckwiki.com/index.php/WaterType and https://ck.uesp.net/wiki/WaterType | only a summary by a web search, 2026-12-27 |
 | GECK Wiki, GetWaterImmersionPerc | https://geckwiki.com/index.php?title=GetWaterImmersionPerc | 2026-11-21, claim C2 of [this page](../script/jip-actors-4.md) |
 
 ## Claims
@@ -191,38 +192,38 @@ Nothing is quoted from the pages.
 
 ### C14
 
-- claim: The reflectivity is the part of the light that is mirrored for somebody who looks along the water, from 0 to 1. The Fresnel amount is the part of that for somebody who looks straight down. In between it grows with the fifth power of one minus the cosine.
+- claim: The Fresnel amount is the part of the light that is mirrored for somebody who looks straight down. From there it grows to all of it for somebody who looks along the water, with the fifth power of one minus the cosine.
 - tag: hypothesis
 - source: none
 - method: none
-- tried: rung 1: the pages name both numbers and say no more. Rung 2: [water-of-the-files](../observations/water-of-the-files.md): the reflectivity goes from 0 to 1, and the lowest Fresnel amount of a record is 0.02, which is what real water has straight down
+- tried: rung 1: the page of the water type says that a higher Fresnel amount mirrors more at more angles, and gives no formula (read 2026-12-27 as the summary that a web search gives of the page, because the page itself was refused). Rung 2: [water-of-the-files](../observations/water-of-the-files.md): the lowest Fresnel amount of a record is 0.02, which is what real water has straight down
 - date: 2026-12-27
 - by: JorisJonkers-dev
 - confidence: low
-- falsified-by: Water with a reflectivity of 1 and a Fresnel amount of 0.02 that mirrors half of the light straight down in the original.
+- falsified-by: Water with a Fresnel amount of 0.02 that mirrors half of the light straight down in the original.
 
 ### C15
 
-- claim: The colour of the reflection is not what the mirror image is multiplied with. It is read and not used.
-- tag: hypothesis
-- source: none
-- method: none
-- tried: rung 1: the pages name the colour. Rung 2: [water-of-the-files](../observations/water-of-the-files.md): the colour of the largest waters of both games is nearly black, and a mirror image times that colour could not be seen
+- claim: What the water mirrors is a mix of one colour, that of the reflection, and of the mirror image. The reflectivity is the part of the image in it, from 0 to 1.
+- tag: documented
+- source: https://geckwiki.com/index.php/WaterType
+- method: read 2026-12-27 as the summary that a web search gives of the page, because the page itself was refused. How bright the one colour is, is not said: this engine gives it the light of the place, as it gives it to the colours of shallow and deep water
+- tried: rung 1
 - date: 2026-12-27
 - by: JorisJonkers-dev
-- confidence: low
-- falsified-by: A picture of the original in which a white house has the colour of the reflection in the water.
+- confidence: medium
+- falsified-by: Water of the original with a reflectivity of 0 that mirrors a house.
 
 ### C16
 
-- claim: The fog above water says how the water gets thicker with the way that one looks through it: from its near distance to its far one it goes to its amount, and the colour from shallow to deep. A near distance below 0 is before the surface, so that water is thick from its edge on. Distances are in units, and the amount is from 0 to 1.
-- tag: hypothesis
-- source: none
-- method: none
-- tried: rung 1: the pages name the numbers and not of what they are the distance. Rung 2: [water-of-the-files](../observations/water-of-the-files.md)
+- claim: The fog above water begins at its near distance, where the water has the shallow colour, and ends at its far one, where it has the deep colour. Both are in units from the surface down. The amount, from 0 to 1, is how much of the ground it hides there. A near distance below 0 is before the surface, so that water is thick from its edge on.
+- tag: documented
+- source: https://geckwiki.com/index.php/WaterType
+- method: read 2026-12-27 as the summary that a web search gives of the page, because the page itself was refused. What a near distance below 0 does is our own reading. This engine counts the way through the water that the light goes and not the depth alone, which is at most half as much again
+- tried: rung 1
 - date: 2026-12-27
 - by: JorisJonkers-dev
-- confidence: low
+- confidence: medium
 - falsified-by: Water in the original whose bottom is as clear at 10 metres as at one, with a far distance of 100 units.
 
 ### C17
@@ -243,7 +244,7 @@ Nothing is quoted from the pages.
 - tag: hypothesis
 - source: none
 - method: none
-- tried: rung 1: the pages name direction and speed without a unit. Rung 2: [water-of-the-files](../observations/water-of-the-files.md): directions are from 0 to 360, and speeds from 0.01 to 0.39, which gives the large waters of both games waves of 0.4 to 0.9 metres in a second
+- tried: rung 1: the page of the water type says that the speed is that of the coordinates of the picture and gives no unit (read 2026-12-27 as the summary that a web search gives of the page, because the page itself was refused). Rung 2: [water-of-the-files](../observations/water-of-the-files.md): directions are from 0 to 360, and speeds from 0.01 to 0.39, which gives the large waters of both games waves of 0.4 to 0.9 metres in a second. Rung 3: [water-wave-size](../observations/water-wave-size.md) is not run yet
 - date: 2026-12-27
 - by: JorisJonkers-dev
 - confidence: low
@@ -267,7 +268,7 @@ Nothing is quoted from the pages.
 - tag: hypothesis
 - source: none
 - method: none
-- tried: rung 1: the pages name the numbers without a unit. Rung 2: [water-of-the-files](../observations/water-of-the-files.md): the pictures have 256 points along each side, and read like this the largest waters of both games have a mean slope of 0.05 to 0.17, which is that of water in a light wind
+- tried: rung 1: the page of the water type says that the first two change how large the picture of a layer is, with a warning that this may be wrong, that the strength belongs to the heights of a layer, and that the scale of the normals says how strong the waves look; no unit is given (read 2026-12-27 as the summary that a web search gives of the page, because the page itself was refused). Rung 2: [water-of-the-files](../observations/water-of-the-files.md): the pictures have 256 points along each side, and read like this the largest waters of both games have a mean slope of 0.05 to 0.17, which is that of water in a light wind. One picture is 1,000 units there, which is 14.3 metres. Rung 3: [water-wave-size](../observations/water-wave-size.md) is not run yet
 - date: 2026-12-27
 - by: JorisJonkers-dev
 - confidence: low
@@ -311,7 +312,7 @@ Nothing is quoted from the pages.
 
 ### C24
 
-- claim: The red of the picture is the height, and the sun power is the exponent of the highlight of the sun.
+- claim: The red of the picture is the height, and the sun power is the exponent of the highlight of the sun: of the cosine of the angle between the sun and where the mirrored look goes.
 - tag: hypothesis
 - source: none
 - method: none
@@ -319,14 +320,14 @@ Nothing is quoted from the pages.
 - date: 2026-12-27
 - by: JorisJonkers-dev
 - confidence: low
-- falsified-by: Two waters of the original with the same record in which only the green of the picture differs, and that move otherwise.
+- falsified-by: Two waters of the original with the same record in which only the green of the picture differs, and that move otherwise; or a sun in still water of the original that is not half as wide with a sun power that is four times as large.
 
 ## Fields that are not used
 
-They are read by name and nothing in this engine asks for them: four numbers that no page names, the forces of rain and of what falls in (`rain_…`, `displacement_…`), where the waves end by depth (`noise_depth_falloff_…`), the distortion, the shininess, the multiplier of the reflection, the radius and the brightness of lights, the material (`MNAM`), the sound (`SNAM`), the effect (`XNAM`) and the harm, which belong to a rule of the game, and the related waters (`GNAM`), which no record of the two games sets.
+They are read by name and nothing in this engine asks for them: four numbers that no page names, the forces of rain and of what falls in (`rain_…`, `displacement_…`), how the waves get weaker with the distance from the camera (`noise_depth_falloff_…`, whose unit no page gives; this engine lets them end by how many of them lie in a pixel), the distortion, the shininess, the multiplier of the reflection, the radius and the brightness of lights, the material (`MNAM`), the sound (`SNAM`), the effect (`XNAM`) and the harm, which belong to a rule of the game, and the related waters (`GNAM`), which no record of the two games sets.
 
 ## Open questions
 
-- What the colour of the reflection does (C15). A picture of the original with a white thing at a lake answers it.
+- How long and how high the waves are (C18, C20): [water-wave-size](../observations/water-wave-size.md).
 - Whether the original shows water at NAM4 beyond the last cell of a worldspace (C10). This engine shows none there.
 - Which colour of the picture is the height (C24).
