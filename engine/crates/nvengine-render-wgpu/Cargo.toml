@@ -40,6 +40,10 @@ nvsim-testkit = { path = "../../../crates/nvsim-testkit" }
 nvsim-world = { path = "../../../crates/nvsim-world" }
 
 [[bench]]
+name = "before"
+harness = false
+
+[[bench]]
 name = "lamps"
 harness = false
 
