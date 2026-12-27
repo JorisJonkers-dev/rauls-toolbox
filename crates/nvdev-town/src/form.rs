@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! What the pieces of several kits are made with: parts that gather by their surface, bands that run round a corner,
+//! What the pieces of the road stop and of the city are made with: parts that gather by their surface, bands that run round a corner,
 //! bars of any section, grids that take dirt, and dice that fall the same way every time.
 
 use crate::kit::{Material, Part, Piece, Solid, State, Surface, sine_and_cosine};
@@ -45,6 +45,17 @@ pub(crate) fn between(a: f32, b: f32, part: f32) -> f32 {
     a + (b - a) * part
 }
 
+/// White, this much darker.
+pub(crate) fn grey(light: f32) -> Tint {
+    #[allow(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "it is held between 0 and 255"
+    )]
+    let byte = (light * 255.0).clamp(0.0, 255.0) as u8;
+    [byte; 3]
+}
+
 /// A number of things as a number that can be measured with.
 pub(crate) fn count(of: usize) -> f32 {
     f32::from(u16::try_from(of).unwrap_or(u16::MAX))
@@ -80,6 +91,17 @@ impl Dice {
     /// Whether something happens that does so many times in one.
     pub(crate) fn chance(&mut self, part: f32) -> bool {
         self.roll() < part
+    }
+
+    /// A whole number below this one.
+    pub(crate) fn below(&mut self, many: usize) -> usize {
+        #[allow(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "it is held below the number"
+        )]
+        let number = (self.roll() * count(many)) as usize;
+        number.min(many.saturating_sub(1))
     }
 }
 
@@ -250,6 +272,11 @@ impl Build {
             near: self.into_parts(),
             ..piece
         }
+    }
+
+    /// What was drawn until now.
+    pub(crate) fn parts(&self) -> &[Part] {
+        &self.parts
     }
 
     pub(crate) fn into_parts(self) -> Vec<Part> {
@@ -486,13 +513,13 @@ pub(crate) fn bar(part: &mut Part, section: &[Flat], from: Point, to: Point, up:
     let up = cross(ahead, right);
     let turned = |[x, y]: Flat| plus(right.map(|n| n * x), up, y);
     let size = section.len();
-    let side = |n: usize| faces(section[n % size], section[(n + 1) % size]);
+    let flank = |n: usize| faces(section[n % size], section[(n + 1) % size]);
     let mut across = 0.0;
     for n in 0..size {
-        let (own, wide) = side(n);
+        let (own, wide) = flank(n);
         let [a, b] = [section[n], section[(n + 1) % size]].map(turned);
         let [first, last] =
-            [side(n + size - 1), side(n + 1)].map(|(near, _)| turned(soft(own, Some(near))));
+            [flank(n + size - 1), flank(n + 1)].map(|(near, _)| turned(soft(own, Some(near))));
         let next = across + wide;
         quad(
             part,

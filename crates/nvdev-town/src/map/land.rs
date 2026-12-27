@@ -8,6 +8,7 @@
 
 use std::sync::LazyLock;
 
+use super::city;
 use super::desert::{self, Desert};
 use super::noise::{noise, smooth};
 use super::road;
@@ -48,9 +49,6 @@ fn outside([x, z]: [f32; 2], west: f32, east: f32, north: f32, south: f32) -> f3
     (aside * aside + away * away).sqrt()
 }
 
-/// Flat ground behind the hole, from the west to the east and from the north to the south, where a city is to stand.
-pub(super) const CITY: [f32; 4] = [-97.6, 97.6, -400.0, -271.8];
-
 /// How far a place is from the town and its roads.
 pub(super) fn from_town(at: [f32; 2]) -> f32 {
     let second = road::SECOND;
@@ -61,7 +59,10 @@ pub(super) fn from_town(at: [f32; 2]) -> f32 {
         // Second Street, and the county road to both ends of the world.
         outside(at, -92.0, 92.0, second - 12.0, second + 12.0),
         outside(at, -1000.0, 1000.0, -12.0, 12.0),
-        outside(at, CITY[0], CITY[1], CITY[2], CITY[3]),
+        {
+            let [west, east, north, south] = city::FLAT;
+            outside(at, west, east, north, south)
+        },
     ]
     .into_iter()
     .fold(f32::MAX, f32::min)

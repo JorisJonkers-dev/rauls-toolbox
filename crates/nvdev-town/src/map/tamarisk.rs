@@ -229,7 +229,7 @@ type Seen = (&'static str, [f32; 3], [f32; 3], f32, Weather, &'static str);
 
 /// The hours follow what the engine shows on 10 May, when a game in the town begins: the first light at about half past five,
 /// long shadows at four in the afternoon, a red sky at half past five, and stars at six.
-const VIEWS: [Seen; 15] = [
+const VIEWS: [Seen; 19] = [
     (
         "junction",
         [-46.0, 1.7, 7.0],
@@ -350,6 +350,38 @@ const VIEWS: [Seen; 15] = [
         Weather::Clear,
         "Joshua trees and cliffs before the stars",
     ),
+    (
+        "avenue",
+        [-90.2, 1.7, -324.3],
+        [0.0, 7.0, -328.0],
+        15.0,
+        Weather::Clear,
+        "the whole city from its west end: the worst case for the cost of a street",
+    ),
+    (
+        "square",
+        [4.9, 1.7, -290.2],
+        [-3.7, 14.0, -341.4],
+        14.0,
+        Weather::Clear,
+        "the tower, the hotel, and a fountain without water",
+    ),
+    (
+        "cinema-night",
+        [-24.4, 1.7, -307.2],
+        [-43.9, 9.0, -324.3],
+        22.5,
+        Weather::Clear,
+        "a sign that flickers, windows that are lit, street lamps",
+    ),
+    (
+        "hotel-lobby",
+        [11.0, 1.7, 14.5],
+        [8.0, 1.6, 3.0],
+        14.0,
+        Weather::Clear,
+        "a chandelier, columns, two lifts",
+    ),
 ];
 
 fn views() -> Vec<View> {
@@ -361,6 +393,7 @@ fn views() -> Vec<View> {
         weather,
         room: match name {
             "house-inside" => Some("house-5"),
+            "hotel-lobby" => Some("hotel"),
             "people" => Some("diner"),
             _ => None,
         },

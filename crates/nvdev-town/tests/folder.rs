@@ -242,8 +242,8 @@ fn a_town_with_a_piece_of_every_kind_is_read_back() {
     let written = files(&[&Trial], SMALL).unwrap();
     reads_back(&written);
     assert_eq!([written.pieces, written.puts], [9, 11]);
-    // The view of the diner waits for a kit that makes the diner, and not only puts somebody there.
-    assert_eq!(written.missing, ["people"]);
+    // The views of the diner and of the hotel wait for the kits that make them, and not only put somebody there.
+    assert_eq!(written.missing, ["people", "hotel-lobby"]);
     let records = records(file(&written, "Town.esm"));
     let count = |sig: &[u8; 4]| records.values().filter(|one| one.sig == *sig).count();
     let objects = [
@@ -275,7 +275,7 @@ fn the_same_seed_gives_the_same_bytes_on_every_system() {
     }
     assert_eq!(
         Sha256::of(&all).to_string(),
-        "8a0f247cc60ebe0a221e699cab5d20eca6e3081180257388b8dfb158e10c1b49"
+        "203752ac61b7b34d110355665a7a51c96122469e04647b3946e2e7d334412821"
     );
 }
 
