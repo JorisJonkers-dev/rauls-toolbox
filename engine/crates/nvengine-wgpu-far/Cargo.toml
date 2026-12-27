@@ -1,0 +1,33 @@
+[package]
+name = "nvengine-wgpu-far"
+description = "The far land of a game, drawn by the graphics card from the edge of the near cells to the horizon"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+
+[package.metadata.raul]
+role = "adapter"
+
+[dependencies]
+bevy = { workspace = true, features = ["bevy_pbr"] }
+nvdata-lod = { path = "../../../crates/nvdata-lod" }
+nvengine-assets = { path = "../nvengine-assets" }
+nvengine-render = { path = "../nvengine-render" }
+nvengine-wgpu-seam = { path = "../nvengine-wgpu-seam" }
+nvengine-world = { path = "../nvengine-world" }
+
+[dev-dependencies]
+nvdata-nif = { path = "../../../crates/nvdata-nif" }
+nvdata-resolve = { path = "../../../crates/nvdata-resolve" }
+nvdata-testkit = { path = "../../../crates/nvdata-testkit" }
+nvengine-render-wgpu = { path = "../nvengine-render-wgpu" }
+
+# Whether there is a graphics driver is known when it runs, and then it says which test it has.
+[[test]]
+name = "drawn"
+harness = false
+
+[lints]
+workspace = true
