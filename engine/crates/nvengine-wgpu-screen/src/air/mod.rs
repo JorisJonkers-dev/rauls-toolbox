@@ -7,6 +7,9 @@
 //! - **Volumetric lighting** asks the shadows of the sun in a grid of cells in front of the camera, wherever there is a [`FogBox`]
 //!   (`fog.rs`). So a beam ends where the shadow of a wall begins, also when the sun is behind the camera.
 //!
+//! Both are a hint and no more, and [`plainness`] says how much of one at each hour. A strong beam is stared at, and it hides the
+//! wall behind it.
+//!
 //! Both need the real sky. The plain one has no sun that could be seen, and its light throws no shadows.
 
 mod fog;
@@ -14,10 +17,11 @@ mod rays;
 
 use bevy::app::App;
 use nvengine_looks::{Line, add_line};
+use nvengine_render::SkyState;
 use nvengine_settings::{SettingDef, SettingKey, SettingValue, Settings, declare};
 use nvengine_wgpu_seam::CameraNeeds;
 
-pub use fog::{Fineness, FogBox};
+pub use fog::{Fineness, FogBox, brighter};
 
 use crate::Effect;
 
@@ -36,6 +40,15 @@ const FINENESS: [(&str, Option<Fineness>); 3] = [
 
 /// The switch of the real sky. It is that of `nvengine-sky`, of which this crate knows nothing but the scene.
 const REAL_SKY: &str = "sky.real";
+
+/// Up to the first of these heights the light of the sun is seen best in the air, and from the second on least, each as the sine
+/// of it. They are about 6 and 37 degrees.
+const LOW_AND_HIGH: [f32; 2] = [0.1, 0.6];
+/// How plainly the light of a high sun is seen in the air, beside that of a low one. Then everything around is bright too.
+const AT_NOON: f32 = 0.5;
+/// The same for the moon. The sky gives a full moon more than half as much light as a high sun, because eyes get used to the night.
+/// So with the number of the sun its beams would be far too strong.
+const OF_THE_MOON: f32 = 0.2;
 
 /// The settings, their lines for the looks, and the two effects.
 pub fn register(app: &mut App) -> Vec<Effect> {
@@ -102,6 +115,28 @@ fn fineness(settings: &Settings) -> Option<Fineness> {
 /// Whether the player has the real sky on. A program without that setting has no other one to choose.
 fn has_real_sky(settings: &Settings) -> bool {
     settings.value(REAL_SKY) != Some(&SettingValue::Bool(false))
+}
+
+/// How plainly the light of this hour is seen in the air, from 0 to 1. It is most for a low sun and least for the moon.
+fn plainness(sky: &SkyState) -> f32 {
+    let from = sky.light.from;
+    if from == sky.moon.direction {
+        OF_THE_MOON
+    } else {
+        plainness_of_a_sun(from.y)
+    }
+}
+
+/// The same for a sun of which this is the sine of the height.
+fn plainness_of_a_sun(height: f32) -> f32 {
+    let [low, high] = LOW_AND_HIGH;
+    1.0 - (1.0 - AT_NOON) * smooth(low, high, height)
+}
+
+/// From 0 below `from` to 1 above `to`, without an edge.
+fn smooth(from: f32, to: f32, at: f32) -> f32 {
+    let part = ((at - from) / (to - from)).clamp(0.0, 1.0);
+    part * part * (3.0 - 2.0 * part)
 }
 
 #[cfg(test)]

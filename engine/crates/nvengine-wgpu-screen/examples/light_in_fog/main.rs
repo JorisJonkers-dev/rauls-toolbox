@@ -35,7 +35,9 @@ use bevy::ecs::query::With;
 use bevy::ecs::resource::Resource;
 use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::system::{Commands, Query, Res};
-use bevy::light::{DirectionalLight, FogVolume, VolumetricFog, VolumetricLight};
+use bevy::light::{
+    DirectionalLight, FogVolume, GlobalAmbientLight, VolumetricFog, VolumetricLight,
+};
 use bevy::math::Quat;
 use bevy::pbr::VolumetricFogPlugin;
 use bevy::render::RenderApp;
@@ -48,7 +50,7 @@ use nvengine_render::{CameraState, Scene as Frame};
 use nvengine_render_wgpu::adapter;
 use nvengine_settings::SettingValue;
 use nvengine_testkit::places::Street;
-use nvengine_wgpu_screen::air::{Fineness, FogBox, VOLUMETRIC_LIGHTING};
+use nvengine_wgpu_screen::air::{Fineness, FogBox, VOLUMETRIC_LIGHTING, brighter};
 use nvengine_wgpu_seam::{PartSystems, SceneCamera};
 use scenes::{SCENES, Scene};
 
@@ -131,6 +133,7 @@ struct Copied;
 fn by_bevy(
     mut commands: Commands<'_, '_>,
     way: Res<'_, ByBevy>,
+    frame: Res<'_, Frame>,
     cameras: Query<'_, '_, Entity, With<SceneCamera>>,
     lights: Query<'_, '_, Entity, With<DirectionalLight>>,
     boxes: Query<'_, '_, &FogBox>,
@@ -146,6 +149,7 @@ fn by_bevy(
         }
         return;
     };
+    let brighter = frame.frame().sky.as_deref().map_or(0.0, brighter);
     let longest = boxes.iter().map(|fog| fog.size.length());
     let longest = longest.fold(0.0, f32::max);
     #[allow(clippy::cast_precision_loss, reason = "there are few steps")]
@@ -163,14 +167,14 @@ fn by_bevy(
     }
     for fog in &boxes {
         let [red, green, blue] = fog.colour.to_array();
-        // The last two are what our pass has for every box.
+        // The last two are what our pass has too.
         let volume = FogVolume {
             fog_color: Color::from(LinearRgba::rgb(red, green, blue)),
             density_factor: fog.density,
             absorption: 0.0,
             scattering: 1.0,
             scattering_asymmetry: 0.55,
-            light_intensity: 8.0,
+            light_intensity: brighter,
             ..FogVolume::default()
         };
         let place = Transform::from_translation(fog.place).with_scale(fog.size);
@@ -213,8 +217,15 @@ impl Bench {
         self.made_up.app.update();
         let world = self.made_up.app.world_mut();
         let frame = world.resource::<Frame>().frame();
-        let sun = frame.sky.as_ref().expect("the sky is real").light.from;
-        (self.things, self.camera) = (scene.build)(world, sun);
+        let light = frame.sky.as_ref().expect("the sky is real").light;
+        // The blocks have a material of Bevy, which does not know the light around that the materials of the engine get.
+        let [red, green, blue] = light.around.to_array();
+        world.insert_resource(GlobalAmbientLight {
+            color: Color::from(LinearRgba::rgb(red, green, blue)),
+            brightness: 1.0,
+            ..GlobalAmbientLight::default()
+        });
+        (self.things, self.camera) = (scene.build)(world, light.from);
         self.turn(0.0);
         // The light follows the sky one frame later.
         self.made_up.app.update();

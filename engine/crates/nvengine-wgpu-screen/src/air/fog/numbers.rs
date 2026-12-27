@@ -12,9 +12,6 @@ use super::FogBox;
 /// still seen from the side.
 const AHEAD: f32 = 0.55;
 
-/// How many times as bright as in the real world a beam is. A real one is seen well only because the eye gets used to a dark room.
-const BRIGHTER: f32 = 8.0;
-
 /// The first layer of the grid ends about here, in metres. Nothing in it is seen as a beam.
 const NEAREST: f32 = 0.5;
 
@@ -24,7 +21,7 @@ pub const CASCADES: usize = 4;
 /// A light with its shadows, as one camera sees it.
 #[derive(Debug, Clone, Copy)]
 pub struct Light {
-    /// As bright as it is for this camera.
+    /// As bright as its beams are for this camera.
     pub colour: Vec3,
     /// From where it comes.
     pub direction: Vec3,
@@ -162,7 +159,7 @@ impl Numbers {
             ahead: AHEAD,
             sun: light.direction,
             nearest,
-            light: light.colour * BRIGHTER,
+            light: light.colour,
             stretch: (to / nearest).max(1.001).log2(),
             at: at.as_vec2(),
             size,

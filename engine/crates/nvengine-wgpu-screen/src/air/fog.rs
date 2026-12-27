@@ -43,11 +43,18 @@ use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::system::{Commands, Query, Res};
 use bevy::light::DirectionalLight;
 use bevy::math::Vec3;
-use nvengine_render::Scene;
+use nvengine_render::{Scene, SkyState};
 use nvengine_settings::Settings;
 use nvengine_wgpu_seam::{PartSystems, SceneCamera};
 
 pub use draw::PASS;
+
+/// How many times as bright as in the real world a beam of a low sun is. A real one is seen well only because the eye gets used to a
+/// dark room.
+///
+/// It was chosen by eye. In a room with a little dust the wall in the beam is then about as bright as without the dust, and what
+/// is painted on it can still be seen. With 8 the beam was the brightest thing in the room.
+const BRIGHTER: f32 = 1.5;
 
 /// A box full of dust or fog. Light is seen in it while the setting is on, and otherwise it is not there.
 ///
@@ -82,6 +89,14 @@ pub struct LitFog {
     pub boxes: Vec<FogBox>,
     pub light: Entity,
     pub fineness: Fineness,
+    /// How many times as bright as in the real world a beam is now.
+    pub brighter: f32,
+}
+
+/// How many times as bright as in the real world a beam is in the light of this hour.
+#[must_use]
+pub fn brighter(sky: &SkyState) -> f32 {
+    BRIGHTER * super::plainness(sky)
 }
 
 /// Adds the system and the passes.
@@ -100,18 +115,20 @@ fn light(
     lights: Query<'_, '_, (Entity, &DirectionalLight)>,
     boxes: Query<'_, '_, &FogBox>,
 ) {
-    let has_sky = scene.frame().sky.is_some();
+    let brighter = scene.frame().sky.as_deref().map(brighter);
     // Fog that nothing lights is only dark, and without its shadows a light does not say where a beam ends.
     let with_shadows = lights.iter().filter(|(_, light)| light.shadow_maps_enabled);
     let light = with_shadows.max_by(|(_, one), (_, other)| {
         let [one, other] = [one, other].map(|light| light.illuminance);
         one.total_cmp(&other)
     });
-    let fineness = super::fineness(&settings).filter(|_| has_sky && !boxes.is_empty());
-    let lit = fineness.zip(light).map(|(fineness, (light, _))| LitFog {
+    let fineness = super::fineness(&settings).filter(|_| !boxes.is_empty());
+    let lit = fineness.zip(brighter).zip(light);
+    let lit = lit.map(|((fineness, brighter), (light, _))| LitFog {
         boxes: boxes.iter().copied().collect(),
         light,
         fineness: measured.map_or(fineness, |measured| *measured),
+        brighter,
     });
     for (camera, before) in &cameras {
         if lit.as_ref() == before {

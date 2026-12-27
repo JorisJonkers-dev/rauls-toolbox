@@ -16,7 +16,9 @@ use nvengine_wgpu_seam::SceneCamera;
 
 use super::fog::LitFog;
 use super::rays::RaysFrom;
-use super::{Fineness, FogBox, GOD_RAYS, REAL_SKY, VOLUMETRIC_LIGHTING};
+use super::{
+    Fineness, FogBox, GOD_RAYS, OF_THE_MOON, REAL_SKY, VOLUMETRIC_LIGHTING, plainness_of_a_sun,
+};
 use crate::ScreenPlugins;
 
 /// How many percent of the pixels of the window the world is drawn with along each side, as another folder has it.
@@ -78,6 +80,27 @@ impl Made {
 }
 
 #[test]
+fn light_is_seen_best_in_the_air_from_a_low_sun_and_least_from_the_moon() {
+    let near = |one: f32, other: f32| (one - other).abs() < 1e-6;
+    // Up to five degrees, and at 40 and more.
+    let sine = |degrees: f32| degrees.to_radians().sin();
+    for low in [-1.0, 0.0, 5.0] {
+        assert!(near(plainness_of_a_sun(sine(low)), 1.0), "{low}");
+    }
+    for high in [40.0, 60.0, 90.0] {
+        assert!(near(plainness_of_a_sun(sine(high)), 0.5), "{high}");
+    }
+    let hours = (5..=40_u8).map(|degrees| plainness_of_a_sun(sine(f32::from(degrees))));
+    let hours: Vec<_> = hours.collect();
+    for pair in hours.windows(2) {
+        // It never jumps while the sun goes up.
+        assert!(pair[0] >= pair[1] && pair[0] - pair[1] < 0.03, "{pair:?}");
+    }
+    let least = hours.into_iter().fold(1.0, f32::min);
+    assert!(OF_THE_MOON < least / 2.0, "the moon is {OF_THE_MOON}");
+}
+
+#[test]
 fn rays_come_from_the_sun_by_day_and_from_the_moon_at_night() {
     let mut made = Made::new();
     made.set(GOD_RAYS.name(), SettingValue::Integer(40));
@@ -99,11 +122,17 @@ fn rays_come_from_the_sun_by_day_and_from_the_moon_at_night() {
             rays.direction.y > 0.0,
             "at {minutes} it is below the horizon"
         );
-        assert!(rays.strength > 0.0 && rays.strength <= 0.4);
         let by_day = rays.direction == sun;
+        // The setting is 40 of 100, of which a low sun has two fifths and the moon a fifth of that.
+        let most = if by_day { 0.16 } else { 0.032 };
+        assert!(
+            rays.strength > 0.0 && rays.strength < most + 1e-6,
+            "at {minutes}: {rays:?}"
+        );
         assert!(by_day || rays.direction == moon);
         count[usize::from(!by_day)] += 1;
-        if by_day && rays.strength > 0.39 {
+        if by_day && sun.y > 0.04 {
+            assert!(rays.strength > 0.079, "at {minutes}: {rays:?}");
             assert!(rays.colour.max_element() > 0.3, "at {minutes}: {rays:?}");
         } else if !by_day {
             // The moon gives far less light.
@@ -149,6 +178,17 @@ fn fog_is_lit_while_the_setting_is_on_and_nothing_stays() {
         cells.push(sides.iter().product::<u32>());
     }
     assert!(cells[1] > cells[0], "{cells:?}");
+    // It is brightest while the sun is low.
+    let mut brighter = |hour: u16| {
+        made.at(hour * 60);
+        made.app.update();
+        lit(&made).expect("the sun is up").brighter
+    };
+    let [noon, afternoon, evening] = [12, 15, 16].map(&mut brighter);
+    assert!(
+        0.7 < noon && noon < afternoon && afternoon < evening && evening <= 1.5,
+        "{noon} at noon, {afternoon} at three, {evening} at four"
+    );
     // It follows a change.
     let thicker = FogBox {
         density: 0.6,

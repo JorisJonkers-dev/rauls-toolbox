@@ -310,7 +310,7 @@ fn prepare(
             let first_map = own_maps.position(|map| {
                 matches!(maps.get(*map), Ok(LightEntity::Directional { light_entity, .. }) if *light_entity == entity)
             });
-            as_seen(camera, extracted, light, first_map?)
+            as_seen(camera, extracted.exposure * lit.brighter, light, first_map?)
         });
         let numbers =
             light.and_then(|light| Numbers::of(&lit.boxes, view, &light, [at, size], steps));
@@ -353,12 +353,12 @@ fn prepare(
 /// The light as this camera has it, or nothing when it has no shadows there. The first of its maps has this number.
 fn as_seen(
     camera: Entity,
-    extracted: &ExtractedCamera,
+    brighter: f32,
     light: &ExtractedDirectionalLight,
     first_map: usize,
 ) -> Option<Light> {
     let mut seen = Light {
-        colour: light.color.to_vec3() * light.illuminance * extracted.exposure,
+        colour: light.color.to_vec3() * light.illuminance * brighter,
         direction: light.transform.back().into(),
         bias: light.shadow_depth_bias,
         cascade_count: 0,
