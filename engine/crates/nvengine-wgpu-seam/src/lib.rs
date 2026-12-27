@@ -50,6 +50,7 @@ impl Plugin for SeamPlugin {
         load_shader_library!(app, "fog.wesl");
         load_shader_library!(app, "gloss.wesl");
         load_shader_library!(app, "light.wesl");
+        load_shader_library!(app, "numbers.wesl");
         load_shader_library!(app, "place.wesl");
         load_shader_library!(app, "surface/bumps.wesl");
         app.init_resource::<CameraNeeds>()

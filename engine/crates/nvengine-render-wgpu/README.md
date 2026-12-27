@@ -152,6 +152,8 @@ Things, people and the ground have Bevy's own material and shaders of this engin
 
 A lamp gives less light on its way by its radius and its exponent. White light from close by shows a white wall as white. A lamp with a colour below 0 takes light away, also from the light around, and never more than there is. A spot is a cone that gets darker on the last fifth of the way to its side, and is at most 170 degrees wide. A lamp with the mark for a shadow throws one, a spot as well as one that shines to all sides.
 
+**What a surface shows** is the number of its colour multiplied with that of the light, also in the dark: see [colours and light](../nvengine-wgpu-seam#colours-and-light).
+
 **A room.** A place that has a light of its own and nothing above it is a room. Its light takes the place of that of the sky, and nothing of the sky is seen. The light from one side throws no shadow there: claim C7 of [rooms-and-lamps](../../../specs/light/rooms-and-lamps.md), a `[hypothesis]`. What is behind everything is the colour of the fog, or black. Where the place ends, by its fog, the camera ends too.
 
 **Outside** nothing changed when this came. Bevy gives back 0.4524 of the light from all sides on a rough surface. The strength of both skies was chosen under that, so here the light of a sky counts with that share. The light of a room is that of its record.

@@ -161,4 +161,14 @@ impl LightState {
     pub const OF_A_SKY: f32 = 0.452_4;
 }
 
+/// The light of a number of a file, by colour. 1 stands for 255 in both.
+///
+/// A plain power is the one way by which the product of two lights is that of their numbers, and the games show the product of
+/// numbers. So the light of a file goes through here, and not through the curve of a screen. `numbers.wesl` of the seam says how a
+/// surface comes from there to what it shows. What is no light on something, such as the fog, has the curve of a screen.
+#[must_use]
+pub fn light_of_number(number: Vec3) -> Vec3 {
+    number.max(Vec3::ZERO).powf(2.2)
+}
+
 digest!(LightState { from in DIRECTION, direct in LIGHT, around in LIGHT });

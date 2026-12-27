@@ -27,7 +27,7 @@ use nvsim_testkit::{CellSpec, id, inner_cells, object};
 use nvsim_world::Space;
 
 use super::Shown;
-use super::light::{falls_to, hang, in_the_dark, is, light_at, of_number, place, sunny};
+use super::light::{falls_to, hang, in_the_dark, is_lit, light_at, of_number, place, sunny};
 use super::shapes::{LAMP, gives_back, lean};
 use super::world::thing;
 
@@ -464,7 +464,7 @@ pub fn leaning(shown: &mut Shown) {
                 let at = sheet + turn * middle(row, column);
                 let to_lamp = (LAMP.place - at).normalize();
                 let expected = (turn * way).dot(to_lamp).max(0.0) * falls_to(&LAMP, at);
-                is(light_at(&picture, camera, at), expected * colour);
+                is_lit(light_at(&picture, camera, at), expected * colour);
             };
             let check = |row, column, way| coloured(row, column, way, Vec3::ONE);
             for (row, lies) in ROWS.iter().enumerate() {
@@ -478,7 +478,7 @@ pub fn leaning(shown: &mut Shown) {
             }
             // The colour of a corner is stored as that of a texture, and counts once.
             for column in 2..4 {
-                coloured(ROWS.len(), column, Vec3::Y, GREY);
+                coloured(ROWS.len(), column, Vec3::Y, of_number(128.0 / 255.0));
             }
         });
     }
@@ -549,7 +549,7 @@ pub fn in_a_weather(shown: &mut Shown) {
         };
         for height in [4.0, 1.0, 0.25] {
             let dull = seen(height, false);
-            is(dull, of_number(0.5) * GREY);
+            is_lit(dull, of_number(0.5) * of_number(128.0 / 255.0));
             let glossy = seen(height, true);
             assert!(glossy.cmpge(dull).all(), "{glossy} {dull} from {height}");
         }

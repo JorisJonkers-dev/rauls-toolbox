@@ -17,7 +17,9 @@ use nvdata_resolve::FormId;
 use nvdata_testkit::plugin_file::{GroupSpec, PluginFile, RecordSpec};
 use nvengine_loop::RunningGame;
 use nvengine_render::place::{FogState, LampState, Place, SourceId, SpotState};
-use nvengine_render::{CameraState, LightState, MilkyWayState, MoonState, Scene, Sky, SkyState};
+use nvengine_render::{
+    CameraState, LightState, MilkyWayState, MoonState, Scene, Sky, SkyState, light_of_number,
+};
 use nvengine_render_wgpu::{NATURAL_SHADING, Picture};
 use nvengine_sky::{MILKY_WAY_MAP, MOON_MAP};
 use nvengine_testkit::made_up_sky;
@@ -35,6 +37,7 @@ const SLOT: u32 = 4;
 const ROOM: u32 = 1;
 const BOARD: u32 = 0x10;
 const BLOCK: u32 = 0x11;
+const GREYS: u32 = 0x12;
 
 /// How far the board goes to each side, in metres. It stands in the middle and faces south.
 const HALF: f32 = 6.0;
@@ -42,18 +45,23 @@ const HALF: f32 = 6.0;
 const BESIDE: Vec3 = Vec3::new(1.0, 0.0, 1.0);
 const SIDE: f32 = 0.5;
 
+/// Squares of a metre beside each other from the west to the east, whose colours have these numbers. They hang far below all else.
+const GREY: [u8; 5] = [13, 26, 51, 89, 204];
+const BELOW: Vec3 = Vec3::new(0.0, -30.0, 0.0);
+
 /// How much two graphics drivers may differ in a byte of a pixel.
 const ROUNDS: f32 = 3.0;
 
 /// The plugin with the board and the cube.
 pub fn plugin() -> PluginFile {
-    let base = [BOARD, BLOCK].map(|number| {
+    let base = [BOARD, BLOCK, GREYS].map(|number| {
         let path = format!("made\\light{number}.nif\0");
         object(number).sub(b"MODL", path.as_bytes())
     });
     let things = vec![
         thing(0x100, BOARD, Vec3::ZERO, [0.0; 3], 1.0),
         thing(0x101, BLOCK, BESIDE, [0.0; 3], 1.0),
+        thing(0x102, GREYS, BELOW, [0.0; 3], 1.0),
     ];
     let room = RecordSpec::new(b"CELL", ROOM).sub(b"DATA", &[1]);
     PluginFile::new()
@@ -70,7 +78,12 @@ pub fn files() -> Vec<(String, Vec<u8>)> {
     // Four sides are enough for a shadow: seen from the south, from the north, from the east and from the west.
     let ways = [Vec3::Z, Vec3::NEG_Z, Vec3::X, Vec3::NEG_X];
     let block = ways.map(|way| square(way, way * half, half, [0.0; 3]));
+    let greys = (0..).zip(GREY).map(|(column, grey)| {
+        let colour = [f32::from(grey) / 255.0; 3];
+        square(Vec3::Z, grey_at(column), 0.5, colour)
+    });
     let models = [
+        (GREYS, greys.collect()),
         (BOARD, vec![square(Vec3::Z, Vec3::ZERO, HALF, [1.0; 3])]),
         (BLOCK, block.to_vec()),
     ];
@@ -81,6 +94,11 @@ pub fn files() -> Vec<(String, Vec<u8>)> {
         (format!("meshes/made/light{number}.nif"), bytes)
     };
     models.map(file).into()
+}
+
+/// Where the middle of a grey square is in its thing.
+fn grey_at(column: u8) -> Vec3 {
+    Vec3::X * (f32::from(column) - 2.0)
 }
 
 /// An upright square of one colour that faces this way. The numbers are metres of the scene.
@@ -184,6 +202,14 @@ pub fn is(light: Vec3, expected: Vec3) {
     assert!(off <= ROUNDS, "{light} for {expected}");
 }
 
+/// Whether a surface shows this product of its colour and the light on it. The games multiply numbers, and the light here is a
+/// power of them.
+#[track_caller]
+pub fn is_lit(light: Vec3, product: Vec3) {
+    let number = product.max(Vec3::ZERO).powf(1.0 / 2.2);
+    is(light, LinearRgba::from(Srgba::from_vec3(number)).to_vec3());
+}
+
 /// The light at the middle of the board, from the camera of [`before_the_board`].
 fn middle(shown: &mut Shown) -> Vec3 {
     light_at(&shown.picture(), &south(5.0), Vec3::ZERO)
@@ -202,7 +228,7 @@ pub fn falls_off(shown: &mut Shown) {
             let picture = shown.picture();
             for (beside, expected) in [0.0, 1.0, 2.0].into_iter().zip(expected) {
                 let light = light_at(&picture, &south(5.0), Vec3::NEG_X * beside);
-                is(light, Vec3::splat(expected));
+                is_lit(light, Vec3::splat(expected));
             }
         }
         // Past its radius there is nothing of it, and a lamp with a colour has no other one.
@@ -216,7 +242,7 @@ pub fn falls_off(shown: &mut Shown) {
         );
         let picture = shown.picture();
         let at = |x: f32| light_at(&picture, &south(5.0), Vec3::NEG_X * x);
-        is(at(0.0), Vec3::X / 3.0);
+        is_lit(at(0.0), Vec3::X / 3.0);
         assert_eq!(at(1.2), Vec3::ZERO);
     });
 }
@@ -233,11 +259,11 @@ pub fn none_goes_out(shown: &mut Shown) {
                     ..lamp(1.0)
                 }),
             );
-            is(middle(shown), Vec3::splat(0.6));
+            is_lit(middle(shown), Vec3::splat(0.6));
         }
         // A lamp before the board, and then so many others that no list of a fixed length has room for all of them.
         hang(shown, [lamp(1.0)]);
-        is(middle(shown), Vec3::splat(0.6));
+        is_lit(middle(shown), Vec3::splat(0.6));
         let others = (0..1500_u16).map(|number| LampState {
             place: Vec3::new(
                 f32::from(number % 50) - 25.0,
@@ -250,7 +276,7 @@ pub fn none_goes_out(shown: &mut Shown) {
         hang(shown, others.chain([lamp(1.0)]));
         // In the first frame, and not only when Bevy has seen how many there are.
         let at_once = Picture::at_once(&mut shown.app);
-        is(
+        is_lit(
             light_at(&at_once, &south(5.0), Vec3::ZERO),
             Vec3::splat(0.6),
         );
@@ -262,7 +288,7 @@ pub fn none_goes_out(shown: &mut Shown) {
         };
         shown.go(Space::Inside(id(SLOT, ROOM)), camera);
         let far = light_at(&shown.picture(), &camera, Vec3::ZERO);
-        is(far, Vec3::splat(0.6));
+        is_lit(far, Vec3::splat(0.6));
     });
 }
 
@@ -270,17 +296,17 @@ pub fn switched_off(shown: &mut Shown) {
     before_the_board(shown, |shown| {
         hang(shown, [lamp(1.0), lamp(1.0)]);
         // Two of them are more than a screen shows.
-        is(middle(shown), Vec3::ONE);
+        is_lit(middle(shown), Vec3::ONE);
         hang(shown, [lamp(1.0)]);
         let at_once = |shown: &mut Shown| {
             let picture = Picture::at_once(&mut shown.app);
             light_at(&picture, &south(5.0), Vec3::ZERO)
         };
-        is(at_once(shown), Vec3::splat(0.6));
+        is_lit(at_once(shown), Vec3::splat(0.6));
         hang(shown, []);
         assert_eq!(at_once(shown), Vec3::ZERO);
         hang(shown, [lamp(1.0)]);
-        is(at_once(shown), Vec3::splat(0.6));
+        is_lit(at_once(shown), Vec3::splat(0.6));
     });
 }
 
@@ -291,16 +317,16 @@ pub fn takes_light_away(shown: &mut Shown) {
             ..lamp(1.0)
         };
         hang(shown, [lamp(1.0), negative.clone()]);
-        is(middle(shown), Vec3::ZERO);
+        is_lit(middle(shown), Vec3::ZERO);
         // It takes from the light around too, and what is taken twice is gone.
         let around = Vec3::splat(LampState::WHITE);
         place(shown).light = Some(LightState { around, ..DARK });
         hang(shown, []);
-        is(middle(shown), Vec3::ONE);
+        is_lit(middle(shown), Vec3::ONE);
         hang(shown, [negative.clone()]);
-        is(middle(shown), Vec3::splat(0.4));
+        is_lit(middle(shown), Vec3::splat(0.4));
         hang(shown, [negative.clone(), negative]);
-        is(middle(shown), Vec3::ZERO);
+        is_lit(middle(shown), Vec3::ZERO);
     });
 }
 
@@ -326,7 +352,7 @@ pub fn spots(shown: &mut Shown) {
         let to_the_middle = Some(cone(-BESIDE));
         for (spot, name) in [(None, "a bulb"), (to_the_middle.clone(), "a spot")] {
             hang(shown, [behind_the_cube(false, spot.clone())]);
-            is(middle(shown), lit);
+            is_lit(middle(shown), lit);
             hang(shown, [behind_the_cube(true, spot)]);
             assert_eq!(middle(shown), Vec3::ZERO, "{name} with a shadow");
         }
@@ -339,7 +365,7 @@ pub fn spots(shown: &mut Shown) {
         assert_eq!(below, Vec3::ZERO);
         hang(shown, [behind_the_cube(false, Some(cone(Vec3::NEG_Z)))]);
         let below = light_at(&shown.picture(), &south(5.0), Vec3::X * 2.0);
-        is(below, Vec3::splat(0.8 * (1.0 - 2.0 / 12.0)));
+        is_lit(below, Vec3::splat(0.8 * (1.0 - 2.0 / 12.0)));
         assert_eq!(middle(shown), Vec3::ZERO);
     });
 }
@@ -353,10 +379,10 @@ pub fn of_a_room(shown: &mut Shown) {
             around: Vec3::splat(0.5 * LampState::WHITE),
         };
         place(shown).light = Some(front);
-        is(middle(shown), Vec3::ONE);
+        is_lit(middle(shown), Vec3::ONE);
         let around = Vec3::ZERO;
         place(shown).light = Some(LightState { around, ..front });
-        is(middle(shown), Vec3::splat(0.5));
+        is_lit(middle(shown), Vec3::splat(0.5));
         // From the one side the cube is in the way, and from the other one nothing is. A room has no shadow of its light.
         let [with_cube, without] = [1.0, -1.0].map(|east| {
             let from = (BESIDE * Vec3::new(east, 1.0, 1.0)).normalize();
@@ -374,7 +400,32 @@ pub fn of_a_room(shown: &mut Shown) {
 
 /// The light of the number that a white surface shows, where 1 is the white of a screen.
 pub fn of_number(number: f32) -> Vec3 {
-    Vec3::splat(number.powf(2.2))
+    light_of_number(Vec3::splat(number))
+}
+
+/// What a colour shows in the shade is its number multiplied with that of the light, as in the games, also where it is dark. In
+/// white light it is the colour itself.
+pub fn by_numbers(shown: &mut Shown) {
+    before_the_board(shown, |shown| {
+        let camera = CameraState {
+            place: BELOW + Vec3::Z * 8.0,
+            ..south(0.0)
+        };
+        shown.go(Space::Inside(id(SLOT, ROOM)), camera);
+        // Blue shade, and white light.
+        for light in [Vec3::new(70.0, 130.0, 160.0), Vec3::splat(255.0)] {
+            let around = light_of_number(light / 255.0) * LampState::WHITE;
+            place(shown).light = Some(LightState { around, ..DARK });
+            let picture = shown.picture();
+            for (column, grey) in (0..).zip(GREY) {
+                let seen = light_at(&picture, &camera, BELOW + grey_at(column));
+                let seen = Srgba::from(LinearRgba::from_vec3(seen)).to_vec3() * 255.0;
+                let expected = light * f32::from(grey) / 255.0;
+                let off = (seen - expected).abs().max_element();
+                assert!(off <= 2.0, "{seen} for {expected}, a grey of {grey}");
+            }
+        }
+    });
 }
 
 /// A sky whose light around has the number 0.25 and whose sun, in this direction, has 0.5. A white surface shows 0.25 in the
@@ -421,11 +472,11 @@ pub fn of_a_weather(shown: &mut Shown) {
                 shown.app.insert_resource(sunny(from, is_of_weather));
                 middle(shown)
             };
-            is(under(Vec3::Z), in_the_sun);
-            is(under(Vec3::NEG_Z), shade);
+            is_lit(under(Vec3::Z), in_the_sun);
+            is_lit(under(Vec3::NEG_Z), shade);
             // The cube is in the way.
-            is(under(BESIDE), shade);
-            is(under(aside), half);
+            is_lit(under(BESIDE), shade);
+            is_lit(under(aside), half);
         }
         shown.set(NATURAL_SHADING.name(), SettingValue::Bool(false));
         shown.app.insert_resource(Sky(None));
