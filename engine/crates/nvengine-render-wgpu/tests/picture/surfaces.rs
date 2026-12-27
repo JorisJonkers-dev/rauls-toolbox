@@ -153,6 +153,7 @@ fn different() -> [Vec<([&'static str; 3], bool, Material)>; 2] {
             (["black", "up", ""], true, spot(200.0, white)),
             (["black", "", ""], true, spot(200.0, white)),
             (["black", "shiny", ""], true, spot(200.0, [0.0; 3])),
+            (["black", "blocks", ""], true, spot(200.0, white)),
         ],
         vec![
             (["bright", "up", "red"], false, glow(1.0, 1.0)),
@@ -353,6 +354,15 @@ pub fn files() -> Vec<(String, Vec<u8>)> {
         let has_ways = true;
         Lies { ways, has_ways }.tile(middle(ROWS.len(), column), &["bright"])
     });
+    // Two that are equally grey: one by its texture, and one by its corners.
+    let grey = [("grey", 255_u8), ("bright", 128)].into_iter().enumerate();
+    let grey = grey.map(|(column, (texture, corner))| {
+        let corner = f32::from(corner) / 255.0;
+        ModelPart {
+            colours: Some(vec![[corner, corner, corner, 1.0]; 4]),
+            ..ROWS[0].tile(middle(ROWS.len(), 2 + column), &[texture])
+        }
+    });
     let different = different().into_iter().enumerate();
     let different = different.flat_map(|(row, tiles)| {
         let tiles = tiles.into_iter().enumerate();
@@ -392,7 +402,7 @@ pub fn files() -> Vec<(String, Vec<u8>)> {
         (format!("meshes/made/{name}.nif"), bytes)
     };
     vec![
-        model("leaning", leaning.chain(smooth).collect()),
+        model("leaning", leaning.chain(smooth).chain(grey).collect()),
         model("materials", different.chain(mixed).collect()),
         texture("red", 0xffff_0000),
         texture("grey", 0xff80_8080),
@@ -426,12 +436,13 @@ pub fn leaning(shown: &mut Shown) {
             hang(shown, [LAMP]);
             let picture = shown.picture();
             let turn = Quat::from_rotation_y(turn);
-            let check = |row: usize, column: usize, way: Vec3| {
+            let coloured = |row: usize, column: usize, way: Vec3, colour: Vec3| {
                 let at = sheet + turn * middle(row, column);
                 let to_lamp = (LAMP.place - at).normalize();
                 let expected = (turn * way).dot(to_lamp).max(0.0) * falls_to(&LAMP, at);
-                is(light_at(&picture, camera, at), expected);
+                is(light_at(&picture, camera, at), expected * colour);
             };
+            let check = |row, column, way| coloured(row, column, way, Vec3::ONE);
             for (row, lies) in ROWS.iter().enumerate() {
                 for (column, side) in (0..8).enumerate() {
                     check(row, column, lies.faces(lean(side)));
@@ -441,13 +452,17 @@ pub fn leaning(shown: &mut Shown) {
             for column in 0..2 {
                 check(ROWS.len(), column, Vec3::Y);
             }
+            // The colour of a corner is stored as that of a texture, and counts once.
+            for column in 2..4 {
+                coloured(ROWS.len(), column, Vec3::Y, GREY);
+            }
         });
     }
 }
 
 /// Things of the game shine by their texture, and here they do as soon as the setting is on. A higher exponent makes a spot that
-/// is brighter in its middle and smaller, its colour is that of the material or white when that is black, and there is none without the flag, without a
-/// gloss and without a texture that has one.
+/// is brighter in its middle and smaller, its colour is that of the material or white when that is black, and there is none
+/// without the flag, without a gloss and without a texture that has one.
 pub fn shining(shown: &mut Shown) {
     let specular = |shown: &mut Shown, on| {
         shown.set("graphics.specular", SettingValue::Bool(on));
@@ -464,7 +479,7 @@ pub fn shining(shown: &mut Shown) {
                 lamp,
             )
         };
-        for column in 0..7 {
+        for column in 0..8 {
             assert_eq!(shine(shown, column, 0.0, 0.3), Vec3::ZERO, "{column}");
         }
         specular(shown, true);
@@ -476,7 +491,8 @@ pub fn shining(shown: &mut Shown) {
         let place = at + Vec3::new(4.0, 40.0, 0.0);
         let red = gives_back(shown, room(), at, 0.0, LampState { place, ..LAMP });
         assert!(red.x > 0.05 && red.y.max(red.z) < 0.001, "{red}");
-        for column in 3..6 {
+        // The last one has its directions in a file that has no room for a gloss.
+        for column in [3, 4, 5, 7] {
             assert_eq!(shine(shown, column, 0.0, 0.3), Vec3::ZERO, "{column}");
         }
         let [sharp, dull] = [0, 1].map(|column| shine(shown, column, 1.2, 3.0).x);

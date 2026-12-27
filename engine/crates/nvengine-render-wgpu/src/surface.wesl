@@ -26,20 +26,28 @@ import bevy_pbr::render::pbr_bindings::{normal_map_sampler, normal_map_texture};
 @if(BINDLESS && (BUMPS || SHADED))
 import bevy_render::bindless::{bindless_samplers_filtering, bindless_textures_2d};
 
+/// What is known of the textures of a material.
+struct Found {
+    has_gloss: u32,
+}
+
 @if(BINDLESS) {
 /// Where the values of a material are in the list.
 struct Numbers {
     values: u32,
     shade: u32,
     shade_sampler: u32,
+    found: u32,
 }
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var<storage> numbers: array<Numbers>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(101) var<storage> values: binding_array<ViewValues>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(102) var<storage> all_found: array<Found>;
 }
 @else {
 @group(constants::MATERIAL_BIND_GROUP) @binding(50) var<storage> values: ViewValues;
 @group(constants::MATERIAL_BIND_GROUP) @binding(51) var shade: texture_2d<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(52) var shade_sampler: sampler;
+@group(constants::MATERIAL_BIND_GROUP) @binding(53) var<uniform> found: Found;
 }
 
 @if(SHADED) {
@@ -60,8 +68,19 @@ fn shaded(colour: vec3f, in: VertexOutput) -> vec3f {
 }
 
 @if(BUMPS)
-/// What the texture of directions stores for this pixel: the directions, and the gloss in the alpha.
+/// What the texture of directions stores for this pixel: the directions, and the gloss in the alpha. One without an alpha has no
+/// gloss.
 fn stored_directions(in: VertexOutput) -> vec4<f32> {
+    let stored = read_directions(in);
+    @if(BINDLESS)
+    let about = all_found[numbers[mesh[in.instance_index].material_and_lightmap_bind_group_slot & 0xffffu].found];
+    @else
+    let about = found;
+    return vec4(stored.rgb, stored.a * f32(about.has_gloss));
+}
+
+@if(BUMPS)
+fn read_directions(in: VertexOutput) -> vec4<f32> {
     @if(BINDLESS) {
         let one = material_indices[mesh[in.instance_index].material_and_lightmap_bind_group_slot & 0xffffu];
         let ways = bindless_textures_2d[one.normal_map_texture];

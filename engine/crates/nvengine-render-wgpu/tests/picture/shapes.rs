@@ -11,7 +11,7 @@ use std::f32::consts::{FRAC_PI_2, FRAC_PI_4};
 use bevy::math::{Quat, Vec2, Vec3};
 use bevy::transform::components::Transform;
 use nvdata_land::write::{Heights, encode_atxt, encode_btxt, encode_vhgt, encode_vtxt};
-use nvdata_testkit::dds::{Layout, masked_file};
+use nvdata_testkit::dds::{Layout, bc1_block, coded_header, masked_file};
 use nvdata_testkit::plugin_file::{GroupSpec, PluginFile, RecordSpec};
 use nvengine_render::CameraState;
 use nvengine_render::place::LampState;
@@ -40,6 +40,8 @@ const DULL: u32 = 0x32;
 const MARKED: u32 = 0x33;
 /// Its gloss is 0 everywhere.
 const NO_ALPHA: u32 = 0x34;
+/// Its file has no room for a gloss.
+const BLOCKS: u32 = 0x35;
 
 /// It gives a light of its own to every step with something that leans or shines.
 pub const LAMP: LampState = LampState {
@@ -88,6 +90,7 @@ pub fn plugin() -> PluginFile {
         texture(DULL, "black", Some("shiny"), (20, 0)),
         texture(MARKED, "black", Some("shiny"), (200, 1)),
         texture(NO_ALPHA, "black", Some("up"), (200, 0)),
+        texture(BLOCKS, "black", Some("blocks"), (200, 0)),
     ];
     let textures: Vec<_> = leaning.chain(textures).collect();
 
@@ -101,7 +104,7 @@ pub fn plugin() -> PluginFile {
         ]
     };
     let west = (0..).zip((0..8).map(|side| LEAN + side));
-    let east = (0..).zip([SHARP, DULL, MARKED, NO_ALPHA]);
+    let east = (0..).zip([SHARP, DULL, MARKED, NO_ALPHA, BLOCKS]);
     let strips = west
         .map(|one| strip(0, one))
         .chain(east.map(|one| strip(1, one)));
@@ -150,7 +153,11 @@ pub fn files() -> Vec<(String, Vec<u8>)> {
         ("shiny", 0xff80_80ff),
     ];
     let rest = rest.map(|(name, pixel)| one(name.to_owned(), pixel));
-    leaning.chain(rest).collect()
+    // The same as `up`, in the kind of blocks without an alpha. A card reads 1 there.
+    let blocks = bc1_block(16 << 11 | 32 << 5 | 31);
+    let blocks = [coded_header(4, 4, 1, *b"DXT1"), blocks].concat();
+    let blocks = ("textures/made/blocks.dds".to_owned(), blocks);
+    leaning.chain(rest).chain([blocks]).collect()
 }
 
 /// The middle of a strip, or a place in the north of it that no strip covers.
@@ -217,13 +224,12 @@ pub fn shining(shown: &mut Shown) {
         shown.set("graphics.terrain-specular", SettingValue::Bool(on));
     };
     in_the_dark(shown, space(), CameraState::default(), |shown| {
-        let dull = [0, 1, 2, 3].map(|column| shine(shown, column, 0.0, 0.3));
-        assert_eq!(dull, [0.0; 4]);
+        let all = [0, 1, 2, 3, 4];
+        assert_eq!(all.map(|column| shine(shown, column, 0.0, 0.3)), [0.0; 5]);
         specular(shown, true);
-        let [sharp, dull, marked, no_alpha] =
-            [0, 1, 2, 3].map(|column| shine(shown, column, 0.0, 0.3));
+        let [sharp, dull, none @ ..] = all.map(|column| shine(shown, column, 0.0, 0.3));
         assert!(sharp > 3.0 * dull && dull > 0.005, "{sharp} {dull}");
-        assert_eq!([marked, no_alpha], [0.0; 2]);
+        assert_eq!(none, [0.0; 3]);
         let [sharp, dull] = [0, 1].map(|column| shine(shown, column, 1.2, 3.0));
         assert!(dull > 1.5 * sharp && sharp > 0.0, "{sharp} {dull}");
         specular(shown, false);

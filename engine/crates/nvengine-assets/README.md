@@ -52,10 +52,10 @@ Design: [docs/design/engine-side.md](../../../docs/design/engine-side.md), secti
 | --- | --- | --- |
 | The type and the number of the shader | `shading`: lit, unlit, sky, water, tall grass, hair, skin, a picture of the menus, far away, fog | C4, C5 |
 | The six slots of a texture set, or one path | `textures`: each with its role, its path, the way in which it is read, and its picture | C14, C15, C21 |
-| The gloss in the alpha of the directions | `TextureRole::Direction` | C17 |
+| The gloss in the alpha of the directions. A file without an alpha has none, and a backend sees that by its format | `TextureRole::Direction` | C17, C51 |
 | Specular light: its colour and its sharpness | `gloss` | C26, C27 |
 | Glow: colour, strength, by the place in the world | `glow` | C28, C30 |
-| Alpha: that of the whole, what it is mixed with, where it is cut, its place in the order | `alpha`, `mixture`, `cut`, `unsorted` | C29, C31 to C33 |
+| Alpha: that of the whole, or the one that a special idle keeps, what it is mixed with, where it is cut, its place in the order | `alpha`, `mixture`, `cut`, `unsorted` | C29, C31 to C33, C52 |
 | Colours of the vertices: what they are for, and whether their alpha counts | `vertices`, `glow_only` | C13, C36 |
 | Sides, stencil, depth | `sides`, `stencil`, `depth` | C34, C35, C37, C38 |
 | Surroundings, parallax, refraction, decals | `mirror`, `parallax`, `refraction`, `decal` | C22 to C24, C47, C48 |

@@ -8,9 +8,12 @@ use bevy::math::Vec3;
 use bevy::mesh::{Indices, Mesh, PrimitiveTopology};
 use nvdata_nif::NifFile;
 use nvdata_nif::model::{self, Alpha, ModelError, ModelPart, Transform, Why};
+use nvdata_nif::motion::{Motion, Movement};
+use nvdata_nif::surface::{Changes, SurfaceMotion};
 use nvengine_world::axes::{direction_to_bevy, to_bevy};
 
 use super::{ConvertCtx, Converter, material, skin};
+use crate::material::Material;
 use crate::model::{AlphaUse, Draft, Look, Model};
 use crate::report::Gaps;
 
@@ -37,6 +40,12 @@ impl Converter for NifConverter {
             .iter()
             .map(draft)
             .collect::<Result<Vec<_>, _>>()?;
+        // A model whose sequences do not read is there without them.
+        if drafts.iter().any(|draft| waits(&draft.material))
+            && let Ok(motion) = Motion::of(&file)
+        {
+            idle(&mut drafts, &motion);
+        }
         let mut gaps = Gaps::default();
         if model.left_out.iter().any(|one| one.why == Why::Skin) {
             // That reader comes by everything again, and by the parts with a skin.
@@ -116,6 +125,47 @@ pub(super) fn draft(part: &ModelPart) -> Result<Draft, String> {
     })
 }
 
+/// Gives the parts whose alpha waits for a sequence the one that they have in the special idle.
+fn idle(drafts: &mut [Draft], motion: &Motion) {
+    if let Some(alpha) = kept_alpha(motion) {
+        let waiting = drafts.iter_mut().filter(|draft| waits(&draft.material));
+        waiting.for_each(|draft| draft.material.alpha = alpha);
+    }
+}
+
+/// Whether a sequence of the file gives this material its alpha.
+fn waits(material: &Material) -> bool {
+    let waits =
+        |one: &SurfaceMotion| one.changes == Changes::Alpha && one.timing.is_of_a_sequence();
+    material.motions.iter().any(waits)
+}
+
+/// The alpha that the special idle of a file gives to its parts, when it is one and the same for all of them and all the time.
+/// That sequence always runs, and no sequence is played on a surface here yet. A lit window of New Vegas has an alpha of 0 in its
+/// material, one sequence that switches it on, one that switches it off, and a special idle in which it is on: claim C52 of
+/// `specs/nif/surfaces.md`, a `[hypothesis]`.
+fn kept_alpha(motion: &Motion) -> Option<f32> {
+    let idles = motion.sequences.iter();
+    let idles = idles.filter(|one| one.name.eq_ignore_ascii_case("SpecialIdle"));
+    let mut kept = None;
+    for sequence in idles {
+        let tracks = sequence.tracks.iter();
+        for track in tracks.filter(|track| track.target.controller == "NiAlphaController") {
+            let Some(Movement::Number(numbers)) = &track.movement else {
+                return None;
+            };
+            for step in [0.0, 0.25, 0.5, 0.75, 1.0] {
+                let time = sequence.start + step * (sequence.stop - sequence.start);
+                let [alpha] = numbers.at(time)?;
+                if (*kept.get_or_insert(alpha) - alpha).abs() > 1e-3 {
+                    return None;
+                }
+            }
+        }
+    }
+    kept.map(|alpha| alpha.clamp(0.0, 1.0))
+}
+
 /// Whether left and right change places.
 pub(super) fn is_mirrored(transform: &Transform) -> bool {
     let [a, b, c] = transform.rotation.map(Vec3::from_array);
@@ -140,7 +190,8 @@ fn alpha_use(alpha: Alpha) -> AlphaUse {
 mod tests {
     use bevy::mesh::VertexAttributeValues;
     use nvdata_nif::model::{AlphaTest, Tangents};
-    use nvdata_nif::surface::{Shader, ShaderFlag, Surface};
+    use nvdata_nif::motion::{Channel, Curve, Key, Sequence, Target, Track};
+    use nvdata_nif::surface::{self, Shader, ShaderFlag, Surface, Timing};
 
     use super::*;
     use crate::material::TextureRole;
@@ -334,6 +385,86 @@ mod tests {
                 panic!("colours")
             };
             assert_eq!(colours[0][3].to_bits(), expected.to_bits(), "{flag:?}");
+        }
+    }
+
+    #[test]
+    fn a_special_idle_that_keeps_an_alpha_gives_it_to_the_parts_that_wait_for_it() {
+        let part = |flags| ModelPart {
+            surface: Some(Surface {
+                material: Some(surface::Material {
+                    alpha: 0.0,
+                    ..surface::Material::default()
+                }),
+                motions: vec![SurfaceMotion {
+                    changes: Changes::Alpha,
+                    timing: Timing {
+                        flags,
+                        ..Timing::default()
+                    },
+                    movement: None,
+                    pictures: Vec::new(),
+                }],
+                ..Surface::default()
+            }),
+            ..flat()
+        };
+        // It is active, and with bit 5 a sequence moves it.
+        let (by_itself, waiting) = (1 << 3, 1 << 3 | 1 << 5);
+        let sequence = |name: &str, alphas: [f32; 2]| Sequence {
+            name: name.to_owned(),
+            stop: 1.0,
+            tracks: vec![Track {
+                target: Target {
+                    controller: "NiAlphaController".to_owned(),
+                    ..Target::default()
+                },
+                priority: 0,
+                movement: Some(Movement::Number(Channel {
+                    rest: None,
+                    curve: Some(Curve::Linear(
+                        [0.0, 1.0]
+                            .into_iter()
+                            .zip(alphas)
+                            .map(|(time, alpha)| Key {
+                                time,
+                                value: [alpha],
+                            })
+                            .collect(),
+                    )),
+                })),
+            }],
+            ..Sequence::default()
+        };
+        let (off, on) = (
+            sequence("Made", [0.0; 2]),
+            sequence("specialidle", [0.75; 2]),
+        );
+        let (moves, other) = (
+            sequence("SpecialIdle", [0.75, 0.0]),
+            sequence("SpecialIdle", [0.5; 2]),
+        );
+        for (flags, sequences, expected) in [
+            (waiting, vec![off.clone(), on.clone()], 0.75_f32),
+            (by_itself, vec![off.clone(), on.clone()], 0.0),
+            (waiting, vec![off], 0.0),
+            (waiting, vec![moves], 0.0),
+            // They do not agree.
+            (waiting, vec![on, other], 0.0),
+        ] {
+            let mut drafts = [convert(part(flags))];
+            let count = sequences.len();
+            let motion = Motion {
+                sequences,
+                ..Motion::default()
+            };
+            idle(&mut drafts, &motion);
+            let [draft] = drafts;
+            assert_eq!(
+                draft.material.alpha.to_bits(),
+                expected.to_bits(),
+                "{flags} {count}"
+            );
         }
     }
 

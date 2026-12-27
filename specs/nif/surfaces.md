@@ -198,7 +198,7 @@ The page [Normal Maps](https://cs.uesp.net/wiki/Normal_map) of the makers' wiki 
 - claim: The colours of the vertices count wherever a shape has them, whatever bit 5 of the second flags says. Their alpha counts with bit 3 of the first flags only.
 - tag: hypothesis
 - source: none
-- method: counted in the player's files of both games, 2026-12-27. Of the parts without a skin the bit is set on none of 60,128 in New Vegas and on 37 of 52,455 in Fallout 3. Without it 31,524 of 52,418 parts in the light have colours other than white in New Vegas, and 4,564 of 7,710 parts without light; in Fallout 3 it is 30,901 of 46,134 and 3,747 of 6,284. Most parts without light and without a texture have nothing else to show, and of those whose alpha is below 1 at a vertex 3,238 of 3,681 in New Vegas have the bit for the alpha. A count does not say what the game draws, so this stays a hypothesis.
+- method: counted in the player's files of both games, 2026-12-27. The bit is set on none of 65,460 parts of New Vegas and on 37 of 55,541 of Fallout 3. Of the parts without it and without a skin 31,524 of 52,418 parts in the light have colours other than white in New Vegas, and 4,564 of 7,710 parts without light; in Fallout 3 it is 30,901 of 46,134 and 3,747 of 6,284. Most parts without light and without a texture have nothing else to show, and of those whose alpha is below 1 at a vertex 3,238 of 3,681 in New Vegas have the bit for the alpha. The colours are not small: walls under a roof of New Vegas have 0.2 to 0.5 at their corners, and this engine draws them that much darker. A count does not say what the game draws, so this stays a hypothesis.
 - tried: rung 1: the description names the bits and not what happens without them. rung 2: the count
 - date: 2026-12-27
 - by: JorisJonkers-dev
@@ -254,6 +254,18 @@ The page [Normal Maps](https://cs.uesp.net/wiki/Normal_map) of the makers' wiki 
 - by: JorisJonkers-dev
 - confidence: medium
 - falsified-by: A shape of the game that shines where that alpha is 0.
+
+### C51
+
+- claim: A texture of directions without an alpha has no gloss, so its shape is dull. DXT1 is such a kind.
+- tag: hypothesis
+- source: none
+- method: rung 2, 2026-12-27: counted in the player's files of both games. Of the shapes with the flag for specular light 2,577 in New Vegas have one of 229 such textures, and 3,737 in Fallout 3 one of 131
+- tried: rung 1: a search quotes the page "Choose the right DXTC compression algorithm" of the Construction Set Wiki, which is about the game before these two, with the words that the map for specular light is on with DXT3, DXT5 and no compression and off with DXT1. The page does not answer a program, so nobody here has read it. A user of a forum believes the opposite. rung 2: many of the shapes are pavements and rubble. A graphics card gives an alpha of 1 for such a texture, and then they would be as glossy as wet metal. Request: nif-surface-gloss
+- date: 2026-12-27
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A shape of the game with the flag and with its directions in a DXT1 texture that has a spot of light.
 
 ### C18
 
@@ -578,6 +590,18 @@ The page [Normal Maps](https://cs.uesp.net/wiki/Normal_map) of the makers' wiki 
 - by: JorisJonkers-dev
 - confidence: low
 - falsified-by: A texture that is seen to go towards larger numbers while the move grows.
+
+### C52
+
+- claim: The sequence with the name `SpecialIdle` of a mesh always runs, until something plays another one. So what it keeps the same all the time is how the shape looks at rest, and not what the material says.
+- tag: hypothesis
+- source: none
+- method: rung 2, 2026-12-27: counted in the player's files of both games. 74 shapes of New Vegas and 30 of Fallout 3 have an alpha that such a sequence gives. Three of them have an alpha of 0 in their material and begin the sequence with 1. One of the three is a lit window of New Vegas, whose two other sequences keep it at 1 and at 0, so they switch it on and off
+- tried: rung 1: a search quotes the forum of a site for mods with the words that this sequence runs all the time, and a forum is no source. What switches the window, and at which hours, is not known
+- date: 2026-12-27
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: The window in the game, where nothing has played a sequence, that is dark.
 
 ## What turns to the camera
 

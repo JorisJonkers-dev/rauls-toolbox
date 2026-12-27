@@ -24,10 +24,13 @@ use bevy::pbr::{
     MaterialPlugin, StandardMaterial,
 };
 use bevy::reflect::TypePath;
+use bevy::render::render_asset::RenderAssets;
 use bevy::render::render_resource::{
-    AsBindGroup, Face, RenderPipelineDescriptor, SpecializedMeshPipelineError,
+    AsBindGroup, AsBindGroupShaderType, Face, RenderPipelineDescriptor, ShaderType,
+    SpecializedMeshPipelineError, TextureFormat,
 };
 use bevy::render::storage::ShaderBuffer;
+use bevy::render::texture::GpuImage;
 use bevy::shader::ShaderDefVal;
 use bevy::shader::ShaderRef;
 use nvengine_assets::material::{Gloss, TextureRole};
@@ -69,8 +72,9 @@ pub type SurfaceMaterial = ExtendedMaterial<StandardMaterial, InPlace>;
 #[derive(Asset, TypePath, AsBindGroup, Debug, Clone)]
 #[cfg_attr(
     not(target_vendor = "apple"),
-    bindless(index_table(range(50..53), binding(100)))
+    bindless(index_table(range(50..54), binding(100)))
 )]
+#[data(53, Found, binding_array(102))]
 #[bind_group_data(SurfaceKey)]
 pub struct InPlace {
     #[cfg_attr(
@@ -83,11 +87,45 @@ pub struct InPlace {
     #[texture(51)]
     #[sampler(52)]
     shade: Option<Handle<Image>>,
-    /// The base has a texture of directions.
-    has_bumps: bool,
+    /// The texture of directions of the base, when it has one.
+    directions: Option<Handle<Image>>,
     /// The spot that a light makes on it, when it has one and a texture that says where.
     gloss: Option<Gloss>,
     mixing: Mixing,
+}
+
+/// What is known of the textures only when the graphics card has them.
+#[derive(ShaderType, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Found {
+    /// 1 when the texture of directions has a gloss.
+    has_gloss: u32,
+}
+
+impl AsBindGroupShaderType<Found> for InPlace {
+    fn as_bind_group_shader_type(&self, images: &RenderAssets<GpuImage>) -> Found {
+        let has_gloss = has_gloss(self.directions.as_ref(), images);
+        Found {
+            has_gloss: has_gloss.into(),
+        }
+    }
+}
+
+/// Whether a texture of directions says how strongly each spot shines. The gloss is its alpha, and a card reads a full alpha from
+/// a kind of texture that has none. So all of the stone of the games would be as wet as glass that has its directions in such a
+/// file: claim C51 of `specs/nif/surfaces.md`, a `[hypothesis]`.
+pub fn has_gloss(directions: Option<&Handle<Image>>, images: &RenderAssets<GpuImage>) -> bool {
+    let format = directions
+        .and_then(|directions| images.get(directions))
+        .map(|image| image.texture_descriptor.format);
+    format.is_some_and(|format| {
+        !matches!(
+            format,
+            TextureFormat::Bc1RgbaUnorm
+                | TextureFormat::Bc4RUnorm
+                | TextureFormat::Bc5RgUnorm
+                | TextureFormat::R8Unorm
+        )
+    })
 }
 
 /// What another shader is made for.
@@ -114,7 +152,7 @@ impl From<&InPlace> for SurfaceKey {
     fn from(material: &InPlace) -> Self {
         Self {
             is_shaded: material.shade.is_some(),
-            has_bumps: material.has_bumps,
+            has_bumps: material.directions.is_some(),
             mixing: material.mixing,
         }
     }
@@ -245,7 +283,7 @@ pub fn in_place(base: StandardMaterial, values: &ViewBuffer) -> SurfaceMaterial 
         extension: InPlace {
             values,
             shade: None,
-            has_bumps: false,
+            directions: None,
             gloss: None,
             mixing: Mixing::default(),
         },
@@ -329,11 +367,9 @@ pub fn of_part(part: &Part, values: &ViewBuffer) -> SurfaceMaterial {
     };
     mixing::mix(&mut base, part);
     let mut surface = in_place(base, values);
-    let SurfaceKey {
-        has_bumps, mixing, ..
-    } = SurfaceKey::of(part);
+    let directions = surface.base.normal_map_texture.clone();
     // Without the texture nobody knows where it shines.
-    let gloss = part.material.gloss.filter(|_| has_bumps);
+    let gloss = part.material.gloss.filter(|_| directions.is_some());
     let gloss = gloss.map(|gloss| Gloss {
         // Nine of ten glossy parts of the games have black here, so it cannot mean that nothing is seen: claim C27 of
         // `specs/nif/surfaces.md`, a `[hypothesis]`.
@@ -343,8 +379,8 @@ pub fn of_part(part: &Part, values: &ViewBuffer) -> SurfaceMaterial {
         },
         sharpness: gloss.sharpness.max(0.0),
     });
-    surface.extension.has_bumps = has_bumps;
+    surface.extension.directions = directions;
     surface.extension.gloss = gloss;
-    surface.extension.mixing = mixing;
+    surface.extension.mixing = Mixing::of(part);
     surface
 }

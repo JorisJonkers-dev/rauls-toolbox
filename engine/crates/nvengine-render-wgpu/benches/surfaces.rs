@@ -93,7 +93,7 @@ fn cube(textures: Vec<String>, surface: Surface) -> ModelPart {
                 .for_each(|all| all.push(file(front)));
             let uv = [u * TIMES, v * TIMES];
             part.uv.iter_mut().for_each(|all| all.push(uv));
-            for tangents in &mut part.tangents {
+            if let Some(tangents) = &mut part.tangents {
                 tangents.across.push(file(across));
                 tangents.down.push(file(down));
             }
@@ -301,14 +301,13 @@ fn main() {
     });
     for shines in [false, true] {
         let mut settings = app.world_mut().resource_mut::<Settings>();
-        let shine = settings.set("graphics.specular", SettingValue::Bool(shines));
-        let shine = shine.map_or("there is no shine yet", |()| {
-            if shines {
-                "with shine"
-            } else {
-                "without shine"
-            }
-        });
+        let set = settings.set("graphics.specular", SettingValue::Bool(shines));
+        set.expect("the switch is there");
+        let shine = if shines {
+            "with shine"
+        } else {
+            "without shine"
+        };
         let mut times: [BTreeMap<String, Vec<f64>>; 2] = Default::default();
         let mut told = [BTreeSet::new(), BTreeSet::new()];
         for _ in 0..TURNS {

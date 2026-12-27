@@ -77,7 +77,7 @@ Each quarter of a cell is one mesh with 512 triangles and one material. The mate
 
 The colour of a pixel starts as the first texture of the quarter. Then each layer is mixed over it by its opacity at that place, in their order, and at the end it is multiplied by the colour of the points. The opacities of four layers are one picture with a pixel for each of the 17 by 17 points, which the graphics card mixes between them. So each point has what the plugin states. A layer that covers nothing at a pixel is not read there.
 
-**Bumps and gloss.** A texture set can name a second file, with a direction for each spot in red, green and blue and the gloss in the alpha: claims C16 to C18 of [surfaces](../../../specs/nif/surfaces.md). They are mixed by the same opacities as the colours, and then they are the direction and the shine of the pixel for the sun and for every lamp. How strong and how wide a shine is, by the gloss and by the exponent of the land texture, is in `gloss.wesl` of [the seam](../nvengine-wgpu-seam#what-the-shaders-do). A set can say that it has no gloss, and then nothing of it shines.
+**Bumps and gloss.** A texture set can name a second file, with a direction for each spot in red, green and blue and the gloss in the alpha: claims C16 to C18 of [surfaces](../../../specs/nif/surfaces.md). They are mixed by the same opacities as the colours, and then they are the direction and the shine of the pixel for the sun and for every lamp. How strong and how wide a shine is, by the gloss and by the exponent of the land texture, is in `gloss.wesl` of [the seam](../nvengine-wgpu-seam#what-the-shaders-do). A set can say that it has no gloss, and then nothing of it shines. Nor does one whose file has no alpha ([surfaces](#surfaces)).
 
 The bumps are in every style of the picture. The ground of the game is dull, so it shines only with the setting `graphics.terrain-specular`. That is off, and the style Enhanced of [nvengine-looks](../nvengine-looks) switches it on. A quarter whose sets name no second file is drawn by a shader that knows nothing of it, so its picture is the same to the last bit as before.
 
@@ -120,13 +120,17 @@ Two kinds are not drawn, because there they would stand as solid white: a part w
 | The colours of the corners count without a flag. No part of New Vegas has the flag, and without them most painted shadows would be white | `[hypothesis]`, claim C13 |
 | The alpha changes evenly with the cosine of the angle, and the back is like the front | `[hypothesis]`, claim C8 |
 | A black colour of the spot counts as white, because nine of ten glossy parts have it | `[hypothesis]`, claim C27 |
+| A texture of directions without an alpha, as in DXT1, has no gloss. A card reads a full alpha there, and then pavements would be as wet as glass | `[hypothesis]`, claim C51 |
+| A part whose alpha a special idle keeps the same has that alpha, so the lit windows of New Vegas are lit. What switches them off by day is not known | `[hypothesis]`, claim C52 |
 
 What this engine chose, because nothing is known about the game:
 
 - **How strongly things shine**: at full gloss as much as stone or glass, which mirror 4 of 100 parts of what comes straight at them, and less by the square of the gloss. So a wall with a little gloss stays a wall.
 - **A glow is at most twice as bright as white.** The files go up to more than ten times, and what is brighter than white makes a halo.
 - A part with gloss and no texture of directions is dull, because nothing says where it shines.
+- A texture of directions without blocks and without an alpha, which no part of the games has, shines everywhere: its format does not say that the alpha is missing.
 - A part that is mixed hides nothing, unless it is cut too.
+- The shadow of a part that is cut and mixed goes as far as its alpha is above 0.05, by Bevy, so it can be a little wider than the part.
 
 ## The light
 
