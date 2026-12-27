@@ -26,8 +26,8 @@ with the name as this table or its source id writes it.
 | xNVSE | `xnvse` | none stated | rebuild | none yet | Its documented interface: commands, opcodes, plugin interface, co-save format |
 | JIP LN NVSE | `jip-ln-nvse` | GPL-3.0 | port, reviewed | none yet | Function bodies that are the author's own logic; the rest is rebuilt |
 | JohnnyGuitar NVSE | `johnnyguitar-nvse` | LGPL-2.1 | port, reviewed | none yet | As JIP LN |
-| AnhNVSE | `anh-nvse` | GPL-3.0 (recorded from the nv-rs register on 2026-12-14, not yet read here) | port, reviewed | none yet | As JIP LN |
-| UI Organizer | `ui-organizer` | MIT (recorded from the nv-rs register on 2026-12-14, not yet read here) | port, reviewed | none yet | Menu XML merging |
+| AnhNVSE | `anh-nvse` | GPL-3.0 (its LICENSE, read on 2026-12-27) | port, reviewed | none yet | As JIP LN |
+| UI Organizer | `ui-organizer` | MIT (its LICENSE, read on 2026-12-27) | port, reviewed | none yet | Menu XML merging |
 | ShowOff xNVSE | `showoff-nvse` | none stated | rebuild | none yet | |
 | kNVSE | `knvse` | none stated | rebuild | none yet | Animation interface that mods rely on |
 | lStewieAl's Tweaks | none: no public repository | none known (a source archive circulates, with no licence; it is not a source here) | rebuild | none yet | Identity, settings and script commands that mods check for; fixes for the original program are not needed |
@@ -37,7 +37,7 @@ with the name as this table or its source id writes it.
 | D3DX 9 (Microsoft) | `wine` | proprietary; Wine is LGPL-2.1-or-later | port from an open implementation | none yet | Texture loading and conversion behaviour, checked against recorded output |
 | DirectSound (Microsoft) | `wine` | proprietary; Wine is LGPL-2.1-or-later | port from an open implementation | none yet | Mixing behaviour, where the engine must match it |
 | Bink (RAD Game Tools) | `byroredux`, `ffmpeg` | proprietary; ByroRedux MIT, FFmpeg LGPL-2.1-or-later | port, reviewed | none yet | The game's own movies |
-| Depth Resolve (pr0bability/fnv-depth-resolve) | `depth-resolve` | GPL-3.0 (recorded from the nv-rs register on 2026-12-14, not yet read here) | port, reviewed | none yet | A graphics plugin whose source is public; ported from that source, never from its DLL or compiled shaders. It hooks the game's rendering, so each piece needs the reviewer's note |
+| Depth Resolve (pr0bability/fnv-depth-resolve) | `depth-resolve` | GPL-3.0 (its LICENSE, read on 2026-12-27) | port, reviewed | none yet | A graphics plugin whose source is public; ported from that source, never from its DLL or compiled shaders. It hooks the game's rendering, so each piece needs the reviewer's note |
 | libvorbis, libogg (Xiph.Org) | `libvorbis` | BSD (recorded from the nv-rs register on 2026-12-14, not yet read here; the nv-rs fork names BSD-3-Clause, libvorbis 1.2.0 and libogg 1.1.3) | port, reviewed | none yet | The audio decoder the game links; ported from the published source at a recorded commit |
 | NVForever | `nvforever` | GPL-3.0-or-later | port | taken | Format crates, headless simulation, code-mod host; piece by piece with a ledger entry (docs/port-map.md). Taken so far: the zlib helper (`nvdata-inflate`), the plugin container (`nvdata-esm`) the script bytecode decoder (`nvdata-script`, `nvdata-esm`), without the function table data, and the record schemas with typed decode and encode (`nvdata-records`) |
 | NVRE | `nvre` | GPL-3.0-or-later | port | taken | Schemas with confidence per field; the editor and the script compiler later. Taken so far: the record layouts of `schemas/` (Fallout 3 and New Vegas), merged with those of NVForever in `nvdata-records`; only its `schemas/` folder was read |
@@ -55,8 +55,8 @@ so until someone reads the site's own statement. Saved copies of pages are in th
 | UESP wiki (`en.uesp.net`, `geck.uesp.net`) | CC BY-SA 2.5, stated on its pages | CC BY-SA | Recorded from the nv-rs register on 2026-12-14, not yet read here |
 | GECK Wiki (`geckwiki.com`, `geck.bethsoft.com`) | Its own terms allow copying for non-commercial purposes only (stated on its policy, about and disclaimer pages) | Non-commercial | Recorded from the nv-rs register on 2026-12-14, not yet read here |
 | Nexus Mods pages (description, documentation, changelog, forums) | All rights reserved by the site; a mod's own permissions may say more | Not stated, or all rights reserved | Recorded from the nv-rs register on 2026-12-14, not yet read here |
-| Viva New Vegas and The Best of Times guides (ModdingLinked) | Not stated on the saved pages | Not stated, or all rights reserved | Recorded from the nv-rs register on 2026-12-14; the saved pages state none |
-| ModdingLinked settings packs for lStewieAl's Tweaks (`stewie-tweaks-inis`) | MIT | MIT, BSD, GPL, LGPL; the comments in the files are the plugin author's own text and are not taken | Recorded from the nv-rs register on 2026-12-14, not yet read here |
+| Viva New Vegas and The Best of Times guides (`Viva-New-Vegas` and `The-Best-of-Times` of ModdingLinked) | MIT | MIT, BSD, GPL, LGPL; text that a guide quotes from a mod page is not its own and is not taken | The LICENSE of both repositories, read on 2026-12-27 |
+| ModdingLinked settings packs for lStewieAl's Tweaks (`stewie-tweaks-inis`) | MIT | MIT, BSD, GPL, LGPL; the comments in the files are the plugin author's own text and are not taken | Its LICENSE, read on 2026-12-27 |
 | READMEs and wikis of projects on GitHub | The repository's licence; none stated for xNVSE, kNVSE, ShowOff and Psycho | By the repository's licence; none stated means reword and cite | Recorded from the nv-rs register on 2026-12-14, not yet read here |
 | Portmod package pages | Not stated on the saved pages | Not stated, or all rights reserved | Recorded from the saved pages |
 
@@ -67,7 +67,7 @@ so until someone reads the site's own statement. Saved copies of pages are in th
 | MIT, BSD, GPL, LGPL | Quoted, with the notice | Quoted, with the notice |
 | CC BY-SA (UESP) | Quoted, with attribution and the licence | Never |
 | Non-commercial (the GECK Wiki) | Never: reword and cite | Never |
-| Not stated, or all rights reserved (mod pages, most guides) | Never: reword and cite | Never |
+| Not stated, or all rights reserved (mod pages, most other guides) | Never: reword and cite | Never |
 
 Interface facts (names, opcodes, syntax, parameter and return types, setting keys) are not
 text of a source and may be stated anywhere. Saved copies of pages are kept in the owner's
