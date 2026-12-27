@@ -116,7 +116,11 @@ impl<F: FileSystem> SettingsFile<F> {
     /// Returns [`SettingsFileError`] when the file cannot be written, or when it is one of a newer
     /// engine. Then the file is as it was.
     pub fn write(&self, settings: &Settings) -> Result<bool, SettingsFileError> {
-        let table = settings.for_the_file();
+        self.put(&settings.for_the_file())
+    }
+
+    /// Writes this into the file, as [`write`](Self::write) does.
+    pub(crate) fn put(&self, table: &Table) -> Result<bool, SettingsFileError> {
         let mut way = Atomic::new().sync_dir().skip_unchanged();
         match self.content() {
             Ok(None) if table.is_empty() => return Ok(false),
@@ -124,7 +128,7 @@ impl<F: FileSystem> SettingsFile<F> {
             Err(SettingsFileError::Damaged(_)) => way = way.backup(DAMAGED),
             Err(error) => return Err(error),
         }
-        let table = toml::to_string(&table).map_err(io::Error::other)?;
+        let table = toml::to_string(table).map_err(io::Error::other)?;
         let text = format!("{HEAD}{VERSION} = {}\n\n{table}", SettingsFile::CURRENT);
         let written = way.write(&self.files, &self.path, text.as_bytes());
         written.map_err(|error| SettingsFileError::Io(error.io().kind(), error.to_string()))
