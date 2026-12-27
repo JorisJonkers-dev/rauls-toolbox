@@ -2,6 +2,9 @@
 
 //! The step in which another thread draws while the game goes on, as it does for a window.
 
+use std::collections::HashSet;
+use std::sync::{Arc, Mutex};
+use std::thread;
 use std::time::Duration;
 
 use bevy::app::PreUpdate;
@@ -13,7 +16,7 @@ use bevy::ecs::schedule::common_conditions::resource_exists;
 use bevy::ecs::system::Single;
 use bevy::math::{Quat, Vec3};
 use bevy::pbr::SkipGpuPreprocess;
-use bevy::render::RenderApp;
+use bevy::render::{Render, RenderApp};
 use nvengine_render_wgpu::{Picture, draw_after_the_game, draw_beside_the_game};
 use nvengine_testkit::places::yard::BOX;
 use nvengine_testkit::places::{Place, Yard};
@@ -71,6 +74,33 @@ pub fn beside(shown: &mut Shown) {
     draw_after_the_game(&mut shown.app);
     assert!(is_here(shown), "also when nothing was drawn");
     shown.app.world_mut().remove_resource::<EachFrame>();
+}
+
+/// One thread does every step of the drawing. With many, steps that take a while and have nothing to do with each other are on
+/// several.
+pub fn one_thread(shown: &mut Shown) {
+    /// The steps wait only while this is there.
+    #[derive(Resource)]
+    // state: presentation
+    struct Noted;
+    let threads = Arc::new(Mutex::new(HashSet::new()));
+    let drawing = shown.app.sub_app_mut(RenderApp);
+    drawing.insert_resource(Noted);
+    for _ in 0..24 {
+        let threads = threads.clone();
+        let step = move || {
+            threads.lock().unwrap().insert(thread::current().id());
+            thread::sleep(Duration::from_millis(1));
+        };
+        drawing.add_systems(Render, step.run_if(resource_exists::<Noted>));
+    }
+    shown.picture();
+    let drawing = shown.app.sub_app_mut(RenderApp);
+    drawing.world_mut().remove_resource::<Noted>();
+    let threads = threads.lock().unwrap().len();
+    println!("{threads} threads draw");
+    // There a window needs the main thread: see `draw_on_one_thread`.
+    assert_eq!(threads == 1, cfg!(not(target_vendor = "apple")));
 }
 
 /// So many frames draw every map of the shadows once.

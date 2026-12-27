@@ -50,6 +50,8 @@ A window waits for the screen as long as the setting `window.v-sync` is on, whic
 
 A program that draws into memory and wants to know how fast a window would be calls `draw_beside_the_game`, then `App::update` as often as it likes, and at the end `draw_after_the_game`. Between the two nobody can look at the render world, because the other thread has it. The card may have two frames before it, as with a window of Bevy, and then the drawing waits. Without that the frames would pile up before the card, and the time of one would say nothing.
 
+**One thread does the drawing**, one step after the other. A frame has some hundred steps, and most take a few microseconds, so handing them to other threads takes longer than they do. Only copying from the game stays with many threads, because the game waits for it. On the systems of Apple nothing of this holds: there the main thread has to open a window, and Bevy can hand a step to it only when it has many threads.
+
 ## People
 
 `src/figures.rs` draws the `Figures` of the scene. Somebody is a plain figure or has a skin, and is always one of the two.
@@ -264,7 +266,7 @@ Its steps with the normals and the movement are in `tests/picture/before.rs`. Th
 
 Its steps with what is mixed are in `tests/picture/mixed.rs`. Tiles of two kinds stand by turns, some before others, and each colour is one that is worked out by hand. They may take a few draw calls. 150 panes of three kinds, large and small, near and far, then make the same picture as in the order of Bevy, to the last bit and in fewer calls.
 
-Its steps with frames that follow each other are in `tests/picture/flow.rs`. A frame that is drawn beside the game comes one later and is the same. While the maps of the shadows take turns the camera runs and turns and a box moves away, and at any moment the picture is the one with all maps drawn anew.
+Its steps with frames that follow each other are in `tests/picture/flow.rs`. 24 steps that take a while are all done by one thread. A frame that is drawn beside the game comes one later and is the same. While the maps of the shadows take turns the camera runs and turns and a box moves away, and at any moment the picture is the one with all maps drawn anew.
 
 Where there is no driver at all, this program has another test in its place, and the name says so: `all_left_out_because_there_is_no_graphics_driver`.
 
