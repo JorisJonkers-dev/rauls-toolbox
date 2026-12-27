@@ -18,6 +18,8 @@ use crate::models::Models;
 /// its own, which is the first ring. The second is for who walks on: at the speed of somebody who runs it is there for more
 /// than ten seconds before it is the first one.
 const BEYOND: i32 = 2;
+/// How many cells of an expected place are in one piece. Somebody waits for all of them, and asks only once in a frame.
+const AT_ONCE: usize = 16;
 
 /// What the ticks to come need and nobody has made yet: the models of the things around every player, and what is solid
 /// in the cells there.
@@ -30,10 +32,15 @@ pub struct NeededSoon {
     around: (Vec<CellPlace>, i32),
     /// The nearest first.
     cells: Vec<CellKey>,
+    /// Somebody goes there soon.
+    expected: Option<CellPlace>,
+    /// The cells that hold a body there, and the cells beside those.
+    first: Vec<CellKey>,
+    is_ready: bool,
 }
 
 /// A piece of what is needed soon, to be made on any thread.
-pub struct NeededPiece(Work);
+pub struct NeededPiece(Vec<Work>);
 
 enum Work {
     Models(Arc<Models>, Vec<String>),
@@ -42,43 +49,73 @@ enum Work {
 
 impl fmt::Debug for NeededPiece {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match &self.0 {
-            Work::Models(_, paths) => write!(f, "{} models", paths.len()),
-            Work::Solids(_, cell, _) => write!(f, "what is solid in {cell:?}"),
+        let mut pieces = f.debug_list();
+        for work in &self.0 {
+            match work {
+                Work::Models(_, paths) => pieces.entry(&format_args!("{} models", paths.len())),
+                Work::Solids(_, cell, _) => {
+                    pieces.entry(&format_args!("what is solid in {cell:?}"))
+                }
+            };
         }
+        pieces.finish()
     }
 }
 
 impl NeededPiece {
     /// Makes it. The simulation it is from can make ticks meanwhile, or be gone.
     pub fn make(self) {
-        match self.0 {
-            Work::Models(models, paths) => paths.iter().for_each(|path| models.warm(path)),
-            Work::Solids(cache, cell, contents) => {
-                cache.warm(Arc::new(Solids::of(cell, contents)));
+        for work in self.0 {
+            match work {
+                Work::Models(models, paths) => paths.iter().for_each(|path| models.warm(path)),
+                Work::Solids(cache, cell, contents) => {
+                    cache.warm(Arc::new(Solids::of(cell, contents)));
+                }
             }
         }
     }
 }
 
 impl NeededSoon {
+    /// Somebody goes to this cell soon by a way that nobody can see here, such as a fast journey. What is needed there comes
+    /// before all else, until something else is expected.
+    pub fn expect(&mut self, cell: Option<CellPlace>) {
+        if self.expected == cell {
+            return;
+        }
+        self.expected = cell;
+        self.is_ready = false;
+        self.first.clear();
+    }
+
+    /// Whether the last [`next`](Self::next) found all there that a tick needs which brings somebody to the expected cell.
+    #[must_use]
+    pub const fn is_ready(&self) -> bool {
+        self.is_ready
+    }
+
     /// The piece that is needed next. Nothing when all is there. The same piece comes again until it is made.
     pub fn next(&mut self, simulation: &Simulation) -> Option<NeededPiece> {
         let (world, ground) = (simulation.sim.world(), &simulation.ground);
         ground.look(world);
         self.follow(simulation);
-        self.cells.iter().find_map(|cell| {
+        let work = |cell: &CellKey| {
             let unread = ground.unread(world, *cell);
             if !unread.is_empty() {
-                let models = Arc::clone(ground.models());
-                return Some(NeededPiece(Work::Models(models, unread)));
+                return Some(Work::Models(Arc::clone(ground.models()), unread));
             }
             let contents = ground.contents(world, *cell);
             let cache = ground.cache();
             let is_there = cache.keeps(*cell, &contents);
-            let work = || Work::Solids(Arc::clone(cache), *cell, contents);
-            (!is_there).then(|| NeededPiece(work()))
-        })
+            (!is_there).then(|| Work::Solids(Arc::clone(cache), *cell, contents))
+        };
+        let first: Vec<_> = self.first.iter().filter_map(work).take(AT_ONCE).collect();
+        self.is_ready = self.expected.is_some() && first.is_empty();
+        if !first.is_empty() {
+            return Some(NeededPiece(first));
+        }
+        let next = self.cells.iter().find_map(work)?;
+        Some(NeededPiece(vec![next]))
     }
 
     /// Works out anew which cells count, when a player is in another cell: those around the players, and then those into
@@ -88,6 +125,11 @@ impl NeededSoon {
         let stores = world.stores();
         let centres = stores.get(CENTRES).iter().map(|(_, centre)| *centre);
         let reach = i32::from(side(stores.get(SIDE)).cells() / 2);
+        if let Some(expected) = self.expected.filter(|_| self.first.is_empty()) {
+            let mut first: Vec<_> = rings(key_of(expected), reach + 1).collect();
+            first.sort_unstable();
+            self.first = first.into_iter().map(|(_, cell)| cell).collect();
+        }
         let around = (centres.collect::<Vec<_>>(), reach + BEYOND);
         if self.around == around {
             return;
