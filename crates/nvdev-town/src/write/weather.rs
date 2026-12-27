@@ -28,7 +28,7 @@ const DAY: Look = Look {
     below: [128, 164, 200],
     horizon: [206, 206, 194],
     fog: [196, 198, 190],
-    around: [92, 100, 112],
+    around: [122, 126, 130],
     sunlight: [255, 240, 214],
     clouds: [246, 244, 238],
 };
@@ -37,7 +37,7 @@ const DAWN: Look = Look {
     below: [152, 134, 142],
     horizon: [244, 178, 118],
     fog: [204, 166, 138],
-    around: [80, 78, 92],
+    around: [108, 100, 108],
     sunlight: [255, 188, 124],
     clouds: [240, 186, 150],
 };
@@ -46,7 +46,7 @@ const DUSK: Look = Look {
     below: [146, 114, 124],
     horizon: [250, 158, 88],
     fog: [190, 140, 112],
-    around: [74, 70, 88],
+    around: [106, 96, 108],
     sunlight: [255, 164, 96],
     clouds: [238, 160, 118],
 };

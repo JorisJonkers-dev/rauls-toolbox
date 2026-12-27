@@ -275,7 +275,7 @@ fn the_same_seed_gives_the_same_bytes_on_every_system() {
     }
     assert_eq!(
         Sha256::of(&all).to_string(),
-        "eaa0365e5908ac94e427a4fa2357d8b2ded91ab68f62868e78983482e64b582f"
+        "d36b41f2cf69abb50fecabf9b953ee88f089da53854082f3989c86d58c7a806e"
     );
 }
 

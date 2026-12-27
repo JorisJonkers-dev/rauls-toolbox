@@ -227,7 +227,8 @@ fn spots(second: f32) -> Vec<(Spot, Frame)> {
 /// A name, the eye, what it looks at, the hour, the weather, and what is to be seen.
 type Seen = (&'static str, [f32; 3], [f32; 3], f32, Weather, &'static str);
 
-/// On 10 May, when a game in the town begins, the sun rises at about twenty to five and sets at about twenty-five to seven.
+/// The hours follow what the engine shows on 10 May, when a game in the town begins: the first light at about half past five,
+/// long shadows at four in the afternoon, a red sky at half past five, and stars at six.
 const VIEWS: [Seen; 12] = [
     (
         "junction",
@@ -241,7 +242,7 @@ const VIEWS: [Seen; 12] = [
         "alder-north",
         [0.6, 1.7, -38.0],
         [-0.4, 3.2, -200.0],
-        17.2,
+        16.0,
         Weather::Clear,
         "long shadows, poles and wires into the distance, kerbs",
     ),
@@ -249,7 +250,7 @@ const VIEWS: [Seen; 12] = [
         "house-front",
         [12.6, 1.7, -113.0],
         [17.5, 1.9, -117.0],
-        8.0,
+        15.5,
         Weather::Haze,
         "paint that peels, boards and glass from near",
     ),
@@ -265,7 +266,7 @@ const VIEWS: [Seen; 12] = [
         "diner-dusk",
         [8.0, 1.7, 9.0],
         [30.0, 2.4, -18.0],
-        18.8,
+        17.6,
         Weather::Clear,
         "tubes that glow, street lights that come on",
     ),
@@ -289,7 +290,7 @@ const VIEWS: [Seen; 12] = [
         "sinkhole-dawn",
         [13.0, 1.7, -270.0],
         [-3.0, 0.0, -230.0],
-        5.0,
+        5.8,
         Weather::Clear,
         "houses and poles mirrored in water",
     ),
@@ -305,7 +306,7 @@ const VIEWS: [Seen; 12] = [
         "tower",
         [73.0, 27.0, -39.0],
         [-10.0, 0.0, -130.0],
-        17.8,
+        16.2,
         Weather::Clear,
         "far models, the line of poles to the horizon: the worst case for the cost",
     ),
