@@ -19,7 +19,8 @@ use nvengine_world::axes::{to_bevy, to_plugin};
 use nvsim_testkit::{CellSpec, id, object, worldspace};
 use nvsim_world::Space;
 
-use crate::folder::{goes_anywhere, plan};
+use crate::folder::goes_anywhere;
+use crate::game::plan;
 use crate::guide::Stop;
 
 /// The records of the stage.

@@ -49,10 +49,14 @@ use nvsim_core::{Forms, Grants};
 use nvsim_testkit::{CellSpec, worldspace};
 use nvsim_world::Space;
 
+#[path = "town_walk/game.rs"]
+mod game;
+
 const HELP: &str = "\
-<folder with the plugins of a game> <folder for the pictures> [creatures | <FormID> ...]
+<folder of a game> <folder for the pictures> [--mods <folder> ...] [creatures | <FormID> ...]
 Without a FormID the example takes people of different races, men and women. With `creatures` it takes one creature of each
-kind, the small ones first. A FormID can be that of a person or of a creature.";
+kind, the small ones first. A FormID can be that of a person or of a creature. `--mods` puts the folder of a mod over the game,
+and the last one wins.";
 
 const PLUGIN: &str = "People beside each other.esm";
 const SIZE: [u32; 2] = [2560, 1440];
@@ -99,7 +103,12 @@ fn main() -> ExitCode {
         eprintln!("{HELP}");
         return ExitCode::FAILURE;
     };
-    let words: Vec<_> = words.collect();
+    let mut words: Vec<_> = words.collect();
+    let mut mods = Vec::new();
+    while let Some(at) = words.iter().position(|word| word == "--mods") {
+        let mut two = words.drain(at..words.len().min(at + 2)).skip(1);
+        mods.extend(two.next().map(PathBuf::from));
+    }
     let who = if words == [CREATURES] {
         Some(Who::Creatures)
     } else {
@@ -110,12 +119,30 @@ fn main() -> ExitCode {
         eprintln!("One of the FormIDs is none.\n{HELP}");
         return ExitCode::FAILURE;
     };
-    match everybody(Path::new(&game), Path::new(&folder), who) {
+    let game = Files {
+        game: game.into(),
+        mods,
+    };
+    match everybody(&game, Path::new(&folder), who) {
         Ok(()) => ExitCode::SUCCESS,
         Err(why) => {
             eprintln!("{why}");
             ExitCode::FAILURE
         }
+    }
+}
+
+/// What is played.
+struct Files {
+    /// The folder of the game, which is only read.
+    game: PathBuf,
+    /// The folders of the mods over it.
+    mods: Vec<PathBuf>,
+}
+
+impl Files {
+    fn plan(&self, own: &Path) -> Result<LaunchPlan, String> {
+        game::plan_of(&self.game, &self.mods, own)
     }
 }
 
@@ -131,35 +158,6 @@ enum Who {
 fn form_id(word: &str) -> Option<FormId> {
     let number = u32::from_str_radix(word, 16).ok()?;
     FormId::from_parts(number >> 24, number & 0x00FF_FFFF).ok()
-}
-
-/// The plugins and the archives right in the folder. The plugin of the game itself comes first, then masters, then by name.
-fn plan(game: &Path, own: &Path) -> Result<LaunchPlan, String> {
-    let read = std::fs::read_dir(game).map_err(|why| format!("{}: {why}", game.display()))?;
-    let names = read.filter_map(|file| file.ok()?.file_name().into_string().ok());
-    let mut names: Vec<_> = names.collect();
-    names.sort_by_key(|name| {
-        let name = name.to_lowercase();
-        let is_game = ["falloutnv.esm", "fallout3.esm"].contains(&name.as_str());
-        let is_master = Path::new(&name).extension().is_some_and(|end| end == "esm");
-        (!is_game, !is_master, name)
-    });
-    let ends = |endings: &[&str]| -> Vec<String> {
-        let is = |name: &&String| endings.iter().any(|end| name.to_lowercase().ends_with(end));
-        names.iter().filter(is).cloned().collect()
-    };
-    let text = |path: PathBuf| path.to_string_lossy().into_owned();
-    let archives = ends(&[".bsa"])
-        .into_iter()
-        .map(|name| text(game.join(name)));
-    Ok(LaunchPlan {
-        data_folders: vec![text(game.to_path_buf()), text(own.join("made"))],
-        archives: archives.collect(),
-        plugins: ends(&[".esm", ".esp"]),
-        saves_folder: text(own.join("saves")),
-        overwrite_folder: text(own.join("overwrite")),
-        ..LaunchPlan::default()
-    })
 }
 
 /// One person of each race and sex, who has hair and clothes, and then of these as many as fit into a picture.
@@ -403,7 +401,7 @@ fn passes(app: &mut App, ticks: usize) {
     }
 }
 
-fn everybody(game: &Path, folder: &Path, who: Who) -> Result<(), String> {
+fn everybody(game: &Files, folder: &Path, who: Who) -> Result<(), String> {
     let mut people = who_is_drawn(game, who)?;
     if people.is_empty() {
         return Err("There is nobody in these plugins.".to_owned());
@@ -427,11 +425,14 @@ fn everybody(game: &Path, folder: &Path, who: Who) -> Result<(), String> {
 }
 
 /// Looks up who they are.
-fn who_is_drawn(game: &Path, who: Who) -> Result<Vec<Somebody>, String> {
+fn who_is_drawn(game: &Files, who: Who) -> Result<Vec<Somebody>, String> {
     let own = TempDir::new("people-of-a-game");
-    let plan = plan(game, own.path())?;
+    let plan = game.plan(own.path())?;
+    let folders = (0..).map(|number: usize| format!("folder {number}"));
     let layers = Layers {
-        folders: vec![("the game".to_owned(), game.to_path_buf())],
+        folders: folders
+            .zip(plan.data_folders.iter().map(PathBuf::from))
+            .collect(),
         archives: plan.archives.iter().map(PathBuf::from).collect(),
         ..Layers::default()
     };
@@ -457,12 +458,14 @@ fn who_is_drawn(game: &Path, who: Who) -> Result<Vec<Somebody>, String> {
     Ok(ids.into_iter().map(one).collect())
 }
 
-fn pictures(game: &Path, folder: &Path, name: &str, people: &[Somebody]) -> Result<(), String> {
+fn pictures(game: &Files, folder: &Path, name: &str, people: &[Somebody]) -> Result<(), String> {
     let own = TempDir::new("people-of-a-game");
-    let mut plan = plan(game, own.path())?;
+    let mut plan = game.plan(own.path())?;
     let slot = u32::try_from(plan.plugins.len()).map_err(|why| why.to_string())?;
     let space = make(own.path(), slot, &plan.plugins, people)?;
     plan.plugins.push(PLUGIN.to_owned());
+    let made = own.path().join("made").to_string_lossy().into_owned();
+    plan.data_folders.push(made);
     let enters = Enters {
         base: FormId::from_parts(0, PLAYER).map_err(|why| why.to_string())?,
         space,
