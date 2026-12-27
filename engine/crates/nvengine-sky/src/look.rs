@@ -214,6 +214,17 @@ impl Look {
         self.sun_light = weather.sun * smooth(SUN_COMES[0], SUN_COMES[1], sun);
         self.moon_light = weather.moon * self.moon_share;
     }
+
+    /// Pulls the air to the colours that the weather has for the sky, straight up and at the horizon, as far as its clouds are
+    /// thick. The real air is blue there, and the holes in the clouds of a storm would shine. `clear` is that of
+    /// [`SkyState`](nvengine_render::SkyState::clear), so in clear weather nothing changes.
+    pub fn under_clouds(&mut self, [above, horizon]: [Vec3; 2], clear: f32) {
+        self.overhead = above.lerp(self.overhead, clear);
+        self.horizon = horizon.lerp(self.horizon, clear);
+        self.glow_strength *= clear;
+        self.halo *= clear;
+        self.moon_glow *= clear;
+    }
 }
 
 /// The look for the height of the sun and of the moon, in radians, and for how much of the moon is lit.
@@ -299,7 +310,7 @@ fn through_air(height: f32) -> Vec3 {
 }
 
 /// From 0 below `from` to 1 above `to`, without an edge.
-fn smooth(from: f32, to: f32, x: f32) -> f32 {
+pub fn smooth(from: f32, to: f32, x: f32) -> f32 {
     let part = ((x - from) / (to - from)).clamp(0.0, 1.0);
     part * part * (3.0 - 2.0 * part)
 }

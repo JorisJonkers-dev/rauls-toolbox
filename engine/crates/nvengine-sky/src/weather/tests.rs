@@ -34,6 +34,7 @@ fn grey(numbers: impl Fn(TimeOfDay) -> [f32; 2]) -> Colours {
     let mut colours = Colours {
         kinds: [[Vec3::ZERO; TIMES]; KINDS],
         fog: [None; 2],
+        cover: 0.0,
     };
     for time in [Sunrise, Day, Sunset, Night, Noon, Midnight] {
         let [around, sun] = numbers(time).map(Vec3::splat);
@@ -248,6 +249,45 @@ fn a_weather_changes_the_light_and_nothing_of_the_sky() {
         };
         assert_eq!(of_the_other, without, "only the light is another one");
     }
+}
+
+#[test]
+fn thick_clouds_make_the_air_that_of_the_weather_and_hide_the_sun() {
+    let mut weather = grey(|_| [0.4, 0.7]);
+    let (above, horizon) = (Vec3::new(0.3, 0.4, 0.5), Vec3::new(0.6, 0.5, 0.4));
+    weather.kinds[ColorKind::SkyAbove as usize] = [above; TIMES];
+    weather.kinds[ColorKind::Horizon as usize] = [horizon; TIMES];
+    let shown = |light: Vec3| light.powf(1.0 / 2.2);
+    for hour in [2, 7, 13] {
+        let at = |cover: f32| {
+            let weather = Colours { cover, ..weather };
+            without_stars(civil(hour * 60), Some(&weather))
+        };
+        // The thickest clouds of a clear weather in both games, and the thinnest of the others.
+        let [clear, grey] = [at(0.42), at(1.0)];
+        assert_eq!(clear, at(0.0), "{hour}");
+        assert_eq!(clear.clear, 1.0);
+        assert_eq!(grey.clear, 0.0);
+        assert!(shown(grey.air.overhead).distance(above) < 0.01, "{grey:?}");
+        assert!(shown(grey.air.horizon).distance(horizon) < 0.01, "{grey:?}");
+        assert_eq!((grey.air.glow_strength, grey.air.halo), (0.0, Vec3::ZERO));
+        assert_eq!(grey.moon.glow, Vec3::ZERO);
+        // The land has the light that the file says, and it comes from where it came from.
+        assert_eq!(grey.light, clear.light);
+        // Half of the way is between the two.
+        let half = at(0.625);
+        assert!((half.clear - 0.5).abs() < 1e-3, "{}", half.clear);
+        let middle = clear.air.overhead.midpoint(grey.air.overhead);
+        assert!(half.air.overhead.distance(middle) < 1e-3, "{half:?}");
+    }
+    // A weather that comes brings its clouds slowly.
+    let thick = Colours {
+        cover: 1.0,
+        ..weather
+    };
+    let shares = [0.0, 0.25, 0.5, 0.75, 1.0].map(|share| weather.toward(&thick, share).clear());
+    assert_eq!([shares[0], shares[4]], [1.0, 0.0]);
+    assert!(shares.is_sorted_by(|one, next| one >= next), "{shares:?}");
 }
 
 #[test]

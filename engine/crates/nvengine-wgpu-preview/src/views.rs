@@ -84,9 +84,18 @@ pub struct View {
     pub is_faint: bool,
     /// The light is like that of a weather of a game, and the lamps in the barn burn as those of a room of one. The made-up place
     /// has no weather, and an option can count in such a light only.
-    pub is_in_a_weather: bool,
+    pub weather: Option<Weather>,
     /// The colours of the place, for an option that changes something of them.
     pub tint: Option<Tint>,
+}
+
+/// A weather like those of a game.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Weather {
+    /// A day without clouds.
+    Clear,
+    /// Thick clouds over the whole sky.
+    Grey,
 }
 
 impl View {
@@ -102,7 +111,7 @@ impl View {
             enlarged: 1,
             compares: None,
             is_faint: false,
-            is_in_a_weather: false,
+            weather: None,
             tint: None,
         }
     }
@@ -148,8 +157,8 @@ impl View {
         self
     }
 
-    const fn in_a_weather(mut self) -> Self {
-        self.is_in_a_weather = true;
+    const fn in_a(mut self, weather: Weather) -> Self {
+        self.weather = Some(weather);
         self
     }
 
@@ -281,7 +290,7 @@ pub const VIEWS: &[View] = &[
         place(-11.0, 1.5, 16.0),
         [8, 12, 12, 40],
     )
-    .in_a_weather()
+    .in_a(Weather::Clear)
     .needs(REAL_SKY),
     // The flames close by, and their smoke before the sky.
     View::of(
@@ -300,6 +309,15 @@ pub const VIEWS: &[View] = &[
         MORNING,
     )
     .enlarged(),
+    // The front of the house with its door and its shutters, and what stands before it in the sun.
+    View::of(
+        "graphics.soft-light-under-clouds",
+        HOUSE.0,
+        HOUSE.1,
+        MORNING,
+    )
+    .in_a(Weather::Grey)
+    .needs(REAL_SKY),
     // Over the road up to the glazed tiles, with the sun behind the roof.
     View::of(
         "graphics.specular",

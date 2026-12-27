@@ -42,7 +42,7 @@ use crate::surface::SurfaceMaterial;
 use crate::{light, surface};
 
 /// What is seen where nothing is drawn, under a plain sky.
-const BACKGROUND: Color = Color::srgb(0.42, 0.55, 0.68);
+pub const BACKGROUND: Color = Color::srgb(0.42, 0.55, 0.68);
 /// The nearest and the farthest that is drawn, in metres. Nothing asks for less yet.
 pub const NEAR: f32 = 0.1;
 pub const FAR: f32 = 10_000.0;

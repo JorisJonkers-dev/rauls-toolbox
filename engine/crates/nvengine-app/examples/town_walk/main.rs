@@ -62,6 +62,7 @@ With --game:
 --tour <number>      so many places that are found by counting what stands there, instead of 10
 --at <id> <x> <y> <z>   this place in the worldspace or the room with this number, such as 0000003C, with its eyes there
 --look <degrees>     where to look from there, clockwise from the north
+--weather <id>       the weather there, instead of the one that the game chooses
 --sheet <folder>     writes the pictures with their numbers, and a page that shows them. --picture <file> writes one
 --what <x>,<y>       says which things are in this pixel of the first picture
 --kinds              says how much of a picture each way to look makes, and writes it without each of them
@@ -160,6 +161,7 @@ impl Words {
                     all.at = Some(At::of(&value, [&x, &y, &z])?);
                 }
                 "--look" => all.at.as_mut()?.look = Some(value.parse().ok()?),
+                "--weather" => all.at.as_mut()?.weather = Some(places::number(&value)?),
                 "--what" => {
                     let (x, y) = value.split_once(',')?;
                     all.what.push([x.parse().ok()?, y.parse().ok()?]);
@@ -335,7 +337,8 @@ mod words {
         let pair = |(name, value): (&str, &str)| (name.to_owned(), value.to_owned());
         assert_eq!(set, [("one.two", "3"), ("four", "")].map(pair));
         let game =
-            words("--game folder --mods one --mods two --at 0100003C 1 -2 3.5 --look 90").unwrap();
+            words("--game folder --mods one --mods two --at 0100003C 1 -2 3.5 --look 90 --weather 0000000A")
+                .unwrap();
         assert_eq!(game.folder, Path::new("folder"));
         assert_eq!(game.game, Some(vec!["one".into(), "two".into()]));
         let at = game.at.unwrap();
@@ -344,6 +347,7 @@ mod words {
             (at.space, at.place, at.look),
             (space, [1.0, -2.0, 3.5], Some(90.0))
         );
+        assert_eq!(at.weather, places::number("A"));
         let asks = words("--game folder --tour 3 --sheet out --what 960,540 --kinds --systems");
         let asks = asks.unwrap();
         assert!(asks.kinds && asks.systems);
@@ -369,6 +373,7 @@ mod words {
             "--game folder --view junction",
             "--game folder --tour 0",
             "--game folder --look 90",
+            "--game folder --weather 0000000A",
             "--game folder --at 3C 1 2",
             "--game folder --at 3C 1 2 NaN",
             "--game folder --at 3C 1 2 3 --tour 2",

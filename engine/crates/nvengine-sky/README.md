@@ -45,9 +45,19 @@ Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-s
 - **A fog that ends where it begins is none.** Then the one that goes gets thinner and is gone at the end, and does not stop at once.
 - **The colour of the fog is not that of the horizon**, neither in the files nor of the real sky here. So the sky takes the colour of the fog, and not the other way round.
 
+## The clouds of the weather
+
+`WeatherClouds` is what [nvengine-places](../nvengine-places) puts into the scene: the model of the game with the shapes of the clouds, and a layer for each picture that a weather names. A layer has its colour for the time of the day, its speed and the share of its weather.
+
+- **Which picture is on which shape**, how the speed is meant and how a colour counts are claims C41 to C44 of [the spec](../../../specs/weather/weather-climate-and-day.md). All but one are a `[hypothesis]` with a request that asks the game.
+- **While one weather goes over into another** a layer is there twice, once for each weather, with two shares that are 1 together. Whoever draws them mixes the two pictures. Drawing one over the other would let the sky through between two grey ones.
+- **With the plain sky** they are there too, because a weather has them whatever stands behind.
+
+**How thick they are** is one number for the whole sky. `CloudPictures` has the thickness of each picture, and whoever reads the files writes it, because this crate knows none. The two layers that are domes count, and the two rings at the horizon do not. While they hide less than 45 parts in 100 of the sky, nothing changes. From there to 80 the air goes over into the colours that the weather has for the sky, and `SkyState::clear` goes down to 0: then the disc of the sun and the moon, the glow around them and every beam in the air are gone. The two numbers are a choice of this engine, in a gap that the weathers of both games leave: 48 of the 109 hide at most 42 parts, and all others at least 72 `[observed]` ([shapes-of-the-sky](../../../specs/observations/shapes-of-the-sky.md)).
+
 ## A frame
 
-Three systems run after the mirrors and before the scene is made. Two of them are the ones above, and the last one asks the almanac only when the sky would look different: another weather, another place, another day, or so many seconds that the sky turned by the eight-thousandth part of the height of the picture. That is an eighth of a line on a screen with a thousand lines. Otherwise the scene keeps the same `Arc`, by which a backend knows that nothing changed. The stars are read once for each year.
+Four systems run after the mirrors and before the scene is made. Three of them are the ones above, and the last one asks the almanac only when the sky would look different: another weather, another place, another day, or so many seconds that the sky turned by the eight-thousandth part of the height of the picture. That is an eighth of a line on a screen with a thousand lines. Otherwise the scene keeps the same `Arc`, by which a backend knows that nothing changed. The stars are read once for each year.
 
 At the normal height of a picture that is every two seconds of the clock of the game. Working the sky out takes about a seventh of a millisecond.
 
@@ -81,5 +91,5 @@ It finds the bright stars in the photograph and compares them with the almanac. 
 ## Open
 
 - The original games have no real sky, so nothing says what a player of Tale of Two Wastelands should see in a worldspace that a mod adds to Fallout 3.
-- Of a weather only the light and the fog are drawn: no clouds and no rain. The climate records of the game are not read here. When the sun rises in the original game, and which moon it shows, is not looked at here.
+- Of a weather the light, the fog and the clouds are drawn, and no rain. The climate records of the game are not read here. When the sun rises in the original game, and which moon it shows, is not looked at here.
 - The light of cities is left out. There are no eclipses: the moon does not cover the sun, which with both drawn five times as large would happen far too often, and it does not darken in the shadow of the earth.

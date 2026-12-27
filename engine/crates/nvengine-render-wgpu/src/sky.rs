@@ -5,11 +5,14 @@
 //! A real sky is two things: one triangle over the whole picture, on which `sky.wesl` draws the air, the
 //! sun and the moon, and one small square for each star, which `stars.wesl` puts in its place. Both are
 //! as far away as a picture can show, so everything else is in front of them. The plain sky has neither.
+//! In front of either sky are the clouds of the weather, which are in [`clouds`].
 
 #![allow(
     clippy::needless_pass_by_value,
     reason = "Bevy hands a system its parameters by value"
 )]
+
+mod clouds;
 
 use std::sync::Arc;
 
@@ -58,6 +61,7 @@ struct AirNumbers {
     halo: Vec4,
     /// The direction, and half of the width.
     sun: Vec4,
+    /// With how much of the sun and the moon comes through the clouds.
     sun_colour: Vec4,
     moon: Vec4,
     to_sun: Vec4,
@@ -224,9 +228,10 @@ pub fn add(app: &mut App, backend: &WgpuBackend) {
         Update,
         (paint, hide).chain().after(nvengine_loop::Stage::Present),
     );
+    clouds::add(app, backend);
 }
 
-/// The mark of the two entities of a real sky.
+/// The mark of what is drawn of a sky: the two entities of a real one, and the layers of clouds.
 #[derive(Component, Clone)]
 // state: presentation
 struct Overhead;
@@ -344,7 +349,7 @@ fn air_numbers(sky: &SkyState) -> AirNumbers {
         above_glow: air.above_glow.extend(0.0),
         halo: air.halo.extend(0.0),
         sun: sun.direction.extend(sun.radius),
-        sun_colour: sun.colour.extend(0.0),
+        sun_colour: sun.colour.extend(sky.clear),
         moon: moon.direction.extend(moon.radius),
         to_sun: moon.to_sun.extend(0.0),
         lit: moon.lit.extend(0.0),

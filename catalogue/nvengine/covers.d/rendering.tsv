@@ -3,7 +3,7 @@
 test	covers
 engine/crates/nvengine-assets/src/convert/nif.rs::alpha_is_cut_where_it_is_tested_and_mixed_where_it_is_not	rendering.materials.transparency
 engine/crates/nvengine-assets/src/convert/nif.rs::texture_places_colours_and_the_path_are_handed_on	rendering.materials.colour_and_shape_maps rendering.materials.vertex_colours
-engine/crates/nvengine-assets/src/convert/nif.rs::the_alpha_of_the_corners_counts_with_its_flag_alone	rendering.materials.vertex_colours
+engine/crates/nvengine-assets/src/convert/nif.rs::the_alpha_of_the_corners_counts_with_its_flag_alone_but_in_the_sky	rendering.materials.vertex_colours
 engine/crates/nvengine-assets/src/loader.rs::a_model_with_every_slot_arrives_with_every_slot	rendering.materials.colour_and_shape_maps
 engine/crates/nvengine-places/src/light/flicker.rs::a_lamp_is_the_same_at_the_same_moment_and_its_neighbour_is_another	rendering.lighting.flicker_and_pulse
 engine/crates/nvengine-places/src/light/flicker.rs::every_mark_takes_light_away_and_never_adds_some_or_jumps	rendering.lighting.flicker_and_pulse

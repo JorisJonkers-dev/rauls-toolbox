@@ -88,6 +88,17 @@ In a program of the engine there are six [settings](engine-settings.md):
   have no hard edge against it, and in a thick fog the stars are gone. What is dark and close by stays dark: a thin fog lays no veil
   over it. How the fog gets thicker with the distance and how it is mixed with what is behind it is a guess `[hypothesis]`, and that
   the sky takes part in it is a choice of this engine.
+- **The clouds are those of the weather.** A weather of the game has up to four layers of them, two high ones and two along the horizon,
+  each with its picture, its colour for the time of the day and its speed. They are drawn in front of the sun, the moon and the stars,
+  so in a storm none of these is seen. They fade into the fog at the horizon like the land, and while the weather changes, the clouds of
+  the one go over into those of the next. Which layer is where, how fast it moves and to which side is a guess `[hypothesis]`. Nothing is
+  drawn in place of a picture that your files do not have. A made-up world without a weather has no clouds.
+- **Under thick clouds the sky is grey, and the sun and the moon are not seen.** Then the air has the colours of the weather and not the
+  blue of the real sky, and no beam of light stands in it. How thick they are comes from the pictures of the weather. A good half of the
+  weathers of both games are that thick, and under all others the sky stays as it was. Where the change begins is a choice of this
+  engine.
+- **With the enhanced look the light is soft under thick clouds** (`graphics.soft-light-under-clouds`): shadows are weak, and the ground
+  is as light as before. With the original look they are as hard as under a blue sky.
 - **Each place colours the picture as the game says.** A desert is warm and sandy, a room has a tint of its own, and the weather
   changes it from the morning over noon to the night. That is so in both looks, and the sky gets the same colours as the land.
   How the game works out the colours is a guess `[hypothesis]`, chosen by its picture. With **Colour filter**
@@ -133,9 +144,12 @@ A player reads both credits in the settings, in the description of `sky.real`.
 
 ## Limits and known faults
 
-- **What the original game does is left out**: when its sun rises and sets, its moon and its stars and its climates. The
-  files of its sky are not read.
-- **Of a weather there is only its light and its fog.** Its clouds and its rain are not drawn yet, so a rainy day has a blue sky.
+- **What the original game does is left out**: when its sun rises and sets, its moon and its stars and its climates. Of the
+  files of its sky only the clouds are used.
+- **Of a weather there are its light, its fog and its clouds.** Its rain and its lightning are not drawn yet.
+- The clouds throw no shadow on the land, and the sun does not light their rims.
+- How thick the clouds are is one number for the whole sky. So under a sky that is nearly closed the sun does not come out when a hole
+  is in front of it.
 - When two players are in two parts of one land with a weather each, both see the light of the first one's.
 - No light of a city that hides the stars.
 - **No eclipses yet.** The moon does not cover the sun. With both drawn five times as large it would do so at many new moons at which

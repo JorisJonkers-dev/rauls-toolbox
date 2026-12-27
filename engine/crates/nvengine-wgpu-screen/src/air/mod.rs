@@ -117,14 +117,16 @@ fn has_real_sky(settings: &Settings) -> bool {
     settings.value(REAL_SKY) != Some(&SettingValue::Bool(false))
 }
 
-/// How plainly the light of this hour is seen in the air, from 0 to 1. It is most for a low sun and least for the moon.
+/// How plainly the light of this hour is seen in the air, from 0 to 1. It is most for a low sun and least for the moon, and thick
+/// clouds let no beam through.
 fn plainness(sky: &SkyState) -> f32 {
     let from = sky.light.from;
-    if from == sky.moon.direction {
+    let of_the_hour = if from == sky.moon.direction {
         OF_THE_MOON
     } else {
         plainness_of_a_sun(from.y)
-    }
+    };
+    of_the_hour * sky.clear
 }
 
 /// The same for a sun of which this is the sine of the height.

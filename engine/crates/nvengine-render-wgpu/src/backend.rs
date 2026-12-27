@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use bevy::math::Vec3;
-use nvengine_render::place::{LampState, SourceId};
+use nvengine_render::place::{CloudsState, LampState, SourceId};
 use nvengine_render::{
     CameraState, CellId, FigureState, GroundState, InstanceId, LightState, MaterialModel,
     MeshState, RenderBackend, RenderCaps, SceneFrame, SkyState,
@@ -41,8 +41,12 @@ pub struct News {
     pub ground: BTreeMap<CellId, Option<Arc<GroundState>>>,
     /// The sky of the last frame.
     pub sky: Option<Arc<SkyState>>,
+    /// The clouds of the last frame.
+    pub clouds: Option<CloudsState>,
     /// The light from one side in the last frame, and whether it throws shadows. Nothing under the plain sky.
     pub sun: Option<(LightState, bool)>,
+    /// How much of that light the clouds spread over the whole sky, from 0 to 1.
+    pub spread: f32,
     /// The states of the lamps that are new or other, and nothing for those that are gone.
     pub lamps: BTreeMap<SourceId, Option<LampState>>,
     /// What every surface shares in the last frame.
@@ -52,7 +56,7 @@ pub struct News {
 }
 
 impl News {
-    /// Takes the light of a frame.
+    /// Takes the light and the clouds of a frame.
     fn light(&mut self, frame: &SceneFrame) {
         let place = &frame.place;
         let sky = frame.sky.as_ref().map(|sky| sky.light);
@@ -60,10 +64,17 @@ impl News {
         let light = place.light.or(sky);
         // The light of a room throws no shadow: claim C7 of `specs/light/rooms-and-lamps.md`, a `[hypothesis]`.
         self.sun = light.map(|light| (light, !self.view.is_a_room));
+        self.spread = match &frame.sky {
+            Some(sky) if place.light.is_none() => 1.0 - sky.clear,
+            _ => 0.0,
+        };
         if place.light.is_none() {
             let sky = sky.map_or(Vec3::splat(light::SKY), |sky| sky.around);
             let flash = place.clouds.as_ref().map(|clouds| clouds.flash);
             self.view.around = sky * LightState::OF_A_SKY + flash.unwrap_or_default();
+        }
+        if self.clouds != place.clouds {
+            self.clouds.clone_from(&place.clouds);
         }
         let lamps = &place.lamps;
         let changes = lamps.changed().map(|id| (id, lamps.current(id).cloned()));

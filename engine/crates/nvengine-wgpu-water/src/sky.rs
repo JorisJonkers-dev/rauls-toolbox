@@ -26,7 +26,7 @@ struct SkyNumbers {
     /// The direction, and half of the width.
     sun: Vec4,
     moon: Vec4,
-    /// With how bright its disc is.
+    /// With how bright its disc is behind the clouds.
     moon_glow: Vec4,
 }
 
@@ -42,7 +42,7 @@ impl SkyNumbers {
                 halo: sky.air.halo,
                 sun: sky.sun.direction.extend(sky.sun.radius),
                 moon: sky.moon.direction.extend(sky.moon.radius),
-                moon_glow: sky.moon.glow.extend(sky.moon.lit.max_element()),
+                moon_glow: sky.moon.glow.extend(sky.moon.lit.max_element() * sky.clear),
             };
         }
         let dome = frame.place.dome.as_ref();

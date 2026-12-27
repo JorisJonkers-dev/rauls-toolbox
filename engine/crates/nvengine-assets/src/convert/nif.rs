@@ -208,7 +208,7 @@ mod tests {
     use bevy::mesh::VertexAttributeValues;
     use nvdata_nif::model::{AlphaTest, Tangents};
     use nvdata_nif::motion::{Channel, Curve, Key, Sequence, Target, Track};
-    use nvdata_nif::surface::{self, Shader, ShaderFlag, ShaderKind, Surface, Timing};
+    use nvdata_nif::surface::{self, Edges, Shader, ShaderFlag, ShaderKind, Surface, Timing};
 
     use super::*;
     use crate::material::TextureRole;
@@ -384,12 +384,23 @@ mod tests {
     }
 
     #[test]
-    fn the_alpha_of_the_corners_counts_with_its_flag_alone() {
-        for (flag, expected) in [(None, 1.0_f32), (Some(ShaderFlag::VERTEX_ALPHA), 0.25)] {
-            let shader = Shader::default();
+    fn the_alpha_of_the_corners_counts_with_its_flag_alone_but_in_the_sky() {
+        let plain = Shader::default().kind;
+        let sky = ShaderKind::Sky(Edges(0), 3);
+        for (kind, flag, expected) in [
+            (&plain, None, 1.0_f32),
+            (&plain, Some(ShaderFlag::VERTEX_ALPHA), 0.25),
+            (&sky, None, 0.25),
+        ] {
+            let shader = Shader {
+                kind: *kind,
+                ..Shader::default()
+            };
             let flags = flag.map_or(shader.flags, |flag| shader.flags.with(flag));
             let draft = convert(ModelPart {
                 colours: Some(vec![[1.0, 1.0, 1.0, 0.25]; 3]),
+                unlit: !kind.is_lit(),
+                textures: vec!["textures/made/up.dds".to_owned()],
                 surface: Some(Surface {
                     shader: Some(Shader { flags, ..shader }),
                     ..Surface::default()
@@ -401,7 +412,11 @@ mod tests {
             else {
                 panic!("colours")
             };
-            assert_eq!(colours[0][3].to_bits(), expected.to_bits(), "{flag:?}");
+            assert_eq!(
+                colours[0][3].to_bits(),
+                expected.to_bits(),
+                "{kind:?} {flag:?}"
+            );
         }
     }
 

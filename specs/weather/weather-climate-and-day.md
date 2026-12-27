@@ -8,7 +8,7 @@ status: draft
 
 ## Scope
 
-What the records of weathers, climates and regions say, which weather is on at a place, how one becomes the next, the wind, day and night by the climate, and the phase of the moon. The functions of the script extenders are in [jip-textures-water-weather-worldspace](../script/jip-textures-water-weather-worldspace.md), [jip-challenge-class-climate](../script/jip-challenge-class-climate.md) and [johnnyguitar-sound-and-weather](../script/johnnyguitar-sound-and-weather.md), and are not repeated here. Of how a weather looks only its light is here, not its sky, its clouds and its fog. The clock is in [time-and-cell-reset](../world/time-and-cell-reset.md).
+What the records of weathers, climates and regions say, which weather is on at a place, how one becomes the next, the wind, day and night by the climate, and the phase of the moon. The functions of the script extenders are in [jip-textures-water-weather-worldspace](../script/jip-textures-water-weather-worldspace.md), [jip-challenge-class-climate](../script/jip-challenge-class-climate.md) and [johnnyguitar-sound-and-weather](../script/johnnyguitar-sound-and-weather.md), and are not repeated here. Of how a weather looks its light, its fog and its clouds are here, and not its sky and what falls. The clock is in [time-and-cell-reset](../world/time-and-cell-reset.md).
 
 ## Claims
 
@@ -514,6 +514,54 @@ What the records of weathers, climates and regions say, which weather is on at a
 - confidence: low
 - falsified-by: A black card in half of a grey fog of 128 that shows another number than 64.
 
+### C41
+
+- claim: The four layers of clouds of a weather are on four parts of one model of the game, in the order of the four pictures in the record: a dome, two rings of cards at the horizon, and a flatter dome. How thick a layer is at a place is the alpha of the corners times that of the picture.
+- tag: hypothesis
+- source: none
+- method: the request clouds-of-a-weather. The model has four parts, and only the pictures of the second and the third field have the two rows that the cards of the rings take (C42).
+- tried: rung 1: the page of the record names no model; rung 2: the models and the pictures, read as data.
+- date: 2026-12-27
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A made-up weather with one picture whose clouds are seen on another shape than the one with its number.
+
+### C42
+
+- claim: In both games the model of the clouds has four parts, and they are the same. Two are domes and two are rings of cards. Of 109 weathers, those whose second or third layer is not all but clear have a picture of two rows there, but for one, and none has such a picture in the first or the last layer. The corners of all four have an alpha that goes to 0 at an edge, and their block does not have the flag by which it counts elsewhere.
+- tag: observed
+- source: observation:shapes-of-the-sky
+- method: counted in the archives and the plugins of both games, read as data
+- tried: rung 1: the page of the record says nothing of a shape.
+- date: 2026-12-27
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: Another count of the same files.
+
+### C43
+
+- claim: A picture of clouds moves along its width, always to the same side, by the byte of its speed divided by 2550 as a part of its width in each second of real time.
+- tag: hypothesis
+- source: none
+- method: the request clouds-of-a-weather. The page divides the byte by 2550 and gives neither a unit nor a side.
+- tried: rung 1: the page of the record, https://tes5edit.github.io/fopdoc/FalloutNV/Records/WTHR.html.
+- date: 2026-12-27
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A layer with the byte 255 that does not move a tenth of its width in a second, or that turns with the wind.
+
+### C44
+
+- claim: A layer of clouds shows the number of its picture multiplied by the number of its colour for the time of the day, and is in front of the sun, the moons and the stars. Where it is thin, the number on the screen is between its own and that of the sky, by how thick it is. While one weather goes over into another, a layer goes from the one picture to the other and is never thinner on the way than both.
+- tag: hypothesis
+- source: none
+- method: the request clouds-of-a-weather
+- tried: rung 1: the page of the record names a colour for each layer and time.
+- date: 2026-12-27
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A white picture with a grey colour that shows white, a star before a thick cloud, a half thick part whose number is not halfway, or a blue sky for a moment between two grey ones.
+
 ## Open questions
 
 - Which weather comes when, and how fast: C12, C15, C16, C17 and C19. Request: [weather-choice](../observations/weather-choice.md).
@@ -525,4 +573,5 @@ What the records of weathers, climates and regions say, which weather is on at a
 - What ForceWeather does, and which function of the game lets go of a weather that a script has set. No page that was read says it, so ForceWeather has no row in the table of the script functions.
 - How the light around and the sunlight are added, and what the image space of a worldspace changes of them (C36). Request: [light-of-a-weather](../observations/light-of-a-weather.md).
 - How thick the fog is at a distance, when that of the night counts, and in which numbers it is mixed (C38 and C40). Request: [fog-curve](../observations/fog-curve.md).
+- On which shape a layer of clouds is, how fast and to which side it moves, and how it is coloured (C41, C43 and C44). Request: [clouds-of-a-weather](../observations/clouds-of-a-weather.md).
 - What the harm by the sun of a weather does. No page that was read says it.

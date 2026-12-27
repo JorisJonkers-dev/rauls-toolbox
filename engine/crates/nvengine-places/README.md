@@ -8,6 +8,7 @@ Each kind has a folder of its own, so that several can be built side by side wit
 
 | Kind | Writes |
 | --- | --- |
+| [`clouds`](src/clouds/mod.rs) | `clouds` of the place: those of the weather, which [nvengine-sky](../nvengine-sky#the-clouds-of-the-weather) works out. It also reads how thick their pictures are, on another thread, and tells that crate |
 | [`emitters`](#fire-and-smoke) | `emitters` of the place |
 | [`far`](#the-far-land) | `far_land`, `far_things`, `far_trees` and `near` of the place |
 | [`light`](#the-light) | `light`, `fog` and `lamps` of the place |

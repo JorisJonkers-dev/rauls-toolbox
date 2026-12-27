@@ -3,11 +3,14 @@
 //! The systems without a graphics card: what they make is read from the entities.
 
 use std::ops::Range;
+use std::sync::Arc;
 
 use bevy::ecs::query::Added;
 use nvdata_resolve::FormId;
 use nvengine_render::place::{FogState, SpotState};
-use nvengine_render::{RenderBackend, SceneFrame};
+use nvengine_render::{RenderBackend, SceneFrame, SkyState};
+use nvengine_settings::SettingValue;
+use nvengine_testkit::made_up_sky;
 
 use super::*;
 
@@ -266,6 +269,58 @@ fn the_light_of_a_room_takes_the_place_of_the_other_one_and_throws_no_shadow() {
     lighting.frame(|frame| frame.place.light = None);
     assert_eq!(lighting.sun(), plain);
     assert_eq!(around(&lighting), Vec3::splat(SKY * LightState::OF_A_SKY));
+}
+
+/// What level ground and a wall that faces the sun get from both lights, in the red part.
+fn on_ground_and_wall(strength: f32, from: Vec3, around: Vec3) -> [f32; 2] {
+    let across = from.x.hypot(from.z);
+    [from.y, across].map(|part| strength * part / PI + around.x)
+}
+
+#[test]
+fn under_thick_clouds_the_light_is_soft_and_level_ground_is_as_light_as_before() {
+    let mut lighting = Lighting::new();
+    let from = Vec3::new(0.8, 0.6, 0.0);
+    let light = LightState {
+        from,
+        direct: Vec3::splat(1000.0),
+        around: Vec3::splat(50.0),
+    };
+    let mut under = |clear: f32, is_soft: bool, in_a_room: bool| {
+        let mut settings = lighting.app.world_mut().resource_mut::<Settings>();
+        settings
+            .set(SOFT_UNDER_CLOUDS.name(), SettingValue::Bool(is_soft))
+            .unwrap();
+        lighting.frame(|frame| {
+            let sky = SkyState {
+                light,
+                clear,
+                ..made_up_sky()
+            };
+            frame.sky = Some(Arc::new(sky));
+            frame.place.light = in_a_room.then_some(light);
+        });
+        let around = lighting.app.world().resource::<ViewValues>().around;
+        let (strength, seen_from, _) = lighting.sun();
+        assert!(seen_from.distance(from) < 1e-5);
+        (strength, on_ground_and_wall(strength, from, around))
+    };
+    let (_, [ground, wall]) = under(1.0, true, false);
+    // The option is off, or no cloud is there.
+    for (clear, is_soft) in [(0.0, false), (0.5, false), (1.0, true)] {
+        assert_eq!(under(clear, is_soft, false), (1000.0, [ground, wall]));
+    }
+    for (clear, strength) in [(0.5, 600.0), (0.0, 200.0)] {
+        let (left, [soft_ground, soft_wall]) = under(clear, true, false);
+        assert!((left - strength).abs() < 0.01, "{left} of {strength}");
+        assert!(
+            (soft_ground - ground).abs() < 0.01,
+            "{soft_ground} {ground}"
+        );
+        assert!(soft_wall < wall, "{soft_wall} {wall}");
+    }
+    // The clouds of the sky are nothing to a room.
+    assert_eq!(under(0.0, true, true).0, 1000.0);
 }
 
 #[test]

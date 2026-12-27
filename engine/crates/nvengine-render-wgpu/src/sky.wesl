@@ -13,6 +13,8 @@ struct Air {
     above_glow: vec4<f32>,
     halo: vec4<f32>,
     sun: vec4<f32>,
+    /// The last one is how much of the sun and the moon comes through the clouds. A picture of clouds alone would leave a tenth of
+    /// the disc, and that is still brighter than white.
     sun_colour: vec4<f32>,
     moon: vec4<f32>,
     to_sun: vec4<f32>,
@@ -192,7 +194,7 @@ fn fragment(in: Corner) -> @location(0) vec4<f32> {
     let pixel = length(down);
     // The earth is in front of what is below the horizon.
     let above = clamp(to.y / pixel + 0.5, 0.0, 1.0);
-    let bodies = (sun(to, pixel) + moon(to, right, down, pixel)) * above;
+    let bodies = (sun(to, pixel) + moon(to, right, down, pixel)) * above * air.sun_colour.a;
     let behind = added_to_sky(milky_way(to, pixel), to.y, values);
     let colour = min(colour_of_air(to) + behind + bodies, vec3(BRIGHTEST));
     // A screen has 256 steps for each colour, which are seen as bands in a dark sky. Less than one step,

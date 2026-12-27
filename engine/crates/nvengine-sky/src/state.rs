@@ -37,9 +37,11 @@ pub fn sky(
     let moon = seen(sky.moon.body.direction);
     #[allow(clippy::cast_possible_truncation, reason = "a part from 0 to 1")]
     let mut look = look(height(sun), height(moon), sky.moon.lit as f32, taste);
+    let clear = weather.map_or(1.0, Colours::clear);
     if let Some(weather) = weather {
         let sun = sun_place(sun, place);
         look.lights_by(&weather.light(sun), sun.height);
+        look.under_clouds(weather.air(sun), clear);
     }
     let by_moon = look.moon_light.max_element() > look.sun_light.max_element();
     SkyState {
@@ -89,6 +91,7 @@ pub fn sky(
             },
             around: look.around,
         },
+        clear,
         is_of_weather: weather.is_some(),
     }
 }

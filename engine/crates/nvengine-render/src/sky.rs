@@ -44,6 +44,9 @@ pub struct SkyState {
     pub milky_way: MilkyWayState,
     /// What falls on the ground.
     pub light: LightState,
+    /// How much of the light of the sun and of the moon comes through the clouds as it is, from 0 to 1. Thick clouds spread it, so
+    /// neither of the two is seen, no beam stands in the air, and shadows are soft. It is one number for the whole sky.
+    pub clear: f32,
     /// The light is that of a weather of the game. What a surface makes of the two parts of it is claim C36 of
     /// `specs/weather/weather-climate-and-day.md`.
     pub is_of_weather: bool,

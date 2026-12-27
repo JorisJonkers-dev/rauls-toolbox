@@ -47,7 +47,7 @@ use nvengine_wgpu_seam::SeamPlugin;
 pub use adapter::adapter;
 pub use backend::WgpuBackend;
 pub use flow::{draw_after_the_game, draw_beside_the_game};
-pub use light::NATURAL_SHADING;
+pub use light::{NATURAL_SHADING, SOFT_UNDER_CLOUDS};
 pub use picture::Picture;
 pub use work::Work;
 

@@ -18,6 +18,8 @@
 
 #[path = "picture/before.rs"]
 mod before;
+#[path = "picture/clouds.rs"]
+mod clouds;
 #[path = "picture/flow.rs"]
 mod flow;
 #[path = "picture/foot.rs"]
@@ -218,6 +220,7 @@ fn of_the_sky(step: Step) {
         "no fog has an edge before the sky",
         sky::no_bank_at_the_horizon,
     );
+    step("the clouds are over the sky", clouds::over_the_sky);
     step("another picture is seen at once", sky::other_maps);
     step("the moon of 2021 is that of NASA", sky::year_of_nasa);
 }
@@ -314,6 +317,7 @@ impl Shown {
         let files = files.chain(shapes::files()).chain(surfaces::files());
         let files = files.chain(many::files()).chain(mixed::files());
         let files = files.chain(foot::files());
+        let files = files.chain(clouds::files());
         let made_up = made_up.with_files(files);
         let folder = world::show(&mut app, target, &made_up, &Yard);
         // Else the picture stays empty on a card that refuses something, and nobody reads why.
