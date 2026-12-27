@@ -38,6 +38,9 @@ const TIMED: usize = 500;
 /// So many come before them, and make what is kept afterwards.
 const FIRST: usize = 30;
 
+/// What a frame may take on the small machine of the plan, with a chip that draws beside the processor, in milliseconds.
+const ON_A_SMALL_MACHINE: f64 = 16.6;
+
 /// The sizes at which it is measured. The plan counts at the first one.
 pub const SIZES: [[u32; 2]; 2] = [[2560, 1440], [1920, 1080]];
 
@@ -58,13 +61,14 @@ pub struct Numbers {
     pub textures: f64,
 }
 
-/// What the plan allows: 60 frames in a second.
+/// What the plan allows on a Radeon RX 7900 XTX with a Ryzen 7 5800X3D at 1920 by 1080: 500 frames in a second. The game, the
+/// drawing and the card work beside each other, so each has all of that time.
 pub const MOST: Numbers = Numbers {
-    frame: 16.6,
-    slow: 16.6,
-    game: 16.6,
-    drawing: 16.6,
-    card: 16.6,
+    frame: 2.0,
+    slow: 3.0,
+    game: 2.0,
+    drawing: 2.0,
+    card: 2.0,
     triangles: 1_000_000,
     drawn: 2_000,
     textures: 700.0,
@@ -223,6 +227,7 @@ impl Numbers {
     fn over(&self) -> Vec<&'static str> {
         let all = [
             ("the time of a frame", self.frame > MOST.frame),
+            ("the slowest frames", self.slow > MOST.slow),
             ("the triangles", self.triangles > MOST.triangles),
             ("the drawn objects", self.drawn > MOST.drawn),
             ("the memory of the textures", self.textures > MOST.textures),
@@ -256,6 +261,9 @@ pub fn table([width, height]: [u32; 2], quality: &str, all: &[(String, Numbers)]
     lines.extend(all.iter().map(|(name, numbers)| numbers.row(name)));
     lines.push(MOST.row("**The most**"));
     lines.push(String::new());
+    lines.push(format!(
+        "The most is meant for a Radeon RX 7900 XTX with a Ryzen 7 5800X3D at 1920x1080. A small machine may take {ON_A_SMALL_MACHINE} ms for a frame."
+    ));
     for (name, numbers) in all {
         let over = numbers.over();
         if !over.is_empty() {
@@ -277,12 +285,12 @@ mod tests {
             ..MOST
         };
         let table = table([1920, 1080], "high", &[("well".to_owned(), well)]);
+        assert!(table.contains("| well | 2.0 | 3.0 | 2.0 | 2.0 | 2.0 | 1,234,567 | 90 | 700 |"));
         assert!(
-            table.contains("| well | 16.6 | 16.6 | 16.6 | 16.6 | 16.6 | 1,234,567 | 90 | 700 |")
+            table.contains(
+                "| **The most** | 2.0 | 3.0 | 2.0 | 2.0 | 2.0 | 1,000,000 | 2,000 | 700 |"
+            )
         );
-        assert!(table.contains(
-            "| **The most** | 16.6 | 16.6 | 16.6 | 16.6 | 16.6 | 1,000,000 | 2,000 | 700 |"
-        ));
         assert!(
             table.ends_with("well: too much are the triangles."),
             "{table}"

@@ -63,8 +63,8 @@ air has a number.
 
 `--numbers` writes a table for 2560x1440 and one for 1920x1080, or one for `--size`. A row has the time of a frame, that of the slowest
 of a hundred, how long [the game, the drawing and the graphics card](#where-the-time-goes) take by themselves, the triangles and the
-objects that the camera sees, and the memory of the textures. The last row has the most that the plan of the town allows, and below the table it says
-which view needs more.
+objects that the camera sees, and the memory of the textures. The last row has the most that the plan of the town allows on a Radeon RX 7900 XTX with a Ryzen 7
+5800X3D at 1920x1080, which is 2.0 ms for a frame, and below the table it says which view needs more.
 
 ## A game
 

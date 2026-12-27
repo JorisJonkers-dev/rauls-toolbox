@@ -316,9 +316,11 @@ the kits are judged.
 
 ## What it may cost
 
-All aims, for the worst view (10) at 2560 by 1440 on the middle machine of
-[original-places.md](original-places.md#limits) (a card with 8 GB), 60 pictures a second, so 16.6 ms. That page counts at
-1920 by 1080; T8 measures at both and corrects this table. Far is beyond 60 m; small things are not drawn beyond 40 m.
+All aims, for the worst view (10). The time is that of the machine on which it is measured, a Radeon RX 7900 XTX with a Ryzen 7
+5800X3D, at 1920 by 1080 with the preset Ultra: 500 frames a second. So half of them take at most 2.0 ms and 99 of a hundred at
+most 3.0 ms. The small machine of [original-places.md](original-places.md#limits) keeps its 16.6 ms. What is counted holds at 2560
+by 1440 for the middle machine there, a card with 8 GB; T8 measures at both sizes and corrects this table. Far is beyond 60 m; small
+things are not drawn beyond 40 m.
 
 | Kit | One piece, near | Far model | Triangles in view 10 | Drawn objects | Textures |
 | --- | --- | --- | --- | --- | --- |
