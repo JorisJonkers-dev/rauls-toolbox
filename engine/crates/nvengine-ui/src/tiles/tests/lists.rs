@@ -153,13 +153,18 @@ fn front_of(high: i32, how: &str, folder: &Arc<Folder>) -> Front {
 }
 
 fn front_with(menu: MadeUpMenu, folder: &Arc<Folder>) -> Front {
+    let mut front = front_without(menu, folder);
+    front.open(&ten());
+    front
+}
+
+/// The same while no menu is open.
+fn front_without(menu: MadeUpMenu, folder: &Arc<Folder>) -> Front {
     let menus = [menu];
     folder.put(FILE, menus[0].part.bytes());
     let frame = &screens::pictures()[0].1;
     folder.put("textures/made/frame.dds", frame.clone());
-    let mut front = Front::new(Game::NewVegas, Arc::clone(folder), &menus);
-    front.open(&ten());
-    front
+    Front::new(Game::NewVegas, Arc::clone(folder), &menus)
 }
 
 fn rect_of(front: &Front, part: &str) -> Rect {
@@ -204,6 +209,33 @@ fn a_list_of_the_games_follows_its_rows_and_scrolls_with_the_focus() {
         matches!(&behind.what, Drawn::Picture(picture) if picture.from == Source::Game("textures/made/frame.dds".to_owned()))
     );
     assert_eq!((behind.rect.left, behind.rect.width), (0.0, seen.units[0]));
+}
+
+/// The file works the height of the list out from how many rows there are and how high they are, and both come from the program.
+#[test]
+fn a_list_with_room_for_all_its_rows_begins_at_its_top() {
+    let height = [
+        copy("me()", "_number_of_visible_items"),
+        Part::from("mult", "me()", "_scroll_delta"),
+    ];
+    let list = list().with("_scroll_delta", 10).works("height", height);
+    let folder = Arc::default();
+    folder_with_shared(&folder);
+    let mut front = front_without(menu_with(list, 48, "all"), &folder);
+    let rows = (0..7).map(|number| {
+        let row = parts::button(&format!("entry {number}"), "An entry", UiAction::new("a"));
+        // The focus begins at the first one that can be used.
+        if number < 6 {
+            row.locked("Not now.")
+        } else {
+            row
+        }
+    });
+    front.open(&UiModel::new("engine:made-up", parts::list("all", rows)));
+    assert_eq!(front.focus(), "entry 6");
+    let window = rect_of(&front, "all");
+    assert_eq!((window.top, window.height), (200.0, 7.0 * 48.0));
+    assert_eq!(rect_of(&front, "entry 0").top, window.top);
 }
 
 /// The window has room for four rows and a half.

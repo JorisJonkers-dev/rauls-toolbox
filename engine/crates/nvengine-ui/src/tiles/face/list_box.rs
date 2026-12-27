@@ -99,6 +99,14 @@ pub fn follow(
     if how == ListBox::All {
         tree.set(list, "_number_of_visible_items", count(rows));
     }
+    // A file can work the height of the list out from these, so they come before it is read.
+    for (name, value) in [
+        ("_alpha", 255.0),
+        ("_enabled", if now.is_aside { 0.0 } else { 1.0 }),
+        ("_scroll_delta", row),
+    ] {
+        tree.set(list, name, value.into());
+    }
     // A list without a height is as high as the rows that are seen.
     if !says && (rows > 0 || how == ListBox::Some) {
         let lowest = seen.checked_sub(1).and_then(|number| places.get(number));
@@ -113,14 +121,13 @@ pub fn follow(
     let down = down.unwrap_or(now.down);
     let whole = places.iter().map(|(top, high)| top + high - down);
     let whole = whole.filter(|end| *end <= window + SLACK);
-    made.whole = Some(whole.fold(0.0, f32::max)).filter(|whole| *whole > 0.0);
-    for (name, value) in [
-        ("_alpha", 255.0),
-        ("_enabled", if now.is_aside { 0.0 } else { 1.0 }),
-        ("_scroll_delta", row),
-    ] {
-        tree.set(list, name, value.into());
-    }
+    let whole = Some(whole.fold(0.0, f32::max)).filter(|whole| *whole > 0.0);
+    // From here on the last row is seen. A list that stands further down, because it had less room before, says how much is seen
+    // here, and so it comes back.
+    let mut tops = places.iter().map(|(top, _)| *top);
+    let at_end = tops.find(|top| end - *top <= window + SLACK);
+    let is_beyond = at_end.filter(|at_end| down > *at_end);
+    made.whole = is_beyond.map_or(whole, |at_end| Some(end - at_end));
     let frame = now.lit.and_then(|number| places.get(number));
     let (top, high) = frame.map_or((-1.0, 0.0), |(top, high)| (top - down, *high));
     tree.set(list, "_highlight_y", top.into());
