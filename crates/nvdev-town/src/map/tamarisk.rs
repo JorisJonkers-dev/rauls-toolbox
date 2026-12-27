@@ -229,7 +229,7 @@ type Seen = (&'static str, [f32; 3], [f32; 3], f32, Weather, &'static str);
 
 /// The hours follow what the engine shows on 10 May, when a game in the town begins: the first light at about half past five,
 /// long shadows at four in the afternoon, a red sky at half past five, and stars at six.
-const VIEWS: [Seen; 12] = [
+const VIEWS: [Seen; 15] = [
     (
         "junction",
         [-46.0, 1.7, 7.0],
@@ -325,6 +325,30 @@ const VIEWS: [Seen; 12] = [
         10.0,
         Weather::Clear,
         "a fence, washing in the wind, a wreck below a dead tree",
+    ),
+    (
+        "dunes-evening",
+        [236.0, 10.0, 186.0],
+        [240.0, 8.9, 140.0],
+        16.0,
+        Weather::Clear,
+        "sharp crests in a low sun, ripples, mountains at the horizon",
+    ),
+    (
+        "wash-noon",
+        [-58.0, 1.25, 66.0],
+        [-10.0, -0.7, 98.0],
+        12.0,
+        Weather::Clear,
+        "a dry bed with banks, gravel and bushes along it",
+    ),
+    (
+        "grove-night",
+        [-165.0, 2.2, -300.0],
+        [-205.0, 9.4, -335.0],
+        21.0,
+        Weather::Clear,
+        "Joshua trees and cliffs before the stars",
     ),
 ];
 
