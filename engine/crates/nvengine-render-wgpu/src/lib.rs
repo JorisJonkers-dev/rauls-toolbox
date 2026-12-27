@@ -21,6 +21,7 @@ mod draw;
 mod figures;
 mod flow;
 mod ground;
+mod grouped;
 mod joined;
 mod light;
 mod picture;
@@ -134,6 +135,7 @@ impl Plugin for BackendPlugin {
         sky::add(app, &backend);
         ground::add(app, &backend);
         flow::add(app);
+        grouped::add(app);
         joined::add(app);
         if let Target::Memory { width, height } = self.0 {
             picture::add(app, width, height);

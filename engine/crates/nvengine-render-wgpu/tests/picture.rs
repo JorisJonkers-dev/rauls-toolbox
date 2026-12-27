@@ -28,6 +28,8 @@ mod light;
 mod lit;
 #[path = "picture/many.rs"]
 mod many;
+#[path = "picture/mixed.rs"]
+mod mixed;
 #[path = "../examples/first_picture/moon.rs"]
 mod moon;
 #[path = "picture/people.rs"]
@@ -145,6 +147,14 @@ fn all_steps() {
     of_surfaces(&mut step);
     of_movement(&mut step);
     step("a place with 8,000 things is a few draws", many::few_draws);
+    step(
+        "many things that are mixed are a few draws in their order",
+        mixed::few_calls,
+    );
+    step(
+        "smoke behind glass and before it is as it was",
+        mixed::smoke_and_glass,
+    );
     step("what is drawn beside the game is the same", flow::beside);
     step("another backend leaves nothing", another_backend);
 }
@@ -268,10 +278,11 @@ impl Shown {
         let made_up = made_up.and("Shape.esp", shapes::plugin());
         let made_up = made_up.and("Surface.esp", surfaces::plugin());
         let made_up = made_up.and("Many.esp", many::plugin());
+        let made_up = made_up.and("Mixed.esp", mixed::plugin());
         let files = people::files().into_iter().chain(turned::files());
         let files = files.chain(light::files()).chain(lit::files());
         let files = files.chain(shapes::files()).chain(surfaces::files());
-        let files = files.chain(many::files());
+        let files = files.chain(many::files()).chain(mixed::files());
         let made_up = made_up.with_files(files);
         let folder = world::show(&mut app, target, &made_up, &Yard);
         // Else the picture stays empty on a card that refuses something, and nobody reads why.
@@ -280,6 +291,7 @@ impl Shown {
             RenderErrorPolicy::StopRendering
         }));
         app.add_plugins(PanePlugin);
+        mixed::orders(&mut app);
         // What `App::run` does before the first frame.
         app.finish();
         app.cleanup();
