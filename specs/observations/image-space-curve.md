@@ -46,7 +46,7 @@ The original game, New Vegas and then Fallout 3, each with its script extender. 
 
 | Name | Type | Unit | Meaning |
 | --- | --- | --- | --- |
-| card | text | none | The colour of the card |
+| card | id | none | The card, by its colour |
 | number | enum | none | Which number is not neutral |
 | value | float | none | Its value |
 | marks | int | none | The marks that are set |

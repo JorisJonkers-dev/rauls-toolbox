@@ -28,10 +28,10 @@ What the records of weathers, climates and regions say, which weather is on at a
 
 ### C2
 
-- claim: How many times a weather has follows from the length of its colours, and a plugin for New Vegas can hold weathers with four. In such a weather the day stands for high noon and the night for midnight, also for the modifiers of the image space.
+- claim: How many times a weather has follows from the length of its colours, and a plugin for New Vegas can hold weathers with four. In such a weather the day stands for high noon and the night for midnight, also for the modifiers of the image space. So it is where a weather with six times has black light around at one of these two (C37).
 - tag: hypothesis
 - source: none
-- method: the request weather-times-of-day
+- method: the request light-of-a-weather, its fourth step. With the rule a night in the Mojave is as light at midnight as an hour after dusk, and without it the picture is black.
 - tried: rung 1: the pages of the record for the two games give six and four, and neither says what the other game does with its neighbour.
 - date: 2026-12-26
 - by: JorisJonkers-dev
@@ -456,7 +456,7 @@ What the records of weathers, climates and regions say, which weather is on at a
 
 ### C36
 
-- claim: Outside a surface shows its own colour multiplied by the sum of two: the light around, and the sunlight as far as the sun falls on it straight. All of it is counted in the numbers that the files and the screen have, with 1 for the byte 255, and the sum may be more than 1. So the colours of a surface in full sun are drawn darker than it is seen.
+- claim: Outside a surface shows its own colour multiplied by the sum of two: the light around, and the sunlight as far as the sun falls on it straight. All of it is counted in the numbers that the files and the screen have, with 1 for the byte 255, and the sum may be more than 1. So the colours of a surface in full sun are drawn darker than it is seen. At night the sunlight of the weather is that of the moon.
 - tag: hypothesis
 - source: none
 - method: the request light-of-a-weather. The files of both games fit it: at 10:00 the two colours of the main weather add up to 1.05 on level ground in New Vegas and to 1.38 in Fallout 3, and the textures of dry ground there have means of 71 to 105 of 255.
@@ -466,10 +466,22 @@ What the records of weathers, climates and regions say, which weather is on at a
 - confidence: low
 - falsified-by: A white card in a made-up weather that shows another number than the sum, or a sum above 1 that is cut off before the colour of the surface is multiplied by it.
 
+### C37
+
+- claim: Every weather of Fallout 3 has four times of the day. Of the 98 weathers of New Vegas and its add-ons 90 have six and 8 have four. Of those 90, 67 have black light around at midnight and 29 at noon, and where midnight has light it is mostly that of the night. In both games as one all 109 have six, 42 of them with black light around at midnight and 6 at noon.
+- tag: observed
+- source: observation:weather-times-of-day
+- method: counted in the plugins of both games, read as data; the numbers are in the observation
+- tried: rung 1: the pages of the record for the two games give six and four, and say nothing of a time that nobody filled in.
+- date: 2026-12-27
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: Another count of the same plugins.
+
 ## Open questions
 
 - Which weather comes when, and how fast: C12, C15, C16, C17 and C19. Request: [weather-choice](../observations/weather-choice.md).
-- How many times of the day a weather has in the files (C2). Request: [weather-times-of-day](../observations/weather-times-of-day.md).
+- What the game shows at noon and at midnight when a weather has no colours for them (C2). Request: [light-of-a-weather](../observations/light-of-a-weather.md).
 - The unit of the times of a climate (C8). Request: [climate-timing-unit](../observations/climate-timing-unit.md).
 - Where the direction of the wind comes from, and the unit of its speed (C5 and C29). Request: [wind-direction-rule](../observations/wind-direction-rule.md).
 - When the phase of the moon changes, how the record holds it, and when it is night (C9, C31 and C33). Request: [moon-phase-rule](../observations/moon-phase-rule.md).

@@ -77,9 +77,11 @@ In a program of the engine there are six [settings](engine-settings.md):
 - **Sun and moon are drawn five times as large as they are.** The real size, half a degree, looks lost on a screen. Only the disc is
   larger: its middle, its phase, its lean and the light on the ground stay. With 1 in the settings they have their real size.
 - **The light on the ground comes from the sun, and at night from the moon** when it is up. Low light is red.
-- **By day the light has the colours of the weather of the game**: how strong the sun is and how light the shade. The levels of the
-  games were built for that light, so a dry street in full sun is bright. The colours of the morning, the day, noon and the evening
-  follow the real sun, and one weather goes over into the next. That the game adds the light of the sun and that of the shade as
+- **The light has the colours of the weather of the game**: how strong the sun is, how light the shade, and how light a night is. The
+  levels of the games were built for that light, so a dry street in full sun is bright, and at night you see where you go. The moon
+  adds what the weather gives for it: a full moon that is high the whole of it, a half moon a fourth, and a night without one has only
+  the light around. The colours of the morning, the day, noon, the evening and the night follow the real sun, and one weather goes
+  over into the next. That the game adds the light of the sun and that of the shade as
   this engine does is a guess `[hypothesis]`. A made-up world without a weather keeps the light of the real sky.
 - **Each place colours the picture as the game says.** A desert is warm and sandy, a room has a tint of its own, and the weather
   changes it from the morning over noon to the night. That is so in both looks, and the sky gets the same colours as the land.
@@ -95,7 +97,8 @@ In a program of the engine there are six [settings](engine-settings.md):
 - **The Milky Way turns with the stars.** It is bright on a night without the moon, best in the direction of its middle: low in the
   south in August, and in the south-west in the evening of October. Dusk and the light of the moon make it fade, and a full moon
   nearly hides it.
-- **How bright a night is, is a choice of this engine**, so that the ground can be seen. So are all colours of the sky.
+- **How bright a night is in a made-up world without a weather, is a choice of this engine**, so that the ground can be seen. So are all
+  colours of the sky.
 - **The real sky is on from the start**, as soon as a program knows the date. The original game has another sky. With the setting off,
   the sky is the plain one, and pictures that are compared with the game are made that way.
 - Nothing in the game changes. The sky is only looked at.
@@ -122,8 +125,7 @@ A player reads both credits in the settings, in the description of `sky.real`.
 
 - **What the original game does is left out**: when its sun rises and sets, its moon and its stars and its climates. The
   files of its sky are not read.
-- **Of a weather there is only its light by day.** Its clouds, its fog, its rain and the light of its nights are not drawn yet, so a
-  rainy day has a blue sky.
+- **Of a weather there is only its light.** Its clouds, its fog and its rain are not drawn yet, so a rainy day has a blue sky.
 - When two players are in two parts of one land with a weather each, both see the light of the first one's.
 - No light of a city that hides the stars.
 - **No eclipses yet.** The moon does not cover the sun. With both drawn five times as large it would do so at many new moons at which

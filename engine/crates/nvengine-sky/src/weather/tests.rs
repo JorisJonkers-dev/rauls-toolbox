@@ -40,11 +40,16 @@ fn grey(numbers: impl Fn(TimeOfDay) -> [f32; 2]) -> Colours {
     colours
 }
 
-/// The numbers that a white surface shows on a screen: in the shade, and when it faces the sun.
-fn shows(light: DayLight) -> [Vec3; 2] {
-    let shade = light.around * LightState::OF_A_SKY / LampState::WHITE;
-    let in_the_sun = shade + light.direct / PI / LampState::WHITE;
-    [shade, in_the_sun].map(|light| light.powf(1.0 / 2.2))
+/// The numbers that a white surface shows on a screen: in the shade, and when it faces what gives the light.
+fn shows(around: Vec3, direct: Vec3) -> [Vec3; 2] {
+    let shade = around * LightState::OF_A_SKY / LampState::WHITE;
+    let in_the_light = shade + direct / PI / LampState::WHITE;
+    [shade, in_the_light].map(|light| light.powf(1.0 / 2.2))
+}
+
+/// The same by the sun of a weather.
+fn by_day(light: &WeatherLight) -> [Vec3; 2] {
+    shows(light.around, light.sun)
 }
 
 #[track_caller]
@@ -66,13 +71,13 @@ fn a_white_surface_shows_the_numbers_of_the_weather_added_up() {
     let light = grey(|_| [0.25, 0.5]).light(sun(30.0, 50.0, true));
     // 0.25 to the power of 2.2 is 0.047366, and 0.75 to that power 0.53105. White is 998.0957 candela per square metre.
     is(light.around / 100.0, Vec3::splat(1.0450));
-    is(light.direct / 1000.0, Vec3::splat(1.516_66));
-    let [shade, in_the_sun] = shows(light);
+    is(light.sun / 1000.0, Vec3::splat(1.516_66));
+    let [shade, in_the_sun] = by_day(&light);
     is(shade, Vec3::splat(0.25));
     is(in_the_sun, Vec3::splat(0.75));
     // More than white stays more than white, so a dark texture shows it.
     let bright = grey(|_| [0.6, 0.8]).light(sun(30.0, 50.0, true));
-    is(shows(bright)[1], Vec3::splat(1.4));
+    is(by_day(&bright)[1], Vec3::splat(1.4));
 }
 
 #[test]
@@ -81,7 +86,7 @@ fn each_colour_has_its_own_number() {
     let (around, of_the_sun) = (Vec3::new(0.2, 0.4, 0.6), Vec3::new(0.7, 0.3, 0.1));
     colours.0[ColorKind::Around as usize] = [around; TIMES];
     colours.0[ColorKind::Sunlight as usize] = [of_the_sun; TIMES];
-    let [shade, in_the_sun] = shows(colours.light(sun(5.0, 50.0, false)));
+    let [shade, in_the_sun] = by_day(&colours.light(sun(5.0, 50.0, false)));
     is(shade, around);
     is(in_the_sun, around + of_the_sun);
 }
@@ -95,13 +100,13 @@ fn the_height_of_the_sun_chooses_between_the_times_of_the_day() {
             Day => 0.5,
             Sunset => 0.3,
             Noon => 0.7,
-            Night | Midnight => 0.9,
+            Night => 0.9,
+            Midnight => 1.1,
         };
         [around, 0.0]
     });
     for (height, highest, rises, expected) in [
-        // Below the horizon and just above it are the colours of the rising and of the setting sun.
-        (-10.0, 60.0, true, 0.1),
+        // Just above the horizon are the colours of the rising and of the setting sun.
         (2.0, 60.0, true, 0.1),
         (2.0, 60.0, false, 0.3),
         // Half of the way to 14 degrees, and there.
@@ -115,9 +120,15 @@ fn the_height_of_the_sun_chooses_between_the_times_of_the_day() {
         // In a winter in the north the day never gets to its noon.
         (8.0, 9.0, true, 0.3),
         (14.5, 14.5, true, 0.6),
+        // Half of the way from there to the night, at its beginning, half of the way to its middle, and there.
+        (-3.0, 60.0, true, 0.5),
+        (-3.0, 60.0, false, 0.6),
+        (-8.0, 60.0, false, 0.9),
+        (-24.0, 60.0, true, 1.0),
+        (-40.0, 60.0, true, 1.1),
     ] {
         let light = colours.light(sun(height, highest, rises));
-        let [shade, _] = shows(light);
+        let [shade, _] = by_day(&light);
         assert!(
             (shade.x - expected).abs() < 1e-4,
             "{shade} for {expected} at {height}"
@@ -221,21 +232,86 @@ fn civil(minute: u32) -> Civil {
 }
 
 #[test]
-fn a_weather_changes_the_light_of_the_day_and_nothing_of_the_sky_or_the_night() {
+fn a_weather_changes_the_light_and_nothing_of_the_sky() {
     let weather = grey(|_| [0.4, 0.7]);
-    let is_the_same = |minute: u32| {
+    for hour in [0, 4, 7, 13, 16, 22] {
         let [without, with] =
-            [None, Some(&weather)].map(|weather| without_stars(civil(minute), weather));
+            [None, Some(&weather)].map(|weather| without_stars(civil(hour * 60), weather));
+        assert_ne!(with.light, without.light, "{hour}");
         let of_the_other = SkyState {
             light: without.light,
             is_of_weather: false,
             ..with.clone()
         };
         assert_eq!(of_the_other, without, "only the light is another one");
-        with.light == without.light
+    }
+}
+
+#[test]
+fn a_night_has_the_light_of_its_weather_and_the_moon_as_far_as_it_is_there() {
+    let weather = grey(|time| match time {
+        TimeOfDay::Night | TimeOfDay::Midnight => [0.2, 0.3],
+        _ => [0.9, 0.9],
+    });
+    let at = |month: u8, day: u8| {
+        let midnight = Civil::new(2281, month, day, 0.0).unwrap();
+        let sky = without_stars(midnight, Some(&weather));
+        assert!(sky.is_of_weather);
+        (
+            sky.moon.direction.y,
+            shows(sky.light.around, sky.light.direct),
+        )
     };
-    assert!(is_the_same(0) && is_the_same(4 * 60) && is_the_same(22 * 60));
-    assert!(!is_the_same(7 * 60) && !is_the_same(13 * 60) && !is_the_same(16 * 60));
+    let nights = (1..=30).map(|day| at(10, day));
+    let nights: Vec<(f32, [Vec3; 2])> = nights.collect();
+    for (_, [shade, _]) in &nights {
+        is(*shade, Vec3::splat(0.2));
+    }
+    let brightest = nights
+        .iter()
+        .max_by(|one, other| one.1[1].x.total_cmp(&other.1[1].x));
+    let (height, [_, in_the_light]) = brightest.unwrap();
+    // A full moon that is high gives all of it.
+    assert!(*height > 0.5, "{height}");
+    assert!((in_the_light.x - 0.5).abs() < 0.01, "{in_the_light} of 0.5");
+    // Without a moon the light around is all there is.
+    let dark = nights.iter().filter(|(height, _)| *height < -0.05);
+    let dark: Vec<_> = dark.collect();
+    assert!(dark.len() > 5);
+    for (_, [shade, in_the_light]) in dark {
+        assert_eq!(shade, in_the_light);
+    }
+}
+
+#[test]
+fn a_time_without_a_light_around_is_that_of_its_neighbour() {
+    let mut bytes = [[[0_u8; 3]; TIMES]; KINDS];
+    let [around, horizon] = [ColorKind::Around, ColorKind::Horizon].map(|kind| kind as usize);
+    for (number, time) in (1..).zip([
+        TimeOfDay::Sunrise,
+        TimeOfDay::Day,
+        TimeOfDay::Sunset,
+        TimeOfDay::Night,
+    ]) {
+        bytes[around][time as usize] = [number * 51; 3];
+        bytes[horizon][time as usize] = [number * 25; 3];
+    }
+    // What nobody filled in can still have a colour in another row.
+    bytes[horizon][TimeOfDay::Midnight as usize] = [255; 3];
+    let shown = |bytes| {
+        let weather = Weather {
+            colors: bytes,
+            ..Weather::default()
+        };
+        let colours = Colours::of(&weather);
+        let of = |time: TimeOfDay| {
+            [around, horizon].map(|kind| colours.0[kind][time as usize].x * 255.0)
+        };
+        [TimeOfDay::Noon, TimeOfDay::Midnight].map(of)
+    };
+    assert_eq!(shown(bytes), [[102.0, 50.0], [204.0, 100.0]]);
+    bytes[around][TimeOfDay::Midnight as usize] = [9; 3];
+    assert_eq!(shown(bytes)[1], [9.0, 255.0]);
 }
 
 #[test]
@@ -354,7 +430,7 @@ fn after(app: &mut App, deltas: Vec<ProjectionDelta<WeatherRow>>) -> Option<[f32
     app.update();
     let sky = app.world().resource::<Sky>().0.clone().unwrap();
     let LightState { around, direct, .. } = sky.light;
-    let shown = shows(DayLight { around, direct }).map(|shown| shown.x);
+    let shown = shows(around, direct).map(|shown| shown.x);
     sky.is_of_weather.then_some(shown)
 }
 

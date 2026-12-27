@@ -11,7 +11,7 @@ use bevy::math::{FloatExt, Vec3};
 use nvengine_render::StarlightState;
 use nvsim_almanac::Planet;
 
-use crate::weather::DayLight;
+use crate::weather::WeatherLight;
 
 /// The air when the sun is this high.
 struct Hour {
@@ -136,8 +136,6 @@ const AIR: Vec3 = Vec3::new(0.045, 0.095, 0.21);
 
 /// The light of a high sun on the ground, in lux.
 const SUN: f32 = 2000.0;
-/// Below this height of the sun the light of a night counts and none of the weather, in degrees.
-const DARK: f32 = -8.0;
 /// Between these heights the light of the sun comes, when a weather says how strong it is.
 const SUN_COMES: [f32; 2] = [-0.6, 3.0];
 /// The light of the full moon on the ground, in lux, by colour. It is bluish, as eyes see it.
@@ -203,15 +201,18 @@ pub struct Look {
     pub milky_way: Vec3,
     pub sun_light: Vec3,
     pub moon_light: Vec3,
+    /// How much of the light of a full moon that is high there is.
+    pub moon_share: f32,
     pub around: Vec3,
 }
 
 impl Look {
-    /// Takes the light of a weather in the place of that of this file, with the sun so many degrees high. The light of a
-    /// night stays as it is: `docs/design/original-places.md` says why.
-    pub fn lights_by(&mut self, weather: &DayLight, sun: f32) {
-        self.around = self.around.lerp(weather.around, smooth(DARK, 0.0, sun));
-        self.sun_light = weather.direct * smooth(SUN_COMES[0], SUN_COMES[1], sun);
+    /// Takes the light of a weather in the place of that of this file, with the sun so many degrees high. The moon that is up
+    /// and how much of it is lit say how much of the light of a night comes from one side.
+    pub fn lights_by(&mut self, weather: &WeatherLight, sun: f32) {
+        self.around = weather.around;
+        self.sun_light = weather.sun * smooth(SUN_COMES[0], SUN_COMES[1], sun);
+        self.moon_light = weather.moon * self.moon_share;
     }
 }
 
@@ -230,6 +231,7 @@ pub fn look(sun: f32, moon: f32, lit: f32, taste: Taste) -> Look {
     let up = |height: f32| smooth(-0.6, 0.6, height);
     // To the eye a low sun is orange, not red.
     let low = sun_colour.powf(0.4);
+    let moon_share = moonlit * up(moon);
     let disc = (low / low.max_element()).lerp(sun_colour, smooth(4.0, 20.0, sun))
         * SUN_DISC[0].lerp(SUN_DISC[1], smooth(2.0, 14.0, sun));
     let moon_disc = MOON_DISC[1].lerp(MOON_DISC[0], day);
@@ -254,7 +256,8 @@ pub fn look(sun: f32, moon: f32, lit: f32, taste: Taste) -> Look {
         },
         milky_way: Vec3::splat(MILKY_WAY * taste.milky_way * smooth(4.7, 6.5, faintest)),
         sun_light: sun_colour * SUN * up(sun),
-        moon_light: MOON * moon_colour * moonlit * up(moon),
+        moon_light: MOON * moon_colour * moon_share,
+        moon_share,
         around: AROUND[1].lerp(AROUND[0], day) * (now.around + MOONLIT_AROUND * moonlit),
     }
 }

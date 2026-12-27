@@ -12,7 +12,7 @@ extender: none
 language: not read
 mods: none, and Tale of Two Wastelands in the third run
 scenario: none
-capture: none
+capture: count-of-image-spaces-2026-12-27
 runs: 3
 reproduced-by: none
 ---
