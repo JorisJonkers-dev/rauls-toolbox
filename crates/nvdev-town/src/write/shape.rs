@@ -177,7 +177,7 @@ impl Part {
     }
 
     /// Adds a round tube through these points with their radii, closed at both ends. A pole, a pipe, a wire, a branch, or
-    /// what a lathe makes: a point may come twice with two radii.
+    /// what a lathe makes: a point may come twice with two radii, and a path that goes straight back makes the inside of a cup.
     pub fn tube(&mut self, path: &[(Point, f32)], sides: u32) {
         if path.len() < 2 {
             return;
@@ -199,10 +199,17 @@ impl Part {
             .iter()
             .fold(0.0_f32, |most, (_, radius)| most.max(*radius));
         let mut long = 0.0;
+        // -1 while the path goes back within itself, so that its rings do not turn over.
+        let mut sign = 1.0;
         let first = self.count();
         for (number, (at, radius)) in path.iter().enumerate() {
             let next = ways[number].unwrap_or(before);
-            let ahead = unit(plus(before, next, 1.0));
+            let ahead = if dot(before, next) < -0.9999 {
+                sign = -sign;
+                before.map(|n| n * -sign)
+            } else {
+                unit(plus(before, next, 1.0)).map(|n| n * sign)
+            };
             // What was to the right stays there as well as it can, so the tube does not twist.
             right = unit(plus(right, ahead, -dot(right, ahead)));
             let up = cross(ahead, right);
@@ -215,7 +222,8 @@ impl Part {
             // How the side leans: a tube that gets thinner faces a little to the front.
             let [back, on] = [number.saturating_sub(1), (number + 1).min(last)];
             let run = less(path[on].0, path[back].0);
-            let lean = [dot(run, run).sqrt(), path[back].1 - path[on].1];
+            let way = if dot(run, ahead) < 0.0 { -1.0 } else { 1.0 };
+            let lean = [dot(run, run).sqrt() * way, path[back].1 - path[on].1];
             for side in 0..=sides {
                 #[allow(clippy::cast_precision_loss, reason = "a tube has few sides")]
                 let around = side as f32 / sides as f32 * std::f32::consts::TAU;
@@ -365,6 +373,29 @@ mod tests {
             assert_eq!(one.problem(), None);
             assert!(volume(&one) > 0.0);
         }
+    }
+
+    #[test]
+    fn a_tube_that_goes_back_within_itself_is_a_cup() {
+        let mut cup = part();
+        let at = |y: f32, radius: f32| ([0.0, y, 0.0], radius);
+        cup.tube(
+            &[at(0.0, 1.0), at(2.0, 1.0), at(2.0, 0.8), at(0.5, 0.8)],
+            64,
+        );
+        assert_eq!(cup.problem(), None);
+        let expected = PI * (2.0 - 0.64 * 1.5);
+        assert!((volume(&cup) - expected).abs() < 0.02, "{}", volume(&cup));
+        // The inside of its wall faces the middle, and its floor faces up.
+        let mut inside = cup
+            .at
+            .iter()
+            .zip(&cup.normals)
+            .filter(|(at, _)| (at[1] - 0.5).abs() < 1e-4);
+        let [wall, floor] = [inside.next(), inside.next_back()];
+        let inner = wall.map(|(at, normal)| dot(*at, *normal));
+        assert!(inner.is_some_and(|inner| inner < -0.7), "{inner:?}");
+        assert!(floor.is_some_and(|(_, normal)| normal[1] > 0.99));
     }
 
     #[test]
