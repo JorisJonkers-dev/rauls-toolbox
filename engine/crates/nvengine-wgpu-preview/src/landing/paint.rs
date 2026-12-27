@@ -14,7 +14,7 @@ pub type Tone = [f32; 3];
 const SIDE: usize = 256;
 
 /// A number from 0 to 1 that belongs to a place on a grid.
-fn chance(x: i32, y: i32, seed: u32) -> f32 {
+pub fn chance(x: i32, y: i32, seed: u32) -> f32 {
     let mut hash = seed ^ x.cast_unsigned().wrapping_mul(0x9E37_79B1);
     hash = (hash ^ (hash >> 15)).wrapping_mul(0x85EB_CA77) ^ y.cast_unsigned();
     hash = (hash ^ (hash >> 13)).wrapping_mul(0xC2B2_AE3D);

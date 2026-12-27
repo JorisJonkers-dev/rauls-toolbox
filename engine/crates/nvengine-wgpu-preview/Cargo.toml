@@ -12,6 +12,7 @@ role = "adapter"
 
 [dependencies]
 bevy = { workspace = true, features = ["bevy_pbr", "bevy_ui"] }
+nvdata-nif = { path = "../../../crates/nvdata-nif" }
 nvdata-resolve = { path = "../../../crates/nvdata-resolve" }
 nvengine-assets = { path = "../nvengine-assets" }
 nvengine-loop = { path = "../nvengine-loop" }
@@ -21,6 +22,8 @@ nvengine-settings = { path = "../nvengine-settings" }
 nvengine-sky = { path = "../nvengine-sky" }
 nvengine-ui = { path = "../nvengine-ui" }
 nvengine-ui-bevy = { path = "../nvengine-ui-bevy" }
+nvengine-wgpu-particles = { path = "../nvengine-wgpu-particles" }
+nvengine-wgpu-plants = { path = "../nvengine-wgpu-plants" }
 nvengine-wgpu-screen = { path = "../nvengine-wgpu-screen" }
 nvengine-wgpu-seam = { path = "../nvengine-wgpu-seam" }
 nvengine-world = { path = "../nvengine-world" }

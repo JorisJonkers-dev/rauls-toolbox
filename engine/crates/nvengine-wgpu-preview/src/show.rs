@@ -7,6 +7,9 @@
     reason = "Bevy hands a system its parameters by value"
 )]
 
+use std::collections::BTreeMap;
+use std::f32::consts::PI;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use bevy::app::{App, Update};
@@ -31,11 +34,14 @@ use nvdata_resolve::FormId;
 use nvengine_assets::{AssetLoader, Model};
 use nvengine_loop::{RunningGame, Stage};
 use nvengine_places::light::settings::{DISTANCE, share};
-use nvengine_render::{CameraState, Place, SceneStage, Sky};
+use nvengine_render::place::{GrassId, GrassState};
+use nvengine_render::{CameraState, LightState, Place, SceneStage, Sky, SkyState};
 use nvengine_settings::{SettingValue, Settings};
-use nvengine_sky::{Civil, SkyTime};
+use nvengine_sky::{Civil, REAL, SkyTime};
 use nvengine_ui::screens::settings::{AFTER, BEFORE, place_of_the_preview};
 use nvengine_ui_bevy::{OptionPreview, Pictures, ThemeOfMenus};
+use nvengine_wgpu_particles::Effects;
+use nvengine_wgpu_plants::GRASS_DENSITY;
 use nvengine_wgpu_screen::air::FogBox;
 use nvengine_wgpu_screen::eye::AdaptsAtOnce;
 use nvengine_wgpu_seam::SceneCamera;
@@ -44,7 +50,7 @@ use nvengine_world::{CELLS_AROUND, CameraSystems, Spot};
 use nvsim_world::Space;
 
 use crate::cost::{Shaders, memory, of_the_world};
-use crate::landing::{self, Landing};
+use crate::landing::{self, Landing, fire};
 use crate::views::{Air, At, View, view};
 
 /// For so many frames in a row every shader has to be there before a picture counts as whole.
@@ -129,6 +135,8 @@ struct Open {
     still: Option<Entity>,
     seen_from: CameraState,
     time: SkyTime,
+    /// The sky that was there, and the same one in the light of a weather, while that is shown.
+    weather: Option<[Arc<SkyState>; 2]>,
     shown: Option<Shown>,
     images: [Handle<Image>; 2],
     /// Which of the two is drawn.
@@ -215,6 +223,7 @@ struct Turning<'w, 's> {
     game: Option<Res<'w, RunningGame>>,
     camera: ResMut<'w, CameraState>,
     time: ResMut<'w, SkyTime>,
+    sky: ResMut<'w, Sky>,
     scale: Res<'w, UiScale>,
     shaders: Res<'w, Shaders>,
     measured_for: Res<'w, MeasuredFor>,
@@ -256,6 +265,7 @@ impl Turning<'_, '_> {
             still,
             seen_from: *self.camera,
             time: *self.time,
+            weather: None,
             shown: None,
             images: [Handle::default(), Handle::default()],
             draws: if still.is_some() {
@@ -270,7 +280,7 @@ impl Turning<'_, '_> {
     }
 
     /// The settings are closed: everything gets back what it had.
-    fn close(&mut self, open: &Open, entity: Entity) {
+    fn close(&mut self, open: &mut Open, entity: Entity) {
         self.settings.hold_before(None);
         self.commands.entity(open.menus).despawn();
         self.commands
@@ -285,6 +295,8 @@ impl Turning<'_, '_> {
         }
         *self.camera = open.seen_from;
         *self.time = open.time;
+        let is_real = self.settings.get(REAL);
+        shine(&mut self.sky, &mut open.weather, is_real, false);
         for role in [BEFORE, AFTER] {
             self.pictures.take_away(role);
         }
@@ -450,13 +462,14 @@ struct Set<'w, 's> {
     commands: Commands<'w, 's>,
     game: Option<Res<'w, RunningGame>>,
     settings: Res<'w, Settings>,
-    sky: Res<'w, Sky>,
+    sky: ResMut<'w, Sky>,
     camera: ResMut<'w, CameraState>,
     time: ResMut<'w, SkyTime>,
     place: ResMut<'w, Place>,
     meshes: ResMut<'w, Assets<Mesh>>,
     images: AssetLoader<'w, Image>,
     models: AssetLoader<'w, Model>,
+    effects: AssetLoader<'w, Effects>,
 }
 
 /// What of the made-up place is there.
@@ -466,12 +479,22 @@ struct Built {
     /// From which cell it is seen, and how many are shown around that.
     seen: Option<(Spot, u32)>,
     dust: Option<(Entity, Air)>,
+    /// The grass, with the density that it was made for.
+    grass: Option<(i64, BTreeMap<GrassId, GrassState>)>,
+    /// How long the place had been there before.
+    time: Option<Duration>,
     /// The angle that a part of the picture of a game got, and the one that it had before.
     part: Option<[f32; 2]>,
 }
 
 /// Puts up the made-up place while the settings are open and no game runs, and takes it away again.
-fn stage(mut set: Set<'_, '_>, open: Option<Res<'_, Open>>, mut built: Local<'_, Built>) {
+fn stage(mut set: Set<'_, '_>, mut open: Option<ResMut<'_, Open>>, mut built: Local<'_, Built>) {
+    if let Some(open) = &mut open {
+        let view = open.shown.as_ref().and_then(|shown| view(&shown.option));
+        let is_wanted = view.is_some_and(|view| view.is_in_a_weather) && set.game.is_none();
+        let is_real = set.settings.get(REAL);
+        shine(&mut set.sky, &mut open.weather, is_real, is_wanted);
+    }
     let shown = open.as_ref().and_then(|open| open.shown.as_ref());
     if set.game.is_some() {
         set.enlarge(&mut built, shown);
@@ -490,12 +513,70 @@ fn stage(mut set: Set<'_, '_>, open: Option<Res<'_, Open>>, mut built: Local<'_,
         landing,
         seen,
         dust,
+        grass,
+        time,
         ..
     } = &mut *built;
-    let landing = landing
-        .get_or_insert_with(|| Landing::make(&mut set.meshes, &mut set.images, &mut set.models));
+    let landing = landing.get_or_insert_with(|| {
+        Landing::make(
+            &mut set.meshes,
+            &mut set.images,
+            &mut set.models,
+            &mut set.effects,
+        )
+    });
     set.put_up(landing, seen, view, eye.place);
+    set.plant_and_burn(landing, grass, time);
     set.fill_air(dust, view.air);
+}
+
+/// How much of the light from all sides is left in the light of a weather. Under the real sky it is a third of all light. In a
+/// weather of a game shade is much darker. This is a choice for a clear day, and no weather has just these numbers.
+const SHADE_OF_A_WEATHER: f32 = 0.3;
+
+/// Makes the light of the sky like that of a weather, or puts back what was there. What faces the sun is as bright in both, and in
+/// the shade it is darker.
+///
+/// The sky is worked out only when something of it changed, so what was there has to come back as it was. Without the real sky none
+/// comes back, because who made it has forgotten it already.
+fn shine(
+    sky: &mut ResMut<'_, Sky>,
+    weather: &mut Option<[Arc<SkyState>; 2]>,
+    is_real: bool,
+    is_wanted: bool,
+) {
+    let is_wanted = is_real && is_wanted;
+    let is_ours = weather.as_ref().zip(sky.0.as_ref());
+    let is_ours = is_ours.is_some_and(|([_, ours], sky)| Arc::ptr_eq(ours, sky));
+    if is_ours && is_wanted {
+        return;
+    }
+    let before = weather.take().filter(|_| is_ours);
+    if let Some([own, _]) = before {
+        sky.0 = is_real.then_some(own);
+    }
+    let own = sky.0.as_ref().filter(|sky| is_wanted && !sky.is_of_weather);
+    let Some(own) = own.map(Arc::clone) else {
+        return;
+    };
+    let LightState {
+        from,
+        direct,
+        around,
+    } = own.light;
+    let left_out = around * (1.0 - SHADE_OF_A_WEATHER);
+    let ours = Arc::new(SkyState {
+        is_of_weather: true,
+        light: LightState {
+            from,
+            // A white surface gives back one part of PI of it.
+            direct: direct + left_out * PI,
+            around: around - left_out,
+        },
+        ..SkyState::clone(&own)
+    });
+    sky.0 = Some(Arc::clone(&ours));
+    *weather = Some([own, ours]);
 }
 
 impl Set<'_, '_> {
@@ -581,18 +662,54 @@ impl Set<'_, '_> {
         self.place.lamps = lamps.collect();
     }
 
+    /// Lets the grass, the bushes and the fire be there. The time stands still at a moment when the fire has its smoke.
+    fn plant_and_burn(
+        &mut self,
+        landing: &Landing,
+        grass: &mut Option<(i64, BTreeMap<GrassId, GrassState>)>,
+        time: &mut Option<Duration>,
+    ) {
+        let density = self.settings.get(GRASS_DENSITY);
+        let (_, grass) = match grass.take() {
+            Some(known) if known.0 == density => grass.insert(known),
+            _ => grass.insert((density, landing.meadow.grass(density))),
+        };
+        let place = &mut self.place;
+        if place.grasses != *grass {
+            place.grasses.clone_from(grass);
+        }
+        if place.trees != landing.meadow.bushes {
+            place.trees.clone_from(&landing.meadow.bushes);
+        }
+        if place.emitters != landing.emitters {
+            place.emitters.clone_from(&landing.emitters);
+        }
+        time.get_or_insert(place.time);
+        place.time = fire::AGE;
+    }
+
     /// Takes away what was put up, and nothing else. In a game that just began there are lamps already, and it writes each of them
     /// only when that changes.
     fn take_away(&mut self, built: &mut Built) {
         let Some(landing) = built.landing.take() else {
             return;
         };
-        self.place
+        let place = &mut self.place;
+        place
             .waters
             .retain(|id, _| !landing.waters.contains_key(id));
-        self.place
-            .lamps
-            .retain(|id, _| !landing.lamps.contains_key(id));
+        place.lamps.retain(|id, _| !landing.lamps.contains_key(id));
+        let bushes = &landing.meadow.bushes;
+        place.trees.retain(|id, _| !bushes.contains_key(id));
+        let emitters = &landing.emitters;
+        place.emitters.retain(|id, _| !emitters.contains_key(id));
+        if let Some((_, grass)) = built.grass.take() {
+            place.grasses.retain(|id, _| !grass.contains_key(id));
+        }
+        // A game that began has a time of its own.
+        if let Some(time) = built.time.take().filter(|_| place.time == fire::AGE) {
+            place.time = time;
+        }
         self.commands.remove_resource::<SceneStage>();
         if let Some((dust, _)) = built.dust.take() {
             self.commands.entity(dust).despawn();

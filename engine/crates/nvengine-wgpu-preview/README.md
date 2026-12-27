@@ -6,7 +6,7 @@ Role: `adapter`. What a player sees of it is in [graphics-previews.md](../../../
 
 | Item | Is |
 | --- | --- |
-| `PreviewPlugins` | The one plugin group of this crate. It comes after those of the backend and of the menus. |
+| `PreviewPlugins` | The one plugin group of this crate. It comes after those of the backend, of its plants and its particles, and of the menus. |
 | `views` | The table that says for each option what its preview shows: from where, at what hour, and in what air |
 | `MeasuredFor` | For how long each picture is measured. A test sets it to nothing. |
 | `PreviewSystems` | When the camera is turned. Whatever asks from where the scene is seen comes after it. |
@@ -24,7 +24,7 @@ Until the picture "after" is whole, both sides show the one from before, so noth
 
 **In a game** the preview is the world around the player, from his eyes. It stands still behind the pause, so both pictures are of the same moment. Behind the page stays the last picture of the game.
 
-**Without a game** it is the made-up place in `src/landing.rs`: a ferry landing at a lake of which a pond is left, with a road of stones, a long row of lamps, wires, a house with a chimney, a barn with gaps in its wall, and flat hills. Code makes it, with its textures. It is shown through `SceneStage` of [nvengine-render](../nvengine-render), so it is drawn as every place of a game is. That file is the one place where another scene can take over: `show.rs` wants the things, the ground, the lamps and the water from it, and the height of the ground.
+**Without a game** it is the made-up place in `src/landing.rs`: a ferry landing at a lake of which a pond is left, with a road of stones, a long row of lamps, wires, a house with a chimney, a barn with gaps in its wall, a meadow with bushes, a camp fire, and flat hills. Code makes it, with its textures. It is shown through `SceneStage` and `Place` of [nvengine-render](../nvengine-render), so it is drawn as every place of a game is. That file is the one place where another scene can take over: `show.rs` wants the things, the ground, the lamps, the water, the plants and the fire from it, and the height of the ground. The time stands still there, so the two pictures differ only by the option.
 
 ## An option of your own
 
@@ -35,6 +35,7 @@ A new option of the picture needs a line in `VIEWS` in `src/views.rs`. Without o
 | `needs` | Another option without which this one does nothing: a switch that has to be on (`needs`), or a choice that has to have a word (`needs_word`). While that is not so, the page says what is needed |
 | `enlarged` | What is too fine for the page. It shows a part of the picture of the game with each pixel three times as large, and the whole picture on the full screen |
 | `compares` | The two values of the test and of the sheet, when the lowest and the highest value of the option say little |
+| `is_in_a_weather` | An option that counts in the light of a weather of the game only. The made-up place has no weather, so its light is taken for one |
 | `is_faint` | What changes a pixel by one step of a screen only, so the test takes that for a difference |
 
 `tests/drawn.rs` then looks at whether enough of the picture with the lowest value differs from the one with the highest. This writes both into files, and the page around them:
