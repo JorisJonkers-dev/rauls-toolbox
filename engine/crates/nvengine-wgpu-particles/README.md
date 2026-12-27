@@ -61,7 +61,7 @@ The design has 0.4 ms of the graphics card for 10,000 particles, so a full pictu
 
 Where the alpha is below the smallest one of the file, nothing is drawn. The alpha of the material counts for all particles of a system, also when it changes with the time.
 
-What the numbers mean is `[documented]` in [particles.md](../../../specs/nif/particles.md) and [surfaces.md](../../../specs/nif/surfaces.md). That the game mixes in linear light as this engine does is not known.
+What the numbers mean is `[documented]` in [particles.md](../../../specs/nif/particles.md) and [surfaces.md](../../../specs/nif/surfaces.md). The numbers of a screen are mixed, and not light, in every place of a game: [the seam](../nvengine-wgpu-seam#what-one-can-see-through) says how. That the games do so is a `[hypothesis]`.
 
 **What comes first.** Particles that are mixed are sorted, the farthest one first. Systems are sorted by the place of their model, and those of one model by their order in the file: `[hypothesis]`.
 

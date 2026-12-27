@@ -44,6 +44,7 @@ use bevy::render::texture::{CachedTexture, TextureCache};
 use bevy::render::view::{ExtractedView, Msaa, ViewDepthStencilTexture, ViewTarget};
 use bevy::render::{Render, RenderApp, RenderSystems};
 use bevy::shader::Shader;
+use nvengine_wgpu_seam::mixture::IsLightAgain;
 
 use super::numbers::{CASCADES, Light, Numbers};
 use super::{Fineness, LitFog};
@@ -246,7 +247,8 @@ pub fn add(app: &mut App) {
         .add_systems(
             Core3d,
             draw.in_set(Core3dSystems::MainPass)
-                .after(main_transparent_pass_3d),
+                .after(main_transparent_pass_3d)
+                .after(IsLightAgain),
         );
 }
 

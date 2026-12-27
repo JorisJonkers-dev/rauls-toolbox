@@ -9,6 +9,8 @@ import bevy_pbr::render::{mesh_functions::get_tag, mesh_view_bindings::view};
 import bevy_pbr::render::{mesh_types::MESH_FLAGS_SHADOW_RECEIVER_BIT, pbr_types::pbr_input_new};
 @if(LIT)
 import nvengine_wgpu_seam::{light::lit, numbers::by_power, place::before_fog};
+@if(!SHINES)
+import nvengine_wgpu_seam::mixture::mixture::mixed;
 import nvengine_wgpu_seam::place::{ViewValues, added_behind_fog, behind_fog, multiplied_behind_fog};
 @if(SHINES)
 import nvengine_wgpu_seam::own_light::added;
@@ -148,9 +150,9 @@ fn fragment(in: Seen) -> @location(0) vec4<f32> {
     @else
     seen = behind_fog(seen, in.place, camera, values);
     @if(SHINES && BY_ALPHA)
-    return added(shown(seen) * alpha);
+    return added(shown(seen), alpha, values);
     @if(SHINES && !BY_ALPHA)
-    return added(shown(seen));
+    return added(shown(seen), 1.0, values);
     @if(!SHINES)
-    return vec4(shown(seen), alpha);
+    return vec4(mixed(shown(seen)), alpha);
 }

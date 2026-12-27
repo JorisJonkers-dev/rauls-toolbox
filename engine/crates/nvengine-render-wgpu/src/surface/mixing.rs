@@ -219,4 +219,13 @@ mod tests {
         };
         assert!(!is_seen(&part(Some(hot_air))));
     }
+
+    #[test]
+    fn no_mixture_of_a_file_asks_for_the_alpha_of_the_picture() {
+        for one in Factor::ALL {
+            let mut mixture = own_light::ADDED;
+            mixture.color.src_factor = factor(one);
+            assert!(!own_light::reads_the_mark(&mixture), "{one:?}");
+        }
+    }
 }

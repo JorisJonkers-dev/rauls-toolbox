@@ -15,7 +15,7 @@ use bevy::render::render_resource::{
 use bevy::render::storage::ShaderBuffer;
 use bevy::shader::ShaderRef;
 use nvengine_assets::material::Factor;
-use nvengine_wgpu_seam::own_light;
+use nvengine_wgpu_seam::{mixture, own_light};
 
 use crate::file::Kind;
 
@@ -119,6 +119,7 @@ impl Material for ParticleMaterial {
                 });
             }
         }
+        mixture::draw(descriptor, key.mesh_key);
         Ok(())
     }
 }
@@ -156,4 +157,18 @@ pub fn squares(count: u16) -> Mesh {
     .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, vec![[0.0; 3]; numbers.len()])
     .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, numbers)
     .with_inserted_indices(Indices::U32(corners.collect()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn no_mixture_of_a_file_asks_for_the_alpha_of_the_picture() {
+        for one in Factor::ALL {
+            let mut mixture = own_light::ADDED;
+            mixture.color.src_factor = factor(one);
+            assert!(!own_light::reads_the_mark(&mixture), "{one:?}");
+        }
+    }
 }

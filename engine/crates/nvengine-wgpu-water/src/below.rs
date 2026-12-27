@@ -25,7 +25,7 @@ use bevy::render::render_resource::{
 use bevy::render::storage::ShaderBuffer;
 use bevy::shader::ShaderRef;
 use bevy::transform::components::Transform;
-use nvengine_wgpu_seam::ViewBuffer;
+use nvengine_wgpu_seam::{ViewBuffer, mixture};
 
 use crate::eye::Eye;
 use crate::mirror::{IsFirst, NotMirrored};
@@ -74,10 +74,11 @@ impl Material for BelowMaterial {
         _: &MaterialPipeline,
         descriptor: &mut RenderPipelineDescriptor,
         layout: &MeshVertexBufferLayoutRef,
-        _: MaterialPipelineKey<Self>,
+        key: MaterialPipelineKey<Self>,
     ) -> Result<(), SpecializedMeshPipelineError> {
         let corner = Mesh::ATTRIBUTE_POSITION.at_shader_location(0);
         descriptor.vertex.buffers = vec![layout.0.get_layout(&[corner])?];
+        mixture::draw(descriptor, key.mesh_key);
         if let Some(depth) = &mut descriptor.depth_stencil {
             // The shader looks at the depths itself.
             depth.depth_compare = Some(CompareFunction::Always);

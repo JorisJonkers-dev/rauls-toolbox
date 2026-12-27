@@ -36,7 +36,7 @@ use nvengine_assets::material::{Gloss, TextureRole};
 use nvengine_assets::{AlphaUse, DrawnFeatures, Feature, Part};
 use nvengine_looks::{Line, add_line};
 use nvengine_settings::{SettingDef, SettingKey, Settings, declare};
-use nvengine_wgpu_seam::{ViewBuffer, normals};
+use nvengine_wgpu_seam::{ViewBuffer, mixture, normals};
 
 use crate::pages::{Here, OnPages, Picture, bind_on_pages};
 use mixing::Mixing;
@@ -237,6 +237,7 @@ impl MaterialExtension for InPlace {
             return Ok(());
         };
         let word = |word: &'static str| ShaderDefVal::from(word);
+        let mesh_key = key.mesh_key;
         let key = key.bind_group_data;
         let has_places = mesh.0.contains(Mesh::ATTRIBUTE_UV_0);
         if fragment.shader_defs.contains(&word("PREPASS_PIPELINE")) {
@@ -267,6 +268,7 @@ impl MaterialExtension for InPlace {
             }
         }
         key.mixing.set(descriptor);
+        mixture::draw(descriptor, mesh_key);
         normals::work_out(descriptor);
         Ok(())
     }

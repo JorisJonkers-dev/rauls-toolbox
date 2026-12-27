@@ -453,15 +453,15 @@ The page [Normal Maps](https://cs.uesp.net/wiki/Normal_map) of the makers' wiki 
 
 ### C32
 
-- claim: The pixel becomes the shape times its factor plus what is behind times the other. The alpha of the shape is compared with the threshold divided by 255, and nothing is drawn where that fails.
+- claim: The pixel becomes the shape times its factor plus what is behind times the other. Both are the numbers of the screen, from 0 to 1, and not the light that they stand for: white with an alpha of 0.1 over black is 0.1. That counts for a shape that is added too. The alpha of the shape is compared with the threshold divided by 255, and nothing is drawn where that fails.
 - tag: hypothesis
 - source: none
 - method: none: no source states it
-- tried: rung 1: it is what the graphics interface of that time does with such numbers. That the game hands them on is a guess
-- date: 2026-12-26
+- tried: rung 1: it is what the graphics interface of that time does with such numbers. That the game hands them on is a guess, and so is what they are mixed in. Request: nif-surface-mixture
+- date: 2026-12-27
 - by: JorisJonkers-dev
 - confidence: low
-- falsified-by: A shape with the factors 6 and 0 that darkens what is behind it.
+- falsified-by: A shape with the factors 6 and 0 that darkens what is behind it, or white with an alpha of 0.5 over black that is brighter than 0.6.
 
 ### C33
 

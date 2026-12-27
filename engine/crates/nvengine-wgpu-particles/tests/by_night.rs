@@ -6,6 +6,11 @@
 //! what shines says so, and the pass reads it. It is one test, because most of its time goes to the shaders. A machine without a
 //! graphics driver has another one, whose name says that nothing was drawn.
 
+#![allow(
+    clippy::needless_pass_by_value,
+    reason = "Bevy hands a system its parameters by value"
+)]
+
 #[allow(dead_code, reason = "only a flame that stands still is needed here")]
 #[path = "../../nvengine-particles/tests/effects/mod.rs"]
 mod effects;
@@ -16,6 +21,10 @@ mod made_up;
 use std::process::ExitCode;
 use std::time::Duration;
 
+use bevy::app::Update;
+use bevy::ecs::resource::Resource;
+use bevy::ecs::schedule::IntoScheduleConfigs;
+use bevy::ecs::system::{Res, ResMut};
 use bevy::math::{Quat, Vec3};
 use made_up::{MadeUp, looks};
 use nvdata_nif::model::{Alpha, Model, ModelPart};
@@ -34,7 +43,7 @@ use nvengine_settings::SettingValue;
 use nvengine_testkit::places::{Place, Records, Room, Size, Stand};
 use nvengine_wgpu_particles::{Drawn, ParticlesPlugins};
 use nvengine_wgpu_screen::image_space::LIGHTS_KEEP_COLOUR;
-use nvengine_wgpu_seam::alone;
+use nvengine_wgpu_seam::{PartSystems, ViewValues, alone};
 use nvengine_world::axes::to_plugin;
 use nvsim_world::Space;
 
@@ -255,6 +264,18 @@ fn night() -> ScreenState {
     }
 }
 
+/// A look that changes nothing. It is that of a place of a game all the same.
+fn plain() -> ScreenState {
+    let mut plain = ScreenState {
+        saturation: 1.0,
+        brightness: 1.0,
+        contrast: 1.0,
+        ..night()
+    };
+    plain.tint.share = 0.0;
+    plain
+}
+
 /// The look of a room of New Vegas in numbers: nearly all of the colour, a warm tint, and more contrast.
 fn warm_room() -> ScreenState {
     ScreenState {
@@ -299,11 +320,22 @@ type Picture = Vec<[u8; 4]>;
 
 struct Shown(MadeUp);
 
+/// Fire adds light also without the option. Then a difference between two pictures comes from the pass with the colours of a place
+/// alone.
+#[derive(Resource)]
+struct AddsLight(bool);
+
+fn add_light(adds: Res<'_, AddsLight>, mut values: ResMut<'_, ViewValues>) {
+    values.adds_light |= adds.0;
+}
+
 impl Shown {
     fn new() -> Self {
         let mut made_up = MadeUp::new(SIZE, &Tiles, |app| {
             looks(app);
-            app.add_plugins(ParticlesPlugins);
+            app.add_plugins(ParticlesPlugins)
+                .insert_resource(AddsLight(false))
+                .add_systems(Update, add_light.after(PartSystems));
         });
         let original = SettingValue::Text(Look::Original.name().to_owned());
         made_up.set(LOOK.name(), original).unwrap();
@@ -397,6 +429,17 @@ fn hue([red, green, blue, _]: [u8; 4]) -> [f32; 2] {
 
 fn by_night() {
     let mut shown = Shown::new();
+    let [as_the_game, keeps] = [false, true].map(|keeps| shown.picture(Some(plain()), keeps));
+    let at = pixel(BEFORE_A_SKY);
+    println!(
+        "before a sky: {:?} as in the game, {:?} kept",
+        as_the_game[at], keeps[at]
+    );
+    // The number of the flame comes on top of that of the sky, and together they are white.
+    assert!(as_the_game[at][..3].iter().all(|part| *part > 252));
+    assert!(keeps[at][2] < 230, "{:?}", keeps[at]);
+
+    shown.0.app.insert_resource(AddsLight(true));
     let own = shown.picture(None, false);
     let as_the_game = shown.picture(Some(night()), false);
     let keeps = shown.picture(Some(night()), true);
@@ -489,11 +532,9 @@ fn by_night() {
         let lights = [FLAME, LAMP, SPARKS, BEFORE_A_SKY];
         let is_light = lights.iter().any(|place| is_at(at, *place));
         let bound = if is_at(at, BEAM) { 3 } else { 0 };
-        let differs = one
-            .iter()
-            .zip(other)
-            .map(|(one, other)| one.abs_diff(*other));
-        let differs = differs.max().unwrap();
+        let parts = one.iter().zip(other);
+        let differs = parts.map(|(one, other)| one.abs_diff(*other)).max();
+        let differs = differs.unwrap();
         assert!(
             is_light || differs <= bound,
             "pixel {at}: {one:?} and {other:?}"

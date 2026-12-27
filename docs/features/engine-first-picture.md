@@ -108,7 +108,8 @@ This draws it into memory and compares where each thing is with where it has to 
   backend that draws](../../engine/crates/nvengine-render-wgpu/README.md#the-light), and how a lamp flickers on that of [what a
   place consists of](../../engine/crates/nvengine-places/README.md#the-light). While the game rests no lamp flickers.
 - In a room the light around, the light from one side and all lamps are added in the numbers that the files have, as in the
-  light of a weather outside, and the fog is mixed in them too, in a room and outside. That the games do so is a
+  light of a weather outside, and the fog is mixed in them too, in a room and outside. So is what one sees through, such as smoke,
+  mist and glass: white with an alpha of a tenth over black shows a tenth of white. That the games do so is a
   `[hypothesis]`. With `graphics.natural-shading` a side that a light only grazes is as light as in the real world.
 - A lamp with a model shines from the place in the model that is made for it. So a fire in a barrel lights the ground around the
   barrel, and not only what is below its foot.
