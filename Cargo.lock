@@ -2159,6 +2159,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvdev-materials"
+version = "0.0.0"
+dependencies = [
+ "nvdata-dds",
+ "rayon",
+ "workspace-hack",
+]
+
+[[package]]
 name = "nvdev-synth"
 version = "0.0.0"
 dependencies = [

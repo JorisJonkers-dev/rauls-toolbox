@@ -1,0 +1,21 @@
+[package]
+name = "nvdev-materials"
+description = "Worn, realistic materials made by code: colour, bumps and shine of walls, roads, metal and cloth that repeat without a seam"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+
+# Why a crate of its own and not a module of `nvdev-synth`: that one makes small files fast, whose looks do not matter.
+# Here a picture takes a good part of a second on all cores, and only what is looked at needs it.
+[package.metadata.raul]
+role = "testkit"
+
+[dependencies]
+nvdata-dds = { path = "../nvdata-dds" }
+rayon.workspace = true
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[lints]
+workspace = true
