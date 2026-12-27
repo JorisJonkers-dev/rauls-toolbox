@@ -4,7 +4,7 @@
 use crate::block::triangles;
 use crate::io::Reader;
 use crate::links::{Links, Result, Wrong, ended, wrong};
-use crate::model::Transform;
+use crate::model::{Broken, Transform};
 
 /// What a partition and a bone take in memory besides their lists, in bytes and rounded up.
 const OVERHEAD: usize = 160;
@@ -104,6 +104,45 @@ impl Skin {
             }
         }
         out
+    }
+
+    /// Makes the broken corners of the part go with the bones of the sound one that they are the same as, and leaves their
+    /// triangles out of the pieces.
+    pub(super) fn put_right(
+        &mut self,
+        links: &mut Links<'_>,
+        block: usize,
+        broken: &Broken,
+        vertices: usize,
+    ) -> Result<()> {
+        if broken.corners.is_empty() {
+            return Ok(());
+        }
+        let mut is_broken = vec![false; vertices];
+        for corner in &broken.corners {
+            is_broken[usize::from(*corner)] = true;
+        }
+        let is_sound = |vertex: u16| is_broken.get(usize::from(vertex)) == Some(&false);
+        for piece in &mut self.partitions {
+            let of_part = |corner: &u16| piece.vertices.get(usize::from(*corner)).copied();
+            piece
+                .triangles
+                .retain(|corners| corners.iter().filter_map(of_part).all(is_sound));
+        }
+        let sound = self
+            .influences(vertices)
+            .swap_remove(usize::from(broken.same_as));
+        // Many bones can name the sound one, and each gets all the broken ones.
+        let each = broken.corners.len() * size_of::<(u16, f32)>();
+        links.spend(block, sound.len().saturating_mul(each))?;
+        for bone in &mut self.bones {
+            bone.weights.retain(|(vertex, _)| is_sound(*vertex));
+        }
+        for (bone, weight) in sound {
+            let corners = broken.corners.iter().map(|corner| (*corner, weight));
+            self.bones[bone].weights.extend(corners);
+        }
+        Ok(())
     }
 }
 
