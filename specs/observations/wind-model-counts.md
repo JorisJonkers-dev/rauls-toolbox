@@ -2,18 +2,18 @@
 id: wind-model-counts
 spec: nif/solid-shapes
 rung: 2
-status: open
+status: done
 requested-by: JorisJonkers-dev
 date: 2026-12-26
-game: none
+game: the owner's New Vegas and Fallout 3 data folders with their add-ons, store and edition not read
 oracle-class: none
 provisional: no
 extender: none
-language: none
+language: not read
 mods: none
 scenario: none
-capture: none
-runs: 0
+capture: a program outside the repository that asks the same rule about every model, and also reads which records name it
+runs: 2
 reproduced-by: none
 ---
 
@@ -58,4 +58,37 @@ Many joints with their points apart: then the unit is another one, or the inner 
 
 ## Result
 
-Not run yet.
+Run on 2026-12-27 over every model in the archives of both games: 20,542 of New Vegas and 17,163 of Fallout 3. Records of the plugins place 9,571 and 9,420 of them in the world. 22 and 10 of them do not read as a figure. There were two runs, because the first one showed that three signs of the rule were wrong. The numbers below are models, and those of the second run count with the rule as it is now.
+
+**The first run changed the rule.** "Placed" means that a record of a plugin places the model in the world. Whether a model is a plant was judged by the folder that it is in, because the games have folders for plants and for trees.
+
+| Sign | First run, placed models | What was wrong | Now |
+| --- | --- | --- | --- |
+| A surface with holes in several directions and nothing hard is a plant; so is one around a narrow trunk of wood | 323 in New Vegas and 264 in Fallout 3, of which 92 and 26 are in a folder for plants | The others are mostly gratings, wires, letters of signs and torn walls | A word for a plant has to be in a name too: 114 and 42 with the trees of the next row, of which 105 and 39 are in such a folder |
+| A tree has leaves | 15 models of dead trees and stumps, which stand in Fallout 3 at 34,829 places, stayed still | A solid in the layer of the trees says enough when the model stands | They sway, except for the stumps and roots |
+| A flat part at a solid of cloth is cloth | 76 and 43 | Most of them were walls beside a carpet or papered rooms | A sheet of about the size of a thin solid: 30 and 24. Seven or eight in each game are still no loose cloth, by their size and the names of their pictures: papered walls and framed papers among others |
+
+**What moves, second run:**
+
+| Answer | New Vegas | Fallout 3 |
+| --- | --- | --- |
+| Own movement | 1,921 | 1,216 |
+| Bush | 197 | 17 |
+| Tree | 61 | 29 |
+| Cloth, by its solid | 32 | 26 |
+| Cloth, by a word | 30 | 28 |
+| Hanging, by a word | 26 | 19 |
+| Hanging, by a joint | 1 | 1 |
+| Line, by a word | 13 | 19 |
+| Named by a grass record | 18 | 14 |
+| Still | 18,221 | 15,784 |
+
+So the hypothesis holds that few models have a sign: one in a hundred moves by the rule, and joints say next to nothing. The words that counted most were tree, plant, hanging, tent, cable, curtain, flag and wire.
+
+**The number for the wind (C44):** 33,697 bodies have 0 and 10 have 1. None has another number. They are on furniture, on a swing in a playground, on chains and on loose brush, and on no flag, so the number is no use as a sign.
+
+**The points of a joint (C43):** without the springs, 324 of 350 joints in New Vegas and 311 of 336 in Fallout 3 have both points less than a unit from each other, and all but two of the rest less than 20. That fits the unit of the physics. No file has a chain of balls (`bhkBallSocketConstraintChain`), so its order is still open.
+
+**Joints that contain another one (C41):** 129 and 60 give way, and one in each game breaks. All of them read to their end. Whether their outer or their inner pair of bodies counts was not looked at.
+
+No list of what should move exists, so this says how often the rule answers, and not how often it is right.

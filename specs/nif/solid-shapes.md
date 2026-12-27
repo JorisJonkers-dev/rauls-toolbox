@@ -535,8 +535,8 @@ Three pages refuse automated requests and were not read: [Units](https://geckwik
 - tag: hypothesis
 - source: none
 - method: none: no source states it
-- tried: rung 1: the description has these fields, and does not say which of the two pairs counts. Request: wind-model-counts
-- date: 2026-12-26
+- tried: rung 1: the description has these fields, and does not say which of the two pairs counts. Rung 2: observation:wind-model-counts has 191 such joints in the two games, all of which these fields use up, and did not look at the pairs
+- date: 2026-12-27
 - by: JorisJonkers-dev
 - confidence: low
 - falsified-by: A joint of the game that names two pairs of bodies, of which the inner one fits what is drawn.
@@ -559,10 +559,10 @@ Three pages refuse automated requests and were not read: [Units](https://geckwik
 - tag: hypothesis
 - source: none
 - method: none: no source states it
-- tried: rung 1: the description names the fields and no unit. Request: wind-model-counts
-- date: 2026-12-26
+- tried: rung 1: the description names the fields and no unit. Rung 2: observation:wind-model-counts finds the two points less than a unit from each other in 635 of 686 joints, which fits the unit, and no chain
+- date: 2026-12-27
 - by: JorisJonkers-dev
-- confidence: low
+- confidence: medium
 - falsified-by: A joint of the game whose two points are far from each other when both bodies are at rest.
 
 ### C44
@@ -571,8 +571,8 @@ Three pages refuse automated requests and were not read: [Units](https://geckwik
 - tag: hypothesis
 - source: none
 - method: none: no source states it
-- tried: rung 1: the description gives only the meaning of 1. The reader keeps the number. Request: wind-model-counts
-- date: 2026-12-26
+- tried: rung 1: the description gives only the meaning of 1. The reader keeps the number. Rung 2: observation:wind-model-counts finds 0 in 33,697 bodies, 1 in 10 and no other number
+- date: 2026-12-27
 - by: JorisJonkers-dev
 - confidence: low
 - falsified-by: A body of the game with a 0 there that the wind moves.
