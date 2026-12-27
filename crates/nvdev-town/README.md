@@ -9,3 +9,6 @@ holds what was put there.
 
 `cargo run -p nvdev-town -- write` makes the plugin, the archive and the views of the town in `.synth/town/`, which Git does
 not see.
+
+`cargo run -p nvdev-town -- fetch` brings the free model of a human that the people are made from (`notices/makehuman/`), once
+and only when somebody asks. Without it the people are round stand-ins, and `write` says so.
