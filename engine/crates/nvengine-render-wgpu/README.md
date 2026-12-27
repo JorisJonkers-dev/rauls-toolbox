@@ -132,6 +132,17 @@ What this engine chose, because nothing is known about the game:
 - A part that is mixed hides nothing, unless it is cut too.
 - The shadow of a part that is cut and mixed goes as far as its alpha is above 0.05, by Bevy, so it can be a little wider than the part.
 
+### What surfaces cost
+
+`cargo bench -p nvengine-render-wgpu --bench surfaces` draws 2,000 boxes that fill the picture under twelve lamps, once with their colours alone and once with all three textures. This is what the second hall takes longer on a Radeon RX 7900 XTX:
+
+| 2,000 parts of 100 models | 1920 by 1080 | 3840 by 2160 |
+| --- | --- | --- |
+| With bumps and glow | 0.09 ms | 0.49 ms |
+| With shine too | 0.09 to 0.10 ms | 0.48 ms |
+
+Both halls are drawn with two calls, because what differs in its textures alone is still drawn at once. The machine had other work, and at the larger size the time of the whole picture went up and down by 0.2 ms, but the difference by 0.01 ms. Nobody has measured on a smaller card.
+
 ## The light
 
 Things, people and the ground have Bevy's own material and shaders of this engine around it, `src/surface.wesl` and `src/ground.wesl`. Both call the pieces of [nvengine-wgpu-seam](../nvengine-wgpu-seam#what-the-shaders-do), and that page says what of the light is Bevy's and what is ours. A surface on which no light falls, by the mark in its file, is behind the fog too.
