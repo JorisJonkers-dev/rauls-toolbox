@@ -46,7 +46,7 @@ use nvengine_wgpu_seam::{PartSystems, SceneLamp, SceneSun, Sunlight, ViewValues}
 use crate::backend::{Inbox, WgpuBackend};
 use crate::draw::{FAR, NEAR};
 
-/// Whether light gets less with the angle as real light does, also in the light of a weather of the game.
+/// Whether light gets less with the angle as real light does, also in the light of a weather or of a room of the game.
 pub const NATURAL_SHADING: SettingKey<bool> = SettingKey::new("graphics.natural-shading");
 
 /// The sun in lux and the light of the sky in candela per square metre. They are a choice of this
@@ -127,8 +127,8 @@ pub fn add(app: &mut App, backend: &WgpuBackend) {
 }
 
 fn def() -> SettingDef {
-    let about = "Outside by day a side that the sun only grazes is as light as in the real world. Without it such a side is \
-                 darker, as in the game. What faces the sun and what lies in the shade is the same with both.";
+    let about = "A side that the sun or a lamp only grazes is as light as in the real world. Without it such a side is darker, \
+                 as in the game. What faces the light and what lies in the shade is the same with both.";
     SettingDef::switch(NATURAL_SHADING, "Natural shading", about, false).graphics_addition()
 }
 

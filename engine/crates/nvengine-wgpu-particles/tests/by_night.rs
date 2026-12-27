@@ -278,7 +278,7 @@ impl Shown {
         // Its light on the wall is warm and brighter than white, and does not reach what is beside it.
         let hangs = LampState {
             place: WALL + Vec3::Z * 0.5,
-            colour: Vec3::new(4.0, 3.2, 2.4),
+            colour: Vec3::new(9.0, 5.5, 3.0),
             radius: 1.0,
             exponent: 1.0,
             shadow: false,

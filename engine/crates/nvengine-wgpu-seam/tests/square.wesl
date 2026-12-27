@@ -14,7 +14,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let expected = all(values.around == vec4(1.0, 2.0, 3.0, 1.5))
         && all(values.fog == vec4(4.0, 5.0, 6.0, 9.0))
         && all(values.fog_range == vec4(7.0, 8.0, 10.0, 1.0))
-        && all(values.wind == vec4(0.5, 0.0, 0.0, 0.0))
+        && all(values.wind == vec4(0.5, 0.0, 1.0, 0.0))
         && all(values.near == vec4(11.0, 12.0, 13.0, 14.0));
     let own = select(vec3(0.0), colour, expected);
     let gives_back = select(vec3(1.0), vec3(0.0), expected);

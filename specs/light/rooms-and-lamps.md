@@ -455,6 +455,18 @@ Not in the archive, and asked for: the pages Light, Lighting Template, External 
 - confidence: low
 - falsified-by: Two references to one lamp with different colours.
 
+### C33
+
+- claim: In a room a surface shows its own colour multiplied by one sum: the light around, the directed light as far as it falls on the surface straight, and every lamp by its fade, its curve and the same angle. All of it is counted in the numbers that the files and the screen have, with 1 for the byte 255, as outside (claim C36 of [weather and climate](../weather/weather-climate-and-day.md)). A lamp takes part outside too. The sum may be more than 1.
+- tag: hypothesis
+- source: none
+- method: the request lights-of-a-room-added
+- tried: rung 1: the pages of the records name the values and say nothing of how they come together.
+- date: 2026-12-27
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: Two equal lamps at the same distance from a white wall that show it with another number than twice that of one.
+
 ## Open questions
 
 - Which way a spot points, seen from the reference that is placed, and whether its angle is the whole width of the cone. The request `lamp-falloff` records both.

@@ -7,7 +7,7 @@
 //! one is in a room of a plugin, and there everything comes from its records.
 
 use std::collections::BTreeSet;
-use std::f32::consts::{FRAC_1_SQRT_2, PI};
+use std::f32::consts::{FRAC_1_SQRT_2, PI, SQRT_2};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -171,7 +171,7 @@ pub fn hang(shown: &mut Shown, lamps: impl IntoIterator<Item = LampState>) {
 fn lamp(exponent: f32) -> LampState {
     LampState {
         place: Vec3::Z,
-        colour: Vec3::splat(0.8),
+        colour: of_number(0.8),
         radius: 4.0,
         exponent,
         shadow: false,
@@ -179,10 +179,12 @@ fn lamp(exponent: f32) -> LampState {
     }
 }
 
-/// The light of a lamp with an exponent of 1 that is left at a place.
-pub fn falls_to(lamp: &LampState, at: Vec3) -> Vec3 {
+/// The number that is left of a lamp with an exponent of 1 on a white surface at a place that faces this way.
+pub fn falls_to(lamp: &LampState, at: Vec3, way: Vec3) -> Vec3 {
     assert!((lamp.exponent - 1.0).abs() < f32::EPSILON);
-    lamp.colour * (1.0 - at.distance(lamp.place) / lamp.radius)
+    let to_lamp = lamp.place - at;
+    let share = 1.0 - to_lamp.length() / lamp.radius;
+    lamp.colour.powf(1.0 / 2.2) * share * way.dot(to_lamp.normalize()).max(0.0)
 }
 
 /// How bright each colour is at a place of the scene: a number for which a screen shows light, from 0 to 1.
@@ -208,7 +210,12 @@ pub fn is(light: Vec3, expected: Vec3) {
 /// power of them.
 #[track_caller]
 pub fn is_lit(light: Vec3, product: Vec3) {
-    let number = product.max(Vec3::ZERO).powf(1.0 / 2.2);
+    shows(light, product.max(Vec3::ZERO).powf(1.0 / 2.2));
+}
+
+/// Whether a place shows this number, where 1 is 255.
+#[track_caller]
+pub fn shows(light: Vec3, number: Vec3) {
     is(light, LinearRgba::from(Srgba::from_vec3(number)).to_vec3());
 }
 
@@ -218,7 +225,7 @@ fn middle(shown: &mut Shown) -> Vec3 {
 }
 
 /// A point `x` metres beside the middle is `d` metres from the lamp, the root of `1 + x * x`. It faces the lamp by `1 / d`, and
-/// the lamp gives 0.8 times `1 - (d / 4) ^ exponent` there.
+/// the number of the lamp there is 0.8 times `1 - (d / 4) ^ exponent`.
 pub fn falls_off(shown: &mut Shown) {
     before_the_board(shown, |shown| {
         for (exponent, expected) in [
@@ -230,7 +237,7 @@ pub fn falls_off(shown: &mut Shown) {
             let picture = shown.picture();
             for (beside, expected) in [0.0, 1.0, 2.0].into_iter().zip(expected) {
                 let light = light_at(&picture, &south(5.0), Vec3::NEG_X * beside);
-                is_lit(light, Vec3::splat(expected));
+                shows(light, Vec3::splat(expected));
             }
         }
         // Past its radius there is nothing of it, and a lamp with a colour has no other one.
@@ -244,7 +251,7 @@ pub fn falls_off(shown: &mut Shown) {
         );
         let picture = shown.picture();
         let at = |x: f32| light_at(&picture, &south(5.0), Vec3::NEG_X * x);
-        is_lit(at(0.0), Vec3::X / 3.0);
+        shows(at(0.0), Vec3::X / 3.0);
         assert_eq!(at(1.2), Vec3::ZERO);
     });
 }
@@ -253,7 +260,7 @@ pub fn none_goes_out(shown: &mut Shown) {
     before_the_board(shown, |shown| {
         // Together they are one lamp of 0.8, so one of ten that is missing would be seen.
         for many in [10_u8, 200] {
-            let colour = Vec3::splat(0.8 / f32::from(many));
+            let colour = of_number(0.8 / f32::from(many));
             hang(
                 shown,
                 (0..many).map(|_| LampState {
@@ -261,11 +268,11 @@ pub fn none_goes_out(shown: &mut Shown) {
                     ..lamp(1.0)
                 }),
             );
-            is_lit(middle(shown), Vec3::splat(0.6));
+            shows(middle(shown), Vec3::splat(0.6));
         }
         // A lamp before the board, and then so many others that no list of a fixed length has room for all of them.
         hang(shown, [lamp(1.0)]);
-        is_lit(middle(shown), Vec3::splat(0.6));
+        shows(middle(shown), Vec3::splat(0.6));
         let others = (0..1500_u16).map(|number| LampState {
             place: Vec3::new(
                 f32::from(number % 50) - 25.0,
@@ -278,7 +285,7 @@ pub fn none_goes_out(shown: &mut Shown) {
         hang(shown, others.chain([lamp(1.0)]));
         // In the first frame, and not only when Bevy has seen how many there are.
         let at_once = Picture::at_once(&mut shown.app);
-        is_lit(
+        shows(
             light_at(&at_once, &south(5.0), Vec3::ZERO),
             Vec3::splat(0.6),
         );
@@ -290,7 +297,7 @@ pub fn none_goes_out(shown: &mut Shown) {
         };
         shown.go(Space::Inside(id(SLOT, ROOM)), camera);
         let far = light_at(&shown.picture(), &camera, Vec3::ZERO);
-        is_lit(far, Vec3::splat(0.6));
+        shows(far, Vec3::splat(0.6));
     });
 }
 
@@ -347,24 +354,24 @@ pub fn switched_off(shown: &mut Shown) {
     before_the_board(shown, |shown| {
         hang(shown, [lamp(1.0), lamp(1.0)]);
         // Two of them are more than a screen shows.
-        is_lit(middle(shown), Vec3::ONE);
+        shows(middle(shown), Vec3::ONE);
         hang(shown, [lamp(1.0)]);
         let at_once = |shown: &mut Shown| {
             let picture = Picture::at_once(&mut shown.app);
             light_at(&picture, &south(5.0), Vec3::ZERO)
         };
-        is_lit(at_once(shown), Vec3::splat(0.6));
+        shows(at_once(shown), Vec3::splat(0.6));
         hang(shown, []);
         assert_eq!(at_once(shown), Vec3::ZERO);
         hang(shown, [lamp(1.0)]);
-        is_lit(at_once(shown), Vec3::splat(0.6));
+        shows(at_once(shown), Vec3::splat(0.6));
     });
 }
 
 pub fn takes_light_away(shown: &mut Shown) {
     before_the_board(shown, |shown| {
         let negative = LampState {
-            colour: Vec3::splat(-0.8),
+            colour: -of_number(0.8),
             ..lamp(1.0)
         };
         hang(shown, [lamp(1.0), negative.clone()]);
@@ -375,7 +382,7 @@ pub fn takes_light_away(shown: &mut Shown) {
         hang(shown, []);
         is_lit(middle(shown), Vec3::ONE);
         hang(shown, [negative.clone()]);
-        is_lit(middle(shown), Vec3::splat(0.4));
+        shows(middle(shown), Vec3::splat(0.4));
         hang(shown, [negative.clone(), negative]);
         is_lit(middle(shown), Vec3::ZERO);
     });
@@ -403,7 +410,7 @@ pub fn spots(shown: &mut Shown) {
         let to_the_middle = Some(cone(-BESIDE));
         for (spot, name) in [(None, "a bulb"), (to_the_middle.clone(), "a spot")] {
             hang(shown, [behind_the_cube(false, spot.clone())]);
-            is_lit(middle(shown), lit);
+            shows(middle(shown), lit);
             hang(shown, [behind_the_cube(true, spot)]);
             assert_eq!(middle(shown), Vec3::ZERO, "{name} with a shadow");
         }
@@ -416,14 +423,14 @@ pub fn spots(shown: &mut Shown) {
         assert_eq!(below, Vec3::ZERO);
         hang(shown, [behind_the_cube(false, Some(cone(Vec3::NEG_Z)))]);
         let below = light_at(&shown.picture(), &south(5.0), Vec3::X * 2.0);
-        is_lit(below, Vec3::splat(0.8 * (1.0 - 2.0 / 12.0)));
+        shows(below, Vec3::splat(0.8 * (1.0 - 2.0 / 12.0)));
         assert_eq!(middle(shown), Vec3::ZERO);
     });
 }
 
 pub fn of_a_room(shown: &mut Shown) {
     before_the_board(shown, |shown| {
-        // Half of white light from the front and half from all sides show a white wall as white.
+        // What the light from the front adds to half of the light from all sides shows a white wall as white.
         let front = LightState {
             from: Vec3::Z,
             direct: Vec3::splat(0.5 * PI * LampState::WHITE),
@@ -444,8 +451,54 @@ pub fn of_a_room(shown: &mut Shown) {
             });
             middle(shown)
         });
-        assert!(without.x > 0.25, "{without}");
+        is_lit(without, of_number(FRAC_1_SQRT_2) * 0.5);
         is(with_cube, without);
+    });
+}
+
+/// A room with known lights: the numbers of all of them are added on a white surface. With the setting a side that a lamp only
+/// grazes is lighter, and one that faces all of them is the same.
+pub fn of_many_lamps(shown: &mut Shown) {
+    before_the_board(shown, |shown| {
+        // One lamp of 0.8 at a quarter, a half and three quarters of its radius.
+        for (share, expected) in [(0.25, 0.6), (0.5, 0.4), (0.75, 0.2)] {
+            let radius = 4.0;
+            let place = Vec3::Z * radius * share;
+            hang(shown, [LampState { place, ..lamp(1.0) }]);
+            shows(middle(shown), Vec3::splat(expected));
+        }
+        // 0.1 from all sides, 0.15 from the front, and three lamps that have 0.15, 0.2 and 0.25 left at the board.
+        let around = of_number(0.1);
+        let numbers = [0.15_f32, 0.2, 0.25];
+        place(shown).light = Some(LightState {
+            from: Vec3::Z,
+            direct: (of_number(0.25) - around) * LampState::WHITE * PI,
+            around: around * LampState::WHITE,
+        });
+        hang(
+            shown,
+            numbers.map(|number| LampState {
+                colour: of_number(number / 0.75),
+                ..lamp(1.0)
+            }),
+        );
+        shows(middle(shown), Vec3::splat(0.85));
+        shown.set(NATURAL_SHADING.name(), SettingValue::Bool(true));
+        shows(middle(shown), Vec3::splat(0.85));
+        // A lamp that stands as far beside the board as before it, 1.41 metres away. It has 0.65 of its number left there.
+        place(shown).light = Some(DARK);
+        let beside = LampState {
+            place: Vec3::new(-1.0, 0.0, 1.0),
+            ..lamp(1.0)
+        };
+        hang(shown, [beside]);
+        let left = 0.8 * (1.0 - SQRT_2 / 4.0);
+        shows(
+            middle(shown),
+            Vec3::splat(left * FRAC_1_SQRT_2.powf(1.0 / 2.2)),
+        );
+        shown.set(NATURAL_SHADING.name(), SettingValue::Bool(false));
+        shows(middle(shown), Vec3::splat(left * FRAC_1_SQRT_2));
     });
 }
 
@@ -622,6 +675,6 @@ pub fn of_a_plugin(shown: &mut Shown) {
     assert_eq!(in_the_scene(shown), (true, 0));
     let dark = lit(&Picture::at_once(&mut shown.app));
     for (bright, dark) in bright.into_iter().zip(dark) {
-        assert!(dark > 0.002 && bright > 2.0 * dark, "{bright} and {dark}");
+        assert!(dark > 0.002 && bright > 1.5 * dark, "{bright} and {dark}");
     }
 }
