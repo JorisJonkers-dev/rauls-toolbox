@@ -54,7 +54,7 @@ Times of a Radeon RX 7900 XTX, by the [example](#the-example) at noon and with a
 
 **Light.** The lamps, the fog and the light around are those of every other surface. The sun shines on a leaf, and with `high` through it: most when one looks against the sun, and more in green and yellow than in blue. A blade is lit for the greater part like the ground on which it stands, and a tree like a round crown. Without that every card has a brightness of its own. The scene says how many times as bright as its picture a tree is. The shadow on a leaf is looked up once, not in many places as on a wall.
 
-**A tree** is two pictures that cross. One that is seen from its edge is a line, so it is cut from both sides until it is gone. What is left of it is the middle of the same tree that the other one shows from the front then. The view of the sun is another one than that of the camera, and in its shadow both are there. Trees throw shadows, and grass throws none.
+**A tree** is two pictures that cross. One that is seen from its edge is a line, so it is cut from both sides until it is gone. What is left of it is the middle of the same tree that the other one shows from the front then. The cut goes along clumps of leaves, because a straight one is seen from close by. From afar, where a clump is smaller than a pixel, it is straight, or it would flicker. The view of the sun is another one than that of the camera, and in its shadow both are there. Trees throw shadows, and grass throws none.
 
 ## The wind
 

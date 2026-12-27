@@ -26,6 +26,7 @@ struct Passed {
     @location(4) colour: vec4<f32>,
     @location(5) crown_reach: f32,
     @location(6) @interpolate(flat) instance: u32,
+    @location(7) left: f32,
 }
 
 @vertex
@@ -40,6 +41,7 @@ fn vertex(corner: Corner) -> Passed {
     out.colour = vec4(at.colour, at.high);
     out.crown_reach = at.crown_reach;
     out.instance = corner.instance;
+    out.left = at.left;
     return out;
 }
 
@@ -51,7 +53,7 @@ struct Drawn {
 
 @fragment
 fn fragment(in: Passed) -> Drawn {
-    let here = leaf(in.uv);
+    let here = leaf(in.uv, in.left);
     let colour = min(here.colour * in.colour.rgb * kind.look.w, vec3(1.0));
 
     var surface = pbr_input_new();

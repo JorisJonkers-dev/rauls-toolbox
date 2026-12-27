@@ -9,7 +9,7 @@ use nvengine_settings::SettingValue;
 use nvengine_wgpu_plants::FOLIAGE_QUALITY;
 use nvengine_wgpu_seam::alone::SIDE;
 
-use super::meadow::{CARD, CLEFT, Meadow, SLOPE, TREES, at, seen, tuft};
+use super::meadow::{CARD, CLEFT, CONE, Meadow, SLOPE, TREES, at, seen, tuft};
 
 pub fn with_its_part() {
     let mut meadow = Meadow::new();
@@ -72,6 +72,44 @@ pub fn with_nothing_in_the_air() {
             );
         }
     }
+}
+
+/// A picture on its way out is cut from its sides, and close to a tree everybody would see a straight cut. Here the two pictures of a
+/// tree face different ways, so in the light of the sun one is darker than the other, and the side of the one before the other shows.
+pub fn without_a_straight_side() {
+    let mut meadow = Meadow::new();
+    meadow.place().light.as_mut().unwrap().around *= 0.1;
+    let sun = DirectionalLight {
+        illuminance: 1500.0,
+        ..DirectionalLight::default()
+    };
+    let way = Transform::from_xyz(1.0, 0.3, 0.4).looking_at(Vec3::ZERO, Vec3::Y);
+    meadow.app.world_mut().spawn((sun, way));
+    let mut longest = 0;
+    // Each step to the side turns the tree another way.
+    for step in 0..24_u8 {
+        let right = f32::from(step) * 0.05 - 0.6;
+        meadow.tree_with(CONE, 1.0, WHOLE, right);
+        let picture = meadow.picture(Vec3::new(right, 0.0, -2.0));
+        let red = |column, row| at(&picture, column, row)[0];
+        // The two pictures cross in the middle, and there is a line too.
+        let beside = (2..SIDE - 1).filter(|column| column.abs_diff(SIDE / 2) > 4);
+        for column in beside {
+            let is_side = |row: &u32| {
+                let [far, one, other, last] =
+                    [column - 2, column - 1, column, column + 1].map(|column| red(column, *row));
+                let step = one.abs_diff(other);
+                // It is one pixel wide. Where the light goes over into the shade, many pixels differ a little.
+                let is_sharp = far.abs_diff(one).max(other.abs_diff(last)) < step / 2;
+                one > 0 && other > 0 && step > 12 && is_sharp
+            };
+            let rows: Vec<_> = (0..SIDE).map(|row| is_side(&row)).collect();
+            let runs = rows.chunk_by(|one, next| one == next);
+            let sides = runs.filter(|run| run[0]).map(<[bool]>::len);
+            longest = longest.max(sides.max().unwrap_or(0));
+        }
+    }
+    assert!(longest < 16, "a side is straight for {longest} pixels");
 }
 
 /// In the outline of a crown near the player nobody counts the points of its picture.
