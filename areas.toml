@@ -93,7 +93,7 @@ paths = ["crates/raul/", "crates/raul-*/", "catalogue/raul/", "apps/raul-desktop
 
 [[area]]
 name = "nvdev"
-paths = ["crates/nvdev-*/"]
+paths = ["crates/nvdev-*/", "notices/makehuman/"]
 
 [[area]]
 name = "nvengine"
