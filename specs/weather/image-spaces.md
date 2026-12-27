@@ -152,7 +152,7 @@ What the records of image spaces and of their modifiers say, which of them count
 
 ### C12
 
-- claim: A weather names a modifier for each time of the day. While one time becomes the next, both count, each by its share: of the numbers and of the share of the tint the mean, and of the tint the mean weighted by share. Where a weather names none for midnight that of the night counts, and where it names none for noon that of the day.
+- claim: A weather names a modifier for each time of the day. While one time becomes the next, both count, each by its share: of the numbers and of the share of the tint the mean, and of the tint the mean weighted by share. Where a weather names none for midnight that of the night counts, and where it names none for noon that of the day. The game has two faults here, which nobody should see again: those for noon and for midnight are not on when they should be ([C28 and C29](../original-faults/engine-bugs-jip-jg-ttw.md)).
 - tag: hypothesis
 - source: none
 - method: the request image-space-modifiers. Of the 63 weathers in the main plugin of New Vegas 23 name five and lack only midnight, and 17 name the first four.

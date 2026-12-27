@@ -181,7 +181,10 @@ impl SunPlace {
             return [(low, share), (TimeOfDay::Night, 1.0 - share)];
         }
         let share = on_the_way(NIGHT, self.lowest.min(NIGHT - 1.0));
-        [(TimeOfDay::Midnight, share), (TimeOfDay::Night, 1.0 - share)]
+        [
+            (TimeOfDay::Midnight, share),
+            (TimeOfDay::Night, 1.0 - share),
+        ]
     }
 }
 
@@ -204,12 +207,15 @@ impl WeatherNow {
             (Some(_), None) => 1.0,
             (None, _) => 0.0,
         };
-        let weathers = [(row.on, share), (row.from, 1.0 - share)];
-        let parts = weathers.into_iter().filter_map(|(weather, share)| {
-            let of = |(time, part): (TimeOfDay, f32)| Some((weather?, time, part * share));
-            Some(times.into_iter().filter_map(of))
-        });
-        Self(parts.flatten().filter(|(_, _, part)| *part > 0.0).collect())
+        let mut parts = Vec::new();
+        for (weather, share) in [(row.on, share), (row.from, 1.0 - share)] {
+            for (time, part) in times {
+                if let Some(weather) = weather.filter(|_| part * share > 0.0) {
+                    parts.push((weather, time, part * share));
+                }
+            }
+        }
+        Self(parts)
     }
 }
 

@@ -530,6 +530,10 @@ fn stage(mut set: Set<'_, '_>, mut open: Option<ResMut<'_, Open>>, mut built: Lo
     set.put_up(landing, seen, view, eye.place);
     set.plant_and_burn(landing, grass, time);
     set.fill_air(dust, view.air);
+    let tint = view.is_tinted.then(landing::tint);
+    if set.place.screen != tint {
+        set.place.screen = tint;
+    }
 }
 
 /// How much of the light from all sides is left in the light of a weather. Under the real sky it is a third of all light. In a
@@ -712,6 +716,10 @@ impl Set<'_, '_> {
         place.emitters.retain(|id, _| !emitters.contains_key(id));
         if let Some((_, grass)) = built.grass.take() {
             place.grasses.retain(|id, _| !grass.contains_key(id));
+        }
+        // The place of a game writes its own look in this frame, before this or after it.
+        if place.screen == Some(landing::tint()) {
+            place.screen = None;
         }
         // A game that began has a time of its own.
         if let Some(time) = built.time.take().filter(|_| place.time == fire::AGE) {

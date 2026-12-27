@@ -81,6 +81,10 @@ In a program of the engine there are six [settings](engine-settings.md):
   games were built for that light, so a dry street in full sun is bright. The colours of the morning, the day, noon and the evening
   follow the real sun, and one weather goes over into the next. That the game adds the light of the sun and that of the shade as
   this engine does is a guess `[hypothesis]`. A made-up world without a weather keeps the light of the real sky.
+- **Each place colours the picture as the game says.** A desert is warm and sandy, a room has a tint of its own, and the weather
+  changes it from the morning over noon to the night. That is so in both looks, and the sky gets the same colours as the land.
+  How the game works out the colours is a guess `[hypothesis]`, chosen by its picture. With **Colour filter**
+  (`graphics.colour-filter`) you take the tint away, in part or whole. A made-up world has none.
 - **With the enhanced look** a side that the sun only grazes is as light as in the real world (`graphics.natural-shading`). With the
   original look it is darker, and nothing else is another one.
 - **Houses, posts and all else throw shadows** away from the sun or the moon. They are long when it is low and turn with the hours. The

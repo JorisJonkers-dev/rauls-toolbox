@@ -35,7 +35,10 @@ use bevy::mesh::Mesh;
 use nvdata_resolve::FormId;
 use nvengine_assets::material::{Gloss, MaterialTexture, TextureRole};
 use nvengine_assets::{AlphaUse, AssetLoader, Look, Material, Model, Part, TextureKind};
-use nvengine_render::place::{EmitterState, LampState, SourceId, WaterId, WaterState};
+use nvengine_render::place::{
+    BloomState, CoverState, EmitterState, EyeState, LampState, ScreenState, SourceId, WaterId,
+    WaterState,
+};
 use nvengine_render::{
     CellId, GroundPoint, GroundState, InstanceId, LandDirections, LandTexture, LayerState,
     MeshState, QuarterState,
@@ -64,6 +67,33 @@ pub const DUST: (Vec3, Vec3) = (Vec3::new(-14.0, 2.2, 16.0), Vec3::new(7.8, 4.2,
 /// The same for the dust that the wind lifts over the road.
 pub const DUST_ON_THE_ROAD: (Vec3, Vec3) =
     (Vec3::new(-18.0, 4.0, -4.0), Vec3::new(52.0, 9.0, 46.0));
+
+/// A look of the screen as a game gives it to a hot land, for the option that takes it away. The numbers are made up.
+pub fn tint() -> ScreenState {
+    let cover = |colour, share| CoverState { colour, share };
+    ScreenState {
+        eye: EyeState {
+            speed: 0.9,
+            goal: 1.0,
+            most: 1.0,
+        },
+        bloom: BloomState {
+            radius: 7.0,
+            from: 0.35,
+            strength: 1.5,
+        },
+        saturation: 1.0,
+        contrast: 1.0,
+        contrast_middle: 0.5,
+        brightness: 1.0,
+        tint: cover(Vec3::new(1.0, 0.75, 0.3), 0.5),
+        fade: cover(Vec3::ZERO, 0.0),
+        blur: 0.0,
+        double: 0.0,
+        from_middle: None,
+        focus: None,
+    }
+}
 
 /// Everything of the place.
 #[derive(Debug, Default)]

@@ -31,8 +31,9 @@ Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-s
 `src/weather.rs` follows the weather that the simulation has in the worldspace of the camera (`WeatherRow` of [nvsim-weather](../../../crates/nvsim-weather)). Its form gives the light around and that of the sun for six times of the day, and the height of the real sun chooses between them: from 2 degrees down the colours of its rising or its setting, at 14 degrees those of the day, and at its highest place of this day those of noon. While one weather goes over into another, the colours of both are mixed.
 
 - **What the numbers mean** is claim C36 of [the spec](../../../specs/weather/weather-climate-and-day.md), a `[hypothesis]`: a surface shows its colour multiplied by the sum of the two, in the numbers of a file. `SkyState::is_of_weather` says so to a backend.
-- **The night has none of it.** Between 0 and 8 degrees below the horizon the light goes over into that of the real sky, and the colours of a weather for the night and for midnight are not used. In the files they are about as bright as the day, and an image space makes the picture dark, which the engine does not draw yet.
+- **The night has none of it.** Between 0 and 8 degrees below the horizon the light goes over into that of the real sky, and the colours of a weather for the night and for midnight are not used. In the files they are about as bright as the day, and the look of the screen for the night takes only about a third of that.
 - **Without a weather**, in a made-up world or a room, everything is as before.
+- **What else of a weather goes by the time of the day** asks `WeatherNow`: which weathers are on, each at which time and with which share. There the night counts from 8 degrees below the horizon and midnight at the lowest place of the sun. It is there also when the sky is the plain one. The look of the screen in [nvengine-places](../nvengine-places#the-look-of-the-screen) is the first to use it.
 - **Two players** in two regions of one worldspace can have two weathers. The rows do not say which player the camera belongs to, so both see that of the first.
 
 ## A frame

@@ -159,8 +159,10 @@ world. Ids are the numbers of records in the first plugin.
 
 ## Limits and known faults
 
-- The weather of a view is on in the game, but the engine draws only its light by day: no clouds, no haze, no dust and no rain. Those
-  come with the packages of [the graphics](../design/graphics.md).
+- The weather of a view is on in the game, but the engine draws only its light by day and its colours of the picture: no clouds, no
+  haze, no dust and no rain. Those come with the packages of [the graphics](../design/graphics.md).
+- The colours of a game are those of its files, by [a formula that is a guess](../design/original-places.md). `--set
+  graphics.colour-filter=0` shows a place without its tint.
 - Surfaces shine only in the enhanced look, or with `graphics.specular` and `graphics.terrain-specular`. None of them mirrors what is
   around it yet, so metal and glass look duller than they were made.
 - The numbers hold no memory but that of the textures, and the triangles are those of the picture without those of the shadows.

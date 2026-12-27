@@ -11,6 +11,7 @@ Each kind has a folder of its own, so that several can be built side by side wit
 | [`emitters`](#fire-and-smoke) | `emitters` of the place |
 | [`far`](#the-far-land) | `far_land`, `far_things`, `far_trees` and `near` of the place |
 | [`light`](#the-light) | `light`, `fog` and `lamps` of the place |
+| [`screen`](#the-look-of-the-screen) | `screen` of the place |
 | [`plants`](#grass-and-trees) | `grasses` and `trees` of the place |
 | [`time`](src/time/mod.rs) | `time` of the place: how long the game ran, by which everything moves that moves by itself. It stands still while the world rests, and the other kinds run after it |
 | [`water`](#the-water) | `waters` of the place |
@@ -78,6 +79,14 @@ All of them count while playing. The numbers, and that the finer land is the nea
 | `graphics.light-distance` | How many metres away lamps still give light. A lamp gets darker on the last fifth of the way and never goes out at once. With 0 every lamp gives light | 0 |
 
 What is a choice of this engine: that a colour of a record is stored like one of a texture, the speed and the depth of flicker and pulse, that a falloff exponent of 0 or less counts as 1, that a spot without an angle has one of 90 degrees, and that a fog whose far end is not behind its near one is none.
+
+## The look of the screen
+
+`src/screen/` shows the image space of the room or the worldspace in which the camera is, with what the weather changes of it. [nvsim-light](../../../crates/nvsim-light) says what the records mean, and [image-spaces.md](../../../specs/weather/image-spaces.md) has the claims, of which most are a `[hypothesis]`.
+
+- **By the time of the day.** `WeatherNow` of [nvengine-sky](../nvengine-sky) says which weathers are on and at which times of the day, each with its share. Every one of them names a modifier, and the look is the mean of what they make of it. So nothing jumps between two times or two weathers. Where a weather names none for noon or midnight, that of the day or the night counts.
+- **A place without an image space** has no look, and then the picture stays as it is.
+- **Not here yet**: a modifier that a script or an effect switches on. Its record is read, and nothing of the simulation says which ones are on.
 
 ## Grass and trees
 

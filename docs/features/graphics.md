@@ -30,7 +30,7 @@ too. They are counted anew with every change.
 | Water | nothing | The surface with its waves and colours, the sky in it; later things in the reflection and a soft shore |
 | Plants | nothing | Grass and trees, moving in the wind; later light through leaves |
 | Effects | nothing | Fire, smoke, sparks and marks of shots; later smoke that takes the light of the place |
-| The eye | nothing | The look of each place as the game has it; the eye that adapts; bloom; night skies and fog without bands; your own brightness, warmth, saturation and contrast; depth of field, blur of motion and grain, each with a switch |
+| The eye | The colours of each place as the game has them: the warm Mojave, the grey green Capital Wasteland, each room with its own, and with the weather and the hour as they change; the eye that adapts; bloom; night skies and fog without bands; your own brightness, warmth, saturation and contrast | What a drug, a blow or a scene does to the picture for a time; depth of field, blur of motion and grain, each with a switch |
 | Far land | [Land, buildings and trees to the horizon](engine-far-land.md), from the files of the game or those that Raul makes | Lit windows at night, and shadows of far hills |
 | Ray tracing | nothing | Later, and never needed for a good picture |
 
