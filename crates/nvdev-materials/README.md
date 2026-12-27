@@ -1,8 +1,8 @@
 # nvdev-materials
 
 Worn materials made by code, for the demo world: an American suburb and a road stop of the 1950s, two centuries later.
-Walls, roofs, roads, metal, cloth. Each material is two pictures, the colours and the bumps with the shine, that go on on
-the other side without a seam. No photograph and no picture of a game is in it.
+Walls, roofs, roads, metal, cloth, and the ground and the rock around them. Each material is two pictures, the colours and
+the bumps with the shine, that go on on the other side without a seam. No photograph and no picture of a game is in it.
 
 ```rust
 let pictures = Order::new(Kind::PaintedBoards)
@@ -13,7 +13,7 @@ let pictures = Order::new(Kind::PaintedBoards)
 for (path, bytes) in pictures.files("textures\\town") { /* painted-boards.dds, painted-boards_n.dds */ }
 ```
 
-`Kind::ALL` lists the 37 materials, and `Kind::facts` says how many metres a tile covers, whether it has holes or an alpha,
+`Kind::ALL` lists the 39 materials, and `Kind::facts` says how many metres a tile covers, whether it has holes or an alpha,
 and whether it goes on in both directions or only sideways. The colour is that of the paint, the brick, the cloth or the
 line before weather. The same order gives the same bytes on every system and with any number of cores.
 
@@ -64,7 +64,7 @@ how much an eye sees of the tile from 20 metres away (0.05 is nothing, 0.10 is a
 | Denim | 3 over 1 or 2 over 1, 52 to 70 threads in an inch | Cotton Incorporated, [ISP 1010, Denim Fabric Manufacturing](https://www.cottoninc.com/wp-content/uploads/2017/12/ISP-1010-Denim-Fabric-Manufacturing.pdf) |
 
 Threads are thicker than that in a small picture: a thread takes at least 2.6 pixels, or it would only be noise. The other
-sizes (boards over a window, laths, stones, folds, how thick paint is) are choices by eye.
+sizes (boards over a window, laths, stones, beds of rock, plates of dried mud, folds, how thick paint is) are choices by eye.
 
 ## Time
 
