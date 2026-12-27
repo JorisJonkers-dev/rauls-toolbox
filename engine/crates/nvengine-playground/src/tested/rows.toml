@@ -1,0 +1,114 @@
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# What a program with the permission `test.run` can call. Each answers at once and is about the world of the test. A
+# function that is refused, or that finds something wrong, ends the test: everything after it is refused too.
+
+origin = "nvengine"
+
+[[function]]
+name = "TestPlace"
+returns = "form"
+source = "synthetic"
+summary = "Places a thing in the room and gives it. After the word come pairs of a name and a number, such as `radius` and 100."
+effect = "both"
+built = true
+params = [{ name = "what", type = "text" }]
+rest = { name = "with", type = "any", most = 8 }
+
+[[function]]
+name = "TestForm"
+returns = "form"
+source = "synthetic"
+summary = "The form with this name: a word as for `TestPlace`, or the name of a form of a plugin."
+effect = "both"
+built = true
+params = [{ name = "name", type = "text" }]
+
+[[function]]
+name = "TestPlayer"
+returns = "form"
+source = "synthetic"
+summary = "Who plays."
+effect = "both"
+built = true
+
+[[function]]
+name = "TestActivate"
+returns = "nothing"
+source = "synthetic"
+summary = "The player uses a thing."
+effect = "both"
+built = true
+params = [{ name = "thing", type = "form" }]
+
+[[function]]
+name = "TestTick"
+returns = "nothing"
+source = "synthetic"
+summary = "Makes one tick, or so many."
+effect = "both"
+built = true
+params = [{ name = "times", type = "int", optional = true }]
+
+[[function]]
+name = "TestCall"
+returns = "any"
+source = "synthetic"
+summary = "Calls a function of the game or of the mod by its name, and gives what came out."
+effect = "both"
+built = true
+params = [{ name = "name", type = "text" }]
+rest = { name = "argument", type = "any", most = 15 }
+
+[[function]]
+name = "TestValue"
+returns = "any"
+source = "synthetic"
+summary = "What the mod keeps under a name, for the game or for a form. Nothing when there is none yet."
+effect = "both"
+built = true
+params = [{ name = "name", type = "text" }, { name = "about", type = "form", optional = true }]
+
+[[function]]
+name = "TestLog"
+returns = "text"
+source = "synthetic"
+summary = "The lines that the mod wrote into the log, the newest that fit into a text."
+effect = "both"
+built = true
+
+[[function]]
+name = "TestMessage"
+returns = "any"
+source = "synthetic"
+summary = "Which message the player was shown, counted from 0. Nothing when there were not so many. With a second number it is that value of the message, counted from 0."
+effect = "both"
+built = true
+params = [{ name = "nth", type = "int" }, { name = "value", type = "int", optional = true }]
+
+[[function]]
+name = "TestEquals"
+returns = "nothing"
+source = "synthetic"
+summary = "Ends the test when what came out is not what was expected."
+effect = "both"
+built = true
+params = [{ name = "came", type = "any" }, { name = "expected", type = "any" }]
+
+[[function]]
+name = "TestFail"
+returns = "nothing"
+source = "synthetic"
+summary = "Ends the test, with the reason."
+effect = "both"
+built = true
+params = [{ name = "why", type = "text" }]
+
+[[function]]
+name = "TestAt"
+returns = "nothing"
+source = "synthetic"
+summary = "Says where in its source the test is now, such as `lamp_test.luau:12`. A test that fails after it names that place."
+effect = "both"
+built = true
+params = [{ name = "place", type = "text" }]

@@ -64,10 +64,10 @@ pub fn cross(value: Value) -> Result<Value, BadValue> {
     }
 }
 
-/// The value as it is on the other side, when it has this type.
+/// The value as it is on the other side, when it has this type. Every value has the type `any`.
 pub fn cross_as(expected: ValueType, value: Value) -> Result<Value, BadValue> {
     let found = value.ty();
-    if found == expected {
+    if expected == ValueType::Any || found == expected {
         cross(value)
     } else {
         Err(BadValue::WrongType { expected, found })
@@ -84,7 +84,8 @@ pub fn cross_all(values: impl IntoIterator<Item = Value>) -> Result<Vec<Value>, 
 /// The function table of the simulation checks its own calls in the same way. A mod is checked here
 /// too, because a call that writes, and one of a function of a mod, never gets there.
 pub fn check_args(row: &Function, args: &[Value]) -> Result<(), CallError> {
-    let allowed = (row.required_params(), row.params.len());
+    let rest = row.rest.as_ref().map_or(0, |rest| rest.most);
+    let allowed = (row.required_params(), row.params.len() + rest);
     if args.len() < allowed.0 || args.len() > allowed.1 {
         return Err(CallError::ArgumentCount {
             function: row.name.clone(),
@@ -92,16 +93,20 @@ pub fn check_args(row: &Function, args: &[Value]) -> Result<(), CallError> {
             found: args.len(),
         });
     }
-    let wrong = row
-        .params
+    let more = row
+        .rest
         .iter()
+        .flat_map(|rest| std::iter::repeat_n((&rest.name, rest.ty), rest.most));
+    let params = row.params.iter().map(|param| (&param.name, param.ty));
+    let wrong = params
+        .chain(more)
         .zip(args)
-        .find(|(param, arg)| arg.ty() != param.ty);
+        .find(|((_, ty), arg)| *ty != ValueType::Any && arg.ty() != *ty);
     match wrong {
-        Some((param, arg)) => Err(CallError::ArgumentType {
+        Some(((name, expected), arg)) => Err(CallError::ArgumentType {
             function: row.name.clone(),
-            param: param.name.clone(),
-            expected: param.ty,
+            param: name.clone(),
+            expected,
             found: arg.ty(),
         }),
         None => Ok(()),

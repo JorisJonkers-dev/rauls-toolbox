@@ -22,5 +22,6 @@ The engine product, the `nvengine-` family (a placeholder prefix; the engine has
 | [`nvengine-codemod`](../../engine/crates/nvengine-codemod/) | The host for code mods: manifest, order, grants, deliveries, limits and the runtime seam |
 | [`nvengine-codemod-wasm`](../../engine/crates/nvengine-codemod-wasm/) | Runs code mods that are WebAssembly components, with Wasmtime |
 | [`nvengine-modsdk`](../../engine/crates/nvengine-modsdk/) | The interface between the engine and code mods (WIT) and what a mod in Rust is written with, GPL-3.0-only |
+| [`nvengine-playground`](../../engine/crates/nvengine-playground/) | A small made-up world in which the author of a code mod plays it in a test, tick by tick and without the game |
 
 Guide: [docs/extension-points.md](../extension-points.md).

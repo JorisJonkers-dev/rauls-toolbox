@@ -33,6 +33,7 @@ One line per page, sorted by title.
 - [Overwrite and sweep](overwrite-folder.md): take what a program wrote into the Staging tree into the Overwrite folder, then keep it, give it to a Mod or delete it.
 - [Pinned tools](pinned-tools.md): list, fetch, verify, trust and run the external tools and data files that `tools.lock.toml` pins, each checked by SHA-256, with `raul tools`; make the small add-on Mods of Raul with `raul addons`.
 - [Placing a profile for a launch](profile-launch.md): place a Profile in a Wine prefix before a launch, collect afterwards, edit its switches.
+- [Playing a mod in a test](playing-a-mod-in-a-test.md): play your own code mod in a small made-up world, tick by tick, without the game and without a window, and say what has to come out.
 - [Raul's window](desktop-window.md): a window (`raul-desktop`) with the pages of Raul over the same jobs as the commands, to be built from source today: its pages work on your own Instance, from the first setup over the mods and the load order to LOD and playing.
 - [Reading textures](texture-reading.md): every kind of DDS texture that a pack for the two games can hold is read, with all its sizes and all six sides of a cube, by the tools and by the engine.
 - [Run logs](run-logs.md): show, filter and count what the programs wrote while they ran, with `raul logs`.

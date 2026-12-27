@@ -95,6 +95,8 @@ wasm-tools component new target/wasm32-unknown-unknown/release/visits.wasm -o vi
 
 A script would call the function as `visits:Visit`. The manifest has more: events and rows to be told about, hooks, other mods that this one needs, and smaller limits. The [README of the host](../../engine/crates/nvengine-codemod/README.md#the-manifest) shows all of it.
 
+[Playing a mod in a test](playing-a-mod-in-a-test.md) shows how to try it without the game.
+
 ### Things of the world
 
 A lamp, a door or a person is a value too: a `FormId`. This mod makes the light of a lamp wider by half each time the lamp is used, three times at most. It is [the second sample](../../engine/crates/nvengine-modsdk/examples/lamps.rs) in short:
@@ -181,4 +183,5 @@ A picture is refused by name, and is made again from the text of the mod, when i
 - [`nvengine-modsdk`](../../engine/crates/nvengine-modsdk/README.md): the interface `mod.wit` and what a mod is written with.
 - [`nvengine-codemod`](../../engine/crates/nvengine-codemod/README.md): the manifest, the permissions, the limits and all promises.
 - [`nvengine-codemod-wasm`](../../engine/crates/nvengine-codemod-wasm/README.md): runs the program with Wasmtime.
+- [`nvengine-playground`](../../engine/crates/nvengine-playground/README.md): a made-up room for the tests of a mod.
 - [The design](../design/code-mods.md), and [how to add something for mods](../extension-points.md#4-code-mods).

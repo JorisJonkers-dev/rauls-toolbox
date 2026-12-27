@@ -73,6 +73,7 @@ steps = 100000
 
 - The capabilities are the words that the rows of the function table name in `needs`. There is no
   permission for files, and none for the network or the clock of the computer.
+- One permission is no capability of that table: `test.run`. A program with it is a test of a mod ([below](#programs-that-test-a-mod)).
 - An event, a projection and a hook need a permission too. It has to be in `permissions`.
 - `[data]` needs the permission `mod_data.write`, and a permission for `mod_data` needs `[data]`.
 - A manifest of the format before this one is refused, with what its author has to change.
@@ -137,6 +138,16 @@ Whoever starts the host answers one question for it: `EngineRows::has_form`, fro
 
 A mod that was built for version 0.4 of the interface knows none of this. It gets nothing in the place of a form, and names one by its number to the rows for its data.
 
+## Programs that test a mod
+
+A test in a language of its own is a program like a mod: a manifest, the same sandbox, the same limits. It asks for the permission `test.run`, and what it does goes through functions that no mod has, such as "place a lamp" and "make a tick".
+
+- Whoever runs tests puts these functions into `Offer::tests` and does them in `EngineRows::test`. They answer at once, and an argument or a value of the type `any` can be everything that a mod can say.
+- Where `Offer::tests` is empty, which is every game, a program that asks for `test.run` is refused before the runtime sees it. The grant of a player changes nothing.
+- A mod without the permission does not find the functions, and a call by their number is refused.
+
+The interface `mod.wit` has no part in it, so every language that can write a mod can write a test. The functions themselves are in [`nvengine-playground`](../nvengine-playground/README.md).
+
 ## Promises of the host
 
 - A mod runs after the mods it needs, and apart from that in the order of the Profile. The names of mods decide nothing.
@@ -155,6 +166,7 @@ A mod that was built for version 0.4 of the interface knows none of this. It get
 - A function of a mod that does not run, or fails, gives the script an empty value.
 - NaN never crosses the border between a mod and the engine, and `-0.0` crosses it as `0.0`.
 - A mod calls functions of the mods that it names under `depends`. Such a function only reads. Its value can hold what its mod knows, so the caller needs every permission that the other mod has for reading, and those of its events, projections and hooks. The steps and calls count for the mod that was called first, and there is a limit on how many stand inside each other. The memory is that of each mod itself.
+- A program that asks for `test.run` never runs in a game.
 - A call that fails or goes over a limit loses its commands. The memory of the mod is cleared and the mod goes on; its next delivery says that something is missing. The cost that a runtime reports is checked again by the host.
 - A call only starts when all the steps and calls to the host that it may use are left for the tick. Otherwise the mod is not called again before the next one. A command over the limit of the tick gets the answer that it was dropped. Both are no failure, and neither is a line over the limit of the log.
 - A mod that fails too often within a short time is disabled for the session, and so are those that need it. A function that fails when another mod calls it does not count, so no mod can have another one disabled.

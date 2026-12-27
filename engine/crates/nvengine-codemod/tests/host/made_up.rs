@@ -173,6 +173,13 @@ impl EngineRows<SetCount> for Doubles {
         set_count(args)
     }
 
+    fn test(&mut self, _: Caller<'_>, row: &Function, args: &[Value]) -> Result<Value, CallError> {
+        match (&*row.name, args) {
+            ("Last", [.., last]) => Ok(last.clone()),
+            other => panic!("the host lets no such call through: {other:?}"),
+        }
+    }
+
     fn has_form(&mut self, form: FormId) -> bool {
         FORMS.contains(&form.as_u64())
     }

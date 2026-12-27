@@ -11,7 +11,7 @@ use semver::{Version, VersionReq};
 
 use crate::interface::Interface;
 use crate::manifest::{Manifest, plain};
-use crate::permission::reads;
+use crate::permission::{TEST, reads};
 use crate::text::{list, shown};
 
 /// A kind of event, a kind of row or a hook that mods can ask for.
@@ -53,6 +53,8 @@ pub enum Misfit {
         /// The permission.
         permission: Permission,
     },
+    /// The program is a test: it asks for [`TEST`], and here are no tests.
+    IsATest,
 }
 
 impl fmt::Display for Misfit {
@@ -87,6 +89,11 @@ impl fmt::Display for Misfit {
                  list",
                 shown(name)
             ),
+            Self::IsATest => write!(
+                f,
+                "it asks for `{TEST}`, so it is a test of a mod, and only a command for tests can run \
+                 it"
+            ),
         }
     }
 }
@@ -108,6 +115,13 @@ pub struct Offer {
     pub projections: Vec<Offered>,
     /// The hooks.
     pub hooks: Vec<Offered>,
+    /// The functions of a program that tests a mod. Only a command that runs tests fills them in, and a
+    /// program that asks for [`TEST`] is refused as long as there are none. They answer at once and can
+    /// do anything ([`EngineRows::test`](crate::EngineRows::test)), so no game has any.
+    ///
+    /// An argument and a value of the type `any` can be everything that a mod can say, and `rest` can
+    /// follow the arguments.
+    pub tests: Vec<Function>,
 }
 
 impl Default for Offer {
@@ -120,13 +134,14 @@ impl Default for Offer {
             events: Vec::new(),
             projections: Vec::new(),
             hooks: Vec::new(),
+            tests: Vec::new(),
         }
     }
 }
 
 impl Offer {
     /// What stands between this manifest and this engine: an interface that the engine does not
-    /// have, a name that it does not know, and a wish without its permission.
+    /// have, a name that it does not know, a wish without its permission, and that it is a test.
     #[must_use]
     pub fn misfits(&self, manifest: &Manifest) -> Vec<Misfit> {
         let packages = manifest.requires.iter().filter_map(|(package, wanted)| {
@@ -151,7 +166,9 @@ impl Offer {
                 permission,
             })
         });
-        packages.chain(wishes).collect()
+        let is_a_test = manifest.permissions.contains(&TEST);
+        let is_a_test = (is_a_test && self.tests.is_empty()).then_some(Misfit::IsATest);
+        packages.chain(wishes).chain(is_a_test).collect()
     }
 
     /// The events, projections and hooks that a manifest names, with what the engine has for each.
@@ -233,6 +250,22 @@ mod tests {
                 "this engine has no hook `references`"
             ]
         );
+    }
+
+    #[test]
+    fn a_test_fits_only_where_tests_run() {
+        let manifest = parse_manifest(&with("permissions = [\"test.run\"]\n")).unwrap();
+        let mut offer = offer();
+        assert_eq!(offer.misfits(&manifest), [Misfit::IsATest]);
+        let made_up = Function::new(
+            "example",
+            "MadeUp".to_owned(),
+            nvdata_script::ValueType::Any,
+            nvdata_script::Source::Synthetic,
+            String::new(),
+        );
+        offer.tests.push(made_up);
+        assert_eq!(offer.misfits(&manifest), []);
     }
 
     #[test]
