@@ -13,6 +13,7 @@ One line per page, sorted by title.
 - [Checking a launch plan with the engine](engine-check.md): ask the engine whether it can start a game from a launch plan, and which plugins or records it would leave out, with `nvengine check`.
 - [Checking generated LOD](lod-inspection.md): check a generated LOD folder against the game's formats and inspect single files with `raul lod verify`, `probe`, `landmarks`, `bands` and `heightmap`.
 - [Contributor checks](contributor-checks.md): the `cargo xtask` commands that check a change to this repository before and in a pull request.
+- [Creatures that look as their records say](engine-creatures.md): a dog, an insect, a robot or a giant of a plugin has the body, the size and the movements of its kind, in the engine.
 - [Damaged files](damaged-files.md): what the readers of game files, plugins, saves, textures, meshes and lists do with a file that is damaged, cut off or made to do harm.
 - [Development lab](lab.md): commands (`cargo xtask lab`) and tools for contributors that make synthetic plugins and check an engine, keeping results outside the repository.
 - [Editing the Plugin list by hand](plugin-order.md): list the Plugins of a Profile, turn them on and off, move one, or hold one at a place in the Load order.
