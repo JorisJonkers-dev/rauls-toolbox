@@ -17,6 +17,8 @@
 //!   systems one order, from what each states with [`Access`]. Whoever writes, writes through a [`Change`].
 //! - A [`SimWorld`] owns all of that. Only a [`SimLoop`] can move it on, one tick at a time: the commands of the tick,
 //!   then the systems. The [`TickClock`] says how many ticks a piece of wall time is.
+//! - What can be read of a world is its [`WorldState`]. A clone of it follows the world when it takes in the
+//!   [`TickChanges`] of every tick, so another thread can read while the world makes the next one.
 //! - A reader outside gets owned rows: a [`Projection`] says how a row is made, and a [`ProjectionDelta`] holds what
 //!   changed since the reader was last told.
 //! - A **shard** is a part of a store, such as what stands in one cell. A [`ShardMap`] gives a hash of each, takes some
@@ -40,6 +42,7 @@ mod schedule;
 mod shard;
 mod sim_loop;
 mod start;
+mod state;
 mod store;
 mod stores;
 #[cfg(test)]
@@ -65,6 +68,7 @@ pub use schedule::{Access, NoOrder, Schedule, SimSystem};
 pub use shard::{Place, RepairReport, ShardHashes, ShardId, ShardMap, ShardSnapshot, Sharding};
 pub use sim_loop::{SimLoop, Stepped};
 pub use start::Start;
+pub use state::{TickChanges, WorldState};
 pub use store::{Changes, Mark, Store, StoreKey, StoreMut};
 pub use stores::{StoreTwice, Stores};
 pub use world::{Apply, NoStore, SimWorld, StepReport};

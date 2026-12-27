@@ -57,7 +57,7 @@ impl<'a> Start<'a> {
     }
 
     /// Adds a store with the values it starts with. When the name is taken, [`Start::finish`] says so.
-    pub fn store<T: HashState + Send + Sync + 'static>(
+    pub fn store<T: Clone + HashState + Send + Sync + 'static>(
         &mut self,
         key: StoreKey<T>,
         values: impl IntoIterator<Item = (FormId, T)>,

@@ -20,11 +20,21 @@ Role: `domain`. No file, no clock, no process. The design is in [docs/design/eng
 | `permission` | `Permission`: a capability and a level, written `world.write`. A command says with `Guarded` which one it needs. `Grants` says what each source has, and is the `Gate` of a game: a source without an entry may do nothing |
 | `event` | `EventLog`: one list for all domains with a number that never repeats. Every reader keeps its own position. `Origin` says who caused an event, and `began_with` follows the causes back to the first |
 | `project` | `Projection`: a kind of row that belongs to one store, and what may stand beside it. A reader holds a `Subscription` and gets a `ProjectionDelta`: everything at first, and then only what was added, changed or removed |
-| `world` | `SimWorld`: the state, the event log and the systems. It can be read from outside and changed only by a step. `Apply` is what the crate that joins the domains implements to apply its commands |
+| `state` | `WorldState`: the stores, the event log and the tick of a world. A clone of it is a copy that follows: `changes` says what the last tick wrote, as `TickChanges`, and `follow` puts that into a copy, on any thread |
+| `world` | `SimWorld`: a `WorldState` and the systems. It can be read from outside and changed only by a step. `Apply` is what the crate that joins the domains implements to apply its commands |
 | `sim_loop` | `SimLoop`: a world, its `Inbox` and its `TickClock`. It is the only caller of the step and of a repair |
 | `clock` | `TickClock`: turns wall time into a whole number of ticks and a fraction for drawing between two |
 
 The same commands in the same tick give the same batch on every machine, whatever order they arrived in. That is what co-op and replay build on.
+
+## A copy that follows
+
+Whoever draws a world while it makes a tick reads a copy: a clone of its `WorldState`. After every tick the world gives its `TickChanges` and each copy takes them in.
+
+- **The copy is the same in every answer**: the hash, what changed since any tick, the shards, the events and what a subscription is told. So a reader can go from the world to a copy, or from one copy to another, without being told everything again.
+- **The changes of one tick are small.** They hold the values that were written in it and those that went, never a whole store. Forms made in play are shared and not copied.
+- **Every tick counts.** `follow` takes only the tick after its own, of the same world. Anything else is a fault in the caller and panics.
+- **A repair comes with the next tick**, because its values are marked with that one. **A load needs a new clone**: for every reader it gives another world.
 
 ## Forms
 

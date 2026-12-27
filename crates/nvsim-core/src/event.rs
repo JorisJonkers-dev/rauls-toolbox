@@ -117,6 +117,25 @@ impl<E> EventLog<E> {
         seq
     }
 
+    /// Takes over the events of the present tick from a log of which this one is a copy.
+    pub(crate) fn push_again(&mut self, events: &[EventRecord<E>])
+    where
+        E: Clone,
+    {
+        self.records.extend(events.iter().cloned());
+        if let Some(last) = events.last() {
+            self.next = EventSeq(last.seq.0 + 1);
+        }
+    }
+
+    /// The events of the present tick.
+    pub(crate) fn of_the_tick(&self) -> impl Iterator<Item = &EventRecord<E>> {
+        let from = self
+            .records
+            .partition_point(|record| record.tick < self.now);
+        self.records.range(from..)
+    }
+
     /// The position after the last event. A new reader starts here, and one that read everything goes on from here.
     #[must_use]
     pub const fn end(&self) -> EventSeq {

@@ -7,7 +7,7 @@
 //! change of the form itself is state too, in the [`Overrides`], which [`Forms`] reads first.
 
 pub(crate) mod made;
-mod overrides;
+pub(crate) mod overrides;
 mod problem;
 mod record;
 mod table;

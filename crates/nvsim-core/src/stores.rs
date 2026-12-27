@@ -11,20 +11,45 @@ use nvbase_digest::Sha256;
 use nvdata_resolve::FormId;
 
 use crate::event::Origin;
-use crate::form::made::{Numbers, RunTimeForms};
+use crate::form::made::{Numbers, RunTimeForms, WrittenForm};
+use crate::form::overrides::Changed;
 use crate::form::{ChangeableForm, Creator, Form, FormTable, Forms, Overrides};
 use crate::hash::{HashState, Precision, StateHash};
 use crate::ids::{StoreId, Tick};
-use crate::store::{Changes, Store, StoreKey};
+use crate::store::{Changes, Store, StoreKey, Written};
+
+/// What one tick wrote into one store, whose type is not known here: the [`Written`] of its values.
+type AnyWritten = Box<dyn Any + Send + Sync>;
 
 /// What every store can do without its type being known.
 trait AnyStore: Any + Send + Sync {
+    fn copied(&self) -> Box<dyn AnyStore>;
+    fn written_in(&self, tick: Tick) -> Option<AnyWritten>;
+    fn write_again(&mut self, tick: Tick, written: &AnyWritten);
     fn digest(&self, precision: Precision) -> Sha256;
     fn forget_through(&mut self, tick: Tick);
     fn changed_since(&self, tick: Tick) -> Changes;
 }
 
-impl<T: HashState + Send + Sync + 'static> AnyStore for Store<T> {
+impl<T: Clone + HashState + Send + Sync + 'static> AnyStore for Store<T> {
+    fn copied(&self) -> Box<dyn AnyStore> {
+        Box::new(self.clone())
+    }
+
+    fn written_in(&self, tick: Tick) -> Option<AnyWritten> {
+        let written = Store::written_in(self, tick);
+        (!written.is_empty()).then(|| Box::new(written) as AnyWritten)
+    }
+
+    fn write_again(&mut self, tick: Tick, written: &AnyWritten) {
+        let written: Option<&Vec<Written<T>>> = written.downcast_ref();
+        Store::write_again(
+            self,
+            tick,
+            written.expect("two copies have the same stores"),
+        );
+    }
+
     fn digest(&self, precision: Precision) -> Sha256 {
         Store::digest(self, precision)
     }
@@ -36,6 +61,13 @@ impl<T: HashState + Send + Sync + 'static> AnyStore for Store<T> {
     fn changed_since(&self, tick: Tick) -> Changes {
         Store::changed_since(self, tick)
     }
+}
+
+/// What one tick wrote into the stores, for a copy of them.
+pub(crate) struct StoresWritten {
+    by_name: Vec<(StoreId, AnyWritten)>,
+    made: Vec<WrittenForm>,
+    overrides: Vec<Written<Arc<dyn Changed>>>,
 }
 
 /// A second store with a name that is taken.
@@ -63,6 +95,19 @@ pub struct Stores {
     /// What play changed of the forms in the table.
     overrides: Overrides,
     by_name: BTreeMap<StoreId, Box<dyn AnyStore>>,
+}
+
+impl Clone for Stores {
+    /// A copy that says the same as this one, also of what changed in the ticks before. The forms of the plugins are shared.
+    fn clone(&self) -> Self {
+        let by_name = self.by_name.iter();
+        Self {
+            table: Arc::clone(&self.table),
+            made: self.made.clone(),
+            overrides: self.overrides.clone(),
+            by_name: by_name.map(|(id, store)| (*id, store.copied())).collect(),
+        }
+    }
 }
 
 impl fmt::Debug for Stores {
@@ -164,7 +209,7 @@ impl Stores {
     /// # Errors
     ///
     /// Returns [`StoreTwice`] when a store has this name already. Nothing is added then.
-    pub fn add<T: HashState + Send + Sync + 'static>(
+    pub fn add<T: Clone + HashState + Send + Sync + 'static>(
         &mut self,
         key: StoreKey<T>,
     ) -> Result<(), StoreTwice> {
@@ -257,6 +302,38 @@ impl Stores {
         hash.put(&self.made);
         hash.put(&self.overrides);
         hash.finish()
+    }
+
+    /// Begins a tick: what [`Stores::written_in`] says is of this one from now on.
+    pub(crate) fn begin(&mut self) {
+        self.made.begin();
+    }
+
+    /// Ends a tick.
+    pub(crate) const fn end(&mut self) {
+        self.made.end();
+    }
+
+    /// What the last tick wrote, which is this one.
+    pub(crate) fn written_in(&self, tick: Tick) -> StoresWritten {
+        let by_name = self.by_name.iter();
+        let by_name = by_name.filter_map(|(id, store)| Some((*id, store.written_in(tick)?)));
+        StoresWritten {
+            by_name: by_name.collect(),
+            made: self.made.written(),
+            overrides: self.overrides.written_in(tick),
+        }
+    }
+
+    /// Writes the same as the stores of which these are a copy wrote in this tick.
+    pub(crate) fn write_again(&mut self, tick: Tick, written: &StoresWritten) {
+        for (id, written) in &written.by_name {
+            let store = self.by_name.get_mut(id);
+            let store = store.unwrap_or_else(|| missing(*id));
+            store.write_again(tick, written);
+        }
+        self.made.write_again(&written.made);
+        self.overrides.write_again(tick, &written.overrides);
     }
 
     /// Forgets in every store which forms changed up to the end of `tick`.

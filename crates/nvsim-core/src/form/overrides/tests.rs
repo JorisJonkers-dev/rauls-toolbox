@@ -2,6 +2,7 @@
 
 //! Changes of made-up chests, in games with other plugins than the one in which they were changed.
 
+use std::cell::Cell;
 use std::sync::Arc;
 
 use nvdata_resolve::LoadOrder;
@@ -13,7 +14,7 @@ use proptest::prelude::*;
 use super::*;
 use crate::command::CommandSource;
 use crate::form::testing::{Chest, Lid, Plugins, Weight, chest, id, kinds, lid, plugin};
-use crate::form::{FormKinds, Forms};
+use crate::form::{Creator, FormKinds, Forms};
 use crate::ids::Tick;
 use crate::stores::Stores;
 
@@ -109,6 +110,46 @@ fn names<'a>(forms: impl IntoIterator<Item = &'a nvdata_resolve::FormKey>) -> Ve
 
 fn asleep(section: &OverridesSection) -> Vec<String> {
     names(section.changes.keys())
+}
+
+/// What one tick does to the stores.
+type Changes<'a> = &'a dyn Fn(&mut Stores, Tick);
+
+#[test]
+fn a_copy_of_the_stores_changes_the_same_forms() {
+    let game = Game::new(&[("Base.esm", &[], &[chest(0x12, 3), chest(0x13, 3)])]);
+    let mut stores = game.changed(&[(id(0, 0x13), holding(9))]);
+    let mut copy = stores.clone();
+    let made = Cell::new(None);
+    let ticks: [Changes<'_>; 3] = [
+        &|stores, tick| {
+            assert!(stores.change(id(0, 0x12), holding(5), tick, &PLAYER));
+            made.set(stores.make(holding(1), Creator::Game));
+        },
+        // One is as its plugin has it again, and the one that was made in play is another now.
+        &|stores, tick| {
+            assert!(stores.change(id(0, 0x13), holding(3), tick, &PLAYER));
+            assert!(stores.change(made.get().unwrap(), holding(2), tick, &PLAYER));
+        },
+        &|_, _| (),
+    ];
+    for (number, change) in (1..).zip(ticks) {
+        let tick = Tick(number);
+        stores.begin();
+        change(&mut stores, tick);
+        stores.end();
+        copy.begin();
+        copy.write_again(tick, &stores.written_in(tick));
+        copy.end();
+        let digests = [&copy, &stores].map(|stores| stores.digest(Precision::Exact));
+        assert_eq!(digests[0], digests[1], "{tick}");
+        let made = made.get().unwrap();
+        for id in [id(0, 0x12), id(0, 0x13), made] {
+            let [one, other] = [&copy, &stores].map(|stores| stores.forms().get::<Chest>(id));
+            assert_eq!(one, other, "{tick}");
+        }
+        assert_eq!(copy.forms().creator(made), Some(&Creator::Game));
+    }
 }
 
 #[test]

@@ -3,20 +3,19 @@
 //! One step of the simulation.
 
 use std::fmt;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::ops::Deref;
 
-use nvbase_digest::Sha256;
 use nvdata_resolve::FormId;
 use nvsim_save::{Damage, Part, SaveError, SessionKeys};
 
 use crate::change::Change;
 use crate::command::{Answer, Answered, CommandBatch, CommandSource, Gate, Refusal};
-use crate::event::{EventLog, EventSeq, Origin};
+use crate::event::{EventSeq, Origin};
 use crate::form::made::Numbers;
-use crate::hash::{Precision, StateHash};
 use crate::ids::{StoreId, SystemId, Tick};
 use crate::schedule::Schedule;
 use crate::shard::{RepairReport, ShardMap, ShardSnapshot};
+use crate::state::WorldState;
 use crate::stores::Stores;
 
 /// Applies the commands of a game. The crate that joins the domains implements it once, and hands each command to
@@ -75,34 +74,33 @@ impl fmt::Display for NoStore {
 
 impl std::error::Error for NoStore {}
 
-/// How many worlds this program made, which gives each its own number.
-static WORLDS: AtomicU64 = AtomicU64::new(0);
-
 /// The whole simulation: its state, its event log, its systems, and what applies and checks its commands.
 ///
 /// It exists so that there is one thing that owns the state and one way to move it on. From outside it can only be
 /// read. A step and a repair are made by a [`SimLoop`](crate::SimLoop) and by nothing else, which the compiler holds: the
 /// functions are not public. `C` is the command of the game and `E` its event; the core knows neither.
+///
+/// It reads like its [`WorldState`].
 pub struct SimWorld<C, E> {
-    /// Which world this is, among those of this program. It is no state: it is never hashed or saved, and only
-    /// tells a reader that its place belongs to another world, such as the one before a load.
-    id: u64,
-    /// The last tick that was made.
-    tick: Tick,
-    stores: Stores,
-    events: EventLog<E>,
+    state: WorldState<E>,
     schedule: Schedule<E>,
     apply: Box<dyn Apply<C, E>>,
     gate: Box<dyn Gate<C>>,
-    /// How many ticks before the present one are remembered, by the event log and by the marks of the stores.
-    keep: u64,
+}
+
+impl<C, E> Deref for SimWorld<C, E> {
+    type Target = WorldState<E>;
+
+    fn deref(&self) -> &WorldState<E> {
+        &self.state
+    }
 }
 
 impl<C, E> fmt::Debug for SimWorld<C, E> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("SimWorld")
-            .field("tick", &self.tick)
-            .field("stores", &self.stores)
+            .field("tick", &self.state.tick())
+            .field("stores", self.state.stores())
             .field("schedule", &self.schedule)
             .finish_non_exhaustive()
     }
@@ -130,38 +128,17 @@ impl<C, E> SimWorld<C, E> {
             return Err(NoStore { system, store });
         }
         Ok(Self {
-            id: WORLDS.fetch_add(1, Ordering::Relaxed),
-            tick: Tick(0),
-            stores,
-            events: EventLog::new(keep, EventSeq(0)),
+            state: WorldState::new(stores, keep),
             schedule,
             apply: Box::new(apply),
             gate: Box::new(gate),
-            keep,
         })
     }
 
-    /// Which world this is, for [`Subscription`](crate::Subscription).
-    pub(crate) const fn id(&self) -> u64 {
-        self.id
-    }
-
-    /// The last tick that was made: 0 before the first.
+    /// What the world is at the end of its last tick.
     #[must_use]
-    pub const fn tick(&self) -> Tick {
-        self.tick
-    }
-
-    /// All state, to read it.
-    #[must_use]
-    pub const fn stores(&self) -> &Stores {
-        &self.stores
-    }
-
-    /// What happened in the last ticks.
-    #[must_use]
-    pub const fn events(&self) -> &EventLog<E> {
-        &self.events
+    pub const fn state(&self) -> &WorldState<E> {
+        &self.state
     }
 
     /// The systems in their order.
@@ -170,46 +147,15 @@ impl<C, E> SimWorld<C, E> {
         &self.schedule
     }
 
-    /// One digest of the tick and of all state. Two worlds that got the same commands have the same digest after
-    /// every tick, on every machine.
-    #[must_use]
-    pub fn hash(&self, precision: Precision) -> Sha256 {
-        let mut hash = StateHash::new(precision);
-        hash.put(&self.tick);
-        hash.put(self.stores.digest(precision).as_bytes().as_slice());
-        hash.finish()
-    }
-
-    /// Puts the state of a save in the place of this one. `next_event` is the number of the next event in that game.
-    ///
-    /// For every reader this is another world.
+    /// Puts the state of a save in the place of this one, like [`WorldState::load`].
     pub(crate) fn load(
         &mut self,
         tick: Tick,
-        mut stores: Stores,
+        stores: Stores,
         numbers: Numbers,
         next_event: EventSeq,
     ) {
-        assert!(
-            stores.ids().eq(self.stores.ids()),
-            "a world that has {:?} was given {stores:?}",
-            self.stores
-        );
-        stores.go_on_with(numbers);
-        // Whoever asks a store what changed since a tick of the game before this one is told to start again.
-        stores.forget_through(tick);
-        // The number goes on behind every position that somebody can hold, so none of them is taken for one of this
-        // log. A world without an event has no such position, and the number is exactly that of the save.
-        let end = self.events.end();
-        let next = if end == EventSeq(0) {
-            next_event
-        } else {
-            next_event.max(EventSeq(end.0 + 1))
-        };
-        self.id = WORLDS.fetch_add(1, Ordering::Relaxed);
-        self.tick = tick;
-        self.stores = stores;
-        self.events = EventLog::new(self.keep, next);
+        self.state.load(tick, stores, numbers, next_event);
     }
 
     /// Puts the shards of another machine in the place of these, as they were there at the end of the same tick. It
@@ -220,30 +166,23 @@ impl<C, E> SimWorld<C, E> {
         snapshot: &ShardSnapshot,
         keys: SessionKeys<'_>,
     ) -> Result<RepairReport, SaveError> {
-        if snapshot.tick() != self.tick {
-            let problem = format!(
-                "it is of tick {}, and this is {}",
-                snapshot.tick(),
-                self.tick
-            );
+        let tick = self.tick();
+        if snapshot.tick() != tick {
+            let problem = format!("it is of tick {}, and this is {tick}", snapshot.tick());
             return Err(SaveError::Damaged {
                 part: Part::Head,
                 damage: Damage::Value { at: 0, problem },
             });
         }
-        shards.set(&mut self.stores, self.tick.next(), snapshot, keys)
+        shards.set(&mut self.state.stores, tick.next(), snapshot, keys)
     }
 
     /// Makes one tick: every command of the batch passes the gate and is applied, in the order of the batch, and
     /// then every system runs once.
     pub(crate) fn step(&mut self, batch: CommandBatch<C>) -> StepReport {
         let tick = batch.tick();
-        debug_assert_eq!(tick, self.tick.next(), "the loop makes every tick once");
-        self.tick = tick;
-        self.events.begin(tick);
-        if let Some(old) = tick.0.checked_sub(self.keep.saturating_add(1)) {
-            self.stores.forget_through(Tick(old));
-        }
+        self.state.begin(tick);
+        let WorldState { stores, events, .. } = &mut self.state;
 
         let mut answers = Vec::with_capacity(batch.commands().len());
         // The commands of one source stand together. This is the source of the last one, and which of its commands
@@ -269,7 +208,7 @@ impl<C, E> SimWorld<C, E> {
                     source: envelope.source.clone(),
                     seq: envelope.seq,
                 };
-                let mut change = Change::new(&mut self.stores, &mut self.events, tick, origin);
+                let mut change = Change::new(stores, events, tick, origin);
                 match self.apply.apply(&envelope.command, &mut change) {
                     Ok(created) => Answer::Applied { tick, created },
                     Err(refusal) => {
@@ -289,7 +228,8 @@ impl<C, E> SimWorld<C, E> {
             });
         }
 
-        self.schedule.run(&mut self.stores, &mut self.events, tick);
+        self.schedule.run(stores, events, tick);
+        stores.end();
         StepReport { tick, answers }
     }
 }
@@ -298,6 +238,7 @@ impl<C, E> SimWorld<C, E> {
 mod tests {
     use super::*;
     use crate::command::Inbox;
+    use crate::hash::Precision;
     use crate::ids::ModId;
     use crate::schedule::{Access, SimSystem};
     use crate::store::StoreKey;

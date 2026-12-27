@@ -4,6 +4,7 @@
 
 use std::any::Any;
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 use nvdata_resolve::{FormId, LocalId};
 
@@ -118,10 +119,23 @@ fn is<F: Form>(form: &dyn Made) -> bool {
 }
 
 /// The forms that were made in play, which are state: they are hashed, and the domain of each kind saves its own.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(crate) struct RunTimeForms {
     pub(crate) numbers: Numbers,
-    forms: BTreeMap<FormId, Box<dyn Made>>,
+    /// Shared with a copy of the state, because a form is replaced as a whole.
+    forms: BTreeMap<FormId, Arc<dyn Made>>,
+    /// The forms that were written since the end of the tick before the last one. It is no state.
+    written: Vec<FormId>,
+    /// How many of them were written before the end of the last tick.
+    told: usize,
+}
+
+/// A form that was made or replaced in play, for a copy of the state.
+#[derive(Clone)]
+pub(crate) struct WrittenForm {
+    id: FormId,
+    form: Arc<dyn Made>,
+    creator: Option<Creator>,
 }
 
 /// What is there before the first form is made.
@@ -131,6 +145,8 @@ pub(super) static NONE: RunTimeForms = RunTimeForms {
         creators: BTreeMap::new(),
     },
     forms: BTreeMap::new(),
+    written: Vec::new(),
+    told: 0,
 };
 
 impl RunTimeForms {
@@ -140,7 +156,7 @@ impl RunTimeForms {
         self.numbers.spend(number);
         self.numbers.creators.insert(number, by);
         let id = FormId::run_time(LocalId::new(number).ok()?);
-        self.forms.insert(id, Box::new(form));
+        self.write(id, Arc::new(form));
         Some(id)
     }
 
@@ -148,14 +164,58 @@ impl RunTimeForms {
     pub(crate) fn put_back<F: Form + HashState>(&mut self, id: FormId, form: F) {
         assert!(id.is_run_time(), "{id} was not made in play");
         self.numbers.spend(id.local().get());
-        self.forms.insert(id, Box::new(form));
+        self.write(id, Arc::new(form));
     }
 
     /// Puts a form in the place of the one with this id. Returns whether there is one of its type.
     pub(crate) fn replace<F: Form + HashState>(&mut self, id: FormId, form: F) -> bool {
-        let made = self.forms.get_mut(&id);
-        let made = made.filter(|made| is::<F>(&***made));
-        made.map(|made| *made = Box::new(form)).is_some()
+        let is_there = self.forms.get(&id).is_some_and(|made| is::<F>(&**made));
+        if is_there {
+            self.write(id, Arc::new(form));
+        }
+        is_there
+    }
+
+    fn write(&mut self, id: FormId, form: Arc<dyn Made>) {
+        self.forms.insert(id, form);
+        self.written.push(id);
+    }
+
+    /// Forgets what was written up to the end of the last tick, because another one begins.
+    pub(crate) fn begin(&mut self) {
+        self.written.drain(..self.told);
+        self.told = 0;
+    }
+
+    /// Ends a tick.
+    pub(crate) const fn end(&mut self) {
+        self.told = self.written.len();
+    }
+
+    /// The forms that were written in the last tick, or between it and the one before.
+    pub(crate) fn written(&self) -> Vec<WrittenForm> {
+        let written = self.written[..self.told].iter();
+        let written = written.collect::<BTreeSet<_>>().into_iter();
+        let written = written.filter_map(|id| {
+            Some(WrittenForm {
+                id: *id,
+                form: Arc::clone(self.forms.get(id)?),
+                creator: self.creator(*id).cloned(),
+            })
+        });
+        written.collect()
+    }
+
+    /// Writes the same as another state, of which this is a copy.
+    pub(crate) fn write_again(&mut self, written: &[WrittenForm]) {
+        for WrittenForm { id, form, creator } in written {
+            let number = id.local().get();
+            self.numbers.spend(number);
+            if let Some(creator) = creator {
+                self.numbers.creators.insert(number, creator.clone());
+            }
+            self.write(*id, Arc::clone(form));
+        }
     }
 
     /// Goes on with the numbers of a save. Those of the forms that are here are spent, whatever the save says.
