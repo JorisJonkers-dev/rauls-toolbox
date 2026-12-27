@@ -66,7 +66,9 @@ impl DomainSection for ItemsSection {
             section.lying.insert(stable(reference)?, lies);
         }
         let positions = stores.get(POSITIONS);
-        for reference in stores.forms().ids_of::<ReferenceForm>() {
+        // A reference of a plugin has a position from the start, so one without it lost it since.
+        let made = stores.forms().made_ids_of::<ReferenceForm>();
+        for reference in positions.touched().chain(made) {
             if positions.get(reference).is_none() {
                 section.gone.insert(stable(reference)?);
             }

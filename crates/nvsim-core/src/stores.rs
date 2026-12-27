@@ -22,6 +22,7 @@ trait AnyStore: Any + Send + Sync {
     fn digest(&self, precision: Precision) -> Sha256;
     fn forget_through(&mut self, tick: Tick);
     fn changed_since(&self, tick: Tick) -> Changes;
+    fn has_started(&mut self);
 }
 
 impl<T: HashState + Send + Sync + 'static> AnyStore for Store<T> {
@@ -35,6 +36,10 @@ impl<T: HashState + Send + Sync + 'static> AnyStore for Store<T> {
 
     fn changed_since(&self, tick: Tick) -> Changes {
         Store::changed_since(self, tick)
+    }
+
+    fn has_started(&mut self) {
+        Store::has_started(self);
     }
 }
 
@@ -173,6 +178,13 @@ impl Stores {
         }
         self.by_name.insert(key.id(), Box::new(Store::<T>::new()));
         Ok(())
+    }
+
+    /// All stores have the values of the plugins now. What is written from here on is [`Store::touched`].
+    pub(crate) fn have_started(&mut self) {
+        for store in self.by_name.values_mut() {
+            store.has_started();
+        }
     }
 
     /// Whether a store has this name.
