@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use nvdata_testkit::plugin_file::RecordSpec;
 
 use super::pictures::Pictures;
-use super::records::{FIRST_PUT, first, known_as, own_id, recorded, room_id};
+use super::records::{FIRST_PUT, first, is_sown, known_as, own_id, recorded, room_id};
 use crate::kit::{Bone, Frame, IDS, Kit, Map, Name, Person, Piece, Solid, With};
 
 /// The open, or an inner room.
@@ -246,8 +246,9 @@ pub fn problems(kits: &[&dyn Kit], with: &With) -> Vec<String> {
     let mut names = BTreeSet::new();
     // What people have on them: files without a record, so nothing can stand somewhere as one of them.
     let mut files_only = BTreeSet::new();
+    let mut by_itself = BTreeSet::new();
     let mut editor_ids = EditorIds::default();
-    for record in first(&mut Pictures::default()) {
+    for record in first(&[], &mut Pictures::default()) {
         if let Some(id) = own_id(&record) {
             found.extend(editor_ids.take(&id, "the town itself"));
         }
@@ -278,6 +279,9 @@ pub fn problems(kits: &[&dyn Kit], with: &With) -> Vec<String> {
             }
             if !recorded(&piece.kind) {
                 files_only.insert(piece.name.clone());
+            }
+            if is_sown(&piece.kind) {
+                by_itself.insert(piece.name.clone());
             }
             if !piece.far.is_empty() {
                 paths.insert(piece.name.far_file());
@@ -325,6 +329,8 @@ pub fn problems(kits: &[&dyn Kit], with: &With) -> Vec<String> {
             found.push(format!("{file}: it stands in the town and nobody makes it"));
         } else if files_only.contains(name) {
             found.push(format!("{file}: it stands in the town and has no record"));
+        } else if by_itself.contains(name) {
+            found.push(format!("{file}: it is put there, and it grows by itself"));
         }
     }
     for (room, number) in town.rooms.iter().zip(0..) {
