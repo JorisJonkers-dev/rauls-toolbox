@@ -4,7 +4,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::marker::PhantomData;
-use std::ops::Deref;
+use std::ops::{Bound, Deref};
 
 use nvbase_digest::Sha256;
 use nvdata_resolve::FormId;
@@ -188,7 +188,7 @@ impl<T> Store<T> {
     #[must_use]
     pub fn changed_since(&self, tick: Tick) -> Changes {
         let mut changes = Changes::default();
-        changes.full = self.visit_since(Some(tick), |id, seen| match seen {
+        changes.full = self.visit_since(tick, |id, seen| match seen {
             Seen::Added(_) => changes.added.push(id),
             Seen::Changed(_) => changes.changed.push(id),
             Seen::Removed => changes.removed.push(id),
@@ -196,20 +196,31 @@ impl<T> Store<T> {
         changes
     }
 
-    /// Calls `visit` for everything a reader has to learn that last looked at the end of `since`, or never, in the
+    /// Whether a reader that last looked at the end of this tick can be told what changed since, and nothing else.
+    pub(crate) fn remembers(&self, since: Tick) -> bool {
+        self.forgotten.is_none_or(|lost| since >= lost)
+    }
+
+    /// Every form behind this one with its value, or every form there is, in the order of the ids.
+    pub(crate) fn behind(&self, last: Option<FormId>) -> impl Iterator<Item = (FormId, &T)> {
+        let from = last.map_or(Bound::Unbounded, Bound::Excluded);
+        let rows = self.rows.range((from, Bound::Unbounded));
+        rows.map(|(id, row)| (*id, &row.value))
+    }
+
+    /// Calls `visit` for everything a reader has to learn that last looked at the end of `since`, in the
     /// order of the ids. Returns whether the reader has to drop what it had; everything was then visited as added.
     pub(crate) fn visit_since<'a>(
         &'a self,
-        since: Option<Tick>,
+        since: Tick,
         mut visit: impl FnMut(FormId, Seen<'a, T>),
     ) -> bool {
-        let known = since.filter(|since| self.forgotten.is_none_or(|lost| *since >= lost));
-        let Some(since) = known else {
+        if !self.remembers(since) {
             for (id, row) in &self.rows {
                 visit(*id, Seen::Added(&row.value));
             }
             return true;
-        };
+        }
         let from = self.journal.partition_point(|entry| entry.tick <= since);
         let mut firsts: Vec<(FormId, bool)> = self
             .journal

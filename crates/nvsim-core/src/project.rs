@@ -46,10 +46,47 @@ pub trait Projection: 'static {
 /// The place of one reader: up to which tick of which world it was told. The reader keeps it and hands it in with
 /// every [`SimWorld::project`], so the world keeps no list of readers. Handed to another world, such as the one
 /// that a load made, it starts again with a full delivery.
+///
+/// A full delivery of a million rows takes most of a second. So a reader can ask for it [in parts](Self::takes).
 pub struct Subscription<P> {
-    world: u64,
+    /// None yet, for a reader that was never told anything.
+    world: Option<u64>,
     told: Tick,
+    /// So many rows of a full delivery come at once.
+    most: usize,
+    /// How far the reader is in a full delivery of which more is to come. It has no row of a form behind this one, and is told
+    /// nothing of such a form before that row comes.
+    until: Option<FormId>,
+    /// How many rows of it have come.
+    came: usize,
     kind: PhantomData<fn() -> P>,
+}
+
+impl<P> Default for Subscription<P> {
+    /// A reader that was told nothing yet. It takes everything at once.
+    fn default() -> Self {
+        Self {
+            world: None,
+            told: Tick(0),
+            most: usize::MAX,
+            until: None,
+            came: 0,
+            kind: PhantomData,
+        }
+    }
+}
+
+impl<P> Subscription<P> {
+    /// From now on a full delivery has at most so many rows, and at least one. [`SimWorld::project_more`] gives the others.
+    pub const fn takes(&mut self, most: usize) {
+        self.most = if most == 0 { 1 } else { most };
+    }
+
+    /// Whether rows of the last full delivery are still to come.
+    #[must_use]
+    pub const fn is_behind(&self) -> bool {
+        self.until.is_some()
+    }
 }
 
 impl<P> fmt::Debug for Subscription<P> {
@@ -69,7 +106,8 @@ pub struct ProjectionDelta<R> {
     /// reader that starts with a full delivery reads events from here, so it misses none and sees none twice.
     pub events: EventSeq,
     /// The reader drops what it had: `added` holds everything. This is so for the first delivery, and when the
-    /// reader was not told for longer than the world remembers.
+    /// reader was not told for longer than the world remembers. For a reader that takes it
+    /// [in parts](Subscription::takes) it holds the first part.
     pub full: bool,
     /// Forms that the reader does not have yet, in the order of their ids.
     pub added: Vec<(FormId, R)>,
@@ -88,12 +126,9 @@ impl<C, E> SimWorld<C, E> {
     /// beside its own.
     #[must_use]
     pub fn subscribe<P: Projection>(&self) -> (Subscription<P>, ProjectionDelta<P::Row>) {
-        let subscription = Subscription {
-            world: self.id(),
-            told: self.tick(),
-            kind: PhantomData,
-        };
-        (subscription, self.delta::<P>(None))
+        let mut subscription = Subscription::default();
+        let first = self.project(&mut subscription);
+        (subscription, first)
     }
 
     /// What changed for this reader since it was last told. Rows are made for those forms only.
@@ -105,34 +140,101 @@ impl<C, E> SimWorld<C, E> {
         &self,
         subscription: &mut Subscription<P>,
     ) -> ProjectionDelta<P::Row> {
-        let told = (subscription.world == self.id()).then_some(subscription.told);
-        let delta = self.delta::<P>(told);
-        subscription.world = self.id();
+        let told = (subscription.world == Some(self.id())).then_some(subscription.told);
+        subscription.world = Some(self.id());
         subscription.told = self.tick();
+        let stores = self.stores();
+        let beside = Self::beside::<P>(stores, told);
+        // Who has to be told everything by one of the stores is told everything by all of them.
+        let since = told.filter(|told| stores.get(P::STORE).remembers(*told));
+        let Some((since, beside)) = since.zip(beside) else {
+            subscription.until = None;
+            subscription.came = 0;
+            let mut delta = self.next_part(subscription);
+            delta.full = true;
+            return delta;
+        };
+        let mut delta = self.changes::<P>(since, beside);
+        if let Some(until) = subscription.until {
+            // A form behind this one comes with the parts that are left, as it is then.
+            delta.added.retain(|(id, _)| *id <= until);
+            delta.changed.retain(|(id, _)| *id <= until);
+            delta.removed.retain(|id| *id <= until);
+        }
         delta
     }
 
-    fn delta<P: Projection>(&self, since: Option<Tick>) -> ProjectionDelta<P::Row> {
-        let mut delta = ProjectionDelta {
+    /// The next part of a full delivery that the reader takes [in parts](Subscription::takes), as the rows are now. There is
+    /// none when it has all of them, and none when something happened since it was last [told](Self::project): first it has to
+    /// know that.
+    ///
+    /// # Panics
+    ///
+    /// Panics like [`SimWorld::subscribe`].
+    pub fn project_more<P: Projection>(
+        &self,
+        subscription: &mut Subscription<P>,
+    ) -> Option<ProjectionDelta<P::Row>> {
+        let was_told = subscription.world == Some(self.id()) && subscription.told == self.tick();
+        (was_told && subscription.is_behind()).then(|| self.next_part(subscription))
+    }
+
+    /// How many rows of a full delivery are still to come for this reader.
+    ///
+    /// # Panics
+    ///
+    /// Panics like [`SimWorld::subscribe`].
+    #[must_use]
+    pub fn still_to_come<P: Projection>(&self, subscription: &Subscription<P>) -> usize {
+        if !subscription.is_behind() || subscription.world != Some(self.id()) {
+            return 0;
+        }
+        // Forms that came and went meanwhile make this a little wrong. It is never nothing before the last part.
+        let all = self.stores().get(P::STORE).len();
+        all.saturating_sub(subscription.came).max(1)
+    }
+
+    fn next_part<P: Projection>(
+        &self,
+        subscription: &mut Subscription<P>,
+    ) -> ProjectionDelta<P::Row> {
+        let stores = self.stores();
+        let mut rest = stores.get(P::STORE).behind(subscription.until).peekable();
+        let part = rest.by_ref().take(subscription.most);
+        let part = part.map(|(id, value)| (id, P::row_beside(id, value, stores)));
+        let mut delta = self.nothing();
+        delta.added = part.collect();
+        subscription.came += delta.added.len();
+        let last = delta.added.last().map(|(id, _)| *id);
+        subscription.until = last.filter(|_| rest.peek().is_some());
+        delta
+    }
+
+    /// A delivery of this moment without a row.
+    fn nothing<R>(&self) -> ProjectionDelta<R> {
+        ProjectionDelta {
             tick: self.tick(),
             events: self.events().end(),
             full: false,
             added: Vec::new(),
             changed: Vec::new(),
             removed: Vec::new(),
-        };
+        }
+    }
+
+    /// What happened since this tick, which the store remembers. `beside` has the forms with a mark in a store beside it.
+    fn changes<P: Projection>(&self, since: Tick, beside: Vec<FormId>) -> ProjectionDelta<P::Row> {
+        let mut delta = self.nothing();
         let stores = self.stores();
         let store = stores.get(P::STORE);
-        let beside = Self::beside::<P>(stores, since);
-        // Who has to be told everything by one of the stores is told everything by all of them.
-        let since = since.filter(|_| beside.is_some());
-        delta.full = store.visit_since(since, |id, seen| match seen {
+        store.visit_since(since, |id, seen| match seen {
             Seen::Added(value) => delta.added.push((id, P::row_beside(id, value, stores))),
             Seen::Changed(value) => delta.changed.push((id, P::row_beside(id, value, stores))),
             Seen::Removed => delta.removed.push(id),
         });
-        let beside = beside.filter(|beside| !delta.full && !beside.is_empty());
-        let Some(beside) = beside else { return delta };
+        if beside.is_empty() {
+            return delta;
+        }
         let of_own_store = delta.changed.len();
         for id in beside {
             let is_told = |rows: &[(FormId, P::Row)]| rows.binary_search_by_key(&id, |row| row.0);
@@ -288,7 +390,7 @@ mod tests {
         let mut in_time = Subscription {
             world: reader.world,
             told: reader.told,
-            kind: PhantomData::<fn() -> Labels>,
+            ..Subscription::<Labels>::default()
         };
         assert!(!world.project(&mut in_time).full);
         step(&mut world, &mut seq, vec![Order::Remove(2)]);
@@ -315,6 +417,54 @@ mod tests {
         step(&mut after, &mut seq, vec![Order::Remove(3)]);
         let next = after.project(&mut reader);
         assert_eq!((next.full, next.removed), (false, vec![form(3)]));
+    }
+
+    fn forms(locals: &[u32]) -> Vec<FormId> {
+        locals.iter().copied().map(form).collect()
+    }
+
+    #[test]
+    fn a_reader_can_take_everything_in_parts() {
+        let mut world = world(5);
+        let mut seq = 0;
+        let mut reader = Subscription::<Labels>::default();
+        reader.takes(2);
+        let told = |delta: &ProjectionDelta<String>| {
+            let ids = delta.added.iter().map(|(id, _)| *id);
+            (delta.full, ids.collect::<Vec<_>>())
+        };
+        let first = world.project(&mut reader);
+        assert_eq!(told(&first), (true, forms(&[1, 2])));
+        assert!(reader.is_behind());
+        assert_eq!(world.still_to_come(&reader), 3);
+
+        // Of what is still to come nothing is told, and then it comes as it is.
+        let orders = vec![Order::Add(1, 1), Order::Add(3, 1), Order::Remove(4)];
+        step(&mut world, &mut seq, orders);
+        assert_eq!(world.project_more(&mut reader), None);
+        let next = world.project(&mut reader);
+        assert_eq!(told(&next), (false, vec![]));
+        assert_eq!(next.changed, labelled(&[(1, "11 pieces")]));
+        assert_eq!(next.removed, []);
+        let more = world.project_more(&mut reader).unwrap();
+        assert!(!more.full);
+        assert_eq!(more.added, labelled(&[(3, "11 pieces"), (5, "10 pieces")]));
+        assert!(!reader.is_behind());
+        assert_eq!(world.still_to_come(&reader), 0);
+        assert_eq!(world.project_more(&mut reader), None);
+    }
+
+    #[test]
+    fn a_reader_begins_from_the_front_in_another_world() {
+        let worlds = [world(3), world(4)];
+        let mut reader = Subscription::<Labels>::default();
+        reader.takes(2);
+        for (world, left) in worlds.iter().zip([1, 2]) {
+            let first = world.project(&mut reader);
+            assert!(first.full);
+            assert_eq!(first.added, labelled(&[(1, "10 pieces"), (2, "10 pieces")]));
+            assert_eq!(world.still_to_come(&reader), left);
+        }
     }
 
     static ROWS_MADE: AtomicUsize = AtomicUsize::new(0);
@@ -377,17 +527,21 @@ mod tests {
     }
 
     proptest! {
-        /// A reader that is told now and then, sometimes too late, and adds up what it is told has what the world has.
+        /// A reader that is told now and then, sometimes too late, and adds up what it is told has what the world has. One that
+        /// takes everything in parts has it as far as they came.
         #[test]
         fn the_deltas_added_up_equal_the_state(
             ticks in prop::collection::vec(
                 (prop::collection::vec(orders(), 0..4), prop::bool::weighted(0.4)),
                 0..40,
             ),
+            most in prop_oneof![Just(usize::MAX), 1_usize..4],
         ) {
             let mut world = world(4);
             let mut seq = 0;
-            let (mut reader, first) = world.subscribe::<Labels>();
+            let mut reader = Subscription::<Labels>::default();
+            reader.takes(most);
+            let first = world.project(&mut reader);
             prop_assert!(first.full);
             let mut copy: BTreeMap<FormId, String> = first.added.into_iter().collect();
             let mut read = first.events;
@@ -410,10 +564,19 @@ mod tests {
                 for (id, row) in delta.changed {
                     prop_assert!(copy.insert(id, row).is_some(), "{id:?} was not there to be changed");
                 }
+                if let Some(more) = world.project_more(&mut reader) {
+                    prop_assert!(!more.full && more.changed.is_empty() && more.removed.is_empty());
+                    for (id, row) in more.added {
+                        prop_assert!(copy.insert(id, row).is_none(), "{id:?} came before its part");
+                    }
+                }
+                let until = reader.until;
+                prop_assert_eq!(world.still_to_come(&reader) > 0, until.is_some());
                 let state: BTreeMap<FormId, String> = world
                     .stores()
                     .get(COUNTS)
                     .iter()
+                    .filter(|(id, _)| until.is_none_or(|until| *id <= until))
                     .map(|(id, count)| (id, Labels::row(id, count, world.stores().forms())))
                     .collect();
                 prop_assert_eq!(&copy, &state);
