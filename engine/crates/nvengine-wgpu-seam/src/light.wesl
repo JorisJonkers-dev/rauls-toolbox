@@ -152,13 +152,17 @@ fn add_of_a_file(
     let full = (*sun).color.rgb / PI;
     let light = full * reaches;
     (*falls).back += light * specular(input, &angles, (*input).layers[LAYER_BASE].roughness, 1.0) * PI;
-    if values.wind.z == BY_NUMBERS {
-        let before = (*falls).white;
-        let around = values.around.rgb;
-        (*falls).white = mix(before, number_of(around + full) + (before - number_of(around)), reaches);
-    } else {
-        (*falls).white += light;
+    (*falls).white = with_sun((*falls).white, full, reaches, values);
+}
+
+/// What falls on a white surface with one more sun, as `Falls` has it. `full` is what one gives back that faces this sun, and `reaches`
+/// is how much of it arrives.
+fn with_sun(before: vec3<f32>, full: vec3<f32>, reaches: f32, values: ViewValues) -> vec3<f32> {
+    if values.wind.z != BY_NUMBERS {
+        return before + full * reaches;
     }
+    let around = values.around.rgb;
+    return mix(before, number_of(around + full) + (before - number_of(around)), reaches);
 }
 
 /// The light of every lamp and spot whose cluster has this pixel. In a place of the games what falls on white is the sum of their
