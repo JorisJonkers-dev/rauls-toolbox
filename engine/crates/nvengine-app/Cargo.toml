@@ -51,6 +51,7 @@ nvsim-save = { path = "../../../crates/nvsim-save" }
 nvsim-time = { path = "../../../crates/nvsim-time" }
 nvsim-world = { path = "../../../crates/nvsim-world" }
 tracing.workspace = true
+wgpu.workspace = true
 
 [dev-dependencies]
 # The devices, as the tests stand in for them.
@@ -62,6 +63,7 @@ nvdata-ini = { path = "../../../crates/nvdata-ini" }
 nvdata-nif = { path = "../../../crates/nvdata-nif" }
 nvdata-testkit = { path = "../../../crates/nvdata-testkit" }
 nvdiag-contract = { path = "../../../crates/nvdiag-contract" }
+nvdiag-core = { path = "../../../crates/nvdiag-core" }
 nvengine-looks = { path = "../nvengine-looks" }
 nvengine-testkit = { path = "../nvengine-testkit" }
 # The looks and the effects, which the example adds by itself until the engine does.
@@ -79,6 +81,11 @@ test = true
 # A written town, its views and its pieces. Its tests make a small one.
 [[example]]
 name = "town_walk"
+test = true
+
+# The frames of a town or of a game as they are played, and what is too slow in them.
+[[example]]
+name = "frame_lab"
 test = true
 
 # Whether there is a graphics driver is known when it runs, and then it says which test it has.

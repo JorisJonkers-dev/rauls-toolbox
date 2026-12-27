@@ -1,0 +1,151 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! What makes a frame late is planted into the running engine, and the watch has to name it.
+//!
+//! Joins [`nvengine_app::play`] with [`FramesPlugin`]: whether each part of a real frame is timed as what it is shows only when
+//! the engine runs. Nothing is drawn, so it needs no graphics driver. What is planted sleeps, so no test depends on how fast the
+//! machine is.
+
+#[path = "../examples/first_walk/saltwell.rs"]
+mod saltwell;
+
+use std::io::Read as _;
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::mpsc::channel;
+use std::time::Duration;
+
+use bevy::app::{App, Update};
+use bevy::ecs::schedule::IntoScheduleConfigs;
+use bevy::ecs::system::{Local, NonSendMarker};
+use nvdata_testkit::TempDir;
+use nvengine_app::frames::{Cause, Frames, FramesPlugin, Hang, Happens, Stutter, Watch};
+use nvengine_app::play;
+use nvengine_loop::Stage;
+use nvengine_testkit::places::{Size, Village};
+
+use saltwell::{Saltwell, saltwell};
+
+/// The frame in which something is planted. What is usual is known by then.
+const PLANTED: u32 = 100;
+/// How long it takes: far more than anything else in a frame.
+const LONG: Duration = Duration::from_millis(250);
+
+/// The engine with a village, in which this happens once, at this stage. Its files go with the village.
+fn app(home: &TempDir, stage: Stage, plants: impl Fn() + Send + Sync + 'static) -> (App, Saltwell) {
+    let size = Size {
+        cells_around: 0,
+        pixels: 16,
+    };
+    let village = saltwell(size, Village::MORNING, home.path());
+    let mut app = play(village.play.clone(), None);
+    // The marker keeps it on the main thread, as the game itself is: a system without it can run on any.
+    let once = move |_: NonSendMarker, mut frame: Local<'_, u32>| {
+        *frame += 1;
+        if *frame == PLANTED {
+            plants();
+        }
+    };
+    app.add_plugins(FramesPlugin)
+        .add_systems(Update, once.in_set(stage));
+    app.finish();
+    app.cleanup();
+    (app, village)
+}
+
+/// The worst stutter of the engine when this is planted.
+fn worst(name: &str, stage: Stage, plants: impl Fn() + Send + Sync + 'static) -> Stutter {
+    let home = TempDir::new(name);
+    let (mut app, _village) = app(&home, stage, plants);
+    let clock = Arc::clone(&app.world().resource::<Frames>().0);
+    let watch = Watch::new(Arc::clone(&clock), |_| (), |_| ());
+    for _ in 0..PLANTED + 20 {
+        app.update();
+    }
+    // It looks each millisecond, when the machine lets it.
+    let mut stutters = Vec::new();
+    for _ in 0..200 {
+        stutters.extend(watch.stutters());
+        if stutters.iter().any(|one: &Stutter| one.above >= 200.0) {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let worst = stutters
+        .into_iter()
+        .max_by(|one, other| one.above.total_cmp(&other.above));
+    worst.expect("what was planted is a stutter")
+}
+
+#[test]
+fn a_long_tick_is_named_as_one() {
+    let stutter = worst("tick", Stage::Step, || std::thread::sleep(LONG));
+    assert_eq!(stutter.cause, Cause::Ticks, "{stutter}");
+    assert!(stutter.above >= 200.0, "{stutter}");
+}
+
+#[test]
+fn a_wait_outside_of_the_ticks_is_one_of_the_main_world() {
+    let stutter = worst("wait", Stage::Present, || std::thread::sleep(LONG));
+    assert_eq!(stutter.cause, Cause::Game, "{stutter}");
+}
+
+#[test]
+fn a_slow_load_is_named_as_reading_files() {
+    let folder = TempDir::new("disk");
+    let file: PathBuf = folder.path().join("much");
+    std::fs::write(&file, vec![7; 1 << 20]).unwrap();
+    let reads = move || {
+        let mut bytes = Vec::new();
+        let mut file = std::fs::File::open(&file).unwrap();
+        file.read_to_end(&mut bytes).unwrap();
+        // The disk is as slow as this.
+        std::thread::sleep(LONG);
+    };
+    let stutter = worst("load", Stage::Step, reads);
+    if cfg!(target_os = "linux") {
+        assert_eq!(stutter.cause, Cause::Files, "{stutter}");
+        assert!(stutter.read >= 1 << 20, "{stutter}");
+    } else {
+        assert_eq!(stutter.cause, Cause::Ticks, "{stutter}");
+    }
+}
+
+#[test]
+fn a_frame_that_hangs_is_told_while_it_does() {
+    let home = TempDir::new("hang");
+    let (sends, hears) = channel::<Hang>();
+    let hears = std::sync::Mutex::new(hears);
+    let (tells, told) = channel();
+    // The frame waits for the report about itself, and would never end without it.
+    let waits = move || {
+        let hang = hears.lock().unwrap().recv_timeout(Duration::from_secs(4));
+        tells.send(hang.ok()).unwrap();
+    };
+    let (mut app, _village) = app(&home, Stage::Step, waits);
+    let clock = Arc::clone(&app.world().resource::<Frames>().0);
+    let tells = move |hang: &Hang| sends.send(hang.clone()).unwrap();
+    let watch = Watch::new(clock, |_| (), tells);
+    watch.is_at("the well", Duration::from_millis(300));
+    for _ in 0..PLANTED {
+        app.update();
+    }
+    let hang = told.try_recv().unwrap().expect("the hang is told in time");
+    assert_eq!(hang.place, "the well");
+    assert!(hang.to_string().contains("ticks of the game"), "{hang}");
+}
+
+#[test]
+fn what_happens_in_a_frame_is_counted() {
+    let home = TempDir::new("notes");
+    let (mut app, _village) = app(&home, Stage::Step, || ());
+    let clock = Arc::clone(&app.world().resource::<Frames>().0);
+    for _ in 0..40 {
+        app.update();
+    }
+    let frames = clock.takes();
+    let count = |what| frames.iter().map(|frame| frame.happened(what)).sum::<u32>();
+    // The first screen is a menu, and no game runs behind it.
+    assert!(count(Happens::Menu) >= 1);
+    assert_eq!(count(Happens::Tick), 0);
+}

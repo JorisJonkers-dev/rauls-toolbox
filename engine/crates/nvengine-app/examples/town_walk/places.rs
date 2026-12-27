@@ -103,7 +103,16 @@ impl At {
 
     /// The place in this game.
     pub fn stop(self, finder: &mut Finder<'_>, hour: f32) -> Result<Stop, String> {
-        let space = match cells_of(finder.forms, self.space) {
+        let mut stop = self.there(finder.forms, hour)?;
+        if self.look.is_none() {
+            stop.looks_at = stop.eye + finder.way(stop.space, stop.eye) * 10.0;
+        }
+        Ok(stop)
+    }
+
+    /// The place in this game. Who does not say where to look looks to the north.
+    pub fn there(self, forms: Forms<'_>, hour: f32) -> Result<Stop, String> {
+        let space = match cells_of(forms, self.space) {
             [true, _] => Space::Inside(self.space),
             [_, true] => Space::World(self.space),
             _ => {
@@ -112,10 +121,8 @@ impl At {
             }
         };
         let eye = to_bevy(self.place);
-        let way = match self.look {
-            Some(look) => Quat::from_rotation_y(-look.to_radians()) * Vec3::NEG_Z,
-            None => finder.way(space, eye),
-        };
+        let look = self.look.unwrap_or_default();
+        let way = Quat::from_rotation_y(-look.to_radians()) * Vec3::NEG_Z;
         Ok(Stop {
             eye,
             looks_at: eye + way * 10.0,
