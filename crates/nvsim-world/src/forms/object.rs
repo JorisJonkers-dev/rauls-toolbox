@@ -8,7 +8,23 @@ use nvdata_records::Value;
 use nvdata_resolve::FormId;
 use nvsim_core::{Form, FormError, FormKind, FormKinds, FormRecord, Forms};
 
-const MODEL: [u8; 4] = *b"MODL";
+/// The parts of a record that name its first, its second and its fourth model.
+const FIRST: [u8; 4] = *b"MODL";
+const SECOND: [u8; 4] = *b"MOD2";
+const FOURTH: [u8; 4] = *b"MOD4";
+
+/// The parts of a record of this type that can name the model that the world shows. The first one that is there counts.
+///
+/// A weapon and an armour have up to four models. Which of them lies in the world is said by the claims C4 to C8 of
+/// `specs/records/what-is-seen.md`: of a weapon the one for the world, and else the one that is held; of an armour the one of
+/// a man for the ground, and else that of a woman. What somebody wears is made for a body, so it never lies there.
+const fn models(kind: [u8; 4]) -> &'static [[u8; 4]] {
+    match &kind {
+        b"WEAP" => &[FOURTH, FIRST],
+        b"ARMA" | b"ARMO" => &[SECOND, FOURTH],
+        _ => &[FIRST],
+    }
+}
 
 /// The folder that the path in a record counts from. `[hypothesis]`: no page that was read says it.
 const FOLDER: &str = "meshes";
@@ -31,7 +47,7 @@ fn is_symbol(path: &str) -> bool {
 /// What a plugin says about an object of one kind. `KIND` is the type of its record as a number, because Rust takes no
 /// text there.
 ///
-/// The path is in `MODL`, and records of these types have one: `[documented]` by
+/// The path is in `MODL` but for the types in [`models`], and records of the others have one: `[documented]` by
 /// [fopdoc](https://tes5edit.github.io/fopdoc/Fallout3/Records/Subrecords/Model.html) and its page on each type, read
 /// 2026-12-25 and 2026-12-27. That the world shows this model and no other is a `[hypothesis]`.
 ///
@@ -46,13 +62,16 @@ impl<const KIND: u32> Form for ObjectForm<KIND> {
     const KIND: FormKind = FormKind::new(KIND.to_be_bytes());
 
     fn from_record(record: &FormRecord<'_>) -> Result<Self, FormError> {
-        let model = match record.value(MODEL)? {
-            Some(Value::Text(path)) if !path.is_empty() && !is_symbol(&path) => {
-                Some(format!("{FOLDER}\\{path}").into())
+        for part in models(KIND.to_be_bytes()) {
+            let Some(Value::Text(path)) = record.value(*part)? else {
+                continue;
+            };
+            if !path.is_empty() {
+                let model = (!is_symbol(&path)).then(|| format!("{FOLDER}\\{path}").into());
+                return Ok(Self { model });
             }
-            _ => None,
-        };
-        Ok(Self { model })
+        }
+        Ok(Self { model: None })
     }
 }
 
@@ -78,10 +97,9 @@ macro_rules! objects {
     };
 }
 
-// A weapon and an armour are not here: they have more than one model, and which of them lies in the world is open.
 objects!(
-    b"ACTI" b"ALCH" b"AMMO" b"BOOK" b"CCRD" b"CHIP" b"CMNY" b"CONT" b"DOOR" b"FURN" b"IMOD" b"KEYM" b"LIGH" b"MISC"
-    b"MSTT" b"NOTE" b"SCOL" b"STAT" b"TACT" b"TERM"
+    b"ACTI" b"ALCH" b"AMMO" b"ARMA" b"ARMO" b"BOOK" b"CCRD" b"CHIP" b"CMNY" b"CONT" b"DOOR" b"FURN" b"IMOD" b"KEYM"
+    b"LIGH" b"MISC" b"MSTT" b"NOTE" b"SCOL" b"STAT" b"TACT" b"TERM" b"WEAP"
 );
 
 #[cfg(test)]
@@ -102,8 +120,8 @@ mod tests {
             model(RecordSpec::new(b"DOOR", 2), b"made\\door.nif\0"),
             object(3),
             model(object(4), b"\0"),
-            // It has two models, and nobody asked which one it is.
-            model(RecordSpec::new(b"WEAP", 5), b"made\\weapon.nif\0"),
+            // Nobody reads what a tree looks like here.
+            model(RecordSpec::new(b"TREE", 5), b"made\\tree.nif\0"),
         ];
         let game = Game::new(&[("Base.esm", &[], &records)]);
         assert!(game.problems.is_empty(), "{:?}", game.problems);
@@ -146,6 +164,60 @@ mod tests {
         assert_eq!(problems.len(), kinds.len(), "{problems:#?}");
         let is_told = |problem: &String| problem.contains("3 is left out: MODL");
         assert!(problems.iter().all(is_told), "{problems:#?}");
+    }
+
+    #[test]
+    fn a_weapon_and_an_armour_that_lie_somewhere_show_their_model_for_the_world() {
+        // The names of the parts in the order of the record, so a path says from which part it is.
+        const PARTS: [&[u8; 4]; 4] = [b"MODL", b"MOD2", b"MOD3", b"MOD4"];
+        let shows = |kind: &[u8; 4], has: [Option<&[u8]>; 4]| {
+            let parts = PARTS.iter().zip(has);
+            let record = parts.fold(RecordSpec::new(kind, 1), |record, (part, path)| {
+                path.map_or(record.clone(), |path| record.sub(part, path))
+            });
+            let game = Game::new(&[("Base.esm", &[], &[record])]);
+            assert!(game.problems.is_empty(), "{:?}", game.problems);
+            model_of(&game.stores(), id(0, 1))
+        };
+        let [first, second, third, fourth] = [&b"1.nif\0"[..], b"2.nif\0", b"3.nif\0", b"4.nif\0"];
+        let all = [Some(first), Some(second), Some(third), Some(fourth)];
+        let without = |parts: &[usize]| {
+            let mut has = all;
+            for part in parts {
+                has[*part] = None;
+            }
+            has
+        };
+        let empty = |part: usize| {
+            let mut has = all;
+            has[part] = Some(b"\0");
+            has
+        };
+        for (kind, has, expected) in [
+            (b"WEAP", all, Some("4")),
+            (b"WEAP", without(&[3]), Some("1")),
+            (b"WEAP", empty(3), Some("1")),
+            // Such are the weapons that are worn on a hand.
+            (b"WEAP", without(&[0]), Some("4")),
+            // A case of a cartridge and a scope are no weapon.
+            (b"WEAP", without(&[0, 3]), None),
+            (b"ARMO", all, Some("2")),
+            (b"ARMO", without(&[1]), Some("4")),
+            (b"ARMO", empty(1), Some("4")),
+            // What is worn is made for a body.
+            (b"ARMO", without(&[1, 3]), None),
+            (b"ARMA", all, Some("2")),
+            (b"ARMA", without(&[1, 3]), None),
+        ] {
+            let found = shows(kind, has);
+            let expected = expected.map(|name| format!("meshes\\{name}.nif"));
+            assert_eq!(
+                found.as_deref(),
+                expected.as_deref(),
+                "{} {has:?}",
+                kind.escape_ascii()
+            );
+        }
     }
 
     /// Of what a group was put together is in its record too, and it is still one thing with one model.
