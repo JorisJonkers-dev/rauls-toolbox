@@ -91,4 +91,6 @@ So the hypothesis holds that few models have a sign: one in a hundred moves by t
 
 **Joints that contain another one (C41):** 129 and 60 give way, and one in each game breaks. All of them read to their end. Whether their outer or their inner pair of bodies counts was not looked at.
 
+**The report of this repository**, run on the same day over both games, gives the same numbers for trees, cloth, what hangs, lines and the points of joints. It counts a model again for each archive that has it, 20,723 in New Vegas, and it does not know the records, so the grass is among its bushes.
+
 No list of what should move exists, so this says how often the rule answers, and not how often it is right.
