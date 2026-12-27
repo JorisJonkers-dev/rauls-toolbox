@@ -226,7 +226,7 @@ People throw shadows like everything else, the plain figures too. The street of 
 
 **The three pictures take turns** (`src/turns.rs`) when the game is fast enough, which is while frames are drawn beside the game and take 5 ms or less. At 400 frames in a second and more a frame draws one of the three anew: the nearest in every second frame, each of the others in every fourth. Between 200 and 400 it draws two, the nearest always. A picture that is kept is looked at with the numbers with which it was drawn, so the shadow of what stands still is where it always was, however the camera moves. One that no longer holds all that the camera sees is drawn at once, and none gets older than 10 ms, the nearest 5 ms. With a second camera, such as that of a mirror in the water, all are drawn.
 
-**A shadow begins at the foot.** So that a surface throws no shadow on itself, Bevy looks up a place a little above it: 1.8 dots of the picture above it, and 2 cm towards the light. With the sun low that left a gap between a foot and its shadow, of some 20 cm where the second picture is used. Here it is one dot. With less than that surfaces get darker by themselves.
+**A thing loses a little of its height in its shadow.** So that a surface throws no shadow on itself, a place a little above it is looked up. With the 1.8 dots of Bevy that is about 10 cm where the second picture is used, so the foot of somebody had no shadow there, and that of the leg began beside it. Here it is 1.3 dots, or 7 cm. With less, plain walls and slopes far away get stripes: two points beside each other differ by up to 15 of 255 with 0.6 dots, by 7 with 1.0, by 3 with 1.3 and by 1 with 1.8. A step of the drawing test holds it from both sides.
 
 ## A picture in memory
 
