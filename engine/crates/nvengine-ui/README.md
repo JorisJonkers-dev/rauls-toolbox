@@ -35,7 +35,7 @@ A screen is a pure function: what the simulation says and what the player chose 
 | `start.rs` | The first screen: the name of the game or of the made-up world, the entries, a card with the last save, and behind them a picture | The name, what the player can do there, and what it knows about the last save |
 | `pause.rs` | The pause with its entries, where the player is, his quest and how he stands; and as a second menu on top of it the question before he leaves | Whether he plays alone, as the host or as a guest; whether he can save and load; what is saved; a `Here` with what the simulation knows; how long the question is there |
 | `settings.rs` | The pages of the original with its options, and those of ours below them, which of them are changed, and a panel about the one with the focus; and the question before a page gets its defaults | Each setting that the engine has, with its part and its default, and the game that is played |
-| `loading.rs` | The place that is loaded, a tip, the day and the moon there, and how far it is | A `Loading`, whenever more of it is there |
+| `loading.rs` | [The place that is loaded](#the-loading-screen), a hint, the day and the moon there, something that turns, and how far it is | A `Loading`, whenever more of it is there |
 
 What is not known is `None` in all of them, and then the panel, the line or the card for it is not there. Nothing is made up.
 
@@ -46,6 +46,30 @@ What is not known is `None` in all of them, and then the panel, the line or the 
 **The picture is a table** at the top of each file, `PICTURE`: for each part where it stands and how it looks. What a screen has and the order of it follow the menus of the original, as far as its manual and our specs say; the rest is marked `[hypothesis]`. What this engine adds, such as who leads and the votes, stands below that. The words are our own.
 
 **A new one** is a file in that folder, which the build finds, and its words in `src/texts.rs`. No list changes. Its tests, in `src/screens/<name>/tests.rs`, read it as plain text. `cargo fmt` does not find these files, so format them with `rustfmt --edition 2024 <file>`.
+
+## The loading screen
+
+`loading.rs` has the menu, and two files of its folder what is behind it.
+
+**`spinner.rs`** is the list of what can turn: nine spinners by their words, and `WhichSpinner`, what the player chose. An arrangement says where one stands, `Drawn::Spinner`, and `nvengine-ui-bevy` draws it.
+
+**`hints.rs`** is the table of all hints. Each has its text, `only`, all that has to be so for it, and `from`, why it is true. `Hints::next` gives the next one that fits, and none twice before all were there. To add one, write a line in that table:
+
+- one or two short sentences in plain English, in our own words, no longer than two lines on the smallest screen;
+- the name of an action in braces where its key stands, such as `{body.jump}`. A hint about an action without a key is not shown;
+- in `from` the setting or the crate that does it here, or the claims of `specs/` that say it of the games. A test looks whether those are `[documented]`.
+
+The claims stand on these public pages. No sentence of any of them is in a hint.
+
+- The manuals of [New Vegas](https://store.steampowered.com/manual/22380) and [Fallout 3](https://store.steampowered.com/manual/22300) on Steam
+- The wiki of the Garden of Eden Creation Kit, [geckwiki.com](https://geckwiki.com/index.php?title=Settings): the page of settings and those of the script functions that the claims name
+- The records of [weapons](https://tes5edit.github.io/fopdoc/FalloutNV/Records/WEAP.html), [ammunition](https://tes5edit.github.io/fopdoc/FalloutNV/Records/AMEF.html) and [creatures](https://tes5edit.github.io/fopdoc/FalloutNV/Records/CREA.html) at fopdoc
+- The guides at [gamerguides.com](https://www.gamerguides.com/fallout-new-vegas/guide/character-creation/skills) and [gamepressure.com](https://www.gamepressure.com/fallout3/threats/z81689)
+- Wikipedia on [New Vegas](https://en.wikipedia.org/wiki/Fallout:_New_Vegas) and [Fallout 3](https://en.wikipedia.org/wiki/Fallout_3)
+- [Combat and difficulty in Fallout 3](https://gq-game-mods.blogspot.com/2012/03/fallout-3-combat-and-difficulty.html), [New Vegas beside Fallout 3](https://wuphonsreach.github.io/blog/2010/10/23/fonv-new-vegas-vs-fallout-3.html) and [companions in Fallout 3](https://www.thegamer.com/fallout-3-things-companions-no-sense/)
+- The page of [a mod about noticing](https://www.nexusmods.com/newvegas/mods/66347?tab=docs)
+
+**A screen from elsewhere**, such as one from the files of the player, gives a `Loading` its own `picture`, by its path in the game or by a role that somebody gave it before, its text as the `tip`, and `letters`, the colour of all that is written. Its picture keeps its own colours, and its text gets up to six lines.
 
 ## Where the parts stand
 
@@ -108,7 +132,8 @@ The menu stays the one of `screens`, with its entries, its words and what follow
 | `bar` | `text`, `value`, `most`. A `note` stands in place of its number | |
 | `goal` | `text`, `done` | |
 | `moon` | `text`, `lit` in percent, `grows` | |
-| `picture` | `role` | |
+| `picture` | `role`, or `file` for one of the game; `letters`, the colour of the letters that belong to it, as one number | |
+| `spinner` | `turns`, the word of a spinner. It is seen where an arrangement says its place | |
 
 The first part can have `across` and `down`: whether the menu stands at the `start`, in the `middle` or at the `end` of the screen, from left to right and from top to bottom. Nothing draws that yet: a menu without an arrangement is in the middle.
 

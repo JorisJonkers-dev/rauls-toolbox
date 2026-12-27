@@ -3,6 +3,7 @@
 //! What a player can choose about the menus.
 
 use nvengine_settings::{SettingDef, SettingKey, Settings};
+use nvengine_ui::screens::loading::spinner::WhichSpinner;
 use nvengine_ui::tiles::WhichFace;
 use nvengine_ui::{DisplayColour, Game, GameLook, Palette, Theme};
 
@@ -18,6 +19,10 @@ pub const COLOUR: SettingKey<String> = SettingKey::new("ui.colour.display");
 pub const MENU_FILES: SettingKey<String> = SettingKey::new("ui.menu-files");
 /// Whether nothing on the screen moves by itself.
 pub const LESS_MOTION: SettingKey<bool> = SettingKey::new("ui.less-motion");
+/// What turns on the loading screen. [`WhichSpinner`] reads the word.
+pub const SPINNER: SettingKey<String> = SettingKey::new("ui.loading-spinner");
+/// Whether the loading screen says how to play.
+pub const HINTS: SettingKey<bool> = SettingKey::new("ui.loading-hints");
 
 /// The word for what the game says, and its mods.
 const OF_THE_GAME: &str = "auto";
@@ -36,7 +41,7 @@ const FACES: [(&str, WhichFace); 3] = [
     ("files", WhichFace::Files),
 ];
 
-pub fn defs() -> [SettingDef; 6] {
+pub fn defs() -> [SettingDef; 8] {
     let looks: Vec<_> = [OF_THE_GAME]
         .into_iter()
         .chain([LIKE_THE_ORIGINAL])
@@ -46,6 +51,7 @@ pub fn defs() -> [SettingDef; 6] {
         .into_iter()
         .chain(COLOURS.map(|(word, _)| word))
         .collect();
+    let spinners: Vec<_> = WhichSpinner::words().collect();
     [
         SettingDef::number(
             SIZE,
@@ -86,6 +92,19 @@ pub fn defs() -> [SettingDef; 6] {
             "Reduce motion",
             "Turns off fades and movement in the menus.",
             false,
+        ),
+        SettingDef::choice(
+            SPINNER,
+            "Loading spinner",
+            "What turns while a place loads. Auto is a roulette wheel in New Vegas and a radiation sign in Fallout 3.",
+            &spinners,
+            WhichSpinner::AUTOMATIC,
+        ),
+        SettingDef::switch(
+            HINTS,
+            "Loading screen hints",
+            "Shows hints on how to play while a place loads.",
+            true,
         ),
     ]
 }

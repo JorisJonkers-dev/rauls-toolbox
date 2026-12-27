@@ -12,7 +12,6 @@
 use std::time::Duration;
 
 use bevy::app::{App, Plugin, Update};
-use bevy::ecs::message::MessageReader;
 use bevy::ecs::resource::Resource;
 use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::system::{Commands, Res, ResMut};
@@ -34,6 +33,7 @@ use nvsim_time::stores::clock::clock_in;
 use nvsim_world::Space;
 use nvsim_world::stores::spaces::{SPACES, space_of};
 
+use crate::arrive::Answers;
 use crate::beside::Notes;
 use crate::menu::close;
 use crate::play::Enters;
@@ -136,7 +136,7 @@ fn enter(game: &mut RunningGame, enters: &Enters) {
 )]
 pub(crate) fn follow(
     mut commands: Commands<'_, '_>,
-    mut answers: MessageReader<'_, '_, Answered>,
+    mut answers: Answers<'_, '_>,
     mut menus: ResMut<'_, Menus>,
     mut saves: ResMut<'_, Saves>,
     mut session: ResMut<'_, Session>,
@@ -144,7 +144,7 @@ pub(crate) fn follow(
     mut game: Option<ResMut<'_, RunningGame>>,
     play: Res<'_, Play>,
 ) {
-    for Answered(answer) in answers.read() {
+    for Answered(answer) in &answers.read() {
         if let Some(wish) = start::Wish::of(answer) {
             let begun = match wish {
                 start::Wish::NewGame => begin(&play, None),

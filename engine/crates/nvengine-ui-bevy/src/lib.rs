@@ -23,11 +23,13 @@ mod files;
 mod free;
 mod hear;
 mod keys;
+mod loading;
 mod measure;
 mod menus;
 mod pieces;
 mod settings;
 pub mod settings_page;
+mod spinner;
 mod tones;
 
 use bevy::app::{App, Plugin, PluginGroup, PluginGroupBuilder};
@@ -41,8 +43,9 @@ use nvengine_ui::PlayerId;
 pub use engine_menus::{Playing, close_loading, open_pause, open_start, show_loading};
 pub use files::{BindingsOfMenus, ColoursOfTheGame};
 pub use free::{Fonts, Pictures};
+pub use loading::{Coming, DarkSystems, LoadingScreen, OwnScreen};
 pub use menus::{Answered, MenuSystems, Menus, MenusPlugin, ThemeOfMenus, open};
-pub use settings::{CLEAR_COLOURS, COLOUR, LESS_MOTION, LOOK, MENU_FILES, SIZE};
+pub use settings::{CLEAR_COLOURS, COLOUR, HINTS, LESS_MOTION, LOOK, MENU_FILES, SIZE, SPINNER};
 
 /// Draws the menu on top.
 #[derive(Debug, Clone, Copy, Default)]
@@ -73,5 +76,6 @@ impl PluginGroup for UiPlugins {
             .add(UiRenderPlugin)
             .add(MenusPlugin { player })
             .add(DrawMenusPlugin)
+            .add(spinner::DrawSpinnersPlugin)
     }
 }

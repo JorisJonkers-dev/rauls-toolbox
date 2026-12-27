@@ -18,6 +18,8 @@ use nvplay_contract::game::Game;
 
 use crate::arrange::{Font, Tint};
 use crate::model::MenuId;
+use crate::screens::loading::hints::Only;
+use crate::screens::loading::spinner::Spinner;
 use crate::screens::{pause, settings, start};
 use crate::theme::{Colour, Palette, Theme};
 
@@ -36,6 +38,20 @@ pub const PICTURES_OF_FALLOUT_3: [&str; 4] = [
 
 /// The roles of the pictures while something is loaded: in the look of New Vegas, and in that of Fallout 3.
 pub const WHILE_LOADING: [&str; 2] = ["loading new-vegas", "loading fallout-3"];
+
+/// What turns while something is loaded, when the player leaves it to the game.
+#[must_use]
+pub const fn spinner_of(game: Game) -> Spinner {
+    match game {
+        Game::NewVegas => Spinner::Wheel,
+        Game::Fallout3 => Spinner::Radiation,
+    }
+}
+
+/// A hint that is only true in New Vegas.
+pub(crate) const ONLY_IN_NEW_VEGAS: Only = Only::In(Game::NewVegas);
+/// A hint that is only true in Fallout 3.
+pub(crate) const ONLY_IN_FALLOUT_3: Only = Only::In(Game::Fallout3);
 
 /// Who has to be named beside the picture of a role. Nothing: its licence does not ask for that, as in the public domain.
 #[must_use]

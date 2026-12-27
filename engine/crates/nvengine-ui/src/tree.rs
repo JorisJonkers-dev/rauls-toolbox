@@ -175,6 +175,7 @@ impl Part {
                 | Kind::Goal { .. }
                 | Kind::Moon { .. }
                 | Kind::Picture { .. }
+                | Kind::Spinner { .. }
                 | Kind::Bar { .. } => false,
                 Kind::Page { .. }
                 | Kind::Button { .. }

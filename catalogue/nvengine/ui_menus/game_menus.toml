@@ -33,8 +33,8 @@ notes = "First version. [documented] docs/design/engine-side.md; official manual
 [[item]]
 id = "loading_screen"
 title = "Show progress, tips and pictures while loading"
-status = "missing"
-notes = "First version. [documented] crates/nvdata-records/layouts/fnv/lscr.json LNAM, WMI1; crates/nvdata-records/layouts/fnv/lsct.json DATA."
+status = "partial"
+notes = "First version. [documented] crates/nvdata-records/layouts/fnv/lscr.json LNAM, WMI1; crates/nvdata-records/layouts/fnv/lsct.json DATA. Built: when a game begins or is loaded, at a door and after a fast journey, a picture, the name and the hour of the place, how much of it is read, a spinner and hints, all of our own (docs/features/loading-screens.md). Missing: the loading screens in the files of the two games and of their mods."
 
 [[item]]
 id = "missing_content"

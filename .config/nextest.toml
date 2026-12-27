@@ -55,11 +55,11 @@ slow-timeout = { period = "60s", terminate-after = 15 }
 # These draw. The first draws everything that the engine can draw, in one program, because some drivers compile the
 # shaders for every program anew. The Windows runners have no graphics card: 115 s to over 180 s there, 10 s to 75 s on the
 # others. The second is a program of its own, so its shaders are compiled once more, and so is each of those of
-# nvengine-wgpu-screen, one for every folder of effects. The last draws every menu in every look: 160 s on a Windows runner
-# before the menus had photographs, and there is more to draw since. More periods, not a retry. They begin before all others,
-# because they are the longest and take turns.
+# nvengine-wgpu-screen, one for every folder of effects. The menus are drawn in every look: 160 s on a Windows runner
+# before they had photographs, and there is more to draw since. The spinners have nine shaders, each in two looks. More periods,
+# not a retry. They begin before all others, because they are the longest and take turns.
 [[profile.default.overrides]]
-filter = "test(=the_made_up_world_is_in_the_picture) | test(=a_made_up_part_draws_through_the_seam) | test(/^drawn::/) | test(=the_menus_are_in_the_picture)"
+filter = "test(=the_made_up_world_is_in_the_picture) | test(=a_made_up_part_draws_through_the_seam) | test(/^drawn::/) | test(=the_menus_are_in_the_picture) | test(=every_spinner_is_drawn_and_turns)"
 test-group = "drawing"
 priority = 100
 slow-timeout = { period = "60s", terminate-after = 8 }

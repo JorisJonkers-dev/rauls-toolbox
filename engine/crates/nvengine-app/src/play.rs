@@ -27,6 +27,7 @@ use nvsim_core::Grants;
 use nvsim_game::Simulation;
 use nvsim_world::Space;
 
+use crate::arrive::ArrivePlugin;
 use crate::beside::BesidePlugins;
 use crate::pointer::PointerPlugin;
 use crate::rest::RestPlugin;
@@ -116,6 +117,7 @@ impl PluginGroup for GamePlugins {
         let is_drawn = self.is_drawn;
         group
             .add(SessionPlugin)
+            .add(ArrivePlugin)
             .add(RestPlugin)
             .add(PointerPlugin)
             .add(TalkPlugin)

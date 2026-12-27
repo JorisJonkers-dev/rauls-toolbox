@@ -14,6 +14,7 @@ use nvengine_ui::{
 
 use super::{Build, LINE, LINE_OF_TEXT, colour};
 use crate::art::{Shows, Turn, What};
+use crate::spinner::Spins;
 
 /// How the numbers of an arrangement come to the screen: how large one of them is, and where its left and upper end are.
 #[derive(Clone, Copy)]
@@ -287,6 +288,13 @@ impl<'a> Build<'a> {
                 self.track(holder, *share, self.theme.accent);
             }
             Drawn::Moon(moon) => self.moon(within, rect, *moon),
+            Drawn::Spinner(spinner, share) => {
+                let node = self.put(Some(within), at(rect));
+                self.pieces[node].spins = Some(Spins {
+                    spinner: *spinner,
+                    share: *share,
+                });
+            }
             Drawn::Hints(hints, letters) => {
                 self.hints(within, rect, hints, letters.size * unit.size);
             }

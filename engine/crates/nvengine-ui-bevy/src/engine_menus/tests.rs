@@ -149,11 +149,8 @@ fn the_loading_screen_goes_on_and_nobody_leaves_it() {
     let mut player = Player::new(Playing::default());
     let at = |share| Loading {
         place: "The dry road".to_owned(),
-        tip: String::new(),
-        when: None,
-        moon: None,
-        picture: None,
         share,
+        ..Loading::default()
     };
     let mut shows = |share| {
         show_loading(

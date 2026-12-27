@@ -32,11 +32,13 @@ use nvengine_ui::{Places, Rect, Shown, Side, Theme, UiRenderer};
 
 use crate::art::{self, Fitted};
 use crate::free::{self, Fonts};
+use crate::loading;
 use crate::menus::{MenuSystems, Menus, ThemeOfMenus};
 use crate::pieces::{Piece, Spot, pieces};
+use crate::spinner::{self, Spinning};
 
 /// The menus are drawn over everything else.
-const ON_TOP: i32 = 1_000;
+pub const ON_TOP: i32 = 1_000;
 /// How long the boxes of a closed menu stay. The same one is often opened again.
 const STAY: Duration = Duration::from_secs(10);
 /// How many of them go in one frame.
@@ -86,10 +88,19 @@ struct Where(Spot);
 /// Adds the systems that draw. They need `UiPlugin` and `TextPlugin` of Bevy.
 pub fn add(app: &mut App) {
     free::add(app);
+    loading::draw(app);
     app.init_resource::<Drawing>()
+        .init_resource::<Spinning>()
         .add_systems(
             Update,
-            (scale, show, bring_up_to_date, let_go, art::systems())
+            (
+                scale,
+                show,
+                bring_up_to_date,
+                let_go,
+                art::systems(),
+                spinner::systems(),
+            )
                 .chain()
                 .in_set(Stage::Present)
                 .in_set(MenuSystems::Draw),
@@ -135,11 +146,13 @@ fn bring_up_to_date(
     mut commands: Commands<'_, '_>,
     mut drawing: ResMut<'_, Drawing>,
     fonts: Res<'_, Fonts>,
+    mut spinning: ResMut<'_, Spinning>,
 ) {
     let Some(wanted) = drawing.wanted.take() else {
         return;
     };
     let hides = wanted.is_empty();
+    spinning.hide(hides);
     if hides != drawing.hidden_for.is_some()
         && let Some((first, _)) = drawing.there.first()
     {
@@ -155,7 +168,14 @@ fn bring_up_to_date(
         return;
     }
     drawing.hidden_for = None;
-    let shape = |piece: &Piece| (piece.within, piece.words.is_some(), piece.shows.is_some());
+    let shape = |piece: &Piece| {
+        let has = [
+            piece.words.is_some(),
+            piece.shows.is_some(),
+            piece.spins.is_some(),
+        ];
+        (piece.within, has)
+    };
     let there = drawing.there.iter().map(|(_, piece)| shape(piece));
     if there.eq(wanted.iter().map(shape)) {
         for ((entity, old), new) in drawing.there.iter_mut().zip(wanted) {
@@ -255,6 +275,9 @@ fn dress(entity: &mut EntityCommands<'_>, piece: &Piece, had_a_fade: bool, fonts
     // Its box has the size that it has without the picture, so that is put into it again.
     if let Some(shows) = &piece.shows {
         entity.insert(shows.clone()).remove::<(Fitted, ImageNode)>();
+    }
+    if let Some(spins) = piece.spins {
+        entity.insert(spins);
     }
     match &piece.spot {
         Some(spot) => entity.insert(Where(spot.clone())),

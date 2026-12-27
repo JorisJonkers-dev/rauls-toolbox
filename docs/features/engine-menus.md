@@ -33,7 +33,7 @@ Partly built, as an example for whoever works on the engine. The menus work and 
 game come out of its menu files. Missing: a program that plays the two games with them, the calls with which a mod asks for a menu, and
 for the two original games the list of which tile of their menu files is which part. No menu file of a real game was tried yet.
 
-The loading screen is drawn, and nothing in the engine shows it yet. What the simulation does not have is left out and never made up:
+[The loading screen](loading-screens.md) opens in every game that the engine plays. What the simulation does not have is left out and never made up:
 in a game that the engine runs, the pause menu shows the day, the clock, the moon, health and action points, and no level and no quest.
 The main menu shows no card of the last save there, because a save does not say yet where it was made. The example shows all of it, for a
 world that has it.
@@ -94,6 +94,7 @@ They are on the page **Interface**, but for the last one, which is under **Contr
 | **HUD colour** (`ui.colour.display`): the one colour of the menus, and that of what you see while you play | `auto`, that of the game; `amber`; `green`; `blue`; `white` | `auto` | at once |
 | **Menus from mods** (`ui.menu-files`): whether the main menu, the pause menu and the settings are ours or come out of menu files | `auto`, out of a file when a mod brings it; `ours`, always our own; `files`, always out of a file, also out of that of the game | `auto` | at once |
 | **Reduce motion** (`ui.less-motion`): nothing fades, and nothing moves by itself | on or off | off | at once |
+| **Loading spinner** (`ui.loading-spinner`) and **Loading screen hints** (`ui.loading-hints`): what turns while a place loads, and whether hints are shown | see [the loading screen](loading-screens.md#the-settings) | `auto`, on | with the next one |
 | `input.bind.ui.menu`: opens the pause menu while you play | keys and buttons | Escape; Start on a controller | at once |
 
 The settings have the pages **Gameplay**, **Display**, **Audio** and **Controls**, with the options of the originals in their order. An
