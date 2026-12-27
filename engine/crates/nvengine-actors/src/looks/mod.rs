@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! From the records of a person to the files that show them.
+//! From the records of a person or a creature to the files that show them.
 //!
 //! What the records say is worked out in [`nvsim_actors::forms::looks`]. Here it becomes [`PersonFiles`](crate::PersonFiles): which models go
 //! together, and what is changed in each of them. [`names`] has the names of the files that no record says, and is the one
-//! place to correct them. The claims are those of `specs/actors/looks-of-a-person.md`.
+//! place to correct them. The claims are those of `specs/actors/looks-of-a-person.md` and
+//! `specs/actors/looks-of-a-creature.md`.
 
+mod creatures;
 mod files;
 mod names;
 #[cfg(test)]
@@ -40,6 +42,8 @@ struct Known {
     people: BTreeMap<FormId, FormId>,
     /// By the skeleton and by who moves it.
     moves: HashMap<(Arc<str>, Who), Arc<MoveFiles>>,
+    /// See [`Records::missing`].
+    missing: BTreeSet<Arc<str>>,
 }
 
 /// The game and its files.
@@ -59,9 +63,10 @@ struct Game<'w> {
 fn look_up(
     game: Game<'_>,
     people: Query<'_, '_, &Person>,
-    mut known: ResMut<'_, Known>,
+    known: ResMut<'_, Known>,
     mut files: ResMut<'_, FilesOfPeople>,
 ) {
+    let known = known.into_inner();
     if game.deltas.start.is_some() {
         // Another game can have other plugins.
         *known = Known::default();
@@ -83,6 +88,7 @@ fn look_up(
             forms: running.world().stores().forms(),
             has: &|path: &str| source.0.provider(path).is_some(),
             moves: &mut known.moves,
+            missing: &mut known.missing,
         };
         let new = records.files(base, person.as_u64());
         files.of_records.remove(person);
@@ -99,8 +105,8 @@ fn look_up(
     }
 }
 
-/// The files of a person with this record, or nothing when it says too little to show somebody. `luck` says what the lists of
-/// the record give: whoever asks takes a number of the one who stands there.
+/// The files of a person or a creature with this record, or nothing when it says too little to show somebody. `luck` says
+/// what the lists of the record give: whoever asks takes a number of the one who stands there.
 #[must_use]
 pub fn files_of(
     forms: Forms<'_>,
@@ -112,6 +118,7 @@ pub fn files_of(
         forms,
         has: &|path: &str| source.provider(path).is_some(),
         moves: &mut HashMap::new(),
+        missing: &mut BTreeSet::new(),
     };
     records.files(base, luck)
 }

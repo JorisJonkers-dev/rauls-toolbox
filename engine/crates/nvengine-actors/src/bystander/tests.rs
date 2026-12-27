@@ -19,6 +19,7 @@ use nvsim_actors::commands::join;
 use nvsim_actors::{ActorCommand, CharacterId, FIRST};
 use nvsim_core::{CommandSource, Grants};
 use nvsim_game::{Setup, Simulation};
+use nvsim_testkit::looks::{CreatureSpec, creature};
 use nvsim_testkit::records::{WORLD, ground, world};
 use nvsim_testkit::{Plugins, id, object, placed, schema};
 use nvsim_world::Space;
@@ -32,7 +33,9 @@ const FAR: u32 = 0x61;
 const STONE: u32 = 0x62;
 const GONE: u32 = 0x63;
 const GUARD: u32 = 0x64;
+const GUN: u32 = 0x65;
 const SOMEBODY: u32 = 9;
+const CREATURE: u32 = 0xA;
 
 #[test]
 fn who_looks_at_a_place_is_turned_to_it_clockwise_from_north() {
@@ -52,6 +55,7 @@ fn who_looks_at_a_place_is_turned_to_it_clockwise_from_north() {
 fn a_turn_takes_the_shorter_way_and_its_time() {
     let mut bystander = Bystander {
         entity: Entity::PLACEHOLDER,
+        notices: true,
         position: Position::new([0.0; 3]).unwrap(),
         around: [0; 2],
     };
@@ -64,14 +68,18 @@ fn a_turn_takes_the_shorter_way_and_its_time() {
     assert_eq!(turned(64_000), [64_000; 2]);
 }
 
-/// A game in which a plugin has put two people and a stone, and the player comes to the south of one of them.
+/// A game in which a plugin has put two people, a creature and a stone, and the player comes to the south of one of them.
 fn game() -> RunningGame {
     let stands = |local, base, x: f32, y: f32| placed(local, base, [x, y, ground([x, y, 0.0])]);
-    // Too far away to look at anybody, and turned to the east.
-    let place = [2500.0, 1500.0, 0.0, 0.0, 0.0, FRAC_PI_2].map(f32::to_le_bytes);
-    let guard = RecordSpec::new(b"ACHR", GUARD)
-        .sub(b"NAME", &SOMEBODY.to_le_bytes())
-        .sub(b"DATA", &place.concat());
+    let to_the_east = |kind, local, base: u32, x: f32| {
+        let place = [x, 1500.0, 0.0, 0.0, 0.0, FRAC_PI_2].map(f32::to_le_bytes);
+        let record = RecordSpec::new(kind, local).sub(b"NAME", &base.to_le_bytes());
+        record.sub(b"DATA", &place.concat())
+    };
+    // Too far away to look at anybody.
+    let guard = to_the_east(b"ACHR", GUARD, SOMEBODY, 2500.0);
+    // As near as the smith.
+    let gun = to_the_east(b"ACRE", GUN, CREATURE, 900.0);
     let near = vec![
         stands(SMITH, SOMEBODY, 1000.0, 1500.0),
         stands(STONE, 7, 1100.0, 1500.0),
@@ -81,8 +89,10 @@ fn game() -> RunningGame {
             ..stands(GONE, SOMEBODY, 1200.0, 1500.0)
         },
         guard,
+        gun,
     ];
-    let others = [object(7), RecordSpec::new(b"NPC_", SOMEBODY)];
+    let creature = creature(CREATURE, &CreatureSpec::default());
+    let others = [object(7), RecordSpec::new(b"NPC_", SOMEBODY), creature];
     let others = others.into_iter();
     let others = others.fold(GroupSpec::top(b"MISC"), GroupSpec::record);
     let far = vec![stands(FAR, SOMEBODY, 9000.0, 1500.0)];
@@ -131,7 +141,7 @@ fn drawn(app: &App) -> Vec<InstanceId> {
 }
 
 #[test]
-fn the_people_of_a_plugin_stand_near_the_player_and_look_at_who_comes() {
+fn the_people_of_a_plugin_stand_near_the_player_and_look_at_who_comes_and_a_creature_does_not() {
     let mut app = App::new();
     app.add_plugins((LoopPlugins, InputPlugins, MirrorPlugins, AssetPlugins))
         .add_plugins((WorldPlugins, RenderPlugins, ActorPlugins))
@@ -146,8 +156,8 @@ fn the_people_of_a_plugin_stand_near_the_player_and_look_at_who_comes() {
     }
     let space = app.world().resource::<CameraSpace>().0;
     assert_eq!(space, Some(Space::World(id(0, WORLD))));
-    let [smith, guard] = [SMITH, GUARD].map(|local| InstanceId(id(0, local)));
-    assert_eq!(drawn(&app), [smith, guard]);
+    let [smith, guard, gun] = [SMITH, GUARD, GUN].map(|local| InstanceId(id(0, local)));
+    assert_eq!(drawn(&app), [smith, guard, gun]);
     let state = app.world().resource::<Figures>().0[&smith].clone();
     let at = [1000.0, 1500.0, 0.0];
     assert_eq!(state.place, to_bevy([at[0], at[1], ground(at)]));
@@ -155,8 +165,10 @@ fn the_people_of_a_plugin_stand_near_the_player_and_look_at_who_comes() {
     let looks = state.rotation * Vec3::NEG_Z;
     assert!(looks.distance(Vec3::Z) < 1e-3, "{looks}");
 
-    let looks = app.world().resource::<Figures>().0[&guard].rotation * Vec3::NEG_Z;
-    assert!(looks.distance(Vec3::X) < 1e-3, "{looks}");
+    for still in [guard, gun] {
+        let looks = app.world().resource::<Figures>().0[&still].rotation * Vec3::NEG_Z;
+        assert!(looks.distance(Vec3::X) < 1e-3, "{still:?} {looks}");
+    }
 
     // The game is over, and nobody is there.
     app.world_mut().remove_resource::<RunningGame>();
