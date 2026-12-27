@@ -19,7 +19,9 @@ use nvsim_world::rows::cell::{CellRow, LandRow, cells};
 use nvsim_world::rows::reference::ReferenceRow;
 
 use super::convert::{Contexts, is_model};
-use super::{PROBLEM_ROWS, Part, Placed, RECORD_ROWS, START_ROWS, UNUSED_ROWS, far_land, people};
+use super::{
+    PROBLEM_ROWS, Part, Placed, RECORD_ROWS, START_ROWS, UNUSED_ROWS, creatures, far_land, people,
+};
 
 /// The types of records with a layout in `nvdata-records`.
 const RECORDS: &[&str] = &[
@@ -98,7 +100,9 @@ pub fn start(part: &Part, table: &mut Table, contexts: Contexts) -> Placed {
     let worldspaces = records(&mut numbers, part, forms);
     far_land::worldspaces(part, worldspaces.into_iter(), forms, numbers.table);
     ground(&mut numbers, part, cells(forms));
-    people::people(part, forms, contexts, numbers.table);
+    let mut files = people::Files::new(part, contexts);
+    people::people(part, forms, &mut files, numbers.table);
+    creatures::creatures(part, forms, &mut files, numbers.table);
     let (_, things) = world.subscribe::<ReferenceRow>();
     placed(&mut numbers, part, &things.added)
 }

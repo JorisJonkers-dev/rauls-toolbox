@@ -11,6 +11,7 @@
 //! piece of a sound as silence and tells nobody.
 
 mod convert;
+mod creatures;
 mod far_land;
 mod menus;
 mod people;
@@ -34,6 +35,7 @@ pub const START_ROWS: &str = "start";
 pub const RECORD_ROWS: &str = "start records";
 pub const PROBLEM_ROWS: &str = "start problems";
 pub const PEOPLE_ROWS: &str = "people";
+pub const CREATURE_ROWS: &str = "creatures";
 
 /// So many files are one piece of work. The pieces run side by side.
 const PIECE_FILES: usize = 64;

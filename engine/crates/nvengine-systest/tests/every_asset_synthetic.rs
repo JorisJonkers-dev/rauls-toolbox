@@ -13,8 +13,8 @@ use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use every_asset::{
-    FAR_ROWS, MADE_ROWS, PART_ROWS, PEOPLE_ROWS, PROBLEM_ROWS, Part, RECORD_ROWS, REFUSED_ROWS,
-    START_ROWS, Seen, UNUSED_ROWS,
+    CREATURE_ROWS, FAR_ROWS, MADE_ROWS, PART_ROWS, PEOPLE_ROWS, PROBLEM_ROWS, Part, RECORD_ROWS,
+    REFUSED_ROWS, START_ROWS, Seen, UNUSED_ROWS,
 };
 use nvdata_land::heights::SIDE;
 use nvdata_land::write::{Heights, encode_btxt, encode_vhgt};
@@ -31,7 +31,9 @@ use nvdata_testkit::lod_bsa::BsaBuilder;
 use nvdata_testkit::menu::{Inside, Part as Element};
 use nvdata_testkit::plugin_file::{GroupSpec, PluginFile, RecordSpec};
 use nvdata_testkit::{TempDir, write_file};
-use nvsim_testkit::looks::{GarmentSpec, PersonSpec, SexSpec, garment, on_the_head, person, race};
+use nvsim_testkit::looks::{
+    CreatureSpec, GarmentSpec, PersonSpec, SexSpec, creature, garment, on_the_head, person, race,
+};
 use nvsim_testkit::{CellSpec, cell, inner_cells, land_texture, object, placed, worldspace};
 
 const GAME: RootKind = RootKind::Game;
@@ -742,5 +744,73 @@ fn everybody_is_counted_with_what_they_lack() {
     assert_eq!(missing("a movement to stand", no_name), 0);
     assert_eq!(missing("a movement to walk", no_name), 1);
     assert_eq!(missing("a movement to run", no_name), 1);
+    assert!(!table.text().contains(SECRET));
+}
+
+#[test]
+fn a_creature_is_counted_with_what_it_lacks() {
+    let world = TempDir::new("every-asset-creatures");
+    let data = world.path().join("fnv").join("Data");
+    let named = |models: &[&str]| CreatureSpec {
+        skeleton: format!("{SECRET}\\bones.nif"),
+        models: models.iter().map(|name| (*name).to_owned()).collect(),
+        ..CreatureSpec::default()
+    };
+    let stands_in = CreatureSpec {
+        skeleton: "marker_creature.nif".to_owned(),
+        ..CreatureSpec::default()
+    };
+    let from_a_template = CreatureSpec {
+        // What comes from the template is its model.
+        template: Some((0x60, 64)),
+        ..stands_in.clone()
+    };
+    let nowhere = CreatureSpec {
+        skeleton: "elsewhere\\bones.nif".to_owned(),
+        ..named(&["body.nif"])
+    };
+    let records = [
+        creature(0x60, &named(&["body.nif"])),
+        creature(0x61, &from_a_template),
+        creature(0x62, &named(&["body.nif", "nowhere.nif"])),
+        creature(0x63, &named(&[])),
+        creature(0x64, &stands_in),
+        creature(0x65, &nowhere),
+        creature(0x66, &CreatureSpec::default()),
+    ];
+    let records = records.into_iter();
+    let records = records.fold(GroupSpec::top(b"CREA"), GroupSpec::record);
+    let plugin = PluginFile::new().group(records);
+    write_file(&data, &format!("{SECRET}.esm"), &plugin.build());
+    let folder = format!("meshes/{SECRET}");
+    for name in ["bones", "body"] {
+        write_file(&data, &format!("{folder}/{name}.nif"), &figure());
+    }
+    for name in ["mtidle", "locomotion/mtforward"] {
+        write_file(&data, &format!("{folder}/{name}.kf"), &animations());
+    }
+    let Seen { findings, table } = looked_at(&Roots {
+        game: data,
+        fallout3: None,
+        mods: None,
+    });
+    assert_eq!(findings.failures(), []);
+    let count = |what, how, fine| {
+        let row = [CREATURE_ROWS, what, how, fine];
+        table.number(GAME, row, "creatures")
+    };
+    let missing = |what, how| count(what, how, "missing");
+    assert_eq!(count("all of them", "whole", ""), 2, "{}", table.text());
+    assert_eq!(count("all of them", "something is missing", ""), 5);
+    assert_eq!(missing("skeleton", "what is named is no skeleton"), 1);
+    assert_eq!(missing("skeleton", "no record names one"), 1);
+    let gone = "the record names a file that is not there";
+    assert_eq!(missing("skeleton", gone), 1);
+    // The one without a skeleton has none of its models either.
+    assert_eq!(missing("models", gone), 2);
+    assert_eq!(missing("models", "no record names one"), 1);
+    let goes = "a movement to walk or to run";
+    assert_eq!(count(goes, "as the records say", ""), 4);
+    assert_eq!(count(goes, "it stands while it goes", ""), 1);
     assert!(!table.text().contains(SECRET));
 }
