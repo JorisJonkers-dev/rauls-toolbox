@@ -42,8 +42,9 @@ pub fn light(room: &RoomLight) -> LightState {
     }
 }
 
-/// Where the directed light comes from: XY degrees clockwise from north and Z degrees up. That is a `[hypothesis]`, claim C3 of
-/// `specs/light/rooms-and-lamps.md`, and the request `room-shadows` settles it.
+/// Where the directed light comes from. The numbers say where it goes: XY degrees clockwise from north and Z degrees up, so 270
+/// for Z is a light from straight above. That is a `[hypothesis]`, claim C3 of `specs/light/rooms-and-lamps.md`, and the request
+/// `room-shadows` settles it.
 #[expect(
     clippy::cast_precision_loss,
     reason = "an angle in degrees is a small number"
@@ -51,8 +52,8 @@ pub fn light(room: &RoomLight) -> LightState {
 fn from(xy: i32, z: i32) -> Vec3 {
     let [around, up] = [xy % 360, z % 360].map(|degrees| (degrees as f32).to_radians());
     let level = up.cos();
-    let place = [around.sin() * level, around.cos() * level, up.sin()];
-    direction_to_bevy(place).normalize()
+    let goes = [around.sin() * level, around.cos() * level, up.sin()];
+    -direction_to_bevy(goes).normalize()
 }
 
 /// The fog of the room, and where drawing ends. Nothing when the room has neither.
@@ -121,14 +122,15 @@ mod tests {
 
     #[test]
     fn one_number_turns_the_light_around_and_the_other_one_lifts_it() {
-        // North is -Z, east is X and up is Y.
+        // North is -Z, east is X and up is Y. The numbers say where the light goes, and it comes from the other side.
         for (numbers, expected) in [
-            ([0, 0], Vec3::NEG_Z),
-            ([90, 0], Vec3::X),
-            ([-90, 0], Vec3::NEG_X),
-            ([450, 0], Vec3::X),
-            ([0, 90], Vec3::Y),
-            ([90, 45], Vec3::new(1.0, 1.0, 0.0).normalize()),
+            ([0, 0], Vec3::Z),
+            ([90, 0], Vec3::NEG_X),
+            ([-90, 0], Vec3::X),
+            ([450, 0], Vec3::NEG_X),
+            ([0, 270], Vec3::Y),
+            ([0, -90], Vec3::Y),
+            ([90, 315], Vec3::new(-1.0, 1.0, 0.0).normalize()),
         ] {
             let from = from(numbers[0], numbers[1]);
             assert!(from.distance(expected) < 1e-5, "{numbers:?} {from}");
