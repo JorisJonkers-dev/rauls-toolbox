@@ -3,7 +3,7 @@
 // The stars and the planets, each on a small square. The names are those of `StarNumbers` in `sky.rs`.
 
 import bevy_pbr::render::mesh_view_bindings::view;
-import nvengine_wgpu_seam::place::{ViewValues, added_to_sky};
+import nvengine_wgpu_seam::{own_light::brightest, place::{ViewValues, added_to_sky}};
 
 struct Stars {
     from_stars: mat3x3<f32>,
@@ -94,5 +94,6 @@ fn vertex(
 fn fragment(in: Corner) -> @location(0) vec4<f32> {
     // It ends before the edge of the square, which would be seen around a bright one.
     let light = exp(-0.5 * dot(in.place, in.place)) - exp(-0.5 * SIDE * SIDE);
-    return vec4(in.light * max(light, 0.0), 0.0);
+    let own = in.light * max(light, 0.0);
+    return vec4(own, brightest(own));
 }

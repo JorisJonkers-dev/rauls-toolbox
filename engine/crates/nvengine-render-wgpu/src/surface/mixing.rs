@@ -175,3 +175,17 @@ pub fn throws_a_shadow(part: &Part) -> bool {
         .map(|mixture| [mixture.own, mixture.behind]);
     !mixture.is_some_and(|factors| part.look.unlit || adds(factors) || multiplies(factors))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn no_mixture_of_a_file_asks_for_the_alpha_of_the_picture() {
+        for one in Factor::ALL {
+            let mut mixture = own_light::ADDED;
+            mixture.color.src_factor = factor(one);
+            assert!(!own_light::reads_the_mark(&mixture), "{one:?}");
+        }
+    }
+}

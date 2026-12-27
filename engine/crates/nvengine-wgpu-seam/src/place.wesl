@@ -20,7 +20,7 @@ struct ViewValues {
     /// Where the fog begins, where it is thickest, past where nothing is drawn, and whether there is fog: 1 or 0.
     fog_range: vec4<f32>,
     /// Where the wind blows to, east and south, as long as it is strong. The third says how the lights are added to that around:
-    /// `Sunlight` of `view.rs`. The last one is free.
+    /// `Sunlight` of `view.rs`. The last one is 1 when what shines adds light, and 0 when it adds its number: `own_light.wesl`.
     wind: vec4<f32>,
     /// The square of near cells: its west, north, east and south side. It has no size when there is none.
     near: vec4<f32>,
@@ -69,7 +69,14 @@ fn added_behind_fog(light: vec3<f32>, place: vec3<f32>, camera: vec3<f32>, value
     if values.fog_range.w == 0.0 {
         return light;
     }
-    return added_behind(light, values.fog.rgb, fog_before(place, camera, values));
+    let share = fog_before(place, camera, values);
+    @if(BY_NUMBERS) {
+        // The number is added to that of the picture, so it gets less by the share.
+        if values.wind.w == 0.0 {
+            return behind(light, vec3(0.0), share);
+        }
+    }
+    return added_behind(light, values.fog.rgb, share);
 }
 
 /// The same for what is multiplied with what is behind it. It goes to white, so in the thickest fog it changes nothing.

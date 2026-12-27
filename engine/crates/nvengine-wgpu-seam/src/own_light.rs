@@ -16,3 +16,48 @@ pub const ADDED: BlendState = BlendState {
     color: SUM,
     alpha: SUM,
 };
+
+/// Whether a mixture asks for the alpha of the picture. No material may do that: the alpha is the mark of what shines by itself, and
+/// only the passes that come after everything that is seen through know how to read it.
+#[must_use]
+pub fn reads_the_mark(mixture: &BlendState) -> bool {
+    [mixture.color, mixture.alpha].iter().any(|part| {
+        [part.src_factor, part.dst_factor].iter().any(|factor| {
+            matches!(
+                factor,
+                BlendFactor::DstAlpha
+                    | BlendFactor::OneMinusDstAlpha
+                    | BlendFactor::SrcAlphaSaturated
+            )
+        })
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_mixture_that_asks_for_the_alpha_of_the_picture_is_found() {
+        for fine in [
+            ADDED,
+            BlendState::ALPHA_BLENDING,
+            BlendState::PREMULTIPLIED_ALPHA_BLENDING,
+        ] {
+            assert!(!reads_the_mark(&fine), "{fine:?}");
+        }
+        for factor in [
+            BlendFactor::DstAlpha,
+            BlendFactor::OneMinusDstAlpha,
+            BlendFactor::SrcAlphaSaturated,
+        ] {
+            let (mut own, mut behind) = (ADDED, ADDED);
+            own.color.src_factor = factor;
+            behind.alpha.dst_factor = factor;
+            assert!(
+                reads_the_mark(&own) && reads_the_mark(&behind),
+                "{factor:?}"
+            );
+        }
+    }
+}

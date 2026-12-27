@@ -102,7 +102,7 @@ A cell comes and goes as four entities, four meshes, four materials and at most 
 | Bumps | The texture of directions turns the pixel. The corners of the file say where the texture goes; without them the shader works it out from the neighbours of the pixel. | Always |
 | Shine | The alpha of that texture is the gloss. The colour and the exponent of the spot are those of the material. | With `graphics.specular`, which is off, and on in the style Enhanced |
 | Glow | The glow texture, or else the colours of the part, times the colour and the strength of the material. How much light there is makes no difference to it. | Always |
-| Mixtures | What the part and what is behind it are multiplied with is given to the graphics card as the file has it, so a beam of light is added and a painted shadow makes darker | Always |
+| Mixtures | What the part and what is behind it are multiplied with is given to the graphics card as the file has it, so a beam of light is added and a painted shadow makes darker. The numbers of a screen are mixed and not light, as [the seam](../nvengine-wgpu-seam#what-one-can-see-through) says | Always |
 | Alpha | That of the whole part, of the corner, of the texture and of the angle from which it is seen, multiplied | Always |
 | Cut and mixed | Left out where the alpha is too small, and mixed elsewhere | Always |
 

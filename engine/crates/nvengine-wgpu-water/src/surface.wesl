@@ -9,6 +9,7 @@ import bevy_pbr::render::shadows::fetch_directional_shadow;
 import bevy_pbr::render::view_transformations::{position_ndc_to_world, uv_to_ndc};
 import bevy_pbr::prepass::utils::prepass_depth;
 import nvengine_wgpu_seam::light::{OF_BEVY, TO_LIGHT};
+import nvengine_wgpu_seam::mixture::mixture::mixed;
 import nvengine_wgpu_seam::numbers::{by_power, shown};
 import nvengine_wgpu_seam::place::{ViewValues, added_behind_fog, behind_fog};
 import nvengine_wgpu_water::sky::{Sky, colour_of_sky};
@@ -328,7 +329,7 @@ fn from_below(place: vec3<f32>, to_eye: vec3<f32>, surface: Ruffle) -> vec4<f32>
     let share = share_of_mirror(in_air);
     let mirrored = select(share, 1.0, aslant >= 1.0);
     let colour = around_in_water(water, reflect(-to_eye, normal), values.around.rgb + values.above.rgb);
-    return vec4(colour * mirrored, mirrored);
+    return vec4(mixed(colour) * mirrored, mirrored);
 }
 
 @fragment
@@ -369,5 +370,6 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         let behind = textureSampleLevel(view_transmission_texture, view_transmission_sampler, part, 0.0).rgb;
         return vec4(seen + behind * through, 1.0);
     }
-    return vec4(seen, 1.0 - through);
+    let hides = 1.0 - through;
+    return vec4(mixed(seen / max(hides, 1.0e-4)) * hides, hides);
 }
