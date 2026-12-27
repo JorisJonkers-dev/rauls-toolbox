@@ -31,6 +31,10 @@ pub trait Around: Send + Sync + 'static {
     /// Every reference, also those that were made in play, in the order of their ids.
     fn references(forms: Forms<'_>) -> impl Iterator<Item = FormId>;
 
+    /// Those of them that were made in play, in the same order. Every tick asks for them, and the plugins of a game have
+    /// hundreds of thousands of references. So whoever answers must not go through all of those.
+    fn made(forms: Forms<'_>) -> impl Iterator<Item = FormId>;
+
     /// Whether a reference is in the world now.
     fn is_placed(change: &Change<'_, Self::Event>, reference: FormId) -> bool;
 

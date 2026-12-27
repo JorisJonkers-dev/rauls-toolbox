@@ -11,7 +11,7 @@ use nvsim_light::ScriptLight;
 use nvsim_script::capabilities::{EventSound, EventUi, Inventory, Light, NullLog, World};
 use nvsim_script::{Around, BodyCtx, CallError, FunctionTable, Players, Value};
 use nvsim_world::Family;
-use nvsim_world::forms::reference::{all, find};
+use nvsim_world::forms::reference::{all, all_made, find};
 use nvsim_world::stores::disabled::{FAMILIES, enable_reference};
 use nvsim_world::stores::positions::{POSITIONS, move_reference};
 use nvsim_world::stores::spaces::{SPACES, space_of};
@@ -65,6 +65,10 @@ impl Around for Room {
 
     fn references(forms: Forms<'_>) -> impl Iterator<Item = FormId> {
         all(forms).map(|(id, _)| id)
+    }
+
+    fn made(forms: Forms<'_>) -> impl Iterator<Item = FormId> {
+        all_made(forms)
     }
 
     fn is_placed(change: &Change<'_, Event>, reference: FormId) -> bool {
