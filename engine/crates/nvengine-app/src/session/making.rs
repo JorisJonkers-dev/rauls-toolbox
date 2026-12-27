@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! A game is made beside the frames. Its plugins are read for seconds, and in a frame that waited for them the window would
-//! hang and nothing on the loading screen would turn.
+//! A game is made beside the frames, and so is the state of a save for the game that runs. That takes seconds, and in a frame
+//! that waited for it the window would hang and nothing on the loading screen would turn.
 
 use std::fmt;
 use std::io;
 use std::thread::{Builder, JoinHandle};
 use std::time::Duration;
 
-use nvengine_loop::{RunningGame, SaveReader, Saves};
+use nvengine_loop::{GameLoader, RunningGame, SaveReader, Saves};
+use nvsim_game::Loaded;
 use nvsim_save::SaveName;
 
 use super::card::Played;
@@ -20,17 +21,43 @@ use crate::Play;
 pub enum Begins {
     /// A new game, with a character of this name.
     New(String),
-    /// This save. When it says no character, whoever plays it gets the name.
-    Saved(SaveName, String),
+    /// A save, when no game runs.
+    Saved(SavedGame),
+    /// A save, in the game that runs.
+    Again(GameLoader, SavedGame),
 }
 
-/// A game before its first tick.
+/// A save from which a game goes on, and who plays it.
+#[derive(Debug, Clone)]
+pub struct SavedGame {
+    pub save: SaveName,
+    /// Whoever it belongs to, as the list of the saves says when the save is read.
+    pub owner: Option<Played>,
+    /// The name of the character when it belongs to nobody.
+    pub new_name: String,
+}
+
+impl SavedGame {
+    pub const fn new(save: SaveName, new_name: String) -> Self {
+        Self {
+            save,
+            owner: None,
+            new_name,
+        }
+    }
+}
+
+/// What came of it.
 #[derive(Debug)]
-pub struct Made {
-    pub game: RunningGame,
-    pub played: Played,
-    /// The save from which it goes on.
-    pub from: Option<SaveName>,
+pub enum Made {
+    /// A game before its first tick, who plays it, and the save from which it goes on.
+    Game {
+        game: RunningGame,
+        played: Played,
+        from: Option<SaveName>,
+    },
+    /// The state of the save, for the game that runs.
+    State(Loaded, SavedGame),
 }
 
 /// What was made, or why nothing was.
@@ -74,13 +101,12 @@ impl Making {
             saves.wait();
         }
         if let Some(reader) = saves.reader()
-            && let Some(begins) = self.wanted.take()
+            && let Some(mut begins) = self.wanted.take()
         {
-            let owner = match &begins {
-                Begins::New(_) => None,
-                Begins::Saved(name, _) => owner(saves, name),
-            };
-            match start(play, begins, owner, reader) {
+            if let Begins::Saved(from) | Begins::Again(_, from) = &mut begins {
+                from.owner = owner(saves, &from.save);
+            }
+            match start(play, begins, reader) {
                 Ok(thread) => self.thread = Some(thread),
                 Err(why) => {
                     return Some(Err(format!("There is no thread to begin with: {why}")));
@@ -93,28 +119,35 @@ impl Making {
     }
 }
 
-fn start(
-    play: &Play,
-    begins: Begins,
-    owner: Option<Played>,
-    reader: SaveReader,
-) -> io::Result<JoinHandle<Done>> {
+fn start(play: &Play, begins: Begins, reader: SaveReader) -> io::Result<JoinHandle<Done>> {
     let play = play.clone();
-    let makes = move || {
-        let mut game = new_game(&play)?;
-        let (played, from) = match begins {
-            Begins::New(name) => {
-                let played = Played::new(new_number(), name, Duration::ZERO);
-                enter(&mut game, &play.enters, played.id);
-                (played, None)
-            }
-            Begins::Saved(save, name) => {
-                let loaded = reader.load(&mut game, &save, &[]);
-                loaded.map_err(|why| not_loaded(&why))?;
-                (goes_on(&mut game, &play.enters, owner, name), Some(save))
-            }
-        };
-        Ok(Made { game, played, from })
+    let makes = move || match begins {
+        Begins::New(name) => {
+            let mut game = new_game(&play)?;
+            let played = Played::new(new_number(), name, Duration::ZERO);
+            enter(&mut game, &play.enters, played.id);
+            Ok(Made::Game {
+                game,
+                played,
+                from: None,
+            })
+        }
+        Begins::Saved(from) => {
+            let mut game = new_game(&play)?;
+            let loaded = reader.load(&mut game, &from.save, &[]);
+            loaded.map_err(|why| not_loaded(&why))?;
+            let played = goes_on(&mut game, &play.enters, from.owner, from.new_name);
+            Ok(Made::Game {
+                game,
+                played,
+                from: Some(from.save),
+            })
+        }
+        Begins::Again(game, from) => {
+            let loaded = reader.read(&game, &from.save, &[]);
+            let loaded = loaded.map_err(|why| not_loaded(&why))?;
+            Ok(Made::State(loaded, from))
+        }
     };
     Builder::new().name("begin".to_owned()).spawn(makes)
 }

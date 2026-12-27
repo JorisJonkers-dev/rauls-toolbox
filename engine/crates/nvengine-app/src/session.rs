@@ -51,7 +51,7 @@ use crate::rest::is_paused;
 use crate::{Names, Play, talk};
 
 use card::Played;
-use making::{Begins, Made, Making};
+use making::{Begins, Made, Making, SavedGame};
 use shelf::Shelf;
 
 /// The number of every character in a save from before each of them had its own.
@@ -107,7 +107,7 @@ pub(crate) struct Session {
     /// The save that is being written, and for how many frames it has waited for its picture. The player hears how it ends.
     writing: Option<(SaveKind, u32)>,
     way: Way,
-    /// The game that the player waits for.
+    /// The game that the player waits for, a new one or a saved one.
     making: Making,
 }
 
@@ -307,8 +307,7 @@ pub(crate) fn follow(
     mut saves: ResMut<'_, Saves>,
     mut session: ResMut<'_, Session>,
     mut notes: ResMut<'_, Notes>,
-    mut game: Option<ResMut<'_, RunningGame>>,
-    play: Res<'_, Play>,
+    game: Option<Res<'_, RunningGame>>,
 ) {
     let answers = answers.read();
     let wishes = answers.iter().filter_map(|one| Wish::of(&one.0, &saves));
@@ -329,19 +328,14 @@ pub(crate) fn follow(
             }
             Wish::GoOn(name) => {
                 let next = next_name(&menus, &saves);
-                if let Some(game) = &mut game {
-                    // It has its files already, so it only gets the other state.
-                    let loaded = saves.load(game, &name, &[]);
-                    loaded.map_err(|why| not_loaded(&why)).map(|_| {
-                        let owner = owner(&saves, &name);
-                        let played = goes_on(game, &play.enters, owner, next);
-                        session.begins(played, Some(name));
-                        plays_on(&mut menus, &mut notes);
-                    })
-                } else {
-                    session.making.wants(Begins::Saved(name, next));
-                    Ok(())
-                }
+                let from = SavedGame::new(name, next);
+                // One that runs has its files already, so it only gets the other state.
+                let begins = match &game {
+                    Some(game) => Begins::Again(game.loader(), from),
+                    None => Begins::Saved(from),
+                };
+                session.making.wants(begins);
+                Ok(())
             }
             Wish::Save(kind) => {
                 session.wants(kind);
@@ -379,12 +373,17 @@ pub(crate) fn follow(
 }
 
 /// Puts the game that the player waits for into the world, when it is made.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "a game is made of what many crates have"
+)]
 fn take_up(
     mut commands: Commands<'_, '_>,
     mut menus: ResMut<'_, Menus>,
     mut saves: ResMut<'_, Saves>,
     mut session: ResMut<'_, Session>,
     mut notes: ResMut<'_, Notes>,
+    mut game: Option<ResMut<'_, RunningGame>>,
     portion: Option<Res<'_, Portion>>,
     play: Res<'_, Play>,
 ) {
@@ -393,15 +392,30 @@ fn take_up(
     }
     // A test and a picture count on it that every run has the same frames.
     let waits = portion.is_none_or(|portion| !portion.is_limited());
-    match session.making.goes_on(&play, &mut saves, waits) {
-        Some(Ok(Made { game, played, from })) => {
+    let (played, from) = match session.making.goes_on(&play, &mut saves, waits) {
+        Some(Ok(Made::Game { game, played, from })) => {
             commands.insert_resource(game);
-            session.begins(played, from);
-            plays_on(&mut menus, &mut notes);
+            (played, from)
         }
-        Some(Err(why)) => notes.tell(why),
-        None => {}
-    }
+        Some(Ok(Made::State(loaded, from))) => {
+            let Some(game) = &mut game else { return };
+            game.take_up(loaded);
+            let SavedGame {
+                save,
+                owner,
+                new_name,
+            } = from;
+            let played = goes_on(game, &play.enters, owner, new_name);
+            (played, Some(save))
+        }
+        Some(Err(why)) => {
+            notes.tell(why);
+            return;
+        }
+        None => return,
+    };
+    session.begins(played, from);
+    plays_on(&mut menus, &mut notes);
 }
 
 /// The name of the next character until the player gives it one.

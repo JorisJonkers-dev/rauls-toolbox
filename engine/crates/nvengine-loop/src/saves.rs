@@ -16,12 +16,12 @@ use std::thread::{Builder, JoinHandle};
 use bevy::ecs::resource::Resource;
 use bevy::ecs::system::ResMut;
 use nvsim_core::Tick;
-use nvsim_game::LoadReport;
+use nvsim_game::{LoadReport, Loaded};
 use nvsim_save::{SaveCard, SaveEntry, SaveName, SaveStore, SectionId, StoreError};
 
 pub use folder::SaveFolder;
 
-use crate::RunningGame;
+use crate::{GameLoader, RunningGame};
 
 type Store = dyn SaveStore + Send;
 
@@ -48,7 +48,7 @@ pub struct Saves {
     looking: Option<JoinHandle<Option<Vec<SaveEntry>>>>,
 }
 
-/// Loads saves on another thread, for a game that is not in the app yet. [`Saves::reader`] gives it.
+/// Loads saves on another thread, for a game that is not in the app yet and for the one that runs. [`Saves::reader`] gives it.
 #[derive(Clone)]
 pub struct SaveReader(Arc<Mutex<Store>>);
 
@@ -140,6 +140,22 @@ impl SaveReader {
         name: &SaveName,
         without: &[SectionId],
     ) -> Result<LoadReport, StoreError> {
+        let loaded = self.read(&game.loader(), name, without)?;
+        Ok(game.take_up(loaded))
+    }
+
+    /// Works out the state of a save for the game that runs, which can go on meanwhile. [`RunningGame::take_up`] goes on from
+    /// it.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StoreError`] like [`Saves::load`].
+    pub fn read(
+        &self,
+        game: &GameLoader,
+        name: &SaveName,
+        without: &[SectionId],
+    ) -> Result<Loaded, StoreError> {
         let file = nvsim_save::load_without(&*locked(&self.0), name, without)?;
         Ok(game.load_without(file, without)?)
     }

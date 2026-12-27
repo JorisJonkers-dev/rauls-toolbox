@@ -4,13 +4,14 @@
 
 use std::fmt;
 use std::num::NonZeroU32;
+use std::sync::Arc;
 use std::time::Duration;
 
 use bevy::ecs::resource::Resource;
 use nvdata_resolve::{FormId, PluginKey};
 use nvplay_contract::game::Played;
 use nvsim_core::{Answer, Answered, CommandEnvelope, CommandSource, EventSeq, Tick};
-use nvsim_game::{Command, LoadReport, Simulation};
+use nvsim_game::{Command, LoadReport, Loaded, Loader, Simulation};
 use nvsim_save::{SaveError, SaveFile, SectionId};
 use nvsim_world::{CellPlace, Position, Space};
 
@@ -45,6 +46,34 @@ pub struct RunningGame {
     /// Makes what the next ticks need beside them.
     ahead: Ahead,
     expected: Option<(Space, [f32; 3])>,
+}
+
+/// Works out the state of a save beside the frames, while the game goes on. [`RunningGame::loader`] gives it, and
+/// [`RunningGame::take_up`] goes on from what it made.
+#[derive(Debug, Clone)]
+pub struct GameLoader {
+    loader: Arc<Loader>,
+    played: Option<&'static Played>,
+}
+
+impl GameLoader {
+    /// The first part of [`RunningGame::load_without`], which takes nearly all of its time.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SaveError`] like [`RunningGame::load_without`].
+    pub fn load_without(&self, save: SaveFile, without: &[SectionId]) -> Result<Loaded, SaveError> {
+        // The head of every save has the plugins, so this holds for one of an older program too.
+        if let (Some(saved), Some(running)) = (played(&save.header.plugins), self.played)
+            && saved != running
+        {
+            return Err(SaveError::OtherGame {
+                saved: saved.name.to_owned(),
+                running: running.name.to_owned(),
+            });
+        }
+        self.loader.load_without(save, without)
+    }
 }
 
 /// A source has used up the numbers of its commands, so this one was not sent.
@@ -202,20 +231,27 @@ impl RunningGame {
         save: SaveFile,
         without: &[SectionId],
     ) -> Result<LoadReport, SaveError> {
-        // The head of every save has the plugins, so this holds for one of an older program too.
-        if let (Some(saved), Some(running)) = (played(&save.header.plugins), self.played)
-            && saved != running
-        {
-            return Err(SaveError::OtherGame {
-                saved: saved.name.to_owned(),
-                running: running.name.to_owned(),
-            });
+        let loaded = self.loader().load_without(save, without)?;
+        Ok(self.take_up(loaded))
+    }
+
+    /// What works out the state of a save on another thread, while this game goes on.
+    #[must_use]
+    pub fn loader(&self) -> GameLoader {
+        GameLoader {
+            loader: Arc::clone(self.simulation.loader()),
+            played: self.played,
         }
-        let report = self.simulation.load_without(save, without)?;
+    }
+
+    /// Goes on from the state that the [`loader`](Self::loader) of this game made of a save. The next frame shows it, also
+    /// when it makes no tick. The report says what did not fit, and so does the run log.
+    pub fn take_up(&mut self, loaded: Loaded) -> LoadReport {
+        let report = self.simulation.take_up(loaded);
         self.next_event = self.world().events().end();
         self.started = true;
         log_report(&report);
-        Ok(report)
+        report
     }
 
     /// How often a tick had to read a file or work out what is solid, because nothing had made it before. Such a tick is

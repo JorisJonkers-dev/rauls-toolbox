@@ -8,7 +8,7 @@ Role: `domain`. No file, no clock, no process. The design is in [docs/design/eng
 | --- | --- |
 | `ids` | `ModId`, `PeerId`, `StoreId`, `SystemId` and `Tick` |
 | `form` | `Form`: what one type of record becomes. `FormTable` makes a form from every record in play when the game starts and never changes after that. `Forms` is what systems and scripts ask, for these forms and for those that were made in play. `Overrides` holds what play changed of the forms of plugins, and `Forms` reads it first. A record that gives no form is a `FormProblem` |
-| `store` | `Store`: the values of one domain by form. It notes in which tick each value changed and who changed it, and `changed_since` names what a reader has to learn. Writing goes through a `StoreMut`, which carries the tick and the `Origin` |
+| `store` | `Store`: the values of one domain by form. It notes in which tick each value changed and who changed it, and `changed_since` names what a reader has to learn. `touched` names every form whose value is not as the plugins gave it, since the start of the game, so a save looks at nothing else. Writing goes through a `StoreMut`, which carries the tick and the `Origin` |
 | `stores` | `Stores`: every store of a world under its name, beside the forms it is about. A `StoreKey` gives the store with the type of its values, and `forms` gives the forms |
 | `start` | `Start`: the stores before the first tick. The file of a store hands it over with the values that follow from the plugins |
 | `save` | `CoreSection`: the section `core` of a save. `SaveCommand`: how a command that waits is written. `DomainSection`: what the section of a domain does, so that all are saved and loaded in one way |
