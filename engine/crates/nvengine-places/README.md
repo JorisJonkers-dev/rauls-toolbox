@@ -68,7 +68,7 @@ All of them count while playing. The numbers, and that the finer land is the nea
 
 `src/light/` shows the light of a room, the fog of a room or of the weather outside, and the lamps around the camera, from the rows of [nvsim-light](../../../crates/nvsim-light). What the numbers of a record mean is in [rooms-and-lamps.md](../../../specs/light/rooms-and-lamps.md), and most of it is a `[hypothesis]`.
 
-**The room.** It is the one in which the camera is, in the same frame in which the camera comes through a door. A room that states no light and one that behaves like the outside write nothing, so there the light of the sky counts.
+**The room.** It is the one in which the camera is, in the same frame in which the camera comes through a door. A room that states no light and one that behaves like the outside write nothing, so there the light of the sky counts. The two numbers for the directed light say where it goes, so 270 is a light from straight above.
 
 **The fog outside** is that of the weather, which [nvengine-sky](../nvengine-sky#the-fog-of-the-weather) works out as `WeatherFog`. A weather without fog leaves alone what a program has put there.
 

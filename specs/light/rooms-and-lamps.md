@@ -77,15 +77,15 @@ Not in the archive, and asked for: the pages Light, Lighting Template, External 
 
 ### C3
 
-- claim: The two numbers for the direction are degrees, one around the vertical axis and one up or down.
+- claim: The two numbers for the direction are degrees, and they say where the light goes: XY around the vertical axis, clockwise from north, and Z up. So a light with 270 for Z comes from straight above.
 - tag: hypothesis
 - source: none
-- method: the request room-shadows measures the direction for four pairs of numbers
+- method: the request room-shadows measures the direction for five pairs of numbers. The files speak for it: of the 421 rooms of both games in one with a directed light and with numbers that are not both 0, Z points down by more than 17 degrees in 336 and up by as much in 51 (observation lights-of-rooms). With the other reading most rooms would be lit from under their floor
 - tried: rung 1: the pages name the two values and give no unit.
-- date: 2026-12-26
+- date: 2026-12-27
 - by: JorisJonkers-dev
 - confidence: low
-- falsified-by: A directed light that turns by another angle than the difference between the two numbers.
+- falsified-by: A directed light that turns by another angle than the difference between the two numbers, or a room with 270 for Z whose ceiling is lighter than its floor.
 
 ### C4
 
