@@ -63,7 +63,7 @@ So a text can need six lines on a small screen, and `lines` in `screens/loading.
 
 `files.rs` makes the menus of the engine anew when `GameFiles` or the game in `Playing` is another one, and hands them the files of `nvengine-assets`, where the copy that wins is the one that every model and sound has too. Whether a menu is shown out of its file says the setting `ui.menu-files`: by itself only when a mod brings the file or a piece of it. `AssetSource::is_of_a_mod` knows that. The run log has one line for each menu out of a file, and one for each that should be and cannot, with the reason.
 
-A menu file and its pieces are read when the menu opens for the first time, in that frame, and never again as long as the same files are mounted. Its pictures come later, on another thread, as all do. A press reaches the tile of a part before anything else follows from it, and the tile knows it for one frame.
+A menu file and its pieces are read when the menu opens for the first time, in that frame, and never again as long as the same files are mounted. Its pictures come later, on another thread, as all do. The pause is the one that opens while somebody plays, so `beforehand.rs` works it out once behind the loading screen. It loads its pictures, which stay as long as these files are mounted, and writes its texts where nobody sees them, because Bevy draws each letter once for a font and a size and then keeps it. A press reaches the tile of a part before anything else follows from it, and the tile knows it for one frame.
 
 ## Pictures
 

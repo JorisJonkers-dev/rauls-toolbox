@@ -15,11 +15,13 @@ use bevy::image::ImagePlugin;
 use bevy::math::UVec2;
 use bevy::mesh::MeshPlugin;
 use bevy::sprite::SpritePlugin;
-use bevy::text::{TextLayoutInfo, TextPlugin};
+use bevy::text::{FontAtlasSet, TextLayoutInfo, TextPlugin};
 use bevy::time::TimeUpdateStrategy;
 use bevy::transform::TransformPlugin;
 use bevy::ui::{IsDefaultUiCamera, Node, OverflowAxis, UiPlugin};
 use bevy::window::{ExitCondition, WindowPlugin};
+use nvdata_testkit::TempDir;
+use nvengine_assets::AssetPlugins;
 use nvengine_input::InputPlugins;
 use nvengine_loop::LoopPlugins;
 use nvengine_settings::{SettingValue, Settings, SettingsPlugins};
@@ -30,6 +32,9 @@ use nvengine_ui::{Branch, Device, Direction, Look, Owner, PlayerId, UiAction, Ui
 
 use super::*;
 use crate::DrawMenusPlugin;
+use crate::beforehand::tests::use_made_up_files;
+use crate::engine_menus::{Playing, open_pause};
+use crate::loading::{Coming, LoadingScreen};
 use crate::menus::MenusPlugin;
 use crate::settings::{LOOK, SIZE};
 
@@ -52,8 +57,19 @@ impl Laid {
     }
 
     /// A screen of this size without a menu.
-    fn empty([width, height]: [u32; 2]) -> Self {
+    fn empty(size: [u32; 2]) -> Self {
+        Self::with_files(size, None)
+    }
+
+    /// The same, with the menu files of the made-up game in this folder.
+    fn with_files([width, height]: [u32; 2], folder: Option<&TempDir>) -> Self {
         let mut app = App::new();
+        if folder.is_some() {
+            app.add_plugins(AssetPlugins);
+        } else {
+            // What asks how large a thing is wants to know of models too.
+            app.add_plugins((AssetPlugin::default(), ImagePlugin::default(), MeshPlugin));
+        }
         app.add_plugins((SettingsPlugins, LoopPlugins, InputPlugins))
             .add_plugins((
                 TaskPoolPlugin::default(),
@@ -63,10 +79,6 @@ impl Laid {
                     exit_condition: ExitCondition::DontExit,
                     ..WindowPlugin::default()
                 },
-                AssetPlugin::default(),
-                ImagePlugin::default(),
-                // What asks how large a thing is wants to know of models too.
-                MeshPlugin,
                 CameraPlugin,
                 SpritePlugin,
                 TextPlugin,
@@ -74,6 +86,9 @@ impl Laid {
             ))
             .add_plugins((MenusPlugin { player: PLAYER }, DrawMenusPlugin))
             .insert_resource(frames_of(Duration::from_millis(16)));
+        if let Some(folder) = folder {
+            use_made_up_files(&mut app, folder);
+        }
         app.finish();
         app.cleanup();
         // The renderer tells a camera how large its picture is, and there is none here.
@@ -538,3 +553,37 @@ fn only_what_is_other_than_before_is_touched() {
 
 mod arranged;
 mod from_files;
+
+#[test]
+fn no_letter_is_drawn_when_the_pause_opens_after_a_loading_screen() {
+    let folder = TempDir::new("letters-beforehand");
+    let mut laid = Laid::with_files([1920, 1080], Some(&folder));
+    // How many letters Bevy has drawn, and into how many pictures.
+    let drawn = |laid: &Laid| {
+        let set = laid.app.world().resource::<FontAtlasSet>();
+        let all = || set.values().flatten();
+        let letters = all().map(|atlas| atlas.glyph_to_atlas_index.len());
+        (letters.sum::<usize>(), all().count())
+    };
+    laid.settle();
+    assert_eq!(drawn(&laid), (0, 0));
+    let loading = |laid: &mut Laid, coming| {
+        laid.app.world_mut().resource_mut::<LoadingScreen>().coming = coming;
+        laid.settle();
+    };
+    loading(&mut laid, Some(Coming::default()));
+    loading(&mut laid, None);
+    while laid.app.world().resource::<LoadingScreen>().is_there() {
+        laid.app.update();
+    }
+    laid.settle();
+    let before = drawn(&laid);
+    assert!(laid.texts().is_empty(), "nobody saw them");
+
+    let playing = laid.app.world().resource::<Playing>().clone();
+    let menus = laid.app.world_mut().resource_mut::<Menus>();
+    open_pause(menus.into_inner(), &playing);
+    laid.settle();
+    assert!(!laid.texts().is_empty());
+    assert_eq!(drawn(&laid), before);
+}

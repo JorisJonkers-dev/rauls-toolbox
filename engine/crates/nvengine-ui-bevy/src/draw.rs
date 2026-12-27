@@ -12,13 +12,16 @@ use std::time::Duration;
 use bevy::app::{App, PostUpdate, Update};
 use bevy::camera::Camera;
 use bevy::camera::visibility::Visibility;
+use bevy::ecs::bundle::Bundle;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
 use bevy::ecs::query::{Changed, Or};
 use bevy::ecs::resource::Resource;
 use bevy::ecs::schedule::IntoScheduleConfigs;
+use bevy::ecs::schedule::common_conditions::resource_exists;
 use bevy::ecs::system::{Commands, EntityCommands, Query, Res, ResMut};
+use bevy::image::Image;
 use bevy::math::Vec2;
 use bevy::text::{FontSize, Justify, LineBreak, LineHeight, TextColor, TextFont, TextLayout};
 use bevy::time::{Real, Time};
@@ -27,14 +30,16 @@ use bevy::ui::{
     BackgroundColor, BackgroundGradient, BorderColor, ColorStop, ComputedNode, GlobalZIndex,
     LinearGradient, ScrollPosition, UiGlobalTransform, UiScale, UiSystems,
 };
+use nvengine_assets::{GameFiles, Loads};
 use nvengine_loop::Stage;
 use nvengine_ui::{Places, Rect, Shown, Side, Theme, UiRenderer};
 
 use crate::art::{self, Fitted};
+use crate::beforehand;
 use crate::free::{self, Fonts};
 use crate::loading;
 use crate::menus::{MenuSystems, Menus, ThemeOfMenus};
-use crate::pieces::{Piece, Spot, pieces};
+use crate::pieces::{Piece, Spot, Words, pieces};
 use crate::spinner::{self, Spinning};
 
 /// The menus are drawn over everything else.
@@ -47,9 +52,9 @@ const GO: usize = 500;
 /// What was drawn, and what has to be drawn.
 #[derive(Resource, Debug, Default)]
 // state: presentation
-struct Drawing {
+pub struct Drawing {
     /// How wide and how high the screen is, in the unit of the theme.
-    screen: Option<[f32; 2]>,
+    pub screen: Option<[f32; 2]>,
     /// The boxes that are there, each with its entity. Those of the menu that was closed last stay for a while.
     there: Vec<(Entity, Piece)>,
     /// How long nobody sees them already.
@@ -91,10 +96,14 @@ pub fn add(app: &mut App) {
     loading::draw(app);
     app.init_resource::<Drawing>()
         .init_resource::<Spinning>()
+        .init_resource::<beforehand::Kept>()
         .add_systems(
             Update,
             (
                 scale,
+                beforehand::load
+                    .run_if(resource_exists::<GameFiles>)
+                    .run_if(resource_exists::<Loads<Image>>),
                 show,
                 bring_up_to_date,
                 let_go,
@@ -236,29 +245,7 @@ fn dress(entity: &mut EntityCommands<'_>, piece: &Piece, had_a_fade: bool, fonts
         ScrollPosition(Vec2::new(0.0, piece.down)),
     ));
     if let Some(words) = &piece.words {
-        entity.insert((
-            Text(words.text.clone()),
-            TextFont {
-                font: fonts.source(words.font),
-                font_size: FontSize::Px(words.size),
-                weight: words.weight,
-                ..TextFont::default()
-            },
-            LineHeight::RelativeToFont(words.line),
-            TextColor(words.colour),
-            TextLayout {
-                justify: match words.set {
-                    Side::Start => Justify::Left,
-                    Side::Middle => Justify::Center,
-                    Side::End => Justify::Right,
-                },
-                linebreak: if words.breaks {
-                    LineBreak::WordBoundary
-                } else {
-                    LineBreak::NoWrap
-                },
-            },
-        ));
+        entity.insert(written(words, fonts));
     }
     if let Some((fade, across)) = &piece.fade {
         let stop = |(at, colour): &(f32, _)| ColorStop::percent(*colour, 100.0 * at);
@@ -283,6 +270,33 @@ fn dress(entity: &mut EntityCommands<'_>, piece: &Piece, had_a_fade: bool, fonts
         Some(spot) => entity.insert(Where(spot.clone())),
         None => entity.remove::<Where>(),
     };
+}
+
+/// What makes an entity this text.
+pub fn written(words: &Words, fonts: &Fonts) -> impl Bundle {
+    (
+        Text(words.text.clone()),
+        TextFont {
+            font: fonts.source(words.font),
+            font_size: FontSize::Px(words.size),
+            weight: words.weight,
+            ..TextFont::default()
+        },
+        LineHeight::RelativeToFont(words.line),
+        TextColor(words.colour),
+        TextLayout {
+            justify: match words.set {
+                Side::Start => Justify::Left,
+                Side::Middle => Justify::Center,
+                Side::End => Justify::Right,
+            },
+            linebreak: if words.breaks {
+                LineBreak::WordBoundary
+            } else {
+                LineBreak::NoWrap
+            },
+        },
+    )
 }
 
 /// A box that is somewhere else or of another size.
