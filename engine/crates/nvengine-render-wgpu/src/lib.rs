@@ -24,6 +24,7 @@ mod light;
 mod picture;
 mod sky;
 mod surface;
+mod work;
 
 use bevy::app::{App, Plugin, PluginGroup, PluginGroupBuilder, TaskPoolOptions, TaskPoolPlugin};
 use bevy::camera::CameraPlugin;
@@ -32,6 +33,7 @@ use bevy::diagnostic::FrameCountPlugin;
 use bevy::light::LightPlugin;
 use bevy::pbr::PbrPlugin;
 use bevy::render::RenderPlugin;
+use bevy::tasks::available_parallelism;
 use bevy::transform::TransformPlugin;
 use bevy::window::{ExitCondition, Window, WindowPlugin};
 use nvengine_render::Renderer;
@@ -41,6 +43,7 @@ pub use adapter::adapter;
 pub use backend::WgpuBackend;
 pub use light::NATURAL_SHADING;
 pub use picture::Picture;
+pub use work::Work;
 
 /// Where the pictures go.
 #[derive(Debug, Clone)]
@@ -77,6 +80,9 @@ impl PluginGroup for WgpuPlugins {
             // core compiles them.
             tasks.async_compute.max_threads = usize::MAX;
             tasks.async_compute.percent = 1.0;
+            // Bevy gives the systems the threads that are left, which would be a single one. They get as many as they have
+            // beside a window, so a frame takes as long as it does there.
+            tasks.compute.min_threads = available_parallelism().div_ceil(2);
         }
         PluginGroupBuilder::start::<Self>()
             .add(TaskPoolPlugin {

@@ -24,6 +24,7 @@ use bevy::render::renderer::RenderDevice;
 use bevy::render::texture::GpuImage;
 
 use crate::shown::{FRAME, Shown};
+use crate::systems::Systems;
 
 /// How many frames are timed, which is four seconds of the game.
 const TIMED: usize = 240;
@@ -62,16 +63,22 @@ pub fn textures(shown: &mut Shown) -> BTreeSet<AssetId<Texture>> {
     images.iter().map(|(id, _)| id).collect()
 }
 
-/// Measures what is seen now. `before` has the textures that do not count.
-pub fn measure(shown: &mut Shown, before: &BTreeSet<AssetId<Texture>>) -> Numbers {
+/// Measures what is seen now, and what each system takes when somebody listens to them. `before` has the textures that do not
+/// count.
+pub fn measure(shown: &mut Shown, before: &BTreeSet<AssetId<Texture>>) -> (Numbers, Systems) {
+    let mut systems = Systems::default();
     shown.draws(true);
     shown.passes(FRAME);
     let (mut frames, mut waits) = (Vec::new(), Vec::new());
     // The first ones make what is kept afterwards.
     for number in 0..TIMED + 30 {
+        let listens = (number >= 30).then(Systems::begins).flatten();
         let begins = Instant::now();
         shown.app.update();
         let given = Instant::now();
+        if let Some(began) = listens {
+            systems.ends(began);
+        }
         let card = shown.app.sub_app(RenderApp).world();
         let card = card.resource::<RenderDevice>();
         card.poll(PollType::wait_indefinitely())
@@ -83,14 +90,15 @@ pub fn measure(shown: &mut Shown, before: &BTreeSet<AssetId<Texture>>) -> Number
     }
     let (triangles, drawn) = seen(shown);
     shown.draws(false);
-    Numbers {
+    let numbers = Numbers {
         frame: at(&mut frames, 50),
         slow: at(&mut frames, 99),
         card: at(&mut waits, 50),
         triangles,
         drawn,
         textures: memory(shown.app.sub_app(RenderApp).world(), before),
-    }
+    };
+    (numbers, systems)
 }
 
 /// The time that this part of a hundred does not pass.

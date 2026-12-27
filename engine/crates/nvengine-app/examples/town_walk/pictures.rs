@@ -84,7 +84,7 @@ pub fn numbers(town: &Town, words: &Words) -> Result<(), String> {
             let mut shown = words.shown(town.play.clone(), size, quality)?;
             let before = textures(&mut shown);
             shown.goes_to(stop_of(views, view)?)?;
-            all.push((view.name.clone(), measure(&mut shown, &before)));
+            all.push((view.name.clone(), measure(&mut shown, &before).0));
         }
         println!("\n{}", table(size, quality.name(), &all));
     }

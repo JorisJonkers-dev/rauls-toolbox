@@ -14,6 +14,7 @@ use nvengine_assets::{AssetError, AssetReport};
 use nvengine_loop::RunningGame;
 use nvengine_places::far::FarLand;
 use nvengine_render::{Scene, Sky};
+use nvengine_render_wgpu::Work;
 use nvengine_world::axes::to_plugin;
 use nvengine_world::{Near, Spot};
 use nvsim_core::Projection;
@@ -153,6 +154,7 @@ pub struct Lines<'a> {
     pub pixels: Pixels,
     pub around: Around,
     pub costs: Numbers,
+    pub work: Work,
     /// How long it took until all files were there.
     pub came_after: Duration,
 }
@@ -263,6 +265,16 @@ impl Lines<'_> {
                 "{} objects, {} triangles, {:.0} MiB of textures",
                 costs.drawn, costs.triangles, costs.textures
             ),
+        );
+        let Work {
+            picture,
+            before,
+            shadows,
+            mixed,
+        } = self.work;
+        text.line(
+            "draw calls",
+            format!("{picture} for the picture, {before} before it, {shadows} for shadows, {mixed} for what is mixed"),
         );
         let seconds = self.came_after.as_secs_f64();
         text.line("until everything was there", format!("{seconds:.1} s"));
