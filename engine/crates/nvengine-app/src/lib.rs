@@ -21,6 +21,7 @@ mod pointer;
 mod rest;
 pub mod run_log;
 mod session;
+mod share;
 mod talk;
 
 use bevy::app::{PluginGroup, PluginGroupBuilder};

@@ -12,6 +12,7 @@ Role: `adapter`. The design is in [engine-extension.md](../../../docs/design/eng
 | `ReferenceMirror` | The mirror. It writes `PlacedReference` and `Stands`. |
 | `Cells` | Resource: the land of every cell that has one, by its place |
 | `Near`, `Things`, `Spot` | Which cells are shown, what is in each of them, and the place of a cell |
+| `Portion`, `Taking` | Resource: how long somebody may take something new in during one frame, and the time of who does |
 | `CameraSpace` | Resource: the worldspace or the inner cell in which the camera is |
 | `CameraSystems` | The set of the systems that say where the camera is, between the stages `Mirror` and `Present` |
 | `CELLS_AROUND` | The setting `world.cells-around`: how many cells are shown on each side of the camera, 1 to 16, at first 4 |
@@ -30,6 +31,14 @@ Role: `adapter`. The design is in [engine-extension.md](../../../docs/design/eng
 A cell of a worldspace is shown when it is at most so many cells from that of the camera as the setting says, along either axis. It goes when it is two cells further away than that, and not one. So a camera that goes back and forth over a border makes nothing come and go. When the setting changes, what is too far away goes at once. In an inner cell all of it is shown, and nothing else.
 
 `Near` works that out only when the camera comes to another cell, and `Things` finds what is in a cell that comes near without a look at all others. A thing counts to the cell in which its position is, because a persistent reference of a worldspace belongs to a cell that stands for all of it.
+
+**New cells come one after another.** A new row has up to 33 cells and a place far away has all of them, with thousands of things. `follow` only works out which cells are to come, and `take` gives the next one: those beside the camera first, then those in front of it, then those behind it, and of each the nearest first. Whoever shows them takes as many as the `Portion` of the frame allows, and at least one, so that no frame is late because of them. What is too far away is not shown any more at once, and `leaves` gives its cells one after another too, for whoever takes away what stands there.
+
+Until the last of them is there, `whole_from` gives the rectangle in which none is missing, and the far land goes on up to its border. So a new row leaves no hole, and after a jump the far land is everywhere at first. `corners` gives the rectangle as it will be.
+
+All who take something in during a frame share its `Portion`. Everybody has a quarter of it all the same, and takes at least one thing. Most of what a new thing costs comes after the system that took it in: its entities, its shadows, its bytes on the way to the card. So whoever takes it in says how much that is with `Taking::costs`, and it counts like the time that already went by.
+
+`Portion` has no limit at first, and then a frame takes all of it. A picture or a test that has to be the same in every run counts on that.
 
 This is a rule of this engine about what it shows. It says nothing about the game, and the simulation is not told: what is far away goes on as before, and no hash changes.
 

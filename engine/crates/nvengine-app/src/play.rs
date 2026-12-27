@@ -36,6 +36,7 @@ use crate::beside::BesidePlugins;
 use crate::pointer::PointerPlugin;
 use crate::rest::RestPlugin;
 use crate::session::SessionPlugin;
+use crate::share::SharePlugin;
 use crate::talk::TalkPlugin;
 use crate::{EnginePlugins, Names};
 
@@ -122,6 +123,7 @@ impl PluginGroup for GamePlugins {
         group
             .add(SessionPlugin)
             .add(ArrivePlugin)
+            .add(SharePlugin)
             .add(RestPlugin)
             .add(PointerPlugin)
             .add(TalkPlugin)

@@ -50,7 +50,7 @@ use nvengine_loop::{RunningGame, Stage};
 use nvengine_render::{CameraState, Place};
 use nvengine_settings::{Settings, declare};
 use nvengine_world::axes::{to_bevy, to_plugin};
-use nvengine_world::{CELLS_AROUND, CameraSpace, CameraSystems, Near, Spot};
+use nvengine_world::{CELLS_AROUND, CameraSpace, CameraSystems, Near, Portion, Spot};
 use nvsim_scenery::far::far_world;
 use nvsim_world::Space;
 
@@ -195,6 +195,7 @@ struct Eye<'w> {
     space: Res<'w, CameraSpace>,
     camera: Res<'w, CameraState>,
     near: Res<'w, Near>,
+    portion: Option<Res<'w, Portion>>,
     settings: Res<'w, Settings>,
 }
 
@@ -203,13 +204,19 @@ impl Eye<'_> {
         Spot::of(self.space.0?, to_plugin(self.camera.place))
     }
 
-    /// The near cells of the worldspace as they are in this frame. The scene moves them there after this.
+    /// The near cells of the worldspace as they are in this frame. The scene moves them there after this. When it takes in only a
+    /// portion of those that are new, the far land stays until the last of them is there.
     fn near(&self) -> Option<Cells> {
         let spot = self
             .spot()
             .filter(|spot| matches!(spot.space, Space::World(_)));
         let around = u32::try_from(self.settings.get(CELLS_AROUND)).unwrap_or(0);
-        let [first, last] = self.near.corners_from(Some(spot?), around)?;
+        let is_limited = self.portion.as_ref().is_some_and(|it| it.is_limited());
+        let [first, last] = if is_limited {
+            self.near.whole_from(spot, around)?
+        } else {
+            self.near.corners_from(spot, around)?
+        };
         Some(Cells {
             first: first.grid,
             last: last.grid,

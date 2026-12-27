@@ -7,8 +7,9 @@
     reason = "Bevy hands a system its parameters by value"
 )]
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::sync::Arc;
+use std::time::Duration;
 
 use bevy::app::{App, Startup, Update};
 use bevy::asset::{AssetEvent, AssetId, Assets, Handle};
@@ -34,8 +35,9 @@ use bevy::transform::components::{GlobalTransform, Transform};
 use nvengine_assets::{AssetLoader, Model, Part};
 use nvengine_loop::Stage;
 use nvengine_render::place::FogState;
-use nvengine_render::{InstanceId, MeshState};
+use nvengine_render::{InstanceId, MeshState, StillToCome};
 use nvengine_wgpu_seam::{SceneCamera, ViewBuffer};
+use nvengine_world::Portion;
 
 use crate::backend::{Inbox, News, WgpuBackend};
 use crate::surface::SurfaceMaterial;
@@ -46,6 +48,9 @@ pub const BACKGROUND: Color = Color::srgb(0.42, 0.55, 0.68);
 /// The nearest and the farthest that is drawn, in metres. Nothing asks for less yet.
 pub const NEAR: f32 = 0.1;
 pub const FAR: f32 = 10_000.0;
+/// What a new part costs in the rest of its first frame, until it is drawn and throws its shadows. It is measured on a Ryzen 7
+/// 5800X3D.
+pub const LATER: Duration = Duration::from_micros(15);
 
 /// The entities of the backend.
 #[derive(Resource)]
@@ -53,6 +58,7 @@ pub const FAR: f32 = 10_000.0;
 struct Drawn {
     inbox: Inbox,
     things: HashMap<InstanceId, Thing>,
+    coming: Coming,
     /// What the parts of each model are drawn with. Everything with one model shares it, so Bevy can
     /// draw many of them at once.
     models: HashMap<AssetId<Model>, Vec<DrawnPart>>,
@@ -60,6 +66,25 @@ struct Drawn {
     placed: Vec<Entity>,
     /// The graphics card finds out by itself what is in the picture, so the processor does not look at each part for that.
     card_looks: bool,
+}
+
+/// The things that are new and have no entity yet.
+#[derive(Default)]
+struct Coming {
+    states: HashMap<InstanceId, [MeshState; 2]>,
+    /// The first that came is the next one. One that went meanwhile is still in here.
+    order: VecDeque<InstanceId>,
+}
+
+impl Coming {
+    fn next(&mut self) -> Option<(InstanceId, [MeshState; 2])> {
+        loop {
+            let id = self.order.pop_front()?;
+            if let Some(states) = self.states.remove(&id) {
+                return Some((id, states));
+            }
+        }
+    }
 }
 
 /// What a part of a model is drawn with.
@@ -118,10 +143,13 @@ pub fn add(app: &mut App, backend: &WgpuBackend) {
     app.insert_resource(Drawn {
         inbox: backend.inbox(),
         things: HashMap::new(),
+        coming: Coming::default(),
         models: HashMap::new(),
         placed: Vec::new(),
         card_looks: false,
     })
+    .init_resource::<Portion>()
+    .init_resource::<StillToCome>()
     .add_systems(
         Update,
         (take, dress, glide, look).chain().after(Stage::Present),
@@ -170,11 +198,13 @@ fn stands(state: &MeshState) -> Transform {
     }
 }
 
-/// Makes, moves and removes the things that a frame names, and touches no other.
+/// Moves and removes the things that a frame names, and touches no other. Of those that are new it makes as many as the portion
+/// of this frame allows.
 fn take(
     mut commands: Commands<'_, '_>,
     mut drawn: ResMut<'_, Drawn>,
     mut loader: AssetLoader<'_, Model>,
+    portion: Res<'_, Portion>,
 ) {
     let (changes, off) = drawn
         .inbox
@@ -183,16 +213,12 @@ fn take(
         for (_, thing) in drawn.things.drain() {
             commands.entity(thing.entity).despawn();
         }
+        drawn.coming = Coming::default();
         return;
     }
-    for (id, states) in changes {
+    let mut places = |drawn: &mut Drawn, id: InstanceId, states: [MeshState; 2]| {
         let known = drawn.things.remove(&id);
-        let Some([previous, current]) = states else {
-            if let Some(thing) = known {
-                commands.entity(thing.entity).despawn();
-            }
-            continue;
-        };
+        let [previous, current] = states;
         let thing = match known {
             Some(thing) if thing.model == current.model => thing,
             other => {
@@ -215,10 +241,39 @@ fn take(
         }
         drawn.placed.push(thing.entity);
         drawn.things.insert(id, thing);
+    };
+    let mut gone = Vec::new();
+    for (id, states) in changes {
+        match states {
+            Some(states) if drawn.things.contains_key(&id) => places(&mut drawn, id, states),
+            Some(states) => {
+                if drawn.coming.states.insert(id, states).is_none() {
+                    drawn.coming.order.push_back(id);
+                }
+            }
+            None => {
+                drawn.coming.states.remove(&id);
+                gone.extend(drawn.things.remove(&id));
+            }
+        }
+    }
+    let portion = portion.begins();
+    while let Some((id, states)) = drawn.coming.next() {
+        places(&mut drawn, id, states);
+        if portion.is_over() {
+            break;
+        }
+    }
+    for thing in gone {
+        commands.entity(thing.entity).despawn();
     }
 }
 
-/// Gives a thing its parts when its model is there.
+/// Gives a thing its parts when its model is there, as many things as the portion of this frame allows.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "a system takes one parameter for each thing it reads or writes"
+)]
 fn dress(
     mut commands: Commands<'_, '_>,
     mut drawn: ResMut<'_, Drawn>,
@@ -227,6 +282,8 @@ fn dress(
     mut materials: ResMut<'_, Assets<SurfaceMaterial>>,
     values: Res<'_, ViewBuffer>,
     mut events: MessageReader<'_, '_, AssetEvent<Model>>,
+    portion: Res<'_, Portion>,
+    mut still_to_come: ResMut<'_, StillToCome>,
 ) {
     for event in events.read() {
         if let AssetEvent::Removed { id } = event {
@@ -236,8 +293,11 @@ fn dress(
     let Drawn {
         models: known,
         card_looks,
+        coming,
         ..
     } = &mut *drawn;
+    let mut left = coming.states.len() + waiting.iter().len();
+    let portion = portion.begins();
     for (entity, Shows(handle), Stands(place)) in &waiting {
         let Some(model) = models.get(handle) else {
             continue;
@@ -256,7 +316,7 @@ fn dress(
             seen.map(part).collect()
         });
         commands.entity(entity).remove::<Waits>();
-        for part in parts {
+        for part in &*parts {
             let looks = (
                 Mesh3d(part.mesh.clone()),
                 MeshMaterial3d(part.material.clone()),
@@ -273,6 +333,14 @@ fn dress(
                 drawn.insert(NoCpuCulling);
             }
         }
+        left -= 1;
+        portion.costs(LATER * u32::try_from(parts.len()).unwrap_or(u32::MAX));
+        if portion.is_over() {
+            break;
+        }
+    }
+    if still_to_come.things != left {
+        still_to_come.things = left;
     }
 }
 
@@ -562,6 +630,42 @@ mod tests {
         assert_eq!(drawing.things(), [(1.0, 0)]);
         drawing.load();
         assert_eq!(drawing.things(), [(1.0, 1)]);
+    }
+
+    #[test]
+    fn many_things_come_in_over_many_frames_and_what_moves_or_goes_does_so_at_once() {
+        let mut drawing = Drawing::new();
+        drawing.frame(0.0, |frame| frame.meshes.set(id(1), at(1.0), at(1.0)));
+        drawing.load();
+        // The limit is so small that every step takes one thing in a frame.
+        drawing
+            .app
+            .insert_resource(Portion::of(Some(Duration::ZERO)));
+        let left = |drawing: &Drawing| drawing.app.world().resource::<StillToCome>().things;
+        // Those of the first frame come before those of the second one, whatever their numbers are.
+        drawing.frame(0.0, |frame| {
+            (20..24).for_each(|local| frame.meshes.set(id(local), at(5.0), at(5.0)));
+        });
+        assert_eq!(drawing.things(), [(1.0, 1), (5.0, 1)]);
+        assert_eq!(left(&drawing), 3);
+        drawing.frame(0.0, |frame| {
+            (10..14).for_each(|local| frame.meshes.set(id(local), at(9.0), at(9.0)));
+            frame.meshes.remove(id(21));
+            frame.meshes.set(id(22), at(7.0), at(7.0));
+            frame.meshes.set(id(1), at(2.0), at(2.0));
+        });
+        assert_eq!(drawing.things(), [(2.0, 1), (5.0, 1), (7.0, 1)]);
+        assert_eq!(left(&drawing), 5);
+        drawing.frame(0.0, |_| {});
+        assert_eq!(drawing.things().last(), Some(&(7.0, 1)));
+        drawing.frame(0.0, |frame| frame.meshes.remove(id(1)));
+        assert_eq!(drawing.things(), [(5.0, 1), (5.0, 1), (7.0, 1), (9.0, 1)]);
+        for left_now in [2, 1, 0, 0] {
+            drawing.frame(0.0, |_| {});
+            assert_eq!(left(&drawing), left_now);
+        }
+        assert_eq!(drawing.things().len(), 7);
+        assert!(drawing.things().iter().all(|(_, parts)| *parts == 1));
     }
 
     #[test]

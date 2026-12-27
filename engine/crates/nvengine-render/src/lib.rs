@@ -25,7 +25,7 @@ use bevy::app::{App, Plugin, PluginGroup, PluginGroupBuilder, Update};
 use bevy::ecs::schedule::IntoScheduleConfigs;
 use nvengine_loop::Stage;
 
-pub use backend::{MaterialModel, RenderBackend, RenderCaps, Renderer};
+pub use backend::{MaterialModel, RenderBackend, RenderCaps, Renderer, StillToCome};
 pub use builder::{Scene, SceneStage};
 pub use figure::{
     FaceNumbers, FigureState, Figures, ModelChanges, PartsOf, PlainPart, Shape, SkinModel,
@@ -54,6 +54,7 @@ impl Plugin for ScenePlugin {
             .init_resource::<Scene>()
             .init_resource::<Sky>()
             .init_resource::<Renderer>()
+            .init_resource::<StillToCome>()
             .add_systems(Update, present.in_set(Stage::Present));
     }
 }

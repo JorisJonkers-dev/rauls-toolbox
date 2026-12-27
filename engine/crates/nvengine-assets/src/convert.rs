@@ -15,6 +15,7 @@ mod skin;
 
 use std::fmt::Debug;
 use std::hash::Hash;
+use std::time::Duration;
 
 use bevy::asset::Asset;
 use bevy::ecs::system::{SystemParam, SystemParamItem};
@@ -40,6 +41,12 @@ pub trait EngineAsset: Asset {
 
     /// What is shown when the file is missing or refused. It is made here, never read from a file.
     fn placeholder(kind: Self::Kind) -> Self;
+
+    /// How long a frame takes because of it after it was put in its place: on its way to the graphics card, and there. It is
+    /// asked for before [`EngineAsset::complete`].
+    fn later(&self) -> Duration {
+        Duration::ZERO
+    }
 
     /// Makes what a converter cannot, because it has no access to the app: assets within the asset.
     /// It runs once for each asset, also for a placeholder, before anybody sees it.

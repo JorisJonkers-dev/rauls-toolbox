@@ -4,6 +4,7 @@
 
 use std::collections::BTreeSet;
 use std::f32::consts::TAU;
+use std::time::Duration;
 
 use bevy::math::{Quat, Vec3};
 use nvdata_lod::names::{
@@ -23,7 +24,7 @@ use nvengine_mirror::MirrorPlugins;
 use nvengine_render::RenderPlugins;
 use nvengine_render::place::FarId;
 use nvengine_settings::SettingKey;
-use nvengine_world::WorldPlugins;
+use nvengine_world::{Portion, WorldPlugins};
 use nvplay_contract::describe::SettingValue;
 use nvsim_core::Grants;
 use nvsim_game::{Setup, Simulation};
@@ -378,6 +379,31 @@ fn a_walk_over_32_cells_leaves_no_gap_in_any_frame() {
     }
     made.settle(is_whole);
     assert_eq!(made.far().problems(), []);
+}
+
+#[test]
+fn the_far_land_stays_until_the_last_near_cell_is_there() {
+    let mut made = Made::new(&world(), &Vec::new());
+    made.app.insert_resource(Portion::of(Some(Duration::ZERO)));
+    made.go(1, [10, 20]);
+    made.app.update();
+    // Nobody took all of the cells in yet, so the far land is not cut.
+    assert_eq!(made.place().near, None);
+    // One cell in every frame: 25 of them, and a frame more for the far land.
+    for _ in 0..26 {
+        made.app.update();
+    }
+    made.settle(|_| ());
+    is_whole(&made.app);
+    let before = made.place().near;
+    made.go(1, [11, 20]);
+    for _ in 0..5 {
+        made.app.update();
+        assert_eq!(made.place().near, before);
+    }
+    made.settle(|_| ());
+    is_whole(&made.app);
+    assert_ne!(made.place().near, before);
 }
 
 /// The body of the player moves the camera between the stages `Mirror` and `Present` too. This one is added last, so without
