@@ -124,6 +124,8 @@ A kind that names none costs what it did before there was `BESIDE`.
 
 Every delivery names its tick and its position in the event log. A reader that starts with a full delivery reads events from that position, so it misses none and sees none twice. A reader that was not told for longer than the world remembers gets a full delivery again, and so does a reader that hands its `Subscription` to another world, such as the one that a load made. A reader of the event log gets `Expired` in the same cases. Both then start from the present state.
 
+**A full delivery can come in parts.** A large game has a million references, and a row of each at once takes most of a second. A reader says with `Subscription::takes` how many rows it takes at a time, and gets the next part from `SimWorld::project_more`. The parts go by the ids. Of a form whose part has not come the reader is told nothing, and when it comes, its row is that of this moment. So ticks can be made meanwhile, and the reader never hears of a change of something that it does not have.
+
 ## The order of systems
 
 The order follows from what the systems state and from their names, never from the order in which they were added:
