@@ -25,6 +25,7 @@ Files of the game as engine assets. The engine gets every file from here, and no
 - A model is made from what `nvdata-nif` reads of a `.nif` file. Its vertices get the axes and the unit of `nvengine_world::axes`, with the place of each part in the model worked in. The texture with the colours is asked for when the model is ready, and comes later.
 - A part whose alpha is tested against a number is cut there, also when the file asks for a mixture too.
 - An asset stays for the frame in which it is ready, also when nobody holds it.
+- The pixels of a texture go to the graphics card in the next frame and are gone from the memory of the program. Whoever needs to know how large it is asks `bytes_of`. To change a texture, give it new pixels as a whole.
 - A converter that panics costs one asset. Damaged files are refused.
 - Bevy gets handles and never a path, because `#` and `://` in a path have a meaning for it.
 - The run log gets one line for each of the first 100 files, and then the number of files at each further 100 and at the end.
