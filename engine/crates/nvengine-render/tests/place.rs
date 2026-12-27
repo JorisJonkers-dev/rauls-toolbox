@@ -38,6 +38,13 @@ fn grass() -> GrassId {
     }
 }
 
+fn stand() -> TreesId {
+    TreesId {
+        cell: CellId(id(CELL)),
+        kind: id(3),
+    }
+}
+
 const FAR: FarId = FarId {
     side: 4,
     grid: [-8, 4],
@@ -61,6 +68,7 @@ fn trees() -> TreesState {
         part: Rect::new(0.0, 0.25, 0.5, 0.75),
     };
     TreesState {
+        bright: 1.0,
         picture: "textures\\made\\trees.dds".into(),
         trees: vec![tree].into(),
     }
@@ -273,6 +281,7 @@ fn made_up() -> Place {
                 tufts: vec![TuftState {
                     place: Vec3::X,
                     rotation: Quat::IDENTITY,
+                    width: 1.0,
                     height: 1.0,
                     colour: Vec3::ONE,
                 }]
@@ -280,7 +289,7 @@ fn made_up() -> Place {
             },
         )]
         .into(),
-        trees: [(CellId(id(CELL)), trees())].into(),
+        trees: [(stand(), trees())].into(),
         far_land: [(FAR, block())].into(),
         far_things: [(FAR, block())].into(),
         far_trees: [(FAR, trees())].into(),
@@ -536,9 +545,18 @@ const THINGS: &[Change] = &[
     |place| tufts(place).tufts = vec![].into(),
     |place| tuft(place).place.y = 1.0,
     |place| tuft(place).rotation = TURNED,
+    |place| tuft(place).width = 2.0,
     |place| tuft(place).height = 2.0,
     |place| tuft(place).colour.y = 0.5,
     |place| place.trees.clear(),
+    |place| {
+        let cell = CellId(id(9));
+        place.trees = [(TreesId { cell, ..stand() }, trees())].into();
+    },
+    |place| {
+        let kind = id(9);
+        place.trees = [(TreesId { kind, ..stand() }, trees())].into();
+    },
     |place| place.trees.values_mut().next().unwrap().picture = "another".into(),
     |place| tree(place).place.y = 1.0,
     |place| tree(place).size.y = 1.0,

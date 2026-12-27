@@ -13,6 +13,7 @@ role = "adapter"
 
 [dependencies]
 bevy.workspace = true
+nvdata-dds = { path = "../../../crates/nvdata-dds" }
 nvdata-lod = { path = "../../../crates/nvdata-lod" }
 nvdata-nif = { path = "../../../crates/nvdata-nif" }
 nvdata-resolve = { path = "../../../crates/nvdata-resolve" }

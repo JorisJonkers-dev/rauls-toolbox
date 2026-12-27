@@ -4531,6 +4531,7 @@ version = "0.0.0"
 dependencies = [
  "bevy",
  "nvbase-discover",
+ "nvdata-dds",
  "nvdata-lod",
  "nvdata-nif",
  "nvdata-resolve",

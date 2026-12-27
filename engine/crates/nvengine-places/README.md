@@ -8,9 +8,12 @@ Each kind has a folder of its own, so that several can be built side by side wit
 
 | Kind | Writes |
 | --- | --- |
-| [`emitters`](#fire-and-smoke) | `emitters` and `time` of the place |
+| [`emitters`](#fire-and-smoke) | `emitters` of the place |
 | [`far`](#the-far-land) | `far_land`, `far_things`, `far_trees` and `near` of the place |
 | [`light`](#the-light) | `light`, `fog` and `lamps` of the place |
+| [`plants`](#grass-and-trees) | `grasses` and `trees` of the place |
+| [`time`](src/time/mod.rs) | `time` of the place: how long the game ran, by which everything moves that moves by itself. It stands still while the world rests, and the other kinds run after it |
+| [`wind`](#the-wind) | `wind` of the place |
 
 ## One kind of thing
 
@@ -22,7 +25,7 @@ pub fn register(app: &mut App)
 
 which adds the systems of the kind. They run after the stage `Mirror` and before `Present`, as those of [nvengine-sky](../nvengine-sky) do. They read rows of the simulation, and write their own field of [`Place`](../nvengine-render#the-place) and no other one. What is too far away they leave out.
 
-The rows are those of [nvsim-scenery](../../../crates/nvsim-scenery), [nvsim-world](../../../crates/nvsim-world) and [nvsim-light](../../../crates/nvsim-light), and of the crate `nvsim-weather` that the design plans. A rule of the game belongs there and not here.
+The rows are those of [nvsim-scenery](../../../crates/nvsim-scenery), [nvsim-world](../../../crates/nvsim-world), [nvsim-light](../../../crates/nvsim-light) and [nvsim-weather](../../../crates/nvsim-weather). A rule of the game belongs there and not here.
 
 `cargo fmt` does not find these folders, because only made code names them: `rustfmt --edition 2024 <file>` does it.
 
@@ -74,3 +77,24 @@ All of them count while playing. The numbers, and that the finer land is the nea
 | `graphics.light-distance` | How many metres away lamps still give light. A lamp gets darker on the last fifth of the way and never goes out at once. With 0 every lamp gives light | 0 |
 
 What is a choice of this engine: that a colour of a record is stored like one of a texture, the speed and the depth of flicker and pulse, that a falloff exponent of 0 or less counts as 1, that a spot without an angle has one of 90 degrees, and that a fog whose far end is not behind its near one is none.
+
+## Grass and trees
+
+`src/plants/` lets grow the grass of the cells around the camera, and puts the trees of the shown cells into the scene.
+
+**Grass.** Where it grows is a function of [nvsim-scenery](../../../crates/nvsim-scenery). It is called on other threads, for the cells that come within the distance of the setting and 12 metres more, and six at one time. A cell that is 40 metres past the distance loses its grass, so a way back over a border grows nothing again. Whoever draws grass declares the settings `graphics.grass-distance` and `graphics.grass-density`. Without one nothing grows.
+
+**Trees.** A placed tree of a tree record has the size of its record, and one of two pictures:
+
+1. The picture of its kind, which `TreeForm::picture` of [nvsim-scenery](../../../crates/nvsim-scenery) names. Every tree of both games has one.
+2. Without one, the part of the picture of the far trees that shows its kind. It is found by the id of the record and by the place, because the file of the far trees has both.
+
+The picture of a whole tree is darker than its leaves, because the tree program drew it with a light and shadows of its own: 1.5 to 4.9 times for the twelve kinds of both games `[observed]` (the pictures in the archives, read on 2026-12-27). The scene lights it again. So `bright.rs` compares both pictures on another thread, and the tree gets 0.8 of the brightness of its leaves, up to four times that of its picture.
+
+A tree with neither is left out and named once in the run log, and in `Plants::trees_without_picture`. A room can have trees too.
+
+## The wind
+
+`src/wind/` tells the scene how the wind of the weather blows. Its strength is the speed in the record of the weather, from nothing to the most that a record can state. While one weather goes and another one comes, it is between both. The direction is that of [nvsim-weather](../../../crates/nvsim-weather), which has a new one from one tick to the next, so here the wind takes some seconds to turn. In a room there is none.
+
+What is a choice of this engine: that the wind turns within some seconds, and that it is that of the player with the lowest id when several are in one worldspace.
