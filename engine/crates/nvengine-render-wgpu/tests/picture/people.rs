@@ -72,7 +72,7 @@ pub fn files() -> Vec<(String, Vec<u8>)> {
 
 /// The middle of the hair on a body that stands, and its sides.
 const TOP: Vec3 = Vec3::new(0.0, 1.95, 0.0);
-const SIDES: Vec3 = Vec3::new(0.4, 0.3, 0.4);
+pub const SIDES: Vec3 = Vec3::new(0.4, 0.3, 0.4);
 
 /// A white block on the head, as large as [`SIDES`]. Its file has no bone, and its places count from the head.
 fn hair() -> Vec<u8> {
@@ -264,29 +264,48 @@ pub fn bends(shown: &mut Shown) {
     shown.app.insert_resource(before);
 }
 
+/// The numbers of a face for a file.
+fn numbers(file: &str, both_sides: &[f32]) -> Arc<FaceNumbers> {
+    Arc::new(FaceNumbers {
+        file: file.into(),
+        both_sides: both_sides.to_vec(),
+        one_side: Vec::new(),
+    })
+}
+
+/// Somebody with hair that has these changes.
+fn haired(at: Vec3, changes: ModelChanges, stance: &Stance) -> FigureState {
+    let mut state = person(at, 0.0, &[BODY], stance);
+    let hair = SkinModel {
+        path: HAIR.into(),
+        changes: Some(Arc::new(ModelChanges {
+            on_head: Some(head().into()),
+            ..changes
+        })),
+    };
+    state.skin.as_mut().unwrap().models = [BODY.into(), hair].into();
+    state
+}
+
+/// Somebody whose hair has a shape, a shade and a colour of its own, and where the middle of the hair is.
+pub fn with_own_looks(at: Vec3) -> (FigureState, Vec3) {
+    let changes = ModelChanges {
+        tint: Some([110, 110, 230]),
+        shade: Some((PartsOf::All, numbers(COLOURS, &[1.0]))),
+        shape: Some(numbers(SHAPES, &[1.0])),
+        ..ModelChanges::default()
+    };
+    let state = haired(at, changes, &Stance::default());
+    (state, at + TOP + Vec3::X * (24.5 / 70.0))
+}
+
 /// Hair has the colour of its record, skin is shaded and a head has its shape by the numbers of a face. What hangs from no bone
 /// goes with the head.
 pub fn own_looks(shown: &mut Shown) {
     let before = *shown.app.world().resource::<CameraState>();
     let there = camera(HIGH + Vec3::Y * 1.6, 1.6);
     shown.app.insert_resource(there);
-    let numbers = |file: &str, both_sides: &[f32]| {
-        Some(Arc::new(FaceNumbers {
-            file: file.into(),
-            both_sides: both_sides.to_vec(),
-            one_side: Vec::new(),
-        }))
-    };
-    let mut with = |changes: ModelChanges, stance: &Stance| {
-        let mut state = person(HIGH, 0.0, &[BODY], stance);
-        let hair = SkinModel {
-            path: HAIR.into(),
-            changes: Some(Arc::new(ModelChanges {
-                on_head: Some(head().into()),
-                ..changes
-            })),
-        };
-        state.skin.as_mut().unwrap().models = [BODY.into(), hair].into();
+    let mut with = |state: FigureState| {
         show(shown, [state]);
         shown.picture()
     };
@@ -296,31 +315,25 @@ pub fn own_looks(shown: &mut Shown) {
         ..ModelChanges::default()
     };
     let upright = Stance::default();
-    let picture = with(tinted([30, 170, 40]), &upright);
+    let picture = with(haired(HIGH, tinted([30, 170, 40]), &upright));
     let hair = area(&picture, green).unwrap();
     assert!(is_block(&hair, &there, HIGH + TOP, SIDES), "{hair:?}");
     // Another person has another colour in the same frame that shows it.
-    let picture = with(tinted([200, 40, 30]), &upright);
+    let picture = with(haired(HIGH, tinted([200, 40, 30]), &upright));
     assert!(area(&picture, green).is_none());
 
     // On something this dark a shade that takes away half is not black, as it would be if it was taken off.
-    let shaded = ModelChanges {
-        tint: Some([110, 110, 230]),
-        shade: numbers(COLOURS, &[1.0]).map(|numbers| (PartsOf::All, numbers)),
-        shape: numbers(SHAPES, &[1.0]),
-        ..ModelChanges::default()
-    };
-    let picture = with(shaded, &upright);
+    let (shaded, there_now) = with_own_looks(HIGH);
+    let picture = with(shaded);
     let dark_blue =
         |colour: [f32; 3]| blue(colour) && colour[0] > 10.0 && colour[0] < 0.4 * colour[2];
     let moved = area(&picture, dark_blue).unwrap();
-    let there_now = HIGH + TOP + Vec3::X * (24.5 / 70.0);
     assert!(is_block(&moved, &there, there_now, SIDES), "{moved:?}");
 
     // A head that lies on its side takes the hair along.
     let aside = Stance::default().with(HEAD, Quat::from_rotation_z(FRAC_PI_2));
     let neck = Vec3::from(aside.places()[HEAD].translation);
-    let hair = area(&with(tinted([30, 170, 40]), &aside), green).unwrap();
+    let hair = area(&with(haired(HIGH, tinted([30, 170, 40]), &aside)), green).unwrap();
     let middle = neck + Quat::from_rotation_z(FRAC_PI_2) * (TOP - neck);
     let sides = Vec3::new(SIDES.y, SIDES.x, SIDES.z);
     assert!(is_block(&hair, &there, HIGH + middle, sides), "{hair:?}");
