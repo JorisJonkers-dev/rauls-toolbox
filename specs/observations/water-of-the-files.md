@@ -118,21 +118,23 @@ The scale of the normals, the directions and the speeds of three to five kinds o
 
 The share of the points whose three colours give a direction of about the length 1 is 0 to 0.05 in most pictures and never above 0.65, and the mean of blue is 96 to 151 of 255, where a picture of directions of a level surface has nearly 255. Red differs from one point to the next by 1.5 to 7.9 of 255. One picture of New Vegas, which only cells name, has no red at all.
 
-**The same with the add-ons of both games**, as the engine reads them. These are the lines of the report of the lane.
+**The same with the add-ons of both games, and of both games in one** (Tale of Two Wastelands), as the engine reads them. These are the lines of the report of the lane.
 
-| What | New Vegas | Fallout 3 |
-| --- | ---: | ---: |
-| cells with the mark, outside and rooms | 44,128 | 50,238 |
-| cells outside with water | 44,025 | 50,155 |
-| of them with all their land above it | 40,193 | 40,362 |
-| cells that say themselves how high it stands | 494 | 492 |
-| rooms with water, and marked rooms without | 46, 57 | 5, 78 |
-| kinds, and those that some cell has | 83, 26 | 62, 15 |
-| kinds whose look is read | 83 | 62 |
-| pictures of waves in cells, and missing ones | 6, 0 | 4, 0 |
-| worldspaces with water far away | 28 | 42 |
+| What | New Vegas | Fallout 3 | Both in one |
+| --- | ---: | ---: | ---: |
+| cells with the mark, outside and rooms | 44,128 | 50,238 | 94,376 |
+| cells outside with water | 44,025 | 50,155 | 94,278 |
+| of them with all their land above it | 40,193 | 40,362 | 80,598 |
+| cells that say themselves how high it stands | 494 | 492 | 955 |
+| rooms with water, and marked rooms without | 46, 57 | 5, 78 | 27, 71 |
+| kinds, and those that some cell has | 83, 26 | 62, 15 | 90, 45 |
+| kinds whose look is read | 83 | 62 | 90 |
+| pictures of waves in cells, and missing ones | 6, 0 | 4, 0 | 6, 0 |
+| worldspaces with water far away | 28 | 42 | 68 |
 
-Every kind has a number in each of the four fields without a name. The other numbers that nothing uses are set in nearly all kinds too: the forces of rain and of what falls in, the distortion, the shininess, the radius and the brightness of the lights, the multiplier of the mirror image in 70 and 51, and the depth at which the waves end. The depth at which they get weaker is above 0 in 4 and 5.
+Both in one have fewer rooms with the mark than each game alone, because their patches take it away: from 62 of the 103 rooms of New Vegas, and 24 of those state a height.
+
+Every kind has a number in each of the four fields without a name. The other numbers that nothing uses are set in nearly all kinds too: the forces of rain and of what falls in, the distortion, the shininess, the radius and the brightness of the lights, the multiplier of the mirror image in 70 and 51, and the distance at which the waves end. The distance at which they get weaker is above 0 in 4 and 5.
 
 **What a worldspace takes from its parent.** 17 worldspaces of New Vegas and 30 of Fallout 3 have a parent, add-ons included. Four of them, all of Fallout 3, have the bit 0x01 of PNAM, and those four are the only ones without DNAM. Three of the four do not have the bit 0x08, so it is the first bit that brings the usual height of the water with it. The bit 0x08 is set in one worldspace, which names no kind of water itself.
 

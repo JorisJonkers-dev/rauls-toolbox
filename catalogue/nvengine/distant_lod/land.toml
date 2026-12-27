@@ -33,8 +33,8 @@ notes = "Original: how the original hides distant land under the loaded cells is
 [[item]]
 id = "distant_water"
 title = "Draws water out to the horizon"
-status = "missing"
-notes = "Original: a world names the kind and the height of its distant water, and flags switch the water and its noise off [documented] fopdoc, WRLD, and GECK Wiki, GetWorldspaceFlag; distant water was hidden wrongly [documented] Viva New Vegas, bugfix, on LOD Fixes and Improvements. Needs: distant_lod.land.distant_terrain, rendering.water.surface."
+status = "partial"
+notes = "Original: a world names the kind and the height of its distant water, and flags switch the water and its noise off [documented] fopdoc, WRLD, and GECK Wiki, GetWorldspaceFlag; distant water was hidden wrongly [documented] Viva New Vegas, bugfix, on LOD Fixes and Improvements. Built: the water of every cell of the world that is over its land, as rectangles beyond the near cells, with the kind and the height of the distant water where the cell says none. Missing: the distant land around it. Needs: distant_lod.land.distant_terrain, rendering.water.surface."
 
 [[item]]
 id = "land_without_files"

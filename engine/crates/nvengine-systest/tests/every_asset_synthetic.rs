@@ -17,7 +17,7 @@ use every_asset::{
     START_ROWS, Seen, UNUSED_ROWS,
 };
 use nvdata_land::heights::SIDE;
-use nvdata_land::write::{Heights, encode_btxt, encode_vhgt};
+use nvdata_land::write::{Heights, encode_btxt, encode_vhgt, encode_xclw};
 use nvdata_lod::block::CELL_UNITS;
 use nvdata_lod::names::{BlockId, FarFile};
 use nvdata_lod::trees::{TreeBlock, write_block};
@@ -161,7 +161,15 @@ fn menus() -> [Vec<u8>; 2] {
     [faulty.bytes(), small.bytes()]
 }
 
-/// A plugin with a cell outside that has land, and a room.
+/// This cell with the mark that it has water.
+fn wet(mut cell: RecordSpec) -> RecordSpec {
+    for data in cell.subs.iter_mut().filter(|sub| &sub.sig == b"DATA") {
+        data.data[0] |= 0x02;
+    }
+    cell
+}
+
+/// A plugin with a cell outside that has land and water, and a room with the mark for water and no height.
 fn plugin() -> Vec<u8> {
     let named =
         |id: u32, file: &str| object(id).sub(b"MODL", format!("{SECRET}\\{file}.nif\0").as_bytes());
@@ -180,7 +188,15 @@ fn plugin() -> Vec<u8> {
         .sub(b"VHGT", &encode_vhgt(&heights))
         .sub(b"BTXT", &encode_btxt(0x40, 0, 0));
     let stand_in = CellSpec::new(RecordSpec::new(b"CELL", 2), Vec::new());
-    let outside = CellSpec::new(cell(3, Some([0, 0])), vec![land]);
+    let outside = wet(cell(3, Some([0, 0])))
+        .sub(b"XCLW", &encode_xclw(4.0))
+        .sub(b"XCWT", &0x60_u32.to_le_bytes());
+    let outside = CellSpec::new(outside, vec![land]);
+    // The first of its numbers is one that nobody knows.
+    let look = [1.0_f32.to_le_bytes().as_slice(), &[0; 192]].concat();
+    let water = RecordSpec::new(b"WATR", 0x60)
+        .sub(b"NNAM", format!("{SECRET}\\waves.dds\0").as_bytes())
+        .sub(b"DNAM", &look);
     let [land_texture, texture_set] = land_texture(0x40, &format!("{SECRET}\\nowhere.dds"));
     let weather = |id| RecordSpec::new(b"WTHR", id).sub(b"EDID", SECRET.as_bytes());
     let file = PluginFile::new()
@@ -199,7 +215,12 @@ fn plugin() -> Vec<u8> {
                 .record(weather(0x50))
                 .record(weather(0x51)),
         )
-        .group(inner_cells(vec![CellSpec::new(cell(4, None), things)]))
+        .group(
+            GroupSpec::top(b"WATR")
+                .record(water)
+                .record(RecordSpec::new(b"WATR", 0x61)),
+        )
+        .group(inner_cells(vec![CellSpec::new(wet(cell(4, None)), things)]))
         .group(worldspace(
             RecordSpec::new(b"WRLD", 1),
             stand_in,
@@ -552,6 +573,26 @@ fn the_start_says_what_became_of_the_records_and_what_stands_in_the_world() {
     assert_eq!(table.number(GAME, missing, "number"), 1);
     // The mods have no load order here, so no game starts with them.
     assert_eq!(table.rows(RootKind::Mods, START_ROWS).count(), 0);
+}
+
+#[test]
+fn the_start_says_where_water_is_and_what_of_it_is_not_used() {
+    let world = TempDir::new("every-asset-water");
+    let Seen { table, .. } = looked_at(&install(world.path()));
+    let start = |what| table.number(GAME, [START_ROWS, what, "", ""], "number");
+    assert_eq!(start("kinds of water"), 2);
+    assert_eq!(start("kinds of water that some cell has"), 1);
+    assert_eq!(start("cells that are marked as having water"), 2);
+    assert_eq!(
+        start("cells that say themselves how high their water stands"),
+        1
+    );
+    assert_eq!(start("cells outside with water"), 1);
+    assert_eq!(start("marked rooms without water"), 1);
+    assert_eq!(start("pictures of waves in cells"), 1);
+    assert_eq!(start("pictures of waves that no file of the game has"), 1);
+    let unknown = "kinds of water with a first number that nobody knows";
+    assert_eq!(start(unknown), 1);
 }
 
 #[test]

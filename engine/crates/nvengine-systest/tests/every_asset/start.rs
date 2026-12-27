@@ -19,7 +19,9 @@ use nvsim_world::rows::cell::{CellRow, LandRow, cells};
 use nvsim_world::rows::reference::ReferenceRow;
 
 use super::convert::{Contexts, is_model};
-use super::{PROBLEM_ROWS, Part, Placed, RECORD_ROWS, START_ROWS, UNUSED_ROWS, far_land, people};
+use super::{
+    PROBLEM_ROWS, Part, Placed, RECORD_ROWS, START_ROWS, UNUSED_ROWS, far_land, people, water,
+};
 
 /// The types of records with a layout in `nvdata-records`.
 const RECORDS: &[&str] = &[
@@ -41,13 +43,13 @@ fn name_of(kind: [u8; 4]) -> &'static str {
 }
 
 /// The numbers of one game.
-struct Numbers<'a> {
+pub struct Numbers<'a> {
     root: RootKind,
     table: &'a mut Table,
 }
 
 impl Numbers<'_> {
-    fn is(&mut self, what: &'static str, number: usize) {
+    pub fn is(&mut self, what: &'static str, number: usize) {
         let row = [START_ROWS, what, "", ""];
         self.table.add(self.root, row, "number", number as u64);
     }
@@ -99,6 +101,7 @@ pub fn start(part: &Part, table: &mut Table, contexts: Contexts) -> Placed {
     far_land::worldspaces(part, worldspaces.into_iter(), forms, numbers.table);
     ground(&mut numbers, part, cells(forms));
     people::people(part, forms, contexts, numbers.table);
+    water::water(&mut numbers, &part.source, forms);
     let (_, things) = world.subscribe::<ReferenceRow>();
     placed(&mut numbers, part, &things.added)
 }
@@ -131,6 +134,7 @@ fn records(numbers: &mut Numbers<'_>, part: &Part, forms: Forms<'_>) -> Vec<Form
         return worldspaces;
     };
     let all = every_record(part, &order);
+    water::unused(numbers, part, &order, &all);
     for record in all.table.winners() {
         let row = [
             RECORD_ROWS,
