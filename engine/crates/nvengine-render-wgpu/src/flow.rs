@@ -12,14 +12,16 @@ use std::collections::VecDeque;
 use bevy::app::{App, Plugin, Update};
 use bevy::ecs::resource::Resource;
 use bevy::ecs::schedule::common_conditions::resource_exists;
-use bevy::ecs::schedule::{IntoScheduleConfigs, MainThreadExecutor};
+use bevy::ecs::schedule::{
+    IntoScheduleConfigs, MainThreadExecutor, ScheduleLabel, Schedules, SingleThreadedExecutor,
+};
 use bevy::ecs::system::{Query, Res, ResMut};
 use bevy::render::pipelined_rendering::{
     PipelinedRenderingPlugin, RenderAppChannels, RenderExtractApp,
 };
 use bevy::render::render_resource::PollType;
 use bevy::render::renderer::{RenderDevice, RenderQueue};
-use bevy::render::{Render, RenderApp, RenderSystems};
+use bevy::render::{ExtractSchedule, Render, RenderApp, RenderSystems};
 use bevy::tasks::ComputeTaskPool;
 use bevy::window::{PresentMode, Window};
 use nvengine_settings::{SettingDef, SettingKey, Settings, declare};
@@ -45,6 +47,29 @@ pub fn add(app: &mut App) {
         let gives = give.in_set(RenderSystems::Cleanup);
         let both = (waits, gives).run_if(resource_exists::<Given>);
         drawing.add_systems(Render, both);
+    }
+}
+
+/// From now on the thread that draws does all of it, one step after the other. There are some hundred steps in a frame and most of
+/// them take a few microseconds, so handing them to other threads takes longer than they do.
+///
+/// Only what is copied from the game stays with many threads. The game waits for that, and with one it takes longer.
+///
+/// Not on the systems of Apple: there a window has to be opened by the main thread, and Bevy can hand a step to that thread only
+/// when it has many.
+pub fn draw_on_one_thread(app: &mut App) {
+    if cfg!(target_vendor = "apple") {
+        return;
+    }
+    let Some(drawing) = app.get_sub_app_mut(RenderApp) else {
+        return;
+    };
+    let copies = ExtractSchedule.intern();
+    let mut schedules = drawing.world_mut().resource_mut::<Schedules>();
+    for (name, schedule) in schedules.iter_mut() {
+        if *name != *copies {
+            schedule.set_executor(SingleThreadedExecutor::new());
+        }
     }
 }
 
