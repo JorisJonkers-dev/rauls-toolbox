@@ -3,14 +3,17 @@
 //! What a frame asks of the graphics card, counted. A time says something about one machine at one moment, and these numbers are
 //! the same on every machine that draws in the same way.
 
-use bevy::app::App;
+use bevy::app::{App, SubApp};
 use bevy::core_pipeline::core_3d::{AlphaMask3d, Opaque3d, Transparent3d};
 use bevy::core_pipeline::prepass::{AlphaMask3dPrepass, Opaque3dPrepass};
 use bevy::pbr::Shadow;
 use bevy::render::RenderApp;
+use bevy::render::batching::gpu_preprocessing::BuildIndirectParametersMetadata;
 use bevy::render::render_phase::{
     BinnedPhaseItem, SortedPhaseItem, ViewBinnedRenderPhases, ViewSortedRenderPhases,
 };
+
+use crate::joined::calls;
 
 /// How often the last frame told the graphics card to draw something. One time can be for many things with many meshes and
 /// materials: all of them that have the same shader, and whose data lie together.
@@ -49,6 +52,18 @@ impl Work {
     pub const fn all(&self) -> usize {
         self.picture + self.before + self.shadows + self.mixed
     }
+
+    /// In how many parts the card got the draws of the last frame ready. It finishes each part before it begins the next one, so a
+    /// part for each draw takes longer than the drawing. It is nothing when the processor does that work.
+    #[must_use]
+    pub fn parts(app: &App) -> usize {
+        let world = app.get_sub_app(RenderApp).map(SubApp::world);
+        let views = world.and_then(|world| world.get_resource::<BuildIndirectParametersMetadata>());
+        let lists = views.into_iter().flat_map(|views| views.values());
+        let lists = lists.flat_map(|lists| lists.values());
+        let parts = lists.flat_map(|list| list.indexed.iter().chain(&list.non_indexed));
+        parts.filter(|part| part.batch_count > 0).count()
+    }
 }
 
 fn binned<P: BinnedPhaseItem>(phases: Option<&ViewBinnedRenderPhases<P>>) -> usize {
@@ -63,18 +78,5 @@ fn binned<P: BinnedPhaseItem>(phases: Option<&ViewBinnedRenderPhases<P>>) -> usi
 
 fn sorted<P: SortedPhaseItem>(phases: Option<&ViewSortedRenderPhases<P>>) -> usize {
     let phases = phases.into_iter().flat_map(|phases| phases.values());
-    let calls = phases.map(|phase| {
-        // The first of those that are drawn together has the range of all of them, and what the others have is old.
-        let mut items = phase.items.values();
-        let mut calls = 0;
-        while let Some(first) = items.next() {
-            let together = first.batch_range().len();
-            calls += usize::from(together > 0);
-            if together > 1 {
-                items.nth(together - 2);
-            }
-        }
-        calls
-    });
-    calls.sum()
+    phases.map(|phase| calls(phase).count()).sum()
 }

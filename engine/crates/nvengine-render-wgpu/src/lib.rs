@@ -21,6 +21,7 @@ mod draw;
 mod figures;
 mod flow;
 mod ground;
+mod joined;
 mod light;
 mod picture;
 mod sky;
@@ -133,6 +134,7 @@ impl Plugin for BackendPlugin {
         sky::add(app, &backend);
         ground::add(app, &backend);
         flow::add(app);
+        joined::add(app);
         if let Target::Memory { width, height } = self.0 {
             picture::add(app, width, height);
         }

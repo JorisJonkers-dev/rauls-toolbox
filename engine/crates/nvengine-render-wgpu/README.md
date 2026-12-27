@@ -30,6 +30,14 @@ When another backend takes its place, everything that it drew goes.
 
 **What stands still costs nothing.** Bevy looks in each frame through everything that has a `Transform` or a parent to find what moved, and through everything that may be drawn to find what is in the picture. A town has tens of thousands of parts, and nearly none ever moves. So a part has its place in the world and no `Transform`, and it belongs to its thing by `PartOf` and not as a child. Who moves a thing writes the place of its parts. Where the graphics card can find out what is in the picture, which Bevy says, the solid parts are left to it. In a test with 6,300 things Bevy looks at 41 places in a frame.
 
+### What is mixed
+
+Glass, smoke, dust and beams of light are drawn from the farthest to the nearest, because one that is seen through another has to be there first. A place outside has some hundred of them, of about twenty kinds by turns, and two things share a draw call only when they follow each other and are of one kind.
+
+- **The card gets them ready in one go** (`src/joined.rs`). It works out how many of each thing are seen, and Bevy starts that work once for every draw call of a list. The card finishes each part before it begins the next one, so in a place outside that took it longer than all drawing. Now a list is one part.
+
+`Work` counts the draw calls, and `Work::parts` those parts.
+
 ### Beside the game or after it
 
 `src/flow.rs` has two ways to go from one frame to the next:
