@@ -33,8 +33,10 @@ It comes and goes by itself. To see it, start [the first walk](engine-first-walk
 
 ## What happens
 
-- **The bar never goes back.** It says how many of the files of the place are read. One file can ask for more, such as a model for its
-  textures, so it can stand for a moment.
+- **The bar never goes back.** It says how many of the files of the place are read and how much of it is in the picture. One file can
+  ask for more, such as a model for its textures, so it can stand for a moment.
+- **The place is whole when the screen goes.** Everything comes in a little at a time, so that the spinner goes on turning, and the
+  screen stays until the last piece is there.
 - **The spinner goes as fast as the files come**, and gets slower when the bar is full. The ball of the wheel then falls into a pocket,
   and the reels stop one after the other.
 - **It turns evenly while the computer is busy.** After a picture that took long the spinner goes on from where you saw it, and does
@@ -44,8 +46,8 @@ It comes and goes by itself. To see it, start [the first walk](engine-first-walk
 - **A hint has your keys in it**: those that you chose, for the device that you used last. One about an action without a key is not
   shown.
 - **You see every hint once** before one comes again.
-- **The screen is there for half a second at least**, and takes a third of a second to come out of the dark and to go into it. A place
-  whose files are all known already is there at once, and you see no loading screen, such as on the way back through a door.
+- **The screen is there for half a second at least**, and takes a third of a second to come out of the dark and to go into it. A small
+  place whose files are all known already is there at once, and you see no loading screen, such as on the way back through a door.
 - **The world waits for you** while you play alone. When several play together it goes on, and each of you sees a loading screen of your
   own, for the files that your own computer reads.
 - **When nothing is read for twenty seconds**, the screen goes, and you see what there is. The run log says so.
@@ -56,7 +58,8 @@ It comes and goes by itself. To see it, start [the first walk](engine-first-walk
 - The window stands still for a moment when a game begins or is loaded: what makes the game does not give the picture a turn in between.
   The spinner then goes on from where it was.
 - Before a save is read, nobody knows which place it is, so the screen says "Loading" at first and has the name a moment later.
-- No game has a fast journey yet. The screen is ready for it: it opens when you are suddenly far away.
+- No game has a fast journey yet. The screen is ready for it: it opens before you go, while the engine reads what is around the
+  place, and stays until you are there.
 - The hints are English.
 - A hint says what the two games do, by their manuals and public pages. Not all of that is in the engine yet.
 
