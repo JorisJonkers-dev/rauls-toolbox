@@ -230,40 +230,57 @@ impl<'a, F: Copy + Eq + Hash> Scope<'_, 'a, F> {
         }
     }
 
+    /// `If`s stand inside each other, so this calls itself for each of them. What a line needs is in a function of its own,
+    /// and its room on the stack is not taken once for each `If` around it.
     fn statements(&mut self, statements: &[Statement<'a>]) -> Vec<Stmt> {
         let mut out = Vec::with_capacity(statements.len());
         for statement in statements {
-            let done = match statement {
-                Statement::Return => Some(Stmt::Return),
-                Statement::Call(phrase) => self
-                    .line(phrase, Self::statement)
-                    .map(|call| Stmt::Call { call }),
-                Statement::Set(phrase) => self.line(phrase, |scope, cursor| {
-                    let target = scope.target(cursor)?;
-                    match cursor.next() {
-                        Some(word) if word.is("To") => {}
-                        Some(word) => return Err(wrong(&word, What::Expected("`To`"))),
-                        None => return Err(cursor.expected("`To`")),
-                    }
-                    let expr = scope.value(cursor)?;
-                    Ok(Stmt::Set { target, expr })
-                }),
-                Statement::If { arms, otherwise } => {
-                    let arms = arms.iter().map(|arm| Arm {
-                        cond: self.condition(&arm.condition),
-                        body: self.statements(&arm.body),
-                    });
-                    Some(Stmt::If {
-                        arms: arms.collect(),
-                        otherwise: otherwise.as_ref().map(|body| self.statements(body)),
-                    })
+            if let Statement::If { arms, otherwise } = statement {
+                let mut read = Vec::with_capacity(arms.len());
+                for arm in arms {
+                    let cond = self.condition(&arm.condition);
+                    let body = self.statements(&arm.body);
+                    read.push(Arm { cond, body });
                 }
-            };
-            out.extend(done);
+                let otherwise = match otherwise {
+                    Some(body) => Some(self.statements(body)),
+                    None => None,
+                };
+                out.push(Stmt::If {
+                    arms: read,
+                    otherwise,
+                });
+            } else {
+                self.of_one_line(statement, &mut out);
+            }
         }
         out
     }
 
+    /// A statement that has no others in it.
+    #[inline(never)]
+    fn of_one_line(&mut self, statement: &Statement<'a>, out: &mut Vec<Stmt>) {
+        out.extend(match statement {
+            // It holds others.
+            Statement::If { .. } => None,
+            Statement::Return => Some(Stmt::Return),
+            Statement::Call(phrase) => self
+                .line(phrase, Self::statement)
+                .map(|call| Stmt::Call { call }),
+            Statement::Set(phrase) => self.line(phrase, |scope, cursor| {
+                let target = scope.target(cursor)?;
+                match cursor.next() {
+                    Some(word) if word.is("To") => {}
+                    Some(word) => return Err(wrong(&word, What::Expected("`To`"))),
+                    None => return Err(cursor.expected("`To`")),
+                }
+                let expr = scope.value(cursor)?;
+                Ok(Stmt::Set { target, expr })
+            }),
+        });
+    }
+
+    #[inline(never)]
     fn condition(&mut self, phrase: &Phrase<'a>) -> Expr {
         self.line(phrase, Self::value).unwrap_or_default()
     }
