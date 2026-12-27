@@ -6,7 +6,7 @@
 //! the last one goes off, because the original look is the picture without any of this.
 
 use bevy::camera::Hdr;
-use bevy::core_pipeline::prepass::DepthPrepass;
+use bevy::core_pipeline::prepass::{DepthPrepass, MotionVectorPrepass, NormalPrepass};
 use bevy::ecs::bundle::Bundle;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
@@ -22,8 +22,15 @@ use crate::measure::Folders;
 // state: presentation
 pub struct Lent(CameraNeeds);
 
-type Cameras<'w, 's> =
-    Query<'w, 's, (Entity, Option<&'static Lent>, Has<DepthPrepass>, Has<Hdr>), With<SceneCamera>>;
+/// A camera, what is lent to it, and whether it has the depths, bright colours, the normals and the movement.
+type Camera = (
+    Entity,
+    Option<&'static Lent>,
+    Has<DepthPrepass>,
+    Has<Hdr>,
+    Has<NormalPrepass>,
+    Has<MotionVectorPrepass>,
+);
 
 /// Gives the camera what the effects need that are on now, and takes back what no other one needs. What somebody else put on the
 /// camera stays, and so does what a part asks for in the resource [`CameraNeeds`].
@@ -33,7 +40,7 @@ type Cameras<'w, 's> =
 )]
 pub fn lend(
     mut commands: Commands<'_, '_>,
-    cameras: Cameras<'_, '_>,
+    cameras: Query<'_, '_, Camera, With<SceneCamera>>,
     folders: Res<'_, Folders>,
     settings: Res<'_, Settings>,
     asked: Res<'_, CameraNeeds>,
@@ -41,8 +48,10 @@ pub fn lend(
     let CameraNeeds {
         depths,
         brighter_than_white,
+        normals,
+        movement,
     } = folders.need(&settings);
-    for (camera, lent, has_depths, is_hdr) in &cameras {
+    for (camera, lent, has_depths, is_hdr, has_normals, has_movement) in &cameras {
         let old = lent.copied().unwrap_or_default();
         let mut camera = commands.entity(camera);
         let new = Lent(CameraNeeds {
@@ -55,6 +64,16 @@ pub fn lend(
                 &mut camera,
                 brighter_than_white,
                 [old.0.brighter_than_white, is_hdr, asked.brighter_than_white],
+            ),
+            normals: turn::<NormalPrepass>(
+                &mut camera,
+                normals,
+                [old.0.normals, has_normals, asked.normals],
+            ),
+            movement: turn::<MotionVectorPrepass>(
+                &mut camera,
+                movement,
+                [old.0.movement, has_movement, asked.movement],
             ),
         });
         if new != old {
@@ -111,6 +130,7 @@ mod tests {
             needs: CameraNeeds {
                 brighter_than_white: true,
                 depths: true,
+                ..CameraNeeds::default()
             },
         };
         add_folder(&mut app, "eye", vec![glow]);
@@ -157,5 +177,37 @@ mod tests {
         assert_eq!(has(&mut app, camera, [false, false]), [true, true]);
         app.world_mut().resource_mut::<CameraNeeds>().depths = false;
         assert_eq!(has(&mut app, camera, [false, false]), [false, true]);
+    }
+
+    #[test]
+    fn the_normals_and_the_movement_are_lent_too() {
+        const SHADE: SettingKey<bool> = SettingKey::new("example.shade");
+        let mut app = app();
+        let def = SettingDef::switch(SHADE, "Shade", "Made up.", false);
+        declare(&mut app, [def]);
+        let shade = Effect {
+            switch: SHADE.name(),
+            passes: |settings| settings.get(SHADE).then_some(&[]),
+            needs: CameraNeeds {
+                normals: true,
+                movement: true,
+                ..CameraNeeds::default()
+            },
+        };
+        add_folder(&mut app, "shade", vec![shade]);
+        let camera = app.world_mut().spawn(SceneCamera).id();
+        let mut has = |on: bool| {
+            let mut settings = app.world_mut().resource_mut::<Settings>();
+            settings.set(SHADE.name(), SettingValue::Bool(on)).unwrap();
+            app.update();
+            let camera = app.world().entity(camera);
+            [
+                camera.contains::<NormalPrepass>(),
+                camera.contains::<MotionVectorPrepass>(),
+            ]
+        };
+        assert_eq!(has(false), [false, false]);
+        assert_eq!(has(true), [true, true]);
+        assert_eq!(has(false), [false, false]);
     }
 }

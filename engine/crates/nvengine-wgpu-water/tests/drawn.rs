@@ -88,6 +88,10 @@ const TESTS: &[(&str, fn())] = &[
         cameras::in_half_the_size,
     ),
     (
+        "drawn::the_mirror_image_has_no_normals_and_no_movement",
+        cameras::with_the_normals_and_the_movement,
+    ),
+    (
         "drawn::without_water_the_picture_is_the_same",
         village::without_water,
     ),

@@ -58,6 +58,8 @@ type Passes = fn(&Settings) -> Option<&'static [&'static str]>;
 const NEEDS: CameraNeeds = CameraNeeds {
     depths: false,
     brighter_than_white: true,
+    normals: false,
+    movement: false,
 };
 
 /// Adds the settings, what the looks make of them, and what draws them.

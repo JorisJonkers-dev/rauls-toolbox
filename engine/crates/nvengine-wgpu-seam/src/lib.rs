@@ -9,7 +9,9 @@
 //! - [`PartSystems`], the set in which its systems find the scene of the frame;
 //! - [`ViewValues`], what every surface of a place shares, and [`ViewBuffer`], the same on the graphics card, with the piece
 //!   of shader that every material calls: `nvengine_wgpu_seam::place`;
-//! - [`CameraNeeds`], in which it says what it needs of the camera.
+//! - [`CameraNeeds`], in which it says what it needs of the camera, such as a picture of the [`normals`] or of the [`movement`].
+//!
+//! It finds the lights by their marks, [`SceneSun`] and [`SceneLamp`].
 //!
 //! [`alone`] is an app in which a part draws without the backend, for its tests.
 //!
@@ -20,10 +22,11 @@
 pub mod alone;
 mod camera;
 mod light;
+pub mod movement;
+pub mod normals;
 mod view;
 
 use bevy::app::{App, Plugin, PluginGroup, PluginGroupBuilder, PostUpdate, Update};
-use bevy::ecs::schedule::common_conditions::resource_changed;
 use bevy::ecs::schedule::{IntoScheduleConfigs, SystemSet};
 use bevy::shader::load_shader_library;
 use nvengine_loop::Stage;
@@ -52,13 +55,9 @@ impl Plugin for SeamPlugin {
             .init_resource::<ViewValues>()
             .init_resource::<ViewBuffer>()
             .configure_sets(Update, PartSystems.after(Stage::Present))
-            .add_systems(
-                PostUpdate,
-                (
-                    camera::equip,
-                    view::send.run_if(resource_changed::<ViewValues>),
-                ),
-            );
+            .add_systems(PostUpdate, (camera::equip, view::send));
+        movement::add(app);
+        normals::add(app);
     }
 }
 

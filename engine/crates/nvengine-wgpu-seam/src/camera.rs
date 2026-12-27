@@ -3,7 +3,7 @@
 //! The camera of the scene.
 
 use bevy::camera::Hdr;
-use bevy::core_pipeline::prepass::DepthPrepass;
+use bevy::core_pipeline::prepass::{DepthPrepass, MotionVectorPrepass, NormalPrepass};
 use bevy::ecs::change_detection::DetectChanges;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
@@ -19,14 +19,24 @@ pub struct SceneCamera;
 /// What the parts need of the camera. It costs time and memory, so nothing of it is there until a part asks.
 ///
 /// A part sets what it needs to true when its plugin is built, and never anything to false, because another part may need
-/// it.
+/// it. A part that can be switched off gives a need back in its own way, as `nvengine-wgpu-screen` does.
+///
+/// The camera of a mirror image or of a menu is no camera of the scene, and gets none of this.
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "each of them is one thing that a part needs or does not need"
+)]
 // state: presentation
 pub struct CameraNeeds {
     /// A picture of the depths, which a shader can read: how far away that is what a pixel shows.
     pub depths: bool,
     /// Colours that are brighter than white stay so until the picture is done.
     pub brighter_than_white: bool,
+    /// A picture of the [normals](crate::normals): where that faces what a pixel shows.
+    pub normals: bool,
+    /// A picture of the [movement](crate::movement): how far that came since the last picture what a pixel shows.
+    pub movement: bool,
 }
 
 /// Gives a new camera what the parts need, and every camera what a part asks for later.
@@ -42,6 +52,8 @@ pub fn equip(
     let CameraNeeds {
         depths,
         brighter_than_white,
+        normals,
+        movement,
     } = *needs;
     for (camera, mark) in &cameras {
         if !mark.is_added() && !needs.is_changed() {
@@ -54,6 +66,12 @@ pub fn equip(
         if brighter_than_white {
             camera.insert(Hdr);
         }
+        if normals {
+            camera.insert(NormalPrepass);
+        }
+        if movement {
+            camera.insert(MotionVectorPrepass);
+        }
     }
 }
 
@@ -63,6 +81,17 @@ mod tests {
 
     use super::*;
 
+    /// Whether the camera has the depths, bright colours, the normals and the movement.
+    fn has(app: &App, camera: Entity) -> [bool; 4] {
+        let camera = app.world().entity(camera);
+        [
+            camera.contains::<DepthPrepass>(),
+            camera.contains::<Hdr>(),
+            camera.contains::<NormalPrepass>(),
+            camera.contains::<MotionVectorPrepass>(),
+        ]
+    }
+
     #[test]
     fn a_camera_gets_what_is_asked_for_before_and_after_it_is_there() {
         let mut app = App::new();
@@ -70,17 +99,36 @@ mod tests {
             .add_systems(PostUpdate, equip);
         app.world_mut().resource_mut::<CameraNeeds>().depths = true;
         let camera = app.world_mut().spawn(SceneCamera).id();
+        // That of a mirror image, for example.
+        let other = app.world_mut().spawn_empty().id();
         app.update();
-        let has = |app: &App| {
-            let camera = app.world().entity(camera);
-            (camera.contains::<DepthPrepass>(), camera.contains::<Hdr>())
-        };
-        assert_eq!(has(&app), (true, false));
+        assert_eq!(has(&app, camera), [true, false, false, false]);
 
-        app.world_mut()
-            .resource_mut::<CameraNeeds>()
-            .brighter_than_white = true;
+        let ask: [fn(&mut CameraNeeds); 3] = [
+            |needs| needs.brighter_than_white = true,
+            |needs| needs.normals = true,
+            |needs| needs.movement = true,
+        ];
+        let want = [
+            [true, true, false, false],
+            [true, true, true, false],
+            [true; 4],
+        ];
+        for (ask, want) in ask.into_iter().zip(want) {
+            ask(&mut app.world_mut().resource_mut::<CameraNeeds>());
+            app.update();
+            assert_eq!(has(&app, camera), want);
+        }
+        assert_eq!(has(&app, other), [false; 4]);
+    }
+
+    #[test]
+    fn a_camera_has_nothing_that_no_part_asks_for() {
+        let mut app = App::new();
+        app.init_resource::<CameraNeeds>()
+            .add_systems(PostUpdate, equip);
+        let camera = app.world_mut().spawn(SceneCamera).id();
         app.update();
-        assert_eq!(has(&app), (true, true));
+        assert_eq!(has(&app, camera), [false; 4]);
     }
 }
