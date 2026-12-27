@@ -55,7 +55,8 @@ const NIGHT: Look = Look {
     below: [14, 20, 36],
     horizon: [26, 32, 48],
     fog: [18, 22, 34],
-    around: [22, 27, 42],
+    // The engine lights the night from this alone, and one has to see where one goes.
+    around: [48, 60, 84],
     sunlight: [52, 64, 92],
     clouds: [28, 34, 50],
 };
