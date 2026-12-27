@@ -114,6 +114,18 @@ impl Adapting {
             .expect("each point is brighter than the one before")
     }
 
+    /// How many stops it goes in a second into the light, and into the dark.
+    pub const fn speed(&self) -> [f32; 2] {
+        self.speed
+    }
+
+    /// The speed with which nine tenths of the way are gone in a frame that took so many seconds, and less than all of it, because
+    /// more would swing.
+    pub fn at_once(passed: f32) -> f32 {
+        // As if the shortest frame were a tenth of a millisecond. Without time nothing moves.
+        0.9 * AutoExposure::default().exponential_transition_distance / passed.max(1e-4)
+    }
+
     /// What Bevy needs beside the curve.
     pub fn meter(&self) -> AutoExposure {
         let [brighten, darken] = self.speed;
