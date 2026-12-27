@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use nvdata_testkit::plugin_file::RecordSpec;
 
 use super::pictures::Pictures;
-use super::records::{FIRST_PUT, first, known_as, own_id, room_id};
+use super::records::{FIRST_PUT, first, known_as, own_id, recorded, room_id};
 use crate::kit::{Frame, IDS, Kit, Map, Name, Part, Person, With};
 
 /// The open, or an inner room.
@@ -197,6 +197,27 @@ impl EditorIds {
     }
 }
 
+/// What is wrong with the files that a kit brings itself. `paths` holds those of the kits before it.
+fn wrong_files(kit: &dyn Kit, paths: &mut BTreeSet<String>) -> Vec<String> {
+    let name = kit.name();
+    let own = format!(r"\town\{name}\");
+    let mut found = Vec::new();
+    for (path, bytes) in kit.files() {
+        if !path.contains(&own) || path.to_ascii_lowercase() != path || path.contains('/') {
+            found.push(format!(
+                r"{name}: {path} is not a path like meshes{own}file.nif in small letters"
+            ));
+        }
+        if bytes.is_empty() {
+            found.push(format!("{name}: {path} is empty"));
+        }
+        if !paths.insert(path.clone()) {
+            found.push(format!("{name}: there are two of {path}"));
+        }
+    }
+    found
+}
+
 /// What is wrong with these kits, each line with the name of the kit or the piece. The test of a kit calls it with itself
 /// alone, and that of the town with every kit.
 #[must_use]
@@ -206,6 +227,8 @@ pub fn problems(kits: &[&dyn Kit], with: &With) -> Vec<String> {
     let mut found = Vec::new();
     let mut ids: BTreeMap<u32, &str> = BTreeMap::new();
     let mut names = BTreeSet::new();
+    // What people have on them: files without a record, so nothing can stand somewhere as one of them.
+    let mut files_only = BTreeSet::new();
     let mut editor_ids = EditorIds::default();
     for record in first(&mut Pictures::default()) {
         if let Some(id) = own_id(&record) {
@@ -240,22 +263,12 @@ pub fn problems(kits: &[&dyn Kit], with: &With) -> Vec<String> {
             } else {
                 found.extend(editor_ids.take(&piece.name.editor_id(), &file));
             }
+            if !recorded(&piece.kind) {
+                files_only.insert(piece.name.clone());
+            }
             names.insert(piece.name);
         }
-        for (path, bytes) in kit.files() {
-            let own = format!(r"\town\{name}\");
-            if !path.contains(&own) || path.to_ascii_lowercase() != path || path.contains('/') {
-                found.push(format!(
-                    r"{name}: {path} is not a path like meshes{own}file.nif in small letters"
-                ));
-            }
-            if bytes.is_empty() {
-                found.push(format!("{name}: {path} is empty"));
-            }
-            if !paths.insert(path.clone()) {
-                found.push(format!("{name}: there are two of {path}"));
-            }
-        }
+        found.extend(wrong_files(*kit, &mut paths));
         let before = town.records.len();
         kit.place(&map, &mut town);
         for record in &town.records[before..] {
@@ -288,12 +301,15 @@ pub fn problems(kits: &[&dyn Kit], with: &With) -> Vec<String> {
             found.extend(editor_ids.take(&id, person.name));
         }
     }
-    let missing: BTreeSet<_> = town.puts.iter().map(|put| &put.piece).collect();
-    let missing = missing.into_iter().filter(|name| !names.contains(name));
-    found.extend(missing.map(|name| {
+    let stands: BTreeSet<_> = town.puts.iter().map(|put| &put.piece).collect();
+    for name in stands {
         let file = name.file();
-        format!("{file}: it stands in the town and nobody makes it")
-    }));
+        if !names.contains(name) {
+            found.push(format!("{file}: it stands in the town and nobody makes it"));
+        } else if files_only.contains(name) {
+            found.push(format!("{file}: it stands in the town and has no record"));
+        }
+    }
     for (room, number) in town.rooms.iter().zip(0..) {
         found.extend(editor_ids.take(&room_id(room), &format!("the room {room}")));
         let here = Space::Room(number);
@@ -307,7 +323,7 @@ pub fn problems(kits: &[&dyn Kit], with: &With) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::kit::{Budget, Material, Piece, State, Surface};
+    use crate::kit::{Budget, Kind, Material, Piece, State, Surface};
 
     /// A kit without a piece, which every test changes a little.
     struct Empty {
@@ -432,6 +448,24 @@ mod tests {
             said(&[&lost]),
             "meshes\\town\\empty\\post_1_kept.nif: it stands in the town and nobody makes it\n\
              the room cellar is empty"
+        );
+    }
+
+    #[test]
+    fn what_people_have_on_them_stands_nowhere() {
+        let hair = Empty {
+            pieces: || {
+                let kind = Kind::Hair;
+                vec![Piece { kind, ..piece() }]
+            },
+            place: |_, town| {
+                town.put(&post(), Frame::default(), Space::Open);
+            },
+            ..Empty::default()
+        };
+        assert_eq!(
+            said(&[&hair]),
+            r"meshes\town\empty\post_1_kept.nif: it stands in the town and has no record"
         );
     }
 

@@ -266,7 +266,7 @@ pub(super) fn room_id(name: &str) -> String {
 
 /// Whether a piece has a record of its own. A person is one record with several models, so its body, head, hair, eyes and
 /// clothes are files only, until the engine reads the records of what people wear.
-const fn recorded(kind: &Kind) -> bool {
+pub(super) const fn recorded(kind: &Kind) -> bool {
     !matches!(
         kind,
         Kind::Body { .. } | Kind::Head { .. } | Kind::Hair | Kind::Eyes | Kind::Worn { .. }
