@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use bevy::asset::{Assets, Handle, RenderAssetUsages};
 use bevy::ecs::resource::Resource;
-use bevy::ecs::system::{Res, ResMut};
+use bevy::ecs::system::{Local, Res, ResMut};
 use bevy::ecs::world::{FromWorld, World};
 use bevy::math::{Rect, Vec2, Vec3};
 use bevy::render::storage::ShaderBuffer;
@@ -49,28 +49,33 @@ impl ViewValues {
         }
     }
 
-    /// The numbers of `ViewValues` in `place.wesl`, in the same order.
-    fn numbers(&self) -> [[f32; 4]; 5] {
+    /// What moves things by itself: the time, and where the wind blows to.
+    fn moves(&self) -> [f32; 4] {
+        let wind = self.wind;
+        let wind = wind.map_or(Vec2::ZERO, |wind| wind.direction * wind.strength);
+        [self.time.as_secs_f32(), wind.x, wind.y, 0.0]
+    }
+
+    /// The numbers of `ViewValues` in `place.wesl`, in the same order. The last ones are what [moved](Self::moves) things in the
+    /// picture before.
+    fn numbers(&self, before: [f32; 4]) -> [[f32; 4]; 6] {
+        let [time, east, south, _] = self.moves();
         let Self {
-            time,
-            around,
-            fog,
-            wind,
-            near,
+            around, fog, near, ..
         } = *self;
         let (colour, power, range) = fog.map_or((Vec3::ZERO, 1.0, [0.0; 4]), |fog| {
             // A place that goes on has nothing past which it ends.
             let end = fog.end.unwrap_or(f32::MAX);
             (fog.colour, fog.power, [fog.near, fog.far, end, 1.0])
         });
-        let wind = wind.map_or(Vec2::ZERO, |wind| wind.direction * wind.strength);
         let near = near.unwrap_or_default();
         [
-            around.extend(time.as_secs_f32()).into(),
+            around.extend(time).into(),
             colour.extend(power).into(),
             range,
-            [wind.x, wind.y, 0.0, 0.0],
+            [east, south, 0.0, 0.0],
             [near.min.x, near.min.y, near.max.x, near.max.y],
+            before,
         ]
     }
 }
@@ -85,16 +90,26 @@ pub struct ViewBuffer(pub Handle<ShaderBuffer>);
 
 impl FromWorld for ViewBuffer {
     fn from_world(world: &mut World) -> Self {
-        let values = buffer(&ViewValues::default());
+        let values = ViewValues::default();
+        let values = buffer(values.numbers(values.moves()));
         Self(world.resource_mut::<Assets<ShaderBuffer>>().add(values))
     }
 }
 
-fn buffer(values: &ViewValues) -> ShaderBuffer {
-    ShaderBuffer::new(values.numbers().to_vec(), RenderAssetUsages::default())
+fn buffer(numbers: [[f32; 4]; 6]) -> ShaderBuffer {
+    ShaderBuffer::new(numbers.to_vec(), RenderAssetUsages::default())
 }
 
-/// Sends the values to the graphics card. The buffer stays the same one, because it has the same size.
+/// What went to the graphics card for the last picture.
+#[derive(Default)]
+pub struct Sent {
+    numbers: [[f32; 4]; 6],
+    /// What moved things in it.
+    moves: Option<[f32; 4]>,
+}
+
+/// Sends the values to the graphics card when they are others than for the last picture. When the time stands still, that is so
+/// once more after its last step, because nothing moves then. The buffer stays the same one, because it has the same size.
 #[allow(
     clippy::needless_pass_by_value,
     reason = "Bevy hands a system its parameters by value"
@@ -103,14 +118,24 @@ pub fn send(
     values: Res<'_, ViewValues>,
     to: Res<'_, ViewBuffer>,
     mut buffers: ResMut<'_, Assets<ShaderBuffer>>,
+    mut sent: Local<'_, Sent>,
 ) {
+    let moves = values.moves();
+    // Before the first picture nothing moved.
+    let numbers = values.numbers(sent.moves.replace(moves).unwrap_or(moves));
+    if numbers == sent.numbers {
+        return;
+    }
+    sent.numbers = numbers;
     buffers
-        .insert(&to.0, buffer(&values))
+        .insert(&to.0, buffer(numbers))
         .expect("the buffer is there for as long as the seam");
 }
 
 #[cfg(test)]
 mod tests {
+    use bevy::app::{App, Update};
+    use bevy::render::storage::ShaderBufferData;
     use nvengine_render::LightState;
     use nvengine_render::place::{CloudsState, PlaceFrame};
 
@@ -159,8 +184,9 @@ mod tests {
             [2.0, 40.0, 50.0, 1.0],
             [0.0, 0.5, 0.0, 0.0],
             [-1.0, -2.0, 3.0, 4.0],
+            [1.25, 0.25, 0.0, 0.0],
         ];
-        assert_eq!(values.numbers(), numbers);
+        assert_eq!(values.numbers([1.25, 0.25, 0.0, 0.0]), numbers);
     }
 
     #[test]
@@ -171,8 +197,41 @@ mod tests {
         );
         let mut open = frame();
         open.place.fog = Some(FogState { end: None, ..FOG });
-        assert_eq!(ViewValues::of(&open).numbers()[2][2], f32::MAX);
+        assert_eq!(ViewValues::of(&open).numbers([0.0; 4])[2][2], f32::MAX);
         open.place.fog = None;
-        assert_eq!(ViewValues::of(&open).numbers()[2], [0.0; 4]);
+        assert_eq!(ViewValues::of(&open).numbers([0.0; 4])[2], [0.0; 4]);
+    }
+
+    /// The time and the wind of the picture before, as the graphics card has them after each frame.
+    #[test]
+    fn the_graphics_card_knows_what_moved_things_in_the_picture_before() {
+        let mut app = App::new();
+        app.init_resource::<Assets<ShaderBuffer>>()
+            .init_resource::<ViewValues>()
+            .init_resource::<ViewBuffer>()
+            .add_systems(Update, send);
+        let mut frame = |seconds: u64, strength: f32| {
+            let mut values = app.world_mut().resource_mut::<ViewValues>();
+            values.time = Duration::from_secs(seconds);
+            values.wind = Some(WindState {
+                direction: Vec2::X,
+                strength,
+            });
+            app.update();
+            let world = app.world();
+            let buffer = &world.resource::<ViewBuffer>().0;
+            let buffer = world.resource::<Assets<ShaderBuffer>>().get(buffer);
+            let ShaderBufferData::Initialized { data: bytes, .. } = &buffer.unwrap().data else {
+                panic!("the numbers are there");
+            };
+            // The time is the fourth number, and the last four are from before.
+            let number = |at: usize| f32::from_le_bytes(bytes[4 * at..][..4].try_into().unwrap());
+            [number(3), number(12), number(20), number(21)]
+        };
+        assert_eq!(frame(7, 0.5), [7.0, 0.5, 7.0, 0.5], "nothing was before");
+        assert_eq!(frame(8, 0.75), [8.0, 0.75, 7.0, 0.5]);
+        assert_eq!(frame(8, 0.75), [8.0, 0.75, 8.0, 0.75], "it stands still");
+        assert_eq!(frame(8, 0.75), [8.0, 0.75, 8.0, 0.75]);
+        assert_eq!(frame(9, 0.75), [9.0, 0.75, 8.0, 0.75]);
     }
 }
