@@ -28,6 +28,7 @@ use nvengine_settings::{SettingValue, Settings};
 use nvengine_ui::screens::start;
 use nvengine_ui::{Owner, UiRequest};
 use nvengine_ui_bevy::Menus;
+use nvengine_wgpu_particles::Effects;
 use nvengine_wgpu_screen::ScreenPlugins;
 use nvengine_wgpu_screen::eye::AdaptsAtOnce;
 use nvsim_core::Grants;
@@ -251,7 +252,8 @@ impl Shown {
             + pending::<Animation>(world)
             + pending::<SkinnedModel>(world)
             + pending::<FaceShapes>(world)
-            + pending::<FaceColours>(world);
+            + pending::<FaceColours>(world)
+            + pending::<Effects>(world);
         pending == 0 && world.resource::<FarLand>().is_settled()
     }
 
