@@ -180,6 +180,9 @@ fn plugin() -> Vec<u8> {
         placed(0x14, 0x22, [0.0; 3]),
         placed(0x15, 0x23, [0.0; 3]),
         placed(0x17, 0x24, [0.0; 3]),
+        // Nobody reads what a weather looks like, and no plugin has the other object.
+        placed(0x18, 0x50, [0.0; 3]),
+        placed(0x19, 0x99, [0.0; 3]),
         // It does not say of what it is one.
         RecordSpec::new(b"REFR", 0x16),
     ];
@@ -549,9 +552,18 @@ fn the_start_says_what_became_of_the_records_and_what_stands_in_the_world() {
     let Seen { table, .. } = looked_at(&install(world.path()));
     let start = |what| table.number(GAME, [START_ROWS, what, "", ""], "number");
     assert_eq!(start("plugins"), 1);
-    assert_eq!(start("things placed in the world"), 6);
+    assert_eq!(start("things placed in the world"), 8);
     assert_eq!(start("things placed whose model is of another kind"), 1);
-    assert_eq!(start("things placed that have no model"), 1);
+    let without = "things placed that have no model";
+    assert_eq!(start(without), 3);
+    for (why, kind) in [
+        ("their object names no model", "STAT"),
+        ("nobody reads what such a thing looks like", "WTHR"),
+        ("no plugin has their object", ""),
+    ] {
+        let row = [START_ROWS, without, why, kind];
+        assert_eq!(table.number(GAME, row, "number"), 1, "{why}");
+    }
     assert_eq!(start("things placed whose model no file has"), 1);
     assert_eq!(start("things placed whose model the engine makes"), 2);
     assert_eq!(start("things placed whose model the engine refuses"), 1);
@@ -563,7 +575,7 @@ fn the_start_says_what_became_of_the_records_and_what_stands_in_the_world() {
     };
     assert_eq!(record("STAT"), [5, 5, 0]);
     assert_eq!(record("WTHR"), [2, 0, 2]);
-    assert_eq!(record("REFR"), [7, 6, 1]);
+    assert_eq!(record("REFR"), [9, 8, 1]);
     let missing = [
         PROBLEM_ROWS,
         "REFR",

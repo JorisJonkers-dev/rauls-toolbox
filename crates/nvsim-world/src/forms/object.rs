@@ -75,7 +75,7 @@ impl<const KIND: u32> Form for ObjectForm<KIND> {
     }
 }
 
-/// The types of object whose model is known, in one list for both functions.
+/// The types of object whose model is known, in one list for all functions.
 macro_rules! objects {
     ($($kind:literal)*) => {
         /// Adds the kinds of this file. The build calls it.
@@ -93,6 +93,11 @@ macro_rules! objects {
                     .clone(),)*
                 _ => None,
             }
+        }
+
+        /// Whether this is a type whose model is read here.
+        pub(crate) const fn is_read(kind: FormKind) -> bool {
+            matches!(&kind.signature(), $($kind)|*)
         }
     };
 }
