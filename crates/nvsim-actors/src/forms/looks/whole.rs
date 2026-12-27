@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The look of a person with what comes from their templates.
+//! The look of a person with what comes from their templates, and the templates of a creature.
 
 use std::sync::Arc;
 
@@ -23,7 +23,8 @@ const MOST_THINGS: usize = 1000;
 /// The marks of a record that say what comes from the template `[documented]`: claim C17 of
 /// `specs/script/jip-actors-1.md`.
 const TAKES_TRAITS: u64 = 1;
-const TAKES_MODEL: u64 = 64;
+pub(super) const TAKES_STATS: u64 = 2;
+pub(super) const TAKES_MODEL: u64 = 64;
 const TAKES_THINGS: u64 = 256;
 
 /// How many templates of templates are followed. A circle of them ends here.
@@ -92,7 +93,7 @@ impl<'a> Look<'a> {
 }
 
 /// A record of which parts can come from a template.
-trait FromTemplate: Form {
+pub(super) trait FromTemplate: Form {
     /// The levelled list that can be the template.
     type List: Form + Gives;
 
@@ -108,8 +109,8 @@ impl FromTemplate for PersonLook {
     }
 }
 
-/// The record that has what the mark stands for.
-fn source<L: FromTemplate>(
+/// The record that has what the mark stands for: that of a person for a person, and that of a creature for a creature.
+pub(super) fn source<L: FromTemplate>(
     forms: Forms<'_>,
     base: FormId,
     mark: u64,
@@ -147,15 +148,15 @@ fn one_of<L: Form + Gives>(
 }
 
 /// What gives one of several.
-trait Gives {
+pub(super) trait Gives {
     /// One of the entries of the lowest level. They are there whatever the level of the player is.
     fn one(&self, luck: u64, turn: usize) -> Option<FormId>;
 }
 
-/// A levelled list of people or of things, by the type of its record as a number: claims C1 to C4 of
+/// A levelled list of people, creatures or things, by the type of its record as a number: claims C1 to C4 of
 /// `specs/inventory/leveled-lists.md`.
 #[derive(Debug, Clone, PartialEq, Eq)]
-struct List<const KIND: u32> {
+pub(super) struct List<const KIND: u32> {
     /// In how many of a hundred cases it gives nothing.
     nothing: u64,
     /// It gives everything that is in it.
@@ -165,6 +166,7 @@ struct List<const KIND: u32> {
 }
 
 type People = List<{ u32::from_be_bytes(*b"LVLN") }>;
+pub(super) type Creatures = List<{ u32::from_be_bytes(*b"LVLC") }>;
 type Goods = List<{ u32::from_be_bytes(*b"LVLI") }>;
 
 impl<const KIND: u32> Gives for List<KIND> {
@@ -207,5 +209,6 @@ impl<const KIND: u32> Form for List<KIND> {
 
 pub fn register(kinds: &mut FormKinds) {
     kinds.add::<People>();
+    kinds.add::<Creatures>();
     kinds.add::<Goods>();
 }
