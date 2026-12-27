@@ -34,6 +34,7 @@ When another backend takes its place, everything that it drew goes.
 
 Glass, smoke, dust and beams of light are drawn from the farthest to the nearest, because one that is seen through another has to be there first. A place outside has some hundred of them, of about twenty kinds by turns, and two things share a draw call only when they follow each other and are of one kind.
 
+- **Things of one kind go together** (`src/grouped.rs`). The order matters only between things that cover each other in the picture. So a thing moves forward to the last one of its kind, unless it may cover one of those that it passes. The picture stays the same to the last bit. That takes the processor less than 0.2 ms for 600 things.
 - **The card gets them ready in one go** (`src/joined.rs`). It works out how many of each thing are seen, and Bevy starts that work once for every draw call of a list. The card finishes each part before it begins the next one, so in a place outside that took it longer than all drawing. Now a list is one part.
 
 `Work` counts the draw calls, and `Work::parts` those parts.
@@ -257,6 +258,8 @@ Its step with many things is in `tests/picture/many.rs`: 8,000 things of 100 mod
 
 Its steps with the normals and the movement are in `tests/picture/before.rs`. The yard, the hills, a room, the ground with bumps, the tiles that lean and a person are the same to the last bit when a part asks for both. A box that the game moves, an arm that bends and somebody who takes the place of somebody else have the movement that their places say, and the strips of the ground and the tiles face to the sides to which their textures lean.
 
+Its steps with what is mixed are in `tests/picture/mixed.rs`. Tiles of two kinds stand by turns, some before others, and each colour is one that is worked out by hand. They may take a few draw calls. 150 panes of three kinds, large and small, near and far, then make the same picture as in the order of Bevy, to the last bit and in fewer calls.
+
 Where there is no driver at all, this program has another test in its place, and the name says so: `all_left_out_because_there_is_no_graphics_driver`.
 
 `WGPU_ADAPTER_NAME=llvmpipe` picks a driver by a part of its name. That is a variable of Bevy.
@@ -275,5 +278,5 @@ Where there is no driver at all, this program has another test in its place, and
 - A window does not wait for shaders. When everything needs other ones, as when the real sky is switched on, all that is drawn can be missing for some frames, and people too.
 - Somebody more than ten metres behind the camera keeps their last pose, and so does the shadow that they throw into the picture.
 - The compressed formats of textures need a graphics card that has them, as those of desktops do. What happens on one without them was not tried.
-- What an alpha mixes is drawn in the order of the distance of its middle, as Bevy does it.
+- What an alpha mixes is drawn in the order of the distance of its middle, as Bevy does it, wherever two things may cover each other. Two that go through each other are never both right.
 - A picture of a window is not checked by a test, because the machines of the checks have no screen.
