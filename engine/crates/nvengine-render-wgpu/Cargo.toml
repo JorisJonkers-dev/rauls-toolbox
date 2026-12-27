@@ -43,6 +43,10 @@ nvsim-world = { path = "../../../crates/nvsim-world" }
 name = "lamps"
 harness = false
 
+[[bench]]
+name = "surfaces"
+harness = false
+
 # Whether there is a graphics driver is known when it runs, and then it says which tests it has.
 [[test]]
 name = "picture"

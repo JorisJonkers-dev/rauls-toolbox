@@ -130,7 +130,7 @@ fn south(metres: f32) -> CameraState {
     }
 }
 
-fn place(shown: &mut Shown) -> bevy::ecs::world::Mut<'_, Place> {
+pub fn place(shown: &mut Shown) -> bevy::ecs::world::Mut<'_, Place> {
     shown.app.world_mut().resource_mut()
 }
 

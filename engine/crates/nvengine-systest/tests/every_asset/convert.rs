@@ -20,7 +20,7 @@ use nvdata_vfs::VPath;
 use nvengine_assets::material::TextureRole;
 use nvengine_assets::{
     AssetLoader, AssetPlugins, AssetSource, ConvertCtx, Converter, ConverterPlugin, DdsConverter,
-    DrawnFeatures, EngineAsset, GameFiles, KfConverter, Layers, Material, NifConverter,
+    EngineAsset, Feature, Features, GameFiles, KfConverter, Layers, Material, NifConverter,
     SkeletonConverter, SkinConverter, TextureKind,
 };
 use nvengine_audio::SoundConverter;
@@ -123,6 +123,19 @@ const fn purpose(role: TextureRole) -> &'static str {
         TextureRole::MirrorMask => "the texture with the mask of the surroundings of a part",
     }
 }
+
+/// What the backend that draws the game draws beyond a plain picture: `DRAWN` in `src/surface.rs` of `nvengine-render-wgpu`.
+/// This crate does not link that backend.
+const DRAWN: [Feature; 8] = [
+    Feature::Directions,
+    Feature::Gloss,
+    Feature::Glow,
+    Feature::Alpha,
+    Feature::Mixture,
+    Feature::CutAndMixture,
+    Feature::ViewFade,
+    Feature::VertexNoAlpha,
+];
 
 const NOT_YET: &str = "the engine does not use it yet";
 pub const BY_READER: Refused = "the reader of its format refuses it";
@@ -282,8 +295,8 @@ impl Looked {
 
     /// Counts what a picture shows of a part, and what the part has besides that.
     fn part(&mut self, material: &Material) {
-        // What the renderer of the game sets when it draws more than a plain picture has to stand here too.
-        let left = material.features().without(DrawnFeatures::default().0);
+        let drawn: Features = DRAWN.into_iter().collect();
+        let left = material.features().without(drawn);
         let shown = if left.is_empty() {
             "all that its file says"
         } else {

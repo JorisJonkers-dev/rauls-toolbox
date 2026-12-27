@@ -27,11 +27,13 @@ use bevy::pbr::{
     MaterialPlugin, MeshMaterial3d, StandardMaterial,
 };
 use bevy::reflect::TypePath;
+use bevy::render::render_asset::RenderAssets;
 use bevy::render::render_resource::{
-    AsBindGroup, Extent3d, RenderPipelineDescriptor, ShaderType, SpecializedMeshPipelineError,
-    TextureDimension, TextureFormat,
+    AsBindGroup, AsBindGroupShaderType, Extent3d, RenderPipelineDescriptor, ShaderType,
+    SpecializedMeshPipelineError, TextureDimension, TextureFormat,
 };
 use bevy::render::storage::ShaderBuffer;
+use bevy::render::texture::GpuImage;
 use bevy::shader::ShaderRef;
 use nvengine_assets::{AssetLoader, TextureKind};
 use nvengine_looks::{Line, add_line};
@@ -64,6 +66,7 @@ pub type GroundMaterial = ExtendedMaterial<StandardMaterial, Cover>;
 
 /// What a quarter is covered with. The numbers are those in `ground.wesl`.
 #[derive(Asset, TypePath, AsBindGroup, Debug, Clone)]
+#[uniform(115, Shines)]
 #[bind_group_data(CoverKey)]
 pub struct Cover {
     /// How every texture of the ground is read. Only its sampler is used: one for all of them, because some graphics
@@ -99,7 +102,7 @@ pub struct Cover {
     /// The values of the view.
     #[storage(114, read_only)]
     values: Handle<ShaderBuffer>,
-    #[uniform(115)]
+    /// What the records say. A file without a gloss is found when the graphics card has it.
     shines: Shines,
     /// The directions of each texture, with the gloss in the alpha. One without them has no picture here, and its shine says
     /// so.
@@ -142,6 +145,29 @@ impl Shines {
                 let gloss = directions.gloss.map(f32::from);
                 let has_gloss = f32::from(u8::from(gloss.is_some()));
                 *shine = Vec4::new(1.0, has_gloss, gloss.unwrap_or_default(), 0.0);
+            }
+        }
+        shines
+    }
+}
+
+impl AsBindGroupShaderType<Shines> for Cover {
+    fn as_bind_group_shader_type(&self, images: &RenderAssets<GpuImage>) -> Shines {
+        let ways = [
+            &self.base_way,
+            &self.way_0,
+            &self.way_1,
+            &self.way_2,
+            &self.way_3,
+            &self.way_4,
+            &self.way_5,
+            &self.way_6,
+            &self.way_7,
+        ];
+        let mut shines = self.shines;
+        for (shine, ways) in shines.each.iter_mut().zip(ways) {
+            if !surface::has_gloss(ways.as_ref(), images) {
+                shine.y = 0.0;
             }
         }
         shines

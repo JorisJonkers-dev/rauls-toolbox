@@ -151,7 +151,6 @@ impl Blocks {
         let short = surface.short();
         if (short.unlit, short.double_sided, short.alpha)
             != (part.unlit, part.double_sided, part.alpha)
-            || (part.colours.is_some() && !surface.is_coloured())
         {
             return Err(NifError::Inconsistent(
                 "a part whose surface says something else than the part",
@@ -220,7 +219,8 @@ pub(crate) fn data(part: &ModelPart) -> Result<NiTriShapeData> {
         return Err(NifError::Inconsistent("tangents without normals"));
     }
     let tangents = part.tangents.as_ref();
-    let tangents = tangents.map(|both| (both.across.clone(), both.down.clone()));
+    // Claim C20 of the surfaces: the second number of a place comes first.
+    let tangents = tangents.map(|both| (both.down.clone(), both.across.clone()));
     Ok(NiTriShapeData {
         geometry: GeometryData {
             group_id: 0,

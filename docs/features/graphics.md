@@ -26,7 +26,7 @@ too. They are counted anew with every change.
 | Sharpness | The ground stays sharp at a slant | The same for every texture, in steps from 1 to 16; smooth edges in several kinds; sharpening; a smaller inner picture that is scaled up, on every graphics card |
 | Light | The sun by day and the moon at night, with shadows of land, things and people, under [the real sky](engine-sky.md); the light and the fog of each room; every lamp with its colour, its reach and its flicker | Shadows from more lamps than those that the files mark; shade in corners and where things touch; signs that light the street, also from far away; a dim light from the stars |
 | Air | The air of the real sky | The fog and the clouds of the weather; god rays; light that is seen in dust; fog that lies in valleys; clouds that throw shadows |
-| Surfaces | The colours of land, things and people | Bumps, gloss and glow as the files have them; then reflections, glass, wet roads, and finer skin, hair and eyes |
+| Surfaces | The colours of land, things and people with their bumps, their shine and their glow; glass, beams of light and painted shadows as the files have them | Reflections, moving textures, stains and signs on walls, wet roads, and finer skin, hair and eyes |
 | Water | nothing | The surface with its waves and colours, the sky in it; later things in the reflection and a soft shore |
 | Plants | nothing | Grass and trees, moving in the wind; later light through leaves |
 | Effects | nothing | Fire, smoke, sparks and marks of shots; later smoke that takes the light of the place |

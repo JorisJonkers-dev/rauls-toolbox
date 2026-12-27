@@ -4,6 +4,7 @@
 use super::*;
 use crate::block::{NiTriStripsData, names};
 use crate::file::Block;
+use crate::surface::ShaderFlag;
 
 /// A quarter turn about Z: X goes to Y.
 const QUARTER: [[f32; 3]; 3] = [[0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]];
@@ -233,13 +234,16 @@ fn what_is_not_known_is_named_and_the_rest_is_there() {
 }
 
 #[test]
-fn colours_count_only_when_the_shader_asks_for_them() {
+fn colours_count_without_a_flag_of_the_shader() {
     let mut file = file();
     let Body::TriShapeData(data) = &mut file.blocks[2].body else {
         panic!("the geometry")
     };
     data.geometry.vertex_colors = Some(vec![[0.5; 4]; 3]);
-    assert_eq!(Model::of(&file).unwrap().parts[0].colours, None);
+    let part = Model::of(&file).unwrap().parts.remove(0);
+    assert_eq!(part.colours, Some(vec![[0.5; 4]; 3]));
+    let shader = part.surface.unwrap().shader.unwrap();
+    assert!(!shader.flags.has(ShaderFlag::VERTEX_COLOURS));
 }
 
 #[test]

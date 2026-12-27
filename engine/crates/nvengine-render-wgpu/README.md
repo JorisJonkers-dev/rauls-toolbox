@@ -64,7 +64,7 @@ A person is put together from the files that the records name. Of these it draws
 | Textures that a record puts in the place of those of a file | `RACE` for each part of the body (`INDX`), `EYES`, and the texture sets (`TXST`) in `MODS` of armour and parts of the head | The textures of the file |
 | Which parts of the body clothes hide | `BMDT` of `ARMO`, `ARMA` | All models of the list, also those that lie inside another one |
 | Taller, shorter, thinner and heavier people | `NAM6` and `NAM7` of the person, `DATA` of the race | What the pose and `FigureState` say. Nothing here makes anybody larger. |
-| Bumps and gloss, glow, height, and the shine of the surroundings | The other textures of the set in the `.nif` ([M5 of nvdata-nif](../../../crates/nvdata-nif/README.md)), and `TX01` to `TX05` of `TXST` | A dull surface |
+| Height, and the shine of the surroundings | The other textures of the set in the `.nif` ([M5 of nvdata-nif](../../../crates/nvdata-nif/README.md)), and `TX01` to `TX05` of `TXST` | A surface with [its bumps, its shine and its glow](#surfaces) alone |
 | The way in which light goes through skin and hair | The kind of shader that the part names in the `.nif` | The same light as on a wall |
 
 The files for faces get their reader with [#538](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/538), which also finds out what is public about them. A face shape is then another mesh for one person, and a colour or another texture is a part of the look beside the path of a model in `SkinState`. Neither changes how bones move a skin.
@@ -77,25 +77,71 @@ Each quarter of a cell is one mesh with 512 triangles and one material. The mate
 
 The colour of a pixel starts as the first texture of the quarter. Then each layer is mixed over it by its opacity at that place, in their order, and at the end it is multiplied by the colour of the points. The opacities of four layers are one picture with a pixel for each of the 17 by 17 points, which the graphics card mixes between them. So each point has what the plugin states. A layer that covers nothing at a pixel is not read there.
 
-**Bumps and gloss.** A texture set can name a second file, with a direction for each spot in red, green and blue and the gloss in the alpha: claims C16 to C18 of [surfaces](../../../specs/nif/surfaces.md). They are mixed by the same opacities as the colours, and then they are the direction and the shine of the pixel for the sun and for every lamp. How strong and how wide a shine is, by the gloss and by the exponent of the land texture, is in `gloss.wesl` of [the seam](../nvengine-wgpu-seam#what-the-shaders-do). A set can say that it has no gloss, and then nothing of it shines.
+**Bumps and gloss.** A texture set can name a second file, with a direction for each spot in red, green and blue and the gloss in the alpha: claims C16 to C18 of [surfaces](../../../specs/nif/surfaces.md). They are mixed by the same opacities as the colours, and then they are the direction and the shine of the pixel for the sun and for every lamp. How strong and how wide a shine is, by the gloss and by the exponent of the land texture, is in `gloss.wesl` of [the seam](../nvengine-wgpu-seam#what-the-shaders-do). A set can say that it has no gloss, and then nothing of it shines. Nor does one whose file has no alpha ([surfaces](#surfaces)).
 
 The bumps are in every style of the picture. The ground of the game is dull, so it shines only with the setting `graphics.terrain-specular`. That is off, and the style Enhanced of [nvengine-looks](../nvengine-looks) switches it on. A quarter whose sets name no second file is drawn by a shader that knows nothing of it, so its picture is the same to the last bit as before.
 
 | What | Tag |
 | --- | --- |
 | The gloss is the alpha of the directions, and a mark of the set takes it away | `[documented]`, claim C17 |
-| A direction goes from -1 at 0 to 1 at 255. Red grows to the east and green to the south, as the places in the texture do | `[hypothesis]`, claim C18. A picture of a real place has to confirm it: where it is wrong, a bump looks like a dent. The request `nif-surface-green` asks for it, and `in_world` in `src/ground.wesl` is the one place that changes |
+| A direction goes from -1 at 0 to 1 at 255. Red grows to the east and green to the south, as the places in the texture do | `[observed]`, claim C18: counted in the textures of both games |
 | The ground of the game does not shine at all, and one mod adds it | `[documented]`, the row `land_textures` of the [catalogue](../../../catalogue/nvengine/rendering/land.toml) |
 
 What this engine chose, because nothing is known about the game:
 
 - **Eight layers for a quarter.** The editor makes no more, by claim C19 of [cell-world-land](../../../specs/records/cell-world-land.md). When a plugin has more, the first eight are drawn and the rest is left out.
 - **A texture is there once in 3.7 metres**, eight times along a side of a quarter.
-- **How strongly the ground shines**: at most as much as stone or glass, which mirror 4 of 100 parts of what comes straight at them.
+- **How strongly the ground shines**: as [things do](#surfaces).
 - Light is mixed, and not the numbers of the file. In the middle between two textures that is a little brighter.
 - A quarter without a texture has a plain colour, and so has a layer whose land texture names no file. That the ini file of the game names a texture for the first case is a `[hypothesis]` (claim C21), and it is not read yet. A file that is named and missing is seen as magenta and black squares, like on a model. When a file of directions is missing the ground is smooth, and where it may shine it shines everywhere. `AssetReport` names the file.
 
 A cell comes and goes as four entities, four meshes, four materials and at most eight small pictures. A test flies over a hundred cells and finds no more of them than those near the camera.
+
+## Surfaces
+
+`src/surface.rs` makes a material for each part of a thing or a person from what its file says, and `src/surface.wesl` draws it. A part without anything of this is drawn by a shader that knows nothing of it.
+
+| What | How it is drawn | When |
+| --- | --- | --- |
+| Bumps | The texture of directions turns the pixel. The corners of the file say where the texture goes; without them the shader works it out from the neighbours of the pixel. | Always |
+| Shine | The alpha of that texture is the gloss. The colour and the exponent of the spot are those of the material. | With `graphics.specular`, which is off, and on in the style Enhanced |
+| Glow | The glow texture, or else the colours of the part, times the colour and the strength of the material. How much light there is makes no difference to it. | Always |
+| Mixtures | What the part and what is behind it are multiplied with is given to the graphics card as the file has it, so a beam of light is added and a painted shadow makes darker | Always |
+| Alpha | That of the whole part, of the corner, of the texture and of the angle from which it is seen, multiplied | Always |
+| Cut and mixed | Left out where the alpha is too small, and mixed elsewhere | Always |
+
+What is behind a part has its fog already. So a beam that is added gets weaker in the fog and brings none, and a painted shadow fades to nothing.
+
+Two kinds are not drawn, because there they would stand as solid white: a part without light whose colour comes from the region or a lamp (#722), and one without light, a texture or colours. `AssetReport` counts both. Light that is added and shadows that are painted throw no shadow.
+
+| What | Tag |
+| --- | --- |
+| The first list of directions in a file goes where the second number of a place in the texture grows, and the second list where the first grows | `[observed]`, claim C20 of [surfaces](../../../specs/nif/surfaces.md) |
+| The colours of the corners count without a flag. No part of New Vegas has the flag, and without them most painted shadows would be white | `[hypothesis]`, claim C13 |
+| The alpha changes evenly with the cosine of the angle, and the back is like the front | `[hypothesis]`, claim C8 |
+| A black colour of the spot counts as white, because nine of ten glossy parts have it | `[hypothesis]`, claim C27 |
+| A texture of directions without an alpha, as in DXT1, has no gloss. A card reads a full alpha there, and then pavements would be as wet as glass | `[hypothesis]`, claim C51 |
+| A part whose alpha a special idle keeps the same has that alpha, so the lit windows of New Vegas are lit. What switches them off by day is not known | `[hypothesis]`, claim C52 |
+
+What this engine chose, because nothing is known about the game:
+
+- **How strongly things shine**: at full gloss as much as stone or glass, which mirror 4 of 100 parts of what comes straight at them, and less by the square of the gloss. So a wall with a little gloss stays a wall.
+- **A glow is at most twice as bright as white.** The files go up to more than ten times, and what is brighter than white makes a halo.
+- A part with gloss and no texture of directions is dull, because nothing says where it shines.
+- A texture of directions without blocks and without an alpha, which no part of the games has, shines everywhere: its format does not say that the alpha is missing.
+- A part that is mixed hides nothing, unless it is cut too.
+- The shadow of a part that is cut and mixed goes as far as its alpha is above 0.05, by Bevy, so it can be a little wider than the part.
+
+### What surfaces cost
+
+`cargo bench -p nvengine-render-wgpu --bench surfaces` draws 2,000 boxes that fill the picture under twelve lamps, once with their colours alone and once with all three textures. This is what the second hall takes longer on a Radeon RX 7900 XTX:
+
+| 2,000 parts of 100 models | 1920 by 1080 | 3840 by 2160 |
+| --- | --- | --- |
+| With bumps and glow | 0.09 ms | 0.49 ms |
+| With shine too | 0.09 to 0.10 ms | 0.48 ms |
+
+Both halls are drawn with two calls, because what differs in its textures alone is still drawn at once. The machine had other work, and at the larger size the time of the whole picture went up and down by 0.2 ms, but the difference by 0.01 ms. Nobody has measured on a smaller card.
 
 ## The light
 
@@ -162,7 +208,7 @@ With some drivers the shaders are most of the time of a check: Bevy compiles 45 
 
 ## What it can do
 
-`RenderCaps` says it: one material model, `Plain`, and no ray tracing. The plain material has the texture with the colours, the colours of the vertices and light that comes back in every direction alike. The ground has its bumps too, and its shine with a setting.
+`RenderCaps` says it: one material model, `Plain`, and no ray tracing. The plain material has the texture with the colours, the colours of the vertices and light that comes back in every direction alike. Things, people and the ground have [their bumps too](#surfaces), and their shine with a setting. Things and people glow, and are mixed with what is behind them as their files say.
 
 There is one light from one side, which is that of the sun, of the moon or of a room, one from all sides, and any number of lamps. Under the plain sky the direction and the strength of the first two are constants in `src/light.rs`, and the colour of the background is one in `src/draw.rs`. They are a choice of this engine and say nothing about the game, and there are no shadows. The shine of the ground is off until its setting is on. Smooth edges and other additions are off, and there is no setting for them here.
 
@@ -181,6 +227,8 @@ Its steps with light are in `tests/picture/light.rs`. Most are before a white bo
 Its steps with the ground are in `tests/picture/ground.rs`. A ray for each of 3,000 pixels says whether the rule that made the hills has ground there. A look straight down at the corner of four cells finds no pixel of the sky. When the camera is far from the last cell, the only thing in the picture is a cube that stands before it. With a low sun the ground is dark where that rule has a hill before the sun, and light elsewhere. A chart with known opacities shows that the textures mix as they have to, in each quarter and along both axes.
 
 Its steps with bumps and gloss are in `tests/picture/shapes.rs`, on a flat cell under one lamp. Eight strips have directions that lean to eight sides, and each is as bright as its angle to the lamp says. On black ground only the shine is seen. There is none until the setting is on, and then a high exponent makes it brighter in its middle and smaller, and with the mark of the set or with an alpha of 0 there is none.
+
+Its steps with the surfaces of things are in `tests/picture/surfaces.rs`. Tiles lie, stand and hang in rows, some in a mirror and some without the directions of their corners, and each of eight leaning textures makes them as bright as the angle to the lamp says. In the dark each tile glows in the colours that are worked out by hand. Ten tiles without light lie over a grey one, each mixed in another way, and are compared with numbers too, some of them in a fog.
 
 Where there is no driver at all, this program has another test in its place, and the name says so: `all_left_out_because_there_is_no_graphics_driver`.
 

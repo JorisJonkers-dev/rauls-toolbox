@@ -36,6 +36,7 @@ use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::system::{Commands, Query, Res, ResMut, SystemParam};
 use bevy::ecs::world::World;
 use bevy::image::Image;
+use bevy::light::NotShadowCaster;
 use bevy::math::Affine3A;
 use bevy::mesh::skinning::{SkinnedMesh, SkinnedMeshInverseBindposes};
 use bevy::mesh::{Indices, Mesh, Mesh3d, MeshVertexAttributeId, PrimitiveTopology};
@@ -49,7 +50,7 @@ use nvengine_render::{FigureState, InstanceId, PlainPart, Shape, SkinState};
 use nvengine_wgpu_seam::{SceneCamera, ViewBuffer};
 
 use crate::backend::{Inbox, WgpuBackend};
-use crate::surface::{self, SurfaceMaterial};
+use crate::surface::{self, SurfaceKey, SurfaceMaterial};
 
 /// The colour of a plain figure. It is a choice of this engine.
 const PLAIN: Color = Color::srgb(0.68, 0.62, 0.54);
@@ -110,6 +111,7 @@ struct FittedPart {
     binds: Handle<SkinnedMeshInverseBindposes>,
     /// The numbers of its bones in the skeleton.
     bones: Vec<u16>,
+    throws_a_shadow: bool,
     kind: Kind,
 }
 
@@ -121,6 +123,7 @@ struct Kind {
     unlit: bool,
     double_sided: bool,
     alpha: Discriminant<AlphaUse>,
+    surface: SurfaceKey,
 }
 
 impl Kind {
@@ -132,6 +135,7 @@ impl Kind {
             unlit: part.look.unlit,
             double_sided: part.look.double_sided,
             alpha: discriminant(&part.look.alpha),
+            surface: SurfaceKey::of(part),
         }
     }
 }
@@ -480,8 +484,11 @@ impl Worn {
             let looks = (mesh, MeshMaterial3d(part.material.clone()));
             // The place of the part does not move its corners. It is there for the box around them.
             let place = (Transform::IDENTITY, ChildOf(figure));
-            let part = commands.spawn((looks, skin, DynamicSkinnedMeshBounds, place));
-            part.id()
+            let mut entity = commands.spawn((looks, skin, DynamicSkinnedMeshBounds, place));
+            if !part.throws_a_shadow {
+                entity.insert(NotShadowCaster);
+            }
+            entity.id()
         };
         let fits = fits.into_iter().map(|fitted| {
             let parts = fitted.parts.iter().map(&mut part).collect();
@@ -502,8 +509,8 @@ impl Workshop<'_> {
     fn has(&self, coming: &Coming) -> bool {
         let has = |handle| {
             self.models.get(handle).is_some_and(|model| {
-                let mut textures = model.parts.iter().filter_map(|part| part.colour.as_ref());
-                textures.all(|texture| self.images.contains(texture))
+                let mut images = model.parts.iter().flat_map(surface::images);
+                images.all(|image| self.images.contains(image))
             })
         };
         self.skeletons.contains(&coming.skeleton.1) && coming.handles.iter().all(has)
@@ -521,12 +528,14 @@ impl Workshop<'_> {
             .matcher
             .fit((skeleton_path, skeleton), (model_path, model));
         let parts = model.parts.iter().zip(fit.parts);
+        let parts = parts.filter(|(part, _)| surface::is_seen(part));
         let parts = parts.map(|(part, fit)| FittedPart {
             kind: Kind::of(part, self.meshes.get(&part.mesh)),
             mesh: part.mesh.clone(),
             material: self.materials.add(surface::of_part(part, &self.values)),
             binds: self.binds.add(SkinnedMeshInverseBindposes::from(fit.binds)),
             bones: fit.bones,
+            throws_a_shadow: surface::throws_a_shadow(part),
         });
         let rest = skeleton.places(&skeleton.rest());
         Fitted {

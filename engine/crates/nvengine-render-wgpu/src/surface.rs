@@ -1,17 +1,63 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 //! What things and people are drawn with: Bevy's own material, in the light and the fog of the place.
+//!
+//! Bevy's material has a place for most of what a [`Material`](nvengine_assets::Material) of the game asks for, and those are
+//! used. What is made of it is in `surface.wesl`. [`DRAWN`] is the list of what is drawn, and the report on the files counts
+//! the parts that ask for something else.
+//!
+//! The shine is a [setting](SPECULAR), so a material is made dull, and one system gives it its shine.
 
-use bevy::app::App;
-use bevy::asset::{Asset, Handle, embedded_asset};
+mod mixing;
+
+use bevy::app::{App, PostUpdate};
+use bevy::asset::{Asset, AssetEvent, AssetEventSystems, Assets, Handle, embedded_asset};
+use bevy::color::{Alpha, Color, LinearRgba};
+use bevy::ecs::message::MessageReader;
+use bevy::ecs::schedule::IntoScheduleConfigs;
+use bevy::ecs::system::{Local, Res, ResMut};
+use bevy::image::Image;
 use bevy::material::AlphaMode;
-use bevy::pbr::{ExtendedMaterial, MaterialExtension, MaterialPlugin, StandardMaterial};
+use bevy::mesh::{Mesh, MeshVertexBufferLayoutRef};
+use bevy::pbr::{
+    ExtendedMaterial, MaterialExtension, MaterialExtensionKey, MaterialExtensionPipeline,
+    MaterialPlugin, StandardMaterial,
+};
 use bevy::reflect::TypePath;
-use bevy::render::render_resource::{AsBindGroup, Face};
+use bevy::render::render_asset::RenderAssets;
+use bevy::render::render_resource::{
+    AsBindGroup, AsBindGroupShaderType, Face, RenderPipelineDescriptor, ShaderType,
+    SpecializedMeshPipelineError, TextureFormat,
+};
 use bevy::render::storage::ShaderBuffer;
+use bevy::render::texture::GpuImage;
+use bevy::shader::ShaderDefVal;
 use bevy::shader::ShaderRef;
-use nvengine_assets::{AlphaUse, Part};
+use nvengine_assets::material::{Gloss, TextureRole};
+use nvengine_assets::{AlphaUse, DrawnFeatures, Feature, Part};
+use nvengine_looks::{Line, add_line};
+use nvengine_settings::{SettingDef, SettingKey, Settings, declare};
 use nvengine_wgpu_seam::ViewBuffer;
+
+use mixing::Mixing;
+pub use mixing::{is_seen, throws_a_shadow};
+
+/// Whether things and people shine where their textures say so. It is off in the original style, as the shine of the ground is.
+pub const SPECULAR: SettingKey<bool> = SettingKey::new("graphics.specular");
+
+/// What of a material is drawn beyond a plain picture.
+// `every_asset` of `nvengine-systest` counts with the same list.
+const DRAWN: [Feature; 8] = [
+    Feature::Directions,
+    Feature::Gloss,
+    Feature::Glow,
+    Feature::Alpha,
+    Feature::Mixture,
+    Feature::CutAndMixture,
+    Feature::ViewFade,
+    // The mesh has them so.
+    Feature::VertexNoAlpha,
+];
 
 /// Bevy's own material, lit by `surface.wesl`.
 pub type SurfaceMaterial = ExtendedMaterial<StandardMaterial, InPlace>;
@@ -26,8 +72,10 @@ pub type SurfaceMaterial = ExtendedMaterial<StandardMaterial, InPlace>;
 #[derive(Asset, TypePath, AsBindGroup, Debug, Clone)]
 #[cfg_attr(
     not(target_vendor = "apple"),
-    bindless(index_table(range(50..51), binding(100)))
+    bindless(index_table(range(50..54), binding(100)))
 )]
+#[data(53, Found, binding_array(102))]
+#[bind_group_data(SurfaceKey)]
 pub struct InPlace {
     #[cfg_attr(
         not(target_vendor = "apple"),
@@ -35,21 +83,190 @@ pub struct InPlace {
     )]
     #[cfg_attr(target_vendor = "apple", storage(50, read_only))]
     values: Handle<ShaderBuffer>,
+    /// What the colour of somebody's skin adds to its texture.
+    #[texture(51)]
+    #[sampler(52)]
+    shade: Option<Handle<Image>>,
+    /// The texture of directions of the base, when it has one.
+    directions: Option<Handle<Image>>,
+    /// The spot that a light makes on it, when it has one and a texture that says where.
+    gloss: Option<Gloss>,
+    mixing: Mixing,
+}
+
+/// What is known of the textures only when the graphics card has them.
+#[derive(ShaderType, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Found {
+    /// 1 when the texture of directions has a gloss.
+    has_gloss: u32,
+}
+
+impl AsBindGroupShaderType<Found> for InPlace {
+    fn as_bind_group_shader_type(&self, images: &RenderAssets<GpuImage>) -> Found {
+        let has_gloss = has_gloss(self.directions.as_ref(), images);
+        Found {
+            has_gloss: has_gloss.into(),
+        }
+    }
+}
+
+/// Whether a texture of directions says how strongly each spot shines. The gloss is its alpha, and a card reads a full alpha from
+/// a kind of texture that has none. So all of the stone of the games would be as wet as glass that has its directions in such a
+/// file: claim C51 of `specs/nif/surfaces.md`, a `[hypothesis]`.
+pub fn has_gloss(directions: Option<&Handle<Image>>, images: &RenderAssets<GpuImage>) -> bool {
+    let format = directions
+        .and_then(|directions| images.get(directions))
+        .map(|image| image.texture_descriptor.format);
+    format.is_some_and(|format| {
+        !matches!(
+            format,
+            TextureFormat::Bc1RgbaUnorm
+                | TextureFormat::Bc4RUnorm
+                | TextureFormat::Bc5RgUnorm
+                | TextureFormat::R8Unorm
+        )
+    })
+}
+
+/// What another shader is made for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[repr(C)]
+pub struct SurfaceKey {
+    is_shaded: bool,
+    has_bumps: bool,
+    mixing: Mixing,
+}
+
+impl SurfaceKey {
+    /// What the part asks for by itself. The shade of somebody is not among it.
+    pub fn of(part: &Part) -> Self {
+        Self {
+            is_shaded: false,
+            has_bumps: image(part, TextureRole::Direction).is_some(),
+            mixing: Mixing::of(part),
+        }
+    }
+}
+
+impl From<&InPlace> for SurfaceKey {
+    fn from(material: &InPlace) -> Self {
+        Self {
+            is_shaded: material.shade.is_some(),
+            has_bumps: material.directions.is_some(),
+            mixing: material.mixing,
+        }
+    }
 }
 
 impl MaterialExtension for InPlace {
     fn fragment_shader() -> ShaderRef {
         "embedded://nvengine_render_wgpu/surface.wesl".into()
     }
+
+    fn specialize(
+        _: &MaterialExtensionPipeline,
+        descriptor: &mut RenderPipelineDescriptor,
+        mesh: &MeshVertexBufferLayoutRef,
+        key: MaterialExtensionKey<Self>,
+    ) -> Result<(), SpecializedMeshPipelineError> {
+        let Some(fragment) = &mut descriptor.fragment else {
+            return Ok(());
+        };
+        let word = |word: &'static str| ShaderDefVal::from(word);
+        if fragment.shader_defs.contains(&word("PREPASS_PIPELINE")) {
+            // Shadows and depths are drawn by the shader of Bevy, which knows nothing of these words.
+            return Ok(());
+        }
+        let key = key.bind_group_data;
+        fragment
+            .shader_defs
+            .extend(key.mixing.words().map(ShaderDefVal::from));
+        let has_places = mesh.0.contains(Mesh::ATTRIBUTE_UV_0);
+        // Bevy would read the directions without their alpha. `surface.wesl` reads both at once.
+        fragment
+            .shader_defs
+            .retain(|one| *one != word("STANDARD_MATERIAL_NORMAL_MAP"));
+        if !(key.has_bumps && has_places) {
+            // A corner can have the directions of a texture without a texture that needs them. Then the shader is the one that a
+            // mesh without them has.
+            let tangents = word("VERTEX_TANGENTS");
+            fragment.shader_defs.retain(|one| *one != tangents);
+            descriptor.vertex.shader_defs.retain(|one| *one != tangents);
+        }
+        for (is_on, name) in [(key.is_shaded, "SHADED"), (key.has_bumps, "BUMPS")] {
+            if is_on && has_places {
+                fragment.shader_defs.push(word(name));
+            }
+        }
+        key.mixing.set(descriptor);
+        Ok(())
+    }
 }
 
 /// Adds the shader and the material.
 pub fn add(app: &mut App) {
     embedded_asset!(app, "surface.wesl");
-    app.add_plugins(MaterialPlugin::<SurfaceMaterial>::default());
+    app.add_plugins(MaterialPlugin::<SurfaceMaterial>::default())
+        .insert_resource(DrawnFeatures(DRAWN.into_iter().collect()))
+        .add_systems(PostUpdate, polish.after(AssetEventSystems));
+    declare(app, [def()]);
+    add_line(app, Line::of(SPECULAR).beautiful([true; 4]));
 }
 
-/// A surface without gloss, because what a file says about gloss is not read.
+fn def() -> SettingDef {
+    let about = "Things and people shine where their textures have gloss, and light makes spots on them. Without it they are \
+                 dull.";
+    SettingDef::switch(SPECULAR, "Specular highlights", about, false).graphics_addition()
+}
+
+/// Follows [`SPECULAR`]. What is new gets its shine here, before anybody draws it.
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "Bevy hands a system its parameters by value"
+)]
+fn polish(
+    settings: Res<'_, Settings>,
+    mut last: Local<'_, bool>,
+    mut events: MessageReader<'_, '_, AssetEvent<SurfaceMaterial>>,
+    mut materials: ResMut<'_, Assets<SurfaceMaterial>>,
+) {
+    let shines = settings.get(SPECULAR);
+    if std::mem::replace(&mut *last, shines) != shines {
+        events.clear();
+        let glossy = materials.iter();
+        let glossy = glossy.filter(|(_, material)| material.extension.gloss.is_some());
+        let glossy: Vec<_> = glossy.map(|(id, _)| id).collect();
+        for id in glossy {
+            if let Some(mut material) = materials.get_mut(id) {
+                shine(&mut material, shines);
+            }
+        }
+    }
+    for event in events.read() {
+        if let AssetEvent::Added { id } = event
+            && shines
+            && let Some(material) = materials.get_mut_untracked(*id)
+        {
+            shine(material, true);
+        }
+    }
+}
+
+/// Makes a material shine or dull. `surface.wesl` finds the colour and the exponent of the spot in two places that Bevy has for
+/// something else.
+fn shine(material: &mut SurfaceMaterial, shines: bool) {
+    let gloss = material.extension.gloss.filter(|_| shines);
+    let dull = plain();
+    material.base.reflectance = gloss.map_or(dull.reflectance, |_| 1.0);
+    material.base.perceptual_roughness =
+        gloss.map_or(dull.perceptual_roughness, |gloss| gloss.sharpness);
+    material.base.specular_tint = gloss.map_or(dull.specular_tint, |gloss| {
+        let [red, green, blue] = gloss.colour;
+        Color::linear_rgb(red, green, blue)
+    });
+}
+
+/// A surface without gloss.
 pub fn plain() -> StandardMaterial {
     StandardMaterial {
         perceptual_roughness: 1.0,
@@ -63,15 +280,81 @@ pub fn in_place(base: StandardMaterial, values: &ViewBuffer) -> SurfaceMaterial 
     let values = values.0.clone();
     SurfaceMaterial {
         base,
-        extension: InPlace { values },
+        extension: InPlace {
+            values,
+            shade: None,
+            directions: None,
+            gloss: None,
+            mixing: Mixing::default(),
+        },
     }
+}
+
+/// The picture of a part for this, when it has one.
+fn image(part: &Part, role: TextureRole) -> Option<&Handle<Image>> {
+    part.material.texture(role)?.image.as_ref()
+}
+
+/// The light that a part gives by itself, before it is multiplied with [its texture](own_light). Something without light is
+/// seen in its colours already, and a colour that comes from the place in the world is not known here.
+///
+/// That the colour and its strength are multiplied is claim C28 of `specs/nif/surfaces.md`, a `[hypothesis]`.
+fn glow(part: &Part) -> Option<LinearRgba> {
+    let glow = part.material.glow;
+    let [red, green, blue] = glow.colour.map(|colour| colour * glow.strength);
+    let is_seen = !part.look.unlit && !glow.from_outside && red.max(green).max(blue) > 0.0;
+    is_seen.then_some(LinearRgba::rgb(red, green, blue))
+}
+
+/// Where a part gives light: the texture for that, or that with its colours when its file names none.
+fn own_light(part: &Part) -> Option<&Handle<Image>> {
+    image(part, TextureRole::Glow).or(part.colour.as_ref())
+}
+
+/// Every picture that a part is drawn with. As long as one of them is on its way, Bevy leaves the part out.
+pub fn images(part: &Part) -> impl Iterator<Item = &Handle<Image>> {
+    let textures = part.material.textures.iter();
+    textures.filter_map(|texture| texture.image.as_ref())
+}
+
+/// What one person has in the place of the looks of a part.
+#[allow(dead_code, reason = "#715 dresses people with it")]
+#[derive(Debug, Clone, Default)]
+pub struct Own {
+    /// The texture with the colours.
+    pub colour: Option<Handle<Image>>,
+    /// Red, green and blue as a texture stores them, with which the colours are multiplied.
+    pub tint: Option<[u8; 3]>,
+    /// What is added to the colours: the picture that the shades of a face make for one person, from -1 to 1.
+    pub shade: Option<Handle<Image>>,
+}
+
+/// The surface of a part of a model on one person.
+#[allow(dead_code, reason = "#715 dresses people with it")]
+pub fn of_person(part: &Part, own: Own, values: &ViewBuffer) -> SurfaceMaterial {
+    let mut surface = of_part(part, values);
+    if own.colour.is_some() {
+        surface.base.base_color_texture = own.colour;
+    }
+    if let Some([red, green, blue]) = own.tint {
+        let alpha = surface.base.base_color.alpha();
+        surface.base.base_color = Color::srgb_u8(red, green, blue).with_alpha(alpha);
+    }
+    surface.extension.shade = own.shade;
+    surface
 }
 
 /// The surface of a part of a model.
 pub fn of_part(part: &Part, values: &ViewBuffer) -> SurfaceMaterial {
     let look = part.look;
-    let base = StandardMaterial {
+    let glow = glow(part);
+    let mut base = StandardMaterial {
         base_color_texture: part.colour.clone(),
+        normal_map_texture: image(part, TextureRole::Direction).cloned(),
+        emissive: glow.unwrap_or(LinearRgba::BLACK),
+        // A glow is as bright on the screen as its file says, however much light there is.
+        emissive_exposure_weight: 0.0,
+        emissive_texture: glow.and(own_light(part)).cloned(),
         unlit: look.unlit,
         double_sided: look.double_sided,
         cull_mode: (!look.double_sided).then_some(Face::Back),
@@ -82,5 +365,22 @@ pub fn of_part(part: &Part, values: &ViewBuffer) -> SurfaceMaterial {
         },
         ..plain()
     };
-    in_place(base, values)
+    mixing::mix(&mut base, part);
+    let mut surface = in_place(base, values);
+    let directions = surface.base.normal_map_texture.clone();
+    // Without the texture nobody knows where it shines.
+    let gloss = part.material.gloss.filter(|_| directions.is_some());
+    let gloss = gloss.map(|gloss| Gloss {
+        // Nine of ten glossy parts of the games have black here, so it cannot mean that nothing is seen: claim C27 of
+        // `specs/nif/surfaces.md`, a `[hypothesis]`.
+        colour: match gloss.colour {
+            [0.0, 0.0, 0.0] => [1.0; 3],
+            colour => colour,
+        },
+        sharpness: gloss.sharpness.max(0.0),
+    });
+    surface.extension.directions = directions;
+    surface.extension.gloss = gloss;
+    surface.extension.mixing = Mixing::of(part);
+    surface
 }

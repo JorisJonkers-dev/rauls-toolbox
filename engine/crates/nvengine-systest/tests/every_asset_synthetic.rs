@@ -55,7 +55,7 @@ fn model(part: ModelPart) -> Vec<u8> {
     model.to_file().unwrap().write().unwrap()
 }
 
-/// A triangle that one bone moves.
+/// A triangle that one bone moves. It lies on another thing, by its mark, and that is not drawn yet.
 fn figure() -> Vec<u8> {
     let node = |parent| Node {
         name: SECRET.to_owned(),
@@ -67,10 +67,19 @@ fn figure() -> Vec<u8> {
         weights: vec![(0, 1.0), (1, 1.0), (2, 1.0)],
         ..Bone::default()
     };
+    let usual = Shader::default();
+    let shader = Shader {
+        flags: usual.flags.with(ShaderFlag::DECAL),
+        ..usual
+    };
     let skinned = FigurePart {
         node: Some(0),
         part: ModelPart {
             textures: Vec::new(),
+            surface: Some(Surface {
+                shader: Some(shader),
+                ..Surface::default()
+            }),
             ..part()
         },
         skin: Some(Skin {
@@ -309,7 +318,9 @@ fn the_numbers_are_those_of_the_files_that_were_put_in() {
         "the engine does not use it yet",
         "no file of the game has it",
     );
-    assert_eq!(unused("directions by a texture", not_yet, "nif"), [2, 2]);
+    assert_eq!(unused("directions by a texture", not_yet, "nif"), [0, 0]);
+    let decal = "something that lies on another thing";
+    assert_eq!(unused(decal, not_yet, "nif"), [2, 2]);
     assert_eq!(
         unused("an animation after the first one", not_yet, "kf"),
         [1, 1]
@@ -326,7 +337,7 @@ fn the_numbers_are_those_of_the_files_that_were_put_in() {
         let row = [PART_ROWS, "what a picture of the engine shows", shown, ""];
         [number(row, "files"), number(row, "parts")]
     };
-    // Those with a skin have no texture, so nothing is missing from them.
+    // Those without a skin have a texture of directions, which is drawn.
     assert_eq!(shown("all that its file says"), [2, 2]);
     assert_eq!(shown("less than its file says"), [2, 2]);
 

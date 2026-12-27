@@ -13,7 +13,9 @@ import bevy_pbr::render::{
     pbr_fragment::pbr_input_from_standard_material,
     pbr_functions::main_pass_post_lighting_processing,
 };
-import nvengine_wgpu_seam::{gloss::{reflectance_of, roughness_of}, light::lit, place::{ViewValues, in_place}};
+import nvengine_wgpu_seam::{
+    gloss::{reflectance_of, roughness_of}, light::lit, place::{ViewValues, in_place}, surface::bumps::way_of,
+};
 
 /// It is the one with which every texture of the ground is read.
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var tiles: sampler;
@@ -78,8 +80,7 @@ struct Shape {
 
 /// The shape of a texture. One without directions is as flat and as dull as the ground without textures.
 ///
-/// The gloss is the alpha of the directions: claim C17 of `specs/nif/surfaces.md`, `[documented]`. That each of red, green and
-/// blue goes from -1 at 0 to 1 at 255 is claim C18, a `[hypothesis]`.
+/// The gloss is the alpha of the directions: claim C17 of `specs/nif/surfaces.md`, `[documented]`.
 fn shape(number: u32, ways: texture_2d<f32>, place: Place) -> Shape {
     let shine = shines.each[number];
     if shine.x == 0.0 {
@@ -87,7 +88,7 @@ fn shape(number: u32, ways: texture_2d<f32>, place: Place) -> Shape {
     }
     let read = textureSampleGrad(ways, tiles, place.uv, place.across, place.down);
     let strength = shine.y * shines.strength;
-    return Shape(read.rgb * 2.0 - 1.0, read.a * strength, mix(1.0, roughness_of(shine.z), strength));
+    return Shape(way_of(read.rgb), read.a * strength, mix(1.0, roughness_of(shine.z), strength));
 }
 
 /// Lays the shape of a texture on what is there, as [`on`] does it with its colour.
@@ -105,9 +106,8 @@ fn shape_on(below: Shape, number: u32, ways: texture_2d<f32>, opacity: f32, plac
 
 /// The direction of a spot in the world, where the ground faces `up`.
 ///
-/// Red is to the east, where the first number of a place in the texture grows, green to the south, where the second one grows,
-/// and blue is out of the ground. Which way red and green go is claim C18 of `specs/nif/surfaces.md`, a `[hypothesis]`: the
-/// request `nif-surface-green` asks for it, and until then a picture of a real place has to show whether bumps are not dents.
+/// The first number of a place in the texture grows to the east and the second one to the south. What of a texture goes with
+/// which of them is `way_of`.
 fn in_world(way: vec3<f32>, up: vec3<f32>) -> vec3<f32> {
     // East along the ground. On a wall that faces east or west that is down or up.
     let along = vec3(1.0, 0.0, 0.0) - up * up.x;

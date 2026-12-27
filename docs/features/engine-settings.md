@@ -37,6 +37,7 @@ The settings that are there now:
 | `loop.most-ticks-per-frame`: how many of those steps it may catch up on between two pictures | 1 to 60 | 5 | at once |
 | `world.cells-around`: how many cells of the ground, and the things on it, are shown on each side of the camera | 1 to 16 | 4 | at once |
 | `graphics.light-distance`: how many metres away lamps still light what is around them. A lamp gets darker on the last part of the way and never goes out at once. With 0 every lamp gives light | 0 to 500 | 0 | at once |
+| `graphics.specular`: whether things and people shine where their textures have gloss: light makes spots on what is polished or wet | on or off | off, and on in the style Enhanced | at once |
 | `graphics.terrain-specular`: whether the ground shines where its textures have gloss. In the original game it is dull | on or off | off, and on in the style Enhanced | at once |
 | `far.land`: how many cells away the finest land of the far view is seen. Each coarser one is seen twice as far | 1 to 32 | 8 | at once |
 | `far.things`, `far.trees`: how many cells away far things and far trees are seen. Things that are marked for it are seen three times as far | 0 to 128 | 24 | at once |

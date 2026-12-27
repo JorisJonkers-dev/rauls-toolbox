@@ -42,6 +42,8 @@ features! {
     Glow: "light of its own",
     GlowOnly: "its own light alone",
     OutsideGlow: "light of its own by the place",
+    UnlitGlow: "a colour of its own light where no light falls on it",
+    Blank: "nothing to see: no light, no texture and no colours",
     Sky: "the sky",
     Water: "water",
     TallGrass: "tall grass",
@@ -214,7 +216,11 @@ impl Material {
             }
         };
         ask(Feature::Gloss, self.gloss.is_some());
-        ask(Feature::Glow, glows > 0.0);
+        let unlit = self.shading == Shading::Unlit;
+        ask(Feature::Glow, glows > 0.0 && !unlit);
+        ask(Feature::UnlitGlow, glows > 0.0 && unlit);
+        let coloured = self.vertices.is_some() || self.texture(TextureRole::Colour).is_some();
+        ask(Feature::Blank, unlit && !coloured);
         ask(Feature::GlowOnly, self.glow_only);
         ask(Feature::OutsideGlow, self.glow.from_outside);
         ask(Feature::Mirror, self.mirror.is_some());

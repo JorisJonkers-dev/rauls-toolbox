@@ -121,7 +121,7 @@ impl ShaderFlag {
     pub const DISTANT_BUILDING: Self = Self(34);
     /// Refraction with the colour of the surface.
     pub const REFRACTION_TINT: Self = Self(36);
-    /// The colours of the vertices count.
+    /// The colours of the vertices count. Hardly a file of the games has it, and they count without it (claim C13).
     pub const VERTEX_COLOURS: Self = Self(37);
     /// Billboards and environment maps fade in the dark.
     pub const BILLBOARD_LIGHT_FADE: Self = Self(45);

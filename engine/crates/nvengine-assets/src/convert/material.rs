@@ -332,6 +332,13 @@ mod tests {
         assert_eq!((short.shading, short.sides), (Shading::Unlit, Sides::Both));
         assert_eq!(short.mixture, Some(Mixture::USUAL));
         assert_eq!(short.vertices.unwrap().role, VertexRole::Light);
+        assert!(!short.features().has(Feature::Blank));
+        let nothing = Material::of(&ModelPart {
+            unlit: true,
+            ..ModelPart::default()
+        });
+        let blank: Features = [Feature::Blank].into_iter().collect();
+        assert_eq!(nothing.features(), blank);
     }
 
     #[test]
