@@ -656,7 +656,8 @@ impl Set<'_, '_> {
         let limit = self.settings.get(DISTANCE) as f32;
         let [_, _, hour, _] = view.when;
         let is_dark = !(6..18).contains(&hour);
-        let lamps = landing.lamps.iter().filter(|_| is_dark);
+        let inside = landing.lamps_inside.iter().filter(|_| view.is_in_a_weather);
+        let lamps = landing.lamps.iter().filter(|_| is_dark).chain(inside);
         let lamps = lamps.filter_map(|(id, lamp)| {
             let share = share(limit, lamp.place.distance(eye) - lamp.radius);
             let mut lamp = lamp.clone();
@@ -702,7 +703,10 @@ impl Set<'_, '_> {
         place
             .waters
             .retain(|id, _| !landing.waters.contains_key(id));
-        place.lamps.retain(|id, _| !landing.lamps.contains_key(id));
+        let lamps = [&landing.lamps, &landing.lamps_inside];
+        place
+            .lamps
+            .retain(|id, _| lamps.iter().all(|lamps| !lamps.contains_key(id)));
         let bushes = &landing.meadow.bushes;
         place.trees.retain(|id, _| !bushes.contains_key(id));
         let emitters = &landing.emitters;

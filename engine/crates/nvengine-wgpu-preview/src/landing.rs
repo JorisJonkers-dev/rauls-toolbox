@@ -104,6 +104,8 @@ pub struct Landing {
     pub things: BTreeMap<InstanceId, MeshState>,
     pub ground: BTreeMap<CellId, Arc<GroundState>>,
     pub lamps: BTreeMap<SourceId, LampState>,
+    /// The two in the barn. They burn for an option that counts in a room.
+    pub lamps_inside: BTreeMap<SourceId, LampState>,
     pub waters: BTreeMap<WaterId, WaterState>,
     pub emitters: BTreeMap<SourceId, EmitterState>,
     pub meadow: Meadow,
@@ -305,6 +307,7 @@ impl Landing {
         add(fire::NAME, fire::hearth(), &[(burns, 0.0)]);
         let porch = on(-7.9, -17.0) + Vec3::Y * 2.35;
         landing.lamps = lamps(&posts, porch, fire::lamp(burns));
+        landing.lamps_inside = lamps_inside(on(-14.0, 16.0));
         let fire = SourceId {
             form: id(0x1001),
             number: 0,
@@ -339,6 +342,21 @@ fn lamps(posts: &[(Vec3, f32)], porch: Vec3, fire: LampState) -> BTreeMap<Source
     let form = id(0x1000);
     let all = (1..).map(|number| SourceId { form, number });
     all.zip(lamps.chain([fire])).collect()
+}
+
+/// The lamps of the barn, one on each side of its middle. Each lights a part of the floor and of the walls.
+fn lamps_inside(barn: Vec3) -> BTreeMap<SourceId, LampState> {
+    let lamps = [-2.6, 2.6].map(|south| LampState {
+        place: barn + Vec3::new(0.6, 2.5, south),
+        colour: Vec3::new(1.4, 1.1, 0.75),
+        radius: 5.5,
+        exponent: 1.0,
+        shadow: false,
+        spot: None,
+    });
+    let form = id(0x1002);
+    let all = (0..).map(|number| SourceId { form, number });
+    all.zip(lamps).collect()
 }
 
 /// What a thing with this texture has besides its colours. The glazed tiles and the painted wood have bumps, and shine.
@@ -595,7 +613,11 @@ fn net_shed() -> Vec<Piece> {
     ]
 }
 
-/// A barn whose side to the west has gaps between its boards, so a low sun shines through it. One can stand in it.
+/// How far the gate of the barn goes to each side of its middle.
+const GATE: f32 = 1.7;
+
+/// A barn whose side to the west has gaps between its boards, so a low sun shines through it. One can stand in it, and look into it
+/// from the road.
 fn barn() -> Vec<Piece> {
     let (mut walls, mut wood, mut tiles) = <(Shape, Shape, Shape)>::default();
     let (x, z, high) = (4.0, 5.0, 3.6);
@@ -603,7 +625,10 @@ fn barn() -> Vec<Piece> {
         let from = -z + 0.555 * f32::from(board);
         walls.upright([-x - 0.05, 0.0, from], [-x + 0.03, high, from + 0.37], 0.42);
     }
-    walls.upright([x - 0.05, -0.4, -z], [x + 0.05, high, z], 0.42);
+    // The gate to the road stands open.
+    for (from, to, below) in [(-z, -GATE, -0.4), (GATE, z, -0.4), (-GATE, GATE, 2.8)] {
+        walls.upright([x - 0.05, below, from], [x + 0.05, high, to], 0.42);
+    }
     walls.upright([-x, -0.4, -z - 0.05], [x, high, -z + 0.05], 0.42);
     walls.upright([-x, -0.4, z - 0.05], [x, high, z + 0.05], 0.42);
     let mut turned = Shape::default();
