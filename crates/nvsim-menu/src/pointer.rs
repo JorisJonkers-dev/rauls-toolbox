@@ -144,8 +144,7 @@ impl TileTree {
                 start: number(size / 100.0),
                 steps: vec![
                     (Operator::Mul, Operand::Source(0)),
-                    (Operator::Copy, number(0.0)),
-                    (Operator::OnlyIf, Operand::Work(Box::new(fitted))),
+                    (Operator::OnlyIfNot, Operand::Work(Box::new(fitted))),
                 ],
             };
             let old = self

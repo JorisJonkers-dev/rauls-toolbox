@@ -22,9 +22,9 @@ pub enum Value {
 /// A word of the program, which a file writes as an entity `[documented]` (C2).
 #[derive(Clone, PartialEq)]
 pub enum Word {
-    /// True, which stands for the number 2 (C22).
+    /// True, which stands for the number 1 (C54).
     True,
-    /// False, which stands for the number 1 (C22).
+    /// False, which stands for the number 0 (C54).
     False,
     /// Any other. It is kept by its name, and has a number only when somebody gave one.
     Other(Arc<str>, Option<f32>),
@@ -109,13 +109,13 @@ impl Value {
     }
 
     /// The value as a number, when all of it is one. An empty text is 0, as the standard value is "0 or the empty text".
-    fn whole_number(&self) -> Option<f32> {
+    pub(crate) fn whole_number(&self) -> Option<f32> {
         match self {
             Self::Number(number) => Some(*number),
             Self::Text(text) if text.is_empty() => Some(0.0),
             Self::Text(text) => number(text),
-            Self::Word(Word::True) => Some(2.0),
-            Self::Word(Word::False) => Some(1.0),
+            Self::Word(Word::True) => Some(1.0),
+            Self::Word(Word::False) => Some(0.0),
             Self::Word(Word::Other(_, number)) => number.filter(|number| number.is_finite()),
         }
     }
@@ -134,14 +134,12 @@ impl Value {
     /// Whether the value means yes, for an operator that asks and for a switch that the program reads, such as
     /// `visible`.
     ///
-    /// The word false means no, which is why the result of a comparison is kept as a word and not as its number. Of the
-    /// numbers only 0 means no `[hypothesis]` (C41): the program and scripts write 1 for yes (C13,
-    /// `specs/mcm/menu-protocol.md`), while the tutorial lets 1 stand for false (C22). The request `menu-screen-units`
-    /// measures it.
+    /// Only 0 means no `[hypothesis]` (C41): the word false is 0 and true is 1 in the files of the games (C54), and the
+    /// program and scripts write 1 for yes too (C13, `specs/mcm/menu-protocol.md`). The tutorial has 2 for true and 1 for
+    /// false (C22). The request `menu-screen-units` measures it.
     #[must_use]
     pub fn holds(&self) -> bool {
         match self {
-            Self::Word(Word::False) => false,
             // True and false without the marks of an entity: a slip of the hand with one meaning [hypothesis].
             Self::Text(text) if text.eq_ignore_ascii_case("true") => true,
             _ => !equal(self.number(), 0.0),
@@ -191,6 +189,7 @@ pub(crate) fn apply(
         let result = work(so_far.number(), with?.number());
         result.is_finite().then_some(Value::Number(result))
     };
+    let alone = |work: fn(f32) -> f32| Some(Value::Number(work(so_far.number())));
     // A question always has an answer: what is not there is worth 0 (C6).
     let nothing = Value::ZERO;
     let value = with.unwrap_or(&nothing);
@@ -202,9 +201,14 @@ pub(crate) fn apply(
         Operator::Copy => with.cloned(),
         Operator::Add => number(|a, b| a + b),
         Operator::Sub => number(|a, b| a - b),
-        Operator::Mul => number(|a, b| a * b),
+        Operator::Mul | Operator::Mult => number(|a, b| a * b),
         Operator::Div => number(|a, b| a / b),
         Operator::Mod => number(|a, b| a % b),
+        // These are written with a 0 behind them, which says nothing [hypothesis].
+        Operator::Floor => alone(f32::floor),
+        Operator::Ceil => alone(f32::ceil),
+        Operator::Round => alone(f32::round),
+        Operator::Abs => alone(f32::abs),
         Operator::Rand => with.map(|most| Value::Number(most.number() * chance())),
         Operator::Min => number(f32::min),
         Operator::Max => number(f32::max),
@@ -334,7 +338,8 @@ mod tests {
         let equal = |one: &Value, two: &Value| one.same(two) && two.same(one);
         assert!(equal(&"1.0".into(), &1.0.into()));
         assert!(equal(&"".into(), &0.0.into()));
-        assert!(equal(&true.into(), &2.0.into()));
+        assert!(equal(&true.into(), &1.0.into()));
+        assert!(equal(&false.into(), &0.0.into()));
         assert!(equal(&five, &5.0.into()));
         assert!(equal(&left, &left.clone()));
         assert!(!equal(&left, &0.0.into()));

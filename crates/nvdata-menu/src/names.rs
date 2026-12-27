@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The words of the format, as the public tutorial has them.
+//! The words of the format, as the public tutorial has them, and those that only the files of the games have.
 
 macro_rules! words {
     ($(#[$outer:meta])* $kind:ident { $($(#[$inner:meta])* $variant:ident = $word:literal,)* }) => {
@@ -65,6 +65,8 @@ words! {
         Sub = "sub",
         /// Multiplies.
         Mul = "mul",
+        /// Multiplies too: another word for it, which the files of both games have as often `[observed]` (C46).
+        Mult = "mult",
         /// Divides.
         Div = "div",
         /// What is left over after dividing.
@@ -75,6 +77,14 @@ words! {
         Min = "min",
         /// The larger one.
         Max = "max",
+        /// The whole number below `[observed]` (C46), as its name says `[hypothesis]`. So are the three after it.
+        Floor = "floor",
+        /// The whole number above.
+        Ceil = "ceil",
+        /// The nearest whole number.
+        Round = "round",
+        /// Without its sign.
+        Abs = "abs",
         /// Less than.
         Lt = "lt",
         /// Less than or equal.
@@ -93,18 +103,20 @@ words! {
         Or = "or",
         /// It does not hold.
         Not = "not",
-        /// The step before counts only when this holds.
+        /// What stands before counts only when this holds.
         OnlyIf = "onlyif",
-        /// The step before counts only when this does not hold.
+        /// What stands before counts only when this does not hold.
         OnlyIfNot = "onlyifnot",
     }
 }
 
 /// The traits that the tutorial names `[documented]` (C9 to C15, C17, C18), sorted. `user` with a number and the names
-/// that begin with an underscore are not on the list.
+/// that begin with an underscore are not on the list. `brightness` is in the files of both games and not in the tutorial
+/// `[observed]` (C47).
 pub const TRAITS: &[&str] = &[
     "alpha",
     "blue",
+    "brightness",
     "class",
     "clicked",
     "clicksound",
@@ -157,9 +169,9 @@ mod tests {
             assert_eq!(Operator::of(operator.name()), Some(*operator));
         }
         assert_eq!(Object::ALL.len(), 7);
-        assert_eq!(Operator::ALL.len(), 20);
+        assert_eq!(Operator::ALL.len(), 25);
         assert_eq!(Object::of("Rect"), None);
-        assert_eq!(Operator::of("mult"), None);
+        assert_eq!(Operator::of("multiply"), None);
     }
 
     #[test]

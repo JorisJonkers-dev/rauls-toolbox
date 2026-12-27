@@ -86,12 +86,13 @@ impl TileTree {
         known && self.set(tile, name, value)
     }
 
-    /// The tile whose id is `number`; of several the first one in the file (C34).
+    /// The tile whose id is `number`; of several the first one in the file (C34). A word of the program without a number is no
+    /// id that can be asked for: the files of the games have such words there (C52).
     #[must_use]
     pub fn by_id(&self, number: f32) -> Option<TileId> {
         let mut open = vec![MENU];
         while let Some(slot) = open.pop() {
-            let id = self.given(slot, ID).map(Value::number);
+            let id = self.given(slot, ID).and_then(Value::whole_number);
             if id.is_some_and(|id| equal(id, number)) {
                 return Some(self.id(slot));
             }

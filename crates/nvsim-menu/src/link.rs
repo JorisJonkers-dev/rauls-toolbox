@@ -6,7 +6,7 @@
 //! whose links changed are worked out again.
 
 use crate::names::{NameId, standard};
-use crate::pattern::From;
+use crate::pattern::{From, Wanted};
 use crate::tree::{IO, MENU, NONE, SCREEN, TileTree};
 
 /// The tiles by their names in lower case.
@@ -60,7 +60,7 @@ impl TileTree {
             let mut other = false;
             for link in &mut links {
                 let to = self
-                    .find_tile(tile, link.wanted.tile, &names)
+                    .find_tile(tile, link.wanted, &names)
                     .map_or(NONE, |from| self.trait_to_read(from, link.wanted.of_trait));
                 other |= link.to != to;
                 link.to = to;
@@ -122,15 +122,24 @@ impl TileTree {
     }
 
     /// The tile that a source means for a trait of the tile `me`.
-    fn find_tile(&self, me: u32, wanted: From, names: &ByName) -> Option<u32> {
+    fn find_tile(&self, me: u32, wanted: Wanted, names: &ByName) -> Option<u32> {
         let tile = self.tile(me);
-        match wanted {
+        match wanted.tile {
             From::Me => Some(me),
             // Around the menu there is only the screen [hypothesis].
             From::Parent if me == MENU => Some(SCREEN),
             From::Parent => Some(tile.parent),
             From::Screen => Some(SCREEN),
-            From::Io => Some(IO),
+            // In the menu files of both games nine of ten traits that are read so are written at the menu itself (C45). What
+            // the menu does not have is a value of the scripts [hypothesis].
+            From::Io => Some(if self.given(MENU, wanted.of_trait).is_some() {
+                MENU
+            } else {
+                IO
+            }),
+            From::Grandparent if tile.parent == MENU || me == MENU => Some(SCREEN),
+            From::Grandparent => Some(self.tile(tile.parent).parent),
+            From::Globals => self.globals,
             From::Before if me == MENU => None,
             From::Before => {
                 let before = tile.place.checked_sub(1)?;

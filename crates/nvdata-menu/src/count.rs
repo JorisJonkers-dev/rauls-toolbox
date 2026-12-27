@@ -77,6 +77,10 @@ pub enum SourceForm {
     Screen,
     /// The values that scripts set.
     Io,
+    /// The element around the one around it.
+    Grandparent,
+    /// The values that all menus share.
+    Globals,
     /// None of them.
     Other,
 }
@@ -360,6 +364,8 @@ fn form(source: Source<'_>) -> SourceForm {
         Source::Child(_) => SourceForm::Child,
         Source::Screen => SourceForm::Screen,
         Source::Io => SourceForm::Io,
+        Source::Grandparent => SourceForm::Grandparent,
+        Source::Globals => SourceForm::Globals,
         Source::Other(_) => SourceForm::Other,
     }
 }
@@ -427,6 +433,8 @@ impl fmt::Display for Inventory {
                 SourceForm::Child => "child",
                 SourceForm::Screen => "screen",
                 SourceForm::Io => "io",
+                SourceForm::Grandparent => "grandparent",
+                SourceForm::Globals => "globals",
                 SourceForm::Other => "other",
             };
             writeln!(f, "src\t{word}\t{number}")?;

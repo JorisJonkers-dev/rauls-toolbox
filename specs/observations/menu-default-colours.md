@@ -2,18 +2,18 @@
 id: menu-default-colours
 spec: menus/menu-files
 rung: 2
-status: open
+status: done
 requested-by: JorisJonkers-dev
 date: 2026-12-25
-game: none
+game: the owner's New Vegas and Fallout 3 folders, store and edition not read
 oracle-class: none
 provisional: no
 extender: none
-language: none
+language: not read
 mods: none
 scenario: none
-capture: none
-runs: 0
+capture: lane-report-settings-files
+runs: 2
 reproduced-by: none
 ---
 
@@ -58,3 +58,16 @@ Five colours in each game; amber with more red than green and little blue for Ne
 Fewer or more than five colours; the same colours in both games; no setting that follows the choice of the page.
 
 ## Result
+
+In part supported. The settings file that each game ships, from which it writes the player's own on the first start, was read as data on 2026-12-27, twice with the same numbers. Both games have the same ones, each colour as three settings for red, green and blue:
+
+| Colour | Red, green, blue |
+| --- | --- |
+| First screen and pause | 199, 255, 165 |
+| Computers | 33, 231, 121 |
+| Second colour of the display | 255, 67, 42 |
+| Display, wrist computer, and one more for the system | 26, 255, 128 |
+
+- uHUDColor and uPipboyColor (C42) are in neither shipped file. So the amber of New Vegas comes from the program or from the file that it writes.
+- Fallout 3 lists eight fonts and New Vegas nine, as C43 has it.
+- Not answered: the fixed colours that the page of the settings offers, and whether the first screen of New Vegas has the pale green of its file or the colour of the display. Both need the running game. This engine takes the colour of the display there.

@@ -68,7 +68,7 @@ The menus are made up by `nvdata-testkit` and as large as the limits of `nvdata-
 
 ## What it takes from the claims
 
-The claims are those of [the spec](../../specs/menus/menu-files.md). `tests/claims.rs` has one test for each from C6 to C24.
+The claims are those of [the spec](../../specs/menus/menu-files.md). `tests/claims.rs` has one test for each from C6 to C24, and for C45 to C48, C50 and C53 to C55, which are counts over the files of the games.
 
 | Claim | Where |
 | --- | --- |
@@ -76,7 +76,13 @@ The claims are those of [the spec](../../specs/menus/menu-files.md). `tests/clai
 | C9 to C12, C14, C15 | `src/look.rs` |
 | C13, C14 (the size of a picture), C17 | `src/pointer.rs` |
 | C18, C34, and `specs/script/xnvse-ui.md` C1 to C3 | `src/path.rs` |
-| C20 | `src/link.rs` |
+| C20, C45 (the values that all menus share: `TileTree::share`) | `src/link.rs` |
+| C46 | `src/value.rs` |
+| C47, C50 | `src/look.rs` |
+| C53 (what a condition decides about) | `Machine::run` in `src/settle.rs` |
+| C54 (yes is 1 and no is 0) | `src/value.rs` |
+| C55 (one of a series of traits) | `Maker::series` in `src/pattern.rs`, `Machine` in `src/settle.rs` |
+| C48 | `TileTree::set_of_the_screen` in `src/tree.rs` |
 | C23 | `nvdata-menu` |
 | C24, C27 | `src/tree.rs` |
 
@@ -86,10 +92,12 @@ Each stands in one place, so a measurement changes one line.
 
 | Guess | Where |
 | --- | --- |
-| A value means yes when it is any number but 0, and the word false means no (C41, against the letter of C22) | `Value::holds` |
+| A value means yes when it is any number but 0 (C41) | `Value::holds` |
 | A division by zero, a number that is too large, and a step that reads a tile which is not there leave the value as it was. A tile that is not there does not hold as a condition | `apply` in `src/value.rs`, `Machine` in `src/settle.rs` |
+| `io()` means the menu itself for a trait that the file writes there, and else what a script set (C45) | `find_tile` in `src/link.rs` |
+| `floor`, `ceil`, `round` and `abs` do nothing with their content (C46) | `apply` |
 | A text counts as the number that it begins with | `Value::number` |
-| Several conditions after one step must all agree | `Machine::run` |
+| A number that no trait of a series has gives nothing, and of one with a dot the whole part counts (C55) | `Machine::operand` in `src/settle.rs` |
 | `rand` takes the place of the value so far, and gives numbers with a dot | `apply` |
 | `not` without a content turns the value so far around | `apply` |
 | A name that several tiles have means the last one in the smallest tile around that holds any | `find_tile` in `src/link.rs` |
@@ -107,8 +115,7 @@ Each stands in one place, so a measurement changes one line.
 
 ## What is missing
 
-- No real menu file was tried: neither game is on the machine where this was written.
-- The numbers that entities stand for, other than true and false. They can be given with `Setup::words`.
+- The numbers that entities stand for, other than true and false. They can be given with `Setup::words`. What draws the menus gives those of the three sides and of `scale` (C50).
 - Which id and which trait of a menu the program fills. That is data of its own, menu by menu (request `menu-bound-traits`).
 - How wide and high a text is. What draws knows its fonts, and sets `width` and `height`.
 - The old script functions that behave wrongly for tiles from a template (`specs/script/xnvse-ui.md`, C19), and sorting a list by a script. They belong to the group that joins scripts and tiles.

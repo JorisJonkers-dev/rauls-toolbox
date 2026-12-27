@@ -31,6 +31,7 @@ The program addresses a tile by the number in its id trait, sets the text of tex
 
 - rung 1: the tutorial says that the program finds tiles by id and fills traits, and names no id of any menu. The pages of the functions for menus show how a script reads and sets a trait by a path.
 - rung 2: request menu-folder-inventory lists the ids and the traits of each menu file; which of them the program fills is not in the file.
+- rung 2, on 2026-12-27: for the first screen, the pause and the settings the tiles were guessed from the files of both games: from the ids, from which list stands where, from the values that a tile reads and that nothing in the file gives, and from the name of a trait (claims C49, C52 and C56). The three menus are drawn with these guesses and look whole. That they are the tiles that the program fills is still a hypothesis that this request measures.
 
 ## Inputs
 
