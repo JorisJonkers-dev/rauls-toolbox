@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! A file from a figure that was made in code, for tests, examples and tools.
 
-use super::{Figure, FigurePart, Partition, Skin};
+use super::{FASTENED, Figure, FigurePart, Partition, Skin};
 use crate::block::{Body, NiNode, names};
 use crate::error::{NifError, Result};
 use crate::file::NifFile;
 use crate::io::{len16, len32, put_f32s, put_i32, put_i32s_counted, put_u16, put_u32};
+use crate::links::TEXT;
 use crate::model::Transform;
 use crate::model::write::{Blocks, av};
 
@@ -44,6 +45,22 @@ impl Figure {
                     .ok_or(NifError::Inconsistent("a part of a node that is not there"))?
                     .push(shape),
             }
+        }
+        let fastened = match &self.hangs_from {
+            Some(_) if self.nodes.is_empty() => {
+                return Err(NifError::Inconsistent(
+                    "a figure that hangs and has no node",
+                ));
+            }
+            Some(bone) => {
+                let both = [out.text(FASTENED)?, out.text(bone)?];
+                let block = both.map(i32::to_le_bytes).concat();
+                Some(out.add(TEXT, Body::Opaque(block))?)
+            }
+            None => None,
+        };
+        if let Some(Body::Node(node)) = out.list.first_mut().map(|block| &mut block.body) {
+            node.av.net.extra_data.extend(fastened);
         }
         for (block, children) in out.list.iter_mut().zip(children) {
             if let Body::Node(node) = &mut block.body {

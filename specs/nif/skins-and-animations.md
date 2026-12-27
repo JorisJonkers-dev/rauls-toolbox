@@ -477,6 +477,30 @@ Nothing is quoted from them. The first is a data file with the fields of each bl
 - confidence: low
 - falsified-by: A test animation with one point away from the others that moves the node over more or fewer than four pieces of the time.
 
+### C38
+
+- claim: A text with the name `Prn` at the root of a model names a bone of a figure. Hair, eyes, beards and brows, and many hats without a skin, name the bone of the head, and the small computer on the arm names `Bip01 L ForeTwist`. No model with a skin has such a text.
+- tag: observed
+- source: observation:person-files-counted
+- method: counted in the owner's data files of both games, read as data; the numbers are in the observation. That the whole model hangs from this bone follows from its name and its values and is a guess
+- tried: rung 1: the pages describe the type of the block and not this name. rung 2: observation:person-files-counted.
+- date: 2026-12-27
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A model without a skin whose text names one bone and that is drawn at another one.
+
+### C39
+
+- claim: In the movements of people, the track of the accumulation root `Bip01` begins at the origin without a turn and has nothing but the way that is walked, and the track of the node `Bip01 NonAccum` below it has the height, the turn and the sway. At rest it is the other way around: the root has the height and a quarter turn, and the node below it nothing. A movement in which nobody walks has no track for the root. So a root without a track is at the origin while such a movement plays, and not at rest.
+- tag: observed
+- source: observation:person-files-counted
+- method: read in the owner's data files of both games: the skeleton, the movement to stand, and the walks of men, women and children and the run of men. The last sentence follows from these numbers: any other reading has a person a metre above the ground and turned to the side
+- tried: rung 1: the pages say that the accumulation root takes the movement that adds up, and not what is left on it. rung 2: observation:person-files-counted.
+- date: 2026-12-27
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A movement of people whose root has a height in its track, or whose node below it has none.
+
 ## Open questions
 
 - Where the game puts a vertex of a skin: `nif-skin-vertex-place`.
