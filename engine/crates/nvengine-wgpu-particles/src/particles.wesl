@@ -8,8 +8,8 @@ import bevy_pbr::render::{mesh_functions::get_tag, mesh_view_bindings::view};
 @if(LIT)
 import bevy_pbr::render::{mesh_types::MESH_FLAGS_SHADOW_RECEIVER_BIT, pbr_types::pbr_input_new};
 @if(LIT)
-import nvengine_wgpu_seam::{light::lit, numbers::by_power, place::in_place};
-import nvengine_wgpu_seam::place::{ViewValues, behind_fog};
+import nvengine_wgpu_seam::{light::lit, numbers::by_power, place::before_fog};
+import nvengine_wgpu_seam::place::{ViewValues, added_behind_fog, behind_fog, multiplied_behind_fog};
 @if(SHINES)
 import nvengine_wgpu_seam::own_light::added;
 
@@ -125,7 +125,7 @@ fn with_light(colour: vec3<f32>, in: Seen) -> vec3<f32> {
     surface.N = normalize(surface.V + vec3(0.0, 1.0, 0.0));
     surface.world_normal = surface.N;
     surface.flags = MESH_FLAGS_SHADOW_RECEIVER_BIT;
-    return in_place(lit(surface, values), view.world_position, values);
+    return before_fog(lit(surface, values), values);
 }
 
 @fragment
@@ -137,15 +137,16 @@ fn fragment(in: Seen) -> @location(0) vec4<f32> {
         discard;
     }
     let camera = view.world_position;
+    var seen = colour;
     @if(LIT)
-    var seen = with_light(colour, in);
-    @if(!LIT)
-    var seen = behind_fog(colour, in.place, camera, values);
-    // What is behind has its fog already. So a particle that is added to it brings none, and is less itself the more fog there is.
+    seen = with_light(colour, in);
+    // What is behind has its fog already. So a particle that is added to it or multiplied with it brings none.
     @if(ADDS)
-    seen -= behind_fog(vec3(0.0), in.place, camera, values);
-    @if(MULTIPLIES)
-    seen += 1.0 - behind_fog(vec3(1.0), in.place, camera, values);
+    seen = added_behind_fog(seen, in.place, camera, values);
+    @elif(MULTIPLIES)
+    seen = multiplied_behind_fog(seen, in.place, camera, values);
+    @else
+    seen = behind_fog(seen, in.place, camera, values);
     @if(SHINES && BY_ALPHA)
     return added(shown(seen) * alpha);
     @if(SHINES && !BY_ALPHA)

@@ -160,7 +160,9 @@ A lamp gives less light on its way by its radius and its exponent, in the number
 
 By day the light outside is that of the weather of the game, when there is one ([nvengine-sky](../nvengine-sky#the-light-of-the-weather)). Then `SkyState::is_of_weather` is set, and a surface adds the light of the sun to that around in the numbers that a file and a screen have, and not as light: claim C36 of [the spec](../../../specs/weather/weather-climate-and-day.md), a `[hypothesis]`. How much of the sun it gives back follows from the angle between the two alone, so it is as bright from every side, and its gloss is light on top. What faces the sun and what lies in the shade is the same either way. A lamp in such a light is added in the same way. Between the two a side is darker by numbers: in the weathers of the games at most by a tenth of white, on a white surface that gets about two fifths of the sun. With `graphics.natural-shading` the light is added as light, so no side is darker than without it, and all others are lighter.
 
-What this engine chose, because nothing is known about the game: that the fog outside is mixed as light and not in the numbers of a colour, how a cone gets darker, and the colour behind a room.
+**The fog** outside is mixed in the numbers of a screen too, as in a room: claim C40 of [the spec](../../../specs/weather/weather-climate-and-day.md), a `[hypothesis]`. That counts for land, things, people, plants, water, smoke and the sky alike, so none of them stands out of it.
+
+What this engine chose, because nothing is known about the game: how a cone gets darker, and the colour behind a room.
 
 ### What lamps cost
 

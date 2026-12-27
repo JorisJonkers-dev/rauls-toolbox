@@ -190,8 +190,8 @@ fn a_part_draws() {
     light_and_fog(&mut app);
 }
 
-/// The square is white now and two metres away, in a room. Every number can be worked out by hand. The fog of a room is mixed with
-/// what is behind it by the numbers that a screen shows, and 0.735 is the one of half of the light.
+/// The square is white now and two metres away. Every number can be worked out by hand. The fog is mixed with what is behind it by
+/// the numbers that a screen shows, and 0.735 is the one of half of the light.
 fn light_and_fog(app: &mut App) {
     let half = LampState::WHITE / 2.0;
     let light = LightState {

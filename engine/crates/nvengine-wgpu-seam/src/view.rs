@@ -91,7 +91,6 @@ impl ViewValues {
         let Self {
             around,
             sunlight,
-            is_a_room,
             fog,
             near,
             ..
@@ -106,12 +105,7 @@ impl ViewValues {
             around.extend(time).into(),
             colour.extend(power).into(),
             range,
-            [
-                east,
-                south,
-                f32::from(sunlight as u8),
-                f32::from(u8::from(is_a_room)),
-            ],
+            [east, south, f32::from(sunlight as u8), 0.0],
             [near.min.x, near.min.y, near.max.x, near.max.y],
             before,
         ]
@@ -223,7 +217,7 @@ mod tests {
             [21.0, 20.0, 20.0, 1.5],
             [0.25, 0.5, 0.75, 3.0],
             [2.0, 40.0, 50.0, 1.0],
-            [0.0, 0.5, 1.0, 1.0],
+            [0.0, 0.5, 1.0, 0.0],
             [-1.0, -2.0, 3.0, 4.0],
             [1.25, 0.25, 0.0, 0.0],
         ];
@@ -286,7 +280,7 @@ mod tests {
         frame.sky = Some(Arc::new(sky));
         assert_eq!(
             ViewValues::of(&frame).numbers([0.0; 4])[3],
-            [0.0, 0.5, 1.0, 1.0]
+            [0.0, 0.5, 1.0, 0.0]
         );
         frame.place.light = None;
         assert_eq!(

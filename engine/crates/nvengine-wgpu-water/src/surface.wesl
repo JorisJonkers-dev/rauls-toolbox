@@ -10,7 +10,7 @@ import bevy_pbr::render::view_transformations::{position_ndc_to_world, uv_to_ndc
 import bevy_pbr::prepass::utils::prepass_depth;
 import nvengine_wgpu_seam::light::{OF_BEVY, TO_LIGHT};
 import nvengine_wgpu_seam::numbers::{by_power, shown};
-import nvengine_wgpu_seam::place::{ViewValues, behind_fog};
+import nvengine_wgpu_seam::place::{ViewValues, added_behind_fog, behind_fog};
 import nvengine_wgpu_water::sky::{Sky, colour_of_sky};
 import nvengine_wgpu_water::water::{CLEAR, DEEPEST, PI, Ruffle, Water, around_in_water, depth_of, hides, light_on_level, ruffle};
 
@@ -360,7 +360,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let image = mirrored_in(place, to_eye, surface, slope_right, slope_down, pixel);
     let above = mix(from_here(shown(by_power(water.mirror.rgb) * light), place), image, water.below.w);
     let sparks = glitter(in.world_position, in.position.xy, normal, to_eye, surface.unseen) * water.below.w;
-    let sparks_here = from_here(sparks, place) - from_here(vec3(0.0), place);
+    let sparks_here = added_behind_fog(sparks, place, view.world_position, values);
 
     let seen = above * mirrored + sparks_here * at_shore + lit * hidden * (1.0 - mirrored);
     let through = (1.0 - mirrored) * (1.0 - hidden);

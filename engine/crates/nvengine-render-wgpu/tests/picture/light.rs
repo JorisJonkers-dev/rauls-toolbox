@@ -217,10 +217,15 @@ pub fn shows(light: Vec3, number: Vec3) {
     is(light, LinearRgba::from(Srgba::from_vec3(number)).to_vec3());
 }
 
-/// What is seen of a colour behind so much of a fog of this colour in a room, where the numbers of the two are mixed.
+/// The numbers for which a screen shows this light.
+pub fn numbers(light: Vec3) -> Vec3 {
+    Srgba::from(LinearRgba::from_vec3(light)).to_vec3()
+}
+
+/// What is seen of a colour behind so much of a fog of this colour. The numbers of the two are mixed.
 pub fn in_the_fog(colour: Vec3, fog: Vec3, share: f32) -> Vec3 {
-    let [from, to] = [colour, fog].map(|light| Srgba::from(LinearRgba::from_vec3(light)).to_vec3());
-    LinearRgba::from(Srgba::from_vec3(from.lerp(to, share))).to_vec3()
+    let mixed = numbers(colour).lerp(numbers(fog), share);
+    LinearRgba::from(Srgba::from_vec3(mixed)).to_vec3()
 }
 
 /// The light at the middle of the board, from the camera of [`before_the_board`].
@@ -575,12 +580,12 @@ pub fn fog(shown: &mut Shown) {
             place(shown).fog = Some(fog);
             is(middle(shown), in_the_fog(white, colour, share));
         }
-        // Outside the light of the two is mixed. The board faces a sun that shows it with 0.75.
+        // Outside it is the same. The board faces a sun that shows it with 0.75.
         place(shown).light = None;
         place(shown).fog = Some(fog);
         shown.app.insert_resource(sunny(Vec3::Z, true));
         let board = LinearRgba::from(Srgba::from_vec3(Vec3::splat(0.75))).to_vec3();
-        is(middle(shown), board.lerp(colour, 0.5));
+        is(middle(shown), in_the_fog(board, colour, 0.5));
         shown.app.insert_resource(Sky(None));
         place(shown).light = Some(LightState { around, ..DARK });
         place(shown).fog = Some(FogState {

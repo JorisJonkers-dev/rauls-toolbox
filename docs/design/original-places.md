@@ -290,9 +290,10 @@ each time of the day `[documented]` (fopdoc, WTHR).
 **What the engine does.**
 
 - **Fog** is one function in the materials of the game, so the ground, models, water, particles
-  and the far land fade alike. With a power of 1 it is Bevy's linear fog; the power is one number
-  more. The sky fades into the same colour at the horizon. Past the clip distance of a room
-  nothing is drawn.
+  and the far land fade alike. With a power of 1 its share grows as that of Bevy's linear fog; the
+  power is one number more. It is mixed in the numbers of a screen and not as light, which is a
+  `[hypothesis]` (`fog-curve`). The sky fades into the same colour at the horizon. Past the clip
+  distance of a room nothing is drawn.
 - **An image space** is the look of the screen in a place: the one of the cell, else that of the
   worldspace, else none. The modifiers that are on change it: those of the weather by the time of
   the day, and those that the simulation holds for the player.
