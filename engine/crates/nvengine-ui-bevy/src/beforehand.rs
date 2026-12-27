@@ -28,9 +28,10 @@ use nvengine_ui::tiles::FileMenus;
 use nvengine_ui::{Owner, Places, Shown, Source, Theme, UiHost, UiRenderer, UiRequest};
 
 use crate::art::{Shows, What};
-use crate::draw::{Drawing, written};
+use crate::draw::{Drawing, text};
 use crate::engine_menus::{self, Playing};
 use crate::free::Fonts;
+use crate::letters::Written;
 use crate::loading::LoadingScreen;
 use crate::menus::{Menus, ThemeOfMenus};
 use crate::pieces::{Words, pieces};
@@ -60,6 +61,8 @@ struct Asks {
     screen: [f32; 2],
     files: BTreeSet<String>,
     texts: Vec<Words>,
+    /// The texts in letters of the game. Their letters are parts of a picture that has them all.
+    written: Vec<Written>,
 }
 
 impl UiRenderer for Asks {
@@ -71,6 +74,7 @@ impl UiRenderer for Asks {
         let pieces = shown.map(|shown| pieces(shown, theme, self.screen));
         for piece in pieces.into_iter().flatten() {
             self.texts.extend(piece.words);
+            self.written.extend(piece.written);
             if let Some(Shows {
                 what: What::File(Source::Game(file)),
                 ..
@@ -92,6 +96,7 @@ fn of_the_pause(menus: &Menus, playing: &Playing, theme: &Theme, screen: [f32; 2
         screen,
         files: BTreeSet::new(),
         texts: Vec::new(),
+        written: Vec::new(),
     };
     let Some(own) = &menus.1 else {
         return asks;
@@ -158,7 +163,10 @@ pub fn load(
     };
     let around = commands.spawn((unseen, Visibility::Hidden)).id();
     for words in &wanted.texts {
-        commands.spawn((written(words, &fonts), ChildOf(around)));
+        commands.spawn((text(words, &fonts), ChildOf(around)));
+    }
+    for written in wanted.written {
+        commands.spawn((Node::default(), written, ChildOf(around)));
     }
     if let Some(old) = kept.texts.replace(around) {
         commands.entity(old).despawn();

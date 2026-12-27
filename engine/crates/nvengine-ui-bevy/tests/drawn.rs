@@ -351,7 +351,7 @@ fn out_of_a_file(app: &mut App, played: Game) {
     set(
         app,
         MENU_FILES.name(),
-        SettingValue::Text("files".to_owned()),
+        SettingValue::Text("game".to_owned()),
     );
     app.update();
     with_menus(app, open_start);
@@ -374,9 +374,9 @@ fn out_of_a_file(app: &mut App, played: Game) {
     assert!(is_lit(&picture, first, second), "{one} and {other}");
     // Its column stands where the file says, and that is at the other side in the other game.
     assert_eq!(first[0] > WIDTH / 2, hand == Hand::Right, "{first:?}");
-    // The words are there in the colour of the display.
+    // The words are there in the colour that the game has for its display.
     let theme = GameLook::from(played).theme(DisplayColour::OfTheLook, false);
-    let main = theme.palette.colour(Tint::Main);
+    let main = theme.of_files.colour(Tint::Main);
     let letters = count_in(&picture, main, place_of(app, "settings").0);
     assert!(letters > 100, "{letters} of the letters");
 
@@ -387,7 +387,7 @@ fn out_of_a_file(app: &mut App, played: Game) {
     set(
         app,
         MENU_FILES.name(),
-        SettingValue::Text("auto".to_owned()),
+        SettingValue::Text("mods".to_owned()),
     );
     app.insert_resource(GameFiles::default())
         .insert_resource(BindingsOfMenus(None));

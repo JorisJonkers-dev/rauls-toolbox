@@ -12,15 +12,18 @@ use bevy::ui::{
     AlignItems, BorderRadius, FlexDirection, JustifyContent, Node, Overflow, PositionType, UiRect,
     Val, percent, px,
 };
+use nvengine_ui::tiles::GameFonts;
 use nvengine_ui::{
     Arrangement, Colour, Dress, Font, Kind, Look, NodeId, Part, Scroll, Shown, Side, Theme,
 };
 
 use crate::art::Shows;
+use crate::letters::Written;
 use crate::measure;
 use crate::spinner::Spins;
 
 pub use modern::Fade;
+pub use placed::at;
 
 /// One box.
 #[derive(Debug, Clone, PartialEq)]
@@ -39,6 +42,8 @@ pub struct Piece {
     pub spins: Option<Spins>,
     /// The text in it. Such a box holds no other.
     pub words: Option<Words>,
+    /// The text in it in letters of the game. Such a box holds no other either.
+    pub written: Option<Written>,
     /// How far what is in it is scrolled.
     pub down: f32,
     /// What it is of the menu, when somebody asks where that is.
@@ -111,6 +116,8 @@ struct Build<'a> {
     theme: Theme,
     /// Where the parts stand, when they have places.
     arrangement: Option<&'a Arrangement>,
+    /// The fonts of the game that its letters can have.
+    fonts: Option<&'a GameFonts>,
     /// Whether nobody asks where the parts are, because nobody can use them.
     is_below: bool,
     /// How wide it is where the next part goes. It has no end as long as nobody knows that.
@@ -135,6 +142,7 @@ impl<'a> Build<'a> {
             shown,
             theme: *theme,
             arrangement: None,
+            fonts: None,
             is_below: false,
             room: f32::INFINITY,
             has_list,
@@ -153,6 +161,7 @@ impl<'a> Build<'a> {
             shows: None,
             spins: None,
             words: None,
+            written: None,
             down: 0.0,
             spot: None,
         });

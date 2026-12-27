@@ -24,6 +24,7 @@ mod files;
 mod free;
 mod hear;
 mod keys;
+mod letters;
 mod loading;
 mod measure;
 mod menus;
@@ -43,7 +44,7 @@ use bevy::ui_render::UiRenderPlugin;
 use nvengine_ui::PlayerId;
 
 pub use engine_menus::{Playing, close_loading, open_pause, open_start, show_loading};
-pub use files::{BindingsOfMenus, ColoursOfTheGame};
+pub use files::{BindingsOfMenus, ColoursOfTheGame, FontsOfTheGame};
 pub use free::{Fonts, Pictures};
 pub use loading::{Coming, DarkSystems, LoadingScreen, OwnScreen};
 pub use menus::{Answered, MenuSystems, Menus, MenusPlugin, ThemeOfMenus, open};

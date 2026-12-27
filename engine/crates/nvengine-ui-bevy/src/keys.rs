@@ -90,6 +90,7 @@ pub fn keys(settings: &Settings, device: Device) -> Keys {
         put_back: key("menu.put-back"),
         preview: key(PREVIEW),
         apply: key(APPLY),
+        pad: is_pad,
     }
 }
 
@@ -179,16 +180,7 @@ fn in_a_word(binding: Binding) -> String {
         (nvengine_input::Device::Pad, name) => in_words_of_a_pad(name, binding.side),
         (nvengine_input::Device::Mouse, name) => format!("Mouse {}", name.to_lowercase()),
         (nvengine_input::Device::Key, "Escape") => "Esc".to_owned(),
-        (nvengine_input::Device::Key, name) => {
-            let name = name.strip_prefix("Arrow").unwrap_or(name);
-            // There are two of these.
-            let twice = ["Shift", "Control", "Alt"].into_iter();
-            let mut twice = twice.filter_map(|word| Some((word, name.strip_prefix(word)?)));
-            match twice.next() {
-                Some((word, side)) => format!("{side} {}", word.to_lowercase()),
-                None => apart(bare(name).unwrap_or(name)),
-            }
-        }
+        (nvengine_input::Device::Key, name) => on_a_keyboard(name),
     };
     match (device, binding.side) {
         (nvengine_input::Device::Pad, _) | (_, None) => words,
@@ -196,10 +188,27 @@ fn in_a_word(binding: Binding) -> String {
     }
 }
 
+/// The words that other games have for a key.
+fn on_a_keyboard(name: &str) -> String {
+    if let Some(way) = name.strip_prefix("Arrow") {
+        return format!("{way} arrow");
+    }
+    if let Some(key) = name.strip_prefix("Numpad") {
+        return format!("Num {key}");
+    }
+    // There are two of these.
+    let mut twice = ["Shift", "Control", "Alt"].into_iter();
+    let twice = twice.find_map(|word| Some((word, name.strip_prefix(word)?)));
+    match twice {
+        Some((word, side)) => format!("{side} {word}"),
+        None => apart(bare(name).unwrap_or(name)),
+    }
+}
+
 fn in_words_of_a_pad(name: &str, side: Option<Side>) -> String {
-    let stick = ["LeftStick", "RightStick"]
-        .into_iter()
-        .find_map(|stick| Some((stick, name.strip_prefix(stick)?)));
+    let sticks = [("LeftStick", "Left stick"), ("RightStick", "Right stick")];
+    let mut sticks = sticks.into_iter();
+    let stick = sticks.find_map(|(stick, words)| Some((words, name.strip_prefix(stick)?)));
     if let Some((stick, axis)) = stick {
         let way = match (axis, side) {
             ("Y", Some(Side::More)) => "up",
@@ -208,7 +217,7 @@ fn in_words_of_a_pad(name: &str, side: Option<Side>) -> String {
             ("X", Some(Side::Less)) => "left",
             (other, _) => other,
         };
-        return format!("{} {way}", apart(stick));
+        return format!("{stick} {way}");
     }
     let short = on_a_pad(name);
     let short = short.map_or_else(|| apart(name), str::to_owned);
@@ -232,10 +241,8 @@ fn apart(name: &str) -> String {
     for letter in name.chars() {
         if letter.is_uppercase() && !words.is_empty() {
             words.push(' ');
-            words.extend(letter.to_lowercase());
-        } else {
-            words.push(letter);
         }
+        words.push(letter);
     }
     words
 }
@@ -252,15 +259,19 @@ mod tests {
         for (keys, words) in [
             (
                 "key:Enter key:NumpadEnter pad:South",
-                "Enter, Numpad enter, Pad A",
+                "Enter, Num Enter, Pad A",
             ),
             ("key:Escape pad:Start", "Esc, Pad Start"),
             (
                 "key:ArrowUp pad:DPadUp pad:LeftStickY+",
-                "Up, D-pad up, Left stick up",
+                "Up arrow, D-pad up, Left stick up",
             ),
             ("key:KeyR key:Digit4 key:F10", "R, 4, F10"),
-            ("mouse:Left key:ShiftLeft", "Mouse left, Left shift"),
+            (
+                "key:PageDown key:CapsLock key:Numpad5",
+                "Page Down, Caps Lock, Num 5",
+            ),
+            ("mouse:Left key:ShiftLeft", "Mouse left, Left Shift"),
         ] {
             assert_eq!(in_words(keys).as_deref(), Some(words), "{keys}");
         }

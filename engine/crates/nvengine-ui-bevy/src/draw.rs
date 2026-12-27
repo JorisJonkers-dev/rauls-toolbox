@@ -37,6 +37,7 @@ use nvengine_ui::{Places, Rect, Shown, Side, Theme, UiRenderer};
 use crate::art::{self, Fitted};
 use crate::beforehand;
 use crate::free::{self, Fonts};
+use crate::letters::{self, Sheets};
 use crate::loading;
 use crate::menus::{MenuSystems, Menus, ThemeOfMenus};
 use crate::pieces::{Piece, Spot, Words, pieces};
@@ -96,6 +97,7 @@ pub fn add(app: &mut App) {
     loading::draw(app);
     app.init_resource::<Drawing>()
         .init_resource::<Spinning>()
+        .init_resource::<Sheets>()
         .init_resource::<beforehand::Kept>()
         .add_systems(
             Update,
@@ -107,6 +109,7 @@ pub fn add(app: &mut App) {
                 show,
                 bring_up_to_date,
                 let_go,
+                letters::systems(),
                 art::systems(),
                 spinner::systems(),
             )
@@ -180,6 +183,7 @@ fn bring_up_to_date(
     let shape = |piece: &Piece| {
         let has = [
             piece.words.is_some(),
+            piece.written.is_some(),
             piece.shows.is_some(),
             piece.spins.is_some(),
         ];
@@ -245,7 +249,10 @@ fn dress(entity: &mut EntityCommands<'_>, piece: &Piece, had_a_fade: bool, fonts
         ScrollPosition(Vec2::new(0.0, piece.down)),
     ));
     if let Some(words) = &piece.words {
-        entity.insert(written(words, fonts));
+        entity.insert(text(words, fonts));
+    }
+    if let Some(written) = &piece.written {
+        entity.insert(written.clone());
     }
     if let Some((fade, across)) = &piece.fade {
         let stop = |(at, colour): &(f32, _)| ColorStop::percent(*colour, 100.0 * at);
@@ -272,8 +279,8 @@ fn dress(entity: &mut EntityCommands<'_>, piece: &Piece, had_a_fade: bool, fonts
     };
 }
 
-/// What makes an entity this text.
-pub fn written(words: &Words, fonts: &Fonts) -> impl Bundle {
+/// A text in letters of a file.
+pub fn text(words: &Words, fonts: &Fonts) -> impl Bundle + use<> {
     (
         Text(words.text.clone()),
         TextFont {

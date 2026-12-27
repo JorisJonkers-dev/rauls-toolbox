@@ -38,6 +38,7 @@ pub fn saltwell(size: Size, hour: f32, home: &Path) -> Saltwell {
             archives: vec![archive],
             ..Layers::default()
         },
+        inis: Vec::new(),
         starts: Arc::new(move |grants| world.begin(grants)),
         enters: Enters {
             base: id(0, village::VISITOR),
