@@ -27,6 +27,7 @@ mod light;
 mod picture;
 mod sky;
 mod surface;
+mod turns;
 mod work;
 
 use bevy::app::{App, Plugin, PluginGroup, PluginGroupBuilder, TaskPoolOptions, TaskPoolPlugin};
@@ -137,6 +138,7 @@ impl Plugin for BackendPlugin {
         flow::add(app);
         grouped::add(app);
         joined::add(app);
+        turns::add(app);
         if let Target::Memory { width, height } = self.0 {
             picture::add(app, width, height);
         }

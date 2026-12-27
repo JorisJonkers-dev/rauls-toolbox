@@ -128,6 +128,8 @@ A player reads both credits in the settings, in the description of `sky.real`.
 - Below the horizon there is no ground yet, and the sky just gets darker.
 - A star does not twinkle.
 - Shadows end 150 metres from the camera, and those of the sun and the moon have the same sharp edge.
+- At more than 200 pictures in a second the shadow of what moves is up to a hundredth of a second behind it, so that the pictures come
+  faster.
 
 ## Where it lives
 

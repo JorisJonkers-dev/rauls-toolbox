@@ -152,6 +152,7 @@ fn all_steps() {
         mixed::smoke_and_glass,
     );
     step("what is drawn beside the game is the same", flow::beside);
+    step("so are shadows that are kept", flow::kept_shadows);
     step("another backend leaves nothing", another_backend);
 }
 
