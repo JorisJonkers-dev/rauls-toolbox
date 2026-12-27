@@ -207,8 +207,10 @@ impl Joints {
             let axis = places.iter().zip(raw.axes.unwrap_or_default());
             let mut axis = axis.filter_map(|(place, axis)| Some(place.as_ref()?.1.direction(axis)));
             let axis = axis.next().filter(|axis| axis.iter().any(|n| *n != 0.0));
+            // Half a joint would hold its body to the world.
             if damaged {
                 links.leave_out(block, Why::Damaged);
+                continue;
             }
             bodies[owner].joints.push(Joint {
                 kind: raw.kind,

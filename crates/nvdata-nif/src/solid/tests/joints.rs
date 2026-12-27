@@ -253,16 +253,16 @@ fn a_damaged_joint_costs_only_itself() {
         assert_eq!(read.bodies.len(), 2);
         assert_eq!(read.bodies[1].joints, [], "case {at}");
     }
-    // One that is at the end of the world, and one of a body that is not there: the rest of it stays.
+    // One that is at the end of the world, and one of a body that is not there: no half of it stays.
     let cases: [Fields<'_>; 2] = [&|bodies| one(bodies, &far), &|bodies| {
         one([bodies[0], 900], &hinge)
     }];
-    for (fields, there) in cases.into_iter().zip([0, 1]) {
+    for fields in cases {
         let read = held(34, |made, bodies| {
             made.block(b"bhkHingeConstraint", &[fields(bodies)])
         });
         assert_eq!(left_out(&read), [("bhkHingeConstraint", Why::Damaged)]);
-        let ends = &read.bodies[1].joints[0].ends;
-        assert_eq!(ends.iter().flatten().count(), there);
+        assert_eq!(read.bodies.len(), 2);
+        assert_eq!(read.bodies[1].joints, []);
     }
 }
