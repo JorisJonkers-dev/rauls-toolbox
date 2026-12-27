@@ -11,8 +11,8 @@ It is written as the files that a game has, a plugin and an archive, so the engi
 
 ## State
 
-Partly built. The plan of the town, the land, the weathers, the files and the houses are there. The streets, the poles and lamps, the
-road stop, the cars and yards, and the people come as kits of their own, each in its own change; until a kit is there, its things
+Partly built. The plan of the town, the land, the weathers, the files, the houses and the people with their clothes are there. The
+streets, the poles and lamps, the road stop, and the cars and yards come as kits of their own, each in its own change; until a kit is there, its things
 are missing from the town and nothing else changes.
 
 ## How to use it
@@ -39,6 +39,18 @@ Open the folder with the example `town_walk` of `nvengine-app` to walk through i
 | `--kit <name>` | Only this kit. It can be given more than once. |
 | `--pixels <number>` | The longer side of each picture: a power of 2 from 16 to 4096, 1024 without the word. Fewer pixels are faster to make. |
 | `--seed <number>` | Another number makes another town with the same plan: other boards are missing and other walls are stained. |
+
+### The people need one more step
+
+Their bodies and faces are worked out from a free model of a human (MakeHuman's base mesh, CC0 1.0), which is not in this
+repository. Bring it once, 10 MB, before the town is written:
+
+```sh
+mise exec -- cargo run -p nvdev-town -- fetch
+```
+
+It goes to `.synth/sources/`, and each file is checked against its digest. This is the only command here that reaches the net. Without
+it the people are round stand-ins with the same names and clothes, and `write` says so.
 
 ## What happens
 
@@ -72,6 +84,12 @@ A house has one of four states, and each side can have its own:
 
 The south block is kept or worn, and the north block is broken or ruined.
 
+### The people
+
+Twelve people live here, six women and six men from 27 to 72 years. All of them are invented. Each has a face of numbers, as an editor
+would give it, hair, eyes, hands with fingers, something to do, and an outfit that nobody else wears. Clothes are cut and sewn for
+three weights of a body and both sexes, hang by their own weight, and are kept, worn or ruined, as the houses are.
+
 ### A new kit
 
 A kit is a folder below `crates/nvdev-town/src/kits/` with a `mod.rs` that has `pub fn kit() -> &'static dyn Kit`. The build finds
@@ -84,7 +102,8 @@ it, and no list names it. The words that it is written in are in `crates/nvdev-t
 - The rooms are empty. Furniture comes with the kit of the cars and yards.
 - The weathers are in the files, and [the sky of the engine](engine-sky.md) does not read them yet: each view has a clear sky, also
   those in dust and in rain.
-- What people wear, their faces and their hair have no records of their own: the views name their files.
+- The engine does not follow the records of people yet, from a person to face, hair and clothes: the views name their files.
+- People have no far model, so each costs up to 25,000 triangles from any distance. A skirt goes with the legs and does not swing.
 - Things that swing in the wind have no mark for it in the files yet, so nothing moves.
 - The far models are for things that are seen from the other end of the town. There is no far model of the land.
 - The town is no quest and no story. Nobody in it speaks.

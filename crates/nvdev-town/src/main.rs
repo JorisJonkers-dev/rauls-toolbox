@@ -1,21 +1,29 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `write [folder]` makes the demo town: a plugin, an archive and the file of its views.
+//! `write [folder]` makes the demo town: a plugin, an archive and the file of its views. `fetch` brings the free model of a
+//! human that its people are made from.
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+use nvbase_fetch_curl::CurlFetcher;
+use nvbase_jobs::CancelToken;
+use nvdev_town::kits::people;
 use nvdev_town::write::{Options, files, write};
 
 const HELP: &str = "\
 Makes the demo town: a plugin, an archive and the file of its views.
 
   nvdev-town write [folder] [--seed number] [--pixels number] [--kit name]...
+  nvdev-town fetch
 
   folder    Where the files go. Without it that is .synth/town, which Git does not see.
   --seed    Another number makes another town. Without it that is 1.
   --pixels  How many pixels the longer side of a picture has: a power of 2, 1024 without it.
   --kit     Only this kit. It can be given more than once.
+
+fetch brings the model of a human, 10 MB that are free under CC0 1.0, to .synth/sources. Nothing else here reaches the net.
+Without it the people are round stand-ins.
 ";
 
 /// What somebody asked for.
@@ -58,6 +66,11 @@ fn asked(mut words: impl Iterator<Item = String>) -> Result<Asked, String> {
 }
 
 fn run() -> Result<(), String> {
+    if std::env::args().skip(1).eq(["fetch"]) {
+        let came = people::fetch(&CurlFetcher::default(), &CancelToken::new())?;
+        println!("{came} files came, and all are those of the list");
+        return Ok(());
+    }
     let asked = asked(std::env::args().skip(1))?;
     let all = nvdev_town::kits::all();
     if let Some(name) = asked
@@ -76,6 +89,11 @@ fn run() -> Result<(), String> {
         .filter(|(name, _)| asked.kits.is_empty() || asked.kits.iter().any(|kit| kit == name))
         .map(|(_, kit)| kit)
         .collect();
+    if let Err(problem) = people::take_the_model() {
+        println!(
+            "The people are round stand-ins, because their model is not there ({problem}). `nvdev-town fetch` brings it."
+        );
+    }
     let written = files(&kits, asked.options).map_err(|found| found.join("\n"))?;
     write(&asked.folder, &written)
         .map_err(|error| format!("{}: {error}", asked.folder.display()))?;
