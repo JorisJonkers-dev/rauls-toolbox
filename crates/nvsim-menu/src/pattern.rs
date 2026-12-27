@@ -56,6 +56,9 @@ pub(crate) enum Operand {
     Source(usize),
     /// Operators in the operator, which are worked out first (C19).
     Work(Box<Work>),
+    /// One of the traits of another tile whose names differ in the number at their end: the value so far says which one
+    /// (C55). Each number with its place in the list of sources.
+    Series(Vec<(u16, usize)>),
 }
 
 /// A trait of another tile as the file names it.
@@ -76,6 +79,8 @@ pub(crate) enum From {
     Child(NameId),
     Screen,
     Io,
+    Grandparent,
+    Globals,
 }
 
 impl From {
@@ -83,7 +88,13 @@ impl From {
     pub fn name(self) -> Option<NameId> {
         match self {
             Self::Named(name) | Self::Sibling(name) | Self::Child(name) => Some(name),
-            Self::Me | Self::Parent | Self::Before | Self::Screen | Self::Io => None,
+            Self::Me
+            | Self::Parent
+            | Self::Before
+            | Self::Screen
+            | Self::Io
+            | Self::Grandparent
+            | Self::Globals => None,
         }
     }
 }
@@ -105,6 +116,9 @@ impl Sources {
     }
 }
 
+/// The highest number at the end of a name that a step looks for. The files of the games go up to 26.
+const MOST_IN_A_SERIES: u16 = 99;
+
 /// The numbers that somebody gave to words of the program, by the name of the word.
 pub(crate) type Words = HashMap<String, f32>;
 
@@ -125,9 +139,15 @@ impl Maker<'_> {
     /// A pattern without a name from the elements that stand in it.
     pub fn content<'e>(
         &mut self,
-        elements: impl Iterator<Item = Element<'e>>,
+        elements: impl Iterator<Item = Element<'e>> + Clone,
         kind: Object,
     ) -> Pattern {
+        // A step finds those that end in a number by their names, and they may stand behind it.
+        for element in elements.clone() {
+            if element.name().ends_with(|last: char| last.is_ascii_digit()) {
+                self.names.id(element.name());
+            }
+        }
         let mut pattern = Pattern {
             kind,
             name: None,
@@ -186,7 +206,7 @@ impl Maker<'_> {
             Operand::Plain(value) => (value, None),
             Operand::Work(work) => (standard(name), Some(*work)),
             // A trait with the attributes of an operator reads the other one like a copy [hypothesis].
-            source @ Operand::Source(_) => (
+            source @ (Operand::Source(_) | Operand::Series(_)) => (
                 standard(name),
                 Some(Work {
                     start: source,
@@ -220,7 +240,9 @@ impl Maker<'_> {
             .filter_map(|child| match child.kind() {
                 Kind::Operator(operator) => {
                     *count += 1;
-                    Some((operator, self.operand(child, sources, count)))
+                    let with = self.series(child, sources, count);
+                    let with = with.unwrap_or_else(|| self.operand(child, sources, count));
+                    Some((operator, with))
                 }
                 _ => None,
             })
@@ -230,6 +252,31 @@ impl Maker<'_> {
         } else {
             Operand::Work(Box::new(Work { start, steps }))
         }
+    }
+
+    /// What a step reads whose trait ends in `_`: the traits with that name and a number behind it, of which the value so
+    /// far chooses one `[observed]` (C55). They are looked for among the names of the step's own tile and of those around
+    /// it, where the files of both games have them.
+    fn series(
+        &mut self,
+        step: Element<'_>,
+        sources: &mut Sources,
+        count: &mut usize,
+    ) -> Option<Operand> {
+        let name = step.of_trait()?.trim();
+        if name.len() < 2 || !name.ends_with('_') {
+            return None;
+        }
+        let tile = self.source(step)?.tile;
+        let name = name.to_ascii_lowercase();
+        let mut series = Vec::new();
+        for number in 0..=MOST_IN_A_SERIES {
+            if let Some(of_trait) = self.names.find(&format!("{name}{number}")) {
+                series.push((number, sources.place(Wanted { tile, of_trait })));
+            }
+        }
+        *count += series.len();
+        Some(Operand::Series(series))
     }
 
     /// The trait that an element reads. Without `src` it is one of the element itself `[hypothesis]`; without `trait`
@@ -252,6 +299,8 @@ impl Maker<'_> {
             Source::Child(tile) => From::Child(name(tile)),
             Source::Screen => From::Screen,
             Source::Io => From::Io,
+            Source::Grandparent => From::Grandparent,
+            Source::Globals => From::Globals,
         };
         let of_trait = self.names.id(of_trait);
         Some(Wanted { tile, of_trait })

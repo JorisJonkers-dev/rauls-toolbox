@@ -23,6 +23,10 @@ pub enum Source<'a> {
     Screen,
     /// The values that scripts set.
     Io,
+    /// The element around the one around it: the files of both games have it `[observed]` (C45).
+    Grandparent,
+    /// The values that all menus share, `[observed]` in both games too (C45).
+    Globals,
     /// Something with brackets that the tutorial does not have.
     Other(&'a str),
 }
@@ -40,6 +44,8 @@ impl fmt::Debug for Source<'_> {
             Self::Sibling(None) => return f.write_str("Sibling"),
             Self::Screen => return f.write_str("Screen"),
             Self::Io => return f.write_str("Io"),
+            Self::Grandparent => return f.write_str("Grandparent"),
+            Self::Globals => return f.write_str("Globals"),
         };
         write!(f, "{form}({:?})", Length(name))
     }
@@ -63,6 +69,8 @@ impl<'a> Source<'a> {
             "" if is("sibling") => Self::Sibling(None),
             "" if is("screen") => Self::Screen,
             "" if is("io") => Self::Io,
+            "" if is("grandparent") => Self::Grandparent,
+            "" if is("globals") || is("strings") => Self::Globals,
             "" => Self::Other(text),
             name if is("sibling") => Self::Sibling(Some(name)),
             name if is("child") => Self::Child(name),
@@ -76,7 +84,7 @@ mod tests {
     use super::Source;
 
     #[test]
-    fn every_form_of_the_tutorial_is_known() {
+    fn every_form_of_the_tutorial_and_of_the_games_is_known() {
         for (text, is) in [
             ("a part", Source::Named("a part")),
             ("me()", Source::Me),
@@ -86,6 +94,9 @@ mod tests {
             ("child(deep)", Source::Child("deep")),
             ("screen()", Source::Screen),
             ("io()", Source::Io),
+            ("grandparent()", Source::Grandparent),
+            ("globals()", Source::Globals),
+            ("strings()", Source::Globals),
         ] {
             assert_eq!(Source::of(text), is, "{text}");
         }

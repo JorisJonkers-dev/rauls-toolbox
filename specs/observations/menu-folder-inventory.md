@@ -2,18 +2,18 @@
 id: menu-folder-inventory
 spec: menus/menu-files
 rung: 2
-status: open
+status: done
 requested-by: JorisJonkers-dev
 date: 2026-12-25
-game: none
+game: the owner's New Vegas and Fallout 3 data folders, store and edition not read
 oracle-class: none
 provisional: no
 extender: none
-language: none
+language: not read
 mods: none
 scenario: none
-capture: none
-runs: 0
+capture: lane-report-menu-files
+runs: 2
 reproduced-by: none
 ---
 
@@ -71,3 +71,30 @@ The same names in both games; every name is an object, a trait, an operator or a
 An element that is none of the four roles; a file that a strict reader refuses; a menu above the limit; a name that only one of the two games uses for a menu that both have; files of both games in one that are those of Fallout 3.
 
 ## Result
+
+Partly supported. Read as data on 2026-12-27 from the unchanged archives, twice with the same numbers, comments left out and no text written down. An installation of both games in one was not there. The rows of the table above that are not in this one were not counted.
+
+| What | New Vegas | Fallout 3 |
+| --- | --- | --- |
+| files | 121 | 99 |
+| file_bytes_max | 79,019 | 49,852 |
+| not_well_formed | 11: 5 with an element closed out of order, 6 with a mark that is none | 5: 3 and 2 |
+| elements_max, with the files that are put in | 5,914 | 6,693 |
+| Files put in | 433 times | 324 times |
+| templates | 70 | 74 |
+| Files with a model | 2 | 3 |
+| element_name | 457, of which 13 are not in Fallout 3 | 476, of which 32 are not in New Vegas |
+| entity_name | 245 | 188 |
+| src_form beyond the tutorial | grandparent 46, globals 180, strings 10, a slip of the hand 1 | 37, 141, 10, 1 |
+| io, and how often the menu of the file has that property | 121, 111 | 113, 106 |
+| screen, which property | width 83, height 76, cropx 40, cropy 54, resolutionconverter 1 | 53, 48, 29, 43, 1 |
+| Operators beyond the tutorial | mult 120, floor 8, ceil 5, abs 2, round 1; ref 141, all in the properties for the four directions and the buttons | 84, 8, 5, 2, 1; ref 105 |
+| Slips of the hand in operators | onlynotif 3 | 3 |
+| brightness | 143 in 45 files | 120 in 39 |
+| Sides that are copied or added, and compared | 8 and 28 | 8 and 28 |
+| zoom with the word scale | 146 | 91 |
+| Words for a colour | hudmain 71, hudalt 3, terminal 4, pipboy 7, mainmenu 2, nosystemcolor 10, system 5, main 1 | 49, 3, 4, 5, 2, 9, 5, 1 |
+| Lists that put in the shared list, and templates that put in its row | 37 and 28 | 30 and 23 |
+| tile_id in the file of the first screen | 26, 24 of them with the same name in both games | 24 |
+
+Not as expected: 16 files that a strict reader refuses, seven operators and three forms of src that no page has, and names that only one game uses. The claims C45 to C57 of [menu-files](../menus/menu-files.md) take them up, except for ref, which this engine does not read: the directions of its menus follow from where the parts stand.
