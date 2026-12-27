@@ -18,6 +18,8 @@
 
 #[path = "picture/before.rs"]
 mod before;
+#[path = "picture/flow.rs"]
+mod flow;
 #[path = "picture/ground.rs"]
 mod ground;
 #[path = "picture/light.rs"]
@@ -162,6 +164,7 @@ fn all_steps() {
     of_surfaces(&mut step);
     of_movement(&mut step);
     step("a place with 8,000 things is a few draws", many::few_draws);
+    step("what is drawn beside the game is the same", flow::beside);
     step("another backend leaves nothing", another_backend);
 }
 
