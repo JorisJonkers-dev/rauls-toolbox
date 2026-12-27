@@ -69,6 +69,7 @@ pub fn register(app: &mut App) -> Vec<Effect> {
         app.add_plugins(AutoExposurePlugin);
     }
     passes::add(app);
+    camera::add_to_the_renderer(app);
     settings(app);
     app.add_systems(
         Update,
