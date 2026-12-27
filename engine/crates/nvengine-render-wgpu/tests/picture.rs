@@ -91,6 +91,8 @@ fn all_steps() {
     step("each thing is where the plugin puts it", each_thing);
     step("a thing that moved is somewhere else", what_moved);
     step("the picture is seen from the camera", another_camera);
+    // Before the cube, which stays in the place and would lie where the shadows are.
+    step("shadows lie away from the sun and the moon", sky::shadows);
     step("a model that is missing is a magenta cube", missing_model);
     of_the_sky(&mut step);
     step(
@@ -195,7 +197,6 @@ fn of_light(step: Step) {
 
 /// The sun, the moon, the stars and the fog before them.
 fn of_the_sky(step: Step) {
-    step("shadows lie away from the sun and the moon", sky::shadows);
     step(
         "a real sky that is off again leaves nothing",
         sky::off_again,
