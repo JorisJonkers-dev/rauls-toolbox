@@ -16,7 +16,7 @@ use bevy::transform::components::{GlobalTransform, Transform};
 use nvdata_land::write::{Heights, encode_atxt, encode_btxt, encode_vhgt, encode_vtxt};
 use nvdata_nif::model::{Alpha, AlphaTest, Model, ModelPart};
 use nvdata_testkit::plugin_file::{GroupSpec, PluginFile, RecordSpec};
-use nvengine_render::CameraState;
+use nvengine_render::{CameraState, Scene};
 use nvengine_render_wgpu::{Picture, Work};
 use nvengine_world::axes::to_plugin;
 use nvsim_testkit::{CellSpec, cell, id, land_texture, object, worldspace};
@@ -53,6 +53,9 @@ const FOR_A_PICTURE: usize = 12;
 const DISTANCES: usize = 4;
 /// So many places may be written in a frame in which nothing moves but the camera: its own.
 const WRITTEN: usize = 8;
+/// So many places Bevy may look through in each frame to find what moved: the camera, the sun, the sky and the ground. The
+/// things that stand there are not among them, and nor are the references that they show.
+const LOOKED_AT: usize = 80;
 
 /// A box with one of five kinds of surfaces. Each is a little larger than the one before, so all are different meshes.
 fn model(number: u16) -> ModelPart {
@@ -202,7 +205,7 @@ fn written<C: Component>(shown: &mut Shown, since: Tick) -> usize {
 pub fn few_draws(shown: &mut Shown) {
     shown.sky_at(0, civil(2281, 10, 19, 10.0));
     let mut camera = CameraState {
-        // From its cell every other one is near.
+        // From its cell nine of the sixteen are near, with 6,300 of the things.
         place: Vec3::new(0.0, 12.0, 57.0),
         rotation: Quat::from_rotation_x(-0.15),
         field_of_view: 0.9,
@@ -224,11 +227,15 @@ pub fn few_draws(shown: &mut Shown) {
     let work = Work::of(&shown.app);
     println!("{work:?}, {places} and {in_world} places were written");
 
-    // A thing and its part.
-    let things = 2 * usize::from(ROW * ROWS);
     let world = shown.app.world_mut();
+    let things = world.resource::<Scene>().frame().meshes.keys().len();
     let there = world.query::<&GlobalTransform>().iter(world).count();
-    assert!(there > things, "{there}");
+    let looked_at = world.query::<&Transform>().iter(world).count();
+    println!(
+        "{things} things are {there} places, and Bevy looks at {looked_at} of them for what moved"
+    );
+    assert!(things > 6_000 && there > things);
+    assert!(looked_at <= LOOKED_AT);
     assert!(places <= WRITTEN && in_world <= WRITTEN);
     assert!(work.picture > 5 && work.before > 5 && work.shadows > 5);
     // There each material is drawn by itself: see `InPlace`.

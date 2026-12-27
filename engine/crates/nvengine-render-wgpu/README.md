@@ -28,6 +28,8 @@ Bevy draws entities. The systems of this crate run after the stage `Present` and
 
 When another backend takes its place, everything that it drew goes.
 
+**What stands still costs nothing.** Bevy looks in each frame through everything that has a `Transform` or a parent to find what moved, and through everything that may be drawn to find what is in the picture. A town has tens of thousands of parts, and nearly none ever moves. So a part has its place in the world and no `Transform`, and it belongs to its thing by `PartOf` and not as a child. Who moves a thing writes the place of its parts. Where the graphics card can find out what is in the picture, which Bevy says, the solid parts are left to it. In a test with 6,300 things Bevy looks at 41 places in a frame.
+
 ### Beside the game or after it
 
 `src/flow.rs` has two ways to go from one frame to the next:

@@ -39,7 +39,7 @@ use nvengine_settings::{SettingDef, SettingKey, Settings, declare};
 use nvengine_wgpu_seam::{ViewBuffer, normals};
 
 use mixing::Mixing;
-pub use mixing::{is_seen, throws_a_shadow};
+pub use mixing::{is_mixed, is_seen, throws_a_shadow};
 
 /// Whether things and people shine where their textures say so. It is off in the original style, as the shine of the ground is.
 pub const SPECULAR: SettingKey<bool> = SettingKey::new("graphics.specular");

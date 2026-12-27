@@ -144,5 +144,6 @@ impl Plugin for BackendPlugin {
 
     fn finish(&self, app: &mut App) {
         light::make_room(app);
+        draw::ask_the_card(app);
     }
 }
