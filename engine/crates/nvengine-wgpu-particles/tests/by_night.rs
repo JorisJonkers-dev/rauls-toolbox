@@ -1,0 +1,419 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! Fire and lamps in a night that takes nearly all colour out of the picture.
+//!
+//! Joins the backend that draws surfaces, this crate and the pass with the colours of a place, because each of them has a part of it:
+//! what shines says so, and the pass reads it. It is one test, because most of its time goes to the shaders. A machine without a
+//! graphics driver has another one, whose name says that nothing was drawn.
+
+#[allow(dead_code, reason = "only a flame that stands still is needed here")]
+#[path = "../../nvengine-particles/tests/effects/mod.rs"]
+mod effects;
+#[allow(dead_code, reason = "the time of the day changes nothing in a room")]
+#[path = "../../nvengine-wgpu-screen/examples/two_looks/made_up.rs"]
+mod made_up;
+
+use std::process::ExitCode;
+use std::time::Duration;
+
+use bevy::math::{Quat, Vec3};
+use made_up::{MadeUp, looks};
+use nvdata_nif::model::{Alpha, Model, ModelPart};
+use nvdata_nif::particles::{EmitterShape, SystemKind};
+use nvdata_nif::surface::{AlphaRule, Edges, Fade, Material, Shader, ShaderKind, Surface};
+use nvdata_resolve::FormId;
+use nvdata_testkit::dds::{Layout, masked_file};
+use nvdata_testkit::plugin_file::RecordSpec;
+use nvengine_looks::{LOOK, Look};
+use nvengine_render::place::{
+    BloomState, CoverState, EmitterState, EyeState, LampState, Place as InPlace, ScreenState,
+    SourceId,
+};
+use nvengine_render::{CameraState, LightState};
+use nvengine_settings::SettingValue;
+use nvengine_testkit::places::{Place, Records, Room, Size, Stand};
+use nvengine_wgpu_particles::{Drawn, ParticlesPlugins};
+use nvengine_wgpu_screen::image_space::LIGHTS_KEEP_COLOUR;
+use nvengine_wgpu_seam::alone;
+use nvengine_world::axes::to_plugin;
+use nvsim_world::Space;
+
+fn main() -> ExitCode {
+    let name = "by_night::fire_and_lamps_keep_their_colour_and_nothing_else_does";
+    alone::main(name, by_night)
+}
+
+const SIZE: [u32; 2] = [480, 240];
+const AWAY: f32 = 4.0;
+
+/// The colour of what shines here, in the numbers of a file.
+const ORANGE: [f32; 3] = [0.8, 0.45, 0.2];
+/// Half of the side of a tile.
+const HALF: f32 = 0.35;
+
+/// Where the middle of each tile is, all in one plane before the camera.
+const FLAME: Vec3 = Vec3::new(-2.0, 0.0, 0.0);
+const LAMP: Vec3 = Vec3::new(-1.0, 0.0, 0.0);
+const WALL: Vec3 = Vec3::ZERO;
+const BEAM: Vec3 = Vec3::new(1.0, 0.0, 0.0);
+/// The one that is no tile and has particles.
+const SPARKS: Vec3 = Vec3::new(2.0, 0.0, 0.0);
+
+/// A dark room with nothing but these tiles.
+#[derive(Debug)]
+struct Tiles;
+
+impl Place for Tiles {
+    fn space(&self) -> Space {
+        Room.space()
+    }
+
+    fn stands(&self) -> Vec<Stand> {
+        Room.stands()
+    }
+
+    fn records(&self, size: Size) -> Records {
+        let mut records = Room.records(size);
+        let tiles = RecordSpec::new(b"STAT", 0x380).sub(b"MODL", b"made\\tiles.nif\0");
+        records.top.push(tiles);
+        let placed = RecordSpec::new(b"REFR", 0x381)
+            .sub(b"NAME", &0x380_u32.to_le_bytes())
+            .sub(b"DATA", &[0; 24]);
+        records.rooms[0].temporary = vec![placed];
+        records
+    }
+
+    fn files(&self, size: Size) -> Vec<(String, Vec<u8>)> {
+        let mut files = Room.files(size);
+        let model = Model {
+            parts: vec![
+                // Nothing is seen between them.
+                ModelPart {
+                    unlit: true,
+                    ..tile(Vec3::NEG_Z * 0.2, 4.0, "black")
+                },
+                adds(FLAME, 1.0),
+                lamp(),
+                tile(WALL, HALF, "white"),
+                adds(BEAM, 0.12),
+            ],
+            left_out: Vec::new(),
+        };
+        let model = model.to_file().and_then(|file| file.write()).unwrap();
+        files.push(("meshes/made/tiles.nif".to_owned(), model));
+        files.push(("meshes/made/flame.nif".to_owned(), flame()));
+        for (name, colour) in [("white", u32::MAX), ("black", 0xff00_0000)] {
+            let file = masked_file(2, 2, 1, &Layout::ARGB8888, |_, _, _| colour);
+            files.push((format!("textures/made/{name}.dds"), file));
+        }
+        files
+    }
+}
+
+/// A square that faces the camera, which looks to the north.
+fn tile(middle: Vec3, half: f32, texture: &str) -> ModelPart {
+    let corners = [[-1.0, 1.0], [1.0, 1.0], [1.0, -1.0], [-1.0, -1.0]];
+    let place = |[x, y]: [f32; 2]| to_plugin(middle + Vec3::new(x, y, 0.0) * half);
+    ModelPart {
+        positions: corners.map(place).into(),
+        normals: Some(vec![[0.0, -1.0, 0.0]; 4]),
+        uv: Some(corners.into()),
+        triangles: vec![[0, 2, 1], [0, 3, 2]],
+        textures: vec![format!("textures\\made\\{texture}.dds")],
+        ..ModelPart::default()
+    }
+}
+
+/// A flame, or a beam of light in the dust: both add their own light by its alpha to what is behind them.
+fn adds(middle: Vec3, alpha: f32) -> ModelPart {
+    let [red, green, blue] = ORANGE;
+    let shader = Shader {
+        kind: ShaderKind::NoLighting(Edges(3), Fade::default()),
+        ..Shader::default()
+    };
+    ModelPart {
+        surface: Some(Surface {
+            shader: Some(shader),
+            material: Some(Material {
+                alpha,
+                ..Material::default()
+            }),
+            alpha: Some(AlphaRule {
+                flags: 1 | 6 << 1,
+                threshold: 0,
+            }),
+            ..Surface::default()
+        }),
+        unlit: true,
+        alpha: Alpha {
+            blend: true,
+            test: None,
+        },
+        colours: Some(vec![[red, green, blue, 1.0]; 4]),
+        ..tile(middle, HALF, "white")
+    }
+}
+
+/// The glass of a lamp, which glows. Its own colour is black, so nothing else is seen of it.
+fn lamp() -> ModelPart {
+    ModelPart {
+        surface: Some(Surface {
+            shader: Some(Shader::default()),
+            material: Some(Material {
+                glow: ORANGE,
+                ..Material::default()
+            }),
+            ..Surface::default()
+        }),
+        textures: ["black", "", "white"]
+            .map(|name| match name {
+                "" => String::new(),
+                name => format!("textures\\made\\{name}.dds"),
+            })
+            .into(),
+        ..tile(LAMP, HALF, "black")
+    }
+}
+
+/// A flame of particles that stands still.
+fn flame() -> Vec<u8> {
+    let mut emitter = effects::emitter(EmitterShape::Ball {
+        object: None,
+        radius: 0.0,
+    });
+    let [red, green, blue] = ORANGE;
+    emitter.colour = [red, green, blue, 1.0];
+    (emitter.radius, emitter.life) = (HALF * 70.0, 1.0);
+    let made = effects::Made {
+        name: "Flame",
+        texture: "white",
+        kind: SystemKind::Plain,
+        most: 1,
+        rate: 1.0,
+        emitter,
+        modifiers: Vec::new(),
+        adds: true,
+        is_lit: false,
+        pictures: [1, 1],
+    };
+    let file = effects::file(&[(made, 0.0)]).to_file();
+    file.and_then(|file| file.write()).unwrap()
+}
+
+/// The look of a night of Fallout 3 in numbers: a little over half of the colour, and a cold tint over nearly two thirds of the rest.
+fn night() -> ScreenState {
+    ScreenState {
+        eye: EyeState {
+            speed: 1.0,
+            goal: 1.0,
+            most: 1.0,
+        },
+        bloom: BloomState {
+            radius: 1.0,
+            from: 1.0,
+            strength: 0.0,
+        },
+        saturation: 0.55,
+        contrast: 1.0,
+        contrast_middle: 0.5,
+        brightness: 1.0,
+        tint: CoverState {
+            colour: Vec3::new(0.4, 0.6, 0.6),
+            share: 0.63,
+        },
+        fade: CoverState {
+            colour: Vec3::ZERO,
+            share: 0.0,
+        },
+        blur: 0.0,
+        double: 0.0,
+        from_middle: None,
+        focus: None,
+    }
+}
+
+/// The look of a room of New Vegas in numbers: nearly all of the colour, a warm tint, and more contrast.
+fn warm_room() -> ScreenState {
+    ScreenState {
+        saturation: 0.9,
+        contrast: 1.5,
+        contrast_middle: 0.1,
+        tint: CoverState {
+            colour: Vec3::new(0.6, 0.6, 0.4),
+            share: 0.65,
+        },
+        ..night()
+    }
+}
+
+type Picture = Vec<[u8; 4]>;
+
+struct Shown(MadeUp);
+
+impl Shown {
+    fn new() -> Self {
+        let mut made_up = MadeUp::new(SIZE, &Tiles, |app| {
+            looks(app);
+            app.add_plugins(ParticlesPlugins);
+        });
+        let original = SettingValue::Text(Look::Original.name().to_owned());
+        made_up.set(LOOK.name(), original).unwrap();
+        let world = made_up.app.world_mut();
+        world.insert_resource(CameraState {
+            place: Vec3::Z * AWAY,
+            rotation: Quat::IDENTITY,
+            ..CameraState::default()
+        });
+        let source = |number| SourceId {
+            form: FormId::from_parts(0, 0x999).unwrap(),
+            number,
+        };
+        let mut place = world.resource_mut::<InPlace>();
+        place.time = Duration::from_secs_f32(10.5);
+        place.light = Some(LightState {
+            from: Vec3::Y,
+            direct: Vec3::ZERO,
+            around: Vec3::ZERO,
+        });
+        // Its light on the wall is warm and brighter than white, and does not reach what is beside it.
+        let hangs = LampState {
+            place: WALL + Vec3::Z * 0.5,
+            colour: Vec3::new(4.0, 3.2, 2.4),
+            radius: 1.0,
+            exponent: 1.0,
+            shadow: false,
+            spot: None,
+        };
+        place.lamps.insert(source(0), hangs);
+        let flame = EmitterState {
+            model: "meshes\\made\\flame.nif".into(),
+            place: SPARKS,
+            rotation: Quat::IDENTITY,
+            size: 1.0,
+            seed: 3,
+            born: Duration::ZERO,
+            limit: None,
+            share: 1.0,
+        };
+        place.emitters.insert(source(1), flame);
+        Self(made_up)
+    }
+
+    fn picture(&mut self, screen: Option<ScreenState>, keeps: bool) -> Picture {
+        let set = SettingValue::Bool(keeps);
+        self.0.set(LIGHTS_KEEP_COLOUR.name(), set).unwrap();
+        let world = self.0.app.world_mut();
+        world.resource_mut::<InPlace>().screen = screen;
+        let _ = self.0.picture();
+        while self.0.app.world().resource::<Drawn>().waiting() > 0 {
+            self.0.app.update();
+        }
+        self.0.picture().pixels().map(|(_, pixel)| pixel).collect()
+    }
+}
+
+/// The pixel of a place in the plane of the tiles.
+fn pixel(place: Vec3) -> usize {
+    let [wide, high] = SIZE.map(|side| f32::from(u16::try_from(side).unwrap()));
+    let half = high / 2.0;
+    let metre = half / (CameraState::default().field_of_view / 2.0).tan() / AWAY;
+    let [x, y] = [wide / 2.0 + place.x * metre, half - place.y * metre];
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "it is in the picture"
+    )]
+    let [x, y] = [x as usize, y as usize];
+    y * SIZE[0] as usize + x
+}
+
+/// How bright a pixel is to an eye, in the numbers of a screen.
+fn brightness([red, green, blue, _]: [u8; 4]) -> f32 {
+    let [red, green, blue] = [red, green, blue].map(f32::from);
+    0.2126 * red + 0.7152 * green + 0.0722 * blue
+}
+
+/// The hue in degrees and how much colour there is, from 0 to 1.
+fn hue([red, green, blue, _]: [u8; 4]) -> [f32; 2] {
+    let [red, green, blue] = [red, green, blue].map(f32::from);
+    let across = (green - blue) * 3.0_f32.sqrt();
+    let along = 2.0 * red - green - blue;
+    let most = red.max(green).max(blue);
+    let least = red.min(green).min(blue);
+    [
+        across.atan2(along).to_degrees(),
+        (most - least) / most.max(1.0),
+    ]
+}
+
+fn by_night() {
+    let mut shown = Shown::new();
+    let own = shown.picture(None, false);
+    let as_the_game = shown.picture(Some(night()), false);
+    let keeps = shown.picture(Some(night()), true);
+
+    // The numbers of the game leave a flame a sixth of its colour or less.
+    for (name, place) in [("flame", FLAME), ("lamp", LAMP), ("particles", SPARKS)] {
+        let at = pixel(place);
+        let [[of_its_own, strong], [_, pale], [kept, as_strong]] =
+            [own[at], as_the_game[at], keeps[at]].map(hue);
+        println!(
+            "{name}: {:?}, {:?} as in the game, {:?} kept",
+            own[at], as_the_game[at], keeps[at]
+        );
+        assert!(strong > 0.7, "{name} shines orange: {strong}");
+        assert!(pale < strong / 3.0, "{name}: {pale} of {strong}");
+        assert!((kept - of_its_own).abs() < 2.0, "{name}: {kept} degrees");
+        assert!((as_strong - strong).abs() < 0.03, "{name}: {as_strong}");
+        // It is as bright as the game has it, so nothing that glows gets paler because it is brighter than white.
+        let [game, ours] = [as_the_game[at], keeps[at]].map(brightness);
+        assert!((game - ours).abs() < 2.0, "{name}: {game} and {ours}");
+    }
+
+    // More contrast is the same step for all three colours, so it changes no hue either. A warm tint does.
+    let as_the_game_is = shown.picture(Some(warm_room()), false);
+    let keeps_it = shown.picture(Some(warm_room()), true);
+    for (name, place) in [("flame", FLAME), ("lamp", LAMP), ("particles", SPARKS)] {
+        let at = pixel(place);
+        let [[of_its_own, _], [tinted, _], [kept, _]] =
+            [own[at], as_the_game_is[at], keeps_it[at]].map(hue);
+        println!("{name}: {of_its_own} degrees, {tinted} in a warm room, {kept} kept");
+        assert!((tinted - of_its_own).abs() > 3.0, "{name}: {tinted}");
+        assert!((kept - of_its_own).abs() < 1.0, "{name}: {kept} degrees");
+    }
+
+    // A wall in the light of a lamp has the colours of the place, however bright it is, and so nearly has a faint beam.
+    for (name, place) in [("wall", WALL), ("beam", BEAM)] {
+        let at = pixel(place);
+        println!(
+            "{name}: {:?}, {:?} as in the game, {:?} kept",
+            own[at], as_the_game[at], keeps[at]
+        );
+        assert_ne!(own[at], as_the_game[at], "{name}");
+        assert!(own[at][0] > 20, "{name} is seen");
+    }
+    assert_eq!(own[pixel(WALL)][0], 255, "the wall is as bright as white");
+    // Only what shines has other pixels, and all else is the same to the last bit, but for the beam. A sheet of light and a flame
+    // have the same block, mixture and fade in the files of the games, so only how bright they are tells them apart.
+    let metre = pixel(Vec3::X) - pixel(Vec3::ZERO);
+    let is_at = |at: usize, place: Vec3| {
+        let middle = pixel(Vec3::X * place.x) % SIZE[0] as usize;
+        (at % SIZE[0] as usize).abs_diff(middle) * 2 < metre
+    };
+    let mut others = 0;
+    for (at, (one, other)) in as_the_game.iter().zip(&keeps).enumerate() {
+        let is_light = [FLAME, LAMP, SPARKS].iter().any(|place| is_at(at, *place));
+        let bound = if is_at(at, BEAM) { 3 } else { 0 };
+        let differs = one
+            .iter()
+            .zip(other)
+            .map(|(one, other)| one.abs_diff(*other));
+        let differs = differs.max().unwrap();
+        assert!(
+            is_light || differs <= bound,
+            "pixel {at}: {one:?} and {other:?}"
+        );
+        others += usize::from(one != other);
+    }
+    assert!(others > 1000, "{others} pixels keep their colour");
+}

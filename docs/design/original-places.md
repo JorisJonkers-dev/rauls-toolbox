@@ -315,6 +315,16 @@ saturation, tint, brightness, contrast and fade. The claims are in
 - **The factor of the sun is read and not used.** With it and without an eye Fallout 3 is burned out.
 - **`graphics.colour-filter`** is how much of the tint is seen, 100 in both looks. The original has no
   such setting; many players take the orange of New Vegas away with a mod.
+- **`graphics.lights-keep-colour`** is an addition, on in the enhanced look. At night the numbers of the
+  Capital Wasteland, 0.55 of the saturation and 0.63 of a green tint, leave a flame a fifth of its colour,
+  and it is grey. The modifier of a weather replaces the numbers of the worldspace, so nothing counts
+  twice there. So the original look keeps the grey fire until the original game was seen
+  (`image-space-curve`). In the enhanced look what shines by itself keeps its own hue: a material says in
+  the alpha of the picture, which nobody sees, how bright its own light is, and the pass reads it. A wall
+  in the light of a fire has no such mark, however bright it is. A beam of light in the dust has one,
+  because nothing in the files tells it from a flame `[observed]`: of the unlit surfaces that add their
+  light, nearly all have the same block, the same mixture and a fade, whether the name of their picture
+  says fire, beam or haze. So only what is bright enough counts, and a strong beam keeps some of its colour.
 - **Not built:** a modifier that a script or an effect switches on. Its record is read with its curves,
   and nothing of the simulation says yet which ones are on. Blur, double sight and the depth of field
   are not read.

@@ -10,6 +10,8 @@ import bevy_pbr::render::{mesh_types::MESH_FLAGS_SHADOW_RECEIVER_BIT, pbr_types:
 @if(LIT)
 import nvengine_wgpu_seam::{light::lit, numbers::by_power, place::in_place};
 import nvengine_wgpu_seam::place::{ViewValues, behind_fog};
+@if(SHINES)
+import nvengine_wgpu_seam::own_light::added;
 
 /// One particle, in the world.
 struct Particle {
@@ -144,5 +146,10 @@ fn fragment(in: Seen) -> @location(0) vec4<f32> {
     seen -= behind_fog(vec3(0.0), in.place, camera, values);
     @if(MULTIPLIES)
     seen += 1.0 - behind_fog(vec3(1.0), in.place, camera, values);
+    @if(SHINES && BY_ALPHA)
+    return added(shown(seen) * alpha);
+    @if(SHINES && !BY_ALPHA)
+    return added(shown(seen));
+    @if(!SHINES)
     return vec4(shown(seen), alpha);
 }

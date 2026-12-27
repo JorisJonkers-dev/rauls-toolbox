@@ -9,7 +9,7 @@ Several packages can be built side by side without a file that two of them chang
 | Folder | Adds |
 | --- | --- |
 | `sharp` | Anisotropic filtering, anti-aliasing, sharpening and the render scale |
-| `image_space` | The colours of a place as the game says them, and the setting `graphics.colour-filter`. It is no addition, so it is on in both looks |
+| `image_space` | The colours of a place as the game says them, and the setting `graphics.colour-filter`. It is no addition, so it is on in both looks. With `graphics.lights-keep-colour`, which is one, fire and lamps keep their own colour |
 
 | Item | Is |
 | --- | --- |

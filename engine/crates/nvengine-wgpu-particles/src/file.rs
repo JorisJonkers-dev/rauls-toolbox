@@ -98,6 +98,15 @@ impl Kind {
         matches!(self.behind, Factor::One | Factor::NotColour)
     }
 
+    /// Whether they only add light of their own: fire and sparks, and no steam in the light of a lamp.
+    pub const fn shines(self) -> bool {
+        !self.is_lit
+            && matches!(
+                (self.own, self.behind),
+                (Factor::Alpha | Factor::One, Factor::One)
+            )
+    }
+
     /// Whether white leaves what is behind as it is, as a clear glass does.
     pub const fn multiplies(self) -> bool {
         matches!(

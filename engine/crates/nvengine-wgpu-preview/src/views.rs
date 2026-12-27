@@ -32,6 +32,15 @@ pub enum Air {
     DustOutside,
 }
 
+/// The colours of the place, as a game gives them. The made-up place has none of its own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Tint {
+    /// Those of a hot land: everything is a little orange.
+    HotLand,
+    /// Those of a cold night: little colour is left, and that is green.
+    ColdNight,
+}
+
 /// Another option without which one does nothing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Needs {
@@ -75,8 +84,8 @@ pub struct View {
     pub is_faint: bool,
     /// The light is like that of a weather of a game. The made-up place has no weather, and an option can count in such a light only.
     pub is_in_a_weather: bool,
-    /// The place has a tint as those of a game have.
-    pub is_tinted: bool,
+    /// The colours of the place, for an option that changes something of them.
+    pub tint: Option<Tint>,
 }
 
 impl View {
@@ -93,7 +102,7 @@ impl View {
             compares: None,
             is_faint: false,
             is_in_a_weather: false,
-            is_tinted: false,
+            tint: None,
         }
     }
 
@@ -143,8 +152,8 @@ impl View {
         self
     }
 
-    const fn tinted(mut self) -> Self {
-        self.is_tinted = true;
+    const fn tinted(mut self, tint: Tint) -> Self {
+        self.tint = Some(tint);
         self
     }
 
@@ -199,7 +208,7 @@ pub const VIEWS: &[View] = &[
     View::of("graphics.bloom-strength", LAMP.0, LAMP.1, NIGHT)
         .needs_word("graphics.bloom", "enhanced"),
     View::of("graphics.brightness", HOUSE.0, HOUSE.1, MORNING),
-    View::of("graphics.colour-filter", HOUSE.0, HOUSE.1, MORNING).tinted(),
+    View::of("graphics.colour-filter", HOUSE.0, HOUSE.1, MORNING).tinted(Tint::HotLand),
     View::of("graphics.colour-temperature", HOUSE.0, HOUSE.1, MORNING),
     View::of("graphics.contrast", HOUSE.0, HOUSE.1, MORNING),
     // The sky after the sun went down goes from bright to dark over all of the picture.
@@ -250,6 +259,14 @@ pub const VIEWS: &[View] = &[
     )
     .angle(24.0)
     .compares([110, 0]),
+    // The flames close by, at night in a place without colour.
+    View::of(
+        "graphics.lights-keep-colour",
+        [7.4, -16.4],
+        place(9.1, 0.75, -18.5),
+        NIGHT,
+    )
+    .tinted(Tint::ColdNight),
     // The end of the house, which the sun only grazes shortly before noon. The line between the two pictures goes over it.
     View::of(
         "graphics.natural-shading",

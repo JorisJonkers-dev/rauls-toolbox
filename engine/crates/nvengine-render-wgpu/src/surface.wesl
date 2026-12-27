@@ -14,11 +14,11 @@ import bevy_pbr::render::{
     mesh_view_bindings::view,
     pbr_fragment::pbr_input_from_standard_material,
     pbr_functions::{alpha_discard, main_pass_post_lighting_processing, winding_corrected_front_facing},
-    pbr_types::{PbrInput, StandardMaterial, STANDARD_MATERIAL_FLAGS_DOUBLE_SIDED_BIT, STANDARD_MATERIAL_FLAGS_UNLIT_BIT},
+    pbr_types::{PbrInput, StandardMaterial, STANDARD_MATERIAL_FLAGS_ALPHA_MODE_BLEND, STANDARD_MATERIAL_FLAGS_ALPHA_MODE_RESERVED_BITS, STANDARD_MATERIAL_FLAGS_DOUBLE_SIDED_BIT, STANDARD_MATERIAL_FLAGS_UNLIT_BIT},
 };
 import nvengine_wgpu_seam::{
     gloss::{reflectance_by_colour, roughness_of}, light::lit, numbers::{by_power, to_light, to_number},
-    place::{ViewValues, behind_fog, in_place}, surface::bumps::{along_corners, along_pixels, in_world, way_of},
+    own_light::{added, brightest}, place::{ViewValues, behind_fog, in_place}, surface::bumps::{along_corners, along_pixels, in_world, way_of},
 };
 @if(BINDLESS && (BUMPS || CUT_AND_MIXED || FADES))
 import bevy_pbr::render::pbr_bindings::material_indices;
@@ -207,9 +207,12 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let now = values;
     let place = in.world_position.xyz;
     var seen = colour.rgb;
+    // What it shows without a light on it: all of it, or its glow.
+    var own = colour.rgb;
     if (flags & STANDARD_MATERIAL_FLAGS_UNLIT_BIT) == 0u {
         surface.material.base_color = vec4(by_power(colour.rgb), colour.a);
         seen = in_place(lit(surface, now), view.world_position, now);
+        own = surface.material.emissive.rgb * mix(1.0, view.exposure, surface.material.emissive.a);
     } else {
         seen = behind_fog(seen, place, view.world_position, now);
     }
@@ -221,5 +224,15 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
 
     var out: FragmentOutput;
     out.color = main_pass_post_lighting_processing(surface, vec4(seen, colour.a));
+    @if(SHINES && BY_ALPHA)
+    out.color = added(out.color.rgb * colour.a);
+    @if(SHINES && !BY_ALPHA)
+    out.color = added(out.color.rgb);
+    // In a mixture the alpha says how much of the part is seen.
+    @if(!SHINES)
+    if (flags & STANDARD_MATERIAL_FLAGS_ALPHA_MODE_RESERVED_BITS) != STANDARD_MATERIAL_FLAGS_ALPHA_MODE_BLEND && colour.a >= 1.0 {
+        let fog = behind_fog(vec3(0.0), place, view.world_position, now);
+        out.color.a += brightest(behind_fog(own, place, view.world_position, now) - fog);
+    }
     return out;
 }

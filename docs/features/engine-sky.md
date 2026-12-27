@@ -92,7 +92,12 @@ In a program of the engine there are six [settings](engine-settings.md):
   How the game works out the colours is a guess `[hypothesis]`, chosen by its picture. With **Colour filter**
   (`graphics.colour-filter`) you take the tint away, in part or whole. A made-up world has none.
 - **With the enhanced look** a side that the sun only grazes is as light as in the real world (`graphics.natural-shading`). With the
-  original look it is darker, and nothing else is another one.
+  original look it is darker.
+- **At night a fire stays orange in the enhanced look** (`graphics.lights-keep-colour`), and so do lamps and signs that glow. What the
+  files say for a night of the Capital Wasteland leaves a flame a fifth of its colour under a green tint, so in the original look it is
+  grey `[hypothesis]`. The light of a fire on a wall is no fire and has the colours of the place in both looks.
+  With the option, lamps and signs also have their own colour where the tint of a room is warm, so a sign in a casino can look less
+  orange than without it.
 - **Houses, posts and all else throw shadows** away from the sun or the moon. They are long when it is low and turn with the hours. The
   light of the one goes out before that of the other comes. Without either there is none.
 - **Stars come out in the order of their brightness** as the sun goes down, and the full moon hides the faint ones. Nothing is
