@@ -225,13 +225,6 @@ pub fn is_seen(name: &str) -> bool {
         )
 }
 
-/// The place of the preview on a screen of this size, in the unit of a theme. There is none on a screen without room for it.
-#[must_use]
-pub fn place_of_the_preview(screen: [f32; 2]) -> Option<Rect> {
-    let places = Places::on(Page::on(screen));
-    places.preview().map(|[picture, _]| picture)
-}
-
 /// The preview beside an option of the picture, for the page.
 #[derive(Debug, Clone)]
 pub struct Preview {
@@ -244,13 +237,13 @@ pub struct Preview {
 }
 
 /// The name of the line between the two pictures.
-const SPLIT: &str = "preview split";
+pub(crate) const SPLIT: &str = "preview split";
 /// The name of the button that shows the preview on the whole screen, and of the one there that leads back. So one key does both.
 pub const WHOLE: &str = "preview whole";
 /// The name of the button that keeps what is tried.
 pub const APPLY: &str = "preview apply";
 /// The name of the words that say how much larger the preview is.
-const ENLARGED: &str = "preview enlarged";
+pub(crate) const ENLARGED: &str = "preview enlarged";
 
 /// The name of the preview on the whole screen.
 #[must_use]
@@ -553,11 +546,13 @@ fn modern(menu: &Asked<'_>) -> Arrangement {
     let shown = page_that_is_shown(menu);
     // Whoever tries something can apply it, also from an option without a preview, so that button has its place then too.
     let has = |id: &str| menu.tree.find(&id.into()).is_some();
-    let beside = places.preview().filter(|_| has(SPLIT) || has(APPLY));
+    let beside = places.preview();
+    all.preview = beside.map(|[picture, _]| picture);
+    let beside = beside.filter(|_| has(SPLIT) || has(APPLY));
     if let Some([picture, about]) = beside {
         let box_below = panel(theme, page, about, shown);
         if has(SPLIT) {
-            compare(menu, picture, &mut all);
+            compare(menu, picture, &Compared::of_ours(menu), &mut all);
         } else {
             let photograph = crate::looks::beside_the_settings(shown);
             let photograph = Drawn::Picture(Picture::toned(photograph));
@@ -598,9 +593,74 @@ fn modern(menu: &Asked<'_>) -> Arrangement {
     all
 }
 
+/// How the two pictures of the preview and what is on them look: as the menus of this project, or as those of a game.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Compared {
+    /// How many units of the arrangement a length in the drawings of the menus is.
+    pub unit: f32,
+    /// How deep all of it lies.
+    pub depth: f32,
+    /// The line between the two, without the focus and with it.
+    pub line: [Paint; 2],
+    /// The line around them.
+    pub around: Paint,
+    /// The letters of the words on them.
+    pub letters: Letters,
+    /// How high the dark ground of such a word is, and how far below its upper end the word begins.
+    pub ground: [f32; 2],
+    /// How wide the words for before and after are.
+    pub wide: [f32; 2],
+}
+
+impl Compared {
+    fn of_ours(menu: &Asked<'_>) -> Self {
+        let theme = menu.theme;
+        let wide = |word: &str| {
+            let letters = u8::try_from(word.chars().count()).unwrap_or(20);
+            px(12.5 * f32::from(letters))
+        };
+        Self {
+            unit: px(1.0),
+            depth: 0.0,
+            line: [theme.letters, theme.accent].map(modern::ours),
+            around: modern::ours(theme.line),
+            letters: Letters {
+                set: Side::Middle,
+                ..strong(theme, 21.0)
+            },
+            ground: [38.0, 5.0].map(px),
+            wide: [menu.texts.before, menu.texts.after].map(wide),
+        }
+    }
+
+    /// Something of it at this place.
+    pub(crate) fn put(&self, rect: Rect, what: Drawn) -> Decor {
+        Decor {
+            depth: self.depth,
+            ..Decor::among(rect, what)
+        }
+    }
+
+    /// Dark ground for a word on a picture, so wide and with this corner of it here, and where the word goes on it.
+    pub(crate) fn ground(&self, [left, top]: [f32; 2], wide: f32) -> (Decor, Rect) {
+        let [high, begins] = self.ground;
+        let ground = Rect {
+            left,
+            top,
+            width: wide,
+            height: high,
+        };
+        let inside = Rect {
+            top: top + begins,
+            ..ground
+        };
+        let ground = self.put(ground, Drawn::Fill(Paint::dark(190)));
+        (ground, inside)
+    }
+}
+
 /// The two pictures in one place, with the line between them. What the player moves is the line, all over the picture.
-fn compare(menu: &Asked<'_>, at: Rect, all: &mut Arrangement) {
-    let theme = menu.theme;
+pub(crate) fn compare(menu: &Asked<'_>, at: Rect, how: &Compared, all: &mut Arrangement) {
     let parts = menu.tree.parts();
     let split = menu.tree.find(&SPLIT.into()).map(|part| &parts[part]);
     let Some(Kind::Slider { value, .. }) = split.map(|part| &part.kind) else {
@@ -619,96 +679,87 @@ fn compare(menu: &Asked<'_>, at: Rect, all: &mut Arrangement) {
         width: line - at.left,
         ..at
     };
-    all.decor
-        .push(Decor::among(at, Drawn::Fill(Paint::dark(255))));
-    all.decor.push(Decor::among(at, picture(AFTER)));
+    all.decor.push(how.put(at, Drawn::Fill(Paint::dark(255))));
+    all.decor.push(how.put(at, picture(AFTER)));
     // The one from before is as large as the other one, and seen only up to the line.
     all.decor.push(Decor {
         clip: Some(left),
-        ..Decor::among(at, picture(BEFORE))
+        ..how.put(at, picture(BEFORE))
     });
     let has_focus = menu
         .focus
         .is_some_and(|focus| parts[focus].id.as_str() == SPLIT);
-    let bright = if has_focus {
-        theme.accent
-    } else {
-        theme.letters
-    };
-    let wide = px(if has_focus { 5.0 } else { 3.0 });
+    let bright = how.line[usize::from(has_focus)];
+    let wide = how.unit * if has_focus { 5.0 } else { 3.0 };
     let middle = at.top + at.height / 2.0;
-    let knob = px(36.0);
+    let knob = 36.0 * how.unit;
     let on_the_knob = Rect {
         left: line - knob,
-        top: middle - px(19.0),
+        top: middle - 19.0 * how.unit,
         width: 2.0 * knob,
         height: knob,
     };
     let arrows = Letters {
         set: Side::Middle,
         paint: Paint::dark(255),
-        ..strong(theme, 25.0)
+        size: 25.0 * how.unit,
+        ..strong(menu.theme, 25.0)
     };
     all.decor.extend([
-        Decor::among(
+        how.put(
             Rect {
                 left: line - wide / 2.0,
                 width: wide,
                 ..at
             },
-            Drawn::Fill(modern::ours(bright)),
+            Drawn::Fill(bright),
         ),
-        Decor::among(
+        how.put(
             Rect {
                 left: line - knob / 2.0,
                 top: middle - knob / 2.0,
                 width: knob,
                 height: knob,
             },
-            Drawn::Fill(modern::ours(bright)),
+            Drawn::Fill(bright),
         ),
-        Decor::among(on_the_knob, Drawn::Words("‹ ›".to_owned(), arrows)),
-        Decor::among(at, Drawn::Frame(modern::ours(theme.line), 1.0)),
+        how.put(on_the_knob, Drawn::Words("‹ ›".to_owned(), arrows)),
+        how.put(at, Drawn::Frame(how.around, 1.0)),
     ]);
-    names_of_the_sides(menu, at, line, all);
-    all.placed.insert(SPLIT.into(), Placed::shown_by_decor(at));
+    names_of_the_sides(menu, at, line, how, all);
+    let placed = Placed {
+        depth: how.depth,
+        ..Placed::shown_by_decor(at)
+    };
+    all.placed.insert(SPLIT.into(), placed);
 }
 
 /// What each side is, on dark ground so that it can be read on any picture. A side without room for its word has none.
-fn names_of_the_sides(menu: &Asked<'_>, at: Rect, line: f32, all: &mut Arrangement) {
-    let high = px(38.0);
+fn names_of_the_sides(
+    menu: &Asked<'_>,
+    at: Rect,
+    line: f32,
+    how: &Compared,
+    all: &mut Arrangement,
+) {
     let words = [
-        (menu.texts.before, at.left, line - at.left, false),
-        (menu.texts.after, at.right(), at.right() - line, true),
+        (menu.texts.before, line - at.left, false),
+        (menu.texts.after, at.right() - line, true),
     ];
-    for (word, end, room, is_right) in words {
-        let wide = px(24.0 + 12.5 * f32::from(u8::try_from(word.chars().count()).unwrap_or(20)));
-        if room < wide + px(28.0) {
+    for ((word, room, is_right), wide) in words.into_iter().zip(how.wide) {
+        let wide = wide + 24.0 * how.unit;
+        if room < wide + 28.0 * how.unit {
             continue;
         }
-        let gap = px(14.0);
-        let ground = Rect {
-            left: if is_right {
-                end - wide - gap
-            } else {
-                end + gap
-            },
-            top: at.top + gap,
-            width: wide,
-            height: high,
+        let gap = 14.0 * how.unit;
+        let left = if is_right {
+            at.right() - wide - gap
+        } else {
+            at.left + gap
         };
-        let letters = Letters {
-            set: Side::Middle,
-            ..strong(menu.theme, 21.0)
-        };
-        let inside = Rect {
-            top: ground.top + px(5.0),
-            ..ground
-        };
-        all.decor
-            .push(Decor::among(ground, Drawn::Fill(Paint::dark(190))));
-        let word = Drawn::Words(word.to_owned(), letters);
-        all.decor.push(Decor::among(inside, word));
+        let (ground, inside) = how.ground([left, at.top + gap], wide);
+        let word = Drawn::Words(word.to_owned(), how.letters);
+        all.decor.extend([ground, how.put(inside, word)]);
     }
 }
 
@@ -754,7 +805,7 @@ fn whole(menu: &Asked<'_>) -> Arrangement {
     let page = Page::of(menu);
     let theme = menu.theme;
     let mut all = page.arrangement();
-    compare(menu, page.all(), &mut all);
+    compare(menu, page.all(), &Compared::of_ours(menu), &mut all);
     let foot = Page::at(
         0.0,
         page.foot() - 18.0,

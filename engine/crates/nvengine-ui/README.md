@@ -34,7 +34,7 @@ A screen is a pure function: what the simulation says and what the player chose 
 | `conversation.rs` | Who speaks, the line, and then the answers. In a session also who leads, what each would answer, and how to get out. For who does not lead a press is a vote | The row of the conversation, the votes, the names of who is here, and a `Seen` that it calls in every frame |
 | `start.rs` | The first screen: the name of the game or of the made-up world, the entries, a card with the last save, and behind them a picture | The name, what the player can do there, and what it knows about the last save |
 | `pause.rs` | The pause with its entries, where the player is, his quest and how he stands; and as a second menu on top of it the question before he leaves | Whether he plays alone, as the host or as a guest; whether he can save and load; what is saved; a `Here` with what the simulation knows; how long the question is there |
-| `settings.rs` | The pages of the original with its options, and those of ours below them, which of them are changed, and a panel about the one with the focus; the question before a page gets its defaults; and the preview on the whole screen. Beside an option that `is_seen` the panel has two pictures with a line between them, by the roles `BEFORE` and `AFTER`, and `place_of_the_preview` says how large they are | Each setting that the engine has, with its part and its default, and the game that is played |
+| `settings.rs` | The pages of the original with its options, and those of ours below them, which of them are changed, and a panel about the one with the focus; the question before a page gets its defaults; and the preview on the whole screen. Beside an option that `is_seen` the panel has two pictures with a line between them, by the roles `BEFORE` and `AFTER`, and `preview` of the arrangement says how large they are, whoever made that | Each setting that the engine has, with its part and its default, and the game that is played |
 | `loading.rs` | [The place that is loaded](#the-loading-screen), a hint, the day and the moon there, something that turns, and how far it is | A `Loading`, whenever more of it is there |
 
 What is not known is `None` in all of them, and then the panel, the line or the card for it is not there. Nothing is made up.
@@ -121,6 +121,8 @@ Where the options of this engine need more than those of the game, the row gets 
 **With a controller in the hand** (`Keys::pad`) the values that all menus share say so, and the file shows its pictures of the buttons (C56).
 
 `survey` counts what comes of a menu with the files of a player: pictures and fonts that are missing, parts that are outside the screen or over each other, and why a menu is refused. It names nothing of the files.
+
+**The preview of an option** (`src/tiles/face/preview.rs`) has no tile in any file of a game. It gets the largest place in the shape of a screen that nothing of the file is in, as near to the options as it can be, with its buttons and what it costs below it. A screen without such a place has none, and then the arrangement says so.
 
 **Our own face is there** when a file that is wanted is missing or damaged, when a part that the menu needs has no tile, or when there is no room for the parts that the file lacks. `FileMenus::notes` says once which menu and why.
 

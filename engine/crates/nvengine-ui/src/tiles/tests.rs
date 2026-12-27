@@ -9,6 +9,7 @@ use nvdata_testkit::menu::Part;
 use nvdata_testkit::menu::screens::{self, Hand, MadeUpMenu};
 
 mod lists;
+mod previews;
 
 use super::*;
 use crate::arrange::{Cut, Drawn, Source};

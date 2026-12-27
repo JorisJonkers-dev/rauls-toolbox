@@ -191,7 +191,7 @@ impl Question {
 }
 
 /// What the settings show: the [`Settings::revision`], what was refused, and whether a game runs.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Page {
     revision: u64,
     refused: Option<Refused>,

@@ -6,7 +6,9 @@ use std::collections::{HashMap, HashSet};
 
 use nvsim_menu::{Justify, Rect as TileRect, Seen, Tint as TileTint, What, Zoom};
 
-use super::{Added, Area, Clicked, Face, Filled, Held, TILE, TileId, find, high, is_target, units};
+use super::{
+    Added, Area, Clicked, Face, Filled, Held, TILE, TileId, find, high, is_target, preview, units,
+};
 use crate::arrange::{
     Arrangement, Asked, Cut, Decor, Drawn, Font, Letters, Paint, Picture, Placed, Side, Source,
     Tint, Within,
@@ -34,11 +36,11 @@ const TINTS: [(&str, Tint); 6] = [
     ("nosystemcolor", Tint::Own(crate::Colour([u8::MAX; 4]))),
 ];
 /// The font of the game for what the engine writes beside the tiles of a file: the smaller one of those for menus.
-const OF_OURS: u8 = 3;
+pub const OF_OURS: u8 = 3;
 /// How solid something is of which nothing happens now, in a file that has no trait for that. In percent.
 const OFF: u16 = 45;
 /// How far the number of a slider stays from the end of its row.
-const ASIDE: f32 = 10.0;
+const ASIDE: f32 = 6.0;
 /// How deep the picture behind everything lies: below every tile.
 const BEHIND: f32 = -1.0e6;
 /// The most letters of a text that is taken from a file for a button.
@@ -83,6 +85,8 @@ struct Drawings {
     /// What cuts off the rows of each list. A list of the games cuts them at its ends and not at its sides: its file says so
     /// for the rows and not for the text in them.
     windows: Vec<Rect>,
+    /// How far each list reaches, with the marks beside it and the frame around its entries.
+    reach: Vec<Rect>,
     /// What was drawn of each part that has a tile.
     parts: Vec<Drawing>,
     /// What was drawn of each tile that can be clicked and belongs to no part.
@@ -121,7 +125,7 @@ fn joined(one: Option<Rect>, other: Rect) -> Rect {
 }
 
 /// What two rectangles have in common, or nothing.
-fn common(one: Rect, other: Rect) -> Option<Rect> {
+pub fn common(one: Rect, other: Rect) -> Option<Rect> {
     let (left, top) = (one.left.max(other.left), one.top.max(other.top));
     let common = Rect {
         left,
@@ -420,6 +424,7 @@ impl Face {
         let mut drawings = Drawings {
             owners,
             windows: windows.collect(),
+            reach: areas.iter().copied().map(preview::around).collect(),
             areas,
             parts: vec![Drawing::default(); filled.held.len()],
             free: free
@@ -439,6 +444,7 @@ impl Face {
             about.rect = scaled(about.rect, unit);
             all.about = Some(about.with(about_letters(asked, unit, art)));
         }
+        Self::show_preview(asked, &drawings.reach, &mut all, art);
         let of_ours = our_letters(unit, art);
         let is_whole = put_aside(asked, &self.binding.parts, unit, of_ours, &mut all);
         // The directions lead into a list only when it is somewhere.
@@ -561,8 +567,14 @@ impl Face {
                 drawing.around = Some(joined(drawing.around, there));
                 drawing.top = depth;
             }
-            if window.and_then(|window| common(rect, window)).is_none() {
+            let Some(shown) = window.and_then(|window| common(rect, window)) else {
                 continue;
+            };
+            // The names of pages can be longer than their list, and the marks of the others stand beside it.
+            if let Some(area) = of.area
+                && let Some(shown) = common(there, shown)
+            {
+                drawings.reach[area] = joined(Some(drawings.reach[area]), shown);
             }
             placing.pictures += usize::from(matches!(what, Drawn::Picture(_)));
             let edges = edges(seen, &what, rect, art);
@@ -991,7 +1003,7 @@ fn put_aside(
 
 /// The letters of what the engine writes beside the tiles of a file: those of the game, so that all of the menu looks the
 /// same, and free ones when the player does not have them.
-fn our_letters(unit: f32, art: &mut Art<'_>) -> Letters {
+pub fn our_letters(unit: f32, art: &mut Art<'_>) -> Letters {
     let letters = Letters {
         paint: Paint::new(Tint::FirstScreen, REST),
         ..stand_in::letters(stand_in::ENTRY * unit, REST, Side::Start)
@@ -1006,7 +1018,7 @@ fn our_letters(unit: f32, art: &mut Art<'_>) -> Letters {
     }
 }
 
-fn about_letters(asked: &Asked<'_>, unit: f32, art: &mut Art<'_>) -> Letters {
+pub fn about_letters(asked: &Asked<'_>, unit: f32, art: &mut Art<'_>) -> Letters {
     let letters = our_letters(unit, art);
     let size = match letters.font {
         Font::Game(_) => letters.size,

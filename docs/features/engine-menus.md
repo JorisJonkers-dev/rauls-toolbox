@@ -179,8 +179,7 @@ what it does when the player uses it.
 - To change a key you write its name. Pressing the new key is not there yet.
 - The texts are English, and the keyboard on the screen has only English letters.
 - The menu of a mod has no pictures.
-- A menu out of a file has our letters, because nothing reads the font files of the games yet, and the size of the menus does not
-  make it larger.
+- The size of the menus in the settings does not make a menu out of a file larger.
 - Something that a mod lays over several entries of a menu is reached with the mouse only.
 - Entries for what the engine cannot do yet, such as Multiplayer and Help, are grey.
 - Beside an option of the picture is [its preview](graphics-previews.md). The picture beside any other setting is a photograph that

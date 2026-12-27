@@ -29,8 +29,10 @@ use bevy::ui::{
     LinearGradient, ScrollPosition, UiGlobalTransform, UiScale, UiSystems,
 };
 use nvengine_loop::Stage;
-use nvengine_ui::{Places, Rect, Shown, Side, Theme, UiRenderer};
+use nvengine_ui::screens::settings;
+use nvengine_ui::{Owner, Places, Rect, Shown, Side, Theme, UiRenderer};
 
+use crate::OptionPreview;
 use crate::art::{self, Fitted};
 use crate::free::{self, Fonts};
 use crate::letters::{self, Sheets};
@@ -140,8 +142,22 @@ fn show(
     mut menus: ResMut<'_, Menus>,
     mut drawing: ResMut<'_, Drawing>,
     theme: Res<'_, ThemeOfMenus>,
+    mut preview: ResMut<'_, OptionPreview>,
 ) {
     menus.0.show(&mut *drawing, &theme.0);
+    // Another menu above the settings, or the keyboard on the screen, says nothing about their place for the preview.
+    let is_page = menus.0.top() == Some((&Owner::Engine, &settings::id()));
+    let shown = menus
+        .0
+        .shown()
+        .filter(|_| is_page && !menus.0.takes_letters());
+    let (Some(shown), Some(screen)) = (shown, drawing.screen) else {
+        return;
+    };
+    let place = shown.arrangement.map(|all| all.size_of_the_preview(screen));
+    if let Some(place) = place.filter(|place| *place != preview.place) {
+        preview.place = place;
+    }
 }
 
 /// Makes the entities what they have to be. As long as the boxes are in each other as before, only
