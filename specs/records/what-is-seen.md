@@ -153,5 +153,5 @@ Pages read for this file on 2026-12-27. The pages of the GECK Wiki come from sav
 ## Open questions
 
 - Which model does an armour in the world show, and does one without a model for the world show anything (claims C7 and C8)? The request is [armour-in-the-world](../observations/armour-in-the-world.md).
-- Bodies of things that fell have their own places in `XRGD`, which 111 weapons and 139 armours in New Vegas have. What of them is seen is not asked yet.
+- Bodies of things that fell have their own places in `XRGD`, which 111 weapons and 139 armours in New Vegas have. What of them is seen is not asked yet. It matters most for a model with bones: 85 of the 96 placed armours of New Vegas that have one, and 139 of the 155 of Fallout 3, carry `XRGD`, and so do 145 of 147 and 287 of 306 placed things of the type MISC with such a model. `[observed]` by a count of the plugins on 2026-12-27. Without it they have the pose of their file, and some clothes are then drawn a hand above the shelf that they lie on. `[hypothesis]` the first place in it, which is that of the thing itself in all four that were looked at, puts them down.
 - A record can name other textures for its model, such as `MODS` and `MO2S`. Nobody here reads them, so such a thing has the textures of its file.
