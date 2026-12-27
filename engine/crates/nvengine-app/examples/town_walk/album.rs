@@ -238,6 +238,7 @@ pub fn of_game(town: &Town, words: &Words) -> Result<(), String> {
             around,
             costs,
             work: Work::of(&shown.app),
+            pages: Work::pages(&shown.app),
             came_after,
         };
         let text = lines.write(shown.app.world());
