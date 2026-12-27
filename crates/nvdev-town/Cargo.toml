@@ -40,5 +40,13 @@ tempfile.workspace = true
 [build-dependencies]
 nvbase-discover = { path = "../nvbase-discover" }
 
+# Nothing uses these yet. The ticket next to each brings the use and takes the line out.
+[package.metadata.cargo-machete]
+ignored = [
+    "nvbase-fetch",  # #712
+    "nvbase-jobs",   # #712
+    "nvdata-face",   # #712
+]
+
 [lints]
 workspace = true
