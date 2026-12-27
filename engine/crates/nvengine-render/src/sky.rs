@@ -44,6 +44,9 @@ pub struct SkyState {
     pub milky_way: MilkyWayState,
     /// What falls on the ground.
     pub light: LightState,
+    /// The light is that of a weather of the game. What a surface makes of the two parts of it is claim C36 of
+    /// `specs/weather/weather-climate-and-day.md`.
+    pub is_of_weather: bool,
 }
 
 /// The colours of the air from the horizon to the point overhead.
@@ -149,6 +152,13 @@ pub struct LightState {
     pub direct: Vec3,
     /// The light from the whole sky in candela per square metre, by colour.
     pub around: Vec3,
+}
+
+impl LightState {
+    /// How much of the light of a sky a white surface gives back. The strength of the plain sky and of the real one were
+    /// chosen under Bevy's own light around, of which a rough surface gives back this share. So a place outside looks as it
+    /// did there. The light of a room is that of its record, and a white wall gives back all of it.
+    pub const OF_A_SKY: f32 = 0.452_4;
 }
 
 digest!(LightState { from in DIRECTION, direct in LIGHT, around in LIGHT });

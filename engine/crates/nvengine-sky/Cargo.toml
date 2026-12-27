@@ -16,15 +16,18 @@ nvengine-loop = { path = "../nvengine-loop" }
 nvengine-render = { path = "../nvengine-render" }
 nvengine-settings = { path = "../nvengine-settings" }
 nvengine-world = { path = "../nvengine-world" }
+nvdata-resolve = { path = "../../../crates/nvdata-resolve" }
 nvplay-contract = { path = "../../../crates/nvplay-contract" }
 nvsim-almanac = { path = "../../../crates/nvsim-almanac" }
+nvsim-core = { path = "../../../crates/nvsim-core" }
 nvsim-time = { path = "../../../crates/nvsim-time" }
+nvsim-weather = { path = "../../../crates/nvsim-weather" }
 nvsim-world = { path = "../../../crates/nvsim-world" }
 
 [dev-dependencies]
 image = { version = "0.25.10", default-features = false, features = ["jpeg"] }
 nvbase-digest = { path = "../../../crates/nvbase-digest" }
-nvsim-core = { path = "../../../crates/nvsim-core" }
+nvdata-testkit = { path = "../../../crates/nvdata-testkit" }
 nvsim-game = { path = "../../../crates/nvsim-game" }
 nvsim-testkit = { path = "../../../crates/nvsim-testkit" }
 

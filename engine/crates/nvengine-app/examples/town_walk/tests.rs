@@ -90,9 +90,10 @@ fn write_town(folder: &Path) {
         let group = GroupSpec::top(kind);
         records.into_iter().fold(group, GroupSpec::record)
     };
-    // The colours of ten things at four times, the six numbers of the fog, and the rest.
+    // The colours of ten things at four times, the six numbers of the fog, and the rest. All colours are a middle grey, because
+    // the light by day is that of the weather.
     let weather = |number| {
-        let record = RecordSpec::new(b"WTHR", number).sub(b"NAM0", &[0; 160]);
+        let record = RecordSpec::new(b"WTHR", number).sub(b"NAM0", &[128; 160]);
         record.sub(b"FNAM", &[0; 24]).sub(b"DATA", &[0; 15])
     };
     let mut stand_in = CellSpec::new(cell(WORLD + 1, None), Vec::new());

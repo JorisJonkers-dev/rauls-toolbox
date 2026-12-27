@@ -8,7 +8,7 @@ status: draft
 
 ## Scope
 
-What the records of weathers, climates and regions say, which weather is on at a place, how one becomes the next, the wind, day and night by the climate, and the phase of the moon. The functions of the script extenders are in [jip-textures-water-weather-worldspace](../script/jip-textures-water-weather-worldspace.md), [jip-challenge-class-climate](../script/jip-challenge-class-climate.md) and [johnnyguitar-sound-and-weather](../script/johnnyguitar-sound-and-weather.md), and are not repeated here. How a weather looks is not here. The clock is in [time-and-cell-reset](../world/time-and-cell-reset.md).
+What the records of weathers, climates and regions say, which weather is on at a place, how one becomes the next, the wind, day and night by the climate, and the phase of the moon. The functions of the script extenders are in [jip-textures-water-weather-worldspace](../script/jip-textures-water-weather-worldspace.md), [jip-challenge-class-climate](../script/jip-challenge-class-climate.md) and [johnnyguitar-sound-and-weather](../script/johnnyguitar-sound-and-weather.md), and are not repeated here. Of how a weather looks only its light is here, not its sky, its clouds and its fog. The clock is in [time-and-cell-reset](../world/time-and-cell-reset.md).
 
 ## Claims
 
@@ -452,6 +452,20 @@ What the records of weathers, climates and regions say, which weather is on at a
 - confidence: low
 - falsified-by: IsRaining gives 1 in a weather of the class cloudy.
 
+**What its light does to a surface**
+
+### C36
+
+- claim: Outside a surface shows its own colour multiplied by the sum of two: the light around, and the sunlight as far as the sun falls on it straight. All of it is counted in the numbers that the files and the screen have, with 1 for the byte 255, and the sum may be more than 1. So the colours of a surface in full sun are drawn darker than it is seen.
+- tag: hypothesis
+- source: none
+- method: the request light-of-a-weather. The files of both games fit it: at 10:00 the two colours of the main weather add up to 1.05 on level ground in New Vegas and to 1.38 in Fallout 3, and the textures of dry ground there have means of 71 to 105 of 255.
+- tried: rung 1: the page of the record names the two colours and gives no meaning.
+- date: 2026-12-27
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A white card in a made-up weather that shows another number than the sum, or a sum above 1 that is cut off before the colour of the surface is multiplied by it.
+
 ## Open questions
 
 - Which weather comes when, and how fast: C12, C15, C16, C17 and C19. Request: [weather-choice](../observations/weather-choice.md).
@@ -461,4 +475,5 @@ What the records of weathers, climates and regions say, which weather is on at a
 - When the phase of the moon changes, how the record holds it, and when it is night (C9, C31 and C33). Request: [moon-phase-rule](../observations/moon-phase-rule.md).
 - What GetWindSpeed and GetCurrentWeatherPercent give, and in which unit. Their pages are not in the archive, so nothing answers them yet.
 - What ForceWeather does, and which function of the game lets go of a weather that a script has set. No page that was read says it, so ForceWeather has no row in the table of the script functions.
+- How the light around and the sunlight are added, and what the image space of a worldspace changes of them (C36). Request: [light-of-a-weather](../observations/light-of-a-weather.md).
 - What the harm by the sun of a weather does. No page that was read says it.

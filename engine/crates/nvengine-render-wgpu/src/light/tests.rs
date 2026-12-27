@@ -211,7 +211,7 @@ fn the_light_of_a_room_takes_the_place_of_the_other_one_and_throws_no_shadow() {
     let plain = lighting.sun();
     let around = |lighting: &Lighting| lighting.app.world().resource::<ViewValues>().around;
     assert_eq!((plain.0, plain.2), (SUN, false));
-    assert_eq!(around(&lighting), Vec3::splat(SKY * OF_A_SKY));
+    assert_eq!(around(&lighting), Vec3::splat(SKY * LightState::OF_A_SKY));
 
     let light = LightState {
         from: Vec3::X,
@@ -226,7 +226,7 @@ fn the_light_of_a_room_takes_the_place_of_the_other_one_and_throws_no_shadow() {
 
     lighting.frame(|frame| frame.place.light = None);
     assert_eq!(lighting.sun(), plain);
-    assert_eq!(around(&lighting), Vec3::splat(SKY * OF_A_SKY));
+    assert_eq!(around(&lighting), Vec3::splat(SKY * LightState::OF_A_SKY));
 }
 
 #[test]

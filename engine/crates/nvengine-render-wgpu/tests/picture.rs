@@ -147,12 +147,20 @@ fn all_steps() {
         "the light of a room is as bright as it says",
         light::of_a_room,
     );
+    step(
+        "the light of a weather is added in the numbers of a file",
+        light::of_a_weather,
+    );
     step("the fog grows from its near end to its far one", light::fog);
     step("a room has the lamps of its plugin", light::of_a_plugin);
     step("the ground leans as its textures say", shapes::leaning);
     step("the ground shines as its textures say", shapes::shining);
     step("a thing leans as its textures say", surfaces::leaning);
     step("a thing shines as its textures say", surfaces::shining);
+    step(
+        "the gloss of a thing takes no light away",
+        surfaces::in_a_weather,
+    );
     step("a thing glows in the dark", surfaces::glowing);
     step("a thing is mixed with what is behind it", surfaces::mixing);
     step(

@@ -18,6 +18,7 @@
 mod look;
 mod of_game;
 mod state;
+mod weather;
 
 use std::sync::Arc;
 
@@ -31,10 +32,12 @@ use nvengine_settings::{SettingDef, SettingKey, Settings, declare};
 use nvengine_world::{CameraSpace, CameraSystems};
 pub use nvsim_almanac::{Civil, Place};
 use nvsim_time::rows::clock::ClockRow;
+use nvsim_weather::rows::weather::WeatherRow;
 pub use state::GALAXY;
 
 use crate::look::Taste;
 use crate::of_game::GameSky;
+use crate::weather::{Colours, GameWeather};
 
 /// NASA's map of the moon, byte for byte as NASA publishes it: a JPEG file of 2048 by 1024 pixels.
 ///
@@ -97,6 +100,7 @@ const TURN: f64 = std::f64::consts::TAU / 86_164.0;
 struct Known {
     now: Option<(Civil, Place)>,
     taste: Option<Taste>,
+    weather: Option<Colours>,
     /// The sky that this wrote.
     shown: Option<Arc<SkyState>>,
     /// The stars of one year.
@@ -111,6 +115,7 @@ struct Known {
 fn follow(
     time: Res<'_, SkyTime>,
     game: Res<'_, GameSky>,
+    weather: Res<'_, GameWeather>,
     settings: Res<'_, Settings>,
     camera: Res<'_, CameraState>,
     mut known: Local<'_, Known>,
@@ -132,6 +137,7 @@ fn follow(
     let step = f64::from(camera.field_of_view / STEPS) / TURN;
     let taste = taste(&settings);
     if known.taste == Some(taste)
+        && known.weather == weather.now
         && known
             .now
             .is_some_and(|now| still(now, (civil, place), step))
@@ -145,7 +151,9 @@ fn follow(
     known.stars = Some((civil.year(), Arc::clone(&stars)));
     known.now = Some((civil, place));
     known.taste = Some(taste);
-    let made = Arc::new(state::sky(civil, place, stars, taste));
+    known.weather = weather.now;
+    let made = state::sky(civil, place, stars, taste, weather.now.as_ref());
+    let made = Arc::new(made);
     known.shown = Some(Arc::clone(&made));
     sky.0 = Some(made);
 }
@@ -215,9 +223,11 @@ impl Plugin for RealSkyPlugin {
         );
         declare(app, [real, place, sun, moon, stars, milky_way]);
         follow_rows::<ClockRow>(app);
-        let systems = (of_game::follow, follow).chain();
+        follow_rows::<WeatherRow>(app);
+        let systems = ((of_game::follow, weather::follow), follow).chain();
         app.init_resource::<SkyTime>()
             .init_resource::<GameSky>()
+            .init_resource::<GameWeather>()
             .init_resource::<CameraSpace>()
             .init_resource::<Sky>()
             .add_systems(

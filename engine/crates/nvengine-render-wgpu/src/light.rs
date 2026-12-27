@@ -29,23 +29,24 @@ use bevy::light::{
 };
 use bevy::math::{EulerRot, Quat, Vec3};
 use bevy::transform::components::Transform;
+use nvengine_looks::{Line, add_line};
 use nvengine_loop::Stage;
 use nvengine_render::LightState;
 use nvengine_render::place::{LampState, SourceId};
-use nvengine_wgpu_seam::{PartSystems, SceneLamp, SceneSun, ViewValues};
+use nvengine_settings::{SettingDef, SettingKey, Settings, declare};
+use nvengine_wgpu_seam::{PartSystems, SceneLamp, SceneSun, Sunlight, ViewValues};
 
 use crate::backend::{Inbox, WgpuBackend};
 use crate::draw::{FAR, NEAR};
+
+/// Whether light gets less with the angle as real light does, also in the light of a weather of the game.
+pub const NATURAL_SHADING: SettingKey<bool> = SettingKey::new("graphics.natural-shading");
 
 /// The sun in lux and the light of the sky in candela per square metre. They are a choice of this
 /// engine and say nothing about the game. Together they show a white surface that faces the sun as
 /// nearly white.
 const SUN: f32 = 2000.0;
 pub const SKY: f32 = 300.0;
-/// How much of the light of a sky a white surface gives back. The strength of the plain sky and of the real one were chosen
-/// under Bevy's own light around, of which a rough surface gives back this share. So a place outside looks as it did there.
-/// The light of a room is that of its record, and a white wall gives back all of it.
-pub const OF_A_SKY: f32 = 0.452_4;
 
 /// The widest cone that Bevy can have, in radians from its middle to its side. That is 170 degrees from side to side.
 const WIDEST: f32 = 85.0 / 180.0 * PI;
@@ -81,6 +82,8 @@ struct Lights {
 
 /// Adds the systems that keep the lights up to date with this backend.
 pub fn add(app: &mut App, backend: &WgpuBackend) {
+    declare(app, [def()]);
+    add_line(app, Line::of(NATURAL_SHADING).beautiful([true; 4]));
     app.insert_resource(Lights {
         inbox: backend.inbox(),
         sun: None,
@@ -92,6 +95,12 @@ pub fn add(app: &mut App, backend: &WgpuBackend) {
             .after(Stage::Present)
             .before(PartSystems),
     );
+}
+
+fn def() -> SettingDef {
+    let about = "Outside by day a side that the sun only grazes is as light as in the real world. Without it such a side is \
+                 darker, as in the game. What faces the sun and what lies in the shade is the same with both.";
+    SettingDef::switch(NATURAL_SHADING, "Natural shading", about, false).graphics_addition()
 }
 
 /// Adds the one light from one side. The light from all sides is not Bevy's: the shared piece of shader adds it.
@@ -267,8 +276,11 @@ fn spot(lamp: &LampState, before: SpotLight) -> Option<(SpotLight, Transform)> {
 }
 
 /// Writes what every surface shares, before a part reads it.
-fn share(lights: Res<'_, Lights>, mut values: ResMut<'_, ViewValues>) {
-    let now = lights.inbox.with(|news| news.view);
+fn share(lights: Res<'_, Lights>, settings: Res<'_, Settings>, mut values: ResMut<'_, ViewValues>) {
+    let mut now = lights.inbox.with(|news| news.view);
+    if now.sunlight == Sunlight::ByNumbers && settings.get(NATURAL_SHADING) {
+        now.sunlight = Sunlight::AsLight;
+    }
     if *values != now {
         *values = now;
     }
