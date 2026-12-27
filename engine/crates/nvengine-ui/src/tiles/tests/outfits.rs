@@ -7,6 +7,8 @@ use nvdata_testkit::font::FontMaker;
 use super::*;
 use crate::contrast::{self, READABLE};
 use crate::outfit::THIN;
+use crate::screens::loading::Loading;
+use crate::screens::{MOMENT, load, loading};
 use crate::tiles::FontFiles;
 use crate::{Colour, Font, Letters, Outfit};
 
@@ -155,6 +157,40 @@ fn the_settings_keep_our_arrangement_and_wear_what_the_file_has() {
     let about = dressed.about_box.iter().flat_map(|about| about.letters);
     assert!(words.chain(about).all(is_of_the_game));
     assert!(worn.dress(&theme).worn && !theme.worn);
+}
+
+#[test]
+fn the_saved_games_a_question_and_the_wait_wear_it_too() {
+    let ada = load::Character {
+        name: "Ada".to_owned(),
+        saves: vec![load::Save::default()],
+        ..load::Character::default()
+    };
+    let wait = Loading {
+        place: "Saltwell".to_owned(),
+        tip: "The well is deep.".to_owned(),
+        ..Loading::default()
+    };
+    let menus = [
+        load::characters(&ENGLISH, std::slice::from_ref(&ada)),
+        load::saves(&ENGLISH, &ada),
+        load::save(&ENGLISH, &ada, &ada.saves[0], None, MOMENT),
+        load::new_character(&ENGLISH, "Ada", MOMENT),
+        loading::menu(&ENGLISH, &wait),
+    ];
+    // Also when a mod brings the settings themselves.
+    for (menu, of_a_mod) in menus.iter().flat_map(|menu| [(menu, false), (menu, true)]) {
+        let mut front = front(&made_up(), of_a_mod, &[1]);
+        front.open(menu);
+        assert!(outfit(&front).is_some(), "{}", menu.id);
+        let seen = front.seen();
+        let words = seen.placed.values().filter_map(|placed| placed.letters);
+        let about = seen.about_box.iter().flat_map(|about| about.letters);
+        let is_of_the_game = |letters: Letters| matches!(letters.font, Font::Game(1));
+        assert!(words.chain(about).all(is_of_the_game), "{}", menu.id);
+        front.choose(WhichFace::Ours);
+        assert!(outfit(&front).is_none());
+    }
 }
 
 #[test]

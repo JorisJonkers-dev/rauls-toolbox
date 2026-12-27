@@ -16,7 +16,6 @@
 //!
 //! This knows no setting of the engine. Whoever does gives each of them as an [`Option`] with its part.
 
-use std::sync::Arc;
 use std::time::Duration;
 
 use nvplay_contract::game::Game;
@@ -537,36 +536,19 @@ fn stand_in(menu: &Asked<'_>) -> Arrangement {
     all
 }
 
-/// Whether a menu is of the settings: the page itself, or its preview on the whole screen.
-pub(crate) fn wears(menu: &MenuId) -> bool {
-    [id(), id_of_the_preview()].contains(menu)
-}
-
 /// The settings in our arrangement and in the look of a game: its letters and its colour, its bars, arrows and lines. What is
 /// behind them stays in sight, evenly darker.
-pub(crate) fn dressed(menu: &Asked<'_>, outfit: &Arc<Outfit>) -> Arrangement {
-    let theme = outfit.dress(menu.theme);
-    let menu = &Asked {
-        theme: &theme,
-        ..*menu
-    };
-    let mut all = if *menu.menu == id_of_the_preview() {
-        whole(menu)
-    } else {
-        // How wide the title is says the font.
-        let font = outfit.fonts.get(outfit.numbers.title);
-        let wide = font.zip(Page::words(menu, "title")).map(|(font, title)| {
-            let lacking = |letter| font.lacking(letter);
-            let table = font.table();
-            table.width(&title.to_uppercase(), &lacking) / table.height() * theme.letter
-        });
-        let veil = Decor::below(Page::of(menu).all(), Drawn::Fill(Outfit::veil(&theme)));
-        page_of_ours(menu, wide.unwrap_or(TITLE_OF_OURS), veil)
-    };
+pub(crate) fn dressed(menu: &Asked<'_>, outfit: &Outfit) -> Arrangement {
+    // How wide the title is says the font.
+    let font = outfit.fonts.get(outfit.numbers.title);
+    let wide = font.zip(Page::words(menu, "title")).map(|(font, title)| {
+        let lacking = |letter| font.lacking(letter);
+        let table = font.table();
+        table.width(&title.to_uppercase(), &lacking) / table.height() * menu.theme.letter
+    });
+    let mut all = page_of_ours(menu, wide.unwrap_or(TITLE_OF_OURS));
     // Many a part is only there when somebody knows what it says.
     all.placed.retain(|id, _| menu.tree.find(id).is_some());
-    all.fonts = outfit.fonts.clone();
-    all.outfit = Some(Arc::clone(outfit));
     all
 }
 
@@ -575,13 +557,13 @@ const TITLE_OF_OURS: f32 = 2.87;
 
 /// The settings in our own look.
 fn modern(menu: &Asked<'_>) -> Arrangement {
-    page_of_ours(menu, TITLE_OF_OURS, modern::veil(menu, 0.90))
+    page_of_ours(menu, TITLE_OF_OURS)
 }
 
 /// How the modern one stands: the names of the pages at the top, the rows of the one that is shown on the left, and on the right
 /// a panel that says everything about the row with the focus. Without room for the panel there is only its sentence, below the
 /// rows. The title is so wide as its letters are high.
-fn page_of_ours(menu: &Asked<'_>, title: f32, veil: Decor) -> Arrangement {
+fn page_of_ours(menu: &Asked<'_>, title: f32) -> Arrangement {
     let page = Page::of(menu);
     let theme = menu.theme;
     let mut all = page.arrangement();
@@ -621,7 +603,7 @@ fn page_of_ours(menu: &Asked<'_>, title: f32, veil: Decor) -> Arrangement {
     let preview = has(SPLIT).then_some(&keys.preview);
     let apply = has(APPLY).then_some(&keys.apply);
     all.decor.extend([
-        veil,
+        modern::veil_of_a_page(menu),
         modern::hints(
             menu,
             &[

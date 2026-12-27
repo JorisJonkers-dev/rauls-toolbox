@@ -36,7 +36,7 @@ A mod that brings its own main menu, pause menu or settings gets that one shown,
 Partly built, as an example for whoever works on the engine. The menus work and change real settings. The main menu, the pause menu and
 the settings were drawn out of the files of New Vegas and of Fallout 3, without mods; no menu of a real mod was tried yet. Missing: the
 calls with which a mod asks for a menu, the model behind the pause menu of the two games, sharp letters of the games on a high screen,
-and every other menu of theirs. A question, and the list of the saved games, are ours in every game.
+and every other menu of theirs.
 
 [The loading screen](loading-screens.md) opens in every game that the engine plays. What the simulation does not have is left out and never made up:
 in a game that the engine runs, the pause menu shows the day, the clock, the moon, health and action points, and no level and no quest.
@@ -188,6 +188,10 @@ game**:
 - **When you want the settings of the original**, take **Original** or **Plain** as the menu style. Then they stand as in the file of the game: the
   options in its list with its lines, and the preview in the place that the file leaves free.
 - **When a mod brings that file**, you get the settings of the mod, whatever menu style you have.
+
+**The saved games, each question and the loading screen** are arranged by us too, and have the same look. Those of the game itself are
+not shown: it has no page with characters, and its loading screen knows nothing of the hints and of how much is loaded here. They keep the look of
+the game also when a mod brings the settings.
 
 ### What comes from where
 

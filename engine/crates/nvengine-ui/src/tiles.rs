@@ -38,7 +38,7 @@ use crate::model::{MenuId, NodeId, Owner, UiAction, UiModel};
 use crate::outfit::Outfit;
 use crate::parts::button;
 use crate::places::Rect;
-use crate::screens::settings;
+use crate::screens::{load, loading, pause, settings, start};
 
 use face::{Face, TILE};
 
@@ -160,6 +160,25 @@ pub(crate) fn shared_by<'a, E>(
     } else {
         Ok(None)
     }
+}
+
+/// Whether a menu of ours looks as if it were of the game: the settings, the saved games, every question, and the loading screen.
+fn wears(menu: &MenuId) -> bool {
+    let all = [
+        settings::id(),
+        settings::id_of_the_preview(),
+        settings::id_of_question(),
+        load::id(),
+        load::id_of_saves(),
+        load::id_of_save(),
+        load::id_of_question(),
+        load::id_of_name(),
+        load::id_of_new(),
+        start::id_of_question(),
+        pause::id_of_question(),
+        loading::id(),
+    ];
+    all.contains(menu)
 }
 
 /// What is known of the menus.
@@ -344,16 +363,17 @@ impl FileMenus {
         read.or_insert_with_key(|file| read::menu(self.files.as_ref(), file))
     }
 
-    /// The settings in our arrangement and in the look of the file, as long as the player has the modern look and no mod brings the
-    /// file. Nothing for every other menu, and where the player has not the letters for it.
+    /// A menu in our arrangement and in the look of the file with the settings, as long as the player has the modern look. Nothing
+    /// for a menu that does not wear it, where the player has not the letters for it, and for the settings themselves when a mod
+    /// brings their file.
     fn in_its_look(&self, asked: &Asked<'_>, state: &mut State) -> Option<Arrangement> {
-        if !asked.theme.modern || !settings::wears(asked.menu) || state.which != WhichFace::Files {
+        if !asked.theme.modern || !wears(asked.menu) || state.which != WhichFace::Files {
             return None;
         }
         let binding = self.bindings.get(&settings::id())?;
         let wears = binding.outfit.as_ref()?;
         let read = self.read(&binding.file, &mut state.read);
-        if read.is_of_a_mod {
+        if read.is_of_a_mod && *asked.menu == settings::id() {
             return None;
         }
         if !state.outfits.contains_key(&binding.file) {
@@ -368,7 +388,13 @@ impl FileMenus {
         }
         let outfit = Arc::clone(state.outfits.get(&binding.file)?.as_ref()?);
         state.note(asked.menu, &binding.file, None, true);
-        Some(settings::dressed(asked, &outfit))
+        outfit.on(asked, |asked| {
+            if *asked.menu == settings::id() {
+                Some(settings::dressed(asked, &outfit))
+            } else {
+                self.ours.arrange(asked)
+            }
+        })
     }
 
     /// The tiles of a menu file as they are when its menu opens.
