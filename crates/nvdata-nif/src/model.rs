@@ -227,13 +227,14 @@ pub enum Why {
     /// A property that this reader does not know, or one of a node. The parts are there without it.
     Property,
     /// Something of a surface that has more or less than the fields of its type, or a number that is none. What reads
-    /// of it is there, and the rest is as usual.
+    /// of it is there, and the rest is as usual. A joint of two bodies is not there, or not all of it.
     Damaged,
     /// The body of a bone, with which a person or a creature falls down.
     Ragdoll,
     /// A body that nothing bumps into: it only notices what comes into it.
     Region,
-    /// What holds two bodies together. The bodies are there without it.
+    /// What holds two bodies together, when its type is not known or it belongs to a body that is not read. The bodies
+    /// are there without it.
     Joint,
     /// Something solid that is mirrored, stretched, or scaled to nothing. A turn, one scale and a move are read.
     Place,

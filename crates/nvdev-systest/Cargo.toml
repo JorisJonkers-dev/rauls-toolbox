@@ -43,6 +43,7 @@ nvdata-tree = { path = "../nvdata-tree" }
 nvdev-synth = { path = "../nvdev-synth" }
 nvplay-install = { path = "../nvplay-install" }
 nvplay-ownership = { path = "../nvplay-ownership" }
+nvsim-scenery = { path = "../nvsim-scenery" }
 
 serde_json.workspace = true
 

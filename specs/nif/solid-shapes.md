@@ -10,7 +10,7 @@ status: draft
 
 What the public descriptions of the format say about the blocks of a mesh file that a body can bump into, in the files of Fallout 3 and New Vegas (container version 20.2.0.7, second user version up to 34): the bodies with their layer, their weight and the way they may move, and their shapes with their place and their material. The container, the tree of nodes and what is drawn are in the [README](../../crates/nvdata-nif/README.md) of `nvdata-nif`.
 
-Left out are what a body does when it meets a shape, which layers meet, how a thing moves that is pushed, ragdolls, joints and bodies that only notice what enters them.
+Left out are what a body does when it meets a shape, which layers meet, how a thing moves that is pushed, ragdolls, what a joint does with its bodies, and bodies that only notice what enters them.
 
 The sources are about the files. What the game does with them is a hypothesis wherever no page says it, and each of those has an observation request.
 
@@ -41,7 +41,8 @@ Three pages refuse automated requests and were not read: [Units](https://geckwik
 | `bhkPackedNiTriStripsShape` with `hkPackedNiTriStripsData`, `bhkNiTriStripsShape` with `NiTriStripsData` | Read. Points in the short form are left out (C32) |
 | `bhkBlendCollisionObject` | Left out: the bodies of bones |
 | `bhkPCollisionObject`, `bhkSPCollisionObject`, `bhkSimpleShapePhantom`, `bhkAabbPhantom` | Left out: not solid |
-| Every kind of joint that a body names | Left out: the bodies are there without it |
+| `bhkBallAndSocketConstraint`, `bhkHingeConstraint`, `bhkLimitedHingeConstraint`, `bhkPrismaticConstraint`, `bhkRagdollConstraint`, `bhkStiffSpringConstraint`, `bhkMalleableConstraint`, `bhkBreakableConstraint`, `bhkBallSocketConstraintChain` that a body names | Read: which two bodies, where, and the line of a hinge. A damaged one is left out by name, and the bodies are there without it |
+| Every other kind of joint, and the joints of a body that is not read | Left out: the bodies are there without it |
 | `bhkCylinderShape`, `bhkPlaneShape`, `NiCollisionData`, and every kind that is not in this table | Left out: not known to the reader |
 | A shape that is mirrored, stretched or scaled to nothing, a body whose turn is none, a shape without a size, a point or a triangle | Left out, each with its reason. A turn may be a hundredth off, in the lengths and the angles of its rows or in the length of its four numbers |
 | A block of a kind that is read, but damaged: too short, too long, a number that is none or above a thousand million, a size below 0, a link or a corner to what is not there, a triangle in two pieces, a shape that contains itself | Refused, with the number of the block |
@@ -74,7 +75,7 @@ Three pages refuse automated requests and were not read: [Units](https://geckwik
 
 ### C3
 
-- claim: A body, `bhkRigidBody`, has in this order: a link to its shape; a filter of 4 bytes (C7); 20 bytes on how it is searched for; 4 bytes on how it answers a bump; 4 unused bytes, the filter once more, and 12 bytes that say the same as before or nothing; a move of four numbers; a turn of four numbers; its speed and its turning speed, four numbers each; twelve numbers on how its weight is spread; its middle, four numbers; its weight; two numbers on how it slows down; how it slides; how it springs back; its two highest speeds; how deep it may sink in; one byte each for the way it moves, for two settings on when it comes to rest, and for the care its bumps take; 12 unused bytes; the number of its joints as 32 bits with a link to each; and 32 bits that say whether the wind moves it. Without joints this is 236 bytes.
+- claim: A body, `bhkRigidBody`, has in this order: a link to its shape; a filter of 4 bytes (C7); 20 bytes on how it is searched for; 4 bytes on how it answers a bump; 4 unused bytes, the filter once more, and 12 bytes that say the same as before or nothing; a move of four numbers; a turn of four numbers; its speed and its turning speed, four numbers each; twelve numbers on how its weight is spread; its middle, four numbers; its weight; two numbers on how it slows down; how it slides; how it springs back; its two highest speeds; how deep it may sink in; one byte each for the way it moves, for two settings on when it comes to rest, and for the care its bumps take; 12 unused bytes; the number of its joints as 32 bits with a link to each; and 32 bits that say whether the wind moves it: 1 says that it does. Without joints this is 236 bytes.
 - tag: documented
 - source: https://github.com/niftools/nifxml/blob/292bb9403cbf4052c58d66e80906b6bde1700779/nif.xml
 - method: read, 2026-12-25
@@ -501,6 +502,80 @@ Three pages refuse automated requests and were not read: [Units](https://geckwik
 - by: JorisJonkers-dev
 - confidence: low
 - falsified-by: Most solid triangles of the game that lie on a drawn one go round the other way.
+
+## Joints
+
+### C39
+
+- claim: A joint begins with the number of its bodies as 32 bits, which is always 2, a link to each, and 32 bits on when it is worked out: 16 bytes.
+- tag: documented
+- source: https://github.com/niftools/nifxml/blob/292bb9403cbf4052c58d66e80906b6bde1700779/nif.xml
+- method: read, 2026-12-26
+- tried: rung 1
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A joint of the game with another number there.
+
+### C40
+
+- claim: Behind that, a joint has vectors of four numbers, of which some are the points where it holds the first and the second body, each in the space of that body. A ball has the two points. A spring has the two points and its length. A hinge has for each body its line, two directions across it and the point, so the points are the fourth and the eighth vector and the lines the first and the fifth. A hinge with limits has the same, its two angles and how hard it turns. A slide has its way, a direction to turn about, one across it and the point for each body, its two ends and how hard it goes. A ragdoll joint has four vectors for each body with the point as the last, and six numbers. The last three end with what drives them: a byte for its kind, and 0, 25, 18 or 17 bytes for the kinds 0 to 3. In files up to the second user version 16 nothing drives them, a hinge with limits has seven vectors (the point, the line and two more, then the point, the line and one more), and a ragdoll joint six (the point and two more, for each body).
+- tag: documented
+- source: https://github.com/niftools/nifxml/blob/292bb9403cbf4052c58d66e80906b6bde1700779/nif.xml
+- method: read, 2026-12-26
+- tried: rung 1
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A joint of the game that these fields do not use up exactly.
+
+### C41
+
+- claim: `bhkMalleableConstraint` and `bhkBreakableConstraint` have the 16 bytes of C39, the number of a kind (0 ball, 1 hinge, 2 hinge with limits, 6 slide, 7 ragdoll joint, 8 spring, and 13 for one that gives way in one that breaks), the 16 bytes once more, and the fields of that kind. One that gives way ends with its strength, and one that breaks with 5 bytes. The bodies of the outer 16 bytes are the ones that are held.
+- tag: hypothesis
+- source: none
+- method: none: no source states it
+- tried: rung 1: the description has these fields, and does not say which of the two pairs counts. Rung 2: observation:wind-model-counts has 191 such joints in the two games, all of which these fields use up, and did not look at the pairs
+- date: 2026-12-27
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A joint of the game that names two pairs of bodies, of which the inner one fits what is drawn.
+
+### C42
+
+- claim: `bhkBallSocketConstraintChain` is a row of balls: the number of its points as 32 bits, the points, four numbers on how stiff it is, the number of its bodies as 32 bits, a link to each, and the 16 bytes of C39. It has two points for each link and one body more than links.
+- tag: documented
+- source: https://github.com/niftools/nifxml/blob/292bb9403cbf4052c58d66e80906b6bde1700779/nif.xml
+- method: read, 2026-12-26
+- tried: rung 1
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A chain of the game whose numbers do not fit so.
+
+### C43
+
+- claim: The first two points of a chain hold its first and its second body, the next two the second and the third, and so on. The points of all joints are in the unit of the physics (C11), and go through the place of their body as its shapes do.
+- tag: hypothesis
+- source: none
+- method: none: no source states it
+- tried: rung 1: the description names the fields and no unit. Rung 2: observation:wind-model-counts finds the two points less than a unit from each other in 635 of 686 joints, which fits the unit, and no chain
+- date: 2026-12-27
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A joint of the game whose two points are far from each other when both bodies are at rest.
+
+### C44
+
+- claim: A body with 0 in its last 32 bits (C3) is not moved by the wind. Numbers other than 0 and 1 have no known meaning.
+- tag: hypothesis
+- source: none
+- method: none: no source states it
+- tried: rung 1: the description gives only the meaning of 1. The reader keeps the number. Rung 2: observation:wind-model-counts finds 0 in 33,697 bodies, 1 in 10 and no other number
+- date: 2026-12-27
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A body of the game with a 0 there that the wind moves.
 
 ## Hidden nodes
 

@@ -10,7 +10,9 @@ use std::sync::LazyLock;
 
 use libfuzzer_sys::fuzz_target;
 use nvdata_nif::model::Transform;
-use nvdata_nif::solid::{Filter, Form, Material, SolidBody, SolidModel, SolidShape};
+use nvdata_nif::solid::{
+    Filter, Form, Joint, JointEnd, JointKind, Material, SolidBody, SolidModel, SolidShape,
+};
 
 static SOUND: LazyLock<Vec<u8>> = LazyLock::new(|| {
     let shape = |x: f32, filter, form| SolidShape {
@@ -57,8 +59,22 @@ static SOUND: LazyLock<Vec<u8>> = LazyLock::new(|| {
         ..SolidBody::default()
     };
     let first = shapes[..1].to_vec();
+    let joint = |kind| Joint {
+        kind,
+        ends: [0, 1].map(|body| {
+            Some(JointEnd {
+                body,
+                point: [7.0; 3],
+            })
+        }),
+        axis: None,
+    };
+    let second = SolidBody {
+        joints: JointKind::ALL.map(joint).to_vec(),
+        ..body(shapes)
+    };
     let model = SolidModel {
-        bodies: vec![body(first), body(shapes)],
+        bodies: vec![body(first), second],
         left_out: Vec::new(),
     };
     let file = model.to_file().and_then(|file| file.write());
@@ -99,6 +115,12 @@ fuzz_target!(|data: &[u8]| {
     };
     for body in &model.bodies {
         assert!(!body.shapes.is_empty() && body.mass >= 0.0);
+        for joint in &body.joints {
+            for end in joint.ends.iter().flatten() {
+                assert!(end.body < model.bodies.len());
+                assert!(end.point.iter().all(|n| n.is_finite()));
+            }
+        }
         for shape in &body.shapes {
             assert!(shape.place.scale > 0.0);
             let (points, radius) = numbers(&shape.form);

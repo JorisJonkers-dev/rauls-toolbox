@@ -9,6 +9,7 @@
 mod blocks;
 mod kinds;
 mod menus_faces_trees;
+mod moving;
 mod particles;
 mod readers;
 
@@ -205,7 +206,8 @@ fn read_piece(piece: &Piece<'_>, done: impl Fn(u64)) -> Seen {
                 let kind = kinds::of(&source.extension(), outermost(folder, source));
                 seen.1.add(source.root, row(kind), "loose", 1);
                 seen.1.add(source.root, row(kind), "bytes", bytes);
-                look(&mut seen, source, kind, || read_loose(source, kind));
+                let name = source.name();
+                look(&mut seen, source, kind, &name, || read_loose(source, kind));
                 if kind.extension != "bsa" {
                     done(bytes);
                 }
@@ -222,7 +224,7 @@ fn read_piece(piece: &Piece<'_>, done: impl Fn(u64)) -> Seen {
                 let kind = kinds::of(extension(entry.path()), folder);
                 seen.1.add(source.root, row(kind), "packed", 1);
                 seen.1.add(source.root, row(kind), "bytes", bytes);
-                look(&mut seen, source, kind, || {
+                look(&mut seen, source, kind, entry.path(), || {
                     let file = file.as_mut().map_err(|_| readers::UNREADABLE)?;
                     let bytes = archive.extract(file, entry, MOST_BYTES);
                     bytes.map_err(|error| readers::packed_class(&error))
@@ -261,11 +263,12 @@ fn read_loose(source: &Source, kind: Kind) -> Result<Vec<u8>, &'static str> {
     Ok(bytes)
 }
 
-/// Gives a file to the reader of its kind, when `nvdata` has one, and counts what came out.
+/// Gives a file to the reader of its kind, when `nvdata` has one, and counts what came out. `name` is that of the file.
 fn look(
     (findings, table): &mut Seen,
     source: &Source,
     kind: Kind,
+    name: &str,
     bytes: impl FnOnce() -> Result<Vec<u8>, &'static str>,
 ) {
     findings.checked(source.root);
@@ -277,7 +280,7 @@ fn look(
     guarded(findings, "every_file", source, |_| {
         outcome = match bytes() {
             Ok(bytes) if bytes.is_empty() => Outcome::refused(readers::EMPTY),
-            Ok(bytes) => reader(&bytes, source.root),
+            Ok(bytes) => reader(&bytes, source.root, name),
             Err(why) => Outcome::refused(why),
         };
     });

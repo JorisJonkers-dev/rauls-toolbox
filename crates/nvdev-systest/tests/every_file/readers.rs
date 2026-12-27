@@ -19,7 +19,7 @@ use nvdata_records::{Game, Schema};
 use nvdata_testkit::game_data::RootKind;
 
 use super::kinds::{self, Kind};
-use super::{blocks, menus_faces_trees as others, particles};
+use super::{blocks, menus_faces_trees as others, moving, particles};
 
 pub const EMPTY: &str = "it has no bytes";
 pub const UNREADABLE: &str = "it cannot be read from the disk";
@@ -61,29 +61,30 @@ pub fn is_no_loss(why: &str) -> bool {
     [HIDDEN, NOTHING].contains(&why)
 }
 
-type Reader = fn(&[u8], RootKind) -> Outcome;
+/// It gets the bytes of a file, its root and its name.
+type Reader = fn(&[u8], RootKind, &str) -> Outcome;
 
 /// The reader for files of this kind. The archives have none here: their index is read before.
 pub fn of(kind: Kind) -> Option<Reader> {
     if kind == kinds::MENU {
-        return Some(|bytes, _| Outcome::of(others::menu(bytes)));
+        return Some(|bytes, _, _| Outcome::of(others::menu(bytes)));
     }
     Some(match kind.extension {
-        "nif" => |bytes, _| match model(bytes) {
+        "nif" => |bytes, _, name| match model(bytes, name) {
             Ok((left, parts)) => Outcome::Read(left, parts),
             Err(why) => Outcome::Refused(why),
         },
-        "kf" => |bytes, _| Outcome::of(animation(bytes)),
-        "dds" => |bytes, _| match texture(bytes) {
+        "kf" => |bytes, _, _| Outcome::of(animation(bytes)),
+        "dds" => |bytes, _, _| match texture(bytes) {
             Ok((left, rows)) => Outcome::Read(left, rows),
             Err(why) => Outcome::Refused(why),
         },
-        "esm" | "esp" => |bytes, root| Outcome::of(plugin(bytes, root)),
-        "egm" => |bytes, _| Outcome::of(others::face("egm", bytes)),
-        "egt" => |bytes, _| Outcome::of(others::face("egt", bytes)),
-        "tri" => |bytes, _| Outcome::of(others::face("tri", bytes)),
-        "ctl" => |bytes, _| Outcome::of(others::face("ctl", bytes)),
-        "spt" => |bytes, _| Outcome::of(others::tree(bytes)),
+        "esm" | "esp" => |bytes, root, _| Outcome::of(plugin(bytes, root)),
+        "egm" => |bytes, _, _| Outcome::of(others::face("egm", bytes)),
+        "egt" => |bytes, _, _| Outcome::of(others::face("egt", bytes)),
+        "tri" => |bytes, _, _| Outcome::of(others::face("tri", bytes)),
+        "ctl" => |bytes, _, _| Outcome::of(others::face("ctl", bytes)),
+        "spt" => |bytes, _, _| Outcome::of(others::tree(bytes)),
         _ => return None,
     })
 }
@@ -270,9 +271,9 @@ fn is_of_particles(kind: &str) -> bool {
 }
 
 /// Reads what is drawn of a model, its skins, its solid shapes, its animations and its particles, and counts how its parts
-/// look and what its particles are. A model is refused when nothing of it can be drawn; the others only make it one that is
+/// look, what its particles are and what moves in the wind. A model is refused when nothing of it can be drawn; the others only make it one that is
 /// read in part.
-fn model(bytes: &[u8]) -> Result<(Left, Parts), &'static str> {
+fn model(bytes: &[u8], name: &str) -> Result<(Left, Parts), &'static str> {
     let file = NifFile::read_ignoring_trailing_bytes(bytes).map_err(|error| nif_class(&error))?;
     let drawn = Model::of(&file).map_err(|error| model_class(&error))?;
     let mut left = Blocks::of(&file);
@@ -299,18 +300,19 @@ fn model(bytes: &[u8]) -> Result<(Left, Parts), &'static str> {
             }
         }
     }
-    match Motion::of(&file) {
+    let (motion, solid) = (Motion::of(&file), SolidModel::of(&file));
+    match &motion {
         Ok(motion) => {
             if !motion.sequences.is_empty() {
                 left.know("NiControllerManager");
             }
             left.take(&motion.left_out, &[]);
         }
-        Err(error) => left.without("the animations of a model", &error),
+        Err(error) => left.without("the animations of a model", error),
     }
-    match SolidModel::of(&file) {
+    match &solid {
         Ok(solid) => left.take(&solid.left_out, &[]),
-        Err(error) => left.without("the solid shapes of a model", &error),
+        Err(error) => left.without("the solid shapes of a model", error),
     }
     left.take(&drawn.left_out, another);
     // What turns with the camera is read by the other reader. This one looks at parts that are hidden too, so what is
@@ -329,6 +331,8 @@ fn model(bytes: &[u8]) -> Result<(Left, Parts), &'static str> {
     let mut all = count(parts.clone());
     particles::count(&read, &mut all);
     particles::rows(parts, &read, &mut all);
+    let (solid, motion) = (solid.as_ref().ok(), motion.as_ref().ok());
+    moving::count(name, &file, solid, motion, &mut all);
     Ok((left.finish(), all))
 }
 

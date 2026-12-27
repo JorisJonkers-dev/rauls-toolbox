@@ -2228,6 +2228,7 @@ dependencies = [
  "nvmod-testkit",
  "nvplay-install",
  "nvplay-ownership",
+ "nvsim-scenery",
  "raul-cli",
  "raul-jobs",
  "serde_json",
@@ -3057,12 +3058,15 @@ name = "nvsim-scenery"
 version = "0.0.0"
 dependencies = [
  "nvbase-discover",
+ "nvdata-nif",
+ "nvdata-precedence",
  "nvdata-records",
  "nvdata-resolve",
  "nvdata-testkit",
  "nvsim-core",
  "nvsim-testkit",
  "nvsim-world",
+ "toml",
  "workspace-hack",
 ]
 

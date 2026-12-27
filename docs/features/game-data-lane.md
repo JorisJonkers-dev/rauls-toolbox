@@ -43,6 +43,8 @@ its folder. The same text is in the window.
   shape of a model that is not hidden, and it counts once in a row. These rows count parts and no loss. A texture that no
   file has is in another table. The same table has the systems of particles, their modifiers and their controllers by their
   type, and counts what the guesses on them rest on (`specs/observations/particle-files.md`).
+  It also says how many models [the wind moves](wind-marks.md), how, and by which sign, and which of our own words was in a name
+  when that was the sign (`specs/observations/wind-model-counts.md`).
 - **How the textures are stored**: how many are of each kind, such as DXT1 or BC7, how many have a longer side of up to so many
   pixels, how many have every smaller size, some or none, how many have six sides, and how many the engine has to unpack
   because a side is no multiple of four.

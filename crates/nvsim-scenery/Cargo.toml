@@ -13,10 +13,13 @@ build = "build.rs"
 role = "domain"
 
 [dependencies]
+nvdata-nif = { path = "../nvdata-nif" }
+nvdata-precedence = { path = "../nvdata-precedence" }
 nvdata-records = { path = "../nvdata-records" }
 nvdata-resolve = { path = "../nvdata-resolve" }
 nvsim-core = { path = "../nvsim-core" }
 nvsim-world = { path = "../nvsim-world" }
+toml.workspace = true
 workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
 
 [dev-dependencies]

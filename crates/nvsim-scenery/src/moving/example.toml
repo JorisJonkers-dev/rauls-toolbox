@@ -1,0 +1,26 @@
+# What swings in the wind, for a made-up mod.
+version = 1
+
+# A cloth on a pole. Only the part with this name waves.
+[[model]]
+file = "clutter/made-up/banner.nif"
+moves = "cloth"            # cloth, hanging, line, bush, tree or still
+fastened = "left"          # top, left, right, bottom or corners
+stiff = 0.3                # 0 is silk, 1 is a board
+parts = ["Sheet"]
+
+# A lamp that swings about the hook in the ceiling.
+[[model]]
+file = "clutter/made-up/lamp.nif"
+moves = "hanging"
+fastened = [0.0, 0.0, 128.0]
+
+# A rope between two houses. It is always held at its two ends.
+[[model]]
+file = "clutter/made-up/rope.nif"
+moves = "line"
+
+# A curtain of iron, which the engine took for one of cloth.
+[[model]]
+file = "clutter/made-up/iron-curtain.nif"
+moves = "still"

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! A file from solid shapes that were made in code, for tests and examples.
 
-use super::{Filter, Form, Material, SolidBody, SolidModel, SolidShape, UNITS};
+use super::{Filter, Form, Joint, Material, SolidBody, SolidModel, SolidShape, UNITS};
 use crate::block::{Body, NiNode, NiTriStripsData, names};
 use crate::error::{NifError, Result};
 use crate::file::NifFile;
@@ -23,7 +23,7 @@ impl SolidModel {
     /// # Errors
     /// [`NifError::Inconsistent`] when a body has no shape, or shapes with several scales, a shape that is no mesh has
     /// a filter of its own, a mesh has a triangle with a corner that is not there, or a mesh without a filter has more
-    /// than 65,535 triangles.
+    /// than 65,535 triangles, a joint names a body that is not there, or what has no line to turn about has one.
     pub fn to_file(&self) -> Result<NifFile> {
         let mut out = Blocks::default();
         let node = |av, children| NiNode {
@@ -34,6 +34,7 @@ impl SolidModel {
         let root = av(-1, false, &Transform::default());
         out.add(names::NODE, Body::Node(node(root, Vec::new())))?;
         let mut children = Vec::new();
+        let mut made = Vec::new();
         for body in &self.bodies {
             let first = body.shapes.first();
             let scale = first.map_or(1.0, |shape| shape.place.scale);
@@ -55,7 +56,12 @@ impl SolidModel {
             let at = out.list.len();
             out.add(b"bhkRigidBody", Body::Opaque(Vec::new()))?;
             let shape = out.shapes(&body.shapes, scale)?;
-            out.list[at].body = Body::Opaque(fields(body, shape));
+            made.push(Made { at, shape, scale });
+        }
+        for (body, own) in self.bodies.iter().zip(&made) {
+            let joints = body.joints.iter().map(|joint| out.joint(joint, &made));
+            let joints = joints.collect::<Result<Vec<i32>>>()?;
+            out.list[own.at].body = Body::Opaque(fields(body, own.shape, &joints)?);
         }
         if let Body::Node(root) = &mut out.list[0].body {
             root.children = children;
@@ -64,13 +70,22 @@ impl SolidModel {
     }
 }
 
+/// A body that waits for its joints.
+struct Made {
+    /// The number of its block.
+    at: usize,
+    shape: i32,
+    /// The scale of the node that it hangs from.
+    scale: f32,
+}
+
 fn put_filter(out: &mut Vec<u8>, filter: Filter) {
     out.extend_from_slice(&[filter.layer, filter.flags]);
     put_u16(out, filter.group);
 }
 
 /// The fields of a body (claim C3). What the reader does not take is 0.
-fn fields(body: &SolidBody, shape: i32) -> Vec<u8> {
+fn fields(body: &SolidBody, shape: i32, joints: &[i32]) -> Result<Vec<u8>> {
     let mut out = Vec::new();
     put_i32(&mut out, shape);
     put_filter(&mut out, body.filter);
@@ -83,9 +98,9 @@ fn fields(body: &SolidBody, shape: i32) -> Vec<u8> {
     out.resize(out.len() + 28, 0);
     out.extend_from_slice(&[body.motion, 0, 0, body.quality]);
     out.resize(out.len() + 12, 0);
-    put_u32(&mut out, 0); // joints
-    put_u32(&mut out, 0);
-    out
+    put_i32s_counted(&mut out, joints, "joints")?;
+    put_u32(&mut out, body.wind.0);
+    Ok(out)
 }
 
 /// A place or a way in the unit of the physics.
@@ -106,6 +121,46 @@ fn put_wide(out: &mut Vec<u8>, point: [f32; 3], last: f32) {
 }
 
 impl Blocks {
+    /// A joint in the newer order of its fields, with zeros for what the reader does not take.
+    fn joint(&mut self, joint: &Joint, bodies: &[Made]) -> Result<i32> {
+        let layout = joint.kind.layout(false);
+        let mut out = Vec::new();
+        let mut vectors = vec![[0.0; 3]; layout.vectors];
+        put_u32(&mut out, 2);
+        for (end, at) in joint.ends.iter().zip(layout.points) {
+            let Some(end) = end else {
+                put_i32(&mut out, -1);
+                continue;
+            };
+            let there = bodies.get(end.body);
+            let body = there.ok_or(NifError::Inconsistent(
+                "a joint of a body that is not there",
+            ))?;
+            put_i32(&mut out, i32::try_from(body.at).unwrap_or(-1));
+            vectors[at] = small(end.point.map(|n| n / body.scale));
+        }
+        put_u32(&mut out, 1); // when it is worked out
+        if let Some(axis) = joint.axis {
+            let axes = layout
+                .axes
+                .filter(|_| joint.ends.iter().any(Option::is_some));
+            for at in axes.ok_or(NifError::Inconsistent(
+                "a joint with a line that it cannot have",
+            ))? {
+                vectors[at] = axis;
+            }
+        }
+        for vector in vectors {
+            put_f32s(&mut out, &vector);
+            put_f32s(&mut out, &[0.0]);
+        }
+        out.resize(
+            out.len() + 4 * layout.numbers + usize::from(layout.motor),
+            0,
+        );
+        self.add(joint.kind.block().as_bytes(), Body::Opaque(out))
+    }
+
     fn shapes(&mut self, shapes: &[SolidShape], scale: f32) -> Result<i32> {
         let mut links = Vec::new();
         for shape in shapes {

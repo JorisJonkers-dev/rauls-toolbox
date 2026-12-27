@@ -2,10 +2,11 @@
 //! What a model is made of for a body that bumps into it, as plain data: its bodies with their solid shapes, each with
 //! its place in the space of the model, in units of the plugin files.
 //!
-//! What is known of these blocks is in `specs/nif/solid-shapes.md`, and the claims C1 to C38 here are its claims. The
+//! What is known of these blocks is in `specs/nif/solid-shapes.md`, and the claims C1 to C44 here are its claims. The
 //! shapes are given as they are: nothing is united, a hull stays a set of points, and what a body does with them is not
 //! decided here.
 
+mod joints;
 mod read;
 mod write;
 
@@ -14,6 +15,8 @@ use crate::file::NifFile;
 use crate::links::{Result, wrong};
 use crate::model::{HIDDEN, LeftOut, Transform, Walk, Why};
 use crate::motion::LARGEST;
+use joints::Joints;
+pub use joints::{Joint, JointEnd, JointKind};
 
 /// How many units of a plugin file one unit of the physics is (claim C11, `[hypothesis]`).
 pub const UNITS: f32 = 7.0;
@@ -48,8 +51,31 @@ pub struct SolidBody {
     pub quality: u8,
     /// What it weighs, in kilograms. 0 stands for what nothing can move (claim C8).
     pub mass: f32,
+    /// Whether the wind moves it.
+    pub wind: WindFlags,
     /// Its shapes, in the order of the file. There is one at least.
     pub shapes: Vec<SolidShape>,
+    /// What holds it and another body together, when its own block names that. The other body does not have it.
+    pub joints: Vec<Joint>,
+}
+
+/// Whether the wind moves a body, as the number of the file (claims C3 and C44).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Hash)]
+pub struct WindFlags(pub u32);
+
+impl WindFlags {
+    /// The wind moves it.
+    pub const MOVES: Self = Self(1);
+
+    /// Whether the wind moves it, or nothing for a number of which no documentation says what it means.
+    #[must_use]
+    pub const fn moves(self) -> Option<bool> {
+        match self.0 {
+            0 => Some(false),
+            1 => Some(true),
+            _ => None,
+        }
+    }
 }
 
 /// Which kind of thing something is, for whoever decides what meets what (claim C7).
@@ -207,7 +233,8 @@ impl SolidModel {
     /// [`MAX_BYTES`](crate::MAX_BYTES).
     pub fn of(file: &NifFile) -> Result<Self> {
         let mut walk = Walk::new(file)?;
-        let mut bodies = Vec::new();
+        let mut bodies: Vec<SolidBody> = Vec::new();
+        let mut joints = Joints::default();
         // The next one is at the end.
         let mut waiting = Vec::new();
         for root in file.roots.iter().rev() {
@@ -220,8 +247,15 @@ impl SolidModel {
             }
         }
         while let Some(next) = waiting.pop() {
-            bodies.extend(visit(&mut walk, &next, &mut waiting)?);
+            let number = bodies.len();
+            bodies.extend(visit(
+                &mut walk,
+                &next,
+                &mut waiting,
+                (number, &mut joints),
+            )?);
         }
+        joints.finish(&mut walk.links, &mut bodies);
         Ok(Self {
             bodies,
             left_out: walk.links.left_out,
@@ -237,7 +271,12 @@ struct Next {
 }
 
 /// The body of a node or a drawn shape. What hangs from it waits.
-fn visit(walk: &mut Walk<'_>, next: &Next, waiting: &mut Vec<Next>) -> Result<Option<SolidBody>> {
+fn visit(
+    walk: &mut Walk<'_>,
+    next: &Next,
+    waiting: &mut Vec<Next>,
+    joints: (usize, &mut Joints),
+) -> Result<Option<SolidBody>> {
     let block = next.block;
     walk.enter(block)?;
     if let Some(node) = walk.node(block)? {
@@ -251,10 +290,10 @@ fn visit(walk: &mut Walk<'_>, next: &Next, waiting: &mut Vec<Next>) -> Result<Op
                 });
             }
         }
-        read::body(&mut walk.links, block, &node.av, &outer, hidden)
+        read::body(&mut walk.links, joints, block, &node.av, &outer, hidden)
     } else if let Some(shape) = walk.shape(block)? {
         let (outer, hidden) = place(walk, next, &shape.av)?;
-        read::body(&mut walk.links, block, &shape.av, &outer, hidden)
+        read::body(&mut walk.links, joints, block, &shape.av, &outer, hidden)
     } else {
         walk.links.leave_out(block, Why::Unknown);
         Ok(None)

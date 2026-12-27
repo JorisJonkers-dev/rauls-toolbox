@@ -32,5 +32,5 @@ notes = "Ours: about the point from which a thing hangs. Packages N3 and N4. Nee
 [[item]]
 id = "marks_of_mods"
 title = "Takes files of players and mods that say which model swings and how"
-status = "missing"
-notes = "Ours: a small text file; those of several mods are stacked in the order of the mods. Package N3."
+status = "partial"
+notes = "Ours: a small text file; those of several mods are stacked in the order of the mods. Package N3. Built: reading, writing and stacking them, and the rule that asks them. Missing: the engine loads no such file yet (package N4)."

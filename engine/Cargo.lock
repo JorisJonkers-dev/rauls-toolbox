@@ -5092,10 +5092,13 @@ name = "nvsim-scenery"
 version = "0.0.0"
 dependencies = [
  "nvbase-discover",
+ "nvdata-nif",
+ "nvdata-precedence",
  "nvdata-records",
  "nvdata-resolve",
  "nvsim-core",
  "nvsim-world",
+ "toml",
  "workspace-hack",
 ]
 

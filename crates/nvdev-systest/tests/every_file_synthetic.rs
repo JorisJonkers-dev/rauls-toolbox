@@ -736,3 +736,35 @@ fn the_particles_of_models_are_counted_by_their_kinds() {
         }
     }
 }
+
+#[test]
+fn what_moves_in_the_wind_is_counted_and_of_a_name_only_our_own_word_is_said() {
+    let world = TempDir::new("every-file-wind");
+    let data = world.path().join("fnv").join("Data");
+    // A sheet that hangs, and nothing in the file says what it is.
+    let sheet = Model {
+        parts: vec![ModelPart {
+            positions: vec![[0.0; 3], [70.0, 0.0, 0.0], [70.0, 0.0, 50.0]],
+            double_sided: true,
+            ..triangle()
+        }],
+        left_out: Vec::new(),
+    };
+    let sheet = sheet.to_file().unwrap().write().unwrap();
+    // The name counts in a folder and in an archive, and that of the folder counts nowhere.
+    write_file(&data, "meshes/made/PlantedFlag01.nif", &sheet);
+    write_file(&data, "meshes/flags/planted.nif", &sheet);
+    let archive = BsaBuilder::new().file("meshes\\made\\plantedflag02.nif", &sheet);
+    write_file(&data, "made.bsa", &archive.build());
+
+    let (_, table) = looked_at(world.path());
+    let models = |what, which| table.number(GAME, [PART_ROWS, what, which, ""], "files");
+    assert_eq!(models("what moves in the wind", "cloth"), 2);
+    assert_eq!(models("what moves in the wind", "still"), 1);
+    let why = "why it does or does not";
+    assert_eq!(models(why, "a word in a name says so"), 2);
+    assert_eq!(models(why, "nothing in its file says that it moves"), 1);
+    assert_eq!(models("a word in a name", "flag"), 2);
+    let text = table.text().to_lowercase();
+    assert!(!text.contains("planted"), "{text}");
+}
