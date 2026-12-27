@@ -457,25 +457,32 @@ impl Solid {
     /// What is wrong with it, if something is: `write` refuses it then.
     #[must_use]
     pub fn problem(&self) -> Option<String> {
-        let sound = match self {
-            Self::Box { centre, half, yaw } => centre
-                .iter()
-                .chain(half)
-                .chain([yaw])
-                .all(|n| n.is_finite()),
-            Self::Hull(points) | Self::Mesh(points, _) => {
-                points.iter().flatten().all(|n| n.is_finite())
+        const MOST: usize = u16::MAX as usize;
+        let (numbers, points): (&[f32], &[[f32; 3]]) = match self {
+            Self::Box { half, yaw, .. } if half.iter().any(|n| *n < 0.0) || !yaw.is_finite() => {
+                return Some("a solid box with a side or a turn that is none".to_owned());
             }
+            Self::Box { centre, half, .. } => (centre, std::slice::from_ref(half)),
+            Self::Hull(points) | Self::Mesh(points, _) => (&[], points),
         };
-        if !sound {
+        if !numbers
+            .iter()
+            .chain(points.iter().flatten())
+            .all(|n| n.is_finite())
+        {
             return Some("a solid with a number that is none".to_owned());
+        }
+        if points.is_empty() {
+            return Some("a solid without a point".to_owned());
         }
         let Self::Mesh(points, triangles) = self else {
             return None;
         };
-        let count = points.len();
-        if count > usize::from(u16::MAX) {
-            return Some(format!("a solid mesh with {count} points"));
+        let [count, faces] = [points.len(), triangles.len()];
+        if faces == 0 || count > MOST || faces > MOST {
+            return Some(format!(
+                "a solid mesh with {count} points and {faces} triangles"
+            ));
         }
         let number = triangles.iter().flatten().max();
         let number = number.filter(|number| **number as usize >= count);
@@ -866,22 +873,40 @@ mod tests {
 
     #[test]
     fn a_solid_with_something_wrong_says_what() {
-        let mesh = |count: usize, last: u32| {
-            let solid = Solid::Mesh(vec![[0.0; 3]; count], vec![[0, 1, last]]);
-            solid.problem().unwrap_or_default()
+        let said = |solid: Solid| solid.problem().unwrap_or_default();
+        let mesh = |count: usize, faces: usize, last: u32| {
+            said(Solid::Mesh(
+                vec![[0.0; 3]; count],
+                vec![[0, 1, last]; faces],
+            ))
         };
-        assert_eq!(mesh(3, 2), "");
-        assert_eq!(mesh(3, 3), "a solid mesh with point 3 of 3");
-        assert_eq!(mesh(65_535, 65_534), "");
-        assert_eq!(mesh(65_536, 2), "a solid mesh with 65536 points");
-        let long = |half: f32| Solid::Box {
-            centre: [0.0; 3],
-            half: [1.0, half, 1.0],
-            yaw: 0.0,
+        assert_eq!(mesh(3, 1, 2), "");
+        assert_eq!(mesh(3, 1, 3), "a solid mesh with point 3 of 3");
+        assert_eq!(mesh(65_535, 65_535, 65_534), "");
+        let many = "a solid mesh with 65536 points and 1 triangles";
+        assert_eq!(mesh(65_536, 1, 2), many);
+        let many = "a solid mesh with 3 points and 65536 triangles";
+        assert_eq!(mesh(3, 65_536, 2), many);
+        assert_eq!(mesh(3, 0, 2), "a solid mesh with 3 points and 0 triangles");
+
+        let long = |half: f32, yaw: f32| {
+            let half = [1.0, half, 1.0];
+            let centre = [0.0; 3];
+            said(Solid::Box { centre, half, yaw })
         };
-        assert_eq!(long(1.0).problem(), None);
-        assert!(long(f32::NAN).problem().is_some());
-        assert!(Solid::Hull(vec![[f32::INFINITY; 3]]).problem().is_some());
+        assert_eq!(long(1.0, 0.5), "");
+        let side = "a solid box with a side or a turn that is none";
+        assert_eq!(long(-1.0, 0.0), side);
+        assert_eq!(long(1.0, f32::NAN), side);
+        assert_eq!(long(f32::NAN, 0.0), "a solid with a number that is none");
+
+        let hull = |points: Vec<[f32; 3]>| said(Solid::Hull(points));
+        assert_eq!(hull(vec![[1.0; 3]]), "");
+        assert_eq!(hull(Vec::new()), "a solid without a point");
+        assert_eq!(
+            hull(vec![[f32::INFINITY; 3]]),
+            "a solid with a number that is none"
+        );
     }
 
     #[test]
