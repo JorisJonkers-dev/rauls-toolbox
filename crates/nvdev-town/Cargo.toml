@@ -14,12 +14,13 @@ build = "build.rs"
 role = "support"
 
 # All that the kits and the way to the files take, so that no builder of a kit changes this file and the lock:
-# - nvbase-digest, nvbase-fetch, nvbase-jobs: a source with an address and a digest is fetched when somebody asks (people)
+# - nvbase-digest, nvbase-fetch, nvbase-fetch-curl, nvbase-jobs: a source with an address and a digest is fetched when somebody asks (people)
 # - nvdata-face: the three files of a face (people)
 # - nvdata-land, nvdata-nif, nvdata-testkit, nvsim-testkit, serde_json: the plugin, the archive and the views
 [dependencies]
 nvbase-digest = { path = "../nvbase-digest" }
 nvbase-fetch = { path = "../nvbase-fetch" }
+nvbase-fetch-curl = { path = "../nvbase-fetch-curl" }
 nvbase-jobs = { path = "../nvbase-jobs" }
 nvdata-face = { path = "../nvdata-face" }
 nvdata-land = { path = "../nvdata-land", features = ["writer"] }
@@ -39,14 +40,6 @@ tempfile.workspace = true
 
 [build-dependencies]
 nvbase-discover = { path = "../nvbase-discover" }
-
-# Nothing uses these yet. The ticket next to each brings the use and takes the line out.
-[package.metadata.cargo-machete]
-ignored = [
-    "nvbase-fetch",  # #712
-    "nvbase-jobs",   # #712
-    "nvdata-face",   # #712
-]
 
 [lints]
 workspace = true
