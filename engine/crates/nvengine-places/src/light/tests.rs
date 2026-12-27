@@ -10,7 +10,7 @@ use nvengine_input::InputPlugins;
 use nvengine_loop::LoopPlugins;
 use nvengine_mirror::MirrorPlugins;
 use nvengine_render::place::FogState;
-use nvengine_render::{LightState, RenderPlugins, Scene};
+use nvengine_render::{LightState, RenderPlugins, Scene, light_of_number};
 use nvengine_settings::SettingValue;
 use nvengine_sky::WeatherFog;
 use nvengine_world::WorldPlugins;
@@ -33,6 +33,11 @@ const ANNA: u32 = 0x10;
 
 fn inside(cell: u32) -> Space {
     Space::Inside(id(0, cell))
+}
+
+/// The light of a white lamp with half of its strength: that of half of the number 1.
+pub fn half() -> f32 {
+    light_of_number(Vec3::splat(0.5)).x
 }
 
 /// A white lamp in the hall that reaches four metres and has half of its strength.
@@ -240,10 +245,10 @@ fn a_limit_makes_far_lamps_darker_and_takes_none_away_that_is_near() {
             .map(|lamp| (lamp.0, lamp.1.colour.x))
             .collect::<Vec<_>>()
     };
-    assert_eq!(colours(&mut app), [(1, 0.5), (13, 0.25)]);
+    assert_eq!(colours(&mut app), [(1, half()), (13, half() / 2.0)]);
     // The camera goes there.
     app.world_mut().resource_mut::<CameraState>().place.x = 11.0;
-    assert_eq!(colours(&mut app), [(1, 0.5), (13, 0.5), (24, 0.25)]);
+    assert_eq!(colours(&mut app), [(1, half()), (13, half()), (24, half() / 2.0)]);
 }
 
 #[test]
@@ -401,13 +406,13 @@ fn a_lamp_flickers_by_the_ticks_of_the_game_and_rests_while_the_world_does() {
         app.insert_resource(TimeUpdateStrategy::ManualDuration(wall));
         app.update();
         let lamps = shown(&app);
-        assert_eq!(lamps[1].1.colour, Vec3::splat(0.5));
-        lamps[0].1.colour.x
+        assert_eq!(lamps[1].1.colour, Vec3::splat(half()));
+        lamps[0].1.colour.x / half()
     };
     let light: Vec<_> = (0..30).map(|_| after(33)).collect();
     let (low, high) = light.iter().fold((1.0_f32, 0.0_f32), |(low, high), light| {
         (low.min(*light), high.max(*light))
     });
-    assert!(low < 0.2 && high > 0.48 && high <= 0.5, "{low} {high}");
+    assert!(low < 0.4 && high > 0.96 && high <= 1.0, "{low} {high}");
     assert_eq!(after(0), light[29]);
 }

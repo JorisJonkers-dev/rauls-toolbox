@@ -72,7 +72,7 @@ All of them count while playing. The numbers, and that the finer land is the nea
 
 **The fog outside** is that of the weather, which [nvengine-sky](../nvengine-sky#the-fog-of-the-weather) works out as `WeatherFog`. A weather without fog leaves alone what a program has put there.
 
-**The lamps.** The number that a placed lamp has for its radius is added to the radius of its lamp. Every lamp of a room is in the scene when it is on, and outside every lamp of the cells that are shown and of one more all around. None is ever left out because there are too many. Only the lamps that are other ones now are written again. One that is switched off is out in the frame that shows its tick.
+**The lamps.** The number that a placed lamp has for its radius is added to the radius of its lamp, and the fade multiplies the number of the colour, not the light: a fade of 2 shows a wall with twice the number. Every lamp of a room is in the scene when it is on, and outside every lamp of the cells that are shown and of one more all around. None is ever left out because there are too many. Only the lamps that are other ones now are written again. One that is switched off is out in the frame that shows its tick.
 
 **Flicker and pulse** are functions of the time of the game and of the id of the lamp. So a lamp looks the same on every machine and after a load, and it rests while the game does. They are in [`flicker.rs`](src/light/flicker.rs), which the request `lamp-flicker` will change and nothing else.
 

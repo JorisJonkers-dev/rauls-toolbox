@@ -14,9 +14,14 @@ use nvsim_light::RoomLight;
 /// How many units of a plugin file a metre has, as in `nvengine_world::axes`.
 pub const UNITS: f32 = 70.0;
 
+/// The three numbers of a colour of a record, with 1 for 255.
+pub fn numbers(colour: [u8; 3]) -> Vec3 {
+    Vec3::from_array(colour.map(f32::from)) / 255.0
+}
+
 /// A colour of a record that falls on things as light.
-pub fn shining(colour: [u8; 3]) -> Vec3 {
-    light_of_number(Vec3::from_array(colour.map(f32::from)) / 255.0)
+fn shining(colour: [u8; 3]) -> Vec3 {
+    light_of_number(numbers(colour))
 }
 
 /// A colour of a record as a screen shows it. That it is stored like the colours of a texture is a `[hypothesis]`, as with

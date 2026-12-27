@@ -4,13 +4,14 @@
 
 use bevy::math::Vec3;
 use nvdata_resolve::FormId;
+use nvengine_render::light_of_number;
 use nvengine_render::place::{LampState, SpotState};
 use nvengine_world::axes::{direction_to_bevy, to_bevy, turn_to_bevy};
 use nvsim_light::LampMark;
 use nvsim_light::stores::near::HangingLamp;
 
 use super::flicker;
-use super::room::{UNITS, shining};
+use super::room::{UNITS, numbers};
 
 /// Where a spot shines that is not turned, with the axes of a plugin file: straight down. That is a `[hypothesis]`, which the
 /// request `lamp-falloff` settles, and so is that its angle is the whole width of the cone.
@@ -31,14 +32,15 @@ pub fn state(
     if !current.is_on || !reaches {
         return None;
     }
-    // Claim C15 of `specs/light/rooms-and-lamps.md` for the fade, and C16 for a lamp that takes light away.
-    let strength = shines.fade.max(0.0) * flicker::share(id, shines.marks, seconds);
+    // Claim C15 of `specs/light/rooms-and-lamps.md` for the fade, which multiplies the numbers of the colour and not its light, and
+    // C16 for a lamp that takes light away.
+    let left = flicker::share(id, shines.marks, seconds);
     let sign = if LampMark::Negative.is_in(shines.marks) {
         -1.0
     } else {
         1.0
     };
-    let colour = shining(shines.colour) * strength * sign;
+    let colour = light_of_number(numbers(shines.colour) * shines.fade.max(0.0)) * left * sign;
     if colour == Vec3::ZERO || !colour.is_finite() {
         return None;
     }
@@ -78,7 +80,7 @@ mod tests {
     use nvsim_testkit::id;
     use nvsim_world::{Position, Space, Turn};
 
-    use super::super::tests::hangs;
+    use super::super::tests::{half, hangs};
     use super::*;
 
     /// The lamp with these marks as the scene gets it.
@@ -94,8 +96,8 @@ mod tests {
     fn every_value_of_a_lamp_is_in_the_scene() {
         let expected = LampState {
             place: Vec3::new(1.0, 3.0, -2.0),
-            // The colour of the record is white, with the fade 0.5.
-            colour: Vec3::splat(0.5),
+            // The colour of the record is white, with the fade 0.5. That is half of its number.
+            colour: Vec3::splat(half()),
             radius: 4.0,
             exponent: 1.5,
             shadow: false,
@@ -103,7 +105,7 @@ mod tests {
         };
         assert_eq!(with(&[]), expected);
         let negative = LampState {
-            colour: Vec3::splat(-0.5),
+            colour: Vec3::splat(-half()),
             ..expected
         };
         assert_eq!(with(&[LampMark::Negative]), negative);
