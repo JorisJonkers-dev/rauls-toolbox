@@ -32,7 +32,7 @@ Files of the game as engine assets. The engine gets every file from here, and no
 
 ## Limits
 
-- There are converters for DDS, and for the geometry, the skins, the skeletons and the animations of NIF and KF. Sounds are not converted here: `nvengine-audio` reads them.
+- There are converters for DDS, for the pictures of the letters of a game (`.tex`), and for the geometry, the skins, the skeletons and the animations of NIF and KF. Sounds are not converted here: `nvengine-audio` reads them.
 - A `Model` rests. A shape with a skin has the pose of the file in it; `SkinnedModel` is what a skeleton moves. Particles and movement inside a `.nif` are left out, and `AssetReport::gaps` counts them.
 - No backend draws more than a plain picture yet. The [material](#the-material-of-the-game) of a part has the rest, and the report counts what is not shown.
 - That the colours of vertices are stored like those of a texture is a `[hypothesis]`.

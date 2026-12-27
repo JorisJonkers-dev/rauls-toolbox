@@ -6,6 +6,7 @@
 
 mod dds;
 mod face;
+mod font;
 mod kf;
 mod material;
 mod nif;
@@ -24,6 +25,7 @@ use crate::report::Gaps;
 
 pub use dds::DdsConverter;
 pub use face::{ColoursConverter, ShapesConverter};
+pub use font::{LettersConverter, solid_in_light};
 pub use kf::KfConverter;
 pub(crate) use material::material;
 pub use nif::NifConverter;
