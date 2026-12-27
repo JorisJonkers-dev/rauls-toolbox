@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! People and creatures whom a plugin put somewhere and whom the simulation does not move yet.
+//! People and creatures whom a plugin put somewhere and whom the simulation does not move.
 //!
-//! The simulation gives a row of a person for the players alone. Everybody else has only their reference, whose object is
-//! a person or a creature. So they stand at its place here, for as long as they have no row of their own.
+//! The simulation gives a row to the players, and near them to everybody in a game in which somebody has a task. Everybody
+//! else has only their reference, whose object is a person or a creature. So they stand at its place here, for as long as
+//! they have no row of their own.
 
 use std::collections::{BTreeMap, BTreeSet};
 
