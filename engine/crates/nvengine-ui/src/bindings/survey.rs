@@ -46,6 +46,8 @@ pub struct Survey {
     pub parts_without_a_tile: usize,
     /// Those of them without which the menu is not shown.
     pub needed_without_a_tile: usize,
+    /// The values that are given to a tile that is not in the file.
+    pub given_in_vain: usize,
     /// The parts whose tile stands outside of the screen.
     pub parts_outside: usize,
     /// The parts whose tile is hidden or has no size.
@@ -79,7 +81,7 @@ pub struct Survey {
 impl Survey {
     /// Every number with its name, for a table.
     #[must_use]
-    pub const fn numbers(&self) -> [(&'static str, usize); 23] {
+    pub const fn numbers(&self) -> [(&'static str, usize); 24] {
         [
             ("pieces", self.pieces),
             ("pieces missing", self.pieces_missing),
@@ -92,6 +94,7 @@ impl Survey {
             ("parts whose tile nobody knows", self.parts_unknown),
             ("parts without a tile", self.parts_without_a_tile),
             ("needed parts without a tile", self.needed_without_a_tile),
+            ("values for a tile that is not there", self.given_in_vain),
             ("parts outside the screen", self.parts_outside),
             ("parts without a size", self.parts_without_a_size),
             ("parts over each other", self.parts_over_each_other),
@@ -215,6 +218,7 @@ fn look(
     let shared = tiles::shared_by(&doc, shared)?;
     let face = FaceOfMenu::new(&doc, shared, Arc::new(binding.clone()));
     let mut face = face.map_err(|problem| Why::Tiles(tiles::tree_problem(problem)))?;
+    survey.given_in_vain = face.in_vain();
     let mut own = face.tree().clone();
     survey.circles = own.settle().circles.len();
     let all = all_tiles(&own);

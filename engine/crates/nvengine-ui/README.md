@@ -122,6 +122,8 @@ Where the options of this engine need more than those of the game, the row gets 
 
 `survey` counts what comes of a menu with the files of a player: pictures and fonts that are missing, parts that are outside the screen or over each other, and why a menu is refused. It names nothing of the files.
 
+**The ground behind what is read** (`src/tiles/face/ground.rs`) lies there when the binding says `ground = true`. `src/contrast.rs` says how dark it is for a colour: a text without the focus keeps the contrast of 4.5 to 1 that the W3C asks for, with white behind the ground. No text on it is dimmer than that. The bindings of the three menus have it, because their texts stand on the picture or on the world.
+
 **The preview of an option** (`src/tiles/face/preview.rs`) has no tile in any file of a game. It gets the largest place in the shape of a screen that nothing of the file is in, as near to the options as it can be, with its buttons and what it costs below it. A screen without such a place has none, and then the arrangement says so.
 
 **Our own face is there** when a file that is wanted is missing or damaged, when a part that the menu needs has no tile, or when there is no room for the parts that the file lacks. `FileMenus::notes` says once which menu and why.

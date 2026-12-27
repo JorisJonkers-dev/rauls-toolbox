@@ -19,6 +19,12 @@ use crate::art::{Shows, Turn, What};
 use crate::letters::{Setting, Written};
 use crate::spinner::Spins;
 
+/// A soft edge of Bevy is a bell curve around the end of the box, and this counts its widths: so many further in the field is
+/// even ([`EVEN`](nvengine_ui::contrast::EVEN)), and so many further out nobody sees it any more.
+const SOFT_INSIDE: f32 = 3.0;
+/// See [`SOFT_INSIDE`].
+const SOFT_OUTSIDE: f32 = 2.5;
+
 /// How the numbers of an arrangement come to the screen: how large one of them is, and where its left and upper end are.
 #[derive(Clone, Copy)]
 pub struct Unit {
@@ -149,7 +155,11 @@ impl<'a> Build<'a> {
         let is_shade = |decor: &Decor| matches!(decor.what, Drawn::Shade { .. });
         // What makes it dark behind the letters is there once. A menu out of a file brings none.
         let is_dark = above.decor.iter().any(is_shade);
-        decor.retain(|decor| decor.depth < 0.0 && !(is_dark && is_shade(decor)));
+        // A ground goes with the letters on it.
+        let is_ground = |decor: &Decor| matches!(decor.what, Drawn::Soft(..));
+        decor.retain(|decor| {
+            decor.depth < 0.0 && !is_ground(decor) && !(is_dark && is_shade(decor))
+        });
         decor.sort_by(|one, other| one.depth.total_cmp(&other.depth));
         for decor in decor {
             self.decor(root, decor, unit);
@@ -333,6 +343,19 @@ impl<'a> Build<'a> {
                 let stops = stops.iter();
                 let stops = stops.map(|(at, paint)| (*at, colour(palette.paint(*paint))));
                 self.pieces[node].fade = Some((stops.collect(), *across));
+            }
+            Drawn::Soft(paint, over) => {
+                let [inside, outside] = [SOFT_INSIDE, SOFT_OUTSIDE];
+                let soft = over * unit.size / (inside + outside);
+                let more = inside * soft;
+                let rect = Rect {
+                    left: rect.left - more,
+                    top: rect.top - more,
+                    width: rect.width + 2.0 * more,
+                    height: rect.height + 2.0 * more,
+                };
+                let node = self.put(Some(within), at(rect));
+                self.pieces[node].soft = Some((colour(palette.paint(*paint)), soft));
             }
             Drawn::Panel(round) => {
                 self.panel(within, at(rect), round * unit.size, self.theme.ground);

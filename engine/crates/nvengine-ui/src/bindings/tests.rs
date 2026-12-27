@@ -112,10 +112,16 @@ fn the_survey_finds_parts_that_are_nowhere_or_over_each_other() {
     let folder = Folder::of(&[menu.clone()]);
     folder.put(menu.file, text.into_bytes());
     let model = survey::as_at_first(Game::NewVegas, &start::id()).unwrap();
+    // Two of the three have no tile. A path goes from the menu down, and leaves nothing out.
+    for tile in ["entries/entry", "entry", "#998"] {
+        let given = format!("\n[[given]]\ntile = \"{tile}\"\nsets = {{ alpha = 0 }}\n");
+        menu.binding.push_str(&given);
+    }
     let binding = Binding::read(&menu.binding).unwrap();
     let found = survey_of(Game::NewVegas, &model, &binding, folder.as_ref());
     assert_eq!(found.parts_without_a_tile, 1, "{found:?}");
     assert_eq!(found.needed_without_a_tile, 1);
+    assert_eq!(found.given_in_vain, 2);
     assert_eq!(found.parts_over_each_other, 1);
     assert_eq!(found.parts_outside, 1);
     assert_eq!(found.refused, Some("a part has no tile"));

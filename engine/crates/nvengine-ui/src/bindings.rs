@@ -13,6 +13,7 @@
 //! ```toml
 //! file = "menus/made/up.xml"       # the menu file, in the data folder
 //! around = "everything"            # what is seen of the menus below: "nothing", "backdrop" or "everything"
+//! ground = true                    # a dark ground with soft edges lies behind everything that is read
 //! about = "help/line"              # the tile in whose place the sentence about the part with the focus stands
 //! behind = ["interface/made/up.dds"] # the picture behind everything: the first of these that is there
 //!
@@ -114,7 +115,7 @@ pub enum Plain {
 }
 
 /// What the program of the game gives a tile that is no part of ours. A menu file leaves such a trait empty, or has in it what
-/// is so before the program does something.
+/// is so before the program does something. Such a value stays, also in a trait that the file works out by itself.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Given {
@@ -196,6 +197,10 @@ pub struct Binding {
     /// What is seen of the menus below.
     #[serde(default, deserialize_with = "around")]
     pub around: Around,
+    /// Whether a dark ground with soft edges lies behind everything that is read, so that one can read it over any picture. It is
+    /// for a file whose texts stand on the picture or on the world itself.
+    #[serde(default)]
+    pub ground: bool,
     /// The tile in whose place the sentence about the part with the focus stands. Nothing: at the lower left end.
     pub about: Option<String>,
     /// The pictures of which the first one that is there fills the screen behind everything, below the folder of textures.

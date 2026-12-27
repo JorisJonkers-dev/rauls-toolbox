@@ -150,7 +150,11 @@ a question. How the file with them works is in [Settings and keys of the engine]
   language that the game was not made for, is one of the free fonts of this engine.
 - **What you installed by hand counts as a mod too**, for `mods`: a loose file in the folder of the game that covers one in an archive of
   the game. A loose file that covers nothing counts as the game's.
-- **An entry that you cannot choose now is as dim as the game has it.** On a bright picture, such as the one of Fallout 3, it is hard to read.
+- **You can read everything over any picture.** A dark ground with soft edges lies behind the entries, the pages, the sentence about an
+  option and the preview, as dark as the colour of the letters needs it: over plain white each text still has a contrast of 4.5 to 1.
+  The games have no such ground, and beside it their picture is as it was.
+- **An entry that you cannot choose now, and a page that is not open, are dim**, but never so dim that you cannot read them. In the games
+  they are dimmer.
 - **With a controller in the hand** a menu shows the pictures of its buttons where the file has a place for them, such as beside Back in
   the settings.
 - **The file that wins counts**, the same as for a model or a sound, for the menu, for what it puts in and for each picture.

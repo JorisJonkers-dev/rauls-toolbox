@@ -3,6 +3,7 @@
 //! The tiles of one menu that is open: they get the values of the parts of ours, and are worked out.
 
 mod draw;
+mod ground;
 mod list_box;
 mod preview;
 
@@ -145,6 +146,10 @@ enum Clicked {
 pub struct Face {
     tree: TileTree,
     binding: Arc<Binding>,
+    /// What the binding gives to the tiles of the file, whatever the file works out.
+    given: Vec<(TileId, String, Value)>,
+    /// How many values the binding gives to a tile that the file does not have.
+    in_vain: usize,
     rows: BTreeMap<NodeId, Made>,
     /// Whether the file says how high a list of the games is, as it was before anything was in it.
     says_its_height: HashMap<TileId, bool>,
@@ -203,15 +208,27 @@ impl Face {
         if let Some(globals) = globals {
             tree.share(globals)?;
         }
-        for given in &binding.given {
-            // A mod can have taken the tile out, and then nothing is there to be shown.
-            if let Some(tile) = find::tile(&tree, tree.menu(), &given.tile) {
-                gives(&mut tree, tile, &given.sets);
+        let (mut given, mut in_vain) = (Vec::new(), 0);
+        for to in &binding.given {
+            let tile = find::tile(&tree, tree.menu(), &to.tile);
+            for (path, value) in &to.sets {
+                // A mod can have taken the tile out, and then nothing is there to be shown.
+                if let Some((tile, name)) = tile.and_then(|tile| find::of_trait(&tree, tile, path))
+                {
+                    given.push((tile, name.to_owned(), value_of(value)));
+                } else {
+                    in_vain += 1;
+                }
             }
+        }
+        for (tile, name, value) in &given {
+            tree.set(*tile, name, value.clone());
         }
         Ok(Self {
             tree,
             binding,
+            given,
+            in_vain,
             rows: BTreeMap::new(),
             says_its_height: HashMap::new(),
             aside: HashMap::new(),
@@ -227,6 +244,11 @@ impl Face {
 
     pub const fn tree(&self) -> &TileTree {
         &self.tree
+    }
+
+    /// How many values the binding gives to a tile that the file does not have.
+    pub const fn in_vain(&self) -> usize {
+        self.in_vain
     }
 
     /// How many rows the lists have.
@@ -468,12 +490,24 @@ impl Face {
             for &tile in &changed {
                 again |= self.measure(tile, art);
             }
+            again |= self.give_again();
             all.extend(changed);
             if !again {
                 break;
             }
         }
         all
+    }
+
+    /// Gives what the binding gives once more where the file worked out a value of its own meanwhile, and says whether it did.
+    fn give_again(&mut self) -> bool {
+        let mut again = false;
+        for (tile, name, value) in &self.given {
+            if self.tree.value(*tile, name).as_ref() != Some(value) {
+                again |= self.tree.set(*tile, name, value.clone());
+            }
+        }
+        again
     }
 
     /// Tells a tile how large its text or its picture is, and says whether that is new to it.
@@ -681,11 +715,14 @@ impl Face {
 /// Gives a tile what is the same for as long as the menu is open.
 fn gives(tree: &mut TileTree, tile: TileId, sets: &BTreeMap<String, Plain>) {
     for (path, value) in sets {
-        let value = match value {
-            Plain::Number(number) => (*number).into(),
-            Plain::Text(text) => text.as_str().into(),
-        };
-        find::set(tree, tile, path, value);
+        find::set(tree, tile, path, value_of(value));
+    }
+}
+
+fn value_of(plain: &Plain) -> Value {
+    match plain {
+        Plain::Number(number) => (*number).into(),
+        Plain::Text(text) => text.as_str().into(),
     }
 }
 

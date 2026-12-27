@@ -7,6 +7,7 @@
 # the settings of this engine are a menu of their own, which other menus open too.
 file = "menus/options/start_menu.xml"
 around = "backdrop"
+ground = true
 pad = ["user5"]
 
 [[given]]
@@ -29,11 +30,11 @@ sets = { width = 200 }
 tile = "#4"
 sets = { user0 = 0 }
 
-# The shade behind the options. The file has 160 for it. This engine mixes light and the games mix the numbers of a picture (C58),
-# and with this number a black shade is as dark here as it is there.
+# The file has a shade from the upper to the lower end of the screen, only behind the options. The ground is in its place: it lies
+# behind all that is read, it is as dark as that needs, and the picture is seen above and below it.
 [[given]]
-tile = "container_background"
-sets = { alpha = 226 }
+tile = "NOGLOW_BRANCH/container_background"
+sets = { alpha = 0 }
 
 # The options of this engine have longer names and longer values than those of the game.
 [[given]]
