@@ -53,3 +53,10 @@ inherits = "dev"
 debug = "line-tables-only"
 incremental = false
 inherits = "dev"
+
+# What somebody plays with, and what frames are measured with: `cargo build --profile play`. It takes minutes longer to build than
+# `release`, because the whole program is made at once.
+[profile.play]
+codegen-units = 1
+inherits = "release"
+lto = "fat"
