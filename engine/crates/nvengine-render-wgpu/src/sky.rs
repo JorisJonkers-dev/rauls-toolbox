@@ -33,7 +33,8 @@ use bevy::mesh::{Indices, Mesh, Mesh3d, MeshVertexBufferLayoutRef, PrimitiveTopo
 use bevy::pbr::{Material, MaterialPipeline, MaterialPipelineKey, MaterialPlugin, MeshMaterial3d};
 use bevy::reflect::TypePath;
 use bevy::render::render_resource::{
-    AsBindGroup, RenderPipelineDescriptor, ShaderType, SpecializedMeshPipelineError, TextureFormat,
+    AsBindGroup, ColorWrites, RenderPipelineDescriptor, ShaderType, SpecializedMeshPipelineError,
+    TextureFormat,
 };
 use bevy::shader::ShaderRef;
 use bevy::transform::components::Transform;
@@ -111,6 +112,10 @@ impl Material for AirMaterial {
             let mut formats = shows.targets.iter().flatten().map(|to| to.format);
             if formats.any(|format| format == TextureFormat::Rgba16Float) {
                 shows.shader_defs.push("BRIGHTER_THAN_WHITE".into());
+            }
+            // The air is no thing. A camera that begins with 0 there finds out where it saw one.
+            for target in shows.targets.iter_mut().flatten() {
+                target.write_mask = ColorWrites::COLOR;
             }
         }
         Ok(())

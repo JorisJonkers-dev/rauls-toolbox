@@ -26,6 +26,8 @@ mod sky;
 mod surface;
 mod waves;
 
+pub use noise::WavePicture;
+
 use bevy::app::{App, Plugin, PluginGroup, PluginGroupBuilder, PostUpdate, Update};
 use bevy::asset::embedded_asset;
 use bevy::camera::CameraUpdateSystems;
@@ -36,6 +38,7 @@ use bevy::pbr::MaterialPlugin;
 use bevy::render::RenderApp;
 use bevy::shader::load_shader_library;
 use bevy::transform::TransformSystems;
+use nvengine_assets::ConverterPlugin;
 use nvengine_wgpu_seam::{CameraNeeds, PartSystems};
 
 /// Draws the water of the scene.
@@ -50,12 +53,16 @@ impl Plugin for WaterPlugin {
         embedded_asset!(app, "below.wesl");
         embedded_asset!(app, "surface.wesl");
         app.world_mut().get_resource_or_init::<CameraNeeds>().depths = true;
-        app.add_plugins(MaterialPlugin::<surface::SurfaceMaterial>::default())
+        app.add_plugins(ConverterPlugin::<noise::WaveConverter>::default())
+            .add_plugins(MaterialPlugin::<surface::SurfaceMaterial>::default())
             .add_plugins(MaterialPlugin::<below::BelowMaterial>::default())
             .init_resource::<sky::SkyBuffer>()
             .init_resource::<mirror::Mirror>()
             .init_resource::<surface::Waters>()
-            .add_systems(Update, (sky::send, surface::lay).in_set(PartSystems))
+            .add_systems(
+                Update,
+                (sky::send, (surface::lay, surface::hide).chain()).in_set(PartSystems),
+            )
             .add_systems(
                 PostUpdate,
                 (

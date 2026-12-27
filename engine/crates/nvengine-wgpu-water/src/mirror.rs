@@ -11,8 +11,10 @@ use std::collections::BTreeSet;
 use bevy::asset::{Assets, Handle, RenderAssetUsages};
 use bevy::camera::visibility::VisibleEntities;
 use bevy::camera::{
-    Camera, Camera3d, Exposure, Hdr, PerspectiveProjection, Projection, RenderTarget,
+    Camera, Camera3d, ClearColor, ClearColorConfig, Exposure, Hdr, PerspectiveProjection,
+    Projection, RenderTarget,
 };
+use bevy::color::Alpha;
 use bevy::core_pipeline::Core3d;
 use bevy::core_pipeline::prepass::DepthPrepass;
 use bevy::core_pipeline::tonemapping::{DebandDither, Tonemapping};
@@ -36,6 +38,7 @@ use bevy::render::renderer::{PendingCommandBuffers, RenderDevice};
 use bevy::render::storage::ShaderBuffer;
 use bevy::render::view::{Msaa, NoIndirectDrawing};
 use bevy::transform::components::Transform;
+use nvengine_render::place::WaterId;
 use nvengine_settings::Settings;
 use nvengine_wgpu_seam::SceneCamera;
 
@@ -149,6 +152,9 @@ pub fn look(
         let eye = Eye::of(camera, at, lens)?;
         // From below the surface there is nothing to mirror.
         let above = sheets.iter().filter(|sheet| sheet.height < eye.place.y);
+        // The far water has the image only together with a near one of the same height. Land hides most of it, which nobody knows
+        // here, so it would take the image from the pond before the camera.
+        let above = above.filter(|sheet| !matches!(sheet.of, WaterId::Far(_)));
         let shares = above.map(|sheet| (sheet.height, eye.share(sheet.height, sheet.area)));
         let before = mirror.shows.map(|shows| shows.height);
         let height = chosen(before, shares)?;
@@ -191,6 +197,7 @@ pub fn follow(
     firsts: Query<'_, '_, First<'_>, IsFirst>,
     mut seconds: Query<'_, '_, Second<'_>, With<MirrorCamera>>,
     mirror: Res<'_, Mirror>,
+    behind: Res<'_, ClearColor>,
 ) {
     let second = seconds.iter_mut().next();
     let first = firsts.iter().find(|first| first.0.is_active);
@@ -209,9 +216,14 @@ pub fn follow(
         near_clip_plane: from.plane(height),
         ..PerspectiveProjection::default()
     });
+    let behind = match camera.clear_color {
+        ClearColorConfig::Custom(colour) => colour,
+        _ => behind.0,
+    };
     let camera = Camera {
         order: camera.order - 1,
-        clear_color: camera.clear_color,
+        // The sky leaves that as it is, and every thing makes it 1. So the water knows where something stands before the sun.
+        clear_color: ClearColorConfig::Custom(behind.with_alpha(0.0)),
         ..Camera::default()
     };
     let paper = RenderTarget::Image(mirror.picture.clone().into());

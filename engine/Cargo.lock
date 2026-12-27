@@ -4936,6 +4936,7 @@ name = "nvengine-wgpu-water"
 version = "0.0.0"
 dependencies = [
  "bevy",
+ "nvdata-dds",
  "nvdata-land",
  "nvdata-resolve",
  "nvdata-testkit",
