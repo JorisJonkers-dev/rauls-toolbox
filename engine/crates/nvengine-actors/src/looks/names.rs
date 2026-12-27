@@ -2,7 +2,8 @@
 
 //! How the files and the parts of files are called that no record names.
 //!
-//! They are the claims C2, C9 to C11 and C13 of `specs/actors/looks-of-a-person.md`. The names were seen in the files of both
+//! They are the claims C2, C9 to C11 and C13 of `specs/actors/looks-of-a-person.md`, and the claim C5 of
+//! `specs/actors/looks-of-a-creature.md` for the movements of a creature. The names were seen in the files of both
 //! games, and what they are for is a `[hypothesis]`. A name that is wrong costs what it stands for and nothing else, because
 //! only a file that is there is asked for.
 
@@ -35,15 +36,13 @@ pub const SHAPES: &str = "egm";
 /// See [`SHAPES`].
 pub const COLOURS: &str = "egt";
 
-/// The folder of the movements, beside the skeleton. What is not in the folder of [`Who`] in it is there for everybody.
-const MOVES: &str = "locomotion";
-
 /// Who moves in ways of their own.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Who {
     Man,
     Woman,
     Child,
+    Creature,
 }
 
 impl Who {
@@ -55,11 +54,26 @@ impl Who {
         }
     }
 
-    const fn folder(self) -> &'static str {
+    /// Where the movements are, below the folder of the skeleton. The first place that has one counts.
+    ///
+    /// For people the last is there for everybody. A creature stands by a file beside its skeleton, and walks by one there
+    /// or by one in the folder of the movements. No creature of either game has the same movement in both. One has the
+    /// skeleton of a person, and goes like a man.
+    const fn folders(self) -> &'static [&'static str] {
         match self {
-            Self::Man => "male",
-            Self::Woman => "female",
-            Self::Child => "child",
+            Self::Man => &[r"locomotion\male\", r"locomotion\"],
+            Self::Woman => &[r"locomotion\female\", r"locomotion\"],
+            Self::Child => &[r"locomotion\child\", r"locomotion\"],
+            Self::Creature => &["", r"locomotion\", r"locomotion\male\"],
+        }
+    }
+
+    /// The bone that turns to where they look. The movements of a creature have its head too, and where it looks is not
+    /// known: many have no bone for a head, and some have several.
+    const fn head(self) -> &'static str {
+        match self {
+            Self::Creature => "",
+            _ => HEAD,
         }
     }
 }
@@ -80,10 +94,9 @@ const MOVEMENTS: [(Does, &str); 9] = [
 pub fn moves(skeleton: &str, who: Who, has: &dyn Fn(&str) -> bool) -> MoveFiles {
     let (folder, _) = skeleton.rsplit_once(['\\', '/']).unwrap_or_default();
     let of = |name: &str| {
-        let own = format!("{folder}\\{MOVES}\\{}\\{name}.kf", who.folder());
-        let own = Some(own).filter(|path| has(path));
-        let all = || Some(format!("{folder}\\{MOVES}\\{name}.kf")).filter(|path| has(path));
-        own.or_else(all)
+        let places = who.folders().iter();
+        let mut paths = places.map(|place| format!("{folder}\\{place}{name}.kf"));
+        paths.find(|path| has(path))
     };
     let animations = MOVEMENTS.into_iter();
     MoveFiles {
@@ -91,7 +104,7 @@ pub fn moves(skeleton: &str, who: Who, has: &dyn Fn(&str) -> bool) -> MoveFiles 
         animations: animations
             .filter_map(|(does, name)| Some((does, of(name)?)))
             .collect(),
-        head: HEAD.to_owned(),
+        head: who.head().to_owned(),
     }
 }
 
@@ -139,6 +152,23 @@ mod tests {
             (man.skeleton.as_str(), man.head.as_str()),
             (r"meshes\made\bones.nif", HEAD)
         );
+    }
+
+    #[test]
+    fn a_creature_moves_by_the_files_beside_its_skeleton_and_in_the_folder_of_movements() {
+        let there = [
+            r"meshes\made\mtidle.kf",
+            r"meshes\made\locomotion\mtforward.kf",
+            r"meshes\made\mtleft.kf",
+            r"meshes\made\locomotion\female\mtbackward.kf",
+            r"meshes\made\locomotion\hurt\mtright.kf",
+        ];
+        let has = |path: &str| there.contains(&path);
+        let of = moves(r"meshes\made\bones.nif", Who::Creature, &has);
+        let expected = [(Stands, 0), (Walks(Ahead), 1), (Walks(Left), 2)];
+        let expected = expected.map(|(does, at)| (does, there[at].to_owned()));
+        assert_eq!(of.animations, expected.into());
+        assert_eq!(of.head, "");
     }
 
     #[test]
