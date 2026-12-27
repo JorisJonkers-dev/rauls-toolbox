@@ -133,11 +133,106 @@ impl TreeBlock {
     }
 }
 
+/// A list of far trees as a file has it: its trees, and the bytes whose meaning nobody knows. So a list that was read is written
+/// with the same bytes.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct TreeList {
+    block: TreeBlock,
+    /// The last eight bytes of each tree.
+    ends: Vec<[u8; END]>,
+    /// What is behind the last group: whole words of eight bytes, which the count of the groups does not cover.
+    rest: Vec<u8>,
+    /// Whether the file has no byte at all, not even a count.
+    is_bare: bool,
+}
+
+/// The bytes of a tree that only [`TreeList`] keeps, and the length that the rest of a list is a multiple of.
+const END: usize = 8;
+
+impl TreeList {
+    // source: xedit-tree-lod-files, game-tree-lod-dtl
+    /// Reads a `.dtl` file. What is behind its groups is no tree of the list, also where it looks like one: in Fallout 3 it is
+    /// the end of a longer list that was in the file before (`[observed]`, "Lists with a rest" in the README).
+    ///
+    /// # Errors
+    /// [`Error::Trees`] when the file ends inside its count or a group, or when what is behind its groups is not a multiple of
+    /// eight bytes. A file of no bytes at all is a block without trees.
+    pub fn read(bytes: &[u8]) -> Result<Self, Error> {
+        if bytes.is_empty() {
+            return Ok(Self {
+                is_bare: true,
+                ..Self::default()
+            });
+        }
+        if bytes.len() < 4 {
+            return Err(Error::Trees("a tree block ends inside its count"));
+        }
+        let mut at = 4;
+        let mut list = Self::default();
+        for _ in 0..u32_at(bytes, 0) {
+            if at + 8 > bytes.len() {
+                return Err(Error::Trees("a tree block ends inside a group header"));
+            }
+            let (index, n) = (u32_at(bytes, at), u32_at(bytes, at + 4) as usize);
+            at += 8;
+            let end = n.checked_mul(TREE_LEN).and_then(|v| v.checked_add(at));
+            let Some(group) = end.and_then(|end| bytes.get(at..end)) else {
+                return Err(Error::Trees("a tree block ends inside a group"));
+            };
+            at += group.len();
+            let (trees, _) = group.as_chunks::<TREE_LEN>();
+            list.ends
+                .extend(trees.iter().filter_map(|tree| tree.last_chunk::<END>()));
+            let trees = trees.iter().map(|tree| Tree {
+                pos: [f32_at(tree, 0), f32_at(tree, 4), f32_at(tree, 8)],
+                rotation: f32_at(tree, 12),
+                scale: f32_at(tree, 16),
+                reference: u32_at(tree, 20),
+            });
+            list.block.groups.push((index, trees.collect()));
+        }
+        let rest = bytes.get(at..).unwrap_or_default();
+        if !rest.len().is_multiple_of(END) {
+            return Err(Error::Trees("a tree block has a broken rest"));
+        }
+        list.rest = rest.to_vec();
+        Ok(list)
+    }
+
+    /// The bytes of the file.
+    #[must_use]
+    pub fn to_bytes(&self) -> Vec<u8> {
+        if self.is_bare {
+            return Vec::new();
+        }
+        let mut bytes = write(&self.block, self.ends.iter().copied());
+        bytes.extend_from_slice(&self.rest);
+        bytes
+    }
+
+    /// The trees.
+    #[must_use]
+    pub const fn block(&self) -> &TreeBlock {
+        &self.block
+    }
+
+    /// How many bytes are behind the last group.
+    #[must_use]
+    pub const fn rest(&self) -> usize {
+        self.rest.len()
+    }
+}
+
 // source: xedit-tree-lod-files, game-tree-lod-dtl
 /// The bytes of a `.dtl` block: the number of groups, then for each group its type index, its tree count and its
 /// 32-byte trees (x, y, z, rotation, scale, reference, two zeros).
 #[must_use]
 pub fn write_block(block: &TreeBlock) -> Vec<u8> {
+    write(block, std::iter::empty())
+}
+
+/// A tree without an end of its own has zeros there.
+fn write(block: &TreeBlock, mut ends: impl Iterator<Item = [u8; END]>) -> Vec<u8> {
     let mut out = Vec::with_capacity(4 + block.len() * TREE_LEN + block.groups.len() * 8);
     out.extend_from_slice(
         &u32::try_from(block.groups.len())
@@ -152,54 +247,74 @@ pub fn write_block(block: &TreeBlock) -> Vec<u8> {
                 out.extend_from_slice(&v.to_le_bytes());
             }
             out.extend_from_slice(&t.reference.to_le_bytes());
-            out.extend_from_slice(&[0_u8; 8]);
+            out.extend_from_slice(&ends.next().unwrap_or_default());
         }
     }
     out
 }
 
-// source: xedit-tree-lod-files, game-tree-lod-dtl
-/// Read a `.dtl` block.
+/// Reads the trees of a `.dtl` block and nothing else of it.
 ///
 /// # Errors
-/// [`Error::Trees`] when the file ends inside its count or a group, or has bytes left over. A file of no bytes at all is a
-/// block without trees.
+/// Those of [`TreeList::read`].
 pub fn parse_block(bytes: &[u8]) -> Result<TreeBlock, Error> {
-    if bytes.is_empty() {
-        return Ok(TreeBlock::default());
-    }
-    if bytes.len() < 4 {
-        return Err(Error::Trees("a tree block ends inside its count"));
-    }
-    let groups = u32_at(bytes, 0) as usize;
-    let mut at = 4;
-    let mut block = TreeBlock::default();
-    for _ in 0..groups {
-        if at + 8 > bytes.len() {
-            return Err(Error::Trees("a tree block ends inside a group header"));
+    TreeList::read(bytes).map(|list| list.block)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Two groups with three trees, and other numbers than zero at the end of each.
+    fn list() -> Vec<u8> {
+        let tree = |x: f32| Tree {
+            pos: [x, 2.0, 3.0],
+            rotation: 1.0,
+            scale: 1.5,
+            reference: 7,
+        };
+        let mut block = TreeBlock::default();
+        for (kind, x) in [(4, 1.0), (9, 2.0), (4, 3.0)] {
+            block.push(kind, tree(x));
         }
-        let (index, n) = (u32_at(bytes, at), u32_at(bytes, at + 4) as usize);
-        at += 8;
-        let end = n.checked_mul(TREE_LEN).and_then(|v| v.checked_add(at));
-        if end.is_none_or(|end| end > bytes.len()) {
-            return Err(Error::Trees("a tree block ends inside a group"));
+        let ends = [[1; END], [2; END], [3; END]];
+        write(&block, ends.into_iter())
+    }
+
+    #[test]
+    fn a_list_is_written_with_the_bytes_that_were_read() {
+        let bytes = list();
+        // What is left of a longer list: the end of one tree and a whole one.
+        for rest in [0, 8, 40, 48] {
+            let bytes = [&bytes[..], &bytes[bytes.len() - rest..]].concat();
+            let list = TreeList::read(&bytes).unwrap();
+            assert_eq!((list.block().len(), list.rest()), (3, rest));
+            assert_eq!(parse_block(&bytes).as_ref(), Ok(list.block()));
+            assert_eq!(list.to_bytes(), bytes);
         }
-        let trees = (0..n)
-            .map(|i| {
-                let a = at + i * TREE_LEN;
-                Tree {
-                    pos: [f32_at(bytes, a), f32_at(bytes, a + 4), f32_at(bytes, a + 8)],
-                    rotation: f32_at(bytes, a + 12),
-                    scale: f32_at(bytes, a + 16),
-                    reference: u32_at(bytes, a + 20),
-                }
-            })
-            .collect();
-        at += n * TREE_LEN;
-        block.groups.push((index, trees));
+        for bytes in [&[][..], &[0; 4], &[0; 12]] {
+            let list = TreeList::read(bytes).unwrap();
+            assert!(list.block().is_empty());
+            assert_eq!(list.to_bytes(), bytes);
+        }
     }
-    if at != bytes.len() {
-        return Err(Error::Trees("a tree block has bytes after its groups"));
+
+    #[test]
+    fn a_list_that_ends_too_soon_or_with_a_part_of_a_word_is_refused() {
+        let bytes = list();
+        for end in 1..bytes.len() {
+            assert!(TreeList::read(&bytes[..end]).is_err(), "{end}");
+        }
+        let with_rest = [&bytes[..], &[5; 16]].concat();
+        for end in bytes.len() + 1..with_rest.len() {
+            let is_whole = end == bytes.len() + END;
+            assert_eq!(TreeList::read(&with_rest[..end]).is_ok(), is_whole, "{end}");
+        }
+        // More groups than there are, and more trees than fit into the memory.
+        for more in [[3, 0, 0, 0], [255; 4]] {
+            assert!(TreeList::read(&[&more, &bytes[4..]].concat()).is_err());
+        }
+        let many = [&bytes[..8], &[255; 4], &bytes[12..]].concat();
+        assert!(TreeList::read(&many).is_err());
     }
-    Ok(block)
 }
