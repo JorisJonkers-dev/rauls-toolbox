@@ -68,6 +68,55 @@ Metres, X to the east, Z to the south (the axes of `nvengine-world` `today`), th
 A lot is 60 by 100 feet (15 by 25 modules). **Names**, all our own: Tamarisk Junction, Alder Street, Second Street, County
 Road 7, Dot's Diner, Pallas Gasoline, Sunup (a soda), Orrin & Sons Hardware. A sign has no other text but traffic words.
 
+## The city
+
+The owner asked on 27 December 2026 for "a proper city, with a lot of the retro-futurist post-apocalyptic custom renders" (#731).
+It stands behind the sinkhole: Alder Street breaks off at the hole, and on its other side is what the street once led to, three
+blocks in a row along Meridian Avenue, as people of about 1950 dreamt of the time to come. Seen from the town the tower stands in the
+middle of the street, over the hole. In the kit `city` everything is counted in modules (M, 4 feet) from the middle of the
+avenue, which is at Z -268 M (-326.8 metres), X to the east and Z to the south.
+
+```
+ Z -46  [ back row: flats 7 ]     [ offices 6 ]     [ flats 8* ]        * = storeys
+ Z -24  ---- service lane ------------------------------------------
+        [brick 5  ]a[ HOTEL 8 ]|  W |[ the TOWER   ]|  E |[ BANK 3 ][ parking ]
+ Z  -8  [fell     ]a[Perihelion]| e  |[ 5, 11, 15   ]| a |[        ][ house 5 ]
+ Z   0  ===================== Meridian Avenue =====================   X -76 to +76
+ Z   8  [shops ][ CINEMA    ]| s  |[  the square  ]| s  |[GROCERY 4][brick 6  ]
+ Z  30  [  4   ][ Vesper    ]| t  |[ dry fountain ]| t  |[ round   ][floors   ]
+        --------+-------------     ( the edge of the street, broken )     hang
+ Z  46                          ( the sinkhole )            then Alder Street, the town
+        X -67  -49      -31    -15        0       +15     +31      +49      +67
+```
+
+- **Streets**: 9 M between the kerbs as in the town, and a walk of 3.5 M on each side, so 16 M from wall to wall. Nothing grows there:
+  the walk goes to the walls.
+- **Blocks**: 36 M wide in the west and the east, 30 M in the middle. `a` is an alley of 4 M with fire escapes. North of the avenue a
+  block is 24 M deep, south of it 22 M.
+- **Storeys**: a ground floor of 4 M (16 feet), upper floors of 3 M (12 feet), and of 9 feet in the hotel and the flats.
+- **State**: from the west to the east worn, kept, worn, broken; the brick house in the north-west lost its corner, and in the one in the
+  south-east floors hang from their steel. The tower has lost panes and a part of its crown, and it stands.
+- **Rooms**: the lobby of the hotel and the grocery.
+- **Names**, all our own: Meridian Avenue, Hotel Perihelion, Vesper (the cinema), Tamarisk Trust (the bank), Brindle Grocery, Linden
+  Radio, Odell Shoes. Beside them only words such as `HOTEL`, `PARKING` and `TONIGHT`.
+- **From afar** each building is its far models, a flat front with dark windows, and nothing else is made for the skyline. Some windows and
+  the sign of the cinema are lamps, so they are there at night.
+
+Pieces of the kit `city`. An upper wall is one piece from the ground floor to the roof, 6 M wide: so a building of eight storeys is
+twenty things to draw and not two hundred, and the same wall stands in several buildings in another state and with another seed.
+
+| Pieces | Size in M | What |
+| --- | --- | --- |
+| `brick_6x<floors>_<a, b, c>`, `flat_…`, `office_…`, `hotel_…`, `shaft_…` | 6 wide, all floors | A wall with real windows: a hole, a sill, a frame, a pane, and a dark room or a curtain behind |
+| `round_3x<floors>`, `round_shop` | 3 by 3 | The corner of concrete and glass that goes round |
+| `<wall>_torn_…`, `floors_torn` | 6 to 12 | Where a corner fell: broken edges, floors that hang, bent steel, and the rubble at its foot |
+| `shop_6_<kind>`, `arcade_6`, `portal_6` | 6 by 4 high | Ground floors: windows, doors, boards, shutters, letters over the door |
+| `cornice_6_<kind>`, `corner_<floors>`, `roof_…`, `tank`, `stairhouse`, `vents` | | The upper edge, the edges and what is on the roofs |
+| `escape_<floors>`, `awning_6`, `blade_…`, `marquee`, `letters_…` | | What people hung on the walls |
+| `parking_…`, `bank_…`, `tower_…`, `skybridge` | | The buildings that are there once |
+| `avenue_4`, `cross`, `walk_4`, `edge_…` | 4 long | Streets with kerbs, worn lines, holes and broken ends |
+| `fountain`, `statue`, `planter`, `standard`, `bus`, `shelter`, `booth`, `news_stand` | | The square and the street. The statue is ours: three fins of bronze around a globe with a ring, and one of them broke |
+
 ## The kits
 
 Pieces snap on a grid, as a level editor builds: a house is forty to seventy placed pieces and not one model, so a builder of
@@ -89,6 +138,7 @@ ruined wall fits where a kept one stood.
 | `poles` (T3) | `pole_35`, `pole_40`, `crossarm`, `transformer`, `guy`, `wire_span` (made for each pair of poles), `service_drop`, `light_arm`, `light_steel`, `beacon`, `lamp_porch`, `lamp_canopy` | 0x03_0000 |
 | `roadstop` (T4) | `diner_*` (wall, corner round, window band, door, roof, counter, booth, stool), `station_*` (office, bay, bay door, canopy, post, island, pump, air post), `sign_pylon`, `sign_roof`, `billboard`, `tower`, `shelter` | 0x04_0000 |
 | `things` (T5) | `car_sedan`, `car_pickup`, `car_van`, `fence_picket_2`, `fence_link_2`, `mailbox`, `bin`, `line_washing`, `swing`, `shed`, furniture, `heap_*`, `drift_*`, marks, `tree_dead_*`, `bush_dry_*`, `weed_*` | 0x05_0000 |
+| `city` (#731) | See [the city](#the-city) | 0x09_0000 |
 | `people` (T6) | Two bodies in three weights, head, eight hairs, three beards, eyes; twelve people | 0x06_0000 |
 | `clothes` (T7) | Sixteen garments in three states, twelve outfits | 0x07_0000 |
 
@@ -328,6 +378,7 @@ All aims, for the worst view (10) at 2560 by 1440 on the middle machine of
 | `roadstop` | diner 30,000; station 25,000; sign 5,000 | 400 each | 70,000 | 200 | 8 kinds, 85 MiB |
 | `things` | car 12,000; a small thing 100 to 800 | car 150; small things none | 250,000 | 600 | 10 kinds, 105 MiB |
 | `people` and `clothes` | body and head 14,000; hair 3,000; clothes 8,000 | 1,500 from 25 m | 200,000 for eight people | 60 | 40 sheets of 1024, 110 MiB |
+| `city` (#731) | an upper wall of five storeys 1,500 to 2,500; a building 15,000 to 30,000 (aims) | a wall 40, a building 600 | 12,000 from afar; in the city itself 350,000, and the town is not in that view | 60 from afar; 700 in the city | 8 kinds of its own, 85 MiB |
 | Land and plants | as #422 and #677 | | 150,000 | 100 | 6 kinds, 65 MiB |
 | **Sum** | | | **900,000** | **1,810** | **625 MiB** |
 
