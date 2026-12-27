@@ -157,6 +157,8 @@ pub struct Lines<'a> {
     pub around: Around,
     pub costs: Numbers,
     pub work: Work,
+    /// How many pages of textures the graphics card has, and how many textures lie on them.
+    pub pages: [usize; 2],
     /// How long it took until all files were there.
     pub came_after: Duration,
 }
@@ -298,6 +300,8 @@ impl Lines<'_> {
             "draw calls",
             format!("{picture} for the picture, {before} before it, {shadows} for shadows, {mixed} for what is mixed"),
         );
+        let [pages, textures] = self.pages;
+        text.line("textures", format!("{textures} on {pages} pages"));
         let seconds = self.came_after.as_secs_f64();
         text.line("until everything was there", format!("{seconds:.1} s"));
         if let Some([now, most]) = memory() {
