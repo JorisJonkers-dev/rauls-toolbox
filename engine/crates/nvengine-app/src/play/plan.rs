@@ -81,7 +81,8 @@ fn files_of(plan: &LaunchPlan) -> Layers {
         folders: folders
             .map(|folder| (name(folder), PathBuf::from(folder)))
             .collect(),
-        archives: plan.archives.iter().map(PathBuf::from).collect(),
+        // Of two archives with the same file the one that is loaded first wins, and the plan has the weakest first.
+        archives: plan.archives.iter().rev().map(PathBuf::from).collect(),
         overwrite: overwrite.map(PathBuf::from),
     }
 }
