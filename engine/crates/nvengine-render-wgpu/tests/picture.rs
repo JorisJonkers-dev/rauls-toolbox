@@ -24,6 +24,8 @@ mod ground;
 mod light;
 #[path = "../examples/first_picture/lit.rs"]
 mod lit;
+#[path = "picture/many.rs"]
+mod many;
 #[path = "../examples/first_picture/moon.rs"]
 mod moon;
 #[path = "picture/people.rs"]
@@ -163,6 +165,7 @@ fn all_steps() {
     step("a room has the lamps of its plugin", light::of_a_plugin);
     of_surfaces(&mut step);
     of_movement(&mut step);
+    step("a place with 8,000 things is a few draws", many::few_draws);
     step("another backend leaves nothing", another_backend);
 }
 
@@ -253,9 +256,11 @@ impl Shown {
         let made_up = made_up.and("Light.esp", light::plugin());
         let made_up = made_up.and("Shape.esp", shapes::plugin());
         let made_up = made_up.and("Surface.esp", surfaces::plugin());
+        let made_up = made_up.and("Many.esp", many::plugin());
         let files = people::files().into_iter().chain(turned::files());
         let files = files.chain(light::files()).chain(lit::files());
         let files = files.chain(shapes::files()).chain(surfaces::files());
+        let files = files.chain(many::files());
         let made_up = made_up.with_files(files);
         let folder = world::show(&mut app, target, &made_up, &Yard);
         // Else the picture stays empty on a card that refuses something, and nobody reads why.
