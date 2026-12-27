@@ -26,8 +26,11 @@ previews <folder> [<word>=<value>]...
 screen=1920x1080  how large the screen is
 only=sky.         only the options whose names begin like this
 pages=yes         the page of the settings around each preview too
+at=game.difficulty,input.bind.menu.confirm
+                  the page at these options too, whether they have a preview or not
 whole=yes         the preview on the whole screen too
 apply=yes         applies the highest value with its key, and says whether it is chosen then
+pad=yes           with a controller in the hand
 game=yes          in a made-up street, from the pause menu, and not at the first screen
 new-vegas=<folder>, or fallout-3=<folder>
                   the menus out of the data folder of a game that you have. Nothing in it is changed. Pictures of it show the
@@ -55,8 +58,8 @@ fn main() -> ExitCode {
 }
 
 fn draw(folder: &Path, words: &[String]) -> Result<(), Box<dyn Error>> {
-    let (mut screen, mut only) = ([1920, 1080], "");
-    let [mut pages, mut whole, mut apply, mut game] = [false; 4];
+    let (mut screen, mut only, mut at) = ([1920, 1080], "", "");
+    let [mut pages, mut whole, mut apply, mut game, mut pad] = [false; 5];
     let mut settings = Vec::new();
     let mut of = None;
     for word in words {
@@ -69,10 +72,12 @@ fn draw(folder: &Path, words: &[String]) -> Result<(), Box<dyn Error>> {
                 screen = [wide.parse()?, high.parse()?];
             }
             "only" => only = value,
+            "at" => at = value,
             "pages" => pages = value == "yes",
             "whole" => whole = value == "yes",
             "apply" => apply = value == "yes",
             "game" => game = value == "yes",
+            "pad" => pad = value == "yes",
             "new-vegas" => of = Some((Game::NewVegas, value.into())),
             "fallout-3" => of = Some((Game::Fallout3, value.into())),
             _ => settings.push((name, setting(value))),
@@ -94,7 +99,16 @@ fn draw(folder: &Path, words: &[String]) -> Result<(), Box<dyn Error>> {
     if game {
         page.pauses();
     }
+    if pad {
+        page.takes_a_controller();
+    }
     page.uses("settings");
+    for part in at.split(',').filter(|part| !part.is_empty()) {
+        page.go_to(part);
+        page.rests();
+        let picture = Picture::of(&mut page.app);
+        write(folder, &format!("page-{part}"), &picture)?;
+    }
     for option in page.options() {
         if !option.starts_with(only) {
             continue;
@@ -109,22 +123,7 @@ fn draw(folder: &Path, words: &[String]) -> Result<(), Box<dyn Error>> {
         let times = page.app.world().resource::<OptionPreview>().enlarged;
         write_larger(folder, &format!("{option}-low"), &before, times)?;
         write_larger(folder, &format!("{option}-high"), &after, times)?;
-        let costs = page.app.world().resource::<OptionPreview>().costs;
-        let [time, new_time] =
-            costs.map(|cost| cost.map_or(f64::NAN, |cost| cost.as_secs_f64() * 1000.0));
-        let all = before.pixels().count();
-        let other = before
-            .pixels()
-            .zip(after.pixels())
-            .filter(|(one, other)| one != other);
-        let sky = page.app.world().resource::<Sky>().0.as_ref();
-        let sun = sky.map_or(f32::NAN, |sky| sky.sun.direction.y.asin().to_degrees());
-        let memory = page.app.world().resource::<OptionPreview>().memory;
-        let [less, more] = memory.map(|bytes| bytes.unwrap_or(0) / 1_000_000);
-        println!(
-            "{option}: {time:.2} ms, {new_time:.2} ms, {less} MB, {more} MB, {} of {all} pixels differ, sun {sun:.1} degrees up",
-            other.count()
-        );
+        say(&page, &option, &before, &after);
         if pages {
             let picture = Picture::of(&mut page.app);
             write(folder, &format!("page-{option}"), &picture)?;
@@ -150,6 +149,27 @@ fn draw(folder: &Path, words: &[String]) -> Result<(), Box<dyn Error>> {
         page.puts_back(&option);
     }
     Ok(())
+}
+
+/// What an option costs, how much of its picture it changes, and where the sun stands.
+fn say(page: &OnThePage, option: &str, before: &Picture, after: &Picture) {
+    let preview = page.app.world().resource::<OptionPreview>();
+    let costs = preview.costs;
+    let [time, new_time] =
+        costs.map(|cost| cost.map_or(f64::NAN, |cost| cost.as_secs_f64() * 1000.0));
+    let all = before.pixels().count();
+    let other = before
+        .pixels()
+        .zip(after.pixels())
+        .filter(|(one, other)| one != other);
+    let sky = page.app.world().resource::<Sky>().0.as_ref();
+    let sun = sky.map_or(f32::NAN, |sky| sky.sun.direction.y.asin().to_degrees());
+    let memory = preview.memory;
+    let [less, more] = memory.map(|bytes| bytes.unwrap_or(0) / 1_000_000);
+    println!(
+        "{option}: {time:.2} ms, {new_time:.2} ms, {less} MB, {more} MB, {} of {all} pixels differ, sun {sun:.1} degrees up",
+        other.count()
+    );
 }
 
 /// Writes a picture with each pixel so many times as large, as the page shows it.

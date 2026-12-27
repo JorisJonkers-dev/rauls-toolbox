@@ -136,6 +136,10 @@ impl<'a> Build<'a> {
     /// From now on everything is in the fonts and the colours of this one.
     fn of(&mut self, arrangement: &'a Arrangement) {
         self.fonts = Some(&arrangement.fonts);
+        self.outfit = arrangement.outfit.as_deref();
+        if let Some(outfit) = self.outfit {
+            self.theme = outfit.dress(&self.theme);
+        }
         if arrangement.is_of_a_file {
             self.theme.palette = self.theme.of_files;
         }
@@ -273,7 +277,9 @@ impl<'a> Build<'a> {
         size: f32,
         letters: nvengine_ui::Colour,
     ) -> usize {
+        // On a page of ours a text that is too long ends with dots, whatever its letters are.
         if let Font::Game(number) = self.theme.font
+            && !self.theme.worn
             && let Some(font) = self.fonts.and_then(|fonts| fonts.get(number))
         {
             let how = Setting {
@@ -380,12 +386,8 @@ impl<'a> Build<'a> {
                 self.hints(within, rect, hints, letters.size * unit.size);
             }
             Drawn::Frame(paint, wide) => {
-                let node = Node {
-                    border: UiRect::all(px(wide * unit.size)),
-                    ..at(rect)
-                };
-                let node = self.put(Some(within), node);
-                self.pieces[node].border = colour(palette.paint(*paint));
+                let node = self.put(Some(within), at(rect));
+                self.lines(node, wide * unit.size, palette.paint(*paint));
             }
             Drawn::Picture(picture) => self.picture(within, rect, picture, unit, None),
             Drawn::Turns(pictures, each, over) => {

@@ -12,6 +12,7 @@ use super::{Binding, Bindings};
 use crate::arrange::Asked;
 use crate::looks::GameLook;
 use crate::model::{MenuId, Owner, UiAction, UiModel};
+use crate::outfit::Outfit;
 use crate::places::Rect;
 use crate::screens::pause::May;
 use crate::screens::{pause, settings, start};
@@ -74,6 +75,8 @@ pub struct Survey {
     pub atlases_missing: usize,
     /// The traits that depend on themselves.
     pub circles: usize,
+    /// The fonts, the pictures of bars and arrows, and the lines that our arrangement wears and that are not there.
+    pub outfit_missing: usize,
     /// Why the menu cannot be shown out of the file, or nothing when it can.
     pub refused: Option<&'static str>,
 }
@@ -81,7 +84,7 @@ pub struct Survey {
 impl Survey {
     /// Every number with its name, for a table.
     #[must_use]
-    pub const fn numbers(&self) -> [(&'static str, usize); 24] {
+    pub const fn numbers(&self) -> [(&'static str, usize); 25] {
         [
             ("pieces", self.pieces),
             ("pieces missing", self.pieces_missing),
@@ -107,6 +110,7 @@ impl Survey {
             ("textures missing", self.textures_missing),
             ("atlases missing", self.atlases_missing),
             ("circles", self.circles),
+            ("pieces of the outfit missing", self.outfit_missing),
         ]
     }
 }
@@ -282,6 +286,10 @@ fn look(
         survey.atlases,
         survey.atlases_missing,
     ] = of_the_pictures(face.tree(), &mut art);
+    if let Some(wears) = &binding.outfit {
+        let outfit = face.outfit(binding, wears, &asked, &mut art);
+        survey.outfit_missing = Outfit::missing(outfit.as_ref(), wears.fonts);
+    }
     if let Some((part, _)) = needed.next() {
         return Err(Why::Lacks(part.clone()));
     }

@@ -2,6 +2,8 @@
 
 //! The picture with the letters of a font of the game. `nvdata-font` reads it.
 
+mod large;
+
 use bevy::image::Image;
 use nvdata_font::Sheet;
 use wgpu_types::TextureFormat;
@@ -35,6 +37,7 @@ pub fn solid_in_light(bright: f32, solid: f32) -> f32 {
 ///
 /// A letter is cut out of it and drawn larger or smaller. So a pixel that nobody sees gets the colour beside it, and the
 /// picture does not go on beyond its edges. The dark edge around a letter is as strong as in the games ([`solid_in_light`]).
+/// For letters that are drawn much larger there is [`TextureKind::LargeLetters`].
 #[derive(Debug, Clone, Copy)]
 pub struct LettersConverter;
 
@@ -44,7 +47,7 @@ impl Converter for LettersConverter {
 
     fn convert(bytes: &[u8], ctx: &ConvertCtx<TextureKind>) -> Result<Image, String> {
         let (format, kind) = match ctx.kind {
-            TextureKind::Colour | TextureKind::ColourTo(_) => {
+            TextureKind::Colour | TextureKind::ColourTo(_) | TextureKind::LargeLetters => {
                 let edges = Edges {
                     across: false,
                     down: false,
@@ -55,6 +58,16 @@ impl Converter for LettersConverter {
         };
         let sheet = Sheet::read(bytes).map_err(|error| error.to_string())?;
         let mut pixels = sheet.without_dark_edges();
+        if ctx.kind == TextureKind::LargeLetters {
+            #[expect(
+                clippy::cast_possible_truncation,
+                reason = "the longest side that is read is 8192"
+            )]
+            let times = large::TIMES as u32;
+            let [width, height] = [sheet.width, sheet.height].map(|side| side * times);
+            let pixels = large::enlarged(&pixels, sheet.width as usize);
+            return Ok(image(kind, width, height, 1, format, pixels));
+        }
         for pixel in pixels.as_chunks_mut::<4>().0 {
             let solid = solid_in_light(f32::from(pixel[0]) / 255.0, f32::from(pixel[3]) / 255.0);
             #[expect(
@@ -90,6 +103,17 @@ mod tests {
         };
         assert_eq!(sampler.address_mode_u, ImageAddressMode::ClampToEdge);
         assert_eq!(image.data.map(|data| data.len()), Some(sheet.len() - 8));
+    }
+
+    #[test]
+    fn for_a_title_they_have_more_pixels() {
+        let sheet = FontMaker::new("made_up").sheet();
+        let image = convert(&sheet, TextureKind::LargeLetters).unwrap();
+        assert_eq!(image.size().to_array(), [1536, 1536]);
+        assert_eq!(
+            image.data.map(|data| data.len()),
+            Some(9 * (sheet.len() - 8))
+        );
     }
 
     #[test]

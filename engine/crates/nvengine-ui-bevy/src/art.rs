@@ -64,6 +64,9 @@ pub struct Shows {
 }
 
 impl Shows {
+    /// The size of a picture whose box gets its own from the box around it.
+    pub const AS_ITS_BOX: [f32; 2] = [0.0; 2];
+
     /// The moon in a box of this size.
     pub const fn moon(moon: Moon, size: [f32; 2]) -> Self {
         Self {
@@ -83,6 +86,8 @@ impl Shows {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum What {
     File(Source),
+    /// The letters of a font of the game that are much larger than in its file, which is at this path.
+    LargeLetters(String),
     Moon(Moon),
 }
 
@@ -112,10 +117,13 @@ fn ask_the_game(
     new: New<'_, '_>,
 ) {
     for (entity, shows) in &new {
-        if let What::File(Source::Game(path)) = &shows.what {
-            let image = files.load(path, TextureKind::Colour);
-            commands.entity(entity).insert(waiting(image));
-        }
+        let (path, kind) = match &shows.what {
+            What::File(Source::Game(path)) => (path, TextureKind::Colour),
+            What::LargeLetters(path) => (path, TextureKind::LargeLetters),
+            What::File(Source::Free(_)) | What::Moon(_) => continue,
+        };
+        let image = files.load(path, kind);
+        commands.entity(entity).insert(waiting(image));
     }
 }
 
@@ -153,7 +161,7 @@ fn find_free(
 ) {
     for (entity, shows) in &new {
         match &shows.what {
-            What::File(Source::Game(_)) => {}
+            What::File(Source::Game(_)) | What::LargeLetters(_) => {}
             What::File(Source::Free(role)) => {
                 let tones = shows.tones.as_ref();
                 let Some((image, stays)) = pictures.of(role, tones, &mut images) else {
@@ -237,7 +245,7 @@ fn fit(
             let mut problems = report.iter().flat_map(|report| report.problems());
             problems.any(|problem| problem.path.eq_ignore_ascii_case(&path.replace('\\', "/")))
         };
-        if let What::File(Source::Game(path)) = &shows.what
+        if let What::File(Source::Game(path)) | What::LargeLetters(path) = &shows.what
             && is_missing(path)
         {
             node.border = UiRect::all(px(1));
@@ -261,8 +269,11 @@ fn fit(
                 stretch_value: shows.unit,
             };
         }
-        let [wide, high] = fits.size;
-        (node.width, node.height) = (px(wide), px(high));
+        // A picture that has no size of its own is as large as its box.
+        if shows.size != Shows::AS_ITS_BOX {
+            let [wide, high] = fits.size;
+            (node.width, node.height) = (px(wide), px(high));
+        }
         picture.color = colour(shows, 1.0);
     }
 }
@@ -284,11 +295,13 @@ struct Fits {
 /// How a picture of this size gets into a box of that size, where `unit` is how large a pixel of it is at 100 percent.
 fn fits(cut: Cut, size: [f32; 2], unit: f32, image: [f32; 2]) -> Fits {
     let whole = Fits { part: None, size };
-    if image.iter().chain(&size).any(|length| *length <= 0.0) {
+    if image.iter().any(|length| *length <= 0.0) {
         return whole;
     }
+    let has_size = size.iter().all(|length| *length > 0.0);
     match cut {
         Cut::Whole | Cut::Repeat => whole,
+        Cut::Cover(_) | Cut::Part(..) | Cut::Share(_, Within::Part(..)) if !has_size => whole,
         Cut::Share([left, top, wide, high], within) => {
             let cut = match within {
                 Within::Whole => Cut::Whole,

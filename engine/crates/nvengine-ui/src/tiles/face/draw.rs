@@ -187,7 +187,7 @@ fn letters_of(words: &nvsim_menu::Words, paint: Paint, font: Option<&GameFont>) 
 }
 
 /// What is drawn for a tile, its place, and the part of that in which something is seen.
-fn drawn(seen: &Seen, solid: u8, art: &mut Art<'_>) -> Option<(Drawn, Rect, Rect)> {
+pub fn drawn(seen: &Seen, solid: u8, art: &mut Art<'_>) -> Option<(Drawn, Rect, Rect)> {
     let paint = paint(seen, solid);
     match &seen.what {
         What::Nothing | What::Model(_) => None,

@@ -200,6 +200,18 @@ The reader is [`nvdata-font`](../../crates/nvdata-font/README.md).
 - confidence: low
 - falsified-by: A text of the running game whose glow has another colour than its letters.
 
+### C16
+
+- claim: The letters of font 2 are four fifths as bright in their sheet as those of every other font: its solid pixels have a grey from 192 to 206 of 255, and nearly all of the others have 255.
+- tag: observed
+- source: observation:menu-font-file-layout
+- method: counted in the owner's font files of New Vegas and Fallout 3, read as data; the numbers are in the observation
+- tried: rung 1: two searches of the web on 2026-12-27 found no public description of the layout. rung 2: observation:menu-font-file-layout.
+- date: 2026-12-27
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A sheet of font 2 of the game with solid pixels that are white.
+
 ## Open questions
 
 - How far apart two lines of a text are, and where the first one begins (C11, C12): the request [menu-screen-units](../observations/menu-screen-units.md) puts texts of known fonts on the screen of the running game.

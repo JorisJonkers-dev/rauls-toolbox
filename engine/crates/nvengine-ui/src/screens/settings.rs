@@ -16,6 +16,7 @@
 //!
 //! This knows no setting of the engine. Whoever does gives each of them as an [`Option`] with its part.
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use nvplay_contract::game::Game;
@@ -26,6 +27,7 @@ use crate::arrange::{
 };
 use crate::looks::{DisplayColour, GameLook, REST, drawn as px, page_for_play};
 use crate::model::{Branch, MenuId, NodeId, UiAction, UiModel};
+use crate::outfit::Outfit;
 use crate::parts::{Kind, Look, button, column, list, page, slider, tabs, text};
 use crate::picture::{self, Is};
 use crate::places::Rect;
@@ -540,14 +542,55 @@ fn stand_in(menu: &Asked<'_>) -> Arrangement {
     all
 }
 
+/// Whether a menu is of the settings: the page itself, or its preview on the whole screen.
+pub(crate) fn wears(menu: &MenuId) -> bool {
+    [id(), id_of_the_preview()].contains(menu)
+}
+
+/// The settings in our arrangement and in the look of a game: its letters and its colour, its bars, arrows and lines. What is
+/// behind them stays in sight, evenly darker.
+pub(crate) fn dressed(menu: &Asked<'_>, outfit: &Arc<Outfit>) -> Arrangement {
+    let theme = outfit.dress(menu.theme);
+    let menu = &Asked {
+        theme: &theme,
+        ..*menu
+    };
+    let mut all = if *menu.menu == id_of_the_preview() {
+        whole(menu)
+    } else {
+        // How wide the title is says the font.
+        let font = outfit.fonts.get(outfit.numbers.title);
+        let wide = font.zip(Page::words(menu, "title")).map(|(font, title)| {
+            let lacking = |letter| font.lacking(letter);
+            let table = font.table();
+            table.width(&title.to_uppercase(), &lacking) / table.height() * theme.letter
+        });
+        let veil = Decor::below(Page::of(menu).all(), Drawn::Fill(Outfit::veil(&theme)));
+        page_of_ours(menu, wide.unwrap_or(TITLE_OF_OURS), veil)
+    };
+    // Many a part is only there when somebody knows what it says.
+    all.placed.retain(|id, _| menu.tree.find(id).is_some());
+    all.fonts = outfit.fonts.clone();
+    all.outfit = Some(Arc::clone(outfit));
+    all
+}
+
+/// How wide the title is in our letters, as they are high.
+const TITLE_OF_OURS: f32 = 2.87;
+
+/// The settings in our own look.
+fn modern(menu: &Asked<'_>) -> Arrangement {
+    page_of_ours(menu, TITLE_OF_OURS, modern::veil(menu, 0.90))
+}
+
 /// How the modern one stands: the names of the pages at the top, the rows of the one that is shown on the left, and on the right
 /// a panel that says everything about the row with the focus. Without room for the panel there is only its sentence, below the
-/// rows.
-fn modern(menu: &Asked<'_>) -> Arrangement {
+/// rows. The title is so wide as its letters are high.
+fn page_of_ours(menu: &Asked<'_>, title: f32, veil: Decor) -> Arrangement {
     let page = Page::of(menu);
     let theme = menu.theme;
     let mut all = page.arrangement();
-    let places = Places::on(page);
+    let places = Places::on(page, title);
     let shown = page_that_is_shown(menu);
     // Whoever tries something can apply it, also from an option without a preview, so that button has its place then too.
     let has = |id: &str| menu.tree.find(&id.into()).is_some();
@@ -565,7 +608,7 @@ fn modern(menu: &Asked<'_>) -> Arrangement {
         }
         all.about_box = Some(AboutBox {
             picture: None,
-            inside: px(24.0),
+            inside: px(24.0).min(box_below.inside),
             ..box_below
         });
     } else if places.panel.width > 0.0 {
@@ -583,7 +626,7 @@ fn modern(menu: &Asked<'_>) -> Arrangement {
     let preview = has(SPLIT).then_some(&keys.preview);
     let apply = has(APPLY).then_some(&keys.apply);
     all.decor.extend([
-        modern::veil(menu, 0.90),
+        veil,
         modern::hints(
             menu,
             &[
@@ -633,7 +676,8 @@ impl Compared {
                 set: Side::Middle,
                 ..strong(theme, 21.0)
             },
-            ground: [38.0, 5.0].map(px),
+            // A line of a font of a game has room around its letters already.
+            ground: if theme.worn { [36.0, 4.0] } else { [38.0, 5.0] }.map(px),
             wide: [menu.texts.before, menu.texts.after].map(wide),
         }
     }
@@ -707,8 +751,9 @@ pub(crate) fn compare(menu: &Asked<'_>, at: Rect, how: &Compared, all: &mut Arra
     let arrows = Letters {
         set: Side::Middle,
         paint: Paint::dark(255),
+        font: Font::Strong,
         size: 25.0 * how.unit,
-        ..strong(menu.theme, 25.0)
+        lines: 1,
     };
     all.decor.extend([
         how.put(
@@ -791,14 +836,22 @@ fn button_at(
         let frame = Drawn::Frame(modern::ours(line), px(wide));
         all.decor.push(Decor::among(at, frame));
     }
-    let letters = Letters {
+    let mut letters = Letters {
         set: Side::Middle,
         paint,
         ..strong(theme, 23.0)
     };
+    if is_strong {
+        letters.font = theme.filled;
+    }
+    let above = if theme.worn {
+        (at.height - letters.size) / 2.0
+    } else {
+        px(8.0)
+    };
     let inside = Rect {
-        top: at.top + px(8.0),
-        height: at.height - px(8.0),
+        top: at.top + above,
+        height: at.height - above,
         ..at
     };
     let word = Drawn::Words(word.to_owned(), letters);
@@ -881,7 +934,8 @@ impl Places {
         })
     }
 
-    fn on(page: Page) -> Self {
+    /// The title is so wide as its letters are high.
+    fn on(page: Page, title: f32) -> Self {
         /// How high the letters of the title are.
         const TITLE: f32 = 88.0;
         /// How high the name of a page is.
@@ -892,9 +946,10 @@ impl Places {
         let top = 72.0 * page.low * page.low;
         let end = page.wide - page.side;
         // The title is about so wide.
-        let beside = page.side + 2.87 * size + 56.0;
+        let wide = title * size;
+        let beside = page.side + wide + 56.0;
         let is_wide = end - beside > 1200.0;
-        let title = Page::at(page.side, top, 3.2 * size, 0.95 * size);
+        let title = Page::at(page.side, top, wide + 0.33 * size, 0.95 * size);
         let names = if is_wide {
             let down = top + (0.95 * size - NAME) / 2.0;
             [beside, down, end - beside, NAME]
@@ -946,10 +1001,26 @@ fn page_that_is_shown<'a>(menu: &Asked<'a>) -> &'a str {
     name.unwrap_or_default()
 }
 
+/// The place of the title. A line of a font of a game is higher than its letters, which are in the middle of it.
+fn place_of_the_title(theme: &crate::Theme, at: Places) -> Placed {
+    let title = modern::title(theme, at.size);
+    let high = if theme.worn {
+        title.size
+    } else {
+        at.title.height
+    };
+    let rect = Rect {
+        top: at.title.top - (high - at.title.height) / 2.0,
+        height: high,
+        ..at.title
+    };
+    Placed::at(rect).with(title)
+}
+
 /// Puts the parts where they belong, and says which page is shown.
 fn place_parts(menu: &Asked<'_>, page: Page, at: Places, all: &mut Arrangement) {
     let theme = menu.theme;
-    let title = Placed::at(at.title).with(modern::title(theme, at.size));
+    let title = place_of_the_title(theme, at);
     let names = Placed::at(at.names).with(strong(theme, 28.0));
     let parts = menu.tree.parts();
     for part in parts {
@@ -959,11 +1030,15 @@ fn place_parts(menu: &Asked<'_>, page: Page, at: Places, all: &mut Arrangement) 
         let placed = match part.kind {
             Kind::Tabs { .. } => names,
             Kind::List { .. } if of_page.is_some() => {
-                let letters = Letters {
-                    lines: 0,
-                    ..modern::letters(theme, 24.0)
+                let letters = if theme.worn {
+                    strong(theme, 24.0)
+                } else {
+                    modern::letters(theme, 24.0)
                 };
-                Placed::at(at.rows).with(letters)
+                Placed::at(at.rows).with(Letters {
+                    lines: 0,
+                    ..letters
+                })
             }
             // Below the preview, the one at its left end and the other one at its right end.
             Kind::Button { .. } if [WHOLE, APPLY].contains(&part.id.as_str()) => {
@@ -1046,20 +1121,28 @@ fn place_parts(menu: &Asked<'_>, page: Page, at: Places, all: &mut Arrangement) 
 /// The panel about the row with the focus, with the picture of the page that is shown.
 fn panel(theme: &crate::Theme, page: Page, rect: Rect, shown: &str) -> AboutBox {
     let picture = Picture {
-        round: [px(7.0), 0.0],
+        round: if theme.worn { [0.0; 2] } else { [px(7.0), 0.0] },
         ..Picture::toned(crate::looks::beside_the_settings(shown))
     };
     let lines = |letters: Letters, lines| Letters { lines, ..letters };
+    // On a screen of 4:3 the longest sentence needs every line that there is.
+    let is_narrow = theme.worn && rect.width < px(560.0);
+    // In the letters of a game, which are wider, it has room for as much.
+    let [name, sentence, label, value] = match (theme.worn, is_narrow) {
+        (false, _) => [34.0, 24.0, 20.0, 24.0],
+        (true, false) => [28.0, 21.0, 20.0, 24.0],
+        (true, true) => [26.0, 19.5, 18.0, 22.0],
+    };
     AboutBox {
         rect,
         picture: (page.high > 800.0).then_some((picture, 0.564 * rect.width)),
         letters: [
-            lines(strong(theme, 34.0), 2),
-            lines(quiet(theme, 24.0), 7),
-            quiet(theme, 20.0),
-            strong(theme, 24.0),
+            lines(strong(theme, name), 2),
+            lines(quiet(theme, sentence), 7),
+            quiet(theme, label),
+            strong(theme, value),
         ],
-        inside: px(32.0),
+        inside: px(if is_narrow { 20.0 } else { 32.0 }),
         round: px(8.0),
     }
 }

@@ -10,6 +10,7 @@ use nvdata_testkit::menu::screens::{self, Hand, MadeUpMenu};
 
 mod grounds;
 mod lists;
+mod outfits;
 mod previews;
 
 use super::*;

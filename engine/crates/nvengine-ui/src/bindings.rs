@@ -35,6 +35,12 @@
 //! box = "all"                      # it is made with the list of the games, and as high as all its rows, or as its file says
 //! rows.any = { template = "row", sets = { text = "name/string" } }
 //! rows.slider = { template = "row with a bar", gives = { user3 = 25 }, sets = { text = "name/string", most = 25 } }
+//!
+//! [outfit]                         # the menu keeps our arrangement and takes only its look from the file
+//! fonts = { title = 8, names = 1, text = 3, filled = 2 } # the numbers of the fonts of the game
+//! notch = "bar/full"               # the picture of a bar, counted from the row of a slider
+//! arrows = ["left", "right"]       # those of a choice, counted from its row
+//! line = "rows/frame/top"          # a line around something, counted from the menu
 //! ```
 
 mod survey;
@@ -49,6 +55,7 @@ use serde::Deserialize;
 use crate::arrange::Around;
 use crate::looks::binding_files;
 use crate::model::MenuId;
+use crate::outfit::Numbers;
 use crate::parts::Kind;
 
 pub use survey::{Survey, survey, survey_of};
@@ -188,6 +195,21 @@ const fn yes() -> bool {
     true
 }
 
+/// What a menu that keeps our arrangement takes of the look of its file. It does so as long as the file is the one of the game
+/// itself and the player did not ask for the menus of the original: a mod that brings the file wants the menu to be like that.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Wears {
+    /// The numbers of the fonts of the game.
+    pub fonts: Numbers,
+    /// The tile with the picture of a bar that is full, counted from the row of a slider.
+    pub notch: String,
+    /// The tiles with the arrows to the value before and to the next, counted from the row of a choice.
+    pub arrows: [String; 2],
+    /// The tile with a line of the frame around the row with the focus, counted from the menu.
+    pub line: String,
+}
+
 /// How a menu of ours comes from a menu file.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -213,6 +235,8 @@ pub struct Binding {
     /// What the program of the game gives tiles that are no part of ours.
     #[serde(default)]
     pub given: Vec<Given>,
+    /// What it takes of the look of the file while it keeps our arrangement. Nothing: it has the arrangement of the file.
+    pub outfit: Option<Wears>,
     /// Its parts.
     #[serde(default, rename = "part")]
     pub parts: Vec<Bound>,

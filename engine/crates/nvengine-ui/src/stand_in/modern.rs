@@ -7,9 +7,7 @@
 //! When the player makes the menus larger, there is less room in that unit: the title gets smaller first, then a list
 //! scrolls, and what stands beside the entries is left out.
 
-use crate::arrange::{
-    Arrangement, Asked, Decor, Drawn, Font, Hint, Letters, Paint, Placed, Side, Tint,
-};
+use crate::arrange::{Arrangement, Asked, Decor, Drawn, Hint, Letters, Paint, Placed, Side, Tint};
 use crate::looks::drawn as px;
 use crate::places::Rect;
 use crate::stand_in::Shares;
@@ -113,8 +111,8 @@ impl Page {
 /// Letters as the theme has them, this large.
 pub fn letters(theme: &Theme, size: f32) -> Letters {
     Letters {
-        font: Font::Display,
-        size: px(size),
+        font: theme.font,
+        size: px(size * theme.letter),
         paint: ours(theme.letters),
         set: Side::Start,
         lines: 1,
@@ -132,7 +130,7 @@ pub fn quiet(theme: &Theme, size: f32) -> Letters {
 /// Heavier ones, for a name or a value.
 pub fn strong(theme: &Theme, size: f32) -> Letters {
     Letters {
-        font: Font::Strong,
+        font: theme.strong,
         ..letters(theme, size)
     }
 }
@@ -140,7 +138,7 @@ pub fn strong(theme: &Theme, size: f32) -> Letters {
 /// Those of a title or of a large number.
 pub fn title(theme: &Theme, size: f32) -> Letters {
     Letters {
-        font: Font::Heading,
+        font: theme.title_font,
         ..letters(theme, size)
     }
 }

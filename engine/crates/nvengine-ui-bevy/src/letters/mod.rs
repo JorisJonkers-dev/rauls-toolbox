@@ -40,6 +40,8 @@ use crate::pieces::{Words, at};
 /// How high a line of the free letters is, as a part of them, and how far they stand below its upper end.
 const LINE: f32 = 1.2;
 const BASELINE: f32 = 1.0;
+/// From how many times the size that they have in their picture letters are large ([`TextureKind::LargeLetters`]).
+const LARGE: f32 = 1.5;
 
 /// How a text of the game is to be set.
 #[derive(Debug, Clone, Copy)]
@@ -73,6 +75,11 @@ pub struct Written {
 }
 
 impl Written {
+    /// Whether its letters are much larger than those in the picture.
+    fn is_large(&self) -> bool {
+        self.unit >= LARGE
+    }
+
     pub fn new(text: &str, font: &GameFont, number: nvengine_ui::Font, how: Setting) -> Self {
         let Setting {
             room,
@@ -151,7 +158,7 @@ impl Written {
 /// The pictures with letters that were needed. They stay, so that a menu that opens again has its texts at once.
 #[derive(Resource, Debug, Default)]
 // state: presentation
-pub struct Sheets(HashMap<String, Handle<Image>>);
+pub struct Sheets(HashMap<(String, bool), Handle<Image>>);
 
 /// The systems that put the letters into the box of their text. They come before those that bring the pictures.
 pub fn systems() -> ScheduleConfigs<ScheduleSystem> {
@@ -172,9 +179,15 @@ fn write(
     };
     for (entity, written) in &texts {
         commands.entity(entity).despawn_related::<Children>();
+        let sheet = written.sheet.clone();
+        let what = if written.is_large() {
+            What::LargeLetters(sheet)
+        } else {
+            What::File(Source::Game(sheet))
+        };
         for (share, place) in &written.letters {
             let shows = Shows {
-                what: What::File(Source::Game(written.sheet.clone())),
+                what: what.clone(),
                 tones: None,
                 cut: Cut::Share(*share, Within::Whole),
                 tint: Some(written.colour),
@@ -201,12 +214,16 @@ fn keep(
         sheets.0.clear();
     }
     for written in &texts {
-        if !sheets.0.contains_key(&written.sheet) {
-            let sheet = loader.load(&written.sheet, TextureKind::Colour);
-            sheets.0.insert(written.sheet.clone(), sheet);
-        }
+        let is_large = written.is_large();
+        let kind = if is_large {
+            TextureKind::LargeLetters
+        } else {
+            TextureKind::Colour
+        };
+        let sheet = sheets.0.entry((written.sheet.clone(), is_large));
+        sheet.or_insert_with(|| loader.load(&written.sheet, kind));
     }
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

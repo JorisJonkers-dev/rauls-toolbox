@@ -20,7 +20,8 @@ of the National Park Service: the storm by Cathy Bell, the memorial by Victoria 
 Sutton ([all of them](../../notices/free-pictures/NOTICE.md)).
 
 **When you play New Vegas or Fallout 3, you see the main menu, the pause menu and the settings of that game**: the engine reads them
-out of the files of your game, with its pictures, its letters and its colour. There is no picture of them here, because nothing of
+out of the files of your game, with its pictures, its letters and its colour. [The settings](#the-settings-of-your-game) keep the
+arrangement of ours in that look. There is no picture of them here, because nothing of
 the games is in this project. What the pictures above show are the menus of our own, which you see in a world without such files, when a
 file cannot be used, and when you choose them in the settings.
 
@@ -95,7 +96,7 @@ They are on the page **Interface**, but for the last one, which is under **Contr
 | --- | --- | --- | --- |
 | **Menu size** (`ui.size`): how large the letters and parts of every menu are, in percent | 50 to 200 | 100 | at once |
 | **High contrast** (`ui.clear-colours`): white letters on black, and a frame around the line that you are on | on or off | off | at once |
-| **Menu style** (`ui.look`): how the menus look | `auto`, the modern one in the colours of the game that you play; `original`, closer to the menus of that game; `new-vegas`; `fallout-3`; `plain` | `auto` | at once |
+| **Menu style** (`ui.look`): how the menus look | `auto`, the modern one in the colours of the game that you play; `original`, closer to the menus of that game, with its own arrangement of the settings; `new-vegas`; `fallout-3`; `plain` | `auto` | at once |
 | **HUD colour** (`ui.colour.display`): the one colour of the menus, and that of what you see while you play | `auto`, that of the game; `amber`; `green`; `blue`; `white` | `auto` | at once |
 | **Menus** (`ui.menu-files`): whether the main menu, the pause menu and the settings are those of the game or ours | `game`, those of the game that you play, or of a mod that changes them; `mods`, ours except where a mod brings a menu; `ours`, always our own | `game` | at once |
 | **Reduce motion** (`ui.less-motion`): nothing fades, and nothing moves by itself | on or off | off | at once |
@@ -143,17 +144,17 @@ its settings their defaults, after a question. How the file with them works is i
 - **The menus are those of your game.** With `game` the main menu, the pause menu and the settings come out of the file that wins, that of
   the game or that of a mod, so a mod that makes only the pictures anew counts too. With `mods` a menu is ours until a mod replaces its
   file or adds something to a piece that the file puts in.
-- **The entries are those of this engine**, in the lists of the game. So the settings have the options of this engine under those of the
-  game, with a line and a number, or a value with two arrows for a choice. The arrows are on the line that you are on, as in the game.
-  The keys for a step have the names that are on them, such as Num Enter and Page Down.
+- **The entries are those of this engine**, in the lists of the game. The keys for a step have the names that are on them, such as
+  Num Enter and Page Down.
 - **The letters are those of the game**, by the numbers that its settings files give them. A letter that such a font does not have, for a
   language that the game was not made for, is one of the free fonts of this engine.
 - **What you installed by hand counts as a mod too**, for `mods`: a loose file in the folder of the game that covers one in an archive of
   the game. A loose file that covers nothing counts as the game's.
-- **You can read everything over any picture.** A dark ground with soft edges lies behind the entries, the pages, the sentence about an
-  option and the preview, as dark as the colour of the letters needs it: over plain white each text still has a contrast of 4.5 to 1.
+- **You can read everything over any picture.** A dark ground with soft edges lies behind the entries, the pages and the sentence about
+  one of them, as dark as the colour of the letters needs it: over plain white each text still has a contrast of 4.5 to 1. The settings
+  are evenly darker over the whole screen instead.
   The games have no such ground, and beside it their picture is as it was.
-- **An entry that you cannot choose now, and a page that is not open, are dim**, but never so dim that you cannot read them. In the games
+- **An entry that you cannot choose now, and a page that is not open, are dim** in the main menu and the pause menu, but never so dim that you cannot read them. In the games
   they are dimmer.
 - **With a controller in the hand** a menu shows the pictures of its buttons where the file has a place for them, such as beside Back in
   the settings.
@@ -166,20 +167,41 @@ its settings their defaults, after a question. How the file with them works is i
   "file missing", "the file is damaged" with the line in it, "the file has no tile for the part" when a mod took it out, or "not built
   yet" when this engine does not know which tile is which part. A piece that a file puts in and that is missing or damaged costs the menu
   only that piece.
-- **The menu style is that of our own menus.** A menu out of a file keeps the look of its file.
+- **The menu style is that of our own menus and of the settings.** The main menu and the pause menu out of a file keep the look of it.
 - **The colours are those of the file**, and where it names the colour of the display, the one that you chose. With `auto` that is the one in
   the settings files of the game. The main menu of Fallout 3 has a paler green of its own, which is in those files too.
 
+### The settings of your game
+
+The settings have more options than those of the game, and a preview. So their **arrangement is ours and their look is that of the
+game**:
+
+- **The arrangement:** the title with the pages beside it, a wide list of the options with a mark at each one that you changed, and on
+  the right the preview with **Full screen** and **Apply** below it, then what the option does, its value, its default and what it costs.
+- **The look:** the letters, the colour, the bars of notches, the arrows and the lines come out of the files of your game while the
+  engine runs. What is behind the menu stays in sight, evenly darker over the whole screen, and a white place in it is as dark for both
+  games. A switch is a word with a box beside it whose right half is full when it is on; the games have no such thing.
+- **The title is sharper than in the file.** Its letters are more than twice as large as there, so the engine gives them more pixels with
+  a clear edge, and half of their glow.
+- **What stands out:** a value is a little brighter than its name, and an option that you cannot use has letters without a glow.
+- **What your files do not have** is drawn by this engine in the same shape: a bar of notches, two arrows, plain lines. Only without the
+  letters of the game are the settings ours in everything.
+- **When you want the settings of the original**, take **Original** or **Plain** as the menu style. Then they stand as in the file of the game: the
+  options in its list with its lines, and the preview in the place that the file leaves free.
+- **When a mod brings that file**, you get the settings of the mod, whatever menu style you have.
+
 ### What comes from where
 
-Your mods lie over the game in the order that Raul gives them. Of each file the last one counts, whoever brought the others, so one mod
-can change the picture behind the main menu and another one its letters.
+Your mods lie over the game in the order that Raul gives them, and of each file one copy counts, whoever brought the others. So one mod
+can change the picture behind the main menu and another one its letters. Which copy that is follows the rule for all files of the game: a
+loose file goes before one in an archive, of two loose ones the later one counts, and of two archives the one that loads first, unless the
+other has an `.override` file beside it ([more](mod-conflicts-view.md#the-override-file-of-a-pack)).
 
 | What you see | Where it comes from | What a mod does to change it |
 | --- | --- | --- |
-| Where everything stands | the menu file, `menus/options/start_menu.xml` for all three menus, with the pieces that it puts in | brings that file or a piece, loose or in an archive |
+| Where everything stands, but in the settings as this engine arranges them | the menu file, `menus/options/start_menu.xml` for all three menus, with the pieces that it puts in | brings that file or a piece, loose or in an archive |
 | The picture behind the main menu | `textures/interface/main/main_background.dds` | brings that picture |
-| The name of the game, frames, lines and arrows | the pictures that the menu file names | brings those pictures, or a menu file that names others |
+| The name of the game, frames, lines, bars and arrows, also those of the settings | the pictures that the menu file names | brings those pictures, or a menu file that names others |
 | The letters | the font files that the settings files of the game name under `[Fonts]`, each with its picture | brings those files, or a settings file that names others |
 | The colours | the settings files of the game, unless you chose a colour here | brings a settings file |
 | The entries, the options and their texts | this engine | adds an entry of its own, which is a button of its file |

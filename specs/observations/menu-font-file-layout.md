@@ -72,6 +72,7 @@ Supported: one head and 256 equal entries in every font, and every letter in use
 | boxes_inside | All; none lies over another one of its sheet |
 | Size of a box | Equal to the corners times the size of the sheet in all entries |
 | Room before and after | The same for all letters of a font: 0, 6, or from -1 to -14 with a glow |
+| Grey of the pixels that are solid | 254 or 255 in nine of ten and more of them in every font but number 2 of both games, where all are from 192 to 206 |
 | Letters in use | 143 or 144, from 33 to 126 and a part of 161 to 252; in the heading font 114 in New Vegas and 103 in Fallout 3, where those that it lacks are 1 wide and go back by 13 |
 | Capitals, upper edge above the line and lower edge below it | Fonts 1 to 9 of New Vegas: 25 and 5, 24 and 2, 22 and 5, 28 and 2, 18 and 2, 27 and 5, 30 and 6, 47 and 11, 26 and 6 pixels |
 

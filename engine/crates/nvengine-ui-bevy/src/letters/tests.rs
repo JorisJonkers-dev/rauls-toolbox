@@ -30,7 +30,7 @@ impl MenuFiles for Folder {
 }
 
 /// The font with letters that are each half as wide as this engine draws a line high, and a free letter that is 10 wide.
-fn font(maker: &FontMaker) -> Arc<GameFont> {
+pub(crate) fn font(maker: &FontMaker) -> Arc<GameFont> {
     let table = nvdata_font::Font::read(&maker.table()).unwrap();
     let file = "fonts/made_up.fnt";
     let files = Folder(HashMap::from([

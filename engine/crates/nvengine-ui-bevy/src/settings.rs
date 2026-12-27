@@ -70,7 +70,7 @@ pub fn defs() -> [SettingDef; 8] {
         SettingDef::choice(
             LOOK,
             "Menu style",
-            "Auto follows the game that you play. Original is closer to the menus of that game. A menu from a mod keeps its own style.",
+            "Auto follows the game that you play. Original is closer to the menus of that game, also in the settings. A menu from a mod keeps its own style.",
             &looks,
             OF_THE_GAME,
         ),
