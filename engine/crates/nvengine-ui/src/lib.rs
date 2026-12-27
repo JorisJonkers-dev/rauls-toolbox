@@ -24,6 +24,7 @@
 
 mod arrange;
 pub mod bindings;
+pub mod contrast;
 mod host;
 mod keyboard;
 mod keys;

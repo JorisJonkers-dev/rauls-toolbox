@@ -36,6 +36,9 @@ pub struct Piece {
     pub border: Color,
     /// The colours from its top to its bottom, or from its left to its right, instead of one ground.
     pub fade: Option<(Fade, bool)>,
+    /// A field of this colour as large as it, with edges that are this soft: how far they go over into nothing is five and a half
+    /// times as much.
+    pub soft: Option<(Color, f32)>,
     /// The picture in it.
     pub shows: Option<Shows>,
     /// What turns in it.
@@ -158,6 +161,7 @@ impl<'a> Build<'a> {
             ground: Color::NONE,
             border: Color::NONE,
             fade: None,
+            soft: None,
             shows: None,
             spins: None,
             words: None,

@@ -27,8 +27,8 @@ use bevy::text::{FontSize, Justify, LineBreak, LineHeight, TextColor, TextFont, 
 use bevy::time::{Real, Time};
 use bevy::ui::widget::{ImageNode, Text};
 use bevy::ui::{
-    BackgroundColor, BackgroundGradient, BorderColor, ColorStop, ComputedNode, GlobalZIndex,
-    LinearGradient, ScrollPosition, UiGlobalTransform, UiScale, UiSystems,
+    BackgroundColor, BackgroundGradient, BorderColor, BoxShadow, ColorStop, ComputedNode,
+    GlobalZIndex, LinearGradient, ScrollPosition, UiGlobalTransform, UiScale, UiSystems, Val, px,
 };
 use nvengine_assets::{GameFiles, Loads};
 use nvengine_loop::Stage;
@@ -209,12 +209,7 @@ fn bring_up_to_date(
     if there.eq(wanted.iter().map(shape)) {
         for ((entity, old), new) in drawing.there.iter_mut().zip(wanted) {
             if *old != new {
-                dress(
-                    &mut commands.entity(*entity),
-                    &new,
-                    old.fade.is_some(),
-                    &fonts,
-                );
+                dress(&mut commands.entity(*entity), &new, Some(&*old), &fonts);
                 *old = new;
             }
         }
@@ -230,7 +225,7 @@ fn bring_up_to_date(
             Some(outer) => entity.insert(ChildOf(there[outer].0)),
             None => entity.insert(GlobalZIndex(ON_TOP)),
         };
-        dress(&mut entity, &piece, false, &fonts);
+        dress(&mut entity, &piece, None, &fonts);
         there.push((entity.id(), piece));
     }
     drawing.there = there;
@@ -257,7 +252,7 @@ fn let_go(
 }
 
 /// Makes an entity this box, whatever it was before.
-fn dress(entity: &mut EntityCommands<'_>, piece: &Piece, had_a_fade: bool, fonts: &Fonts) {
+fn dress(entity: &mut EntityCommands<'_>, piece: &Piece, before: Option<&Piece>, fonts: &Fonts) {
     entity.insert((
         piece.node.clone(),
         BackgroundColor(piece.ground),
@@ -279,8 +274,19 @@ fn dress(entity: &mut EntityCommands<'_>, piece: &Piece, had_a_fade: bool, fonts
             LinearGradient::to_bottom(stops)
         };
         entity.insert(BackgroundGradient::from(fade));
-    } else if had_a_fade {
+    } else if before.is_some_and(|before| before.fade.is_some()) {
         entity.remove::<BackgroundGradient>();
+    }
+    if let Some((colour, soft)) = piece.soft {
+        entity.insert(BoxShadow::new(
+            colour,
+            Val::ZERO,
+            Val::ZERO,
+            Val::ZERO,
+            px(soft),
+        ));
+    } else if before.is_some_and(|before| before.soft.is_some()) {
+        entity.remove::<BoxShadow>();
     }
     // Its box has the size that it has without the picture, so that is put into it again.
     if let Some(shows) = &piece.shows {

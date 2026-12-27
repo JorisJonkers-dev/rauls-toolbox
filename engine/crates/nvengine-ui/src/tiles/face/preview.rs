@@ -7,7 +7,7 @@ use nvsim_menu::{Justify, Words};
 
 use super::draw::{OF_OURS, about_letters, common, our_letters};
 use super::{Face, letters, units};
-use crate::arrange::{Arrangement, Asked, Decor, Drawn, Letters, Paint, Placed, Side, Tint};
+use crate::arrange::{Arrangement, Asked, Drawn, Letters, Paint, Placed, Side, Tint};
 use crate::looks::{REST, drawn as px};
 use crate::places::Rect;
 use crate::screens::settings::{self, APPLY, Compared, ENLARGED, SPLIT, WHOLE, compare};
@@ -15,16 +15,14 @@ use crate::tiles::art::Art;
 
 /// How far it stays from the sides of the screen.
 const MARGIN: f32 = 40.0;
-/// How far it stays from what the file has.
+/// How far it stays from what the file has at its sides.
+const APART: f32 = 40.0;
+/// How far it stays from what is above and below it, and how far what is said below it is from it.
 const GAP: f32 = 14.0;
 /// The frame around an entry of a list goes so far beyond the list. It comes and goes with the focus, and the preview stays.
 const FRAME: f32 = 12.0;
 /// The least and the most that it is wide. In a smaller one nobody sees a difference.
 const WIDE: [f32; 2] = [240.0, 640.0];
-/// How far the dark ground goes beyond the picture and what is said below it, and how solid it is.
-const AROUND: f32 = 8.0;
-/// See [`AROUND`].
-const GROUND: u8 = 235;
 /// How wide a picture is for its height, as on most screens.
 const SHAPE: f32 = 16.0 / 9.0;
 
@@ -39,10 +37,10 @@ pub struct Room {
 /// The largest picture that has room on a screen of this size beside what is there already, with a foot of this height below it.
 /// It stands as near as it can to `beside`.
 fn room(taken: &[Rect], beside: Rect, [wide, high]: [f32; 2], foot: f32) -> Option<Room> {
-    let ends = |length: f32, of: fn(&Rect) -> [f32; 2]| {
+    let ends = |length: f32, apart: f32, of: fn(&Rect) -> [f32; 2]| {
         let of_these = taken.iter().flat_map(|rect| {
             let [from, to] = of(rect);
-            [from - GAP, to + GAP]
+            [from - apart, to + apart]
         });
         let is_inside = |end: &f32| (MARGIN..=length - MARGIN).contains(end);
         let mut ends: Vec<_> = of_these.filter(is_inside).collect();
@@ -51,8 +49,8 @@ fn room(taken: &[Rect], beside: Rect, [wide, high]: [f32; 2], foot: f32) -> Opti
         ends.dedup();
         ends
     };
-    let across = ends(wide, |rect| [rect.left, rect.right()]);
-    let down = ends(high, |rect| [rect.top, rect.bottom()]);
+    let across = ends(wide, APART, |rect| [rect.left, rect.right()]);
+    let down = ends(high, GAP, |rect| [rect.top, rect.bottom()]);
     // Of two with room for the same picture the higher one has more room for what is said below it.
     let mut best: Option<(f32, Rect)> = None;
     let is_better = |width: f32, free: Rect, best: Option<(f32, Rect)>| {
@@ -114,21 +112,20 @@ fn written(of_ours: Letters, set: Side, light: u8) -> Letters {
 }
 
 impl Face {
-    /// Says where the preview goes in the settings, and puts what belongs to it there. The lists reach so far as these say.
+    /// Says where the preview goes in the settings, and puts what belongs to it there. The lists reach so far as these say. Gives
+    /// the place of all that is seen of it.
     pub(super) fn show_preview(
         asked: &Asked<'_>,
         lists: &[Rect],
         all: &mut Arrangement,
         art: &mut Art<'_>,
-    ) {
+    ) -> Option<Rect> {
         if *asked.menu != settings::id() {
-            return;
+            return None;
         }
         // The options need more room than the names of their pages.
         let options = lists.iter().copied();
-        let Some(options) = options.max_by(|one, other| one.width.total_cmp(&other.width)) else {
-            return;
-        };
+        let options = options.max_by(|one, other| one.width.total_cmp(&other.width))?;
         let (screen, unit) = units(asked.screen);
         let of_ours = our_letters(unit, art);
         let line = 1.5 * of_ours.size;
@@ -136,9 +133,7 @@ impl Face {
         let parts = parts.chain(&all.about).map(|placed| placed.rect);
         let mut taken = lists.to_vec();
         taken.extend(parts.filter(|rect| rect.width > 0.0 && rect.height > 0.0));
-        let Some(room) = room(&taken, options, screen, line + GAP) else {
-            return;
-        };
+        let room = room(&taken, options, screen, line + GAP)?;
         all.preview = Some(room.picture);
         let has = |id: &str| asked.tree.find(&id.into()).is_some();
         // Above every tile, as nothing of the file is there but its grounds.
@@ -166,19 +161,10 @@ impl Face {
             let letters = about_letters(asked, unit, art);
             end = facts(asked, room, end, &how, letters, all, art);
         }
-        if has(SPLIT) || has(APPLY) {
-            // The picture behind a menu can be bright.
-            let ground = Rect {
-                left: room.picture.left - AROUND,
-                top: room.picture.top - AROUND,
-                width: room.picture.width + 2.0 * AROUND,
-                height: end - room.picture.top + 2.0 * AROUND,
-            };
-            all.decor.push(Decor {
-                depth: depth - 0.5,
-                ..Decor::among(ground, Drawn::Fill(Paint::dark(GROUND)))
-            });
-        }
+        (has(SPLIT) || has(APPLY)).then_some(Rect {
+            height: end - room.picture.top,
+            ..room.picture
+        })
     }
 }
 
@@ -307,7 +293,7 @@ fn facts(
         let [_, high] = letters::extent(&words, font.as_deref());
         // The first one is as far from the buttons as those are from the picture.
         let top = if is_first { end + GAP } else { end };
-        if top + high + AROUND > room.end {
+        if top + high > room.end {
             break;
         }
         is_first = false;
@@ -347,7 +333,7 @@ mod tests {
         let taken = [around(options), pages, rect(80.0, 870.0, 860.0, 60.0)];
         let found = room(&taken, options, [1706.0, 960.0], 40.0).unwrap();
         // The left side is the wider one, and there it begins as high as the options.
-        let wide = 480.0 - FRAME - GAP - MARGIN;
+        let wide = 480.0 - FRAME - APART - MARGIN;
         let picture = rect(MARGIN, 260.0, wide, wide / SHAPE);
         assert!(
             (found.picture.left - picture.left).abs() < 0.1

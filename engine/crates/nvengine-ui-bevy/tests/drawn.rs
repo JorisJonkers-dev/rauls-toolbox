@@ -31,6 +31,8 @@ use nvengine_assets::{AssetPlugins, AssetSource, GameFiles, Layers};
 use nvengine_render_wgpu::{Picture, Target, WgpuPlugins, adapter};
 use nvengine_settings::{SettingValue, Settings};
 use nvengine_ui::bindings::{Binding, Bindings};
+use nvengine_ui::contrast::{self, Ground, READABLE};
+use nvengine_ui::looks::REST;
 use nvengine_ui::screens::pause::{self, May};
 use nvengine_ui::screens::start;
 use nvengine_ui::{
@@ -107,6 +109,7 @@ fn all_steps() {
         out_of_a_file(&mut app, played);
     }
     pictures_and_fills(&mut app);
+    a_ground_over_white(&mut app);
 }
 
 fn set(app: &mut App, name: &str, value: SettingValue) {
@@ -487,6 +490,71 @@ fn pictures_and_fills(app: &mut App) {
         menus.0.use_faces(Arc::new(StandIns::default()));
     });
     close_all(app);
+}
+
+/// A dark ground on a white screen.
+#[derive(Debug)]
+struct OnWhite(Ground);
+
+const ON_IT: Rect = Rect {
+    left: 400.0,
+    top: 300.0,
+    width: 300.0,
+    height: 60.0,
+};
+const SOFT: f32 = 60.0;
+
+impl Faces for OnWhite {
+    fn arrange(&self, menu: &Asked<'_>) -> Option<Arrangement> {
+        let mut all = Arrangement {
+            units: [1280.0, 720.0],
+            ..Arrangement::default()
+        };
+        let first = menu.tree.parts()[0].id.clone();
+        all.placed.insert(first, Placed::at(Rect::default()));
+        let screen = Rect {
+            width: 1280.0,
+            height: 720.0,
+            ..Rect::default()
+        };
+        let white = Paint::new(Tint::Own(Colour::solid(0xFF_FF_FF)), 100);
+        all.decor = vec![
+            Decor::below(screen, Drawn::Fill(white)),
+            Decor::among(ON_IT, Drawn::Soft(Paint::dark(self.0.solid), SOFT)),
+        ];
+        Some(all)
+    }
+}
+
+fn a_ground_over_white(app: &mut App) {
+    println!("a dark ground with soft edges, on which the letters of both games are read");
+    for game in [Game::NewVegas, Game::Fallout3] {
+        let colours = GameLook::from(game).of_files(DisplayColour::OfTheLook, false, None);
+        let colour = colours.first_screen;
+        let ground = Ground::of(colour);
+        with_menus(app, |menus, _| {
+            menus.0.use_faces(Arc::new(OnWhite(ground)));
+        });
+        with_menus(app, open_pause);
+        let picture = seen(app);
+        let light = |at: [u32; 2]| contrast::light(Colour(colour_of(&picture, at)));
+        let there = on_the_picture(ON_IT, 1.0);
+        let brightest = picture.pixels().filter(|(at, _)| is_in(*at, there));
+        let brightest = brightest.map(|(_, colour)| contrast::light(Colour(colour)));
+        let brightest = brightest.fold(0.0, f32::max);
+        let text = contrast::light(colour.dimmed(REST));
+        let contrast = contrast::between(text, brightest);
+        assert!(contrast >= READABLE, "{game:?}: {contrast} on {ground:?}");
+        // It goes over into the white, and beside it the picture is as it was.
+        let way: Vec<_> = (0..=70).map(|step| light([700 + step, 330])).collect();
+        assert!(way.is_sorted(), "{way:?}");
+        assert!(way[0] < 0.2 && way[70] > 0.99, "{way:?}");
+        assert!(way.windows(2).all(|two| two[1] - two[0] < 0.1), "{way:?}");
+        close_all(app);
+    }
+    with_menus(app, |menus, _| {
+        menus.0.use_faces(Arc::new(StandIns::default()));
+    });
 }
 
 /// Where a part of the menu on top stands in the picture, as its arrangement says: the left, upper, right and lower end. And

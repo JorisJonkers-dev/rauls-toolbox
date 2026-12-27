@@ -85,6 +85,11 @@ pub fn menus(part: &Part, seen: &mut Seen) {
                 found.parts_without_a_tile,
             ),
             (
+                "a value for a tile of this menu",
+                "the file has no such tile",
+                found.given_in_vain,
+            ),
+            (
                 "an entry of this menu",
                 "it stands outside of the screen",
                 found.parts_outside,

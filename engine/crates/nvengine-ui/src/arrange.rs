@@ -356,6 +356,10 @@ pub enum Drawn {
         /// Whether it goes from the left to the right.
         across: bool,
     },
+    /// Its place is full of this, and beyond its ends that goes over into nothing over this length. At the ends of its place it
+    /// is still nearly as solid as in the middle ([`EVEN`](crate::contrast::EVEN)). As a ground behind letters it goes with
+    /// them: it is not seen when another menu has only the picture behind this one.
+    Soft(Paint, f32),
     /// A line around its place, this wide.
     Frame(Paint, f32),
     /// A box as the theme has it, with corners this round.

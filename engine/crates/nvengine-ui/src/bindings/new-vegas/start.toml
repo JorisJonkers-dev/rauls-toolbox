@@ -8,6 +8,7 @@
 # specs/menus/menu-files.md.
 file = "menus/options/start_menu.xml"
 pad = ["user5"]
+ground = true
 behind = ["interface/main/main_background.dds"]
 
 # The name of the game, on the left. It is there and unseen until the program shows it.

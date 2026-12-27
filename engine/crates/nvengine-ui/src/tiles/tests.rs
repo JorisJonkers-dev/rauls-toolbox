@@ -8,6 +8,7 @@ use std::collections::BTreeSet;
 use nvdata_testkit::menu::Part;
 use nvdata_testkit::menu::screens::{self, Hand, MadeUpMenu};
 
+mod grounds;
 mod lists;
 mod previews;
 
@@ -345,6 +346,24 @@ fn settings_menu(game: Game) -> UiModel {
 
 fn games() -> [(Game, Hand); 2] {
     [(Game::NewVegas, Hand::Right), (Game::Fallout3, Hand::Left)]
+}
+
+#[test]
+fn what_a_binding_gives_stays_when_the_file_works_out_something_else() {
+    let mut menus = screens::screens(Hand::Right);
+    // The file says that this picture is as wide as the screen, which it learns after the menu is made.
+    menus[0].binding += "\n[[given]]\ntile = \"sky\"\nsets = { width = 5 }\n";
+    let mut front = Front::new(Game::NewVegas, Folder::of(&menus), &menus);
+    front.open(&start_menu());
+    let seen = front.seen();
+    let widths = seen.decor.iter().filter_map(|decor| match &decor.what {
+        Drawn::Picture(picture) => match &picture.from {
+            Source::Game(path) if path.contains("sky") => Some(decor.rect.width),
+            _ => None,
+        },
+        _ => None,
+    });
+    assert_eq!(widths.collect::<Vec<_>>(), [5.0]);
 }
 
 #[test]

@@ -7,7 +7,8 @@ use std::collections::{HashMap, HashSet};
 use nvsim_menu::{Justify, Rect as TileRect, Seen, Tint as TileTint, What, Zoom};
 
 use super::{
-    Added, Area, Clicked, Face, Filled, Held, TILE, TileId, find, high, is_target, preview, units,
+    Added, Area, Clicked, Face, Filled, Held, TILE, TileId, find, ground, high, is_target, preview,
+    units,
 };
 use crate::arrange::{
     Arrangement, Asked, Cut, Decor, Drawn, Font, Letters, Paint, Picture, Placed, Side, Source,
@@ -95,6 +96,8 @@ struct Drawings {
     words: HashMap<TileId, Option<(Letters, f32)>>,
     /// The letters of what the engine writes where the file has none.
     ours: Letters,
+    /// How deep the lowest tile lies that is a text or belongs to a part or to a list.
+    lowest: f32,
 }
 
 const fn rect(
@@ -114,14 +117,7 @@ const fn rect(
 }
 
 fn joined(one: Option<Rect>, other: Rect) -> Rect {
-    let Some(one) = one else { return other };
-    let (left, top) = (one.left.min(other.left), one.top.min(other.top));
-    Rect {
-        left,
-        top,
-        width: one.right().max(other.right()) - left,
-        height: one.bottom().max(other.bottom()) - top,
-    }
+    one.map_or(other, |one| ground::joined(one, other))
 }
 
 /// What two rectangles have in common, or nothing.
@@ -433,6 +429,7 @@ impl Face {
                 .collect(),
             words: self.words_of_ours(asked, filled),
             ours: our_letters(unit, art),
+            lowest: 0.0,
         };
         all.decor.extend(self.behind(screen, art));
         let mut placing = self.draw_tiles(asked, filled, art, &mut drawings, &mut all);
@@ -444,13 +441,22 @@ impl Face {
             about.rect = scaled(about.rect, unit);
             all.about = Some(about.with(about_letters(asked, unit, art)));
         }
-        Self::show_preview(asked, &drawings.reach, &mut all, art);
+        let preview = Self::show_preview(asked, &drawings.reach, &mut all, art);
         let of_ours = our_letters(unit, art);
         let is_whole = put_aside(asked, &self.binding.parts, unit, of_ours, &mut all);
         // The directions lead into a list only when it is somewhere.
         for (list, place) in self::lists(asked, &all) {
             all.placed.insert(list, Placed::shown_by_decor(place));
         }
+        let lists = filled.areas.iter().zip(&drawings.reach);
+        let lists = lists.filter(|(area, _)| asked.tree.is_shown(area.list));
+        let read = ground::Read {
+            lists: lists.map(|(_, reach)| *reach).collect(),
+            preview,
+            lowest: drawings.lowest,
+            asked,
+        };
+        self.darken(&read, &mut all);
         self.show_focus(asked, unit, &mut all);
         all.fonts = fonts_in(&all, art);
         if self.clicked == Clicked::Now {
@@ -575,6 +581,9 @@ impl Face {
                 && let Some(shown) = common(there, shown)
             {
                 drawings.reach[area] = joined(Some(drawings.reach[area]), shown);
+            }
+            if of.area.is_some() || of.held.is_some() || matches!(what, Drawn::Words(..)) {
+                drawings.lowest = drawings.lowest.min(depth);
             }
             placing.pictures += usize::from(matches!(what, Drawn::Picture(_)));
             let edges = edges(seen, &what, rect, art);

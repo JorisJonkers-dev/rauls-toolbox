@@ -6,6 +6,7 @@
 # the file has a model, which this engine does not draw in a menu yet.
 file = "menus/options/start_menu.xml"
 around = "nothing"
+ground = true
 pad = ["user5"]
 
 [[given]]
