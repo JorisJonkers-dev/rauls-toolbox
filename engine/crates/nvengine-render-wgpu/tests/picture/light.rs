@@ -6,11 +6,13 @@
 //! light, in which the step puts lamps into the scene. So each number that is expected can be worked out by hand. The last
 //! one is in a room of a plugin, and there everything comes from its records.
 
+use std::collections::BTreeSet;
 use std::f32::consts::{FRAC_1_SQRT_2, PI};
 use std::sync::Arc;
 use std::time::Duration;
 
 use bevy::color::{ColorToComponents, LinearRgba, Srgba};
+use bevy::light::cluster::GlobalClusterSettings;
 use bevy::math::{EulerRot, Quat, Vec2, Vec3};
 use nvdata_nif::model::{Model, ModelPart};
 use nvdata_resolve::FormId;
@@ -263,6 +265,55 @@ pub fn none_goes_out(shown: &mut Shown) {
         shown.go(Space::Inside(id(SLOT, ROOM)), camera);
         let far = light_at(&shown.picture(), &camera, Vec3::ZERO);
         is(far, Vec3::splat(0.6));
+    });
+}
+
+/// The processor finds out what up to 256 lamps reach, and the graphics card what more of them do. That is the same to a step of
+/// a colour, which is how much the order of the lamps can do.
+pub fn on_the_card_and_not(shown: &mut Shown) {
+    let one = |number: u16| {
+        let [column, row] = [number % 16, number / 16].map(f32::from);
+        let colour = [Vec3::X, Vec3::Y, Vec3::Z][usize::from(number % 3)];
+        LampState {
+            place: Vec3::new(column / 2.0 - 3.75, row / 2.0 - 3.75, 0.2 + column / 10.0),
+            colour: colour * 0.7 + 0.1,
+            radius: 0.4 + row / 8.0,
+            spot: (number % 5 == 0).then_some(SpotState {
+                direction: Vec3::NEG_Z,
+                angle: 1.0,
+            }),
+            ..lamp(1.0)
+        }
+    };
+    let on_the_card = |shown: &Shown| {
+        let world = shown.app.world();
+        world
+            .resource::<GlobalClusterSettings>()
+            .gpu_clustering
+            .is_some()
+    };
+    before_the_board(shown, |shown| {
+        hang(shown, (0..256).map(one));
+        let few = shown.picture();
+        assert!(!on_the_card(shown));
+        // One more, which gives no light.
+        let more = LampState {
+            colour: Vec3::ZERO,
+            ..lamp(1.0)
+        };
+        hang(shown, (0..256).map(one).chain([more]));
+        let many = Picture::at_once(&mut shown.app);
+        assert!(on_the_card(shown));
+        let mut colours = BTreeSet::new();
+        for ((at, few), (_, many)) in few.pixels().zip(many.pixels()) {
+            let off = few.iter().zip(many).map(|(few, many)| few.abs_diff(many));
+            assert!(off.max() <= Some(1), "{few:?} and {many:?} at {at:?}");
+            colours.insert(few);
+        }
+        assert!(colours.len() > 100, "{} colours", colours.len());
+        hang(shown, (0..256).map(one));
+        assert_eq!(shown.picture(), few);
+        assert!(!on_the_card(shown));
     });
 }
 

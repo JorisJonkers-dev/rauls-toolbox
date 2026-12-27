@@ -141,6 +141,19 @@ fn all_steps() {
     );
     step("who is not seen has nothing on the card", people::forty);
     step("people throw shadows", people::shadows);
+    of_light(&mut step);
+    of_surfaces(&mut step);
+    of_movement(&mut step);
+    step("a place with 8,000 things is a few draws", many::few_draws);
+    step("what is drawn beside the game is the same", flow::beside);
+    step("another backend leaves nothing", another_backend);
+}
+
+/// Draws what a step has to show, and looks at it.
+type Step<'a> = &'a mut dyn FnMut(&str, fn(&mut Shown));
+
+/// What the textures of the ground and of a thing do with light.
+fn of_light(step: Step) {
     step(
         "a lamp gets darker by its radius and its exponent",
         light::falls_off,
@@ -148,6 +161,10 @@ fn all_steps() {
     step(
         "no lamp goes out because of another one",
         light::none_goes_out,
+    );
+    step(
+        "many lamps light a place as few do",
+        light::on_the_card_and_not,
     );
     step(
         "a lamp that is switched off is out at once",
@@ -165,17 +182,8 @@ fn all_steps() {
     );
     step("the fog grows from its near end to its far one", light::fog);
     step("a room has the lamps of its plugin", light::of_a_plugin);
-    of_surfaces(&mut step);
-    of_movement(&mut step);
-    step("a place with 8,000 things is a few draws", many::few_draws);
-    step("what is drawn beside the game is the same", flow::beside);
-    step("another backend leaves nothing", another_backend);
 }
 
-/// Draws what a step has to show, and looks at it.
-type Step<'a> = &'a mut dyn FnMut(&str, fn(&mut Shown));
-
-/// What the textures of the ground and of a thing do with light.
 fn of_surfaces(step: Step) {
     step("the ground leans as its textures say", shapes::leaning);
     step("the ground shines as its textures say", shapes::shining);

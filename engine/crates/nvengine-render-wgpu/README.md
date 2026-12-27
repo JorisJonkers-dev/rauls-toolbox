@@ -159,10 +159,11 @@ Both halls are drawn with two calls, because what differs in its textures alone 
 
 Things, people and the ground have Bevy's own material and shaders of this engine around it, `src/surface.wesl` and `src/ground.wesl`. Both call the pieces of [nvengine-wgpu-seam](../nvengine-wgpu-seam#what-the-shaders-do), and that page says what of the light is Bevy's and what is ours. A surface on which no light falls, by the mark in its file, is behind the fog too.
 
-**Lamps.** Each lamp of the scene is one light of Bevy, for as long as it is there. Bevy cuts the picture into 4,096 boxes, 24 deep, and says on the graphics card which lamps reach each box. A pixel goes through the lamps of its box alone, and none is left out for being one too many. Three things keep a lamp from popping:
+**Lamps.** Each lamp of the scene is one light of Bevy, for as long as it is there. Bevy cuts the picture into 4,096 boxes, 24 deep, and says which lamps reach each box: on the processor for up to 256 lamps, and on the graphics card for more. A pixel goes through the lamps of its box alone, and none is left out for being one too many. Four things keep a lamp from popping:
 
 - Bevy leaves out the lamps behind the last box, so the boxes go as far as the camera sees.
-- The two lists of lamps in boxes start with room for 1,000 lamps of which each reaches a quarter of all boxes. When that is too little Bevy makes the lists longer, and some lamps can be missing for the few frames until then.
+- On the card the two lists of lamps in boxes start with room for 1,000 lamps of which each reaches a quarter of all boxes. When that is too little Bevy makes the lists longer, and some lamps can be missing for the few frames until then.
+- Bevy asks for the shaders of the card only when the card finds the lamps, and without them no lamp shines. So the card does it from the start until they are there, and only then the processor begins.
 - A lamp that is switched off or on is so in the same frame.
 
 A lamp gives less light on its way by its radius and its exponent. White light from close by shows a white wall as white. A lamp with a colour below 0 takes light away, also from the light around, and never more than there is. A spot is a cone that gets darker on the last fifth of the way to its side, and is at most 170 degrees wide. A lamp with the mark for a shadow throws one, a spot as well as one that shines to all sides.
