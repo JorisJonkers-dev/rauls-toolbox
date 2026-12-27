@@ -271,10 +271,13 @@ mod tests {
         };
         let mut frame = frame();
         frame.sky = Some(Arc::new(sky));
-        assert_eq!(ViewValues::of(&frame).numbers()[3][2], 0.0);
+        assert_eq!(ViewValues::of(&frame).numbers([0.0; 4])[3][2], 0.0);
         frame.place.light = None;
-        assert_eq!(ViewValues::of(&frame).numbers()[3], [0.0, 0.5, 1.0, 0.0]);
+        assert_eq!(
+            ViewValues::of(&frame).numbers([0.0; 4])[3],
+            [0.0, 0.5, 1.0, 0.0]
+        );
         frame.sky = Some(Arc::new(made_up_sky()));
-        assert_eq!(ViewValues::of(&frame).numbers()[3][2], 0.0);
+        assert_eq!(ViewValues::of(&frame).numbers([0.0; 4])[3][2], 0.0);
     }
 }
