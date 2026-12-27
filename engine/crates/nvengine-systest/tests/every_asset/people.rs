@@ -24,16 +24,17 @@ use super::convert::Contexts;
 use super::{PEOPLE_ROWS, Part};
 
 /// What a person has of something, in words of this program. `Err` is what is missing for a whole look.
-type Found = Result<&'static str, &'static str>;
+pub(super) type Found = Result<&'static str, &'static str>;
 
-const NAMED: &str = "as the records say";
+pub(super) const NAMED: &str = "as the records say";
 const NO_FILE: &str = "the record names a file that is not there";
 const UNREAD: &str = "the engine cannot read its file";
-const NONE_NAMED: &str = "no record names one";
+pub(super) const NONE_NAMED: &str = "no record names one";
+pub(super) const NO_NAME: &str = "no file has the name that it is looked for by";
 const HIDDEN: &str = "hidden by what they wear";
 
 /// What is read of the files, each once.
-struct Files<'a> {
+pub(super) struct Files<'a> {
     part: &'a Part,
     contexts: Contexts,
     skeletons: BTreeMap<String, Result<Skeleton, &'static str>>,
@@ -41,10 +42,22 @@ struct Files<'a> {
     shapes: BTreeMap<String, Option<FaceShapes>>,
 }
 
-struct Read {
+pub(super) struct Read {
     model: SkinnedModel,
     /// How many corners each part has that is shown.
     corners: Vec<usize>,
+}
+
+impl<'a> Files<'a> {
+    pub(super) const fn new(part: &'a Part, contexts: Contexts) -> Self {
+        Self {
+            part,
+            contexts,
+            skeletons: BTreeMap::new(),
+            models: BTreeMap::new(),
+            shapes: BTreeMap::new(),
+        }
+    }
 }
 
 impl Files<'_> {
@@ -55,7 +68,7 @@ impl Files<'_> {
         self.part.source.open(path).map_err(|_| UNREAD)
     }
 
-    fn model(&mut self, path: &str) -> Result<&Read, &'static str> {
+    pub(super) fn model(&mut self, path: &str) -> Result<&Read, &'static str> {
         if !self.models.contains_key(path) {
             let read = self.bytes(path).and_then(|bytes| {
                 let model = SkinConverter::convert(&bytes, &self.contexts.plain());
@@ -80,6 +93,16 @@ impl Files<'_> {
         };
         let head = model.changes.as_ref().and_then(|of| of.on_head.as_deref());
         read.model.fit(bones, head).doubts.missing.is_empty()
+    }
+
+    /// Whether the skeleton of somebody has every bone of their models.
+    pub(super) fn bones(&mut self, all: &PersonFiles) -> Found {
+        for model in &*all.models {
+            if self.model(&model.path).is_ok() && !self.fits(model, &all.moves.skeleton) {
+                return Err("a model has a bone that the skeleton has not");
+            }
+        }
+        Ok(NAMED)
     }
 
     /// Whether the numbers of a face move a model.
@@ -107,16 +130,9 @@ impl Files<'_> {
 }
 
 /// Counts everybody.
-pub fn people(part: &Part, forms: Forms<'_>, contexts: Contexts, table: &mut Table) {
-    let mut files = Files {
-        part,
-        contexts,
-        skeletons: BTreeMap::new(),
-        models: BTreeMap::new(),
-        shapes: BTreeMap::new(),
-    };
+pub fn people(part: &Part, forms: Forms<'_>, files: &mut Files<'_>, table: &mut Table) {
     for id in forms.ids_of::<PersonLook>() {
-        let found = person(&mut files, forms, id);
+        let found = person(files, forms, id);
         let is_whole = found.iter().all(|(_, found)| found.is_ok());
         let whole = if is_whole {
             "whole"
@@ -171,7 +187,7 @@ fn person(
     found.extend(whole.hair(files, forms));
     let clothes = clothes(files, forms, &garments, person.is_female);
     found.push(("clothes", clothes));
-    found.push(("bones", whole.bones(files)));
+    found.push(("bones", files.bones(&all)));
     found.push(("textures that records name", whole.textures(files)));
     found
 }
@@ -195,10 +211,7 @@ impl Whole<'_> {
         moves.into_iter().map(|(what, does)| {
             let there = self.all.moves.animations.contains_key(&does);
             let there = there.then_some(NAMED);
-            (
-                what,
-                there.ok_or("no file has the name that it is looked for by"),
-            )
+            (what, there.ok_or(NO_NAME))
         })
     }
 
@@ -284,15 +297,6 @@ impl Whole<'_> {
         found
     }
 
-    fn bones(&self, files: &mut Files<'_>) -> Found {
-        for model in &*self.all.models {
-            if files.model(&model.path).is_ok() && !files.fits(model, &self.all.moves.skeleton) {
-                return Err("a model has a bone that the skeleton has not");
-            }
-        }
-        Ok(NAMED)
-    }
-
     fn textures(&self, files: &Files<'_>) -> Found {
         let changes = self.all.models.iter();
         let changes = changes.filter_map(|model| model.changes.as_ref());
@@ -310,7 +314,7 @@ fn is_plain_shape(model: &SkinModel) -> bool {
         .is_none_or(|changes| changes.shape.is_none())
 }
 
-fn skeleton(files: &mut Files<'_>, all: &PersonFiles) -> Found {
+pub(super) fn skeleton(files: &mut Files<'_>, all: &PersonFiles) -> Found {
     let path = &all.moves.skeleton;
     if !files.skeletons.contains_key(path) {
         let read = files.bytes(path);
