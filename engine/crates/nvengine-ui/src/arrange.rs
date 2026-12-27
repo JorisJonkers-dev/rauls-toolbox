@@ -8,11 +8,13 @@
 
 use std::collections::BTreeMap;
 use std::fmt;
+use std::sync::Arc;
 use std::time::Duration;
 
 use crate::keys::Keys;
 use crate::model::{MenuId, NodeId, Owner};
 use crate::moment::Moon;
+use crate::outfit::Outfit;
 use crate::places::{Rect, Scroll, usable};
 use crate::screens::loading::spinner::Spinner;
 use crate::texts::Texts;
@@ -406,6 +408,8 @@ pub struct Arrangement {
     pub lines: BTreeMap<NodeId, Rect>,
     /// The fonts of the game that are in it. One that is not here has free letters in its place.
     pub fonts: GameFonts,
+    /// What it wears of the game whose files the player has. Nothing: everything is as the theme says.
+    pub outfit: Option<Arc<Outfit>>,
     /// The place in which the settings show what an option does to the picture. Nothing: there is no room for it. It is here
     /// also while nobody draws it, so that whoever does knows how large it has to be.
     pub preview: Option<Rect>,

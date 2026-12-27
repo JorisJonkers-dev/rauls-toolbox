@@ -307,6 +307,7 @@ const MODERN: Theme = Theme {
     font: Font::Display,
     title_font: Font::Heading,
     strong: Font::Strong,
+    filled: Font::Strong,
     ..Theme::CALM
 };
 

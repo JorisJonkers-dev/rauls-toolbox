@@ -10,6 +10,14 @@ around = "backdrop"
 ground = true
 pad = ["user5"]
 
+# The page of this engine has more on it than a file of the game has room for: a preview, what each option costs and what it was
+# before. So it keeps its arrangement, and its letters, bars, arrows and lines are those of the file.
+[outfit]
+fonts = { title = 8, names = 1, text = 3, filled = 2 }
+notch = "lb_meter_hotrect/lb_meter_image/meterimage"
+arrows = ["lb_toggle_left", "lb_toggle_right"]
+line = "#2/lb_highlight_box/top"
+
 [[given]]
 tile = "#3"
 sets = { visible = 0 }

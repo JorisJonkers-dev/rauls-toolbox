@@ -90,6 +90,11 @@ pub fn menus(part: &Part, seen: &mut Seen) {
                 found.given_in_vain,
             ),
             (
+                "a font, a bar, an arrow or a line that our settings wear",
+                "the file has no such tile, or no file of the game has it",
+                found.outfit_missing,
+            ),
+            (
                 "an entry of this menu",
                 "it stands outside of the screen",
                 found.parts_outside,

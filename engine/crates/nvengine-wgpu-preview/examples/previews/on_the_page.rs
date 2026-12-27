@@ -28,7 +28,7 @@ use nvengine_sky::{Civil, SkyTime};
 use nvengine_testkit::MadeUpWorld;
 use nvengine_testkit::places::{Hills, Place, Street};
 use nvengine_ui::screens::settings::{is_seen, page_of};
-use nvengine_ui::{Direction, Game, PlayerId};
+use nvengine_ui::{Device, Direction, Game, PlayerId};
 use nvengine_ui_bevy::{Menus, OptionPreview, Playing, UiPlugins, open_pause, open_start};
 use nvengine_wgpu_particles::ParticlesPlugins;
 use nvengine_wgpu_plants::PlantsPlugins;
@@ -143,6 +143,12 @@ impl OnThePage {
         let playing = self.app.world().resource::<Playing>().clone();
         open_pause(&mut self.menus(), &playing);
         self.app.update();
+    }
+
+    /// From now on the player has a controller in the hand.
+    #[allow(dead_code, reason = "the tests of the page have a keyboard")]
+    pub fn takes_a_controller(&mut self) {
+        self.menus().0.use_device(Device::Pad);
     }
 
     pub fn menus(&mut self) -> Mut<'_, Menus> {
@@ -274,6 +280,15 @@ impl OnThePage {
             std::thread::sleep(Duration::from_millis(1));
         }
         panic!("the preview never came");
+    }
+
+    /// Waits for the pictures of the page itself. Nobody says when those are there.
+    #[allow(dead_code, reason = "the tests wait for a preview")]
+    pub fn rests(&mut self) {
+        for _ in 0..200 {
+            self.frame();
+            std::thread::sleep(Duration::from_millis(2));
+        }
     }
 
     /// One frame of the screen.

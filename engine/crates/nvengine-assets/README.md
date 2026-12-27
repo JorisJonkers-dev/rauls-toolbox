@@ -13,7 +13,7 @@ Files of the game as engine assets. The engine gets every file from here, and no
 | `Model`, `Part`, `Look` | What is seen of a model: parts with a mesh, a texture and the way they are drawn |
 | `Material` | All that a file says of how a part looks, in plain fields. See [below](#the-material-of-the-game) |
 | `DrawnFeatures` | Resource: what the backend draws of it beyond a plain picture |
-| `TextureKind`, `Edges` | What a texture is read as: colours or values, repeating or not, or six sides |
+| `TextureKind`, `Edges` | What a texture is read as: colours or values, repeating or not, or six sides, or the letters of a font for a title that is much larger than they are |
 | `AssetReport` | Resource: every file that is missing or refused, with the mod and the reason, and what the models have that is not shown |
 
 ## How it behaves

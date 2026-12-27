@@ -191,6 +191,14 @@ pub struct Theme {
     pub lines: u16,
     /// Whether nothing on the screen moves by itself.
     pub still: bool,
+    /// Whether it is the modern look in the letters, the colour and the lines of the game whose files the player has
+    /// ([`Outfit`](crate::Outfit)).
+    pub worn: bool,
+    /// The letters on something that is full of `accent`.
+    pub filled: Font,
+    /// How large letters are for their size in the drawings of the menus. A font of a game counts how high a line is, and one
+    /// of ours how high its letters are.
+    pub letter: f32,
 }
 
 impl Theme {
@@ -238,6 +246,9 @@ impl Theme {
         set: Side::Start,
         lines: 0,
         still: false,
+        worn: false,
+        filled: Font::Plain,
+        letter: 1.0,
     };
 
     /// Colours that are further apart, for whoever sees the calm ones badly.
@@ -266,7 +277,7 @@ impl Theme {
             let colour = self.palette.paint(paint);
             return Self {
                 letters: colour,
-                bright: colour,
+                bright: if self.worn { self.bright } else { colour },
                 plain: letters.size,
                 font: letters.font,
                 set: letters.set,

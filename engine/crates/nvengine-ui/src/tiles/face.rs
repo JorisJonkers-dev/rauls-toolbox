@@ -5,6 +5,7 @@
 mod draw;
 mod ground;
 mod list_box;
+mod outfit;
 mod preview;
 
 use std::collections::{BTreeMap, HashMap, HashSet};

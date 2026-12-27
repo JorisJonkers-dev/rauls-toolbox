@@ -120,6 +120,8 @@ Where the options of this engine need more than those of the game, the row gets 
 
 **With a controller in the hand** (`Keys::pad`) the values that all menus share say so, and the file shows its pictures of the buttons (C56).
 
+**The settings wear the look of the file** (`src/outfit.rs`): with `[outfit]` in the binding, `WhichFace::Files` and a modern theme they keep the arrangement of `screens/settings.rs`. `tiles/face/outfit.rs` fills the tiles of the file with a page that is made up for it, with one full bar and one choice that has the focus, and takes the fonts and the pictures of the bar, the arrows and the line from those tiles. `Outfit::dress` makes the theme: `worn`, with the fonts and the colours of the game. `Outfit::veil` is the even dark behind the page. It lets through no more of white than the thinnest letters bear with a contrast of 4.5 to 1, and never more than a twentieth, so a white picture is as dark behind the letters of every look. Whoever draws has a shape of its own for each picture that is not there. The file itself is shown when a mod brings it, and with the look `original`.
+
 `survey` counts what comes of a menu with the files of a player: pictures and fonts that are missing, parts that are outside the screen or over each other, and why a menu is refused. It names nothing of the files.
 
 **The ground behind what is read** (`src/tiles/face/ground.rs`) lies there when the binding says `ground = true`. `src/contrast.rs` says how dark it is for a colour: a text without the focus keeps the contrast of 4.5 to 1 that the W3C asks for, with white behind the ground. No text on it is dimmer than that. The bindings of the three menus have it, because their texts stand on the picture or on the world.

@@ -5,6 +5,7 @@
 
 mod modern;
 mod placed;
+mod worn;
 
 use bevy::color::Color;
 use bevy::text::FontWeight;
@@ -14,7 +15,7 @@ use bevy::ui::{
 };
 use nvengine_ui::tiles::GameFonts;
 use nvengine_ui::{
-    Arrangement, Colour, Dress, Font, Kind, Look, NodeId, Part, Scroll, Shown, Side, Theme,
+    Arrangement, Colour, Dress, Font, Kind, Look, NodeId, Outfit, Part, Scroll, Shown, Side, Theme,
 };
 
 use crate::art::Shows;
@@ -121,6 +122,8 @@ struct Build<'a> {
     arrangement: Option<&'a Arrangement>,
     /// The fonts of the game that its letters can have.
     fonts: Option<&'a GameFonts>,
+    /// What it wears of the game.
+    outfit: Option<&'a Outfit>,
     /// Whether nobody asks where the parts are, because nobody can use them.
     is_below: bool,
     /// How wide it is where the next part goes. It has no end as long as nobody knows that.
@@ -146,6 +149,7 @@ impl<'a> Build<'a> {
             theme: *theme,
             arrangement: None,
             fonts: None,
+            outfit: None,
             is_below: false,
             room: f32::INFINITY,
             has_list,

@@ -39,6 +39,12 @@ pub fn between(one: f32, other: f32) -> f32 {
     (one.max(other) + OF_THE_SCREEN) / (one.min(other) + OF_THE_SCREEN)
 }
 
+/// How much of white may be seen behind a text that is so light, so that it has [`READABLE`] on it.
+#[must_use]
+pub fn behind(text: f32) -> f32 {
+    ((text + OF_THE_SCREEN) / READABLE - OF_THE_SCREEN).max(LEAST)
+}
+
 /// A dark ground on which a text of a colour can be read, whatever is behind that ground.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Ground {
@@ -53,9 +59,8 @@ impl Ground {
     /// white, the lightest there is, that one still has [`READABLE`].
     #[must_use]
     pub fn of(colour: Colour) -> Self {
-        let rest = light(colour.dimmed(REST));
-        let through = (rest + OF_THE_SCREEN) / READABLE - OF_THE_SCREEN;
-        let solid = 255.0 * (1.0 - through.max(LEAST)) / EVEN;
+        let through = behind(light(colour.dimmed(REST)));
+        let solid = 255.0 * (1.0 - through) / EVEN;
         #[expect(
             clippy::cast_possible_truncation,
             clippy::cast_sign_loss,

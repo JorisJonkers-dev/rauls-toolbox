@@ -133,8 +133,16 @@ pub fn follow_the_tiles(settings: Res<'_, Settings>, mut menus: ResMut<'_, Menus
 }
 
 fn log(note: &Note) {
-    let Note { menu, file, why } = note;
+    let Note {
+        menu,
+        file,
+        why,
+        is_dressed,
+    } = note;
     match why {
+        None if *is_dressed => {
+            tracing::info!(%menu, file, "a menu is arranged by us, in the look of its file");
+        }
         None => tracing::info!(%menu, file, "a menu comes from its file"),
         // A made-up world has none, and nothing is wrong with it.
         Some(why) if why.is_no_file() => {
