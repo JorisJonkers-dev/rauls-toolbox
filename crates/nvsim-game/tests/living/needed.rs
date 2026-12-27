@@ -12,11 +12,12 @@ use nvsim_actors::commands::use_;
 use nvsim_core::CommandSource;
 use nvsim_game::{NeededPiece, NeededSoon};
 use nvsim_testkit::records::players;
-use nvsim_world::WorldCommand;
+use nvsim_world::Position;
 use nvsim_world::commands::{enable, move_};
+use nvsim_world::{CellPlace, WorldCommand};
 
 use crate::place::{Played, of};
-use crate::street::{FENCE, FLOOR, GATE, HOUSE, comes, door, stands, street, walks};
+use crate::street::{self, FENCE, FLOOR, GATE, HOUSE, comes, door, stands, street, walks};
 
 const RAIL: u32 = 0x30;
 const IN: u32 = 0x31;
@@ -79,6 +80,58 @@ fn a_tick_makes_nothing_itself_when_all_was_made_before() {
         }
         assert_eq!(game.game.made_in_ticks(), before, "{through_the_door}");
     }
+}
+
+#[test]
+fn a_place_far_away_is_made_ready_before_somebody_goes_there() {
+    let far = |cells: f32| [1000.0 + 4096.0 * cells, 3796.0, 0.0];
+    // Things all around, most of them nowhere near the way.
+    let mut outside: Vec<_> = (1..=9_u16)
+        .map(|cells| stands(0x60 + u32::from(cells), FENCE, far(f32::from(cells)), 0.0))
+        .collect();
+    let there = far(40.0);
+    outside.push(stands(0x70, GATE, [there[0], there[1] + 100.0, 0.0], 0.0));
+    let mut game = street(outside, Vec::new(), &[]);
+    game.lab(comes(0, HERE));
+    game.ticks(1);
+
+    let mut needed = NeededSoon::default();
+    needed.expect(CellPlace::at(
+        street::outside(),
+        Position::new(there).unwrap(),
+    ));
+    assert!(!needed.is_ready(), "nobody has looked yet");
+    let mut made = 0;
+    while let Some(piece) = needed.next(&game.game)
+        && !needed.is_ready()
+    {
+        piece.make();
+        made += 1;
+        assert!(
+            made < 9,
+            "it comes before what is near, and many cells at once"
+        );
+    }
+    assert!(needed.is_ready());
+
+    let before = game.game.made_in_ticks();
+    let reference = game.body(0).unwrap();
+    game.lab(WorldCommand::from(move_::Command {
+        reference,
+        to: there,
+    }));
+    game.ticks(30);
+    assert!((game.at(0)[0] - there[0]).abs() < 100.0, "{:?}", game.at(0));
+    assert_eq!(game.game.made_in_ticks(), before);
+
+    // Whoever goes elsewhere waits for that place.
+    needed.expect(CellPlace::at(
+        street::outside(),
+        Position::new(far(90.0)).unwrap(),
+    ));
+    assert!(!needed.is_ready());
+    needed.expect(None);
+    assert!(!needed.is_ready());
 }
 
 /// The digests of every store after each tick of the same play. `between` is asked between two ticks.
