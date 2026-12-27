@@ -10,7 +10,7 @@ use bevy::image::Image;
 use bevy::math::{Mat3, Quat, UVec2, Vec2, Vec3};
 use bevy::time::TimeUpdateStrategy;
 use bevy::transform::components::Transform;
-use nvengine_assets::{Loads, Model, Skeleton, SkinnedModel};
+use nvengine_assets::{FaceColours, FaceShapes, Loads, Model, Skeleton, SkinnedModel};
 use nvengine_loop::RunningGame;
 use nvengine_render::{CameraState, Sky};
 use nvengine_render_wgpu::{Picture, Target};
@@ -251,6 +251,8 @@ impl Studio {
             + world.resource::<Loads<Image>>().pending()
             + world.resource::<Loads<Skeleton>>().pending()
             + world.resource::<Loads<SkinnedModel>>().pending()
+            + world.resource::<Loads<FaceShapes>>().pending()
+            + world.resource::<Loads<FaceColours>>().pending()
     }
 
     fn draw(&mut self, camera: CameraState, words: String) -> Sheet {

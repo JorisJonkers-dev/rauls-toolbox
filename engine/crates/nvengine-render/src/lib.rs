@@ -27,7 +27,10 @@ use nvengine_loop::Stage;
 
 pub use backend::{MaterialModel, RenderBackend, RenderCaps, Renderer};
 pub use builder::{Scene, SceneStage};
-pub use figure::{FigureState, Figures, PlainPart, Shape, SkinState};
+pub use figure::{
+    FaceNumbers, FigureState, Figures, ModelChanges, PartsOf, PlainPart, Shape, SkinModel,
+    SkinState,
+};
 pub use frame::{CameraState, InstanceId, MeshState, SceneFrame, Tracked};
 pub use ground::{
     CellId, GroundPoint, GroundState, LandDirections, LandTexture, LayerState, QuarterState,
