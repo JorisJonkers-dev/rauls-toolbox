@@ -108,7 +108,7 @@ The first time varies most from run to run: 6 to 17 for the pause and 108 to 179
 
 The modern look costs the made-up menu about 5 ms more when it opens again and 4 ms when the focus goes on.
 
-The boxes of the menu that was closed last stay for ten seconds, because the same one is often opened again. After that they go, so a closed menu costs nothing while the player plays.
+The boxes of the menu that was closed last stay for ten seconds, because the same one is often opened again. After that they go, so a closed menu costs nothing while the player plays. They go at once when the game has other files, because their pictures are out of the ones before.
 
 ## Open
 

@@ -13,6 +13,7 @@ use bevy::app::{App, PostUpdate, Update};
 use bevy::camera::Camera;
 use bevy::camera::visibility::Visibility;
 use bevy::ecs::bundle::Bundle;
+use bevy::ecs::change_detection::DetectChanges;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
@@ -28,6 +29,7 @@ use bevy::ui::{
     BackgroundColor, BackgroundGradient, BorderColor, BoxShadow, ColorStop, ComputedNode,
     GlobalZIndex, LinearGradient, ScrollPosition, UiGlobalTransform, UiScale, UiSystems, Val, px,
 };
+use nvengine_assets::GameFiles;
 use nvengine_loop::Stage;
 use nvengine_ui::screens::settings;
 use nvengine_ui::{Owner, Places, Rect, Shown, Side, Theme, UiRenderer};
@@ -223,20 +225,24 @@ fn bring_up_to_date(
     drawing.there = there;
 }
 
-/// Lets the boxes of a menu go that is closed for a while. They cost time in every frame, and then the player plays.
+/// Lets the boxes of a menu go that is closed for a while. They cost time in every frame, and then the player plays. When the game
+/// has other files they go at once, because their pictures are out of the ones before.
 fn let_go(
     mut commands: Commands<'_, '_>,
     mut drawing: ResMut<'_, Drawing>,
     time: Option<Res<'_, Time<Real>>>,
+    files: Option<Res<'_, GameFiles>>,
 ) {
     let drawing = &mut *drawing;
     let Some(hidden_for) = &mut drawing.hidden_for else {
         return;
     };
     *hidden_for += time.map_or(STAY, |time| time.delta());
-    if *hidden_for >= STAY {
+    let has_other_files = files.is_some_and(|files| files.is_changed());
+    if has_other_files || *hidden_for >= STAY {
+        let most = if has_other_files { usize::MAX } else { GO };
         // Those that are in another one come after it, so they go before it.
-        let left = drawing.there.len().saturating_sub(GO);
+        let left = drawing.there.len().saturating_sub(most);
         for (entity, _) in drawing.there.drain(left..).rev() {
             commands.entity(entity).despawn();
         }
