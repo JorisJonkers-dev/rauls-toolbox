@@ -14,6 +14,8 @@ use bevy::render::render_resource::{
 use nvengine_assets::material::{Compare, Factor, Mixture};
 use nvengine_assets::{AlphaUse, Part};
 
+use super::SurfaceMaterial;
+
 /// What of a mixture needs a shader or a pipeline of its own. By default it is nothing.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 #[repr(C)]
@@ -159,6 +161,14 @@ pub fn is_seen(part: &Part) -> bool {
     }
     let has_colours = part.colour.is_some() || material.vertices.is_some();
     !part.look.unlit || (has_colours && !material.glow.from_outside)
+}
+
+/// Whether something is mixed with what is behind it. Bevy draws that after everything else, the farthest first.
+pub const fn is_mixed(material: &SurfaceMaterial) -> bool {
+    !matches!(
+        material.base.alpha_mode,
+        AlphaMode::Opaque | AlphaMode::Mask(_)
+    )
 }
 
 /// Whether a part throws a shadow: light does not, and nor does a shadow that is painted.
