@@ -225,15 +225,15 @@ Not in the archive, and asked for: the pages Light, Lighting Template, External 
 
 ### C15
 
-- claim: How bright a lamp is follows from the distance divided by the radius: full at the lamp, nothing at the radius and beyond, and in between one minus that share raised to the exponent. The fade multiplies the whole, and a lamp that states none has the fade 1.
+- claim: How bright a lamp is follows from the distance divided by the radius: full at the lamp, nothing at the radius and beyond, and in between one minus that share raised to the exponent. The fade multiplies the whole, and a lamp that states none has the fade 1. All of it is counted in the numbers that the files and the screen have, with 1 for the byte 255, as in C33: a grey lamp of 64 with the fade 2 shows a white wall close by as 128.
 - tag: hypothesis
 - source: none
 - method: the request lamp-falloff
 - tried: rung 1: the page of the record names the radius, the exponent and the fade and says nothing of how they work together; the page of Light is not in the archive.
-- date: 2026-12-26
+- date: 2026-12-27
 - by: JorisJonkers-dev
 - confidence: low
-- falsified-by: A wall outside the radius that a lamp lights, or two lamps with the exponents 1 and 4 that light a wall at half the radius alike.
+- falsified-by: A wall outside the radius that a lamp lights, two lamps with the exponents 1 and 4 that light a wall at half the radius alike, or a fade of 2 that makes the number of a wall less or more than twice as large.
 
 ### C16
 
