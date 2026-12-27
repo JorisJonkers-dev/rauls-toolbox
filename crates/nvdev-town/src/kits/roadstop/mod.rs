@@ -13,8 +13,6 @@ mod boards;
 mod diner;
 mod dirt;
 mod forecourt;
-mod form;
-mod letters;
 mod look;
 mod panes;
 mod place;

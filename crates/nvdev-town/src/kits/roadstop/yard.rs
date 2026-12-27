@@ -3,15 +3,15 @@
 //! What lies around the two buildings: slabs of concrete before them, and the kitchen of blocks behind the diner.
 
 use super::dirt::{drift, rust_below, splashes, water_below};
-use super::form::{
-    Build, Flat, GROUND, OUT, Point, Step, UP, WHITE, band, bar, boxed, cloud, count, crate_of,
-    fill, grid, places, plus, solid, straight,
-};
-use super::letters::on_a_wall;
 use super::look;
 use super::panes::shade;
 use super::room::lathe;
+use crate::form::{
+    Build, Flat, GROUND, OUT, Point, Step, UP, WHITE, band, bar, boxed, cloud, count, crate_of,
+    fill, grid, places, plus, solid, straight,
+};
 use crate::kit::{MODULE, Name, Part, Piece, State, sine_and_cosine};
+use crate::letters::on_a_wall;
 
 fn piece(name: &str, state: State) -> Piece {
     Piece::new(Name::new("roadstop", name, state))
@@ -81,7 +81,7 @@ fn apron(state: State) -> Piece {
                     0.0,
                     f32::midpoint(a[2], c[2]) - middle[2],
                 ];
-                super::form::face(
+                crate::form::face(
                     part,
                     &[*a, *c, [c[0], -0.04, c[2]], [a[0], -0.04, a[2]]],
                     away,
@@ -154,8 +154,8 @@ fn skirt(b: &mut Build, long: f32, top: f32) {
             for n in 0..5 {
                 let four = [a[n], c[n], c[n + 1], a[n + 1]];
                 let at = four.map(|(at, _)| at);
-                super::form::quad(part, at, [UP; 4], at.map(|[x, _, z]| [x, z]));
-                super::form::fade(part, four.map(|(_, solid)| solid));
+                crate::form::quad(part, at, [UP; 4], at.map(|[x, _, z]| [x, z]));
+                crate::form::fade(part, four.map(|(_, solid)| solid));
             }
         }
         for [one, two] in [[0.0, 0.25], [0.25, 0.5], [0.5, 0.75], [0.75, 1.0]] {
@@ -178,8 +178,8 @@ fn skirt(b: &mut Build, long: f32, top: f32) {
                 [a[2], a[3], c[3], c[2]],
             ] {
                 let at = four.map(|(at, _)| at);
-                super::form::quad(part, at, [UP; 4], at.map(|[x, _, z]| [x, z]));
-                super::form::fade(part, four.map(|(_, solid)| solid));
+                crate::form::quad(part, at, [UP; 4], at.map(|[x, _, z]| [x, z]));
+                crate::form::fade(part, four.map(|(_, solid)| solid));
             }
         }
     });
@@ -257,7 +257,7 @@ fn kitchen(state: State) -> Piece {
         [0.0, std::f32::consts::PI, 0.0],
         back_door,
     );
-    let west = super::form::Plane {
+    let west = crate::form::Plane {
         from: [-0.005, 0.95, DEEP / 2.0 + 0.06],
         right: [0.0, 0.0, 1.0],
         on: UP,

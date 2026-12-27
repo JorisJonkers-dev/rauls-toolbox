@@ -5,11 +5,11 @@
 
 use std::f32::consts::{PI, TAU};
 
-use super::form::{Build, Flat, Plane, Point, Step, Tint, band, face, places};
+use crate::form::{Build, Flat, Plane, Point, Step, Tint, band, face, places};
 use crate::kit::{Part, Surface, sine_and_cosine};
 
 /// The names of the plan, which are all our own.
-pub(super) const NAMES: [&str; 8] = [
+pub(crate) const NAMES: [&str; 8] = [
     "TAMARISK JUNCTION",
     "ALDER STREET",
     "SECOND STREET",
@@ -21,7 +21,7 @@ pub(super) const NAMES: [&str; 8] = [
 ];
 
 /// Whether a sign may say this: words of one name in their order, or digits, as on a board of prices.
-pub(super) fn may_say(text: &str) -> bool {
+pub(crate) fn may_say(text: &str) -> bool {
     let digits = !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit());
     let words: Vec<&str> = text.split(' ').collect();
     digits
@@ -33,18 +33,18 @@ pub(super) fn may_say(text: &str) -> bool {
 
 /// One line of the pen. The last point of a closed one is joined to the first.
 #[derive(Debug, Clone)]
-pub(super) struct Stroke {
-    pub(super) points: Vec<Flat>,
-    pub(super) closed: bool,
+pub(crate) struct Stroke {
+    pub(crate) points: Vec<Flat>,
+    pub(crate) closed: bool,
     /// The number of its letter in the text.
-    pub(super) letter: usize,
+    pub(crate) letter: usize,
 }
 
 /// A text as lines, with the middle of its foot at 0, 0.
 #[derive(Debug, Clone)]
-pub(super) struct Text {
-    pub(super) strokes: Vec<Stroke>,
-    pub(super) wide: f32,
+pub(crate) struct Text {
+    pub(crate) strokes: Vec<Stroke>,
+    pub(crate) wide: f32,
 }
 
 /// Part of an oval, the angles in quarters against the clock from the right.
@@ -58,7 +58,7 @@ fn arc([x, y]: Flat, [wide, high]: Flat, [from, to]: Flat) -> Vec<Flat> {
 }
 
 /// A soft line through these points.
-pub(super) fn curve(points: &[Flat], steps: usize) -> Vec<Flat> {
+pub(crate) fn curve(points: &[Flat], steps: usize) -> Vec<Flat> {
     let last = points.len() - 1;
     let mut all = Vec::new();
     for n in 0..last {
@@ -220,7 +220,7 @@ fn letter(which: char) -> (f32, Vec<Vec<Flat>>) {
 /// # Panics
 ///
 /// Panics when a sign may not say that.
-pub(super) fn text(says: &str, high: f32, apart: f32) -> Text {
+pub(crate) fn text(says: &str, high: f32, apart: f32) -> Text {
     assert!(may_say(says), "no sign of the town says {says}");
     let mut strokes = Vec::new();
     let mut x = 0.0;
@@ -253,7 +253,7 @@ pub(super) fn text(says: &str, high: f32, apart: f32) -> Text {
 
 impl Stroke {
     /// The line with where its left side is, longer in a bend, so that an edge beside it stays as far away.
-    pub(super) fn steps(&self) -> Vec<Step> {
+    pub(crate) fn steps(&self) -> Vec<Step> {
         let size = self.points.len();
         let at = |n: usize| self.points[n % size];
         let way = |n: usize| {
@@ -287,7 +287,7 @@ impl Stroke {
     }
 
     /// A tray or a flat letter along the line, with a section that goes from its left side over the top to its right side.
-    pub(super) fn solid(&self, part: &mut Part, plane: &Plane, section: &[Flat]) {
+    pub(crate) fn solid(&self, part: &mut Part, plane: &Plane, section: &[Flat]) {
         let steps = self.steps();
         band(part, plane, &steps, section);
         if self.closed {
@@ -306,7 +306,7 @@ impl Stroke {
     }
 
     /// A glass tube along the line, this far in front of the plane.
-    pub(super) fn tube(&self, part: &mut Part, plane: &Plane, front: f32, radius: f32, sides: u32) {
+    pub(crate) fn tube(&self, part: &mut Part, plane: &Plane, front: f32, radius: f32, sides: u32) {
         let mut path: Vec<(Point, f32)> = self
             .points
             .iter()
@@ -320,7 +320,7 @@ impl Stroke {
 }
 
 /// The section of a letter that lies flat and has cut edges.
-pub(super) fn plate(wide: f32, deep: f32, cut: f32) -> Vec<Flat> {
+pub(crate) fn plate(wide: f32, deep: f32, cut: f32) -> Vec<Flat> {
     let x = wide / 2.0;
     vec![
         [x, 0.0],
@@ -333,7 +333,7 @@ pub(super) fn plate(wide: f32, deep: f32, cut: f32) -> Vec<Flat> {
 }
 
 /// The section of an open tray in which a tube lies.
-pub(super) fn tray(wide: f32, deep: f32) -> Vec<Flat> {
+pub(crate) fn tray(wide: f32, deep: f32) -> Vec<Flat> {
     let [x, thick] = [wide / 2.0, 0.006];
     vec![
         [x, 0.0],
@@ -348,7 +348,7 @@ pub(super) fn tray(wide: f32, deep: f32) -> Vec<Flat> {
 }
 
 /// A ring of points, against the clock.
-pub(super) fn ring(middle: Flat, [wide, high]: Flat, steps: usize) -> Vec<Flat> {
+pub(crate) fn ring(middle: Flat, [wide, high]: Flat, steps: usize) -> Vec<Flat> {
     let round = places(0.0, TAU, steps).take(steps).map(|angle| {
         let [sine, cosine] = sine_and_cosine(angle);
         [middle[0] + cosine * wide, middle[1] + sine * high]
@@ -357,7 +357,7 @@ pub(super) fn ring(middle: Flat, [wide, high]: Flat, steps: usize) -> Vec<Flat> 
 }
 
 /// Words that a brush put on a wall long ago: thin paint of the wall's own surface.
-pub(super) fn on_a_wall(
+pub(crate) fn on_a_wall(
     b: &mut Build,
     plane: &Plane,
     surface: Surface,
@@ -376,8 +376,8 @@ pub(super) fn on_a_wall(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::form::{OUT, UP, dot};
     use crate::kit::{Material, State, Surface};
-    use crate::kits::roadstop::form::{OUT, UP, dot};
 
     #[test]
     fn a_sign_says_names_of_the_plan_and_digits_and_nothing_else() {

@@ -4,15 +4,15 @@
 //! the diner has it, and a bench inside. Its front is open, and its middle is at X 0.
 
 use super::dirt::{drift, rust_below, splashes};
-use super::form::{
-    Build, Flat, GROUND, OUT, Plane, Step, UP, WHITE, band, bar, bend, boxed, crate_of, fill,
-    joined, places, ribs, solid,
-};
-use super::letters::on_a_wall;
 use super::look;
 use super::panes::{pane, rail, shade};
 use super::tubes::sheet;
+use crate::form::{
+    Build, Flat, GROUND, OUT, Plane, Step, UP, WHITE, band, bar, bend, boxed, crate_of, fill,
+    joined, places, ribs, solid,
+};
 use crate::kit::{MODULE, Name, Piece, State};
+use crate::letters::on_a_wall;
 
 const HALF: f32 = 1.5 * MODULE;
 const DEEP: f32 = 1.4;
@@ -124,7 +124,7 @@ pub(super) fn shelter(state: State) -> Piece {
 
 /// The lower half: ribbed sheets outside and flat ones inside, with a rail on top.
 fn walls(b: &mut Build, line: &[Step]) {
-    for some in super::form::lengths(line, 3) {
+    for some in crate::form::lengths(line, 3) {
         if b.gone([0.0, 0.04, 0.25, 0.55]) {
             continue;
         }

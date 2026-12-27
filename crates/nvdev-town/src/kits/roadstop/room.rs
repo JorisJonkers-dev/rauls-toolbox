@@ -6,12 +6,12 @@
 
 use std::f32::consts::{FRAC_PI_2, PI};
 
-use super::form::{
+use super::panes::shade;
+use super::{diner, look};
+use crate::form::{
     Build, Flat, GROUND, OUT, Point, Step, UP, WHITE, band, bar, bend, between, boxed, cloud,
     count, crate_of, face, grid, places, plus, quad, ribs, straight,
 };
-use super::panes::shade;
-use super::{diner, look};
 use crate::kit::{Frame, Kind, Lamp, MODULE, Material, Name, Piece, Socket, Solid, State, Surface};
 
 /// The counter is 42 inches high and its stools 30, a booth's table 30 and its seat 18. A choice: no page gave the first two.
@@ -192,7 +192,7 @@ fn bench(b: &mut Build, deep: f32) {
     });
     let torn = b.gone([0.0, 0.12, 0.45, 0.85]);
     // Along Z a section of the back: the way out of the plane is +X.
-    let plane = super::form::Plane {
+    let plane = crate::form::Plane {
         from: [0.0; 3],
         right: [0.0, 0.0, 1.0],
         on: [1.0, 0.0, 0.0],
@@ -226,7 +226,7 @@ fn bench(b: &mut Build, deep: f32) {
                 .chain(&[[-0.4, 0.3]])
                 .map(|[out, y]| [0.47 + out, *y, z])
                 .collect();
-            super::form::fill(part, &side, toward);
+            crate::form::fill(part, &side, toward);
         }
     });
     if torn {
@@ -275,7 +275,7 @@ fn booth(b: &mut Build) {
     });
     b.on(look::steel(state), WHITE, |part| {
         let front = straight(left, right, 0.0, 1);
-        let turned = super::form::Plane {
+        let turned = crate::form::Plane {
             from: [0.0, 0.0, deep - 0.06],
             right: [1.0, 0.0, 0.0],
             on: [0.0, 0.0, -1.0],
@@ -673,13 +673,13 @@ fn jukebox(b: &mut Build) {
     b.on(look::red(state), WHITE, |part| {
         bar(part, &body, [0.0, 0.0, 0.0], [0.0, 0.0, -0.5], UP);
     });
-    let plane = super::form::Plane {
+    let plane = crate::form::Plane {
         from: [0.0, 0.0, -0.5],
         right: [1.0, 0.0, 0.0],
         on: UP,
         up: OUT,
     };
-    let line = |half: f32, high: f32| super::letters::Stroke {
+    let line = |half: f32, high: f32| crate::letters::Stroke {
         points: arch(half, high),
         closed: false,
         letter: 0,
@@ -693,7 +693,7 @@ fn jukebox(b: &mut Build) {
             line(half - 0.03, high - 0.03).solid(
                 part,
                 &plane,
-                &super::letters::plate(0.012, 0.02, 0.004),
+                &crate::letters::plate(0.012, 0.02, 0.004),
             );
         });
     }
@@ -702,7 +702,7 @@ fn jukebox(b: &mut Build) {
             .iter()
             .map(|[x, y]| [*x, y.max(0.66), -0.502])
             .collect();
-        super::form::fill(part, &inner, OUT);
+        crate::form::fill(part, &inner, OUT);
     });
     b.on(look::steel(state), WHITE, |part| {
         for n in 0..9 {

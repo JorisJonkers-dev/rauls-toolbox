@@ -6,15 +6,15 @@
 use std::f32::consts::FRAC_PI_2;
 
 use super::dirt::{chips, drift, rust_below, splashes, water_below};
-use super::form::{
-    Build, Flat, GROUND, OUT, Plane, Point, Step, Tint, UP, WHITE, band, bar, between, boxed,
-    channel, cloud, count, crate_of, face, grid, places, plus, quad, ribs, solid, straight,
-};
-use super::letters::on_a_wall;
 use super::panes::{pane, rail, shade, window};
 use super::room::lathe;
 use super::{look, room};
+use crate::form::{
+    Build, Flat, GROUND, OUT, Plane, Point, Step, Tint, UP, WHITE, band, bar, between, boxed,
+    channel, cloud, count, crate_of, face, grid, places, plus, quad, ribs, solid, straight,
+};
 use crate::kit::{Frame, Kind, MODULE, Name, Part, Piece, Socket, State, Surface};
+use crate::letters::on_a_wall;
 
 pub(super) const WIDE: f32 = 4.0 * MODULE;
 pub(super) const DEEP: f32 = 7.0 * MODULE;
@@ -143,7 +143,7 @@ fn cladding(
 
 /// The three green lines and the green edge along the top of a wall.
 fn crown(b: &mut Build, line: &[Step]) {
-    for some in super::form::lengths(line, 2) {
+    for some in crate::form::lengths(line, 2) {
         let light = b.dice.from(0.88, 1.0);
         b.patch(look::green(b.state), shade(light), |part| {
             for y in [3.46, 3.6, 3.74] {
@@ -639,12 +639,12 @@ fn workshop(b: &mut Build, pit: bool) {
         let size = b.dice.from(0.2, 0.6);
         let seed = 40 + n;
         b.on(look::tar(State::Worn), [46, 42, 38], |part| {
-            let edge = super::letters::ring([x, z], [size, size * 0.8], 14);
+            let edge = crate::letters::ring([x, z], [size, size * 0.8], 14);
             let edge = edge.iter().map(|[x, z]| {
                 let part = 0.7 + 0.5 * cloud([*x, 0.0, *z], 0.25, seed);
                 [between(f32::midpoint(*x, *x), *x, part), FLOOR + 0.004, *z]
             });
-            super::form::fill(part, &edge.collect::<Vec<_>>(), UP);
+            crate::form::fill(part, &edge.collect::<Vec<_>>(), UP);
         });
     }
     if pit {

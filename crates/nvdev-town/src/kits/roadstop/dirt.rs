@@ -5,7 +5,7 @@
 
 use std::f32::consts::TAU;
 
-use super::form::{
+use crate::form::{
     Build, Flat, GROUND, Plane, Point, Step, UP, WHITE, cloud, count, fade, fill, lengths, places,
     plus, quad,
 };

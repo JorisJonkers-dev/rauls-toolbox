@@ -5,8 +5,8 @@
 use std::f32::consts::{FRAC_PI_2, PI};
 
 use super::Set;
+use crate::form::count;
 use crate::kit::{Frame, MODULE, Space, State, Town};
-use crate::kits::roadstop::form::count;
 use crate::kits::roadstop::{forecourt, station};
 
 /// The corner of the office, from the middle of the front of the lot. The canopy covers the island beside which a car has

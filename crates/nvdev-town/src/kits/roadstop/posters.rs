@@ -4,13 +4,13 @@
 //! words that somebody painted on a wall.
 
 use super::boards::{HALF, HIGH, LOW};
-use super::form::{
-    Build, Flat, Plane, Point, Tint, bar, between, boxed, count, fill, places, plus,
-};
-use super::letters::{Stroke, curve, plate, ring, text};
 use super::look;
 use super::panes::shade;
+use crate::form::{
+    Build, Flat, Plane, Point, Tint, bar, between, boxed, count, fill, places, plus,
+};
 use crate::kit::{State, Surface, sine_and_cosine};
+use crate::letters::{Stroke, curve, plate, ring, text};
 
 /// Paint on paper: it fades, and no part of it is one flat colour.
 pub(super) fn paper(state: State) -> Surface {
