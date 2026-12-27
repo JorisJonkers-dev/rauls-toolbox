@@ -278,7 +278,7 @@ pub fn on_the_card_and_not(shown: &mut Shown) {
             place: Vec3::new(column / 2.0 - 3.75, row / 2.0 - 3.75, 0.2 + column / 10.0),
             colour: colour * 0.7 + 0.1,
             radius: 0.4 + row / 8.0,
-            spot: (number % 5 == 0).then_some(SpotState {
+            spot: number.is_multiple_of(5).then_some(SpotState {
                 direction: Vec3::NEG_Z,
                 angle: 1.0,
             }),
