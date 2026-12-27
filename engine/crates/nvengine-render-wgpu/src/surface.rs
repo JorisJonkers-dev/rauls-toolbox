@@ -26,8 +26,8 @@ use bevy::pbr::{
 use bevy::reflect::TypePath;
 use bevy::render::render_asset::RenderAssets;
 use bevy::render::render_resource::{
-    AsBindGroup, AsBindGroupShaderType, Face, RenderPipelineDescriptor, ShaderType,
-    SpecializedMeshPipelineError, TextureFormat,
+    AsBindGroup, Face, RenderPipelineDescriptor, ShaderType, SpecializedMeshPipelineError,
+    TextureFormat,
 };
 use bevy::render::storage::ShaderBuffer;
 use bevy::render::texture::GpuImage;
@@ -38,6 +38,7 @@ use nvengine_looks::{Line, add_line};
 use nvengine_settings::{SettingDef, SettingKey, Settings, declare};
 use nvengine_wgpu_seam::{ViewBuffer, normals};
 
+use crate::pages::{Here, OnPages, Picture, bind_on_pages};
 use mixing::Mixing;
 pub use mixing::{is_mixed, is_seen, throws_a_shadow};
 
@@ -68,46 +69,107 @@ pub type SurfaceMaterial = ExtendedMaterial<StandardMaterial, InPlace>;
 ///
 /// Not on the systems of Apple: there nothing was drawn at all with a list of buffers (seen on the macOS runner, 26 December
 /// 2026), so each material has its own values.
-#[derive(Asset, TypePath, AsBindGroup, Debug, Clone)]
+///
+/// The textures are here and not in the base, because each is a layer of a [page](crate::pages) and Bevy's own shaders know
+/// nothing of those.
+#[derive(Asset, TypePath, Debug, Clone)]
+pub struct InPlace {
+    values: Handle<ShaderBuffer>,
+    /// The texture with the colours.
+    colours: Option<Handle<Image>>,
+    /// The texture of directions, when it has one.
+    directions: Option<Handle<Image>>,
+    /// Where it gives light by itself.
+    glow: Option<Handle<Image>>,
+    /// How much stronger or weaker the colour of somebody's skin makes its texture.
+    shade: Option<Handle<Image>>,
+    /// The spot that a light makes on it, when it has one and a texture that says where.
+    gloss: Option<Gloss>,
+    mixing: Mixing,
+}
+
+/// What the graphics card gets of an [`InPlace`]. How the textures of the file are read stands in the bindings of the base.
+#[derive(AsBindGroup)]
 #[cfg_attr(
     not(target_vendor = "apple"),
-    bindless(index_table(range(50..54), binding(100)))
+    bindless(index_table(range(50..57), binding(100)))
 )]
 #[data(53, Found, binding_array(102))]
-#[bind_group_data(SurfaceKey)]
-pub struct InPlace {
+pub struct Bound {
     #[cfg_attr(
         not(target_vendor = "apple"),
         storage(50, read_only, binding_array(101))
     )]
     #[cfg_attr(target_vendor = "apple", storage(50, read_only))]
     values: Handle<ShaderBuffer>,
-    /// How much stronger or weaker the colour of somebody's skin makes its texture.
-    #[texture(51)]
+    #[texture(51, dimension = "2d_array")]
     #[sampler(52)]
     shade: Option<Handle<Image>>,
-    /// The texture of directions of the base, when it has one.
+    #[texture(54, dimension = "2d_array")]
+    colours: Option<Handle<Image>>,
+    #[texture(55, dimension = "2d_array")]
     directions: Option<Handle<Image>>,
-    /// The spot that a light makes on it, when it has one and a texture that says where.
-    gloss: Option<Gloss>,
-    mixing: Mixing,
+    #[texture(56, dimension = "2d_array")]
+    glow: Option<Handle<Image>>,
+    found: Found,
 }
 
-/// What is known of the textures only when the graphics card has them.
+/// What is known of the textures only when the graphics card has them: the layer of each on its page, and whether the
+/// directions have a gloss, which is 1 then.
 #[derive(ShaderType, Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Found {
-    /// 1 when the texture of directions has a gloss.
+struct Found {
     has_gloss: u32,
+    colours: u32,
+    directions: u32,
+    glow: u32,
+    shade: u32,
 }
 
-impl AsBindGroupShaderType<Found> for InPlace {
-    fn as_bind_group_shader_type(&self, images: &RenderAssets<GpuImage>) -> Found {
-        let has_gloss = has_gloss(self.directions.as_ref(), images);
-        Found {
-            has_gloss: has_gloss.into(),
-        }
+impl From<&Bound> for Found {
+    fn from(bound: &Bound) -> Self {
+        bound.found
     }
 }
+
+impl OnPages for InPlace {
+    type Bound = Bound;
+
+    fn bound(&self, here: &Here<'_>) -> Bound {
+        Bound {
+            values: self.values.clone(),
+            shade: self.shade.clone(),
+            colours: self.colours.clone(),
+            directions: self.directions.clone(),
+            glow: self.glow.clone(),
+            found: Found {
+                has_gloss: has_gloss(self.directions.as_ref(), here.images).into(),
+                colours: here.layer(self.colours.as_ref()),
+                directions: here.layer(self.directions.as_ref()),
+                glow: here.layer(self.glow.as_ref()),
+                shade: here.layer(self.shade.as_ref()),
+            },
+        }
+    }
+
+    fn pictures(&self) -> impl Iterator<Item = Picture<'_>> {
+        // The samplers are those that Bevy's own material has for its colours, its directions and its light. Some graphics cards
+        // take no more than 16 in one material, and these are there anyway.
+        [
+            (51, 52, &self.shade),
+            (54, 2, &self.colours),
+            (55, 10, &self.directions),
+            (56, 4, &self.glow),
+        ]
+        .into_iter()
+        .map(|(texture, sampler, image)| Picture {
+            texture,
+            sampler: Some(sampler),
+            image: image.as_ref(),
+        })
+    }
+}
+
+bind_on_pages!(InPlace, SurfaceKey);
 
 /// Whether a texture of directions says how strongly each spot shines. The gloss is its alpha, and a card reads a full alpha from
 /// a kind of texture that has none. So all of the stone of the games would be as wet as glass that has its directions in such a
@@ -178,7 +240,11 @@ impl MaterialExtension for InPlace {
         let key = key.bind_group_data;
         let has_places = mesh.0.contains(Mesh::ATTRIBUTE_UV_0);
         if fragment.shader_defs.contains(&word("PREPASS_PIPELINE")) {
-            // Shadows and depths are drawn by the shader of Bevy, which knows nothing of these words.
+            // Shadows and depths are drawn by the shader of Bevy, which knows nothing of these words. But what has holes is drawn
+            // by ours everywhere, because the holes are in a texture on a page.
+            if fragment.shader_defs.contains(&word("MAY_DISCARD")) {
+                fragment.shader = SHADER;
+            }
             if key.has_bumps && has_places {
                 fragment.shader_defs.push(word("BUMPS"));
                 normals::draw_with(descriptor, &SHADER);
@@ -188,10 +254,6 @@ impl MaterialExtension for InPlace {
         fragment
             .shader_defs
             .extend(key.mixing.words().map(ShaderDefVal::from));
-        // Bevy would read the directions without their alpha. `surface.wesl` reads both at once.
-        fragment
-            .shader_defs
-            .retain(|one| *one != word("STANDARD_MATERIAL_NORMAL_MAP"));
         if !(key.has_bumps && has_places) {
             // A corner can have the directions of a texture without a texture that needs them. Then the shader is the one that a
             // mesh without them has.
@@ -298,8 +360,10 @@ pub fn in_place(base: StandardMaterial, values: &ViewBuffer) -> SurfaceMaterial 
         base,
         extension: InPlace {
             values,
-            shade: None,
+            colours: None,
             directions: None,
+            glow: None,
+            shade: None,
             gloss: None,
             mixing: Mixing::default(),
         },
@@ -348,7 +412,7 @@ pub struct Own {
 pub fn of_person(part: &Part, own: Own, values: &ViewBuffer) -> SurfaceMaterial {
     let mut surface = of_part(part, values);
     if own.colour.is_some() {
-        surface.base.base_color_texture = own.colour;
+        surface.extension.colours = own.colour;
     }
     if let Some([red, green, blue]) = own.tint {
         let alpha = surface.base.base_color.alpha();
@@ -363,12 +427,9 @@ pub fn of_part(part: &Part, values: &ViewBuffer) -> SurfaceMaterial {
     let look = part.look;
     let glow = glow(part);
     let mut base = StandardMaterial {
-        base_color_texture: part.colour.clone(),
-        normal_map_texture: image(part, TextureRole::Direction).cloned(),
         emissive: glow.unwrap_or(LinearRgba::BLACK),
         // A glow is as bright on the screen as its file says, however much light there is.
         emissive_exposure_weight: 0.0,
-        emissive_texture: glow.and(own_light(part)).cloned(),
         unlit: look.unlit,
         double_sided: look.double_sided,
         cull_mode: (!look.double_sided).then_some(Face::Back),
@@ -381,7 +442,7 @@ pub fn of_part(part: &Part, values: &ViewBuffer) -> SurfaceMaterial {
     };
     mixing::mix(&mut base, part);
     let mut surface = in_place(base, values);
-    let directions = surface.base.normal_map_texture.clone();
+    let directions = image(part, TextureRole::Direction).cloned();
     // Without the texture nobody knows where it shines.
     let gloss = part.material.gloss.filter(|_| directions.is_some());
     let gloss = gloss.map(|gloss| Gloss {
@@ -393,7 +454,9 @@ pub fn of_part(part: &Part, values: &ViewBuffer) -> SurfaceMaterial {
         },
         sharpness: gloss.sharpness.max(0.0),
     });
+    surface.extension.colours.clone_from(&part.colour);
     surface.extension.directions = directions;
+    surface.extension.glow = glow.and(own_light(part)).cloned();
     surface.extension.gloss = gloss;
     surface.extension.mixing = Mixing::of(part);
     surface

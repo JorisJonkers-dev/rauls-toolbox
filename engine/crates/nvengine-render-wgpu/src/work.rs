@@ -3,17 +3,22 @@
 //! What a frame asks of the graphics card, counted. A time says something about one machine at one moment, and these numbers are
 //! the same on every machine that draws in the same way.
 
+use std::any::TypeId;
+
 use bevy::app::{App, SubApp};
 use bevy::core_pipeline::core_3d::{AlphaMask3d, Opaque3d, Transparent3d};
 use bevy::core_pipeline::prepass::{AlphaMask3dPrepass, Opaque3dPrepass};
 use bevy::pbr::Shadow;
 use bevy::render::RenderApp;
 use bevy::render::batching::gpu_preprocessing::BuildIndirectParametersMetadata;
+use bevy::render::material_bind_groups::{MaterialBindGroupAllocator, MaterialBindGroupAllocators};
 use bevy::render::render_phase::{
     BinnedPhaseItem, SortedPhaseItem, ViewBinnedRenderPhases, ViewSortedRenderPhases,
 };
 
 use crate::joined::calls;
+use crate::pages::Pages;
+use crate::surface::SurfaceMaterial;
 
 /// How often the last frame told the graphics card to draw something. One time can be for many things with many meshes and
 /// materials: all of them that have the same shader, and whose data lie together.
@@ -51,6 +56,33 @@ impl Work {
     #[must_use]
     pub const fn all(&self) -> usize {
         self.picture + self.before + self.shadows + self.mixed
+    }
+
+    /// In how many lists the materials of things and people are, with their textures. All things whose materials are in one list can
+    /// be one draw. It is nothing where each material is drawn by itself.
+    #[must_use]
+    pub fn lists(app: &App) -> usize {
+        let world = app.get_sub_app(RenderApp).map(SubApp::world);
+        let lists = world.and_then(|world| world.get_resource::<MaterialBindGroupAllocators>());
+        let lists = lists.and_then(|lists| lists.get(&TypeId::of::<SurfaceMaterial>()));
+        lists.map_or(0, MaterialBindGroupAllocator::slab_count)
+    }
+
+    /// How many pages of textures there are, and how many textures lie on them. One that is on no page takes a place of its own in
+    /// the lists.
+    #[must_use]
+    pub fn pages(app: &App) -> [usize; 2] {
+        let world = app.get_sub_app(RenderApp).map(SubApp::world);
+        let pages = world.and_then(|world| world.get_resource::<Pages>());
+        pages.map_or([0; 2], Pages::count)
+    }
+
+    /// How many textures came and are not on the graphics card yet. What has one of them is not in the picture.
+    #[must_use]
+    pub fn textures_to_come(app: &App) -> usize {
+        let world = app.get_sub_app(RenderApp).map(SubApp::world);
+        let pages = world.and_then(|world| world.get_resource::<Pages>());
+        pages.map_or(0, Pages::coming)
     }
 
     /// In how many parts the card got the draws of the last frame ready. It finishes each part before it begins the next one, so a

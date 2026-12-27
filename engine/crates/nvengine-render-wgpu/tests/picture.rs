@@ -34,6 +34,8 @@ mod many;
 mod mixed;
 #[path = "../examples/first_picture/moon.rs"]
 mod moon;
+#[path = "picture/pages.rs"]
+mod pages;
 #[path = "picture/people.rs"]
 mod people;
 #[path = "picture/shapes.rs"]
@@ -209,6 +211,14 @@ fn of_surfaces(step: Step) {
     );
     step("a thing glows in the dark", surfaces::glowing);
     step("a thing is mixed with what is behind it", surfaces::mixing);
+    step("textures come in portions", pages::portions);
+    step(
+        "600 textures of 600 sizes are one list and a draw or two",
+        pages::odd_sizes,
+    );
+    step("a texture ends where its file says", pages::edges);
+    step("each texture has its own smaller levels", pages::own_levels);
+    step("a texture that changes is another one", pages::changed);
 }
 
 /// The pictures of the normals and of the movement.
@@ -284,11 +294,12 @@ impl Shown {
         let made_up = made_up.and("Many.esp", many::plugin());
         let made_up = made_up.and("Mixed.esp", mixed::plugin());
         let made_up = made_up.and("Foot.esp", foot::plugin());
+        let made_up = made_up.and("Pages.esp", pages::plugin());
         let files = people::files().into_iter().chain(turned::files());
         let files = files.chain(light::files()).chain(lit::files());
         let files = files.chain(shapes::files()).chain(surfaces::files());
         let files = files.chain(many::files()).chain(mixed::files());
-        let files = files.chain(foot::files());
+        let files = files.chain(foot::files()).chain(pages::files());
         let made_up = made_up.with_files(files);
         let folder = world::show(&mut app, target, &made_up, &Yard);
         // Else the picture stays empty on a card that refuses something, and nobody reads why.
@@ -328,6 +339,12 @@ impl Shown {
 
     /// The picture of the game as it is now, with everything that it needs loaded.
     fn picture(&mut self) -> Picture {
+        self.reads();
+        Picture::of(&mut self.app)
+    }
+
+    /// Goes on until every file that is wanted has been read.
+    fn reads(&mut self) {
         // The first frame asks for the models.
         self.app.update();
         let loading = |app: &App| {
@@ -342,7 +359,6 @@ impl Shown {
         while loading(&self.app) > 0 {
             self.app.update();
         }
-        Picture::of(&mut self.app)
     }
 }
 
