@@ -4811,6 +4811,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvengine-wgpu-far"
+version = "0.0.0"
+dependencies = [
+ "bevy",
+ "nvdata-lod",
+ "nvdata-nif",
+ "nvdata-resolve",
+ "nvdata-testkit",
+ "nvengine-assets",
+ "nvengine-render",
+ "nvengine-render-wgpu",
+ "nvengine-wgpu-seam",
+ "nvengine-world",
+]
+
+[[package]]
 name = "nvengine-wgpu-particles"
 version = "0.0.0"
 dependencies = [
