@@ -21,6 +21,7 @@ wgpu.workspace = true
 
 [dev-dependencies]
 nvdata-resolve = { path = "../../../crates/nvdata-resolve" }
+nvengine-testkit = { path = "../nvengine-testkit" }
 
 # Whether there is a graphics driver is known when it runs, and then it says which test it has.
 [[test]]

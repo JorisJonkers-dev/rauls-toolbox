@@ -190,7 +190,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     }
 
     var out: FragmentOutput;
-    let seen = in_place(lit(pbr_input), view.world_position, values);
+    let seen = in_place(lit(pbr_input, values), view.world_position, values);
     out.color = main_pass_post_lighting_processing(pbr_input, vec4(seen, 1.0));
     return out;
 }

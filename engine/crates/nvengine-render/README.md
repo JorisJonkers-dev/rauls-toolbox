@@ -10,7 +10,7 @@ Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-s
 | `SceneFrame` | Everything that is drawn in one frame: the camera, the meshes, the figures, the ground, the sky, what else is in the place, and how far the frame is between two ticks. It holds no type of a graphics library. |
 | `Tracked` | The state of many things after the last two ticks, and a list of what changed since the last frame |
 | `Scene` | Resource: the `SceneFrame` of this frame, to read it |
-| `Sky`, `SkyState` | Resource: the sky, with the air, the sun, the moon, the planets, the stars, the Milky Way and the light that they give. Nothing in it is the plain sky, in which there is one colour. [nvengine-sky](../nvengine-sky) fills it. |
+| `Sky`, `SkyState` | Resource: the sky, with the air, the sun, the moon, the planets, the stars, the Milky Way and the light that they give, and whether that light is of a weather of the game. Nothing in it is the plain sky, in which there is one colour. [nvengine-sky](../nvengine-sky) fills it. |
 | `GroundState`, `CellId` | The ground of one cell: 33 by 33 points, and for each quarter its textures with their opacity at each point |
 | `Figures`, `FigureState` | Resource: the people in the picture, each with where they stand in this frame, a plain figure and a skin. Whoever has the people fills it before `Present`. |
 | `PlainPart`, `Shape` | A part of a plain figure, and its corners and triangles, which many of them share |

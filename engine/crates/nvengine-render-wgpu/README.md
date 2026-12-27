@@ -10,6 +10,7 @@ Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-s
 | `Target` | Where the pictures go: to a window, or to memory |
 | `WgpuBackend` | The `RenderBackend`. It writes down what a frame changes. |
 | `Picture` | A picture in memory, to count its pixels. `Picture::of` draws one frame and waits for it. `Picture::at_once` draws exactly one and does not wait for shaders, as a window does. `Picture::copy_of` copies any other picture that a camera drew, such as one for a menu. |
+| `NATURAL_SHADING` | The setting `graphics.natural-shading`, which is off, and on in the style Enhanced: see [outside](#the-light) |
 | `adapter` | The name of what there is to draw with, or nothing. Bevy stops the program when there is nothing, so a program asks here first. |
 
 [A first picture](../../../docs/features/engine-first-picture.md) says how to see it.
@@ -160,6 +161,8 @@ A lamp gives less light on its way by its radius and its exponent. White light f
 **A room.** A place that has a light of its own and nothing above it is a room. Its light takes the place of that of the sky, and nothing of the sky is seen. The light from one side throws no shadow there: claim C7 of [rooms-and-lamps](../../../specs/light/rooms-and-lamps.md), a `[hypothesis]`. What is behind everything is the colour of the fog, or black. Where the place ends, by its fog, the camera ends too.
 
 **Outside** nothing changed when this came. Bevy gives back 0.4524 of the light from all sides on a rough surface. The strength of both skies was chosen under that, so here the light of a sky counts with that share. The light of a room is that of its record.
+
+By day the light outside is that of the weather of the game, when there is one ([nvengine-sky](../nvengine-sky#the-light-of-the-weather)). Then `SkyState::is_of_weather` is set, and a surface adds the light of the sun to that around in the numbers that a file and a screen have, and not as light: claim C36 of [the spec](../../../specs/weather/weather-climate-and-day.md), a `[hypothesis]`. How much of the sun it gives back follows from the angle between the two alone, so it is as bright from every side, and its gloss is light on top. What faces the sun and what lies in the shade is the same either way. Between the two a side is darker by numbers: in the weathers of the games at most by a tenth of white, on a white surface that gets about two fifths of the sun. With `graphics.natural-shading` the light is added as light, so no side is darker than without it, and all others are lighter.
 
 What this engine chose, because nothing is known about the game: that the curves work on light and not on the numbers of a colour, how a cone gets darker, and the colour behind a room.
 

@@ -9,7 +9,7 @@ Role: `adapter`. The design is in [original-places.md](../../../docs/design/orig
 | `SeamPlugins` | The one plugin group of this crate. Who adds Bevy's renderer adds it after that and before the parts. A part does not add it. |
 | `SceneCamera` | The mark of the camera through which the scene is seen |
 | `PartSystems` | The set in which the systems of a part find the scene of this frame, in `Update` |
-| `ViewValues` | What every surface of a place shares: the time, the light around, the fog, the wind, and the square of near cells |
+| `ViewValues`, `Sunlight` | What every surface of a place shares: the time, the light around and how that of the sun is added to it, the fog, the wind, and the square of near cells |
 | `ViewBuffer` | The same on the graphics card, as one buffer that every material has among its bindings |
 | `nvengine_wgpu_seam::place` | The piece of shader that every material of a place calls: `in_place`, for the light around and the fog |
 | `nvengine_wgpu_seam::light` | The piece for a material that is lit: `lit`, for the light of the sun and of the lamps |
@@ -110,7 +110,7 @@ A lamp that becomes a spot is a new light.
 | `normals/stored.wesl` | `to_picture` and `from_picture`: a normal as the picture has it, and back | Ours |
 | `movement/corners.wesl` | `as_before`: the values of the view with the time and the wind of the last picture. `moved`: how far a pixel came, from its place in the world now and before | Ours |
 | `movement/sky.wesl` | The movement of the sky, for a pass of Bevy whose own shader is wrong while the camera turns | Ours |
-| `light.wesl` | `lit`: the sun and every lamp that reaches the pixel. Which lamps those are, the shadows, the cone of a spot, the light of the sun and the gloss come from functions of Bevy. That a lamp follows `lamp_falloff`, that it can take light away, and that a white wall close to a white lamp is white are ours. | Both |
+| `light.wesl` | `lit`: the sun and every lamp that reaches the pixel. Which lamps those are, the shadows, the cone of a spot, the light of the sun and the gloss come from functions of Bevy. That a lamp follows `lamp_falloff`, that it can take light away, and that a white wall close to a white lamp is white are ours. So is what a surface makes of the sun in a weather of the game: it follows the angle alone, the gloss comes on top, and the light is added by numbers, a `[hypothesis]`: claim C36 of [the spec](../../../specs/weather/weather-climate-and-day.md). | Both |
 
 An answer to one of the three requests changes one file.
 

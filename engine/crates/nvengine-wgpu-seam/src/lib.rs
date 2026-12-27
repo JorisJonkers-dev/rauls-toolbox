@@ -34,7 +34,7 @@ use nvengine_loop::Stage;
 
 pub use camera::{CameraNeeds, SceneCamera};
 pub use light::{SceneLamp, SceneSun};
-pub use view::{ViewBuffer, ViewValues};
+pub use view::{Sunlight, ViewBuffer, ViewValues};
 
 /// The systems of the parts, in [`Update`]. The scene of this frame is in when they run, and so are its [`ViewValues`].
 #[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]

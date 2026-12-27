@@ -338,11 +338,11 @@ fn real_at(civil: Civil) -> App {
     app
 }
 
-/// The sky over Las Vegas for a player who changed no setting.
-fn without_stars(civil: Civil) -> SkyState {
+/// The sky over Las Vegas for a player who changed no setting, in this weather.
+pub fn without_stars(civil: Civil, weather: Option<&Colours>) -> SkyState {
     let settings = app();
     let taste = taste(settings.world().resource::<Settings>());
-    state::sky(civil, Place::LAS_VEGAS, Arc::new([]), taste)
+    state::sky(civil, Place::LAS_VEGAS, Arc::new([]), taste, weather)
 }
 
 #[test]
@@ -356,7 +356,7 @@ fn the_light_goes_out_before_it_comes_from_somewhere_else() {
         let (month, day) = if day > 31 { (11, day - 31) } else { (10, day) };
         let day = u8::try_from(day).unwrap();
         let civil = Civil::new(2281, month, day, f64::from(second)).unwrap();
-        let light = without_stars(civil).light;
+        let light = without_stars(civil, None).light;
         if let Some(before) = before.filter(|before| light.from.distance(before.from) > 0.1) {
             changes += 1;
             // Four minutes are between the two, so one is out and the other is a hundredth of that at noon.
@@ -375,7 +375,7 @@ fn the_light_on_the_ground_comes_from_the_sun_by_day_and_from_the_moon_at_night(
     for hour in 0..24 * 30_u32 {
         let day = u8::try_from(1 + hour / 24).unwrap();
         let civil = Civil::new(2281, 10, day, f64::from(hour % 24) * 3600.0).unwrap();
-        let sky = without_stars(civil);
+        let sky = without_stars(civil, None);
         let light = sky.light;
         let up = |direction: Vec3| altitude(direction.as_dvec3().to_array()) > -0.02;
         if light.direct == Vec3::ZERO {

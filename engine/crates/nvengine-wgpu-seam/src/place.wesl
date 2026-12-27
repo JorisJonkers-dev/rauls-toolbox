@@ -16,7 +16,8 @@ struct ViewValues {
     fog: vec4<f32>,
     /// Where the fog begins, where it is thickest, past where nothing is drawn, and whether there is fog: 1 or 0.
     fog_range: vec4<f32>,
-    /// Where the wind blows to, east and south, as long as it is strong. The other two are free.
+    /// Where the wind blows to, east and south, as long as it is strong. The third says how the light of the sun is added to
+    /// that around: `Sunlight` of `view.rs`. The last one is free.
     wind: vec4<f32>,
     /// The square of near cells: its west, north, east and south side. It has no size when there is none.
     near: vec4<f32>,

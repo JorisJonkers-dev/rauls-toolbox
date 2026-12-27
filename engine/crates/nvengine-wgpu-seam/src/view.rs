@@ -13,6 +13,21 @@ use bevy::render::storage::ShaderBuffer;
 use nvengine_render::SceneFrame;
 use nvengine_render::place::{FogState, WindState};
 
+/// How a surface adds the light of the sun to that around. The numbers are those of `light.wesl`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[repr(u8)]
+pub enum Sunlight {
+    /// As the material of Bevy does. So it is in the light of the engine itself: a room, a night, and a world without a
+    /// weather.
+    #[default]
+    OfBevy = 0,
+    /// That of a weather of the game: by the angle alone, and in the numbers that a file and a screen have. That is claim C36
+    /// of `specs/weather/weather-climate-and-day.md`, a `[hypothesis]`.
+    ByNumbers = 1,
+    /// The same, but added as light.
+    AsLight = 2,
+}
+
 /// What every surface of a place shares in one frame.
 ///
 /// The backend writes it before [`PartSystems`](crate::PartSystems). Who draws a part without the backend writes it in its
@@ -24,6 +39,8 @@ pub struct ViewValues {
     pub time: Duration,
     /// The light from all sides, by colour, in candela per square metre, with that of a lightning.
     pub around: Vec3,
+    /// How a surface adds the light of the sun to that.
+    pub sunlight: Sunlight,
     /// The fog.
     pub fog: Option<FogState>,
     /// The wind.
@@ -43,6 +60,10 @@ impl ViewValues {
         Self {
             time: place.time,
             around: light.map_or(Vec3::ZERO, |light| light.around) + flash.unwrap_or_default(),
+            sunlight: match &frame.sky {
+                Some(sky) if place.light.is_none() && sky.is_of_weather => Sunlight::ByNumbers,
+                _ => Sunlight::OfBevy,
+            },
             fog: place.fog,
             wind: place.wind,
             near: place.near,
@@ -61,7 +82,11 @@ impl ViewValues {
     fn numbers(&self, before: [f32; 4]) -> [[f32; 4]; 6] {
         let [time, east, south, _] = self.moves();
         let Self {
-            around, fog, near, ..
+            around,
+            sunlight,
+            fog,
+            near,
+            ..
         } = *self;
         let (colour, power, range) = fog.map_or((Vec3::ZERO, 1.0, [0.0; 4]), |fog| {
             // A place that goes on has nothing past which it ends.
@@ -73,7 +98,7 @@ impl ViewValues {
             around.extend(time).into(),
             colour.extend(power).into(),
             range,
-            [east, south, 0.0, 0.0],
+            [east, south, f32::from(sunlight as u8), 0.0],
             [near.min.x, near.min.y, near.max.x, near.max.y],
             before,
         ]
@@ -134,10 +159,13 @@ pub fn send(
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+
     use bevy::app::{App, Update};
     use bevy::render::storage::ShaderBufferData;
-    use nvengine_render::LightState;
     use nvengine_render::place::{CloudsState, PlaceFrame};
+    use nvengine_render::{LightState, SkyState};
+    use nvengine_testkit::made_up_sky;
 
     use super::*;
 
@@ -233,5 +261,20 @@ mod tests {
         assert_eq!(frame(8, 0.75), [8.0, 0.75, 8.0, 0.75], "it stands still");
         assert_eq!(frame(8, 0.75), [8.0, 0.75, 8.0, 0.75]);
         assert_eq!(frame(9, 0.75), [9.0, 0.75, 8.0, 0.75]);
+    }
+
+    #[test]
+    fn the_light_of_a_weather_is_added_by_numbers_and_that_of_a_room_never() {
+        let sky = SkyState {
+            is_of_weather: true,
+            ..made_up_sky()
+        };
+        let mut frame = frame();
+        frame.sky = Some(Arc::new(sky));
+        assert_eq!(ViewValues::of(&frame).numbers()[3][2], 0.0);
+        frame.place.light = None;
+        assert_eq!(ViewValues::of(&frame).numbers()[3], [0.0, 0.5, 1.0, 0.0]);
+        frame.sky = Some(Arc::new(made_up_sky()));
+        assert_eq!(ViewValues::of(&frame).numbers()[3][2], 0.0);
     }
 }

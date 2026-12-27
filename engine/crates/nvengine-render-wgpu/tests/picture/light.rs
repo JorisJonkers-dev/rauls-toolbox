@@ -7,6 +7,7 @@
 //! one is in a room of a plugin, and there everything comes from its records.
 
 use std::f32::consts::{FRAC_1_SQRT_2, PI};
+use std::sync::Arc;
 use std::time::Duration;
 
 use bevy::color::{ColorToComponents, LinearRgba, Srgba};
@@ -16,9 +17,12 @@ use nvdata_resolve::FormId;
 use nvdata_testkit::plugin_file::{GroupSpec, PluginFile, RecordSpec};
 use nvengine_loop::RunningGame;
 use nvengine_render::place::{FogState, LampState, Place, SourceId, SpotState};
-use nvengine_render::{CameraState, LightState, Scene};
-use nvengine_render_wgpu::Picture;
+use nvengine_render::{CameraState, LightState, MilkyWayState, MoonState, Scene, Sky, SkyState};
+use nvengine_render_wgpu::{NATURAL_SHADING, Picture};
+use nvengine_sky::{MILKY_WAY_MAP, MOON_MAP};
+use nvengine_testkit::made_up_sky;
 use nvengine_testkit::places::{Place as _, Room};
+use nvplay_contract::describe::SettingValue;
 use nvsim_testkit::{CellSpec, id, inner_cells, object};
 use nvsim_world::Space;
 use nvsim_world::commands::enable;
@@ -365,6 +369,66 @@ pub fn of_a_room(shown: &mut Shown) {
         });
         assert!(without.x > 0.25, "{without}");
         is(with_cube, without);
+    });
+}
+
+/// The light of the number that a white surface shows, where 1 is the white of a screen.
+pub fn of_number(number: f32) -> Vec3 {
+    Vec3::splat(number.powf(2.2))
+}
+
+/// A sky whose light around has the number 0.25 and whose sun, in this direction, has 0.5. A white surface shows 0.25 in the
+/// shade and 0.75 when it faces the sun.
+pub fn sunny(from: Vec3, is_of_weather: bool) -> Sky {
+    let (shade, in_the_sun) = (of_number(0.25), of_number(0.75));
+    let made_up = made_up_sky();
+    Sky(Some(Arc::new(SkyState {
+        light: LightState {
+            from: from.normalize(),
+            direct: (in_the_sun - shade) * LampState::WHITE * PI,
+            around: shade * LampState::WHITE / LightState::OF_A_SKY,
+        },
+        is_of_weather,
+        // The card needs true pictures, also where nobody sees them.
+        moon: MoonState {
+            map: MOON_MAP,
+            ..made_up.moon
+        },
+        milky_way: MilkyWayState {
+            map: MILKY_WAY_MAP,
+            ..made_up.milky_way
+        },
+        ..made_up
+    })))
+}
+
+/// Between the shade and the sun it is the angle that decides: by the numbers, or by the light with the setting and in the
+/// light of the engine itself.
+pub fn of_a_weather(shown: &mut Shown) {
+    before_the_board(shown, |shown| {
+        // As a room without a light of its own, it has the light of the sky.
+        place(shown).light = None;
+        let (shade, in_the_sun) = (of_number(0.25), of_number(0.75));
+        // Half of the light of this sun falls on the board. It is in the west, away from the cube.
+        let aside = Vec3::new(-3_f32.sqrt(), 0.0, 1.0);
+        for (is_of_weather, natural, half) in [
+            (true, false, of_number(0.5)),
+            (true, true, shade.midpoint(in_the_sun)),
+            (false, false, shade.midpoint(in_the_sun)),
+        ] {
+            shown.set(NATURAL_SHADING.name(), SettingValue::Bool(natural));
+            let mut under = |from: Vec3| {
+                shown.app.insert_resource(sunny(from, is_of_weather));
+                middle(shown)
+            };
+            is(under(Vec3::Z), in_the_sun);
+            is(under(Vec3::NEG_Z), shade);
+            // The cube is in the way.
+            is(under(BESIDE), shade);
+            is(under(aside), half);
+        }
+        shown.set(NATURAL_SHADING.name(), SettingValue::Bool(false));
+        shown.app.insert_resource(Sky(None));
     });
 }
 
