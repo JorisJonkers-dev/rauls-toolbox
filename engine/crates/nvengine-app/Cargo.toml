@@ -53,8 +53,8 @@ nvsim-world = { path = "../../../crates/nvsim-world" }
 tracing.workspace = true
 
 [dev-dependencies]
-# The devices, as the tests stand in for them, and the eye that adapts, for the pictures of `town_walk`.
-bevy = { workspace = true, features = ["bevy_post_process", "gamepad", "keyboard", "mouse"] }
+# The devices, as the tests stand in for them.
+bevy = { workspace = true, features = ["gamepad", "keyboard", "mouse"] }
 # Packs the pictures that the example `town_walk` writes.
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 nvdata-esm = { path = "../../../crates/nvdata-esm" }
