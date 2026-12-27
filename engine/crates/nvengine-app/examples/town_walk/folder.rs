@@ -110,13 +110,14 @@ fn or_all(
     if names.is_empty() { all() } else { Ok(names) }
 }
 
-/// Lets the player of this machine play, and go to another place, turn the clock and choose the weather too, which the views
-/// need. In a game nobody may do that.
+/// Lets the player of this machine play and stop the world with a menu, and go to another place, turn the clock and choose the
+/// weather too, which the views need. In a game nobody may do that.
 pub fn goes_anywhere(starts: Starts) -> Starts {
     Arc::new(move |grants| {
         starts(grant_here(grants, |grants, player| {
             let more = [
                 nvsim_actors::RUN,
+                nvsim_time::RUN,
                 nvsim_time::WRITE,
                 nvsim_weather::WRITE,
                 nvsim_world::WRITE,

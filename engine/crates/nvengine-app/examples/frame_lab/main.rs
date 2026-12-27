@@ -1,0 +1,216 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! Measures the frames of the engine as they are played: in real time, without a limit, and without waiting for the card.
+//!
+//! Run it in `engine/`: `mise exec -- cargo run --release -p nvengine-app --example frame_lab -- quick --town <folder>`. [`HELP`]
+//! has the words that can follow. Everything about a town or a game comes from the example `town_walk`.
+
+#[path = "../town_walk/folder.rs"]
+#[allow(dead_code, reason = "the walking program needs more of it")]
+mod folder;
+#[path = "../town_walk/game.rs"]
+#[allow(dead_code, reason = "the walking program needs more of it")]
+mod game;
+#[path = "../town_walk/guide.rs"]
+#[allow(dead_code, reason = "the walking program needs more of it")]
+mod guide;
+#[path = "../town_walk/places.rs"]
+#[allow(dead_code, reason = "the walking program needs more of it")]
+mod places;
+#[path = "../town_walk/png.rs"]
+#[allow(dead_code, reason = "the walking program needs more of it")]
+mod png;
+#[path = "../town_walk/rays.rs"]
+#[allow(dead_code, reason = "the walking program needs more of it")]
+mod rays;
+#[path = "../town_walk/shown.rs"]
+#[allow(dead_code, reason = "the walking program needs more of it")]
+mod shown;
+#[path = "../town_walk/tour.rs"]
+#[allow(dead_code, reason = "the walking program needs more of it")]
+mod tour;
+#[path = "../town_walk/views.rs"]
+#[allow(dead_code, reason = "the walking program needs more of it")]
+mod views;
+
+mod compare;
+mod keeps;
+mod memory;
+mod passes;
+mod suite;
+mod table;
+mod trip;
+mod words;
+
+use std::path::Path;
+use std::process::ExitCode;
+use std::time::Instant;
+
+use nvdiag_contract::stability::Outcome;
+use nvdiag_core::stability::{Limits, classify};
+use nvengine_render_wgpu::adapter;
+
+use folder::Town;
+use keeps::Keeps;
+use memory::Grows;
+use trip::{Measured, Step, Trip};
+use words::Words;
+
+const HELP: &str = "\
+frame_lab quick --town <folder> [<word>...]   a written town
+frame_lab quick --game <folder> [<word>...]   the folder of a game, or its data folder, which is only read
+frame_lab soak ...                            the same for ten minutes: far ways one after another, and a walk
+--places <file>      the places of a suite, one in each line. Without it the lab has places of its own for a town, and looks for
+                     some in a game, which takes a while
+--only <word>        only the places with this word in their name
+--minutes <number>   the suite begins again until so much time is over
+--seconds <number>   so long at each place, instead of what the suite says
+--in-turn            the render world draws after the main world and not beside it, so each has its time alone
+--mods <folder>      puts the folder of a mod over the game. The word can come again, and the last one wins
+--size <1920x1080>   the size of the picture
+--quality <step>     low, medium, high or ultra, which it is without the word
+--style <name>       original or enhanced, which it is without the word
+--results <folder>   where the reports of all runs stay, instead of the folder of the lab
+--baseline           later runs are compared with this one, unless other programs were busy meanwhile
+--set <name>=<value> changes one setting after that, such as graphics.bloom=false. The word can come again
+
+A line of a suite: what the player does, a name, then where: --view <name> of a town, or
+--at <id> <x> <y> <z> --look <degrees> --hour <0 to 24>, all as `town_walk` has them. After that --seconds <number>. The player
+can stand, turn, walk (--speed <metres in a second>), menu, which opens and closes one, hours, which go by (--speed <hours in a
+second>), or come, which goes there from the place of the line before as through a door. What follows # is a remark.";
+
+fn main() -> ExitCode {
+    let Some(words) = Words::of(std::env::args().skip(1)) else {
+        eprintln!("{HELP}");
+        return ExitCode::FAILURE;
+    };
+    match run(&words) {
+        Ok(is_good) if is_good => ExitCode::SUCCESS,
+        Ok(_) => ExitCode::from(2),
+        Err(why) => {
+            eprintln!("{why}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// Whether the engine is as fast as it has to be.
+fn run(words: &Words) -> Result<bool, String> {
+    let begins = Instant::now();
+    let card = adapter().ok_or("there is nothing to draw with: no graphics driver was found")?;
+    let home = std::env::temp_dir().join("nvengine-frame-lab");
+    std::fs::create_dir_all(&home).map_err(|error| format!("{}: {error}", home.display()))?;
+    let scenario = words.scenario(&card)?;
+    let keeps = Keeps::begins(&words.results(), &scenario)?;
+    keeps.listens();
+    plays(words, &card, &home, &keeps, &scenario, begins).inspect_err(|why| {
+        keeps.is_over(Outcome::Crash, Some(why.clone()));
+    })
+}
+
+/// Plays the suite and says what came out. Whoever calls this writes the report when it fails.
+fn plays(
+    words: &Words,
+    card: &str,
+    home: &Path,
+    keeps: &Keeps,
+    scenario: &str,
+    begins: Instant,
+) -> Result<bool, String> {
+    let town = if words.is_game {
+        Town::of_game(&words.folder, &words.mods, home)?
+    } else {
+        Town::open(&words.folder, home)?
+    };
+    let mut trip = Trip::begins(&town, words, keeps)?;
+    let steps = trip.steps(&town, words)?;
+    println!(
+        "{card}, {}x{}, {} with {}, {}. The game was there after {:.1} s.",
+        words.size[0],
+        words.size[1],
+        words.style.name(),
+        words.quality.name(),
+        if words.is_in_turn {
+            "one world after the other"
+        } else {
+            "the worlds beside each other, as in a window"
+        },
+        begins.elapsed().as_secs_f64()
+    );
+    println!("{}", load().unwrap_or_default());
+    let (all, grows) = measures(&mut trip, &steps, words)?;
+    println!("\n{}", table::of_frames(&all));
+    println!("{}", table::of_parts(&all));
+    println!("{}", table::of_passes(&all));
+    println!("{}", table::of_stutters(&all));
+    let warnings = keeps.warnings();
+    if !warnings.is_empty() {
+        println!("The engine warned. {warnings}\n");
+    }
+    let report = compare::report(&keeps.id(), scenario, &all);
+    let stability = keeps.ends(&report, &table::every_stutter(&all))?;
+    let before = match keeps.baseline()? {
+        Some(before) => Some(compare::changes(&before, &report)?),
+        None => None,
+    };
+    if let Some(changes) = before.as_ref().filter(|changes| !changes.is_empty()) {
+        println!("Since the baseline:\n{}", compare::every(changes));
+    }
+    let is_slower = before.iter().flatten().any(|change| change.is_worse);
+    let loud = table::is_loud(&all);
+    match (words.is_baseline, &loud) {
+        (true, None) => keeps.is_baseline(&report)?,
+        (true, Some(_)) => {
+            println!("The baseline stays as it was, because this run was not quiet.");
+        }
+        _ => {}
+    }
+    println!("The reports are in {}", keeps.folder().display());
+    let verdict = table::verdict(&all);
+    println!(
+        "{}{}; {}; {}; {} errors; {:.0} s",
+        loud.map_or(String::new(), |loud| format!("{loud}; ")),
+        verdict.text,
+        grows.says(),
+        before.map_or("no baseline".to_owned(), |all| compare::says(&all)),
+        stability.errors,
+        begins.elapsed().as_secs_f64()
+    );
+    let is_stable = !grows.too_much() && classify(&stability, &Limits::default()).is_pass();
+    Ok(verdict.is_good && !is_slower && is_stable)
+}
+
+/// How busy the machine was in the last minute.
+fn load() -> Option<String> {
+    let text = std::fs::read_to_string("/proc/loadavg").ok()?;
+    let load = text.split_ascii_whitespace().next()?;
+    Some(format!("The load of the machine before it: {load}."))
+}
+
+/// Goes to every place, and begins again until the time is over.
+fn measures(
+    trip: &mut Trip,
+    steps: &[Step],
+    words: &Words,
+) -> Result<(Vec<Measured>, Grows), String> {
+    let mut all: Vec<Measured> = Vec::new();
+    let mut grows = Grows::default();
+    let begins = Instant::now();
+    let long = f64::from(words.minutes.unwrap_or_default()) * 60.0;
+    loop {
+        for (at, step) in steps.iter().enumerate() {
+            let went = Instant::now();
+            let measured = trip.measures(step)?;
+            eprintln!("{} took {:.1} s.", step.name, went.elapsed().as_secs_f64());
+            match all.get_mut(at) {
+                Some(place) => place.adds(measured),
+                None => all.push(measured),
+            }
+        }
+        grows.adds(&all);
+        if begins.elapsed().as_secs_f64() >= long {
+            break;
+        }
+    }
+    Ok((all, grows))
+}
