@@ -721,7 +721,9 @@ fn a_preview_has_its_line_and_its_buttons_and_apply_is_there_as_long_as_somethin
         [settings::BEFORE, settings::AFTER].map(|role| roles.iter().any(|one| one.contains(role)))
     };
     for screen in SCREENS {
-        if settings::place_of_the_preview(screen).is_none() {
+        let menu = settings_with(false, false);
+        let (_, all) = arranged(&menu, &theme, screen, Some("graphics.god-rays"));
+        if all.preview.is_none() {
             continue;
         }
         for (preview, tried) in [(true, true), (true, false), (false, true), (false, false)] {

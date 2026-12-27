@@ -3,6 +3,7 @@
 //! The settings of the first screen with the preview, drawn into memory. The example writes what it sees into files, and the
 //! tests that draw compare it.
 
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -27,7 +28,7 @@ use nvengine_sky::{Civil, SkyTime};
 use nvengine_testkit::MadeUpWorld;
 use nvengine_testkit::places::{Hills, Place, Street};
 use nvengine_ui::screens::settings::{is_seen, page_of};
-use nvengine_ui::{Direction, PlayerId};
+use nvengine_ui::{Direction, Game, PlayerId};
 use nvengine_ui_bevy::{Menus, OptionPreview, Playing, UiPlugins, open_pause, open_start};
 use nvengine_wgpu_far::FarPlugins;
 use nvengine_wgpu_particles::ParticlesPlugins;
@@ -47,11 +48,39 @@ pub struct OnThePage {
     _folder: Option<TempDir>,
 }
 
+/// A game that the player has: which one it is, and its data folder. The menus come out of its files then.
+pub type OfAGame = (Game, PathBuf);
+
+/// These files, and below them those of the game.
+fn files_with(mut layers: Layers, of: Option<&OfAGame>) -> GameFiles {
+    if let Some((_, data)) = of {
+        let all = std::fs::read_dir(data).into_iter().flatten().flatten();
+        let is_archive = |path: &PathBuf| {
+            let kind = path.extension();
+            kind.is_some_and(|kind| kind.eq_ignore_ascii_case("bsa"))
+        };
+        let mut all: Vec<_> = all.map(|file| file.path()).filter(is_archive).collect();
+        all.sort();
+        layers.archives.splice(0..0, all);
+        layers.folders.insert(0, ("Game".to_owned(), data.clone()));
+    }
+    GameFiles(Arc::new(AssetSource::mount(&layers)))
+}
+
+fn playing(of: Option<&OfAGame>) -> Playing {
+    let plain = Playing::default();
+    let game = of.map_or(plain.game, |(game, _)| *game);
+    Playing { game, ..plain }
+}
+
 impl OnThePage {
     /// At the first screen, where no game runs.
-    pub fn new(screen: [u32; 2]) -> Self {
+    pub fn new(screen: [u32; 2], of: Option<&OfAGame>) -> Self {
         let app = engine(screen, |app| {
-            app.add_plugins(ActorPlugins);
+            app.add_plugins(ActorPlugins).insert_resource(playing(of));
+            if of.is_some() {
+                app.insert_resource(files_with(Layers::default(), of));
+            }
         });
         let mut page = Self { app, _folder: None };
         let playing = page.app.world().resource::<Playing>().clone();
@@ -61,7 +90,7 @@ impl OnThePage {
     }
 
     /// In a street that code made up, by day. No menu is open, and no time passes.
-    pub fn in_a_game(screen: [u32; 2]) -> Self {
+    pub fn in_a_game(screen: [u32; 2], of: Option<&OfAGame>) -> Self {
         let folder = TempDir::new("option-previews");
         let archive = folder.path().join("Made Up.bsa");
         let world = MadeUpWorld::of(&[&Hills, &Street]);
@@ -78,7 +107,8 @@ impl OnThePage {
             app.add_plugins(ActorPlugins.build().disable::<OwnBodyPlugin>())
                 .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::ZERO))
                 .insert_resource(RunningGame::new(game))
-                .insert_resource(GameFiles(Arc::new(AssetSource::mount(&layers))))
+                .insert_resource(files_with(layers, of))
+                .insert_resource(playing(of))
                 .insert_resource(CameraSpace(Some(Street.space())))
                 .insert_resource(Street.stands()[0].camera())
                 .insert_resource(SkyTime(Some(noon)));
@@ -182,7 +212,8 @@ impl OnThePage {
 
     pub fn step(&mut self, way: Direction) {
         self.menus().0.navigate(way);
-        self.app.update();
+        // Without a picture that somebody asks for nothing is drawn, and the last one of the game has to stay behind the page.
+        self.frame();
     }
 
     /// Goes down to a part from where the focus is, and on to the next page at the end of one. The second time it begins with the

@@ -40,12 +40,16 @@ game with it ([engine-settings.md](engine-settings.md)).
 - **Some options do nothing without another one.** Then the page says what they need, such as "Requires: Real sky: On".
 - **An option that counts only after a restart** has no preview of the new value, and the page says when it counts.
 - **An option that does not change the picture**, such as a volume, counts at once as before and has a photograph beside it.
+- **In the menus of your own game** the preview stands where the settings of that game have nothing: on a wide screen at the left of
+  the options, as high as their first line, and on a 4:3 screen above them. Its buttons and what it costs stand below it, in the
+  letters of the game. It is smaller there than in our own menus, so **Full screen** helps more. The preview on the whole screen looks
+  as in our own menus.
 - **The preview costs nothing when it is not seen.** The world is drawn once in each frame, as in the game, and not at all while
   you are on an option without a preview.
 
 ## Limits and known faults
 
-- On a small screen there is no room beside the options, and so there is no preview.
+- On a small screen there is no room beside the options, and so there is no preview. Then an option counts at once.
 - The first time that you go to an option, the new picture can take a moment, until your graphics card has its shaders.
 - A driver that measures no times shows none, and one that keeps no count of its memory shows no memory.
 

@@ -19,7 +19,7 @@ Role: `adapter`, because it binds Bevy. The design is in [engine-side.md](../../
 | `ColoursOfTheGame` | The colours that the settings files of the game say, as `nvengine_ui::tiles::palette` reads them. Whoever knows where those files are puts them here; nothing does yet. |
 | `BindingsOfMenus` | Which part of a menu is which tile, for a game that is made up |
 | `Pictures` | The pictures of our own, each by its role, such as `first screen new-vegas`. A role without one shows what lies behind it. |
-| `OptionPreview` | The preview beside an option of the picture: which option has the focus, where the line is, and what each picture costs. Whoever draws it, such as [nvengine-wgpu-preview](../nvengine-wgpu-preview), sets `is_drawn`. Then an option of the picture is only tried until the player applies it; without a preview it counts at once |
+| `OptionPreview` | The preview beside an option of the picture: which option has the focus, where the line is, and what each picture costs. The page that was drawn last says in `place` how large it is, in our own look or in that of a file. Whoever draws it, such as [nvengine-wgpu-preview](../nvengine-wgpu-preview), sets `is_drawn` while there is such a place. Then an option of the picture is only tried until the player applies it; without a preview it counts at once |
 | `SIZE`, `CLEAR_COLOURS`, `LOOK`, `COLOUR`, `MENU_FILES`, `LESS_MOTION`, `SPINNER`, `HINTS` | The settings of the menus |
 
 ## A frame

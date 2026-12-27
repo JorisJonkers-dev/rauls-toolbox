@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
+use std::collections::BTreeMap;
+
 use super::*;
+use crate::arrange::Faces;
+use crate::looks::DisplayColour;
+use crate::model::Owner;
 use crate::parts::switch;
 use crate::places::Direction::Down;
 use crate::testing::{Screen, as_text};
@@ -310,6 +315,26 @@ fn what_one_sees_of_the_world_has_a_preview_and_nothing_else_does() {
     ] {
         assert!(!is_seen(name), "{name}");
     }
+}
+
+/// The place of the preview in our own look on a screen of this size.
+fn place_of_the_preview(screen: [f32; 2]) -> Option<Rect> {
+    let menu = of(Game::NewVegas, &["graphics.god-rays"]);
+    let tree = tree(&menu);
+    let theme = GameLook::NewVegas.theme(DisplayColour::OfTheLook, false);
+    let all = StandIns::default().arrange(&Asked {
+        owner: &Owner::Engine,
+        menu: &menu.id,
+        tree: &tree,
+        theme: &theme,
+        screen,
+        focus: None,
+        writing: None,
+        keys: &crate::Keys::new(),
+        scroll: &BTreeMap::new(),
+        texts: &ENGLISH,
+    });
+    all?.preview
 }
 
 #[test]

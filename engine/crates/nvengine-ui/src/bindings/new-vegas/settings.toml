@@ -43,7 +43,7 @@ sets = { width = 820 }
 # The middle of the values, from the left side of the options.
 [[given]]
 tile = ""
-sets = { _center_x = 620 }
+sets = { _center_x = 604 }
 
 [[given]]
 tile = "#5"

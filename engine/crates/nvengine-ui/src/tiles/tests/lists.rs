@@ -347,7 +347,7 @@ fn the_number_of_a_slider_stands_at_the_end_of_its_row_where_the_binding_has_roo
     let (name, number) = (words("How far"), words("50"));
     assert_eq!(
         (number.left, number.right()),
-        (row.right() - 60.0, row.right() - 10.0)
+        (row.right() - 60.0, row.right() - 6.0)
     );
     assert_eq!((number.top, number.height), (name.top, name.height));
 }

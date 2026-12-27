@@ -4720,6 +4720,7 @@ dependencies = [
  "nvengine-mirror",
  "nvengine-render",
  "nvengine-settings",
+ "nvengine-ui",
  "nvengine-world",
  "nvplay-contract",
  "nvsim-actors",

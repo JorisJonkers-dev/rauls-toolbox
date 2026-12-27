@@ -402,6 +402,9 @@ pub struct Arrangement {
     pub lines: BTreeMap<NodeId, Rect>,
     /// The fonts of the game that are in it. One that is not here has free letters in its place.
     pub fonts: GameFonts,
+    /// The place in which the settings show what an option does to the picture. Nothing: there is no room for it. It is here
+    /// also while nobody draws it, so that whoever does knows how large it has to be.
+    pub preview: Option<Rect>,
 }
 
 /// What of the menus below is seen around the one on top. Nobody can use anything of it.
@@ -417,6 +420,15 @@ pub enum Around {
 }
 
 impl Arrangement {
+    /// How wide and how high the place of the preview is on a screen of this size, in the unit of that.
+    #[must_use]
+    pub fn size_of_the_preview(&self, screen: [f32; 2]) -> Option<[f32; 2]> {
+        let shares = [0, 1].map(|axis| screen[axis] / self.units[axis].max(1.0));
+        let unit = shares[0].min(shares[1]);
+        let place = self.preview?;
+        Some([place.width * unit, place.height * unit])
+    }
+
     /// Whether a part is drawn: it has a place, or one around it has.
     #[must_use]
     pub fn draws(&self, tree: &UiTree, part: usize) -> bool {

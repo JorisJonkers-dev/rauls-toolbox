@@ -4,6 +4,7 @@
 
 mod draw;
 mod list_box;
+mod preview;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;

@@ -14,7 +14,7 @@ use nvengine_settings::SettingValue;
 /// The settings write which option it is about and how it is shown. Whoever draws reads that, puts its two pictures into
 /// [`Pictures`](crate::Pictures) under the roles of [`nvengine_ui::screens::settings`], and writes the rest. As long as nobody
 /// draws, a photograph stands there, and a new value of an option counts at once.
-#[derive(Resource, Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Resource, Debug, Clone, PartialEq, Default)]
 #[allow(clippy::struct_excessive_bools)] // each is true or not without the others
 // state: presentation
 pub struct OptionPreview {
@@ -26,6 +26,9 @@ pub struct OptionPreview {
     pub option: Option<String>,
     /// The picture fills the screen.
     pub is_whole: bool,
+    /// How wide and how high its place in the settings is, in the unit of a theme. The look of the page that was drawn last says
+    /// it, and there is none on a page without room for it.
+    pub place: Option<[f32; 2]>,
     /// Where the line between the two pictures is, in percent from the left.
     pub split: i64,
     /// How many times as large as on the screen of the game each pixel of the two pictures is shown. 0 and 1: as it is.
