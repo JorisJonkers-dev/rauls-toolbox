@@ -1966,6 +1966,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvdata-font"
+version = "0.0.0"
+dependencies = [
+ "nvdata-testkit",
+ "nvdata-text",
+ "workspace-hack",
+]
+
+[[package]]
 name = "nvdata-fos"
 version = "0.0.0"
 dependencies = [

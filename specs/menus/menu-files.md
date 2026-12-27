@@ -409,15 +409,15 @@ The tutorial says of itself that it is incomplete, and it points to the pages on
 
 ### C33
 
-- claim: A font is two files with one name: a table of a fixed size with one entry for each letter code, which says where the letter is in a picture and how wide it is, and the picture with all letters.
-- tag: hypothesis
-- source: none
-- method: none; a guess from the page SetFontFile, which names one file with a path, and from the common build of such fonts
-- tried: rung 1: no saved page and neither manual says. rung 2: request menu-font-file-layout, not run.
-- date: 2026-12-25
+- claim: A font is two files with one name: a table of a fixed size with one entry for each letter code, which says where the letter is in a picture and how wide it is, and the picture with all letters. What they hold is in [fonts](fonts.md).
+- tag: observed
+- source: observation:menu-font-file-layout
+- method: counted in the owner's font files of New Vegas and Fallout 3, read as data; the numbers are in the observation
+- tried: rung 1: no saved page and neither manual says. rung 2: observation:menu-font-file-layout.
+- date: 2026-12-27
 - by: JorisJonkers-dev
-- confidence: low
-- falsified-by: Request menu-font-file-layout finds font files of the game whose sizes differ by more than the length of a name, or no second file of the same name.
+- confidence: medium
+- falsified-by: A font file of one of the two games with another size, or without a picture of its letters beside it.
 
 ### C34
 
@@ -529,12 +529,12 @@ The tutorial says of itself that it is incomplete, and it points to the pages on
 
 ### C43
 
-- claim: The number of a font in a menu file is that of one of eight settings in the section for fonts, SFontFile_1 to SFontFile_8, each of which names a font file. By their names the fifth is one whose letters are all equally wide, and the eighth is one of capital letters for headings.
+- claim: The number of a font in a menu file is that of one of eight settings in the section for fonts, SFontFile_1 to SFontFile_8, each of which names a font file. New Vegas has a ninth. By their names the fifth is one whose letters are all equally wide, and the eighth is one of capital letters for headings.
 - tag: hypothesis
 - source: none
 - method: read; https://stepmodifications.org/forum/topic/14866-fallout-new-vegas-default-values-for-all-valid-ini-settings/ has the eight settings with the names of their files. That the number in a menu file is that of the setting is a guess
-- tried: rung 1. rung 2: request menu-font-file-layout, not run.
-- date: 2026-12-26
+- tried: rung 1. rung 2: observation:menu-font-file-layout: the settings files of both games name the fonts so. That the number in a menu file is that of the setting needs the running game.
+- date: 2026-12-27
 - by: JorisJonkers-dev
 - confidence: low
 - falsified-by: A made-up menu with two texts of the numbers 5 and 8 shows letters of other files than those of the settings with these numbers.

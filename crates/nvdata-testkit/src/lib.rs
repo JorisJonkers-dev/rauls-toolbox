@@ -11,6 +11,7 @@ pub mod archive;
 pub mod bsa;
 pub mod case;
 pub mod dds;
+pub mod font;
 pub mod game_data;
 pub mod golden;
 pub mod image;
@@ -41,6 +42,7 @@ pub use tally::{Id, covers, ids};
 
 pub use bsa::BsaBuilder;
 pub use case::case_sensitive;
+pub use font::FontMaker;
 pub use pe::{ExportSpec, PeBuilder};
 pub use save::SaveBuilder;
 pub use tempdir::{TempDir, write_file};
