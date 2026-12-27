@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# The features of the water of the files that a test shows (docs/testing.md).
+test	covers
+crates/nvsim-scenery/src/water/tests.rs::a_record_says_the_colours_the_mirror_the_fog_and_the_waves	rendering.water.waves
+crates/nvsim-scenery/src/water/tests.rs::an_older_record_has_its_look_too	rendering.water.colour_by_depth
+crates/nvsim-world/src/water/tests.rs::a_cell_has_its_own_water_or_that_of_its_world	world_streaming.worlds.cell_settings
+crates/nvsim-world/src/water/tests.rs::a_room_has_water_only_where_it_says_how_high	world_streaming.worlds.cell_settings
+crates/nvsim-world/src/water/tests.rs::a_worldspace_takes_the_height_and_the_kinds_of_its_parent_when_it_says_so	world_streaming.worlds.parent_worlds
+engine/crates/nvengine-places/src/water/tests.rs::the_far_water_is_that_of_all_other_cells_in_few_sheets	distant_lod.land.distant_water
+engine/crates/nvengine-places/src/water/tests.rs::the_water_of_the_near_cells_is_there_and_a_lake_is_one_sheet	rendering.water.surface

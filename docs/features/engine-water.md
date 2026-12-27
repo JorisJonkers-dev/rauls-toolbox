@@ -10,9 +10,9 @@ has the colour of the water.
 
 ## State
 
-Partly built. The engine draws the level water of a place: the sea or the lake of a world, and the water of a cell. Missing: a program
-that plays a game with it, and the reader that takes the water out of your game files. Until then it is seen in an example with a
-made-up village.
+Partly built. The engine draws the level water of a place, near by and far away, and takes it [from your game
+files](engine-water-of-the-files.md). Every program that plays a game with the engine has it. An original game cannot be played with
+it yet, so an example with a made-up village shows it.
 
 ## How to use it
 
@@ -54,19 +54,22 @@ Measured on a Radeon RX 7900 XTX with the three pictures of the example, 1600x90
 | Water quality | Reflections of land and buildings, or of everything | The surface |
 | --- | --- | --- |
 | `low` | 0.20 to 0.43 ms | not measured by itself |
-| `medium` | 0.22 to 0.42 ms | 0.15 to 0.17 ms |
-| `high` | 0.55 to 0.81 ms | 0.17 to 0.20 ms |
-| `ultra` | 0.66 to 0.90 ms | 0.19 to 0.25 ms |
+| `medium` | 0.22 to 0.42 ms | 0.15 to 0.23 ms |
+| `high` | 0.38 to 0.81 ms | 0.17 to 0.31 ms |
+| `ultra` | 0.43 to 0.90 ms | 0.18 to 0.38 ms |
 
 A card with so little to do works slower than it can, so the times of one step differ. The people of the village cost less than that
-difference. A place with more in it costs more, because the reflections are the place drawn a second time. `bench=6` after the folder
-measures all steps on your card.
+difference. A place with more in it costs more, because the reflections are the place drawn a second time: 3 to 5 ms at a river of New
+Vegas and 6 ms in a ruined street of Fallout 3, with `high`. `bench=6` after the folder measures all steps on your card.
 
 ## What happens
 
 - **Without water in the picture there are no reflections to draw**, so they cost nothing. The same holds under water, and with
   `sky-only`.
 - **One water at a time** mirrors what stands at it: the one that takes most of the picture. Water at another height shows the sky.
+- **By day the sun falls apart into single waves.** Only near its image is the water white, also when you look down on a lake.
+- **The sun shines on the water where it is seen from there.** A hill or a house before it takes its path away. For what is farther than
+  the shadows go this needs the reflections of the land, so with `sky-only` a low sun shines through a far mountain.
 - **The waves go by the clock of the place**, so they stand still while the game is paused.
 - **The colours, the waves and the fog under water** are those that the files of the game or of a mod give to that kind of water.
 - **Water changes nothing in the game.** How deep it is, and who swims, has nothing to do with these settings.

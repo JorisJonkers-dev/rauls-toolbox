@@ -10,21 +10,21 @@ id = "surface"
 title = "Draws water at the height that the place sets"
 aliases = ["rendering.features.water"]
 status = "partial"
-notes = "Original: a cell or a world gives the height, the kind of water and its noise texture [documented] record layouts CELL and WRLD, and GECK Wiki, GetCellWaterHeight and GetWorldspaceNoiseTexture. RTX: water is traced, and the reflections of the game are switched off [documented] New Vegas RTX README. Built: a level sheet over each area that the scene gives a water, at its height. Missing: a program with which one plays does not have it yet, and nothing reads the water of the files. Needs: world_streaming.worlds.cell_settings."
+notes = "Original: a cell or a world gives the height, the kind of water and its noise texture [documented] record layouts CELL and WRLD, and GECK Wiki, GetCellWaterHeight and GetWorldspaceNoiseTexture. RTX: water is traced, and the reflections of the game are switched off [documented] New Vegas RTX README. Built: a level sheet over each cell with water and over the far water of a world, at the height and with the noise texture that the files give. Missing: water that a script raises or lowers, and an original game that can be played. Needs: world_streaming.worlds.cell_settings."
 evidence = ["engine/crates/nvengine-wgpu-water/tests/drawn/colours.rs#fn at_the_shore"]
 
 [[item]]
 id = "waves"
 title = "Moves waves over the water in the way its kind sets"
 status = "partial"
-notes = "Original: three layers of noise, each with a direction, a speed and a size [documented] GECK Wiki, GetWaterTrait. Built: the three layers, by the time of the scene alone, with the picture of the kind of water or one that code makes. That the red of the picture is the height of the waves is a [hypothesis]. Missing: a program with which one plays does not have it yet, and nothing reads the water of the files. Needs: rendering.water.surface."
+notes = "Original: three layers of noise, each with a direction, a speed and a size [documented] GECK Wiki, GetWaterTrait. Built: the three layers, by the time of the scene alone, with the picture of the kind of water or one that code makes. That the red of the picture is the height of the waves is a [hypothesis]. Missing: how the numbers of a record become these is a [hypothesis], specs/records/water.md. Needs: rendering.water.surface."
 evidence = ["engine/crates/nvengine-wgpu-water/tests/drawn/waves.rs#fn by_the_time_alone", "engine/crates/nvengine-wgpu-water/tests/drawn/waves.rs#fn from_a_file"]
 
 [[item]]
 id = "colour_by_depth"
 title = "Colours water by its depth and by the angle of view"
 status = "partial"
-notes = "Original: a shallow, a deep and a reflection colour, a strength by angle and fog above water [documented] GECK Wiki, GetWaterTrait; the depth was drawn at a low resolution, with jagged shores [documented] Viva New Vegas, visuals, on High Resolution Water Fog. Built: from shallow to deep along the way of the light through the water, for each pixel, and the strength by angle. Missing: a program with which one plays does not have it yet, and nothing reads the water of the files. Needs: rendering.water.surface."
+notes = "Original: a shallow, a deep and a reflection colour, a strength by angle and fog above water [documented] GECK Wiki, GetWaterTrait; the depth was drawn at a low resolution, with jagged shores [documented] Viva New Vegas, visuals, on High Resolution Water Fog. Built: from shallow to deep along the way of the light through the water, for each pixel, and the strength by angle. Missing: how the numbers of a record become these is a [hypothesis], specs/records/water.md. Needs: rendering.water.surface."
 evidence = ["engine/crates/nvengine-wgpu-water/tests/drawn/colours.rs#fn by_depth"]
 
 [[item]]
@@ -37,28 +37,28 @@ notes = "Original: each pool names its kind of water and what it reflects and be
 id = "under_water"
 title = "Tints and fogs the view under water"
 status = "partial"
-notes = "Original: the kind of water has its own fog for below the surface [documented] GECK Wiki, GetWaterTrait. Built: the fog for below, also when a part of the picture alone is in the water, and the surface seen from below. Missing: a program with which one plays does not have it yet, and nothing reads the water of the files. Needs: rendering.water.surface, physics.character.swimming."
+notes = "Original: the kind of water has its own fog for below the surface [documented] GECK Wiki, GetWaterTrait. Built: the fog for below, also when a part of the picture alone is in the water, and the surface seen from below. Missing: how the numbers of a record become these is a [hypothesis], specs/records/water.md. Needs: rendering.water.surface, physics.character.swimming."
 evidence = ["engine/crates/nvengine-wgpu-water/tests/drawn/below.rs#fn on_the_way_in", "engine/crates/nvengine-wgpu-water/tests/drawn/below.rs#fn through_the_fog", "engine/crates/nvengine-wgpu-water/tests/drawn/below.rs#fn from_below"]
 
 [[item]]
 id = "sky_reflection"
 title = "Reflects the sky and the sun in the water"
 status = "partial"
-notes = "Original: the sky is in most places the only thing reflected [documented] NVIDIA tweak guide, Water Reflections. Built: the colours of the sky, and the light of the sun and the moon on the waves. Missing: a program with which one plays does not have it yet, and nothing reads the water of the files. Needs: rendering.water.surface, rendering.sky.sky_colours."
+notes = "Original: the sky is in most places the only thing reflected [documented] NVIDIA tweak guide, Water Reflections. Built: the colours of the sky, and the light of the sun and the moon on the waves. Missing: how the numbers of a record become these is a [hypothesis], specs/records/water.md. Needs: rendering.water.surface, rendering.sky.sky_colours."
 evidence = ["engine/crates/nvengine-wgpu-water/tests/drawn/waves.rs#fn the_sky_and_the_sun"]
 
 [[item]]
 id = "object_reflections"
 title = "Reflects the land and marked objects in the water"
 status = "partial"
-notes = "Original: an object can be marked as reflected by water [documented] GECK Wiki, GetReferenceFlag; the settings reach from marked objects to the full scene [documented] NVIDIA tweak guide. RTX: everything is reflected [documented] New Vegas RTX README. OpenMW: offers six steps from sky only to everything [documented] OpenMW documentation. Built: a setting with the sky alone, land and buildings, or everything; the scene is drawn once more from below the surface, for the largest water, and only when it is seen. Missing: the mark of an object is not asked, and a program with which one plays does not have it yet. Needs: rendering.water.sky_reflection, rendering.scene.view_culling."
+notes = "Original: an object can be marked as reflected by water [documented] GECK Wiki, GetReferenceFlag; the settings reach from marked objects to the full scene [documented] NVIDIA tweak guide. RTX: everything is reflected [documented] New Vegas RTX README. OpenMW: offers six steps from sky only to everything [documented] OpenMW documentation. Built: a setting with the sky alone, land and buildings, or everything; the scene is drawn once more from below the surface, for the largest water, and only when it is seen. Missing: the mark of an object is not asked. Needs: rendering.water.sky_reflection, rendering.scene.view_culling."
 evidence = ["engine/crates/nvengine-wgpu-water/tests/drawn/mirror.rs#fn of_a_post", "engine/crates/nvengine-wgpu-water/tests/drawn/mirror.rs#fn of_people", "engine/crates/nvengine-wgpu-water/tests/drawn/mirror.rs#fn timed"]
 
 [[item]]
 id = "refraction"
 title = "Bends what lies under the water"
 status = "partial"
-notes = "Original: [documented] NVIDIA tweak guide, Water Refractions. Built: the ground is seen where the law of refraction says, with a water quality above low. Missing: not with a render scale below 100 percent, and a program with which one plays does not have it yet. Needs: rendering.water.colour_by_depth."
+notes = "Original: [documented] NVIDIA tweak guide, Water Refractions. Built: the ground is seen where the law of refraction says, with a water quality above low. Missing: not with a render scale below 100 percent. Needs: rendering.water.colour_by_depth."
 evidence = ["engine/crates/nvengine-wgpu-water/tests/drawn/colours.rs#fn bent"]
 
 [[item]]
@@ -73,7 +73,7 @@ id = "soft_shore"
 title = "Lets water meet the shore without a hard line"
 status = "partial"
 origin = "ours"
-notes = "Original: a mod takes the steps out of the edge of water [documented] Viva New Vegas, visuals, on High Resolution Water Fog. Ours: the surface fades by how little water is below it. Built: water is clear where there is nothing of it to look through, with every water quality. Missing: a program with which one plays does not have it yet. Needs: rendering.water.colour_by_depth."
+notes = "Original: a mod takes the steps out of the edge of water [documented] Viva New Vegas, visuals, on High Resolution Water Fog. Ours: the surface fades by how little water is below it. Built: water is clear where there is nothing of it to look through, with every water quality. Missing: a comparison with the original game. Needs: rendering.water.colour_by_depth."
 evidence = ["engine/crates/nvengine-wgpu-water/tests/drawn/colours.rs#fn at_the_shore"]
 
 [[item]]
