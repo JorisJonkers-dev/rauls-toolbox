@@ -22,7 +22,7 @@ use bevy::ecs::system::{Res, ResMut, SystemParam};
 use bevy::image::Image;
 use bevy::math::Vec3;
 use bevy::time::{Real, Time};
-use nvengine_assets::{Animation, Loads, Model, Skeleton, SkinnedModel};
+use nvengine_assets::{Animation, FaceColours, FaceShapes, Loads, Model, Skeleton, SkinnedModel};
 use nvengine_loop::RunningGame;
 use nvengine_render::CameraState;
 use nvengine_ui::UiAnswer;
@@ -171,6 +171,8 @@ struct Files<'w> {
     skeletons: Option<Res<'w, Loads<Skeleton>>>,
     people: Option<Res<'w, Loads<SkinnedModel>>>,
     clips: Option<Res<'w, Loads<Animation>>>,
+    faces: Option<Res<'w, Loads<FaceShapes>>>,
+    colours: Option<Res<'w, Loads<FaceColours>>>,
 }
 
 impl Files<'_> {
@@ -180,7 +182,9 @@ impl Files<'_> {
         let skeletons = self.skeletons.as_ref().map_or(0, |all| all.pending());
         let people = self.people.as_ref().map_or(0, |all| all.pending());
         let clips = self.clips.as_ref().map_or(0, |all| all.pending());
-        models + pictures + skeletons + people + clips
+        let faces = self.faces.as_ref().map_or(0, |all| all.pending());
+        let colours = self.colours.as_ref().map_or(0, |all| all.pending());
+        models + pictures + skeletons + people + clips + faces + colours
     }
 }
 

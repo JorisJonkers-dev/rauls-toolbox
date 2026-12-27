@@ -1,6 +1,11 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # The features of animation that a test shows (docs/testing.md).
 test	covers
+crates/nvsim-actors/src/forms/looks/tests.rs::c7_two_garments_for_one_place_go_by_what_they_hold_off_then_by_their_price	animation.bodies.clothes
+engine/crates/nvengine-actors/src/looks/tests.rs::a_person_has_the_files_that_the_records_name	animation.bodies.clothes animation.bodies.hair_and_eyes animation.bodies.body_size
+engine/crates/nvengine-actors/src/looks/tests.rs::what_is_changed_in_each_file_follows_from_the_records	animation.bodies.faces animation.bodies.hair_and_eyes
+engine/crates/nvengine-assets/src/face.rs::a_face_of_zeros_is_the_head_of_the_file_and_one_number_moves_what_its_shape_names	animation.bodies.faces
+engine/crates/nvengine-assets/src/face.rs::a_skin_gets_the_steps_of_its_colour	animation.bodies.faces
 engine/crates/nvengine-assets/src/figure/animation.rs::the_time_runs_as_fast_as_the_file_says_and_repeats_as_it_says	animation.playback.no_frame_link
 engine/crates/nvengine-assets/src/figure/tests.rs::a_figure_from_three_files_has_its_corners_where_they_are_by_hand	animation.bodies.skeleton
 engine/crates/nvengine-assets/src/figure/tests.rs::a_pose_is_the_one_of_the_reader_in_the_axes_and_the_unit_of_the_engine	animation.bodies.skeleton

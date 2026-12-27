@@ -99,7 +99,7 @@ fn app_with(dir: &TempDir, animations: &[(Does, Sequence)]) -> App {
     let mut app = app();
     let files = PersonFiles {
         moves: Arc::new(moves),
-        models: Vec::new(),
+        ..PersonFiles::default()
     };
     app.insert_resource(game).insert_resource(FilesOfPeople {
         others: Some(Arc::new(files)),
@@ -366,7 +366,7 @@ fn a_skin_comes_when_there_is_a_pose_and_the_player_who_looks_has_no_figure() {
     let models = |app: &mut App, models: &[&str]| {
         let mut files = app.world_mut().resource_mut::<FilesOfPeople>();
         let others = Arc::unwrap_or_clone(files.others.take().unwrap());
-        let models = models.iter().map(|model| (*model).to_owned()).collect();
+        let models = models.iter().map(|model| (*model).into()).collect();
         files.others = Some(Arc::new(PersonFiles { models, ..others }));
     };
     let has = |app: &mut App| {
@@ -387,7 +387,7 @@ fn a_skin_comes_when_there_is_a_pose_and_the_player_who_looks_has_no_figure() {
         figures.values().next().unwrap().skin.clone().unwrap()
     };
     let first = skin(&app);
-    assert_eq!(&*first.models[0], "meshes/made/body.nif");
+    assert_eq!(&*first.models[0].path, "meshes/made/body.nif");
     assert_eq!(
         first.bones.len(),
         posed(&mut app, BEN).unwrap().0.places.len()
@@ -396,6 +396,18 @@ fn a_skin_comes_when_there_is_a_pose_and_the_player_who_looks_has_no_figure() {
     frame(&mut app, vec![go_on(Vec::new())], 0.5);
     let next = skin(&app);
     assert!(Arc::ptr_eq(&next.models, &first.models) && !Arc::ptr_eq(&next.bones, &first.bones));
+    // Somebody who is half as large has everything at half the height.
+    let mut files = app.world_mut().resource_mut::<FilesOfPeople>();
+    let others = Arc::unwrap_or_clone(files.others.take().unwrap());
+    files.others = Some(Arc::new(PersonFiles {
+        size: 0.5,
+        ..others
+    }));
+    frame(&mut app, Vec::new(), 0.5);
+    let small = skin(&app);
+    for (small, large) in small.bones.iter().zip(&*next.bones) {
+        assert!(small.translation.distance(large.translation * 0.5) < 1e-4);
+    }
     // Without a model there is nothing that the bones could move.
     models(&mut app, &[]);
     frame(&mut app, Vec::new(), 0.0);

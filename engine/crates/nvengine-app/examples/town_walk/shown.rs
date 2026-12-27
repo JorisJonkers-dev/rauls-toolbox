@@ -17,7 +17,9 @@ use bevy::ecs::world::World;
 use bevy::image::Image as Texture;
 use bevy::time::TimeUpdateStrategy;
 use nvengine_app::{Play, play};
-use nvengine_assets::{Animation, EngineAsset, Loads, Model, Skeleton, SkinnedModel};
+use nvengine_assets::{
+    Animation, EngineAsset, FaceColours, FaceShapes, Loads, Model, Skeleton, SkinnedModel,
+};
 use nvengine_looks::{LOOK, Look, LooksPlugins, QUALITY, Quality};
 use nvengine_loop::RunningGame;
 use nvengine_places::far::FarLand;
@@ -232,7 +234,9 @@ impl Shown {
                 + pending::<Model>(world)
                 + pending::<Skeleton>(world)
                 + pending::<Animation>(world)
-                + pending::<SkinnedModel>(world);
+                + pending::<SkinnedModel>(world)
+                + pending::<FaceShapes>(world)
+                + pending::<FaceColours>(world);
             let is_far_there = world.resource::<FarLand>().is_settled();
             let is_there = pending == 0 && is_far_there;
             quiet = if is_there { quiet + 1 } else { 0 };
