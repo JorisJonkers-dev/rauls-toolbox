@@ -220,6 +220,7 @@ impl Simulation {
             asleep: SaveFile::new(header),
             ground,
         };
+        simulation.ground.begin_again(simulation.sim.world());
         Ok((simulation, problems))
     }
 
@@ -267,7 +268,7 @@ impl Simulation {
     /// them like any other change.
     pub(crate) fn go_on_from(&mut self, core: CoreSection<Command>, stores: Stores) {
         self.sim.load(core, stores);
-        self.ground.forget();
+        self.ground.begin_again(self.sim.world());
     }
 
     /// The loop, to read the world and to see what is due.
