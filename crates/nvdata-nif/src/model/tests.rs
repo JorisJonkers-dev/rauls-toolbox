@@ -177,14 +177,31 @@ fn strips_and_segmented_shapes_give_triangles_like_any_shape() {
     assert_eq!(Model::of(&strips).unwrap(), whole);
 
     let mut segmented = file();
-    let mut bytes = segmented.blocks[3]
+    let bytes = segmented.blocks[3]
         .body
         .write(segmented.header.profile())
         .unwrap();
-    bytes.extend_from_slice(&[0; 13]);
-    let link = add(&mut segmented, SEGMENTED_SHAPE, Body::Opaque(bytes));
-    segmented.roots = vec![link];
-    assert_eq!(Model::of(&segmented).unwrap(), whole);
+    // Two segments of which the second one has the triangle. An empty one begins nowhere.
+    let table = |begins: u8, triangles: u8| {
+        let mut table = vec![2, 0, 0, 0];
+        table.extend_from_slice(&[0; 9]);
+        table.extend_from_slice(&[0, begins, 0, 0, 0, triangles, 0, 0, 0]);
+        table
+    };
+    let mut segments_of = |table: &[u8]| {
+        let body = Body::Opaque([&bytes[..], table].concat());
+        let link = add(&mut segmented, SEGMENTED_SHAPE, body);
+        segmented.roots = vec![link];
+        let mut model = Model::of(&segmented).unwrap();
+        let segments = std::mem::take(&mut model.parts[0].segments);
+        assert_eq!(model, whole);
+        segments
+    };
+    assert_eq!(segments_of(&table(0, 1)), [0, 1]);
+    // A table that does not cover the triangles, or not in their order, or that ends early, is none.
+    for damaged in [table(0, 2), table(3, 1), vec![2, 0, 0, 0], Vec::new()] {
+        assert_eq!(segments_of(&damaged), [0_u32; 0]);
+    }
 }
 
 #[test]
