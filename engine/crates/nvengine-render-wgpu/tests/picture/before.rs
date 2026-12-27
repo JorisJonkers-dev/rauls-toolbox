@@ -185,6 +185,26 @@ pub fn of_people(shown: &mut Shown) {
     people::show(shown, []);
 }
 
+/// Hair with a shape, a shade and a colour of one person is the same with both pictures, faces the camera and goes with its head.
+pub fn of_own_looks(shown: &mut Shown) {
+    let camera = people::camera(HIGH + Vec3::Y * 1.6, 1.6);
+    shown.go(Yard.space(), camera);
+    let front = |middle: Vec3| middle + Vec3::Z * people::SIDES.z / 2.0;
+    let [from, to] = [0.0, 0.05].map(|x| people::with_own_looks(HIGH + Vec3::X * x));
+    people::show(shown, [from.0]);
+    shown.app.insert_resource(Shows::Nothing);
+    looks_alike(shown, "hair of one person");
+    shown.ask(true);
+    let picture = shown.pane(Shows::Normals);
+    let is = Shows::normal(pixel(&picture, seen(&camera, front(from.1))));
+    assert!(is.distance(Vec3::Z) < 0.02, "{is}");
+    rests(&shown.pane(Shows::Movement(MOST)));
+    people::show(shown, [to.0]);
+    let picture = shown.moves(0);
+    came(&picture, &camera, front(to.1), front(from.1));
+    people::show(shown, []);
+}
+
 /// The ground faces where its textures lean, and when it comes into the picture it has not moved.
 pub fn of_the_ground(shown: &mut Shown) {
     let camera = above(Vec3::new(8.0, 0.0, -8.0) * 1.8 + Vec3::Y * 40.0);

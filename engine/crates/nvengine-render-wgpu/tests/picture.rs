@@ -173,6 +173,7 @@ fn all_steps() {
     );
     step("a thing that moves has its movement", before::of_a_thing);
     step("so has an arm that bends", before::of_people);
+    step("so has the hair of one person", before::of_own_looks);
     step("the ground faces where it leans", before::of_the_ground);
     step("so do things", before::of_things);
     step("both pictures are gone", before::gone);
