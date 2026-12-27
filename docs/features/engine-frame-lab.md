@@ -92,7 +92,8 @@ is 500 frames in a second.
 | A tick | One step of the game's rules, scripts and people, on average. |
 | Over 3 ms, over 8 ms, stutters | How many frames were so long, and how many were much longer than those before them. |
 | Cells | How many came near or were left. |
-| All there | After how many milliseconds everything was loaded for somebody who came. |
+| All there | After how many milliseconds everything was loaded for somebody who came, and the loading screen was gone. |
+| Behind the loading screen | How many frames showed nothing but the loading screen, and the worst of them. No other column counts them. |
 | Others | How many threads of the processor other programs had meanwhile. Above two the numbers say little. |
 
 The second table has the parts of the main world (input, ticks, loading, menus and so on) and of the render world, each with the frame in

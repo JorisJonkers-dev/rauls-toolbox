@@ -269,6 +269,7 @@ mod tests {
         let place = Measured {
             name: "walk".to_owned(),
             frames: frames.collect(),
+            hidden: Vec::new(),
             passes: Vec::new(),
             stutters: Vec::new(),
             slow: BTreeMap::new(),
