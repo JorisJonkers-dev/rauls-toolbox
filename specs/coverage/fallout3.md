@@ -133,7 +133,6 @@ Named in the claims, written, and not run. Rung 2 reads the player's data files 
 | fallout3-companions | 3 | companions |
 | fallout3-damage | 3 | actor-values, damage-and-condition |
 | fallout3-end-and-add-ons | 3 | end-of-main-quest |
-| fallout3-function-list | 2 | companions, end-of-main-quest, script-functions |
 | fallout3-karma-steps | 3 | karma-and-reputation, crime-and-owners |
 | fallout3-record-fields | 2 | weapons-and-repair, levels-and-perks, rest-radiation-healing, speech-challenge |
 | fallout3-repair-limit | 3 | weapons-and-repair |

@@ -2,18 +2,18 @@
 id: fallout3-function-list
 spec: fallout3/script-functions
 rung: 2
-status: open
+status: done
 requested-by: JorisJonkers-dev
 date: 2026-12-26
-game: none
+game: the owner's New Vegas and Fallout 3 data folders, store and edition not read
 oracle-class: none
 provisional: no
 extender: none
-language: none
+language: not read
 mods: none
 scenario: none
-capture: none
-runs: 0
+capture: counts-of-compiled-scripts
+runs: 2
 reproduced-by: none
 ---
 
@@ -58,4 +58,6 @@ A number of Fallout 3 stands in New Vegas for another function or for none, or t
 
 ## Result
 
-Not run yet.
+Supported. The compiled scripts of Fallout 3 call 291 different numbers in 39,556 calls, and those of New Vegas 355 in 67,775. 255 numbers are called in both games, and each stands for the same function. 36 numbers are called in Fallout 3 only; those of them that a condition can name have the name there that the page on conditions gives the number. The offset is 0x1000 for every function that a condition can name and a script calls: 92 in Fallout 3 and 114 in New Vegas, GetStage (0x103A), GetItemCount (0x102F) and GetDistance (0x1001) among them. The numbers are in [game-function-numbers](game-function-numbers.md).
+
+The variables of the clock are set by scripts in both games; Timescale is set by none. In Fallout 3 the year is set to 2268, 2274 and 2277, by one script each, the month to 1 (3 scripts), 6 and 7 (1 and 2), the day to 3, 13 and 17, and the hour to five different numbers; a few more scripts calculate the month or the day. In New Vegas 9 scripts calculate the year.

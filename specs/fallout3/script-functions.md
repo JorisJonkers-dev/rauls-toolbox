@@ -205,14 +205,14 @@ Which functions the scripts and conditions of Fallout 3 can use, counted and com
 
 ### C15
 
-- claim: A script function has the same number in a compiled script of both games when a condition of both games can name it.
-- tag: hypothesis
-- source: none
-- method: none; follows from C1; the relation between the number in a condition and the number in a compiled script was not found on a page that was read
-- tried: rung 1: the pages of the format describe the compiled script as bytes. rung 2: request fallout3-function-list, not run.
-- date: 2026-12-26
+- claim: A script function has the same number in a compiled script of both games. Where a condition can name it, that number is the one in the condition plus 0x1000.
+- tag: observed
+- source: observation:game-function-numbers
+- method: counted in the calls of all scripts of both games: 255 of 255 functions that both call, and 121 of 121 that the page on conditions has
+- tried: rung 1: the pages of the format describe the compiled script as bytes. Rung 2: requests fallout3-function-list and game-function-numbers.
+- date: 2026-12-27
 - by: JorisJonkers-dev
-- confidence: low
+- confidence: medium
 - falsified-by: A compiled script of Fallout 3 uses a number for a function that stands for another function in New Vegas.
 
 ### C16
@@ -247,11 +247,10 @@ Where the rule of each claim lives: in the plugins that the player owns (a recor
 | C12 | the list of numbers is in the program | [hypothesis]: no page that was read names a record or a setting for it |
 | C13 | record REFR and MSET | [documented]: the page of the format lists the field |
 | C14 | scripts (SCPT, and the scripts in quests and lines) hold numbers after compiling; which name stands for which number is in the program | [hypothesis] |
-| C15 | scripts (SCPT, SCDA) hold the number, the program the meaning | [hypothesis] |
+| C15 | scripts (SCPT, SCDA) hold the number, the program the meaning | [observed]: counted in the scripts |
 | C16 | scripts call it, the program does it | [documented]: the page of the format lists the field for the call |
 
 ## Open questions
 
 - How many functions the program of Fallout 3 itself has, and which of New Vegas are missing there. The lists of functions of the editor for both games (the categories `Functions (FO3)`, `Functions (GECK)` and `Functions (Vegas)` of the GECK wiki) are not saved and refuse automated readers.
-- Which functions the scripts of Fallout 3 really call, and how often. Request fallout3-function-list counts numbers in compiled scripts and writes down no script.
 - Whether the engine has to offer the functions of FOSE under their own names. Its three functions for the version are the only ones without a like in New Vegas.
