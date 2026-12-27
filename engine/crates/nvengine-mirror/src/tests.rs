@@ -383,6 +383,35 @@ fn what_is_at_rest_is_not_drawn_again() {
 }
 
 #[test]
+fn the_history_names_what_a_frame_shows_anew_and_what_it_lost() {
+    let mut app = with_cups(&[1, 2, 3]);
+    let lists = |app: &App| {
+        let history = app.world().resource::<RowHistory<CupMirror>>();
+        [history.left(), history.shown()].map(<[FormId]>::to_vec)
+    };
+    let ids = |of: &[u32]| of.iter().copied().map(id).collect::<Vec<_>>();
+    assert_eq!(lists(&app), [ids(&[]), ids(&[1, 2, 3])], "all are new");
+    // One is lifted, and as long as it is between two ticks each frame shows it otherwise.
+    frame(&mut app, Vec::new(), vec![lifted(2, 4.0)], 0.25);
+    assert_eq!(lists(&app), [ids(&[]), ids(&[2])]);
+    frame(&mut app, Vec::new(), Vec::new(), 0.5);
+    assert_eq!(lists(&app), [ids(&[]), ids(&[2])]);
+    // It comes to rest, which is something else than the last frame showed. Then nothing happens any more.
+    frame(&mut app, Vec::new(), vec![nothing()], 0.5);
+    assert_eq!(lists(&app), [ids(&[]), ids(&[2])]);
+    frame(&mut app, Vec::new(), vec![nothing()], 0.5);
+    assert_eq!(lists(&app), [ids(&[]), ids(&[])]);
+    // One moves and is gone within a frame.
+    let ticks = vec![lifted(1, 4.0), gone(&[1])];
+    frame(&mut app, Vec::new(), ticks, 0.5);
+    assert_eq!(lists(&app), [ids(&[1]), ids(&[])]);
+    // After a load everything is another one.
+    let there = delta(vec![(id(2), cup(9, 1.0))], Vec::new());
+    frame(&mut app, Vec::new(), vec![full(there)], 0.5);
+    assert_eq!(lists(&app), [ids(&[2, 3]), ids(&[2])]);
+}
+
+#[test]
 fn a_component_that_is_removed_is_off_the_entity() {
     let mut world = World::new();
     let mut out = MirrorWriter::<CupMirror>::new(&mut world);

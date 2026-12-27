@@ -6,20 +6,14 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
 use bevy::ecs::change_detection::DetectChanges;
-use bevy::ecs::entity::Entity;
-use bevy::ecs::lifecycle::RemovedComponents;
-use bevy::ecs::query::Changed;
 use bevy::ecs::resource::Resource;
-use bevy::ecs::system::{Local, Query, Res, ResMut, SystemParam};
-use bevy::transform::components::Transform;
+use bevy::ecs::system::{Local, Res, ResMut, SystemParam};
 use nvdata_resolve::FormId;
 use nvengine_loop::{Frame, RunningGame};
 use nvengine_mirror::RowHistory;
 use nvengine_settings::Settings;
 use nvengine_world::axes::{to_bevy, to_plugin, turn_to_bevy};
-use nvengine_world::{
-    CELLS_AROUND, CameraSpace, Cells, Near, PlacedReference, ReferenceMirror, Spot, Things,
-};
+use nvengine_world::{CELLS_AROUND, CameraSpace, Cells, Near, ReferenceMirror, Spot, Things};
 use nvsim_world::rows::reference::ReferenceRow;
 
 use crate::figure::Figures;
@@ -63,13 +57,8 @@ pub struct SceneBuilder<'w, 's> {
     figures: Res<'w, Figures>,
     sky: Res<'w, Sky>,
     place: Res<'w, Place>,
-    /// The mirror writes the place of a reference whenever its last two rows are others than
-    /// before. Between two ticks it does so too, and then the scene sees that both are the same.
-    placed: Query<'w, 's, (Entity, &'static PlacedReference), Changed<Transform>>,
+    /// The last two rows of every reference, and which of them this frame shows otherwise than the last one.
     rows: Res<'w, RowHistory<ReferenceMirror>>,
-    gone: RemovedComponents<'w, 's, PlacedReference>,
-    /// What the entities show, because nothing can be read of one that is gone.
-    shown: Local<'s, HashMap<Entity, InstanceId>>,
     space: Res<'w, CameraSpace>,
     settings: Res<'w, Settings>,
     cells: Res<'w, Cells>,
@@ -107,17 +96,15 @@ impl SceneBuilder<'_, '_> {
             scene.meshes.begin();
             scene.ground.begin();
         }
-        // A load gives a reference a new entity, so the old one goes first.
-        for entity in self.gone.read() {
-            if let Some(id) = self.shown.remove(&entity) {
-                self.things.put(id.0, None);
-                scene.meshes.remove(id);
-            }
+        // After a load a reference of the same form is another one, so the old one goes first.
+        for id in self.rows.left() {
+            self.things.put(*id, None);
+            scene.meshes.remove(InstanceId(*id));
         }
         let new = self.follow();
-        for (entity, reference) in &self.placed {
-            let id = InstanceId(reference.id);
-            self.shown.insert(entity, id);
+        // Between two ticks this has what moves too, and then the scene sees that both states are the same.
+        for id in self.rows.shown() {
+            let id = InstanceId(*id);
             let row = row(&self.rows, id.0);
             let spot = spot(row);
             // Something without a model is seen as nothing, wherever it is. One with a position beyond any grid is too far
