@@ -58,6 +58,9 @@ const WALL: Vec3 = Vec3::ZERO;
 const BEAM: Vec3 = Vec3::new(1.0, 0.0, 0.0);
 /// The one that is no tile and has particles.
 const SPARKS: Vec3 = Vec3::new(2.0, 0.0, 0.0);
+/// A flame with a pale blue sky behind it, which is seen through the flame.
+const BEFORE_A_SKY: Vec3 = Vec3::new(3.0, 0.0, 0.0);
+const SKY: [f32; 3] = [0.6, 0.7, 0.8];
 
 /// A dark room with nothing but these tiles.
 #[derive(Debug)]
@@ -96,6 +99,8 @@ impl Place for Tiles {
                 lamp(),
                 tile(WALL, HALF, "white"),
                 adds(BEAM, 0.12),
+                sky(),
+                adds(BEFORE_A_SKY, 1.0),
             ],
             left_out: Vec::new(),
         };
@@ -151,6 +156,24 @@ fn adds(middle: Vec3, alpha: f32) -> ModelPart {
         },
         colours: Some(vec![[red, green, blue, 1.0]; 4]),
         ..tile(middle, HALF, "white")
+    }
+}
+
+/// The sky behind the last flame.
+fn sky() -> ModelPart {
+    let [red, green, blue] = SKY;
+    let shader = Shader {
+        kind: ShaderKind::NoLighting(Edges(3), Fade::default()),
+        ..Shader::default()
+    };
+    ModelPart {
+        surface: Some(Surface {
+            shader: Some(shader),
+            ..Surface::default()
+        }),
+        unlit: true,
+        colours: Some(vec![[red, green, blue, 1.0]; 4]),
+        ..tile(BEFORE_A_SKY + Vec3::NEG_Z * 0.1, HALF, "white")
     }
 }
 
@@ -241,6 +264,32 @@ fn warm_room() -> ScreenState {
         tint: CoverState {
             colour: Vec3::new(0.6, 0.6, 0.4),
             share: 0.65,
+        },
+        ..night()
+    }
+}
+
+/// The look of a warm day in numbers: a yellow tint and more light. It takes the blue out of everything.
+fn warm_day() -> ScreenState {
+    ScreenState {
+        saturation: 0.9,
+        brightness: 1.2,
+        tint: CoverState {
+            colour: Vec3::new(1.0, 0.75, 0.05),
+            share: 0.4,
+        },
+        ..night()
+    }
+}
+
+/// The look of a night of New Vegas in numbers, with so much of a blue tint.
+fn blue_night(share: f32) -> ScreenState {
+    ScreenState {
+        saturation: 0.9,
+        brightness: 0.5,
+        tint: CoverState {
+            colour: Vec3::new(0.3, 0.6, 0.9),
+            share,
         },
         ..night()
     }
@@ -382,6 +431,41 @@ fn by_night() {
         assert!((kept - of_its_own).abs() < 1.0, "{name}: {kept} degrees");
     }
 
+    // By day the light that goes through a flame has more blue than the place shows, and with that the flame would be pink.
+    let as_the_game_is = shown.picture(Some(warm_day()), false);
+    let keeps_it = shown.picture(Some(warm_day()), true);
+    let at = pixel(BEFORE_A_SKY);
+    let [[without, _], [tinted, _], [kept, _]] =
+        [own[at], as_the_game_is[at], keeps_it[at]].map(hue);
+    println!("before a sky: {without} degrees, {tinted} on a warm day, {kept} kept");
+    assert!(without < 10.0, "a flame before a sky is pink: {without}");
+    assert!(tinted > 25.0, "{tinted}");
+    assert!((kept - tinted).abs() < 1.0, "{kept} degrees");
+
+    // Between the blue of a night and the pink of that flame is a grey, but no pixel gets less colour than the place leaves it.
+    let mut hues = Vec::new();
+    for share in [0.3, 0.33, 0.35, 0.36, 0.37, 0.38, 0.4, 0.5] {
+        let as_the_game_is = shown.picture(Some(blue_night(share)), false);
+        let keeps_it = shown.picture(Some(blue_night(share)), true);
+        for (at, (one, other)) in as_the_game_is.iter().zip(&keeps_it).enumerate() {
+            let [[_, left], [_, kept]] = [*one, *other].map(hue);
+            let step = 2.0 / f32::from(one[..3].iter().copied().max().unwrap().max(1));
+            assert!(
+                kept > left - step,
+                "{share}, pixel {at}: {one:?} and {other:?}"
+            );
+        }
+        let at = pixel(BEFORE_A_SKY);
+        let [tinted, kept] = [as_the_game_is[at], keeps_it[at]].map(hue);
+        println!("before a sky: {tinted:?} with {share} of a blue tint, {kept:?} kept");
+        hues.push((kept[0] - tinted[0]).abs() > 1.0);
+    }
+    assert_eq!(
+        [hues[0], hues[7]],
+        [true, false],
+        "from its own to that of the place"
+    );
+
     // A wall in the light of a lamp has the colours of the place, however bright it is, and so nearly has a faint beam.
     for (name, place) in [("wall", WALL), ("beam", BEAM)] {
         let at = pixel(place);
@@ -402,7 +486,8 @@ fn by_night() {
     };
     let mut others = 0;
     for (at, (one, other)) in as_the_game.iter().zip(&keeps).enumerate() {
-        let is_light = [FLAME, LAMP, SPARKS].iter().any(|place| is_at(at, *place));
+        let lights = [FLAME, LAMP, SPARKS, BEFORE_A_SKY];
+        let is_light = lights.iter().any(|place| is_at(at, *place));
         let bound = if is_at(at, BEAM) { 3 } else { 0 };
         let differs = one
             .iter()
