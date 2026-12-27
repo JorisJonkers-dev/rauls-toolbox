@@ -19,6 +19,8 @@ Built, and tried with the data files of both games.
   [the spec](../../specs/actors/looks-of-a-person.md) are the list, and four requests for observations wait for somebody who runs the
   game.
 
+[Creatures](engine-creatures.md) have a page of their own.
+
 ## How to use it
 
 There is nothing to switch on. Whoever is near in a world that the engine plays is shown like this. To begin a world, see
@@ -54,7 +56,6 @@ A program that wants somebody to look otherwise puts their files into `FilesOfPe
 
 - What is taken from a person, or given to them, does not change their clothes while the game runs.
 - Everybody has the width of the skeleton. The weight in the record does nothing, and neither does the length of the hair.
-- Creatures have no looks yet. Each is a plain figure of two parts.
 - Nobody holds a weapon, and faces do not move: no lips, no moods, no eyes that look around.
 - Skin and hair are lit like a wall. The light that goes through them is #613. Where a record gives a part another texture,
   its bumps and its shine stay those of the file.

@@ -2,6 +2,11 @@
 # The features of animation that a test shows (docs/testing.md).
 test	covers
 crates/nvsim-actors/src/forms/looks/tests.rs::c7_two_garments_for_one_place_go_by_what_they_hold_off_then_by_their_price	animation.bodies.clothes
+crates/nvsim-actors/src/forms/looks/creature.rs::a_creature_consists_of_the_models_beside_its_skeleton_and_a_damaged_one_is_named	animation.bodies.creatures
+crates/nvsim-actors/src/forms/looks/creature.rs::c4_a_template_gives_what_the_marks_say	animation.bodies.creatures
+engine/crates/nvengine-actors/src/bystander/tests.rs::the_people_of_a_plugin_stand_near_the_player_and_look_at_who_comes_and_a_creature_does_not	actors_ai.character.creatures
+engine/crates/nvengine-actors/src/looks/names.rs::a_creature_moves_by_the_files_beside_its_skeleton_and_in_the_folder_of_movements	animation.bodies.creatures
+engine/crates/nvengine-actors/src/looks/tests.rs::a_creature_has_the_models_beside_its_skeleton_as_their_files_say	animation.bodies.creatures
 engine/crates/nvengine-actors/src/looks/tests.rs::a_person_has_the_files_that_the_records_name	animation.bodies.clothes animation.bodies.hair_and_eyes animation.bodies.body_size
 engine/crates/nvengine-actors/src/looks/tests.rs::what_is_changed_in_each_file_follows_from_the_records	animation.bodies.faces animation.bodies.hair_and_eyes
 engine/crates/nvengine-assets/src/face.rs::a_face_of_zeros_is_the_head_of_the_file_and_one_number_moves_what_its_shape_names	animation.bodies.faces
