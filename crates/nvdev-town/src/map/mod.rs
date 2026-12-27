@@ -3,6 +3,7 @@
 //! Where everything of the town is: streets, lots, poles, spots and views. The streets and the lots are on the grid of
 //! [`MODULE`](crate::kit::MODULE).
 
+mod desert;
 mod land;
 pub(crate) mod noise;
 mod road;
@@ -10,6 +11,7 @@ mod tamarisk;
 
 use crate::kit::{Frame, State};
 
+pub use desert::Desert;
 pub use land::{Ground, STEP};
 
 /// The town as a plan. A kit reads it and puts its pieces there.
@@ -54,10 +56,62 @@ impl Map {
         land::drawn(east, north)
     }
 
+    /// How high the land is at such a point before its height is rounded, in metres. A street that covers it does not count.
+    #[must_use]
+    pub fn exact(&self, east: i16, north: i16) -> f32 {
+        land::exact(east, north)
+    }
+
+    /// How high the land would be at a place without a grid, in metres: with the crests of the dunes, for which its squares are
+    /// too wide.
+    #[must_use]
+    pub fn rule(&self, x: f32, z: f32) -> f32 {
+        land::rule(x, z)
+    }
+
+    /// The crests of the dunes, each as a line of places that are so many metres apart.
+    #[must_use]
+    pub fn crests(&self, apart: f32) -> Vec<Vec<[f32; 2]>> {
+        desert::crests(apart)
+    }
+
+    /// Whether a street covers such a point, so that the land is drawn lower there.
+    #[must_use]
+    pub fn below_a_street(&self, east: i16, north: i16) -> bool {
+        land::below_a_street(east, north)
+    }
+
     /// How the ground looks there.
     #[must_use]
     pub fn ground(&self, x: f32, z: f32) -> Ground {
         land::ground(x, z)
+    }
+
+    /// How far a place is from the lots and the roads, in metres.
+    #[must_use]
+    pub fn from_town(&self, x: f32, z: f32) -> f32 {
+        land::from_town([x, z])
+    }
+
+    /// What the desert around the town is there.
+    #[must_use]
+    pub fn desert(&self, x: f32, z: f32) -> Desert {
+        land::desert(x, z)
+    }
+
+    /// How many table mountains stand in the desert.
+    pub const TABLES: u8 = desert::TABLES;
+
+    /// Where the middle of a table mountain is, to the east and to the south, and how high it is.
+    #[must_use]
+    pub fn table(&self, number: u8) -> [f32; 3] {
+        desert::table(number)
+    }
+
+    /// How far inside the edge of that mountain a place is, in metres: below 0 beside it. None far from it.
+    #[must_use]
+    pub fn in_table(&self, number: u8, x: f32, z: f32) -> Option<f32> {
+        desert::inside(number, [x, z])
     }
 
     /// The streets.
@@ -92,7 +146,7 @@ impl Map {
         all.map(|(_, frame)| *frame).collect()
     }
 
-    /// The twelve views, in the order of the tour.
+    /// The fifteen views, in the order of the tour.
     #[must_use]
     pub fn views(&self) -> &[View] {
         &self.views
@@ -274,11 +328,11 @@ mod tests {
     }
 
     #[test]
-    fn there_are_twelve_views_with_names_of_their_own() {
+    fn there_are_fifteen_views_with_names_of_their_own() {
         let map = Map::tamarisk();
         let mut names: Vec<_> = map.views().iter().map(|view| view.name).collect();
         names.sort_unstable();
         names.dedup();
-        assert_eq!(names.len(), 12);
+        assert_eq!(names.len(), 15);
     }
 }
