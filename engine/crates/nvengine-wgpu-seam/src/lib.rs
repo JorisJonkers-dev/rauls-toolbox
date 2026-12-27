@@ -11,7 +11,8 @@
 //!   of shader that every material calls: `nvengine_wgpu_seam::place`;
 //! - [`CameraNeeds`], in which it says what it needs of the camera, such as a picture of the [`normals`] or of the [`movement`].
 //!
-//! It finds the lights by their marks, [`SceneSun`] and [`SceneLamp`].
+//! It finds the lights by their marks, [`SceneSun`] and [`SceneLamp`]. Who puts a texture on the graphics card by itself takes the
+//! sampler from [`Samplers`].
 //!
 //! [`alone`] is an app in which a part draws without the backend, for its tests.
 //!
@@ -26,6 +27,7 @@ pub mod movement;
 pub mod normals;
 pub mod own_light;
 pub mod pane;
+mod samplers;
 mod view;
 
 use bevy::app::{App, Plugin, PluginGroup, PluginGroupBuilder, PostUpdate, Update};
@@ -35,6 +37,7 @@ use nvengine_loop::Stage;
 
 pub use camera::{CameraNeeds, SceneCamera};
 pub use light::{SceneLamp, SceneSun};
+pub use samplers::Samplers;
 pub use view::{Sunlight, ViewBuffer, ViewValues};
 
 /// The systems of the parts, in [`Update`]. The scene of this frame is in when they run, and so are its [`ViewValues`].
@@ -62,6 +65,7 @@ impl Plugin for SeamPlugin {
             .add_systems(PostUpdate, (camera::equip, view::send));
         movement::add(app);
         normals::add(app);
+        samplers::add(app);
     }
 }
 
