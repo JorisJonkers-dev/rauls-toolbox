@@ -42,6 +42,8 @@ went. You walk, talk, take things, save and load.
 | Afternoon, 14:00: grass, sand, gravel and rock fade into each other | 16:25: the sun goes down behind the ridge |
 | [![A room with a table in the light of a window](room.jpg)](room.jpg) | [![The sun as a disc beside a house, and a yellow sky](sunset.jpg)](sunset.jpg) |
 | A room at 12:30: the sun falls through the window. The yellow plate is a test block | Shortly before sunset, 16:38 |
+| [![A meadow with yellow and green trees against the low sun, with light in the blades of the grass](meadow.jpg)](meadow.jpg) | |
+| [A meadow](../features/engine-plants.md) by the made-up village with a low sun, 19 October 2281, 16:10. Every plant is made up, by code | |
 
 ## The sky
 
