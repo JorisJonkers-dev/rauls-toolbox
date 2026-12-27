@@ -8,11 +8,12 @@ mod place;
 
 use nvdata_resolve::FormId;
 use nvdata_testkit::plugin_file::RecordSpec;
-use nvsim_core::PeerId;
+use nvsim_core::{PeerId, forms_looked_at};
 use nvsim_dialogue::DialogueCommand;
 use nvsim_dialogue::commands::{over, start, stop};
 use nvsim_dialogue::stores::talks::TALKS;
 use nvsim_dialogue::{Now, rests};
+use nvsim_game::Command;
 use nvsim_items::commands::add;
 use nvsim_items::{ItemCommand, Thing};
 use nvsim_quests::commands::{mark_objective, mark_quest, player, set_stage};
@@ -22,6 +23,8 @@ use nvsim_testkit::script::{Script, a_global, global, num, op, scripted, set_glo
 use nvsim_testkit::{Plugins, one_room, placed};
 use nvsim_time::TimeCommand;
 use nvsim_time::commands::{pause, set_hour};
+use nvsim_world::WorldCommand;
+use nvsim_world::commands::move_;
 
 use nvsim_testkit::records::{
     Topic, Whom, asks, choices, first_made, healthy, holder, joins_in, line, objective, quest,
@@ -38,6 +41,8 @@ const CHARACTERS: [u32; 3] = [0x62, 0x63, 0x64];
 const PERSON: u32 = 9;
 /// Turns once in every tick, with a script.
 const MILL: u32 = 0x65;
+/// The references from here on are the coins of [`with_coins`].
+const FIRST_COIN: u32 = 0x1000;
 const TURNS: u32 = 0x30;
 /// Where all of them are.
 const ROOM: u32 = 0x80;
@@ -54,8 +59,12 @@ const OBJECTIVE_COMPLETED: u32 = 420;
 const OBJECTIVE_DISPLAYED: u32 = 421;
 const QUEST_COMPLETED: u32 = 546;
 
-/// The greeting has one line for each thing that can be so, the last thing first.
 fn plugins() -> Plugins {
+    with_coins(0)
+}
+
+/// The room, in which so many coins lie. The greeting has one line for each thing that can be so, the last thing first.
+fn with_coins(count: u32) -> Plugins {
     let speaker = |function, parameters, least| asks(Whom::Speaker, function, parameters, least);
     let conditions = [
         vec![speaker(HOUR, [0; 2], 20.0)],
@@ -92,12 +101,17 @@ fn plugins() -> Plugins {
     ];
     let mut held = vec![placed(MILL, 7, [0.0; 3]), placed(SMITH, 8, [1.0; 3])];
     held.extend(CHARACTERS.map(|local| placed(local, 8, [2.0; 3])));
+    held.extend((0..count).map(|at| placed(FIRST_COIN + at, COIN, [3.0; 3])));
     Plugins::from_files(&[("Base.esm", one_room(records, ROOM, held).group(topics))])
 }
 
 /// The game after a tick in which these players came, the first of them in this seat.
 fn game(first: Seat, players: u16) -> Played {
-    let mut game = Played::start(&plugins(), nvsim_script::built_in());
+    game_of(&plugins(), first, players)
+}
+
+fn game_of(plugins: &Plugins, first: Seat, players: u16) -> Played {
+    let mut game = Played::start(plugins, nvsim_script::built_in());
     let seats = [first]
         .into_iter()
         .chain((1..).map(|peer| Seat::Peer(PeerId(peer))));
@@ -222,6 +236,54 @@ fn a_pause_stops_the_world_of_a_player_who_is_alone_and_of_nobody_else() {
     });
 }
 
+/// How many forms the tick looks at that looks at most of them, among this many.
+fn most_in_a_tick(game: &mut Played, ticks: u32) -> u64 {
+    let one = |_| {
+        let before = forms_looked_at();
+        game.ticks(1);
+        forms_looked_at() - before
+    };
+    (0..ticks).map(one).max().unwrap()
+}
+
+/// To find out who is where among everything takes more than half a second in a large game, so no tick may do it.
+#[test]
+fn no_tick_looks_at_everything_that_is_placed_after_a_start_a_load_or_a_long_rest() {
+    const COINS: u32 = 8_000;
+    /// What a tick looks at with a few things in the room is about a third of it.
+    const LIMIT: u64 = 1_000;
+    let plugins = with_coins(COINS);
+    let start = || game_of(&plugins, Seat::Here, 1);
+    let pause = |on| Command::from(TimeCommand::from(pause::Command { on }));
+    let rests = [
+        (pause(true), pause(false)),
+        (begins().into(), ends().into()),
+    ];
+    for (begins, ends) in rests {
+        // The first tick is among these, and the one after a load.
+        let before = forms_looked_at();
+        let game = start();
+        let started = forms_looked_at() - before;
+        assert!(started > u64::from(COINS), "it is done here: {started}");
+        for mut game in [game.loaded(start()), game] {
+            let first = most_in_a_tick(&mut game, 3);
+            assert!(first < LIMIT, "{first}");
+
+            // Somebody always moves, and the stores do not remember that for the whole rest.
+            let (reference, to) = (of(FIRST_COIN), [4.0; 3]);
+            game.lab(WorldCommand::from(move_::Command { reference, to }));
+            game.lab(begins.clone());
+            let meanwhile = most_in_a_tick(&mut game, 90);
+            game.send(nvsim_core::CommandSource::Lab, ends.clone());
+            let after = most_in_a_tick(&mut game, 3);
+            assert!(
+                meanwhile.max(after) < LIMIT,
+                "{begins:?}: {meanwhile}, {after}"
+            );
+        }
+    }
+}
+
 #[test]
 fn a_condition_gets_its_answer_from_the_quests_the_things_and_the_clock() {
     let mut game = game(Seat::Here, 1);
@@ -247,7 +309,7 @@ fn a_condition_gets_its_answer_from_the_quests_the_things_and_the_clock() {
         thing: Thing::plain(of(COIN)),
         count: 2,
     };
-    let steps: [Option<nvsim_game::Command>; 8] = [
+    let steps: [Option<Command>; 8] = [
         None,
         Some(marked(Mark::Running).into()),
         // The character had one of its own.

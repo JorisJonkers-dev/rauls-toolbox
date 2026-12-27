@@ -72,7 +72,7 @@ Commands apply first, in the order of their players and numbers. Then the system
 | `Moves` | Bodies move | stands still |
 | `Quests` | What the stages of quests start, and the conversations | goes on |
 | `Refill` | Containers that are filled again | goes on. It does only what `Near` has begun in the same tick, so it does nothing in a tick that rests from its start |
-| `End` | What shows the state after all others, such as the rows of the people, the light near a player and the globals of the time | goes on |
+| `End` | What shows the state after all others, such as the rows of the people, the light near a player and the globals of the time. And who is in which cell now, for the systems of the next tick | goes on |
 
 The systems in `Setup`, which only a test has, run last and do not rest. `tests/tick.rs` has the names of all systems in their order, once.
 
@@ -87,7 +87,7 @@ How long a whole tick takes, from three runs of `cargo bench -p nvsim-game --ben
 | 50 players who stand | 0.4 ms | 0.7 ms |
 | One player who runs, and 50 people of the plugin who wander near them | 0.33 ms | 0.8 ms |
 
-The first tick after a start or a load works out which thing is in which cell. With these 2,000 things and 50 people that tick takes 2 ms, and no larger game was measured. A player who stands costs nearly as much here as one who runs, and the design wants a body at rest to cost nothing. The crates of the domains measure their own systems; nothing measures yet how a joined tick is split between them.
+A player who stands costs nearly as much here as one who runs, and the design wants a body at rest to cost nothing. The crates of the domains measure their own systems; nothing measures yet how a joined tick is split between them.
 
 ## The world at rest
 
@@ -120,7 +120,10 @@ Somebody whom no player plays and who has not walked yet stands where the plugin
 - `NeededSoon` says what to make beforehand: first the models and then what is solid, for every cell in which a body can move, for two rings of cells around those, and for the cells into which a door near a player leads. The nearest comes first. Whoever runs the game asks it between two ticks and makes the `NeededPiece` on another thread. `Simulation::made_in_ticks` counts what the ticks had to make themselves.
 - The first ticks after a start, a load or a jump to a place far away come before anybody could make something, so they read it themselves.
 
-Which thing is in which cell is worked out from the stores once and then kept up with what they say has changed. It is no state: a save does not have it, and it is forgotten when the stores are replaced by a load.
+Which thing is in which cell is worked out from the stores when the game starts and after a load, and then kept up with what they say has changed. It is no state, so a save does not have it.
+
+- **No tick works all of it out.** In a game with hundreds of thousands of placed things that takes more than half a second.
+- **The system `world.who-is-where` looks at the end of every tick**, also while the world rests and none of those who ask does. The stores remember their changes for 60 ticks, and a pause or a conversation is longer than that. `tests/rest.rs` counts how many forms the tick after a long rest looks at.
 
 ## What a player can use
 
