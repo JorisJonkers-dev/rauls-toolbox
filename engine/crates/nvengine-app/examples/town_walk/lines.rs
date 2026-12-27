@@ -9,6 +9,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use bevy::ecs::world::World;
+use nvengine_actors::FilesOfPeople;
 use nvengine_assets::{AssetError, AssetReport};
 use nvengine_loop::RunningGame;
 use nvengine_places::far::FarLand;
@@ -30,6 +31,8 @@ use crate::places::{Place, Why, is_on};
 pub struct Around {
     /// Things that have a model.
     with_model: usize,
+    /// People and creatures that are on, who are put together from many models, and how many of them have none.
+    people: [usize; 2],
     /// Things that are on and whose object names none, by its kind.
     without: BTreeMap<String, usize>,
     /// Things that are on and of whose object nobody reads what it looks like, by its kind.
@@ -45,6 +48,7 @@ impl Around {
         let mut around = Self::default();
         let forms = world.resource::<RunningGame>().world().stores().forms();
         let near = world.resource::<Near>();
+        let files = world.resource::<FilesOfPeople>();
         let report = world.resource::<AssetReport>();
         let wrong: HashSet<_> = report
             .problems()
@@ -69,8 +73,13 @@ impl Around {
                 Some(Unseen::NoModel(kind)) => (&mut around.without, kind.to_string()),
                 Some(Unseen::NotRead(kind)) => (&mut around.unread, kind.to_string()),
                 Some(Unseen::NoObject) => (&mut around.unread, "????".to_owned()),
-                // The scene has them as people and as plants.
-                Some(Unseen::Somebody | Unseen::Tree) | None => continue,
+                Some(Unseen::Somebody) => {
+                    around.people[0] += 1;
+                    around.people[1] += usize::from(files.of(id).is_none());
+                    continue;
+                }
+                // The scene has them as plants.
+                Some(Unseen::Tree) | None => continue,
             };
             *counts.entry(kind).or_default() += 1;
         }
@@ -193,6 +202,11 @@ impl Lines<'_> {
         let [with_model, not_shown, off] = [around.with_model, around.not_shown, around.off];
         text.line("things with a model in the near cells", with_model);
         text.line("of them with a missing or refused model", not_shown);
+        let [people, plain] = around.people;
+        text.line(
+            "people and creatures",
+            format!("{people}, and {plain} of them have no files"),
+        );
         let [without, unread] = [&around.without, &around.unread].map(listed);
         text.line("things whose record names no model, by kind", without);
         text.line("things of a kind that nobody reads", unread);
