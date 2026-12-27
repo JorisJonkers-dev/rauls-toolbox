@@ -27,5 +27,9 @@ nvdata-resolve = { path = "../../../crates/nvdata-resolve" }
 name = "part"
 harness = false
 
+[[test]]
+name = "pictures"
+harness = false
+
 [lints]
 workspace = true
