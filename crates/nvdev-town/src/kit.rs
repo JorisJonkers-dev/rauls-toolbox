@@ -453,6 +453,36 @@ pub enum Solid {
     Mesh(Vec<[f32; 3]>, Vec<[u32; 3]>),
 }
 
+impl Solid {
+    /// What is wrong with it, if something is: `write` refuses it then.
+    #[must_use]
+    pub fn problem(&self) -> Option<String> {
+        let sound = match self {
+            Self::Box { centre, half, yaw } => centre
+                .iter()
+                .chain(half)
+                .chain([yaw])
+                .all(|n| n.is_finite()),
+            Self::Hull(points) | Self::Mesh(points, _) => {
+                points.iter().flatten().all(|n| n.is_finite())
+            }
+        };
+        if !sound {
+            return Some("a solid with a number that is none".to_owned());
+        }
+        let Self::Mesh(points, triangles) = self else {
+            return None;
+        };
+        let count = points.len();
+        if count > usize::from(u16::MAX) {
+            return Some(format!("a solid mesh with {count} points"));
+        }
+        let number = triangles.iter().flatten().max();
+        let number = number.filter(|number| **number as usize >= count);
+        number.map(|number| format!("a solid mesh with point {number} of {count}"))
+    }
+}
+
 /// A place on a piece where something else belongs: `door`, `lamp`, `wire_0`, `seat`, `next`.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Socket {
@@ -832,6 +862,26 @@ mod tests {
         let house = Frame::at(10.0, 0.5, 20.0).yaw(std::f32::consts::PI);
         let door = house.on(Frame::at(2.0, 1.0, -3.0));
         assert_eq!(door.at, [8.0, 1.5, 23.0]);
+    }
+
+    #[test]
+    fn a_solid_with_something_wrong_says_what() {
+        let mesh = |count: usize, last: u32| {
+            let solid = Solid::Mesh(vec![[0.0; 3]; count], vec![[0, 1, last]]);
+            solid.problem().unwrap_or_default()
+        };
+        assert_eq!(mesh(3, 2), "");
+        assert_eq!(mesh(3, 3), "a solid mesh with point 3 of 3");
+        assert_eq!(mesh(65_535, 65_534), "");
+        assert_eq!(mesh(65_536, 2), "a solid mesh with 65536 points");
+        let long = |half: f32| Solid::Box {
+            centre: [0.0; 3],
+            half: [1.0, half, 1.0],
+            yaw: 0.0,
+        };
+        assert_eq!(long(1.0).problem(), None);
+        assert!(long(f32::NAN).problem().is_some());
+        assert!(Solid::Hull(vec![[f32::INFINITY; 3]]).problem().is_some());
     }
 
     #[test]

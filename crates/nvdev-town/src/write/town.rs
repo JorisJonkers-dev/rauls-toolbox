@@ -8,7 +8,7 @@ use nvdata_testkit::plugin_file::RecordSpec;
 
 use super::pictures::Pictures;
 use super::records::{FIRST_PUT, first, known_as, own_id, recorded, room_id};
-use crate::kit::{Frame, IDS, Kit, Map, Name, Part, Person, With};
+use crate::kit::{Bone, Frame, IDS, Kit, Map, Name, Person, Piece, Solid, With};
 
 /// The open, or an inner room.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
@@ -197,7 +197,24 @@ impl EditorIds {
     }
 }
 
-/// What is wrong with the files that a kit brings itself. `paths` holds those of the kits before it.
+/// What is wrong with a piece alone: its name, its parts, their bones and its solids.
+fn wrong_piece(piece: &Piece, bones: &[Bone]) -> Vec<String> {
+    let mut found = Vec::new();
+    let sound = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_';
+    if piece.name.piece.is_empty() || !piece.name.piece.chars().all(sound) {
+        found.push("small letters, digits and `_` only".to_owned());
+    }
+    for part in piece.near.iter().chain(&piece.far) {
+        found.extend(part.problem());
+        let own = part.skin.iter().flat_map(|skin| &skin.bones);
+        let lost = own.filter(|name| !bones.iter().any(|bone| bone.name == **name));
+        found.extend(lost.map(|name| format!("no body has the bone {name}")));
+    }
+    found.extend(piece.solid.iter().filter_map(Solid::problem));
+    found
+}
+
+/// What is wrong with the files that a kit brings itself. `paths` holds those of its pieces and of the kits before it.
 fn wrong_files(kit: &dyn Kit, paths: &mut BTreeSet<String>) -> Vec<String> {
     let name = kit.name();
     let own = format!(r"\town\{name}\");
@@ -237,6 +254,7 @@ pub fn problems(kits: &[&dyn Kit], with: &With) -> Vec<String> {
     }
     let mut own = BTreeSet::new();
     let mut paths = BTreeSet::new();
+    let bones = with.bodies.body(false, 0.5).bones;
     for kit in kits {
         let name = kit.name();
         // The ids below the first kit are those of the land and the cells, and what is placed has its ids above the kits.
@@ -251,13 +269,8 @@ pub fn problems(kits: &[&dyn Kit], with: &With) -> Vec<String> {
             if piece.name.kit != name {
                 found.push(format!("{file}: it is a piece of {name}"));
             }
-            let sound = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_';
-            if piece.name.piece.is_empty() || !piece.name.piece.chars().all(sound) {
-                found.push(format!("{file}: small letters, digits and `_` only"));
-            }
-            let parts = piece.near.iter().chain(&piece.far);
-            let wrong = parts.filter_map(Part::problem);
-            found.extend(wrong.map(|problem| format!("{file}: {problem}")));
+            let wrong = wrong_piece(&piece, &bones);
+            found.extend(wrong.iter().map(|problem| format!("{file}: {problem}")));
             if names.contains(&piece.name) {
                 found.push(format!("{file}: there are two of it"));
             } else {
@@ -266,6 +279,10 @@ pub fn problems(kits: &[&dyn Kit], with: &With) -> Vec<String> {
             if !recorded(&piece.kind) {
                 files_only.insert(piece.name.clone());
             }
+            if !piece.far.is_empty() {
+                paths.insert(piece.name.far_file());
+            }
+            paths.insert(file);
             names.insert(piece.name);
         }
         found.extend(wrong_files(*kit, &mut paths));
@@ -323,7 +340,7 @@ pub fn problems(kits: &[&dyn Kit], with: &With) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::kit::{Budget, Kind, Material, Piece, State, Surface};
+    use crate::kit::{Budget, Kind, Material, Part, Skin, State, Surface};
 
     /// A kit without a piece, which every test changes a little.
     struct Empty {
@@ -466,6 +483,31 @@ mod tests {
         assert_eq!(
             said(&[&hair]),
             r"meshes\town\empty\post_1_kept.nif: it stands in the town and has no record"
+        );
+    }
+
+    #[test]
+    fn what_a_file_cannot_hold_is_named_and_does_not_stop_the_program() {
+        let odd = Empty {
+            pieces: || {
+                let mut odd = piece();
+                let points = odd.near[0].at.len();
+                odd.near[0].skin = Some(Skin {
+                    bones: vec!["Left Hand", "Left Hnad"],
+                    weights: vec![[(0, 1.0), (0, 0.0), (0, 0.0), (0, 0.0)]; points],
+                });
+                odd.solid = vec![Solid::Mesh(vec![[0.0; 3]; 3], vec![[0, 1, 70_000]])];
+                vec![odd]
+            },
+            // The model of the piece is written to the same place.
+            files: || vec![(post().file(), vec![1])],
+            ..Empty::default()
+        };
+        assert_eq!(
+            said(&[&odd]),
+            "meshes\\town\\empty\\post_1_kept.nif: no body has the bone Left Hnad\n\
+             meshes\\town\\empty\\post_1_kept.nif: a solid mesh with point 70000 of 3\n\
+             empty: there are two of meshes\\town\\empty\\post_1_kept.nif"
         );
     }
 
