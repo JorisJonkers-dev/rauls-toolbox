@@ -56,6 +56,12 @@ pub struct Survey {
     pub added: usize,
     /// The pictures that are seen.
     pub pictures: usize,
+    /// The models that would be seen, which this engine does not draw in a menu yet.
+    pub models: usize,
+    /// The fonts that were asked for.
+    pub fonts: usize,
+    /// Those of them that are not there or cannot be read.
+    pub fonts_missing: usize,
     /// The textures that they name.
     pub textures: usize,
     /// Those of them that are not there.
@@ -73,7 +79,7 @@ pub struct Survey {
 impl Survey {
     /// Every number with its name, for a table.
     #[must_use]
-    pub const fn numbers(&self) -> [(&'static str, usize); 20] {
+    pub const fn numbers(&self) -> [(&'static str, usize); 23] {
         [
             ("pieces", self.pieces),
             ("pieces missing", self.pieces_missing),
@@ -91,6 +97,9 @@ impl Survey {
             ("parts over each other", self.parts_over_each_other),
             ("tiles that become a button", self.added),
             ("pictures", self.pictures),
+            ("models not drawn", self.models),
+            ("fonts", self.fonts),
+            ("fonts missing", self.fonts_missing),
             ("textures", self.textures),
             ("textures missing", self.textures_missing),
             ("atlases missing", self.atlases_missing),
@@ -107,6 +116,7 @@ const fn word_for(why: &Why) -> &'static str {
         Why::File(Refused::NoFile(tiles::NoFile::Unreadable)) => "file cannot be read",
         Why::File(Refused::Damaged(kind, _)) | Why::Tiles(kind) => kind,
         Why::Lacks(_) => "a part has no tile",
+        Why::Shared(_) => "no shared values",
         Why::NoRoom => "no room",
     }
 }
@@ -200,7 +210,10 @@ fn look(
     survey.read = true;
     [survey.pieces, survey.pieces_missing] = tiles::pieces(&doc);
     survey.elements = doc.len();
-    let face = FaceOfMenu::new(&doc, Arc::new(binding.clone()));
+    let shared = tiles::read_shared(files).doc;
+    let shared = shared.as_deref().map_err(|why| Why::Shared(*why));
+    let shared = tiles::shared_by(&doc, shared)?;
+    let face = FaceOfMenu::new(&doc, shared, Arc::new(binding.clone()));
     let mut face = face.map_err(|problem| Why::Tiles(tiles::tree_problem(problem)))?;
     let mut own = face.tree().clone();
     survey.circles = own.settle().circles.len();
@@ -257,6 +270,8 @@ fn look(
     survey.added = face.added().len();
     of_the_places(&placing, survey);
     survey.pictures = placing.pictures;
+    survey.models = placing.models;
+    [survey.fonts, survey.fonts_missing] = art.known.fonts.count();
     [
         survey.textures,
         survey.textures_missing,

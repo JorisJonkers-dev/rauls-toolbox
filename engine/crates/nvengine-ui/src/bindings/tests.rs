@@ -31,8 +31,8 @@ fn every_file_names_the_parts_of_its_menu_and_invents_no_tile() {
                 let is_used = node.action.is_some() && node.id != model.nodes[0].id;
                 assert!(is_named || is_a_row || !is_used, "{menu} of {game:?}: {id}");
             }
-            // No public page has one. Whoever finds one out changes this with the file, and says where it is from.
-            assert!(binding.unknown() > 0, "{menu}");
+            // Both games have the same tiles in this file (C52 of `specs/menus/menu-files.md`).
+            assert_eq!(binding.unknown(), 0, "{menu}");
         }
     }
 }
@@ -70,6 +70,8 @@ fn the_survey_of_a_made_up_game_counts_what_is_in_its_files() {
         with_an_id: 7,
         parts_known: 8,
         pictures: 8,
+        fonts: 3,
+        fonts_missing: 3,
         textures: 2,
         atlases: 1,
         ..Survey::default()
@@ -120,16 +122,19 @@ fn the_survey_finds_parts_that_are_nowhere_or_over_each_other() {
 }
 
 #[test]
-fn a_real_menu_is_not_built_yet_and_an_empty_folder_has_no_file() {
+fn a_folder_without_the_file_and_one_with_another_menu_in_it_are_refused() {
     let folder = Folder::default();
     for game in [Game::NewVegas, Game::Fallout3] {
         let found = survey(game, &start::id(), &folder).unwrap();
         assert_eq!(found.refused, Some("file missing"));
-        assert_eq!((found.parts_known, found.parts_unknown), (0, 9));
+        assert_eq!((found.parts_known, found.parts_unknown), (2, 0));
         assert!(survey(game, &"made up".into(), &folder).is_none());
     }
     let menu = screens::start(Hand::Right);
     folder.put("menus/options/start_menu.xml", menu.part.bytes());
     let found = survey(Game::NewVegas, &start::id(), &folder).unwrap();
-    assert_eq!((found.refused, found.targets), (Some("not built yet"), 7));
+    assert_eq!(
+        (found.refused, found.targets),
+        (Some("a part has no tile"), 7)
+    );
 }

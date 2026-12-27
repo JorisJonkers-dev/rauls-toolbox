@@ -2,37 +2,31 @@
 
 # The first screen of Fallout 3.
 #
-# That the file has the same path as in New Vegas, where it is [documented], is a [hypothesis], and the menu in it is
-# both the first screen and the pause (specs/mcm/menu-protocol.md, C11; specs/menus/list-of-menus.md, C7). Which tile
-# an entry is, is in no public page, so every part here is still without one. Request menu-bound-traits asks for them.
+# The path of the file is [documented], and the menu in it is both the first screen and the pause (specs/mcm/menu-
+# protocol.md, C11; specs/menus/list-of-menus.md, C7). Which tile is which is [observed] in the files of the game, by their
+# ids and by how they stand to each other; what the program gives them is a [hypothesis]. Both are claims C49 and C52 of
+# specs/menus/menu-files.md.
 file = "menus/options/start_menu.xml"
+pad = ["user5"]
+behind = ["interface/main/main_background.dds"]
+
+# The name of the game, on the left. It is there and unseen until the program shows it.
+[[given]]
+tile = "#3"
+sets = { alpha = 255 }
+
+# The entries of this engine have longer names than those of the game, whose list is 150 wide. This is the width in New Vegas.
+[[given]]
+tile = "#0"
+sets = { width = 375 }
 
 [[part]]
 part = "title"
+tile = "#3"
 needed = false
 
-[[part]]
-part = "go-on"
-
-[[part]]
-part = "new-game"
-
-[[part]]
-part = "load"
-
-[[part]]
-part = "multiplayer"
-needed = false
-
-[[part]]
-part = "settings"
-
-[[part]]
-part = "credits"
-
-[[part]]
-part = "added-content"
-needed = false
-
-[[part]]
-part = "end"
+[[list]]
+part = "entries"
+into = "#0"
+box = "all"
+rows.any = { template = "lb_item_template", sets = { text = "string", usable = "_enabled" } }

@@ -184,6 +184,7 @@ fn keys() -> Keys {
         put_back: key("R"),
         preview: key("F"),
         apply: key("E"),
+        pad: false,
     }
 }
 
