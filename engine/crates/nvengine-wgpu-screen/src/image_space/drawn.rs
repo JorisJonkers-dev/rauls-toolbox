@@ -89,9 +89,10 @@ pub fn drawn() {
 }
 
 fn nothing(shown: &mut Shown) {
-    // Each step of the screen in each colour, and some light above white.
-    let part = |at: u32| f32::from(u8::try_from(at * 2).unwrap()) / 240.0;
-    shown.show(|x, y| [lit(part(x)), lit(part(y)), lit(part(u32::midpoint(x, y)))]);
+    // Whole steps of the screen, all of them with the first two colours, and some light above white with the third. A light that is
+    // half way between two steps goes to either by the last digit, and the way through the numbers can change that one.
+    let step = |step: u32| lit(f32::from(u16::try_from(step).unwrap()) / 255.0);
+    shown.show(|x, y| [step(2 * x), step(2 * y + 1), step(3 * u32::midpoint(x, y))]);
     let before = shown.picture();
     shown.looks(Some(neutral()));
     assert_eq!(differ(&shown.picture(), &before), 0);
