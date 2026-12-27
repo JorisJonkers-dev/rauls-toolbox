@@ -14,6 +14,13 @@
 //! file = "menus/made/up.xml"       # the menu file, in the data folder
 //! around = "everything"            # what is seen of the menus below: "nothing", "backdrop" or "everything"
 //! about = "help/line"              # the tile in whose place the sentence about the part with the focus stands
+//! behind = ["interface/made/up.dds"] # the picture behind everything: the first of these that is there
+//!
+//! pad = ["user5"]                  # what is 1 while the player has a controller in the hand, by its path from the menu
+//!
+//! [[given]]
+//! tile = "#3"                      # a tile that the program of the game shows
+//! sets = { alpha = 255 }           # what that program gives it, and this engine in its place
 //!
 //! [[part]]
 //! part = "go-on"                   # a part of ours
@@ -24,8 +31,9 @@
 //! [[list]]
 //! part = "entries"                 # a list, or the pages of a menu; `list *` is every list whose name begins so
 //! into = "rows"                    # the tile in which the rows go
+//! box = "all"                      # it is made with the list of the games, and as high as all its rows, or as its file says
 //! rows.any = { template = "row", sets = { text = "name/string" } }
-//! rows.slider = { template = "row with a bar", sets = { text = "name/string" } }
+//! rows.slider = { template = "row with a bar", gives = { user3 = 25 }, sets = { text = "name/string", most = 25 } }
 //! ```
 
 mod survey;
@@ -45,7 +53,7 @@ use crate::parts::Kind;
 pub use survey::{Survey, survey, survey_of};
 
 /// Where the values of a part go. Each is a path to a trait, counted from the tile of the part.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields, default)]
 pub struct Sets {
     /// What is on the part: the text of a button, or what a setting is called.
@@ -55,10 +63,24 @@ pub struct Sets {
     pub value: Option<String>,
     /// How far a number is on its way from the least to the most, from 0 to 1.
     pub amount: Option<String>,
+    /// What stands for the most of [`amount`](Self::amount) when that is not 1.
+    pub most: Option<f32>,
+    /// The tile that is the line of a slider, for the mouse. A slider whose binding has none is drawn by this engine in the
+    /// place of its tile.
+    pub line: Option<String>,
+    /// How far the arrows of a choice are from the middle of its value. The engine makes it as much as the widest value needs.
+    pub aside: Option<String>,
+    /// How wide the place at the right end of a row is in which this engine writes the number of a slider, because the games
+    /// have only a line for it.
+    pub number: Option<f32>,
+    /// Which ways a value can still go: 0 for only up, 1 for both, 2 for only down.
+    pub ways: Option<String>,
     /// Whether it is on.
     pub on: Option<String>,
     /// Whether nothing happens with it now. Without this it is drawn less solid.
     pub off: Option<String>,
+    /// The other way round: whether something happens with it now.
+    pub usable: Option<String>,
     /// Whether it is the page that is shown.
     pub chosen: Option<String>,
     /// Whether it has the focus, for a file that does not go by `mouseover`.
@@ -66,7 +88,7 @@ pub struct Sets {
 }
 
 /// A part that is a tile of the file.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Bound {
     /// The part of ours.
@@ -81,8 +103,41 @@ pub struct Bound {
     pub needed: bool,
 }
 
+/// A value that is the same for as long as the menu is open.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(untagged)]
+pub enum Plain {
+    /// A number. Yes is 1 and no is 0.
+    Number(f32),
+    /// A text.
+    Text(String),
+}
+
+/// What the program of the game gives a tile that is no part of ours. A menu file leaves such a trait empty, or has in it what
+/// is so before the program does something.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Given {
+    /// The tile.
+    pub tile: String,
+    /// The value of each trait, by its path from the tile.
+    pub sets: BTreeMap<String, Plain>,
+}
+
+/// How a list that is made with the list of the games follows its rows. Both games have that list in the file
+/// `menus/prefabs/list_box.xml`, and a row of it in `list_box_template.xml`: `[observed]`, claim C49 of
+/// `specs/menus/menu-files.md`. Which of its traits the program fills with what is there too.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ListBox {
+    /// It is as high as all its rows.
+    All,
+    /// So many rows are seen as its file says, and the others are reached with its scroll bar.
+    Some,
+}
+
 /// What a list makes for one of the parts in it.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Row {
     /// The template of the file.
@@ -93,16 +148,22 @@ pub struct Row {
     /// What goes into which trait, counted from that tile.
     #[serde(default)]
     pub sets: Sets,
+    /// What every such row has, by the path from the row.
+    #[serde(default)]
+    pub gives: BTreeMap<String, Plain>,
 }
 
 /// A list whose parts are rows made from templates.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Rows {
     /// The list of ours, or the pages. With a `*` at its end it is every list whose name begins so.
     pub part: String,
     /// The tile in which the rows go. Its place is what is seen of the list. Nothing: nobody knows yet which one it is.
     pub into: Option<String>,
+    /// Whether it is made with the list of the games. Nothing: its rows stand where their template says, or below each other.
+    #[serde(rename = "box")]
+    pub list_box: Option<ListBox>,
     /// The row for each kind of part, by the word of [`word_of`], and `any` for every other.
     #[serde(default)]
     pub rows: BTreeMap<String, Row>,
@@ -127,7 +188,7 @@ const fn yes() -> bool {
 }
 
 /// How a menu of ours comes from a menu file.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Binding {
     /// The menu file, by its path in the data folder.
@@ -137,6 +198,16 @@ pub struct Binding {
     pub around: Around,
     /// The tile in whose place the sentence about the part with the focus stands. Nothing: at the lower left end.
     pub about: Option<String>,
+    /// The pictures of which the first one that is there fills the screen behind everything, below the folder of textures.
+    #[serde(default)]
+    pub behind: Vec<String>,
+    /// The traits that are 1 while the player has a controller in the hand, and 0 else, by their paths from the menu. What all
+    /// menus share says it too.
+    #[serde(default)]
+    pub pad: Vec<String>,
+    /// What the program of the game gives tiles that are no part of ours.
+    #[serde(default)]
+    pub given: Vec<Given>,
     /// Its parts.
     #[serde(default, rename = "part")]
     pub parts: Vec<Bound>,

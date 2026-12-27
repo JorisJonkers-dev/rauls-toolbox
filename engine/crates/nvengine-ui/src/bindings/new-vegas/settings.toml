@@ -2,20 +2,76 @@
 
 # The settings of Fallout: New Vegas.
 #
-# A public function opens the pause at the settings (specs/menus/list-of-menus.md, C9), so they are taken to be in its file:
-# [hypothesis]. Which tiles the pages and the options are, and from which template a row is made, is in no public page.
-# Request menu-bound-traits asks for them.
+# They are in the file of the first screen: the list with the id 1 has the names of the pages, and the one with the id 2 the
+# options of a page (specs/menus/menu-files.md, C52). The entries of the first screen are not seen beside them here, because
+# the settings of this engine are a menu of their own, which other menus open too.
 file = "menus/options/start_menu.xml"
+around = "backdrop"
+pad = ["user5"]
 
+[[given]]
+tile = "#3"
+sets = { visible = 0 }
+
+# The other lists count from this one. So high are nine options, and so wide it is that the names of the pages stand where the
+# entries of the first screen stood.
+[[given]]
+tile = "#0"
+sets = { _number_of_visible_items = 9, width = 150 }
+
+# The names of the pages are longer too.
+[[given]]
+tile = "#1"
+sets = { width = 200 }
+
+# The way back to what a page was before is a row of the page here.
+[[given]]
+tile = "#4"
+sets = { user0 = 0 }
+
+# The shade behind the options. The file has 160 for it. This engine mixes light and the games mix the numbers of a picture (C58),
+# and with this number a black shade is as dark here as it is there.
+[[given]]
+tile = "container_background"
+sets = { alpha = 226 }
+
+# The options of this engine have longer names and longer values than those of the game.
+[[given]]
+tile = "#2"
+sets = { width = 820 }
+
+# The middle of the values, from the left side of the options.
+[[given]]
+tile = ""
+sets = { _center_x = 620 }
+
+[[given]]
+tile = "#5"
+sets = { _alpha = 255, _enabled = 1 }
+
+# The file has no name for the menu.
 [[part]]
 part = "title"
 needed = false
 
 [[part]]
 part = "back"
+tile = "#5"
+sets = { text = "string" }
 
 [[list]]
 part = "pages"
+into = "#1"
+box = "all"
+rows.any = { template = "lb_item_template", sets = { text = "string", chosen = "_selected" } }
 
 [[list]]
 part = "list *"
+into = "#2"
+box = "some"
+rows.slider = { template = "lb_meter_template", gives = { user3 = 25 }, sets = { text = "string", amount = "user0", most = 25, ways = "user2", line = "lb_meter_hotrect", number = 70, usable = "_enabled" } }
+rows.switch = { template = "lb_toggle_template", sets = { text = "string", value = "user0", ways = "user2", usable = "_enabled" } }
+rows.choice = { template = "lb_toggle_template", sets = { text = "string", value = "user0", aside = "user4", ways = "user2", usable = "_enabled" } }
+# The row in which the games show a key. Its text has room for one letter of a controller, and here it ends where the row does.
+rows.field = { template = "lb_item_template", gives = { user0 = 1, "lb_item_button_text/justify" = 4, "lb_item_button_text/x" = 770 }, sets = { text = "string", value = "user1", usable = "_enabled" } }
+rows.any = { template = "lb_item_template", sets = { text = "string", usable = "_enabled" } }

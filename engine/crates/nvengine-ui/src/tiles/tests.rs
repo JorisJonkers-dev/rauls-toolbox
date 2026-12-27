@@ -8,6 +8,8 @@ use std::collections::BTreeSet;
 use nvdata_testkit::menu::Part;
 use nvdata_testkit::menu::screens::{self, Hand, MadeUpMenu};
 
+mod lists;
+
 use super::*;
 use crate::arrange::{Cut, Drawn, Source};
 use crate::bindings::Binding;
@@ -721,7 +723,7 @@ fn a_damaged_file_of_a_mod_gives_our_own_face_and_one_line() {
 }
 
 #[test]
-fn a_mod_that_replaces_a_menu_of_which_nobody_knows_the_tiles_is_named_in_the_log() {
+fn a_mod_that_replaces_a_menu_with_one_that_lacks_a_part_is_named_in_the_log() {
     let files = Arc::new(Folder::default());
     let menu = screens::start(Hand::Right).part.bytes();
     files.put_as_a_mod("menus/options/start_menu.xml", menu);
@@ -736,7 +738,7 @@ fn a_mod_that_replaces_a_menu_of_which_nobody_knows_the_tiles_is_named_in_the_lo
     assert!(!front.has_the_file());
     let notes = front.notes();
     assert!(
-        notes.len() == 1 && notes[0].contains("not built yet"),
+        notes.len() == 1 && notes[0].contains("no tile for the part `entries`"),
         "{notes:?}"
     );
 }

@@ -157,6 +157,8 @@ pub struct Theme {
     pub faint: Colour,
     /// The colours that an arrangement names.
     pub palette: Palette,
+    /// Those that a menu out of a file of the game names: the colours of the game itself, or the one that the player chose.
+    pub of_files: Palette,
     /// How bright the letters beside the point are and those of what cannot be used, in percent of the others. It counts
     /// where an arrangement gives a part its letters.
     pub levels: [u8; 2],
@@ -220,6 +222,7 @@ impl Theme {
         bright: Colour::solid(0xED_F1_F5),
         faint: Colour::solid(0xA3_AF_BD),
         palette: Palette::of_one(Colour::solid(0xED_F1_F5)),
+        of_files: Palette::of_one(Colour::solid(0xED_F1_F5)),
         levels: [70, 70],
         bare: false,
         framed: true,
@@ -250,6 +253,7 @@ impl Theme {
         bright: Colour::solid(0xFF_FF_FF),
         faint: Colour::solid(0xDA_DA_DA),
         palette: Palette::of_one(Colour::solid(0xFF_FF_FF)),
+        of_files: Palette::of_one(Colour::solid(0xFF_FF_FF)),
         levels: [85, 85],
         ..Self::CALM
     };

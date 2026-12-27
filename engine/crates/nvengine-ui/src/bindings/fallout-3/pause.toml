@@ -2,38 +2,28 @@
 
 # The pause of Fallout 3.
 #
-# That the file has the same path as in New Vegas, where it is [documented], is a [hypothesis], and the menu in it is
-# both the first screen and the pause (specs/mcm/menu-protocol.md, C11; specs/menus/list-of-menus.md, C7). Which tile
-# an entry is, is in no public page, so every part here is still without one. Request menu-bound-traits asks for them.
+# It is the menu of the first screen without the name of the game (start.toml says where that is known from). In its place
+# the file has a model, which this engine does not draw in a menu yet.
 file = "menus/options/start_menu.xml"
 around = "nothing"
+pad = ["user5"]
 
-[[part]]
-part = "go-on"
+[[given]]
+tile = "#3"
+sets = { visible = 0 }
 
-[[part]]
-part = "save"
+# The entries of this engine have longer names than those of the game, whose list is 150 wide. This is the width in New Vegas.
+[[given]]
+tile = "#0"
+sets = { width = 375 }
 
+# The file has no name for the menu.
 [[part]]
-part = "load"
-
-[[part]]
-part = "multiplayer"
+part = "title"
 needed = false
 
-[[part]]
-part = "settings"
-
-[[part]]
-part = "help"
-needed = false
-
-[[part]]
-part = "added-content"
-needed = false
-
-[[part]]
-part = "first-screen"
-
-[[part]]
-part = "end"
+[[list]]
+part = "entries"
+into = "#0"
+box = "all"
+rows.any = { template = "lb_item_template", sets = { text = "string", usable = "_enabled" } }

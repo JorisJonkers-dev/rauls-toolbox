@@ -17,6 +17,7 @@ use crate::places::{Rect, Scroll, usable};
 use crate::screens::loading::spinner::Spinner;
 use crate::texts::Texts;
 use crate::theme::{Colour, Theme};
+use crate::tiles::GameFonts;
 use crate::tree::UiTree;
 
 /// Which end, or the middle.
@@ -395,6 +396,12 @@ pub struct Arrangement {
     pub about_box: Option<AboutBox>,
     /// What is seen around it of the menus below.
     pub around: Around,
+    /// Whether it comes out of a file of the game, so that its tints are those of the game.
+    pub is_of_a_file: bool,
+    /// The line of each slider that decoration shows, on which its knob goes. The mouse takes hold of it.
+    pub lines: BTreeMap<NodeId, Rect>,
+    /// The fonts of the game that are in it. One that is not here has free letters in its place.
+    pub fonts: GameFonts,
 }
 
 /// What of the menus below is seen around the one on top. Nobody can use anything of it.

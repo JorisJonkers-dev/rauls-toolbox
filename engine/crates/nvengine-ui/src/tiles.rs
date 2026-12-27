@@ -21,6 +21,7 @@ mod atlas;
 mod colours;
 mod face;
 mod find;
+mod fonts;
 mod letters;
 mod read;
 
@@ -28,6 +29,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+use nvdata_menu::{MenuDoc, Source};
 use nvplay_contract::game::Game;
 
 use crate::arrange::{Arrangement, Asked, Faces, Placed};
@@ -40,10 +42,11 @@ use face::{Face, TILE};
 
 pub(crate) use art::{Art, Known};
 pub(crate) use face::{Face as FaceOfMenu, Placing, units};
-pub(crate) use read::{menu as read_menu, pieces};
+pub(crate) use read::{menu as read_menu, pieces, shared as read_shared};
 
 pub use atlas::{Atlas, InAtlas};
 pub use colours::palette;
+pub use fonts::{FontFiles, GameFont, GameFonts, Read as FontsRead, StandsIn};
 pub use read::{MenuFiles, NoFile, Refused};
 
 /// Which face the menus of the engine have.
@@ -69,8 +72,18 @@ pub enum Why {
     Tiles(&'static str),
     /// The file has no tile for this part, although the binding names one. A mod can have taken it out.
     Lacks(String),
+    /// The menu reads values that all menus share, and their file gives none. Without them it has no colours.
+    Shared(Refused),
     /// There is no room for what the file does not have.
     NoRoom,
+}
+
+impl Why {
+    /// Whether the player simply has no such file.
+    #[must_use]
+    pub const fn is_no_file(&self) -> bool {
+        matches!(self, Self::File(Refused::NoFile(NoFile::Missing)))
+    }
 }
 
 impl fmt::Display for Why {
@@ -80,12 +93,9 @@ impl fmt::Display for Why {
                 f,
                 "not built yet: nobody knows which tiles {parts} of its parts are"
             ),
-            Self::File(Refused::NoFile(NoFile::Missing)) => f.write_str("file missing"),
-            Self::File(Refused::NoFile(NoFile::Unreadable)) => {
-                f.write_str("the file is there and cannot be read")
-            }
-            Self::File(Refused::Damaged(kind, line)) => {
-                write!(f, "the file is damaged: {kind}, line {line}")
+            Self::File(why) => why.fmt(f),
+            Self::Shared(why) => {
+                write!(f, "the values that all menus share are not there: {why}")
             }
             Self::Tiles(kind) => write!(f, "the file cannot be used: {kind}"),
             Self::Lacks(part) => write!(f, "the file has no tile for the part `{part}`"),
@@ -124,12 +134,27 @@ pub(crate) const fn tree_problem(problem: nvsim_menu::TreeProblem) -> &'static s
     }
 }
 
+/// The values that all menus share, when this one reads any.
+pub(crate) fn shared_by<'a, E>(
+    doc: &MenuDoc,
+    shared: Result<&'a MenuDoc, E>,
+) -> Result<Option<&'a MenuDoc>, E> {
+    let mut elements = doc.elements();
+    if elements.any(|element| element.source() == Some(Source::Globals)) {
+        shared.map(Some)
+    } else {
+        Ok(None)
+    }
+}
+
 /// What is known of the menus.
 #[derive(Debug, Default)]
 struct State {
     which: WhichFace,
     /// The menu files that were read, by their path. A menu that opens again is not read again.
     read: BTreeMap<String, read::Read>,
+    /// The values that they share.
+    shared: Option<read::Read>,
     known: Known,
     /// The menus that are open or were.
     faces: BTreeMap<MenuId, Face>,
@@ -191,6 +216,20 @@ impl FileMenus {
             ours,
             state: Mutex::default(),
         }
+    }
+
+    /// The same menus with these files for the fonts of the game, and with the widths of the free letters that stand in for
+    /// what those lack.
+    #[must_use]
+    pub fn with_fonts(self, files: FontFiles, stands_in: StandsIn) -> Self {
+        self.state().known.fonts = fonts::Read::new(files, stands_in);
+        self
+    }
+
+    /// The fonts that were refused since the last call: the file, and why.
+    #[must_use]
+    pub fn refused_fonts(&self) -> Vec<(String, String)> {
+        std::mem::take(&mut self.state().known.fonts.refused)
     }
 
     fn state(&self) -> MutexGuard<'_, State> {
@@ -293,8 +332,13 @@ impl FileMenus {
         }
         if !state.faces.contains_key(asked.menu) {
             let read = self.read(&binding.file, &mut state.read);
-            let doc = read.doc.as_ref().map_err(|why| Why::File(*why))?;
-            let face = Face::new(doc, Arc::clone(binding));
+            let doc = Arc::clone(read.doc.as_ref().map_err(|why| Why::File(*why))?);
+            let shared = state
+                .shared
+                .get_or_insert_with(|| read::shared(self.files.as_ref()));
+            let shared = shared.doc.as_deref();
+            let shared = shared_by(&doc, shared).map_err(|why| Why::Shared(*why))?;
+            let face = Face::new(&doc, shared, Arc::clone(binding));
             let face = face.map_err(|problem| Why::Tiles(tree_problem(problem)))?;
             state.faces.insert(asked.menu.clone(), face);
         }

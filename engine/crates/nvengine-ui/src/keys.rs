@@ -17,6 +17,8 @@ pub struct Keys {
     pub put_back: String,
     pub preview: String,
     pub apply: String,
+    /// Whether that device is a controller.
+    pub pad: bool,
 }
 
 impl Keys {
@@ -35,6 +37,7 @@ impl Keys {
             put_back: String::new(),
             preview: String::new(),
             apply: String::new(),
+            pad: false,
         }
     }
 }

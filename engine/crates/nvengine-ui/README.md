@@ -108,13 +108,25 @@ The menu stays the one of `screens`, with its entries, its words and what follow
 4. Every tile that is seen becomes a fill of the arrangement, and each bound one is the place of its part. Such a part is `hollow`: nothing of it is drawn again.
 5. A tile that can be clicked and that nothing is bound to becomes a button (`with_added`). When it stands between the entries of a list, it is one of that list.
 
-**A binding is data**, in `src/bindings/<game>/<menu>.toml`. The top of `src/bindings.rs` says how one is written. For the two games none has a tile yet: which tile is which part is in no public page, and request `menu-bound-traits` asks for it. Whoever has an answer changes only these files, with where it is from.
+**A binding is data**, in `src/bindings/<game>/<menu>.toml`. The top of `src/bindings.rs` says how one is written. For the two games the first screen, the pause and the settings have one, all in the file of the first screen. Which tile is which part is in no public page: it was found in the files of both games by their ids and by how the tiles stand to each other (C49, C52), and request `menu-bound-traits` measures it in the running game. Whoever knows better changes only these files, with where it is from.
+
+**The list of the games** (`src/tiles/face/list_box.rs`) is the one that both have in `menus/prefabs/list_box.xml`. What their program tells it, this engine does: how many rows there are, where each one stands, around which one the frame is, and how far it is scrolled. It shows only whole rows.
+
+Where the options of this engine need more than those of the game, the row gets it: the arrows of a choice stand so far apart that its widest value has room (`aside`), the number of a slider stands at the end of its row (`number`), and the keys for a step are written as words, from the note of their part.
+
+**The fonts of the game** (`src/tiles/fonts.rs`, `nvdata-font`): `FontFiles` says which number is which file, from the settings files of the game, and `GameFonts` holds those that a menu is written in. A text is measured and broken with the table of the font, so everything that counts on its size is where the file means it. `StandsIn` says how wide a letter is that the font lacks.
+
+**The colours of the game**: `tiles::palette` reads them out of its settings files, and `looks.rs` has those of a game that says none.
+
+**With a controller in the hand** (`Keys::pad`) the values that all menus share say so, and the file shows its pictures of the buttons (C56).
+
+`survey` counts what comes of a menu with the files of a player: pictures and fonts that are missing, parts that are outside the screen or over each other, and why a menu is refused. It names nothing of the files.
 
 **Our own face is there** when a file that is wanted is missing or damaged, when a part that the menu needs has no tile, or when there is no room for the parts that the file lacks. `FileMenus::notes` says once which menu and why.
 
-**What this engine draws in a menu out of a file**: a slider, because the mouse takes hold of its line; a switch, a choice, a field or a bar whose value the binding leaves out; what the file lacks; and a frame around the part with the focus when nothing in the file changes there or the player wants clear colours.
+**What this engine draws in a menu out of a file**: a slider whose binding names no line; a switch, a choice, a field or a bar whose value the binding leaves out; what the file lacks; and a frame around the part with the focus when nothing in the file changes there or the player wants clear colours.
 
-**Guesses** stand beside the code with their claims: the screen is 960 high and as wide as its shape says (C29), a font has one of eight sizes by its number, and any word for a colour but that of the display gives that one too.
+**Guesses** stand beside the code with their claims: the screen is 960 high and as wide as its shape says (C29), a font that is not there has one of eight sizes by its number, and which colour each word of a file means (C51).
 
 ## The parts
 
