@@ -434,11 +434,13 @@ places and one picture with all kinds ([the far land](#the-far-land)).
   after every load. All blades of one kind are one batch.
 - Grass sways by its period and the wind of the weather, as a move of its upper corners. That is
   cheap, so it is not put off.
-- A tree of a tree record is drawn as two crossed flat pictures of its kind, from the picture of
-  the far trees, in the size of its record (P35). That picture is the only one of a whole tree
-  that the files have: the picture that a tree record names is one of leaves `[documented]` (wiki,
-  Tree). A kind that the list of kinds lacks, such as a tree of a mod without far trees, is left
-  out and named in the report until V13. A tree that is a plain model is a thing like any other.
+- A tree of a tree record is drawn as two crossed flat pictures of its kind, in the size of its
+  record (P35). The picture that a tree record names is one of leaves `[documented]` (wiki, Tree).
+  A picture of the whole tree lies in the folder `textures/trees/billboards`, with the name of the
+  tree file: 3 of 3 records of New Vegas and 9 of 9 of Fallout 3 have one `[observed]` (the records
+  and the names in the archives, counted on 2026-12-27). A tree of a mod that lacks it has the
+  picture of the far trees, and one that has neither is left out and named in the report until
+  V13. A tree that is a plain model is a thing like any other.
 - The normal and the gloss of the land textures are not here. The ground is a material of the
   backend, so V1 draws them with the lamps, for which the ground needs them. V9 edits nothing of
   the backend.

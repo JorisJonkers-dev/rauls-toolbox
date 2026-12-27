@@ -38,6 +38,8 @@ pub struct TuftState {
     pub place: Vec3,
     /// How it is turned.
     pub rotation: Quat,
+    /// How many times wider it is than in the file.
+    pub width: f32,
     /// How many times higher it is than in the file.
     pub height: f32,
     /// By what the colours of the model are multiplied. It is linear.
@@ -46,4 +48,4 @@ pub struct TuftState {
 
 digest!(GrassId { cell, kind });
 digest!(GrassState { model, period in LIGHT, tufts });
-digest!(TuftState { place in PLACE, rotation, height in LIGHT, colour in LIGHT });
+digest!(TuftState { place in PLACE, rotation, width in LIGHT, height in LIGHT, colour in LIGHT });

@@ -41,13 +41,12 @@ pub use lamp::{LampState, SpotState};
 pub use mark::{MarkAlpha, MarkId, MarkState};
 pub use screen::{BloomState, CoverState, EyeState, FocusState, ScreenState, StreakState};
 pub use shared::Shared;
-pub use trees::{TreeState, TreesState};
+pub use trees::{TreeState, TreesId, TreesState};
 pub use water::{WaterFog, WaterId, WaterLook, WaterState, WaterSurface, WaveState};
 pub use wind::WindState;
 
 use crate::digest::{Digest, Digester, PLACE, digest};
 use crate::frame::{InstanceId, Tracked};
-use crate::ground::CellId;
 use crate::sky::LightState;
 
 /// What gives light or particles: a placed thing or a weather, and which of its lamps or emitters.
@@ -99,7 +98,7 @@ pub struct Place {
     /// The grass of the cells.
     pub grasses: BTreeMap<GrassId, GrassState>,
     /// The flat trees of the cells.
-    pub trees: BTreeMap<CellId, TreesState>,
+    pub trees: BTreeMap<TreesId, TreesState>,
     /// The blocks of far land.
     pub far_land: BTreeMap<FarId, FarBlockState>,
     /// The blocks of far things.
@@ -143,7 +142,7 @@ pub struct PlaceFrame {
     /// See [`Place::grasses`].
     pub grasses: Tracked<GrassId, GrassState>,
     /// See [`Place::trees`].
-    pub trees: Tracked<CellId, TreesState>,
+    pub trees: Tracked<TreesId, TreesState>,
     /// See [`Place::far_land`].
     pub far_land: Tracked<FarId, FarBlockState>,
     /// See [`Place::far_things`].
