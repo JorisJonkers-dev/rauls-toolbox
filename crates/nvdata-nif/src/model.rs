@@ -95,6 +95,10 @@ pub struct ModelPart {
     /// The node above it that turns with the camera, when there is one. A [`Figure`](crate::figure::Figure) names
     /// such a node instead.
     pub billboard: Option<Billboard>,
+    /// How many of its triangles each segment has, when its shape has a table of them. They are in that order. In a block of far
+    /// things a segment is a cell, so what stands there can be left out: row `game-object-block-segments` of
+    /// `notices/lodwright-rs/provenance/rows/`.
+    pub segments: Vec<u32>,
 }
 
 /// The directions of a vertex that a normal map needs besides the normal (claims C19 and C20 of
@@ -633,6 +637,7 @@ impl<'a> Walk<'a> {
                 "has a triangle with a vertex that is not there",
             ));
         }
+        let segments = self.segments(block, triangles.len());
         let mut part = ModelPart {
             transform,
             positions: positions.to_vec(),
@@ -645,6 +650,7 @@ impl<'a> Walk<'a> {
                 across: across.clone(),
                 down: down.clone(),
             }),
+            segments,
             ..ModelPart::default()
         };
         let Some(broken) = self.mend(data, &mut part) else {
@@ -674,8 +680,18 @@ impl<'a> Walk<'a> {
         let mut broken = Broken::default();
         if marks.contains(&true) {
             let before = part.triangles.len();
-            part.triangles
-                .retain(|corners| corners.iter().all(|corner| !marks[usize::from(*corner)]));
+            let is_whole =
+                |corners: &[u16; 3]| corners.iter().all(|corner| !marks[usize::from(*corner)]);
+            // Each segment keeps the triangles that are left of it.
+            let mut rest = part.triangles.iter();
+            for count in &mut part.segments {
+                let own = rest
+                    .by_ref()
+                    .take(usize::try_from(*count).unwrap_or(usize::MAX));
+                *count =
+                    u32::try_from(own.filter(|corners| is_whole(corners)).count()).unwrap_or(0);
+            }
+            part.triangles.retain(is_whole);
             let less = before - part.triangles.len();
             // A corner without a triangle is seen nowhere, so nothing is missing without it.
             if less > 0 {
@@ -707,6 +723,26 @@ impl<'a> Walk<'a> {
         Some(broken)
     }
 
+    /// How many triangles each segment of a shape has, when it has a table of them that covers them all.
+    fn segments(&mut self, block: usize, triangles: usize) -> Vec<u32> {
+        let Body::Opaque(bytes) = self.links.body(block) else {
+            return Vec::new();
+        };
+        if self.links.kind(block) != SEGMENTED_SHAPE {
+            return Vec::new();
+        }
+        let mut table = Reader::new(bytes);
+        let read = read_tri_shape(&mut table, self.links.profile());
+        let segments = read.and_then(|_| read_segments(&mut table));
+        let segments = segments.unwrap_or_default();
+        let covered: u64 = segments.iter().copied().map(u64::from).sum();
+        if covered == triangles as u64 {
+            segments
+        } else {
+            Vec::new()
+        }
+    }
+
     /// What the properties of a shape say.
     pub(crate) fn look(&mut self, block: usize, shape: &NiTriShape) -> Result<Look> {
         let mut look = Look::default();
@@ -735,6 +771,23 @@ pub(crate) fn finite(block: usize, transform: Transform) -> Result<Transform> {
 
 pub(crate) const fn misfit(block: usize) -> ModelError {
     wrong(block, "does not have the fields of its type")
+}
+
+/// The table after a segmented shape: a flag, where the segment begins among the corners of the triangles, and how many triangles it
+/// has. An empty one begins nowhere (row `game-object-block-segments`). Nothing when they are not one after the other.
+fn read_segments(table: &mut Reader<'_>) -> crate::error::Result<Vec<u32>> {
+    let count = table.count32("segments", 9)?;
+    let mut segments = Vec::with_capacity(count);
+    let mut before = 0_u32;
+    for _ in 0..count {
+        let (_, begins, triangles) = (table.u8()?, table.u32()?, table.u32()?);
+        if triangles > 0 && Some(begins) != before.checked_mul(3) {
+            return Ok(Vec::new());
+        }
+        before = before.saturating_add(triangles);
+        segments.push(triangles);
+    }
+    Ok(segments)
 }
 
 /// Marks the corners of which something is no number.
