@@ -2,6 +2,8 @@
 
 //! Models from NIF files. `nvdata-nif` reads them.
 
+use std::collections::BTreeSet;
+
 use bevy::asset::RenderAssetUsages;
 use bevy::color::{ColorToComponents, LinearRgba, Srgba};
 use bevy::math::Vec3;
@@ -40,12 +42,6 @@ impl Converter for NifConverter {
             .iter()
             .map(draft)
             .collect::<Result<Vec<_>, _>>()?;
-        // A model whose sequences do not read is there without them.
-        if drafts.iter().any(|draft| waits(&draft.material))
-            && let Ok(motion) = Motion::of(&file)
-        {
-            idle(&mut drafts, &motion);
-        }
         let mut gaps = Gaps::default();
         if model.left_out.iter().any(|one| one.why == Why::Skin) {
             // That reader comes by everything again, and by the parts with a skin.
@@ -54,6 +50,12 @@ impl Converter for NifConverter {
             gaps.left_out(&left_out);
         } else {
             gaps.left_out(&model.left_out);
+        }
+        // A model whose sequences do not read is there without them.
+        if drafts.iter().any(|draft| waits(&draft.material))
+            && let Ok(motion) = Motion::of(&file)
+        {
+            idle(&mut drafts, &motion);
         }
         Ok(Model::of(drafts, gaps))
     }
@@ -125,11 +127,17 @@ pub(super) fn draft(part: &ModelPart) -> Result<Draft, String> {
     })
 }
 
-/// Gives the parts whose alpha waits for a sequence the one that they have in the special idle.
+/// Gives the parts whose alpha waits for a sequence the one that they have in the special idle. A part has no name here, so all of
+/// them get it or none.
 fn idle(drafts: &mut [Draft], motion: &Motion) {
-    if let Some(alpha) = kept_alpha(motion) {
-        let waiting = drafts.iter_mut().filter(|draft| waits(&draft.material));
-        waiting.for_each(|draft| draft.material.alpha = alpha);
+    let mut waiting: Vec<_> = drafts.iter_mut().collect();
+    waiting.retain(|draft| waits(&draft.material));
+    if let Some((alpha, parts)) = kept_alpha(motion)
+        && parts == waiting.len()
+    {
+        for draft in waiting {
+            draft.material.alpha = alpha;
+        }
     }
 }
 
@@ -140,20 +148,23 @@ fn waits(material: &Material) -> bool {
     material.motions.iter().any(waits)
 }
 
-/// The alpha that the special idle of a file gives to its parts, when it is one and the same for all of them and all the time.
+/// The alpha that the special idle of a file gives to its parts, and to how many, when it is one and the same for all of them and
+/// all the time.
 /// That sequence always runs, and no sequence is played on a surface here yet. A lit window of New Vegas has an alpha of 0 in its
 /// material, one sequence that switches it on, one that switches it off, and a special idle in which it is on: claim C52 of
 /// `specs/nif/surfaces.md`, a `[hypothesis]`.
-fn kept_alpha(motion: &Motion) -> Option<f32> {
+fn kept_alpha(motion: &Motion) -> Option<(f32, usize)> {
     let idles = motion.sequences.iter();
     let idles = idles.filter(|one| one.name.eq_ignore_ascii_case("SpecialIdle"));
     let mut kept = None;
+    let mut parts = BTreeSet::new();
     for sequence in idles {
         let tracks = sequence.tracks.iter();
         for track in tracks.filter(|track| track.target.controller == "NiAlphaController") {
             let Some(Movement::Number(numbers)) = &track.movement else {
                 return None;
             };
+            parts.insert(&track.target.node);
             for step in [0.0, 0.25, 0.5, 0.75, 1.0] {
                 let time = sequence.start + step * (sequence.stop - sequence.start);
                 let [alpha] = numbers.at(time)?;
@@ -163,7 +174,7 @@ fn kept_alpha(motion: &Motion) -> Option<f32> {
             }
         }
     }
-    kept.map(|alpha| alpha.clamp(0.0, 1.0))
+    kept.map(|alpha| (alpha.clamp(0.0, 1.0), parts.len()))
 }
 
 /// Whether left and right change places.
@@ -444,27 +455,26 @@ mod tests {
             sequence("SpecialIdle", [0.75, 0.0]),
             sequence("SpecialIdle", [0.5; 2]),
         );
-        for (flags, sequences, expected) in [
-            (waiting, vec![off.clone(), on.clone()], 0.75_f32),
-            (by_itself, vec![off.clone(), on.clone()], 0.0),
-            (waiting, vec![off], 0.0),
-            (waiting, vec![moves], 0.0),
+        for (flags, count, sequences, expected) in [
+            (waiting, 1, vec![off.clone(), on.clone()], 0.75_f32),
+            (by_itself, 1, vec![off.clone(), on.clone()], 0.0),
+            // The sequence does not say which of the two it means.
+            (waiting, 2, vec![on.clone()], 0.0),
+            (waiting, 1, vec![off], 0.0),
+            (waiting, 1, vec![moves], 0.0),
             // They do not agree.
-            (waiting, vec![on, other], 0.0),
+            (waiting, 1, vec![on, other], 0.0),
         ] {
-            let mut drafts = [convert(part(flags))];
-            let count = sequences.len();
+            let mut drafts: Vec<_> = (0..count).map(|_| convert(part(flags))).collect();
             let motion = Motion {
                 sequences,
                 ..Motion::default()
             };
             idle(&mut drafts, &motion);
-            let [draft] = drafts;
-            assert_eq!(
-                draft.material.alpha.to_bits(),
-                expected.to_bits(),
-                "{flags} {count}"
-            );
+            for draft in drafts {
+                let alpha = draft.material.alpha;
+                assert_eq!(alpha.to_bits(), expected.to_bits(), "{flags} {count}");
+            }
         }
     }
 
