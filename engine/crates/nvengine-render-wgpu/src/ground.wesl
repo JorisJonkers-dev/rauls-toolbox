@@ -5,8 +5,12 @@
 //
 // A quarter whose textures have no directions is drawn without `DIRECTIONS`. Then nothing here knows of them.
 //
-// The light, the shadows and the fog are those of `surface.wesl`.
+// The light, the shadows and the fog are those of `surface.wesl`. With `PREPASS_PIPELINE` this draws the picture of the normals
+// instead, so the ground faces there where it does in the light.
 
+@if(PREPASS_PIPELINE)
+import bevy_pbr::prepass::io::{FragmentOutput, VertexOutput};
+@if(!PREPASS_PIPELINE)
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
     mesh_view_bindings::view,
@@ -16,6 +20,10 @@ import bevy_pbr::render::{
 import nvengine_wgpu_seam::{
     gloss::{reflectance_of, roughness_of}, light::lit, place::{ViewValues, in_place}, surface::bumps::way_of,
 };
+@if(PREPASS_PIPELINE)
+import nvengine_wgpu_seam::normals::stored::to_picture;
+@if(MOTION_VECTOR_PREPASS)
+import nvengine_wgpu_seam::movement::corners::moved;
 
 /// It is the one with which every texture of the ground is read.
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var tiles: sampler;
@@ -117,14 +125,48 @@ fn in_world(way: vec3<f32>, up: vec3<f32>) -> vec3<f32> {
     return normalize(way.x * east + way.y * south + max(way.z, 0.01) * up);
 }
 
+/// Where the points of the quarter are in the textures of the opacities.
+fn among_points(uv: vec2<f32>) -> vec2<f32> {
+    // The first row of points is the southmost, and the middle of a pixel is where its point is.
+    let point = vec2(uv.x, TIMES - uv.y) / TIMES;
+    return (point * (SIDE - 1.0) + 0.5) / SIDE;
+}
+
+/// The shape of all textures on each other. The opacities are those of the first four and of the last four on the quarter.
+fn mixed_shape(place: Place, first: vec4<f32>, last: vec4<f32>) -> Shape {
+    var mixed = shape(0u, base_way, place);
+    mixed = shape_on(mixed, 1u, way_0, first.r, place);
+    mixed = shape_on(mixed, 2u, way_1, first.g, place);
+    mixed = shape_on(mixed, 3u, way_2, first.b, place);
+    mixed = shape_on(mixed, 4u, way_3, first.a, place);
+    mixed = shape_on(mixed, 5u, way_4, last.r, place);
+    mixed = shape_on(mixed, 6u, way_5, last.g, place);
+    mixed = shape_on(mixed, 7u, way_6, last.b, place);
+    return shape_on(mixed, 8u, way_7, last.a, place);
+}
+
+@if(PREPASS_PIPELINE)
+@fragment
+fn fragment(in: VertexOutput) -> FragmentOutput {
+    let place = Place(in.uv, dpdx(in.uv), dpdy(in.uv));
+    let at = among_points(in.uv);
+    let first = textureSampleLevel(opacity_0, points, at, 0.0);
+    let last = textureSampleLevel(opacity_4, points, at, 0.0);
+
+    var out: FragmentOutput;
+    out.normal = to_picture(in_world(mixed_shape(place, first, last).way, normalize(in.world_normal)));
+    @if(MOTION_VECTOR_PREPASS)
+    out.motion_vector = moved(in.world_position.xyz, in.previous_world_position.xyz);
+    return out;
+}
+
+@if(!PREPASS_PIPELINE)
 @fragment
 fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     var pbr_input = pbr_input_from_standard_material(in, is_front);
 
     let place = Place(in.uv, dpdx(in.uv), dpdy(in.uv));
-    // The first row of points is the southmost, and the middle of a pixel is where its point is.
-    let point = vec2(in.uv.x, TIMES - in.uv.y) / TIMES;
-    let at = (point * (SIDE - 1.0) + 0.5) / SIDE;
+    let at = among_points(in.uv);
     let first = textureSampleLevel(opacity_0, points, at, 0.0);
     let last = textureSampleLevel(opacity_4, points, at, 0.0);
 
@@ -141,15 +183,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     pbr_input.material.base_color = vec4(pbr_input.material.base_color.rgb * colour, 1.0);
 
     @if(DIRECTIONS) {
-        var mixed = shape(0u, base_way, place);
-        mixed = shape_on(mixed, 1u, way_0, first.r, place);
-        mixed = shape_on(mixed, 2u, way_1, first.g, place);
-        mixed = shape_on(mixed, 3u, way_2, first.b, place);
-        mixed = shape_on(mixed, 4u, way_3, first.a, place);
-        mixed = shape_on(mixed, 5u, way_4, last.r, place);
-        mixed = shape_on(mixed, 6u, way_5, last.g, place);
-        mixed = shape_on(mixed, 7u, way_6, last.b, place);
-        mixed = shape_on(mixed, 8u, way_7, last.a, place);
+        let mixed = mixed_shape(place, first, last);
         pbr_input.N = in_world(mixed.way, pbr_input.N);
         pbr_input.material.reflectance = vec3(reflectance_of(mixed.gloss));
         pbr_input.material.perceptual_roughness = mixed.roughness;

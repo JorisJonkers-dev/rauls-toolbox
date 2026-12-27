@@ -161,13 +161,13 @@ pub fn files() -> Vec<(String, Vec<u8>)> {
 }
 
 /// The middle of a strip, or a place in the north of it that no strip covers.
-fn on_strip(quarter: u8, column: u8, is_covered: bool) -> Vec3 {
+pub fn on_strip(quarter: u8, column: u8, is_covered: bool) -> Vec3 {
     let east = f32::from(quarter * 16 + 2 * column) + 0.5;
     let north = if is_covered { 6.0 } else { 14.5 };
     Vec3::new(east, 0.0, -north) * STEP
 }
 
-fn space() -> Space {
+pub fn space() -> Space {
     Space::World(id(SLOT, WORLD))
 }
 

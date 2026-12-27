@@ -13,7 +13,7 @@
 use std::collections::HashMap;
 
 use bevy::app::{App, Update};
-use bevy::asset::{Asset, Assets, Handle, RenderAssetUsages, embedded_asset};
+use bevy::asset::{Asset, Assets, Handle, RenderAssetUsages, uuid_handle};
 use bevy::color::{ColorToComponents, LinearRgba, Srgba};
 use bevy::ecs::entity::Entity;
 use bevy::ecs::resource::Resource;
@@ -34,13 +34,13 @@ use bevy::render::render_resource::{
 };
 use bevy::render::storage::ShaderBuffer;
 use bevy::render::texture::GpuImage;
-use bevy::shader::ShaderRef;
+use bevy::shader::{Shader, ShaderRef};
 use nvengine_assets::{AssetLoader, TextureKind};
 use nvengine_looks::{Line, add_line};
 use nvengine_loop::Stage;
 use nvengine_render::{CellId, GroundState, LandTexture, LayerState, QuarterState};
 use nvengine_settings::{SettingDef, SettingKey, Settings, declare};
-use nvengine_wgpu_seam::ViewBuffer;
+use nvengine_wgpu_seam::{ViewBuffer, normals};
 
 use crate::backend::{Inbox, WgpuBackend};
 use crate::surface;
@@ -151,6 +151,9 @@ impl Shines {
     }
 }
 
+/// The shader of the ground. It has a name, because the same one draws the picture of the normals.
+const SHADER: Handle<Shader> = uuid_handle!("7a0d9c3e-54c1-4c0f-9d0b-3f6f2f1d6070");
+
 impl AsBindGroupShaderType<Shines> for Cover {
     fn as_bind_group_shader_type(&self, images: &RenderAssets<GpuImage>) -> Shines {
         let ways = [
@@ -192,7 +195,7 @@ impl From<&Cover> for CoverKey {
 
 impl MaterialExtension for Cover {
     fn fragment_shader() -> ShaderRef {
-        "embedded://nvengine_render_wgpu/ground.wesl".into()
+        SHADER.into()
     }
 
     fn specialize(
@@ -205,7 +208,9 @@ impl MaterialExtension for Cover {
             && key.bind_group_data.directions
         {
             fragment.shader_defs.push("DIRECTIONS".into());
+            normals::draw_with(descriptor, &SHADER);
         }
+        normals::work_out(descriptor);
         Ok(())
     }
 }
@@ -226,7 +231,7 @@ struct Laid {
 
 /// Adds the shader and the system that keeps the ground up to date with this backend.
 pub fn add(app: &mut App, backend: &WgpuBackend) {
-    embedded_asset!(app, "ground.wesl");
+    surface::name_shader(app, &SHADER, "ground.wesl", include_str!("ground.wesl"));
     app.add_plugins(MaterialPlugin::<GroundMaterial>::default());
     add_line(app, Line::of(SPECULAR).beautiful([true; 4]));
     add_systems(app, backend);
