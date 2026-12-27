@@ -16,6 +16,7 @@ walk  north   --view alder-north
 come  door    --view house-inside
 stand room    --view house-inside
 come  outside --view junction
+load  game    --view junction --seconds 3
 ";
 pub const SOAK: &str = "\
 come  ruins    --view ruins-dust
@@ -42,6 +43,8 @@ pub enum Does {
     Walks(f32),
     /// Is at the place of the line before, and comes to this one at once, as through a door or from far away.
     Comes,
+    /// Saves the game and loads it again, as from the pause.
+    Loads,
     /// Opens and closes a menu.
     Opens,
     /// Stands while so many hours go by in a second.
@@ -54,6 +57,8 @@ impl Does {
         match self {
             Self::Stands | Self::Comes => 2.0,
             Self::Opens => 3.0,
+            // In a large game most of it is behind the loading screen.
+            Self::Loads => 9.0,
             // Twice round.
             Self::Turns => 3.2,
             Self::Sees(_) => 4.0,
@@ -89,6 +94,7 @@ impl Line {
             "turn" => Does::Turns,
             "walk" => Does::Walks(12.0),
             "come" => Does::Comes,
+            "load" => Does::Loads,
             "menu" => Does::Opens,
             "hours" => Does::Sees(6.0),
             _ => return None,
@@ -158,7 +164,7 @@ mod tests {
         );
         let quick = read(QUICK).unwrap();
         let long: f32 = quick.iter().map(|line| line.seconds).sum();
-        assert!(quick.len() == 8 && long < 30.0, "{long}");
+        assert!(quick.len() == 9 && long < 30.0, "{long}");
         assert!(
             read(SOAK)
                 .unwrap()

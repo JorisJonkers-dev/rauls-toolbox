@@ -41,6 +41,7 @@ pub use beside::{BesidePlugins, Front, InFront, Notes, USE};
 pub use names::Names;
 pub use one_thread::OneThreadPlugin;
 pub use play::{Enters, GamePlugins, Play, Starts, play};
+pub use session::newest;
 
 /// Every plugin group of the engine, in the order they are added.
 ///

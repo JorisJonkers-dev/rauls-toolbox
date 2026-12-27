@@ -13,6 +13,8 @@ use crate::trip::Measured;
 pub const HALF: f64 = 2.0;
 pub const MOST: f64 = 3.0;
 pub const EVERY: f64 = 8.0;
+/// The longest time for which nothing may move on the loading screen, in milliseconds. Then it looks as if the program hangs.
+pub const STILL: f64 = 100.0;
 /// So many threads of the processor other programs may have in a run that counts.
 const QUIET: f64 = 2.0;
 /// So many passes are in the table.
@@ -183,11 +185,13 @@ fn there(place: &Measured) -> String {
 
 /// How many frames nobody saw behind the loading screen, and how long the worst of them was.
 fn hidden(place: &Measured) -> String {
-    if place.hidden.is_empty() {
-        return String::new();
-    }
-    let worst = Took::of(&place.hidden).worst;
-    format!("{}, {worst:.0}", place.hidden.len())
+    let still = still(place).map(|worst| format!("{}, {worst:.0}", place.hidden.len()));
+    still.unwrap_or_default()
+}
+
+/// For how long nothing moved on the loading screen, when there was one.
+fn still(place: &Measured) -> Option<f64> {
+    (!place.hidden.is_empty()).then(|| Took::of(&place.hidden).worst)
 }
 
 /// The names of the places as the head of a table whose first column is this.
@@ -278,6 +282,16 @@ fn systems(place: &Measured, stutter: &Stutter) -> String {
 /// The worst stutters of each place in a line each, and how much of the time each cause took.
 pub fn of_stutters(all: &[Measured]) -> String {
     let mut text = String::new();
+    for place in all {
+        for stutter in place.still.iter().take(WORST) {
+            let _ = writeln!(
+                text,
+                "{}, behind the loading screen: {stutter}{}",
+                place.name,
+                systems(place, stutter)
+            );
+        }
+    }
     for place in all.iter().filter(|place| !place.stutters.is_empty()) {
         let _ = writeln!(text, "{}: {} stutters", place.name, place.stutters.len());
         for cause in Cause::ALL {
@@ -301,7 +315,7 @@ pub fn of_stutters(all: &[Measured]) -> String {
 pub fn every_stutter(all: &[Measured]) -> String {
     let mut text = String::new();
     for place in all {
-        for stutter in &place.stutters {
+        for stutter in place.stutters.iter().chain(&place.still) {
             let _ = write!(text, "{}: {stutter}; of it", place.name);
             for part in Part::ALL {
                 let took = stutter.frame.part(part);
@@ -337,7 +351,15 @@ pub fn verdict(all: &[Measured]) -> Verdict {
     let slowest = of_all
         .clone()
         .max_by(|one, other| one.1.half.total_cmp(&other.1.half));
-    let is_good = of_all.clone().all(|(_, took)| took.is_good());
+    let stood = all
+        .iter()
+        .filter_map(|place| Some((still(place)?, &place.name)));
+    let stood = stood.max_by(|one, other| one.0.total_cmp(&other.0));
+    let is_good = of_all.clone().all(|(_, took)| took.is_good())
+        && stood.is_none_or(|(still, _)| still <= STILL);
+    let stood = stood.map_or(String::new(), |(still, name)| {
+        format!("; the loading screen stood still for {still:.0} ms at {name} ({STILL})")
+    });
     let worst = of_all.max_by(|one, other| one.1.worst.total_cmp(&other.1.worst));
     let (Some((slow, half)), Some((bad, worst))) = (slowest, worst) else {
         return Verdict {
@@ -352,7 +374,7 @@ pub fn verdict(all: &[Measured]) -> Verdict {
     Verdict {
         is_good,
         text: format!(
-            "{word}: {:.0} frames in a second at {}, half within {:.2} ms ({HALF}), 99 of 100 within {:.2} ({MOST}), the worst {:.1} at {} ({EVERY}); {late} of {frames} over {EVERY} ms; {stutters} stutters",
+            "{word}: {:.0} frames in a second at {}, half within {:.2} ms ({HALF}), 99 of 100 within {:.2} ({MOST}), the worst {:.1} at {} ({EVERY}); {late} of {frames} over {EVERY} ms; {stutters} stutters{stood}",
             half.per_second, slow.name, half.half, half.most, worst.worst, bad.name
         ),
     }
@@ -381,6 +403,7 @@ pub(crate) mod tests {
                 took: 0.25,
             }],
             stutters: Vec::new(),
+            still: Vec::new(),
             slow: BTreeMap::new(),
             ticks: 1,
             work: None,
@@ -408,6 +431,22 @@ pub(crate) mod tests {
         assert!(bad.text.contains(text), "{}", bad.text);
         assert!(!verdict(&[place("slow", &[2.5; 200])]).is_good);
         assert!(!verdict(&[]).is_good);
+    }
+
+    #[test]
+    fn a_run_is_bad_when_the_loading_screen_stands_still() {
+        let mut door = place("door", &[1.5; 200]);
+        let text = |all: &[Measured]| {
+            let verdict = verdict(all);
+            (verdict.is_good, verdict.text)
+        };
+        assert!(!text(&[door.clone()]).1.contains("loading screen"));
+        door.hidden = place("door", &[30.0, 90.0]).frames;
+        let (is_good, said) = text(&[door.clone()]);
+        let stood = "0 stutters; the loading screen stood still for 90 ms at door (100)";
+        assert!(is_good && said.ends_with(stood), "{said}");
+        door.hidden = place("door", &[30.0, 2100.0]).frames;
+        assert!(!text(&[place("hill", &[1.5; 200]), door]).0);
     }
 
     #[test]
