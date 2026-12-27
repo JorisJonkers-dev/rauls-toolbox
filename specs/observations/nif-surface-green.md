@@ -2,18 +2,18 @@
 id: nif-surface-green
 spec: nif/surfaces
 rung: 2
-status: open
+status: done
 requested-by: JorisJonkers-dev
 date: 2026-12-26
-game: none
+game: the owner's New Vegas and Fallout 3 data folders, store and edition not read
 oracle-class: none
 provisional: no
 extender: none
-language: none
+language: not read
 mods: none
 scenario: none
-capture: none
-runs: 0
+capture: count-of-surfaces-2026-12-27
+runs: 2
 reproduced-by: none
 ---
 
@@ -56,4 +56,13 @@ In a root, `above` is less than a third of `pixels` for green: green goes the ot
 
 ## Result
 
-Not run yet.
+Supported. Read on 27 December 2026 with `nvdata-nif` and `nvdata-dds`: every model of both games, loose and in archives, the sets of textures in meshes alone and none of a record. The two runs gave the same numbers.
+
+| root | sets | channel | pixels | above | turned_over |
+| --- | ---: | --- | ---: | ---: | ---: |
+| New Vegas | 13 | red | 1,274,093 | 945,733 (74 %) | 0 |
+| New Vegas | 13 | green | 1,548,347 | 1,174,052 (76 %) | |
+| Fallout 3 | 12 | red | 1,706,897 | 1,393,146 (82 %) | 0 |
+| Fallout 3 | 12 | green | 2,069,391 | 1,715,047 (83 %) | |
+
+Those are few sets, so every texture of directions of a part with the flag for specular light was looked at a second time without a height map. The slopes of one surface fit together: how the slope across changes from row to row is how the slope down changes from column to column. For each texture that is a number from -1 to 1, above 0 when green goes with the second number and below 0 when it goes the other way. It was above 0.1 in 2,043 textures of New Vegas and 1,495 of Fallout 3, below -0.1 in 374 and 68, and in between in 467 and 267. So a few textures of the games are made for the other rule, more of them in New Vegas, and nothing in a file marks them.

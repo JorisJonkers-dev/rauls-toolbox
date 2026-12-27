@@ -691,6 +691,22 @@ fn a_node_with_a_number_turns_only_with_its_flag_and_one_without_its_mode_is_nam
     assert_eq!(left_out(&file), [("BSValueNode".to_owned(), Why::Damaged)]);
 }
 
+/// Claim C20: the file has the second number of a place in the texture first.
+#[test]
+fn the_first_list_of_directions_is_where_the_second_number_grows() {
+    let mut file = whole();
+    let mut blocks = file.blocks.iter_mut();
+    let lists = blocks.find_map(|block| match &mut block.body {
+        Body::TriShapeData(data) => data.geometry.tangents.clone(),
+        _ => None,
+    });
+    let expected = (vec![[0.0, -1.0, 0.0]; 3], vec![[1.0, 0.0, 0.0]; 3]);
+    assert_eq!(lists, Some(expected));
+    let read = Model::of(&file).unwrap().parts.remove(0).tangents.unwrap();
+    assert_eq!(read.across, [[1.0, 0.0, 0.0]; 3]);
+    assert_eq!(read.down, [[0.0, -1.0, 0.0]; 3]);
+}
+
 #[test]
 fn tangents_that_are_no_numbers_are_named_and_the_part_is_there() {
     let mut file = whole();
@@ -709,17 +725,13 @@ fn tangents_that_are_no_numbers_are_named_and_the_part_is_there() {
 #[test]
 fn a_surface_that_does_not_fit_its_part_is_refused() {
     type Change = fn(&mut ModelPart);
-    let changes: [Change; 8] = [
+    let changes: [Change; 7] = [
         |part| part.unlit = true,
         |part| part.double_sided = false,
         |part| part.alpha.blend = false,
         |part| part.normals = None,
         |part| part.surface.as_mut().unwrap().material = None,
         |part| part.surface.as_mut().unwrap().shader = None,
-        |part| {
-            let shader = part.surface.as_mut().unwrap().shader.as_mut();
-            shader.unwrap().flags.second = 0;
-        },
         |part| {
             let shader = part.surface.as_mut().unwrap().shader.as_mut();
             shader.unwrap().kind = ShaderKind::Water;
@@ -782,13 +794,14 @@ fn digest(bytes: &[u8]) -> u64 {
     })
 }
 
-/// The numbers are those of the readers before there was one for particles.
+/// The numbers are those of the readers before there was one for particles. Both changed since then, when the two lists
+/// of directions changed places (claim C20).
 #[test]
 fn a_model_without_particles_is_read_as_before() {
     let made = model(&kinds().map(|kind| part(surface(kind))));
     let file = made.to_file().unwrap();
     let bytes = file.write().unwrap();
-    assert_eq!(digest(&bytes), 5_074_053_968_061_609_070);
+    assert_eq!(digest(&bytes), 18_015_592_675_494_054_766);
     let read = Model::of(&file).unwrap();
     assert_eq!(read.left_out, []);
     let again = read.to_file().unwrap().write().unwrap();
@@ -796,5 +809,5 @@ fn a_model_without_particles_is_read_as_before() {
     let read = Figure::of(&file).unwrap();
     assert_eq!(read.left_out, []);
     let again = read.to_file().unwrap().write().unwrap();
-    assert_eq!(digest(&again), 17_855_594_302_087_231_122);
+    assert_eq!(digest(&again), 14_580_474_925_372_846_226);
 }

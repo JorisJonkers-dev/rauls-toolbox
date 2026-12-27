@@ -2,18 +2,18 @@
 id: nif-surface-tangents
 spec: nif/surfaces
 rung: 2
-status: open
+status: refuted
 requested-by: JorisJonkers-dev
 date: 2026-12-26
-game: none
+game: the owner's New Vegas and Fallout 3 data folders, store and edition not read
 oracle-class: none
 provisional: no
 extender: none
-language: none
+language: not read
 mods: none
 scenario: none
-capture: none
-runs: 0
+capture: count-of-surfaces-2026-12-27
+runs: 2
 reproduced-by: none
 ---
 
@@ -55,4 +55,13 @@ In a root another direction has more than half of the vertices of a list.
 
 ## Result
 
-Not run yet.
+Refuted: the two lists have changed places. Read on 27 December 2026 with `nvdata-nif`: every model of both games, loose and in archives. The two runs gave the same numbers. A vertex counts when both of its directions could be worked out from the triangles.
+
+| root | list | vertices | close to first | first_opposite | second | second_opposite |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| New Vegas | first | 33,457,552 | 6,539 | 9,544 | 25,697,178 | 2,892,025 |
+| New Vegas | second | 33,457,555 | 30,599,747 | 15,084 | 73,795 | 69,781 |
+| Fallout 3 | first | 32,769,334 | 4,834 | 6,732 | 25,619,218 | 2,892,750 |
+| Fallout 3 | second | 32,769,338 | 30,043,326 | 22,750 | 53,988 | 51,232 |
+
+The first list points to where the second number grows in 77 and 78 of 100 vertices and the other way in 9, and the second list to where the first number grows in 91 and 92. The two are at right angles to the normal and to each other in 98 of 100 vertices, so where a texture is mirrored or askew on its mesh the lists do not follow it.

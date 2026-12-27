@@ -632,13 +632,6 @@ impl Surface {
         }
     }
 
-    /// Whether the colours of the vertices count (claim C13).
-    pub(crate) fn is_coloured(&self) -> bool {
-        self.shader
-            .as_ref()
-            .is_some_and(|shader| shader.flags.has(ShaderFlag::VERTEX_COLOURS))
-    }
-
     /// The names of the types of its properties, for one who counts them.
     #[must_use]
     pub fn blocks(&self) -> Vec<&'static str> {

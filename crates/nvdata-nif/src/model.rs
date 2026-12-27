@@ -70,7 +70,8 @@ pub struct ModelPart {
     pub normals: Option<Vec<[f32; 3]>>,
     /// One place in the texture for each vertex, when the file has them.
     pub uv: Option<Vec<[f32; 2]>>,
-    /// Red, green, blue and alpha for each vertex, when the file has them and its shader block asks for them (claim M6).
+    /// Red, green, blue and alpha for each vertex, when the file has them. They count whatever the flag of its shader block says
+    /// (claim C13 of `specs/nif/surfaces.md`).
     pub colours: Option<Vec<[f32; 4]>>,
     /// Every number is that of a vertex. The front is where the corners go round counter-clockwise (claim M7).
     pub triangles: Vec<[u16; 3]>,
@@ -84,8 +85,7 @@ pub struct ModelPart {
     pub alpha: Alpha,
     /// Two directions for each vertex, when the file has them.
     pub tangents: Option<Tangents>,
-    /// All that its properties say. The three fields above, and whether there are [colours](Self::colours), are taken
-    /// from it. A part that was made in code may have none: see [`ModelPart::whole_surface`].
+    /// All that its properties say. The three fields above are taken from it. A part that was made in code may have none: see [`ModelPart::whole_surface`].
     pub surface: Option<Surface>,
     /// The node above it that turns with the camera, when there is one. A [`Figure`](crate::figure::Figure) names
     /// such a node instead.
@@ -96,9 +96,9 @@ pub struct ModelPart {
 /// `specs/nif/surfaces.md`). Each can have any length.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Tangents {
-    /// Where the first number of a place in the texture grows. `[hypothesis]`
+    /// Where the first number of a place in the texture grows. It is the second list of the file. `[observed]`
     pub across: Vec<[f32; 3]>,
-    /// Where the second one grows. `[hypothesis]`
+    /// Where the second one grows. It is the first list of the file. `[observed]`
     pub down: Vec<[f32; 3]>,
 }
 
@@ -582,7 +582,8 @@ impl<'a> Walk<'a> {
             return Err(wrong(block, "gives the model more geometry than is read"));
         }
         check(data, geometry, positions, &triangles)?;
-        let tangents = geometry.tangents.as_ref().map(|(across, down)| Tangents {
+        // Claim C20 of `specs/nif/surfaces.md`: the file has the second number of a place first.
+        let tangents = geometry.tangents.as_ref().map(|(down, across)| Tangents {
             across: across.clone(),
             down: down.clone(),
         });
@@ -601,10 +602,7 @@ impl<'a> Walk<'a> {
             positions: positions.to_vec(),
             normals: geometry.normals.clone(),
             uv: geometry.uv_sets.first().cloned(),
-            colours: geometry
-                .vertex_colors
-                .clone()
-                .filter(|_| look.surface.is_coloured()),
+            colours: geometry.vertex_colors.clone(),
             triangles: triangles.into_owned(),
             textures: look.textures,
             unlit: short.unlit,

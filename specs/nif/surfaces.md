@@ -25,7 +25,7 @@ Nothing is quoted from them. The first is a data file with the fields of each bl
 | GECK Wiki, GetTextureSetTexture, GetTextureSetFlag, GetMaterialPropertyValue and DDS (saved copies) | https://geckwiki.com/index.php?title=GetTextureSetTexture&oldid=3734, https://geckwiki.com/index.php?title=GetTextureSetFlag&oldid=31613, https://geckwiki.com/index.php?title=GetMaterialPropertyValue&oldid=37348 and https://geckwiki.com/index.php?title=DDS&oldid=36573 | saved 2026-11-21 |
 | Microsoft, the DDS header, cube maps in DDS files and the factors of blending | https://learn.microsoft.com/en-us/windows/win32/direct3ddds/dds-header, https://learn.microsoft.com/en-us/windows/win32/direct3ddds/dds-file-layout-for-cubic-environment-maps and https://learn.microsoft.com/en-us/windows/win32/direct3d9/d3dblend | 2026-12-26 |
 
-The page [Normal Maps](https://cs.uesp.net/wiki/Normal_map) of the makers' wiki for the game before Fallout 3 refuses automated requests and was not read. It may settle C18.
+The page [Normal Maps](https://cs.uesp.net/wiki/Normal_map) of the makers' wiki for the game before Fallout 3 refuses automated requests and was not read. C18 was settled by the files.
 
 ## What is read of each kind of block
 
@@ -195,15 +195,15 @@ The page [Normal Maps](https://cs.uesp.net/wiki/Normal_map) of the makers' wiki 
 
 ### C13
 
-- claim: The colours of the vertices count with bit 5 of the second flags only, and their alpha with bit 3 of the first only.
+- claim: The colours of the vertices count wherever a shape has them, whatever bit 5 of the second flags says. Their alpha counts with bit 3 of the first flags only.
 - tag: hypothesis
 - source: none
-- method: none: no source states it
-- tried: rung 1: the description names the bits and not what happens without them
-- date: 2026-12-26
+- method: counted in the player's files of both games, 2026-12-27. Of the parts without a skin the bit is set on none of 60,128 in New Vegas and on 37 of 52,455 in Fallout 3. Without it 31,524 of 52,418 parts in the light have colours other than white in New Vegas, and 4,564 of 7,710 parts without light; in Fallout 3 it is 30,901 of 46,134 and 3,747 of 6,284. Most parts without light and without a texture have nothing else to show, and of those whose alpha is below 1 at a vertex 3,238 of 3,681 in New Vegas have the bit for the alpha. A count does not say what the game draws, so this stays a hypothesis.
+- tried: rung 1: the description names the bits and not what happens without them. rung 2: the count
+- date: 2026-12-27
 - by: JorisJonkers-dev
-- confidence: low
-- falsified-by: A shape of the game without the bit whose vertices colour it.
+- confidence: medium
+- falsified-by: A shape of the game with colours at its vertices and without bit 5 that looks the same when they are changed.
 
 ### C14
 
@@ -257,14 +257,14 @@ The page [Normal Maps](https://cs.uesp.net/wiki/Normal_map) of the makers' wiki 
 
 ### C18
 
-- claim: Red, green and blue of the directions are a vector: each goes from -1 at 0 to 1 at 255. Red points along the first list of C19, green along the second, blue out of the surface.
-- tag: hypothesis
-- source: none
-- method: none: no source states it
-- tried: rung 1: no page that was read says it for these games. Request: nif-surface-green
-- date: 2026-12-26
+- claim: Red, green and blue of the directions are a vector: each goes from -1 at 0 to 1 at 255. Red points to where the first number of a place in the texture grows, green to where the second one grows, blue out of the surface. Some textures of the games are made with green the other way, and nothing marks them.
+- tag: observed
+- source: observation:nif-surface-green
+- method: rung 2, 2026-12-27: the slopes of the height maps of 25 sets, and whether the slopes of each texture fit together
+- tried: rung 1: no page that was read says it for these games
+- date: 2026-12-27
 - by: JorisJonkers-dev
-- confidence: low
+- confidence: medium
 - falsified-by: Slopes that the green channel puts the other way than the height map of the same set.
 
 ### C19
@@ -281,26 +281,26 @@ The page [Normal Maps](https://cs.uesp.net/wiki/Normal_map) of the makers' wiki 
 
 ### C20
 
-- claim: The tangent points to where the first number of a place in the texture grows, and the bitangent to where the second one grows.
-- tag: hypothesis
-- source: none
-- method: none: no source states it
-- tried: rung 1: the description has the two names and not which way they point. Request: nif-surface-tangents
-- date: 2026-12-26
+- claim: The first list of C19 points to where the second number of a place in the texture grows, and the second list to where the first one grows. So red goes with the second list and green with the first. Where a texture is mirrored on the mesh, the first list can point the other way.
+- tag: observed
+- source: observation:nif-surface-tangents
+- method: rung 2, 2026-12-27: both lists of 66 million vertices against the places in the texture
+- tried: rung 1: the description has the two names and not which way they point
+- date: 2026-12-27
 - by: JorisJonkers-dev
-- confidence: low
-- falsified-by: Most vertices of the game have it the other way round.
+- confidence: high
+- falsified-by: A vertex of most meshes of the game that has it the other way round.
 
 ### C21
 
 - claim: The third texture is that of the skin for shader 14 or with the flag of a face, that of the hair with the flag of hair, and the glow otherwise.
-- tag: hypothesis
-- source: none
-- method: none: no source states it
-- tried: rung 1: the description names all three for the slot. Request: nif-surface-third-slot
-- date: 2026-12-26
+- tag: observed
+- source: observation:nif-surface-third-slot
+- method: rung 2, 2026-12-27: the endings of the names of 7,605 textures in that place
+- tried: rung 1: the description names all three for the slot
+- date: 2026-12-27
 - by: JorisJonkers-dev
-- confidence: low
+- confidence: medium
 - falsified-by: A mesh of the game with the flag of a face whose third texture is a glow map.
 
 ### C22
@@ -367,12 +367,12 @@ The page [Normal Maps](https://cs.uesp.net/wiki/Normal_map) of the makers' wiki 
 
 ### C27
 
-- claim: Specular light needs bit 0 of the first flags. Its colour is the specular colour times the gloss of the spot, and the glossiness is the exponent: a larger one makes a smaller spot.
+- claim: Specular light needs bit 0 of the first flags. Its strength at a spot is the gloss there, and the glossiness is the exponent: a larger one makes a smaller spot. The specular colour is multiplied with it, but a black one is no colour and counts as white.
 - tag: hypothesis
 - source: none
-- method: read, 2026-12-26: the size only
-- tried: rung 1: the manual of the Blender add-on says that a larger glossiness makes a sharper and smaller spot, and not by which rule. Request: nif-surface-gloss
-- date: 2026-12-26
+- method: rung 1, 2026-12-26: the size. Rung 2, 2026-12-27: how often the colour is black
+- tried: rung 1: the manual of the Blender add-on says that a larger glossiness makes a sharper and smaller spot, and not by which rule. Rung 2: 39,606 of 43,558 shapes with the flag in New Vegas and 37,954 of 39,617 in Fallout 3 have a black specular colour, and 2,483 and 1,660 textures whose gloss differs from spot to spot are on such shapes alone. If black meant no light, nobody would have seen them. Request: nif-surface-gloss
+- date: 2026-12-27
 - by: JorisJonkers-dev
 - confidence: low
 - falsified-by: A shape with a glossiness of 100 whose spot is larger than with 10.
