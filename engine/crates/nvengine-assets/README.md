@@ -63,6 +63,7 @@ Design: [docs/design/engine-side.md](../../../docs/design/engine-side.md), secti
 | An alpha that changes with the angle | `fade` | C7, C9 |
 | Nodes that turn with the camera | `facing` | C44 to C46 |
 | What changes with the time | `motions`, with `SurfaceMotion::at` for a value | C40 to C43 |
+| No shader at all | The shape is no part of the model, and `AssetReport::gaps` counts it | C53 |
 
 The claims are those of [specs/nif/surfaces.md](../../../specs/nif/surfaces.md). What a field means for the picture is a `[hypothesis]` in most cases, because no page says how the game mixes light and textures.
 
