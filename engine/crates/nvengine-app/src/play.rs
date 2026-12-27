@@ -24,6 +24,7 @@ use nvengine_settings::{SettingValue, Settings, SettingsFile, use_file};
 use nvengine_ui::{Game, PlayerId};
 use nvengine_ui_bevy::{Menus, MenusPlugin, Pictures, Playing, UiPlugins, open_start};
 use nvengine_wgpu_particles::ParticlesPlugins;
+use nvengine_wgpu_plants::PlantsPlugins;
 use nvsim_core::Grants;
 use nvsim_game::Simulation;
 use nvsim_world::Space;
@@ -141,7 +142,7 @@ pub fn play(play: Play, target: Option<Target>) -> App {
     let is_drawn = target.is_some();
     if let Some(target) = target {
         // The backend, and its parts that draw one kind of thing each.
-        app.add_plugins((WgpuPlugins(target), ParticlesPlugins));
+        app.add_plugins((WgpuPlugins(target), ParticlesPlugins, PlantsPlugins));
     }
     app.add_plugins(GamePlugins { is_drawn });
     give(&mut app, play);
