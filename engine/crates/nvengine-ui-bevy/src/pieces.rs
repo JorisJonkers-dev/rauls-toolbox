@@ -3,6 +3,7 @@
 //! A menu as boxes with a colour and text in them, which is what Bevy draws. It is plain data, so a
 //! test can read it, and only what is other than before goes to Bevy.
 
+mod dots;
 mod modern;
 mod placed;
 mod worn;
@@ -23,6 +24,7 @@ use crate::letters::Written;
 use crate::measure;
 use crate::spinner::Spins;
 
+pub use dots::whole_lines;
 pub use modern::Fade;
 pub use placed::at;
 
@@ -78,6 +80,26 @@ pub enum Spot {
     Line(NodeId),
     /// The arrow of a choice that leads to the word before.
     Before(NodeId),
+}
+
+impl Piece {
+    /// A box of which nothing is seen yet.
+    fn new(within: Option<usize>, node: Node) -> Self {
+        Self {
+            within,
+            node,
+            ground: Color::NONE,
+            border: Color::NONE,
+            fade: None,
+            soft: None,
+            shows: None,
+            spins: None,
+            words: None,
+            written: None,
+            down: 0.0,
+            spot: None,
+        }
+    }
 }
 
 /// The boxes of what is on the screen. `screen` is how wide and how high that is, in the unit of the theme.
@@ -159,20 +181,7 @@ impl<'a> Build<'a> {
     }
 
     fn put(&mut self, within: Option<usize>, node: Node) -> usize {
-        self.pieces.push(Piece {
-            within,
-            node,
-            ground: Color::NONE,
-            border: Color::NONE,
-            fade: None,
-            soft: None,
-            shows: None,
-            spins: None,
-            words: None,
-            written: None,
-            down: 0.0,
-            spot: None,
-        });
+        self.pieces.push(Piece::new(within, node));
         self.pieces.len() - 1
     }
 
