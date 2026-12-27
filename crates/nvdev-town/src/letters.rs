@@ -9,7 +9,7 @@ use crate::form::{Build, Flat, Plane, Point, Step, Tint, band, face, places};
 use crate::kit::{Part, Surface, sine_and_cosine};
 
 /// The names of the plan, which are all our own.
-pub(crate) const NAMES: [&str; 8] = [
+pub(crate) const NAMES: [&str; 19] = [
     "TAMARISK JUNCTION",
     "ALDER STREET",
     "SECOND STREET",
@@ -18,6 +18,19 @@ pub(crate) const NAMES: [&str; 8] = [
     "PALLAS GASOLINE",
     "SUNUP",
     "ORRIN & SONS HARDWARE",
+    // Those of the city.
+    "MERIDIAN AVENUE",
+    "HOTEL PERIHELION",
+    "VESPER",
+    "TAMARISK TRUST",
+    "BRINDLE GROCERY",
+    "LINDEN RADIO",
+    "ODELL SHOES",
+    "THE LAST ORCHARD",
+    // Words that are nobody's.
+    "TONIGHT",
+    "PARKING",
+    "BUS",
 ];
 
 /// Whether a sign may say this: words of one name in their order, or digits, as on a board of prices.
@@ -77,6 +90,7 @@ pub(crate) fn curve(points: &[Flat], steps: usize) -> Vec<Flat> {
 }
 
 /// How wide a letter is and its lines, when it is 1 high.
+#[allow(clippy::too_many_lines, reason = "one list of letters")]
 fn letter(which: char) -> (f32, Vec<Vec<Flat>>) {
     let bowl = |y: f32, turn: Flat| arc([0.28, y], [0.28, 0.28], turn);
     let line = |points: &[Flat]| points.to_vec();
@@ -101,6 +115,14 @@ fn letter(which: char) -> (f32, Vec<Vec<Flat>>) {
             line(&[[0.0, 0.0], [0.29, 1.0], [0.58, 0.0]]),
             line(&[[0.09, 0.32], [0.49, 0.32]]),
         ],
+        'B' => {
+            let up = arc([0.27, 0.755], [0.24, 0.245], [1.0, -1.0]);
+            let low = arc([0.27, 0.255], [0.29, 0.255], [1.0, -1.0]);
+            vec![
+                both(line(&[[0.0, 0.0], [0.0, 1.0]]), &up),
+                [line(&[[0.0, 0.51]]), low, line(&[[0.0, 0.0]])].concat(),
+            ]
+        }
         'C' => vec![both(bowl(0.72, [0.1, 2.0]), &bowl(0.28, [2.0, 3.9]))],
         'D' => {
             let bow = arc([0.24, 0.7], [0.32, 0.3], [1.0, 0.0]);
@@ -155,6 +177,7 @@ fn letter(which: char) -> (f32, Vec<Vec<Flat>>) {
             both(line(&[[0.0, 1.0]]), &bowl(0.28, [2.0, 4.0])),
             &[[0.56, 1.0]],
         )],
+        'V' => vec![line(&[[0.0, 1.0], [0.29, 0.0], [0.58, 1.0]])],
         'W' => vec![line(&[
             [0.0, 1.0],
             [0.19, 0.0],

@@ -623,7 +623,7 @@ mod tests {
     #[test]
     fn the_ground_of_the_city_is_flat_and_no_mountain_reaches_it() {
         let map = Map::tamarisk();
-        let [west, east, north, south] = super::super::land::CITY;
+        let [west, east, north, south] = super::super::city::FLAT;
         for row in 0..=20_u8 {
             for column in 0..=20_u8 {
                 let [across, along] = [column, row].map(|n| f32::from(n) / 20.0);
@@ -632,11 +632,9 @@ mod tests {
                     north + (south - north) * along,
                 ];
                 assert_eq!(map.from_town(x, z), 0.0);
-                assert!(
-                    map.height(x, z).abs() < 0.12,
-                    "{x} {z}: {}",
-                    map.height(x, z)
-                );
+                // The land, and not the street or the walk that lies on it.
+                let high = super::super::land::height(x, z);
+                assert!(high.abs() < 0.12, "{x} {z}: {high}");
                 assert!(map.desert(x, z).table < -20.0, "{x} {z}");
             }
         }

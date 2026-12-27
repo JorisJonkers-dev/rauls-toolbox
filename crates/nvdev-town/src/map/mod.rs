@@ -3,6 +3,7 @@
 //! Where everything of the town is: streets, lots, poles, spots and views. The streets and the lots are on the grid of
 //! [`MODULE`](crate::kit::MODULE).
 
+pub(crate) mod city;
 mod desert;
 mod land;
 pub(crate) mod noise;
@@ -46,7 +47,8 @@ impl Map {
     /// there it rises to the height of the lots within 1.8 metres.
     #[must_use]
     pub fn height(&self, x: f32, z: f32) -> f32 {
-        road::height(x, z).unwrap_or_else(|| land::height(x, z))
+        let street = road::height(x, z).or_else(|| city::height(x, z));
+        street.unwrap_or_else(|| land::height(x, z))
     }
 
     /// The height of a point of the land as it is drawn, in steps of 8 units of a plugin, by its number to the east and to
@@ -146,7 +148,7 @@ impl Map {
         all.map(|(_, frame)| *frame).collect()
     }
 
-    /// The fifteen views, in the order of the tour.
+    /// The views, in the order of the tour.
     #[must_use]
     pub fn views(&self) -> &[View] {
         &self.views
@@ -328,11 +330,11 @@ mod tests {
     }
 
     #[test]
-    fn there_are_fifteen_views_with_names_of_their_own() {
+    fn there_are_nineteen_views_with_names_of_their_own() {
         let map = Map::tamarisk();
         let mut names: Vec<_> = map.views().iter().map(|view| view.name).collect();
         names.sort_unstable();
         names.dedup();
-        assert_eq!(names.len(), 15);
+        assert_eq!(names.len(), 19);
     }
 }
