@@ -17,6 +17,8 @@ use tracing::field::{Field, Visit};
 use tracing::span::{Attributes, Id, Record};
 use tracing::{Event, Level, Metadata, Subscriber};
 
+use crate::slow::Slow;
+
 /// How often the report of a run that goes on is written again.
 const WRITES: Duration = Duration::from_secs(2);
 /// The files of a run.
@@ -44,6 +46,8 @@ pub struct Keeps {
     run: PathBuf,
     baseline: PathBuf,
     state: Arc<Mutex<State>>,
+    /// The systems that were slow.
+    pub slow: Arc<Slow>,
 }
 
 /// A text in a file, whole or not at all.
@@ -77,6 +81,7 @@ impl Keeps {
                 said: BTreeMap::new(),
                 words: String::new(),
             })),
+            slow: Arc::default(),
         };
         keeps.is_at("the start");
         keeps.writes()?;
@@ -211,7 +216,7 @@ impl Keeps {
     }
 }
 
-/// Counts what the engine warns of.
+/// Counts what the engine warns of, and hears of its systems.
 struct Counts(Keeps);
 
 /// The words of an event. Bevy ends some spans with one that has none.
@@ -226,11 +231,11 @@ impl Visit for Words {
 
 impl Subscriber for Counts {
     fn enabled(&self, metadata: &Metadata<'_>) -> bool {
-        metadata.is_event() && *metadata.level() <= Level::WARN
+        (metadata.is_event() && *metadata.level() <= Level::WARN) || Slow::hears(metadata)
     }
 
-    fn new_span(&self, _: &Attributes<'_>) -> Id {
-        Id::from_u64(1)
+    fn new_span(&self, span: &Attributes<'_>) -> Id {
+        self.0.slow.knows(span)
     }
 
     fn record(&self, _: &Id, _: &Record<'_>) {}
@@ -247,9 +252,13 @@ impl Subscriber for Counts {
         }
     }
 
-    fn enter(&self, _: &Id) {}
+    fn enter(&self, _: &Id) {
+        Slow::begins();
+    }
 
-    fn exit(&self, _: &Id) {}
+    fn exit(&self, id: &Id) {
+        self.0.slow.ends(id);
+    }
 }
 
 #[cfg(test)]

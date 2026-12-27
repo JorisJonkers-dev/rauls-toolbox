@@ -6,6 +6,7 @@
 //! Only Linux says it. Elsewhere all numbers are nothing, and a stutter whose cause is in them has an unknown one.
 
 use std::collections::BTreeMap;
+use std::time::Duration;
 #[cfg(target_os = "linux")]
 use std::{fs::File, os::unix::fs::FileExt as _};
 
@@ -140,6 +141,14 @@ impl Thread {
     pub fn does(&self) -> String {
         "is unknown to the system".to_owned()
     }
+}
+
+/// How long the thread that asks had the processor since it began. Nothing when the system does not say it.
+#[must_use]
+pub fn own_time() -> Option<Duration> {
+    let text = std::fs::read_to_string("/proc/thread-self/schedstat").ok()?;
+    let ran = text.split_ascii_whitespace().next()?;
+    ran.parse().ok().map(Duration::from_nanos)
 }
 
 /// The memory of this program that is in use, in bytes.

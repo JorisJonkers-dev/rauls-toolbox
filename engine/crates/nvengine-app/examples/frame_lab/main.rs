@@ -37,6 +37,7 @@ mod compare;
 mod keeps;
 mod memory;
 mod passes;
+mod slow;
 mod suite;
 mod table;
 mod trip;

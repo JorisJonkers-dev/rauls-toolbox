@@ -271,6 +271,7 @@ mod tests {
             frames: frames.collect(),
             passes: Vec::new(),
             stutters: Vec::new(),
+            slow: BTreeMap::new(),
             ticks: 0,
             work: None,
             comes: false,
