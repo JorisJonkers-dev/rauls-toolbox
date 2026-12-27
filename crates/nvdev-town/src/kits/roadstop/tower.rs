@@ -6,15 +6,15 @@
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
 use super::dirt::{rust_below, water_below};
-use super::form::{
-    Build, Flat, GROUND, OUT, Point, Step, Tint, UP, WHITE, angle, band, bar, between, boxed,
-    channel, count, crate_of, face, places, plus, quad, solid, unit,
-};
-use super::letters::text;
 use super::look;
 use super::panes::shade;
 use super::room::lathe;
+use crate::form::{
+    Build, Flat, GROUND, OUT, Point, Step, Tint, UP, WHITE, angle, band, bar, between, boxed,
+    channel, count, crate_of, face, places, plus, quad, solid, unit,
+};
 use crate::kit::{Name, Part, Piece, Solid, State, sine_and_cosine};
+use crate::letters::text;
 
 /// The gallery round the tank, the wall of the tank above it, and the tip of the roof.
 const GALLERY: f32 = 17.4;

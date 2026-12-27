@@ -4,15 +4,15 @@
 
 use std::f32::consts::PI;
 
-use super::form::{
-    Build, Flat, GROUND, OUT, Plane, Point, Step, Tint, UP, WHITE, angle, band, bar, beam, boxed,
-    count, crate_of, cross, places, plus, ribs, unit,
-};
-use super::letters::{Stroke, Text, curve, plate, ring, text};
 use super::panes::shade;
 use super::tubes::{along as run, burns, feeder, glass, lamp, owl, sheet, trays};
 use super::{diner, look};
+use crate::form::{
+    Build, Flat, GROUND, OUT, Plane, Point, Step, Tint, UP, WHITE, angle, band, bar, beam, boxed,
+    count, crate_of, cross, places, plus, ribs, unit,
+};
 use crate::kit::{Frame, MODULE, Name, Piece, Socket, Solid, State};
+use crate::letters::{Stroke, Text, curve, plate, ring, text};
 
 fn piece(name: &str, state: State) -> Piece {
     Piece::new(Name::new("roadstop", name, state))
@@ -89,7 +89,7 @@ fn roof_sign(state: State) -> Piece {
             );
         });
     });
-    b.weather(|at, _| [1.0 - 0.18 * super::form::cloud(at, 0.4, 5); 3]);
+    b.weather(|at, _| [1.0 - 0.18 * crate::form::cloud(at, 0.4, 5); 3]);
     debug_assert_eq!(burning > 0, burns(state));
     let solid = Solid::Box {
         centre: [0.0, 0.6, 0.05],
@@ -372,7 +372,7 @@ fn body(b: &mut Build, outline: &[Flat], half: f32, surface: crate::kit::Surface
         for turned in [false, true] {
             let side = if turned { half } else { -half };
             let corners: Vec<Point> = outline.iter().map(|[x, y]| [*x, *y, side]).collect();
-            super::form::fill(part, &corners, [0.0, 0.0, side]);
+            crate::form::fill(part, &corners, [0.0, 0.0, side]);
         }
     });
 }
@@ -610,7 +610,7 @@ fn far_boards(b: &mut Build, surface: crate::kit::Surface, boards: &[(Vec<Flat>,
         for (outline, half) in boards {
             for side in [-*half, *half] {
                 let corners: Vec<Point> = outline.iter().map(|[x, y]| [*x, *y, side]).collect();
-                super::form::fill(part, &corners, [0.0, 0.0, side]);
+                crate::form::fill(part, &corners, [0.0, 0.0, side]);
             }
         }
         for x in [-0.4, 0.4] {

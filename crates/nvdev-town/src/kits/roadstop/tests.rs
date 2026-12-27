@@ -5,8 +5,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::form::{Point, count, cross, dot, plus};
 use super::{diner, kit, station};
+use crate::form::{Point, count, cross, dot, plus};
 use crate::kit::{Kind, MODULE, Map, Name, Piece, Space, Town, View, With, sine_and_cosine};
 use crate::write::{Put, Turn, problems};
 

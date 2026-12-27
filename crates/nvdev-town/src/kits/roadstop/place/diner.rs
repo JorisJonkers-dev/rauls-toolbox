@@ -5,9 +5,9 @@
 use std::f32::consts::{FRAC_PI_2, PI};
 
 use super::Set;
+use crate::form::count;
 use crate::kit::{Frame, MODULE, Placed, Space, State, Town};
 use crate::kits::roadstop::diner::{self, DEEP, LONG};
-use crate::kits::roadstop::form::count;
 use crate::kits::roadstop::room;
 
 /// Its corner, from the middle of its front.

@@ -3,7 +3,7 @@
 //! What the road stop is made of. Every different surface is a picture of its own in the memory of the card, so there are
 //! few, and small things take their colour as a tint of one of them.
 
-use super::form::Tint;
+use crate::form::Tint;
 use crate::kit::{Material, State, Surface};
 
 /// Tints for the cream enamel, which is the lightest paint here.

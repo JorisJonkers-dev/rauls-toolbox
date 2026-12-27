@@ -3,8 +3,8 @@
 //! Glass in frames: whole, cracked, or what is left of it, with boards over some of it, and blinds behind.
 
 use super::dirt::dust;
-use super::form::{Build, Flat, Plane, Tint, WHITE, bar, boxed, count, face, plus, quad};
 use super::look;
+use crate::form::{Build, Flat, Plane, Tint, WHITE, bar, boxed, count, face, plus, quad};
 use crate::kit::State;
 
 /// The plane of a window that faces the outside of a piece. To the right on it is to the east.

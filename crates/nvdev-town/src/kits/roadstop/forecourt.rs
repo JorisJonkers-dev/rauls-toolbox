@@ -6,17 +6,17 @@
 use std::f32::consts::{FRAC_PI_2, PI};
 
 use super::dirt::{chips_above, rust_below};
-use super::form::{
-    Build, Flat, GROUND, OUT, Plane, Point, Step, UP, WHITE, band, bar, beam, bend, between, boxed,
-    count, crate_of, face, fill, grid, joined, lengths, places, plus, quad, ribs, solid, unit,
-};
-use super::letters::{Stroke, plate, ring, text};
 use super::look;
 use super::panes::shade;
 use super::room::lathe;
 use super::station::TOP;
 use super::tubes::{lamp, owl, owl_lines, sheet, trays};
+use crate::form::{
+    Build, Flat, GROUND, OUT, Plane, Point, Step, UP, WHITE, band, bar, beam, bend, between, boxed,
+    count, crate_of, face, fill, grid, joined, lengths, places, plus, quad, ribs, solid, unit,
+};
 use crate::kit::{Frame, Kind, MODULE, Name, Part, Piece, Socket, Solid, State, sine_and_cosine};
+use crate::letters::{Stroke, plate, ring, text};
 
 /// How wide the canopy is, and how far it reaches from the building to the road.
 pub(super) const WIDE: f32 = 7.0 * MODULE;
@@ -166,7 +166,7 @@ fn canopy(state: State) -> Piece {
         crate_of(part, [0.0, y(-0.06), -0.08], [WIDE, y(0.0), 0.0], 0.006);
     });
     b.weather(|at, faces| {
-        let light = 1.0 - 0.16 * super::form::cloud(at, 1.1, 8);
+        let light = 1.0 - 0.16 * crate::form::cloud(at, 1.1, 8);
         if faces[1] < -0.5 {
             [light * 0.92, light * 0.9, light * 0.86]
         } else {
@@ -715,7 +715,7 @@ fn hose(b: &mut Build, x: f32) {
             [0.075, 0.82],
         ]
     };
-    let soft = super::letters::curve(&hang, 3);
+    let soft = crate::letters::curve(&hang, 3);
     let last = count(soft.len() - 1);
     let path: Vec<(Point, f32)> = soft
         .iter()

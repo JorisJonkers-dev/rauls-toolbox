@@ -6,12 +6,12 @@
 use std::f32::consts::{FRAC_PI_2, PI};
 
 use super::dirt::{drift, rust_below, splashes, water_below};
-use super::form::{
+use super::look;
+use super::panes::{blind, pane, rail, shade, window};
+use crate::form::{
     Build, Flat, GROUND, OUT, Point, Step, UP, WHITE, band, bar, bend, between, boxed, count,
     crate_of, face, grid, joined, lengths, places, plus, quad, ribs, straight,
 };
-use super::look;
-use super::panes::{blind, pane, rail, shade, window};
 use crate::kit::{Frame, Kind, MODULE, Name, Piece, Socket, Solid, State, sine_and_cosine};
 
 /// How long and how deep it is, in modules.
@@ -1017,7 +1017,7 @@ fn roof_2(state: State, name: &str, top: impl FnOnce(&mut Build)) -> Piece {
         if faces[1] < -0.5 {
             [0.74; 3]
         } else {
-            let n = 0.8 + 0.2 * super::form::cloud(at, 0.7, 5);
+            let n = 0.8 + 0.2 * crate::form::cloud(at, 0.7, 5);
             [n, n * 0.98, n * 0.95]
         }
     });
@@ -1073,7 +1073,7 @@ fn roof_round(state: State) -> Piece {
         if faces[1] < -0.5 {
             [0.74; 3]
         } else {
-            let n = 0.8 + 0.2 * super::form::cloud(at, 0.7, 6);
+            let n = 0.8 + 0.2 * crate::form::cloud(at, 0.7, 6);
             [n, n * 0.98, n * 0.95]
         }
     });

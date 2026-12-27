@@ -2,10 +2,10 @@
 
 //! Glass tubes that glow, and those that no longer do. A piece with a tube that burns is a lamp, and one without is dark.
 
-use super::form::{Build, Flat, Plane, Point, Tint, UP, WHITE, crate_of, face, plus, unit};
-use super::letters::{Stroke, curve, plate, ring};
 use super::look;
+use crate::form::{Build, Flat, Plane, Point, Tint, UP, WHITE, crate_of, face, plus, unit};
 use crate::kit::{Kind, Lamp, State, Surface};
+use crate::letters::{Stroke, curve, plate, ring};
 
 /// How a lamp of this kit is in a state: it burns, it flickers, or it is dead.
 pub(super) fn lamp(state: State, colour: [u8; 3], radius: f32) -> Kind {
@@ -87,7 +87,7 @@ pub(super) fn trays(
     body: (Surface, Tint),
     colour: [u8; 3],
 ) -> usize {
-    let section = super::letters::tray(wide, front);
+    let section = crate::letters::tray(wide, front);
     let mut burning = 0;
     let mut letter = usize::MAX;
     let [mut here, mut dead] = [true, false];
