@@ -168,8 +168,13 @@ fn shine(
         let way = Transform::default().looking_to(-light.from, light.from.any_orthonormal_vector());
         (sun, way)
     });
+    let (now, place) = sun;
     for (mut light, mut way) in &mut suns {
-        (*light, *way) = sun;
+        // The rest is what a part switched on.
+        light.color = now.color;
+        light.illuminance = now.illuminance;
+        light.shadow_maps_enabled = now.shadow_maps_enabled;
+        *way = place;
     }
 }
 
@@ -188,8 +193,14 @@ fn linear(colour: Vec3) -> Color {
     LinearRgba::rgb(colour.x, colour.y, colour.z).into()
 }
 
-/// Hangs up, changes and takes away the lamps that a frame names, and touches no other.
-fn hang(mut commands: Commands<'_, '_>, mut lights: ResMut<'_, Lights>) {
+/// Hangs up, changes and takes away the lamps that a frame names, and touches no other. One that changes keeps what a part switched
+/// on.
+fn hang(
+    mut commands: Commands<'_, '_>,
+    mut lights: ResMut<'_, Lights>,
+    bulbs: Query<'_, '_, &PointLight>,
+    spots: Query<'_, '_, &SpotLight>,
+) {
     let (changes, off) = lights
         .inbox
         .with(|news| (std::mem::take(&mut news.lamps), news.off));
@@ -209,9 +220,9 @@ fn hang(mut commands: Commands<'_, '_>, mut lights: ResMut<'_, Lights>) {
         let Some(state) = state else { continue };
         let lamp = same.map_or_else(|| commands.spawn(SceneLamp(id)).id(), |(lamp, _)| lamp);
         let mut entity = commands.entity(lamp);
-        match spot(&state) {
+        match spot(&state, spots.get(lamp).copied().unwrap_or_default()) {
             Some(spot) => entity.insert(spot),
-            None => entity.insert(bulb(&state)),
+            None => entity.insert(bulb(&state, bulbs.get(lamp).copied().unwrap_or_default())),
         };
         lights.lamps.insert(id, (lamp, is_spot));
     }
@@ -220,24 +231,24 @@ fn hang(mut commands: Commands<'_, '_>, mut lights: ResMut<'_, Lights>) {
 /// The strength of a lamp for Bevy. It counts a lamp by the light that goes to all sides, and spreads that over them.
 const ALL_SIDES: f32 = 4.0 * PI * LampState::WHITE;
 
-/// A lamp that shines to all sides.
+/// A lamp that shines to all sides, with the rest of what it was before.
 ///
 /// Its exponent stands where Bevy has the size of a lamp, because `light.wesl` has nothing else from this side. Bevy itself
 /// uses the size for gloss and for soft shadows, and neither is on.
-fn bulb(lamp: &LampState) -> (PointLight, Transform) {
+fn bulb(lamp: &LampState, before: PointLight) -> (PointLight, Transform) {
     let light = PointLight {
         color: linear(lamp.colour),
         intensity: ALL_SIDES,
         range: lamp.radius,
         radius: lamp.exponent,
         shadow_maps_enabled: lamp.shadow,
-        ..PointLight::default()
+        ..before
     };
     (light, Transform::from_translation(lamp.place))
 }
 
-/// A lamp that shines in a cone. Nothing for one that does not.
-fn spot(lamp: &LampState) -> Option<(SpotLight, Transform)> {
+/// A lamp that shines in a cone, with the rest of what it was before. Nothing for one that does not.
+fn spot(lamp: &LampState, before: SpotLight) -> Option<(SpotLight, Transform)> {
     let cone = lamp.spot.as_ref()?;
     let outer_angle = (cone.angle / 2.0).min(WIDEST);
     let light = SpotLight {
@@ -248,7 +259,7 @@ fn spot(lamp: &LampState) -> Option<(SpotLight, Transform)> {
         shadow_maps_enabled: lamp.shadow,
         outer_angle,
         inner_angle: outer_angle * EVEN,
-        ..SpotLight::default()
+        ..before
     };
     let any = cone.direction.any_orthonormal_vector();
     let way = Transform::from_translation(lamp.place).looking_to(cone.direction, any);
