@@ -157,6 +157,16 @@ fn all_steps() {
     );
     step("the fog grows from its near end to its far one", light::fog);
     step("a room has the lamps of its plugin", light::of_a_plugin);
+    of_surfaces(&mut step);
+    of_movement(&mut step);
+    step("another backend leaves nothing", another_backend);
+}
+
+/// Draws what a step has to show, and looks at it.
+type Step<'a> = &'a mut dyn FnMut(&str, fn(&mut Shown));
+
+/// What the textures of the ground and of a thing do with light.
+fn of_surfaces(step: Step) {
     step("the ground leans as its textures say", shapes::leaning);
     step("the ground shines as its textures say", shapes::shining);
     step("a thing leans as its textures say", surfaces::leaning);
@@ -167,6 +177,10 @@ fn all_steps() {
     );
     step("a thing glows in the dark", surfaces::glowing);
     step("a thing is mixed with what is behind it", surfaces::mixing);
+}
+
+/// The pictures of the normals and of the movement.
+fn of_movement(step: Step) {
     step(
         "nothing changes when somebody asks for the normals and the movement",
         before::change_nothing,
@@ -177,7 +191,6 @@ fn all_steps() {
     step("the ground faces where it leans", before::of_the_ground);
     step("so do things", before::of_things);
     step("both pictures are gone", before::gone);
-    step("another backend leaves nothing", another_backend);
 }
 
 fn say_why() {
