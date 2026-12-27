@@ -225,7 +225,6 @@ fn a_text_that_was_changed_after_it_was_compiled_pairs_nothing() {
         ("count + mua who", "mua who + count", Expression),
         ("CoinOfTheOwner 5", "CoinOfTheOwner 6", Arguments),
         ("CoinOfTheOwner 5", "CoinOfTheOwner", Arguments),
-        ("CoinOfTheOwner 5", "CoinOfTheOwner 5 1", Arguments),
         ("who.MadeUpGive", "MadeUpGive", Statements),
         ("    return\n", "", Statements),
         ("  endif\n", "  MadeUpMove\n  endif\n", Statements),
@@ -259,6 +258,46 @@ fn a_text_in_quotes_that_the_bytes_do_not_have_is_a_changed_text() {
     let text = EXTENDED.replace("a;b", "a;c");
     let calls = calls_of(&[(&text, &extended_calls())]);
     assert_eq!(calls.scripts.misfits, [(Misfit::Arguments, 1)].into());
+}
+
+#[test]
+fn what_the_compiler_of_the_game_leaves_out_is_no_change() {
+    let changes = [
+        ("Begin GameMode", "=== ===\nBegin GameMode"),
+        ("Begin GameMode", ": MadeUpMove :\nBegin GameMode"),
+        ("    MadeUpGive Coin", "    .MadeUpGive Coin"),
+        ("CoinOfTheOwner, -2", "\"CoinOfTheOwner\" -2"),
+    ];
+    for (from, to) in changes {
+        assert_eq!(PLAIN.matches(from).count(), 1, "{from}");
+        let calls = calls_of(&[(&PLAIN.replace(from, to), &plain())]);
+        assert_eq!(calls.scripts.fitting, 1, "{from} -> {to}");
+        assert_eq!(calls.pairs, calls_of(&[(PLAIN, &plain())]).pairs);
+    }
+    // With a reference in the bytes, the dot had something before it.
+    let calls = calls_of(&[(&PLAIN.replace("who.MadeUp", ".MadeUp"), &plain())]);
+    assert_eq!(calls.scripts.misfits, [(Misfit::Statements, 1)].into());
+}
+
+#[test]
+fn a_text_in_quotes_can_be_a_number_of_a_list() {
+    let ins = [Ins::Call(
+        None,
+        ASK,
+        Some(arg::block(&[arg::code(7), arg::int(3)])),
+    )];
+    for (text, fitting) in [
+        ("MadeUpAsk \"Coins found\", 3", 1),
+        ("MadeUpAsk \"Coins found\" 3", 1),
+        ("MadeUpAsk \"Coins found\" 4", 0),
+        ("MadeUpAsk \"Coins found\"", 0),
+        ("MadeUpAsk \"Coins found\" 3 3", 0),
+        ("MadeUpAsk 3 \"Coins found\"", 0),
+    ] {
+        let calls = calls_of(&[(text, &ins)]);
+        assert_eq!(calls.scripts.fitting, fitting, "{text}");
+        assert_eq!(calls.pairs.len() as u64, fitting);
+    }
 }
 
 /// The text that a script could have been compiled from, with a made-up name for each number.

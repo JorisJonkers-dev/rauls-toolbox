@@ -28,7 +28,7 @@ impl Doubt {
                 "another name has the same number: one function with two names, or a changed text"
             }
             Self::AnotherOrigin => "the number is in the range of another origin",
-            Self::SeenOnce => "it was seen once, inside the arguments of another call",
+            Self::SeenOnce => "one script has it, at a call of which less is compared",
         }
     }
 }
@@ -76,6 +76,10 @@ impl Count {
         };
         row("All with compiled bytes", &|one| one.all);
         row("The text fits", &|one| one.fitting);
+        row(
+            "Of these, with words behind a call that the bytes do not have",
+            &|one| one.fitting_with_more,
+        );
         row("There is no text", &|one| one.without_text);
         for why in Misfit::ALL {
             let what = format!("It does not fit: {}", why.words());
@@ -114,16 +118,19 @@ impl Count {
 
     fn functions(&self, known: &Known, out: &mut String) {
         *out += "\n## The functions\n\n\
-                 A number is there when it is certain.\n\n\
-                 | Function | Mods | Calls | In the game | Number | How far | Family |\n\
-                 | --- | ---: | ---: | ---: | --- | --- | --- |\n";
+                 A number is there when nothing speaks against it. `Seen` says in how many different scripts the \
+                 text has the name where the bytes have that number, and 0 means that only our row has it. A text in which \
+                 only the name was changed fits too, so one or two scripts say less.\n\n\
+                 | Function | Mods | Calls | In the game | Number | Seen | How far | Family |\n\
+                 | --- | ---: | ---: | ---: | --- | ---: | --- | --- |\n";
         for one in &self.functions {
             let _ = writeln!(
                 out,
-                "| `{}` | {} | {} | {} | {} |",
+                "| `{}` | {} | {} | {} | {} | {} |",
                 one.name,
                 uses(&one.uses),
                 number(one.number),
+                one.seen,
                 state(one.state),
                 title(one.family.as_deref(), known),
             );
@@ -160,12 +167,12 @@ impl Count {
             );
         }
         *out += "\n## Names that were not paired\n\n\
-                 | Name | Numbers, and how often each | Why |\n| --- | --- | --- |\n";
+                 | Name | Numbers, and how many scripts have each | Why |\n| --- | --- | --- |\n";
         for doubt in Doubt::ALL {
             for one in self.unpaired.iter().filter(|one| one.doubt == doubt) {
                 let numbers = one.numbers.iter();
                 let numbers: Vec<String> = numbers
-                    .map(|(its, times)| format!("{} ({times})", number(Some(*its))))
+                    .map(|(its, scripts)| format!("{} ({scripts})", number(Some(*its))))
                     .collect();
                 let (numbers, why) = (numbers.join(", "), doubt.words());
                 let _ = writeln!(out, "| `{}` | {numbers} | {why} |", one.name);
@@ -173,16 +180,16 @@ impl Count {
         }
         let _ = writeln!(
             out,
-            "\n{} statements have calls in their arguments that contradict the certain pairs. They paired nothing.",
+            "\n{} statements of which less is compared contradict the certain pairs. They paired nothing.",
             self.contradicting
         );
     }
 
     /// A line for each function, with tabs between: the name, the number or nothing, the mods, their calls, the calls of
-    /// the game, and how far it is.
+    /// the game, how far it is, and in how many different scripts the name and the number were seen together.
     #[must_use]
     pub fn lines(&self) -> String {
-        let mut out = String::from("function\tnumber\tmods\tcalls\tin the game\thow far\n");
+        let mut out = String::from("function\tnumber\tmods\tcalls\tin the game\thow far\tseen\n");
         for one in &self.functions {
             let Uses {
                 mods,
@@ -191,10 +198,11 @@ impl Count {
             } = one.uses;
             let _ = writeln!(
                 out,
-                "{}\t{}\t{mods}\t{calls}\t{in_the_game}\t{}",
+                "{}\t{}\t{mods}\t{calls}\t{in_the_game}\t{}\t{}",
                 one.name,
                 number(one.number),
                 state(one.state),
+                one.seen,
             );
         }
         out

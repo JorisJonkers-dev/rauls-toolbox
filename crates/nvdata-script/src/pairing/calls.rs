@@ -34,6 +34,8 @@ pub struct Scripts {
     pub without_text: u64,
     /// Those whose text says what the bytes say.
     pub fitting: u64,
+    /// Those of them where more words stand behind the arguments of a call than the bytes have.
+    pub fitting_with_more: u64,
     /// Those whose text does not, by the reason.
     pub misfits: BTreeMap<Misfit, u64>,
     /// Those that call a function of an extender or of a plugin of one.
@@ -48,6 +50,7 @@ impl Scripts {
         self.damaged += other.damaged;
         self.without_text += other.without_text;
         self.fitting += other.fitting;
+        self.fitting_with_more += other.fitting_with_more;
         self.extended += other.extended;
         self.extended_fitting += other.extended_fitting;
         for (why, times) in &other.misfits {
@@ -66,8 +69,11 @@ pub struct Calls {
     pub texts: u64,
     /// The calls whose name and number are both known, by the name in lower case.
     pub(super) pairs: BTreeMap<(String, u16), u64>,
-    /// The calls inside the arguments of a call, each with its name, for every such statement of a script. The key stands
-    /// for the bytes of the script, so a copy of a script is no second one.
+    /// The scripts that have each of `pairs`. The key stands for the bytes of the script, so a copy of a script is no
+    /// second one.
+    pub(super) seen_in: BTreeMap<(String, u16), BTreeSet<u64>>,
+    /// The calls of which less was compared, each with its name: those inside the arguments of a call, for every such
+    /// statement of a script, and those behind whose arguments more words stand. By the same key as in `seen_in`.
     pub(super) inside: BTreeMap<u64, BTreeSet<Vec<(String, u16)>>>,
     /// Words of texts where a function can stand, in lower case.
     pub(super) words: BTreeMap<String, u64>,
@@ -118,12 +124,15 @@ impl Calls {
             match fit(&text, &steps, script.variables) {
                 Ok(calls) => {
                     self.scripts.fitting += 1;
+                    let has_more = calls.iter().any(|call| call.has_more);
+                    self.scripts.fitting_with_more += u64::from(has_more);
                     self.scripts.extended_fitting += u64::from(extended);
-                    let lists = self.fitted(&text, &calls, known, inside);
+                    let mut key = DefaultHasher::new();
+                    script.bytes.hash(&mut key);
+                    let key = key.finish();
+                    let lists = self.fitted(key, &text, &calls, known, inside);
                     if !lists.is_empty() {
-                        let mut key = DefaultHasher::new();
-                        script.bytes.hash(&mut key);
-                        self.inside.entry(key.finish()).or_default().extend(lists);
+                        self.inside.entry(key).or_default().extend(lists);
                     }
                     return;
                 }
@@ -140,9 +149,10 @@ impl Calls {
         }
     }
 
-    /// Adds the calls of a script whose text fits. Gives those inside the arguments of others, statement by statement.
+    /// Adds the calls of a script whose text fits. Gives those of which less was compared, statement by statement.
     fn fitted(
         &mut self,
+        script: u64,
         text: &Text<'_>,
         calls: &[Fitted<'_, '_>],
         known: &Known,
@@ -159,7 +169,14 @@ impl Calls {
                 if name < spelling.as_str() {
                     name.clone_into(spelling);
                 }
-                *self.pairs.entry((key, call.number)).or_default() += 1;
+                if call.has_more {
+                    *self.numbers.entry(call.number).or_default() += 1;
+                    lists.insert(vec![(key, call.number)]);
+                } else {
+                    let pair = (key, call.number);
+                    self.seen_in.entry(pair.clone()).or_default().insert(script);
+                    *self.pairs.entry(pair).or_default() += 1;
+                }
             } else {
                 *self.numbers.entry(call.number).or_default() += 1;
             }
@@ -209,6 +226,9 @@ impl Calls {
         self.scripts.add(&other.scripts);
         self.texts += other.texts;
         add_all(&mut self.pairs, other.pairs);
+        for (pair, scripts) in other.seen_in {
+            self.seen_in.entry(pair).or_default().extend(scripts);
+        }
         for (key, lists) in other.inside {
             self.inside.entry(key).or_default().extend(lists);
         }

@@ -9,9 +9,9 @@ use super::known::Known;
 use crate::decode::op;
 use crate::names::State;
 
-/// A call inside the arguments of another has to be seen with its name in so many different scripts before the two are
-/// paired, because less of the text is compared there.
-const SEEN_INSIDE: u64 = 2;
+/// A call of which less is compared, inside the arguments of another or with more words behind it, has to be seen with its
+/// name in so many different scripts before the two are paired.
+const SEEN_INSIDE: usize = 2;
 
 /// How often something is called.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
@@ -31,6 +31,9 @@ pub struct Called {
     pub name: String,
     /// The number by which a compiled script calls it, when that is certain.
     pub number: Option<u16>,
+    /// In how many different scripts the two were seen together. It is 0 when only a row has the number. A text in which
+    /// only this name was changed fits too, so a pair that was seen in one or two scripts says less.
+    pub seen: u64,
     /// How often it is called.
     pub uses: Uses,
     /// The id of its family, when it is on the list of functions.
@@ -61,7 +64,7 @@ pub enum Doubt {
     TwoNames,
     /// A page gives the number to another origin than that of the function.
     AnotherOrigin,
-    /// It was seen only inside the arguments of a call, and in one script.
+    /// It was seen in one script only, at a call of which less is compared.
     SeenOnce,
 }
 
@@ -70,7 +73,7 @@ pub enum Doubt {
 pub struct Unpaired {
     /// The name.
     pub name: String,
-    /// The numbers, with how often each stands there. A number of a row that no script has is there with 0.
+    /// The numbers, with how many different scripts have each. A number of a row that no script has is there with 0.
     pub numbers: Vec<(u16, u64)>,
     /// Why.
     pub doubt: Doubt,
@@ -100,7 +103,7 @@ pub struct Count {
     pub of_the_mods: Scripts,
     /// The conditions and the text files, of the game and of the mods together.
     pub others: [u64; 2],
-    /// How many statements have calls in their arguments that contradict what is certain. None of their calls is paired.
+    /// How many statements of which less is compared contradict what is certain. None of their calls is paired.
     pub contradicting: u64,
     /// How many functions that a condition can name have a number that is 0x1000 more in a compiled script, and how many
     /// have another. No page that was read says how the two belong together.
@@ -110,23 +113,24 @@ pub struct Count {
 /// The pairs that are certain, both ways.
 #[derive(Default)]
 struct Settled {
-    numbers: BTreeMap<String, u16>,
+    /// With how many scripts they were seen together in.
+    numbers: BTreeMap<String, (u16, u64)>,
     names: BTreeMap<u16, String>,
     unpaired: Vec<Unpaired>,
     contradicting: u64,
 }
 
-/// The numbers of each name with how often they were seen together, and the names of each number.
+/// The numbers of each name with the scripts that they were seen together in, and the names of each number.
 #[derive(Default)]
 struct Evidence {
-    numbers: BTreeMap<String, BTreeMap<u16, u64>>,
+    numbers: BTreeMap<String, BTreeMap<u16, BTreeSet<u64>>>,
     names: BTreeMap<u16, BTreeSet<String>>,
 }
 
 impl Evidence {
-    fn add(&mut self, name: &str, number: u16, times: u64) {
+    fn add(&mut self, name: &str, number: u16, scripts: impl IntoIterator<Item = u64>) {
         let numbers = self.numbers.entry(name.to_owned()).or_default();
-        *numbers.entry(number).or_default() += times;
+        numbers.entry(number).or_default().extend(scripts);
         self.names
             .entry(number)
             .or_default()
@@ -196,9 +200,11 @@ impl Tally {
         }
         let functions = functions.into_iter().map(|(key, uses)| {
             let function = known.get(&key);
+            let (number, seen) = settled.numbers.get(&key).copied().unzip();
             Called {
                 name: self.written(&key, known),
-                number: settled.numbers.get(&key).copied(),
+                number,
+                seen: seen.unwrap_or_default(),
                 uses,
                 family: function.and_then(|function| function.family.clone()),
                 state: function.map_or(State::NoRow, |function| function.state),
@@ -221,7 +227,7 @@ impl Tally {
             of_the_mods.add(&calls.scripts);
         }
         let mut like_in_conditions = [0, 0];
-        for (name, number) in &settled.numbers {
+        for (name, (number, _)) in &settled.numbers {
             if let Some(own) = known.number_in_conditions(name) {
                 like_in_conditions[usize::from(*number != op::FIRST_FUNCTION + own)] += 1;
             }
@@ -251,16 +257,16 @@ impl Tally {
             .map_or_else(|| key.to_owned(), String::clone)
     }
 
-    /// First the calls whose whole statement was compared. Those inside the arguments of a call are then only believed
-    /// where they contradict none of them.
+    /// First the calls whose whole statement was compared. Those of which less was compared are then only believed where
+    /// they contradict none of them.
     fn settle(&self, known: &Known) -> Settled {
         let mut sure = Evidence::default();
         for (number, name) in known.numbered() {
-            sure.add(&name.to_ascii_lowercase(), number, 0);
+            sure.add(&name.to_ascii_lowercase(), number, []);
         }
         for calls in self.all() {
-            for ((name, number), times) in &calls.pairs {
-                sure.add(name, *number, *times);
+            for ((name, number), scripts) in &calls.seen_in {
+                sure.add(name, *number, scripts.iter().copied());
             }
         }
         let mut settled = Settled::default();
@@ -272,7 +278,7 @@ impl Tally {
             }
         }
         let mut inside = Evidence::default();
-        for lists in scripts.into_values() {
+        for (script, lists) in scripts {
             let mut of_the_script = BTreeSet::new();
             for list in lists {
                 let fits = |(name, number): &(String, u16)| {
@@ -289,13 +295,13 @@ impl Tally {
             }
             for (name, number) in of_the_script {
                 if !sure.numbers.contains_key(name) {
-                    inside.add(name, *number, 1);
+                    inside.add(name, *number, [script]);
                 }
             }
         }
         for (evidence, least) in [(&sure, 0), (&inside, SEEN_INSIDE)] {
             for (name, numbers) in &evidence.numbers {
-                let few = numbers.values().any(|times| *times < least);
+                let few = numbers.values().any(|scripts| scripts.len() < least);
                 let doubt = evidence
                     .doubt(name, known)
                     .or(few.then_some(Doubt::SeenOnce));
@@ -304,12 +310,13 @@ impl Tally {
                         name: self.written(name, known),
                         numbers: numbers
                             .iter()
-                            .map(|(number, times)| (*number, *times))
+                            .map(|(number, scripts)| (*number, scripts.len() as u64))
                             .collect(),
                         doubt,
                     });
-                } else if let Some(number) = numbers.keys().next() {
-                    settled.numbers.insert(name.clone(), *number);
+                } else if let Some((number, scripts)) = numbers.first_key_value() {
+                    let seen = scripts.len() as u64;
+                    settled.numbers.insert(name.clone(), (*number, seen));
                     settled.names.insert(*number, name.clone());
                 }
             }

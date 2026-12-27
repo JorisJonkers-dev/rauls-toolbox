@@ -37,6 +37,7 @@ fn a_text_that_fits_its_bytes_gives_the_number_of_every_name() {
         ]
     );
     assert_eq!(count.of_the_mods.fitting, 1);
+    assert_eq!(called(&count, "MadeUpAsk").seen, 1);
     assert_eq!((&*count.unnamed, &*count.unpaired), (&[][..], &[][..]));
     // How far they are comes from the rows and the list.
     assert_eq!(called(&count, "MadeUpAsk").state, State::Body);
@@ -160,6 +161,49 @@ fn calls_inside_arguments_are_paired_when_two_scripts_agree() {
 }
 
 #[test]
+fn a_copy_of_a_script_is_no_second_one_that_has_the_pair() {
+    let plain = plain();
+    let give = ("MadeUpGive", &[Ins::Call(None, GIVE, None)][..]);
+    let of = |mods| {
+        let count = count_of(mods, &known());
+        let give = called(&count, "MadeUpGive");
+        (give.uses.mods, give.uses.calls, give.seen)
+    };
+    let one = calls_of(&[(PLAIN, &plain)]);
+    assert_eq!(of(vec![one.clone(), one.clone()]), (2, 4, 1));
+    assert_eq!(
+        of(vec![calls_of(&[(PLAIN, &plain), (PLAIN, &plain)])]),
+        (1, 4, 1)
+    );
+    assert_eq!(of(vec![one, calls_of(&[give])]), (2, 3, 2));
+}
+
+#[test]
+fn a_call_with_more_words_than_the_bytes_have_is_paired_when_two_scripts_agree() {
+    let give = |text| (text, &[Ins::Call(None, GIVE, None), Ins::Return][..]);
+    let more = give("MadeUpGive CoinOfTheOwner 5\nreturn");
+    let one = count_of(vec![calls_of(&[more])], &known());
+    assert_eq!(one.unpaired[0].doubt, Doubt::SeenOnce);
+    assert_eq!((one.functions.len(), one.unnamed[0].number), (0, GIVE));
+    assert_eq!(
+        (one.of_the_mods.fitting, one.of_the_mods.fitting_with_more),
+        (1, 1)
+    );
+
+    let other = ("MadeUpGive == 1", &[Ins::Call(None, GIVE, None)][..]);
+    let two = count_of(vec![calls_of(&[more, other])], &known());
+    assert_eq!(rows(&two), [("MadeUpGive", Some(GIVE), 1, 2)]);
+    assert_eq!(called(&two, "MadeUpGive").seen, 2);
+    assert_eq!((&*two.unpaired, two.contradicting), (&[][..], 0));
+
+    // A text that fits whole says that the function has another name.
+    let whole = give("MadeUpAsk\nreturn");
+    let three = count_of(vec![calls_of(&[more, other, whole])], &known());
+    assert_eq!(rows(&three), [("MadeUpAsk", Some(GIVE), 1, 3)]);
+    assert_eq!(three.contradicting, 2);
+}
+
+#[test]
 fn calls_inside_arguments_do_not_speak_against_a_whole_statement() {
     let inner = (EXTENDED, &*extended_calls());
     // Here the function has another number, and the whole statement was compared.
@@ -273,6 +317,7 @@ fn a_function_of_a_row_with_a_number_is_named_without_any_text() {
     calls.script(&script, &known, inside);
     let count = count_of(vec![calls], &known);
     assert_eq!(rows(&count), [("MadeUpMove", Some(MOVE), 1, 1)]);
+    assert_eq!(called(&count, "MadeUpMove").seen, 0);
 }
 
 #[test]
@@ -345,5 +390,6 @@ fn the_page_puts_the_family_first_whose_missing_functions_most_mods_call() {
     // The other family is called too, and its function has a body.
     let second = page.find("What comes second | 0 | 1 | 0").expect(&page);
     assert!(families < second);
-    assert!(page.contains("| `MadeUpGive` | 2 | 2 | 0 | 0x1002 | no row | What comes first |"));
+    // Both mods have the same script, so one script has the pair.
+    assert!(page.contains("| `MadeUpGive` | 2 | 2 | 0 | 0x1002 | 1 | no row | What comes first |"));
 }

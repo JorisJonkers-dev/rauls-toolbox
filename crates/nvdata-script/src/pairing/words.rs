@@ -84,7 +84,7 @@ pub(super) enum Kind {
     Call,
     /// `x = 1` and its like, the short form of `Let` (`xnvse-loops-and-language.md`, C17).
     Store,
-    /// It begins with something that no statement begins with.
+    /// It begins with a sign or a number, and no statement does.
     Unknown,
 }
 
@@ -253,6 +253,10 @@ fn number_at(text: &str) -> Option<(f64, usize)> {
 }
 
 fn line_of(mut bits: Vec<Bit<'_>>) -> Line<'_> {
+    // A dot with nothing before it is left out, and the call has no reference: `[observed]`, 16 scripts of the two games.
+    if matches!(&*bits, [dot, word, ..] if dot.is_sign(".") && word.word().is_some()) {
+        bits.remove(0);
+    }
     let kind = kind_of(&bits);
     if !matches!(kind, Kind::Call | Kind::Store | Kind::Unknown) {
         bits.remove(0);

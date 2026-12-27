@@ -172,6 +172,10 @@ pub(super) struct Fitted<'t, 'p> {
     /// The name, unless the statement is the short form of one that has a name.
     pub name: Option<&'t str>,
     pub number: u16,
+    /// More stands behind the arguments than the bytes have. The compiler of the game leaves it out: `[observed]`, 205
+    /// scripts in the files of the two games compared with their bytes. A text that was changed later looks the same, so
+    /// one such call proves nothing.
+    pub has_more: bool,
     /// What the text gives to the function and the bytes of it, when nobody but the extender can read them.
     pub inside: Option<(Vec<Bit<'t>>, &'p [u8])>,
 }
@@ -193,8 +197,10 @@ pub(super) fn fit<'t, 'p>(
         calls: Vec::new(),
     };
     let mut steps = steps.iter();
-    let lines = text.lines.iter();
-    for line in lines.filter(|line| line.kind != Kind::Variable) {
+    // No statement begins like an unknown line, and the compiler of the game leaves it out: `[observed]`, 21 scripts of the
+    // two games, most of them with a row of `=` or `-`.
+    let has_a_statement = |line: &&Line<'_>| !matches!(line.kind, Kind::Variable | Kind::Unknown);
+    for line in text.lines.iter().filter(has_a_statement) {
         both.statement(line, steps.next().ok_or(Misfit::Statements)?)?;
     }
     match steps.next() {
@@ -260,17 +266,18 @@ impl<'t, 'p> Both<'_, 't, 'p> {
                 }
             }
             (Kind::Call, Step::Call(call)) => {
-                if self.call(bits, 0, call, false)? == bits.len() {
-                    Ok(())
-                } else {
-                    Err(Misfit::Arguments)
+                let ends = self.call(bits, 0, call, false)?;
+                if let Some(call) = self.calls.last_mut() {
+                    call.has_more = ends < bits.len();
                 }
+                Ok(())
             }
             (Kind::Store, Step::Call(call)) if call.opcode >= FIRST_OF_THE_EXTENDER => {
                 let bytes = unread(call).ok_or(Misfit::Statements)?;
                 self.calls.push(Fitted {
                     name: None,
                     number: call.opcode,
+                    has_more: false,
                     inside: Some((bits.clone(), bytes)),
                 });
                 Ok(())
@@ -394,6 +401,7 @@ impl<'t, 'p> Both<'_, 't, 'p> {
         let mut fitted = Fitted {
             name: Some(name.name),
             number: call.opcode,
+            has_more: false,
             inside: None,
         };
         let ends = if let Some(bytes) = unread(call) {
@@ -405,7 +413,8 @@ impl<'t, 'p> Both<'_, 't, 'p> {
             };
             let given = &bits[name.ends..ends];
             // When something was read before them, a part of a text can be in that.
-            if call.args.len() == 1 && !has_every_quote(given, bytes) {
+            let is_said = has_every_quote(given, bytes) || is_a_word_of_a_list(given, bytes);
+            if call.args.len() == 1 && !is_said {
                 return Err(Misfit::Arguments);
             }
             fitted.inside = Some((given.to_vec(), bytes));
@@ -451,6 +460,8 @@ impl<'t, 'p> Both<'_, 't, 'p> {
             Arg::Float(value) => number
                 .filter(|(number, _)| is_near(*number, *value))
                 .map(|(_, ends)| ends),
+            // The name of a form can stand in quotes too: `[observed]`, two scripts of the two games.
+            Arg::Ref(_) if matches!(first.piece, Piece::Quoted(_)) => Some(at + 1),
             Arg::Ref(_) => name
                 .filter(|name| name.owner.is_none())
                 .map(|name| name.ends),
@@ -507,4 +518,23 @@ fn has_every_quote(bits: &[Bit<'_>], bytes: &[u8]) -> bool {
             .any(|some| some == text.as_bytes()),
         _ => true,
     })
+}
+
+/// Whether a text in quotes is a word of a list, and the bytes have its number in that list: two bytes, and then the whole
+/// numbers that follow it in the text: `[observed]` for two functions, in 40 scripts of the two games.
+fn is_a_word_of_a_list(bits: &[Bit<'_>], bytes: &[u8]) -> bool {
+    let (Some((first, others)), Some(mut bytes)) = (bits.split_first(), bytes.get(2..)) else {
+        return false;
+    };
+    for bit in others.iter().filter(|bit| !bit.is_sign(",")) {
+        let Some(([b'n', value @ ..], rest)) = bytes.split_first_chunk::<5>() else {
+            return false;
+        };
+        let value = f64::from(i32::from_le_bytes(*value));
+        if !matches!(bit.piece, Piece::Number(number) if is_near(number, value)) {
+            return false;
+        }
+        bytes = rest;
+    }
+    matches!(first.piece, Piece::Quoted(_)) && bytes.is_empty()
 }
