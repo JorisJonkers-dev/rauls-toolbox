@@ -2,6 +2,7 @@
 //! Particles that are made up, from the tables of the testkit.
 
 mod broken;
+mod play;
 mod written;
 
 use nvdata_testkit::nif::{Bytes, NifBuilder};
