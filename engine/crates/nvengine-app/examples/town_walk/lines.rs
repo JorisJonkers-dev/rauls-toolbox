@@ -10,12 +10,15 @@ use std::time::Duration;
 
 use bevy::ecs::world::World;
 use nvdata_resolve::RecordKind;
+use nvengine_actors::FilesOfPeople;
 use nvengine_assets::{AssetError, AssetReport};
 use nvengine_loop::RunningGame;
 use nvengine_places::far::FarLand;
 use nvengine_render::{Scene, Sky};
 use nvengine_world::axes::to_plugin;
 use nvengine_world::{Near, Spot};
+use nvsim_actors::forms::looks::CreatureLook;
+use nvsim_actors::forms::person::Person as PersonForm;
 use nvsim_core::Projection;
 use nvsim_time::stores::clock::clock_in;
 use nvsim_world::forms::reference::all;
@@ -31,6 +34,8 @@ use crate::places::{Place, Why, is_on};
 pub struct Around {
     /// Things that have a model.
     with_model: usize,
+    /// People and creatures that are on, who are put together from many models, and how many of them have none.
+    people: [usize; 2],
     /// Things that are on and have none that is known, by the kind of their object.
     without: BTreeMap<String, usize>,
     /// Things that are on and whose model is missing or refused.
@@ -44,6 +49,7 @@ impl Around {
         let mut around = Self::default();
         let forms = world.resource::<RunningGame>().world().stores().forms();
         let near = world.resource::<Near>();
+        let files = world.resource::<FilesOfPeople>();
         let report = world.resource::<AssetReport>();
         let wrong: HashSet<_> = report
             .problems()
@@ -62,6 +68,11 @@ impl Around {
             if let Some(model) = ReferenceRow::row(id, &one.position, forms).model {
                 around.with_model += 1;
                 around.not_shown += usize::from(wrong.contains(&plain(&model)));
+            } else if forms.get::<PersonForm>(one.base).is_some()
+                || CreatureLook::is_of(forms, one.base)
+            {
+                around.people[0] += 1;
+                around.people[1] += usize::from(files.of(id).is_none());
             } else {
                 let kind = forms.kind(one.base).map(RecordKind::signature);
                 let kind = kind.map_or_else(
@@ -190,6 +201,11 @@ impl Lines<'_> {
         let [with_model, not_shown, off] = [around.with_model, around.not_shown, around.off];
         text.line("things with a model in the near cells", with_model);
         text.line("of them with a missing or refused model", not_shown);
+        let [people, plain] = around.people;
+        text.line(
+            "people and creatures",
+            format!("{people}, and {plain} of them have no files"),
+        );
         let without = listed(&around.without);
         text.line("things without a known model, by kind", without);
         text.line("things that are switched off", off);
