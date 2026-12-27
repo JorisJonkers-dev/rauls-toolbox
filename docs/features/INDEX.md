@@ -18,6 +18,7 @@ One line per page, sorted by title.
 - [Engines, saved versions and stable points](engines-and-versions.md): save and restore versions of a Profile and mark a stable point (`raul profile versions`, `raul profile stable`); get, change and remove versions of the engine nv-rs (`raul engine update`, `rollback`, `remove`, `channel`).
 - [Feature catalogues](feature-catalogues.md): list what each program must do, tag the tests that prove it, and count how far each product is.
 - [Finding the game and the Toolbox settings](game-discovery.md): find the game copies on this machine, check the free space, and keep the folders Raul needs (`raul game find`, `raul game space`, `raul config`).
+- [Fire, smoke and dust in the engine](engine-particles.md): camp fires burn, chimneys smoke and dust hangs in the light, as the files of the game or of a mod say.
 - [Game display and options settings](game-settings.md): show and change a Profile's display settings and game options in the INI files the game reads (`raul settings display`, `raul settings game`).
 - [Generating LOD](lod-generation.md): build the distant view (terrain, water, objects, trees) for a Profile, or for plugins in a folder, with `raul lod`.
 - [Graphics of the engine](graphics.md): see what the new engine draws today, what it will draw, and how its two looks, Original and Enhanced, are meant.
