@@ -82,7 +82,7 @@ pub struct InPlace {
     )]
     #[cfg_attr(target_vendor = "apple", storage(50, read_only))]
     values: Handle<ShaderBuffer>,
-    /// What the colour of somebody's skin adds to its texture.
+    /// How much stronger or weaker the colour of somebody's skin makes its texture.
     #[texture(51)]
     #[sampler(52)]
     shade: Option<Handle<Image>>,
@@ -334,19 +334,17 @@ pub fn images(part: &Part) -> impl Iterator<Item = &Handle<Image>> {
 }
 
 /// What one person has in the place of the looks of a part.
-#[allow(dead_code, reason = "#715 dresses people with it")]
 #[derive(Debug, Clone, Default)]
 pub struct Own {
     /// The texture with the colours.
     pub colour: Option<Handle<Image>>,
     /// Red, green and blue as a texture stores them, with which the colours are multiplied.
     pub tint: Option<[u8; 3]>,
-    /// What is added to the colours: the picture that the shades of a face make for one person, from -1 to 1.
+    /// How much stronger or weaker the colours are: the picture that the shades of a face make for one person, from -1 to 1.
     pub shade: Option<Handle<Image>>,
 }
 
 /// The surface of a part of a model on one person.
-#[allow(dead_code, reason = "#715 dresses people with it")]
 pub fn of_person(part: &Part, own: Own, values: &ViewBuffer) -> SurfaceMaterial {
     let mut surface = of_part(part, values);
     if own.colour.is_some() {

@@ -49,7 +49,7 @@ use bevy::render::error_handler::{RenderErrorHandler, RenderErrorPolicy};
 use bevy::render::renderer::RenderAdapterInfo;
 use bevy::time::TimeUpdateStrategy;
 use nvdata_testkit::TempDir;
-use nvengine_assets::{AssetReport, Loads, Model, Skeleton, SkinnedModel};
+use nvengine_assets::{AssetReport, FaceColours, FaceShapes, Loads, Model, Skeleton, SkinnedModel};
 use nvengine_loop::RunningGame;
 use nvengine_render::{CameraState, RenderBackend, RenderCaps, Renderer, SceneFrame, Sky};
 use nvengine_render_wgpu::{Picture, Target, adapter};
@@ -127,6 +127,10 @@ fn all_steps() {
     );
     step("an arm bends in the frame of its pose", people::bends);
     step("with wrong files somebody is there", people::wrong_files);
+    step(
+        "a person has the hair, the skin and the face of the record",
+        people::own_looks,
+    );
     step("who is not seen has nothing on the card", people::forty);
     step("people throw shadows", people::shadows);
     step(
@@ -280,6 +284,8 @@ impl Shown {
                 + world.resource::<Loads<Image>>().pending()
                 + world.resource::<Loads<Skeleton>>().pending()
                 + world.resource::<Loads<SkinnedModel>>().pending()
+                + world.resource::<Loads<FaceShapes>>().pending()
+                + world.resource::<Loads<FaceColours>>().pending()
         };
         while loading(&self.app) > 0 {
             self.app.update();

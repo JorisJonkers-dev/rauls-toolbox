@@ -11,21 +11,34 @@ use bevy::diagnostic::FrameCount;
 use bevy::math::{DVec3, Quat, Vec2, Vec3};
 use bevy::pbr::SkinUniforms;
 use bevy::render::RenderApp;
+use nvdata_face::Moves;
+use nvdata_face::egm::Shapes;
+use nvdata_face::egt::{Colours, Shade};
+use nvdata_nif::model::{Model, ModelPart};
 use nvdata_resolve::FormId;
-use nvengine_render::{CameraState, FigureState, Figures, InstanceId};
+use nvengine_render::{
+    CameraState, FaceNumbers, FigureState, Figures, InstanceId, ModelChanges, PartsOf, SkinModel,
+};
 use nvengine_render_wgpu::Picture;
-use nvengine_testkit::person::{ARMS, Clothes, Stance, body, body_with, person, skeleton};
+use nvengine_testkit::person::{
+    ARMS, Clothes, HEAD, Stance, body, body_with, head, person, skeleton,
+};
 use nvengine_world::CameraSpace;
+use nvengine_world::axes::to_plugin;
 use nvsim_almanac::refracted;
 
 use super::sky::civil;
-use super::{Area, POST, Place, Shown, Yard, area, is_block, magenta, red, seen};
+use super::{Area, POST, Place, Shown, Yard, area, blue, green, is_block, magenta, red, seen};
 
 const BODY: &str = "meshes\\made\\body.nif";
 /// The same body, and its cloth is seen from the inside too. That needs another shader.
 const LINED: &str = "meshes\\made\\lined.nif";
 /// It has a file, and there is no model in it.
 const DAMAGED: &str = "meshes\\made\\damaged.nif";
+/// White hair that hangs from no bone, with the files of a face beside it.
+const HAIR: &str = "meshes\\made\\hair.nif";
+const SHAPES: &str = "meshes\\made\\hair.egm";
+const COLOURS: &str = "meshes\\made\\hair.egt";
 /// Where they hang. The ground is far below the picture.
 pub const HIGH: Vec3 = Vec3::new(0.0, 500.0, 0.0);
 /// How far the camera is from them.
@@ -45,7 +58,84 @@ pub fn files() -> Vec<(String, Vec<u8>)> {
     let lined = body_with("lined", &clothes, |figure| {
         figure.parts[0].part.double_sided = true;
     });
-    vec![skeleton(), body("body", &clothes), lined, damaged]
+    let [shapes, colours] = face();
+    vec![
+        skeleton(),
+        body("body", &clothes),
+        lined,
+        damaged,
+        ("meshes/made/hair.nif".to_owned(), hair()),
+        ("meshes/made/hair.egm".to_owned(), shapes),
+        ("meshes/made/hair.egt".to_owned(), colours),
+    ]
+}
+
+/// The middle of the hair on a body that stands, and its sides.
+const TOP: Vec3 = Vec3::new(0.0, 1.95, 0.0);
+const SIDES: Vec3 = Vec3::new(0.4, 0.3, 0.4);
+
+/// A white block on the head, as large as [`SIDES`]. Its file has no bone, and its places count from the head.
+fn hair() -> Vec<u8> {
+    let head = Vec3::from(Stance::default().places()[HEAD].translation);
+    let mut part = ModelPart {
+        normals: Some(Vec::new()),
+        uv: Some(Vec::new()),
+        ..ModelPart::default()
+    };
+    for axis in [Vec3::X, Vec3::Y, Vec3::Z] {
+        for out in [axis, -axis] {
+            let across = out.any_orthonormal_vector();
+            let along = out.cross(across);
+            let first = u16::try_from(part.positions.len()).unwrap();
+            for corner in [
+                -across - along,
+                across - along,
+                across + along,
+                along - across,
+            ] {
+                let place = TOP - head + (out + corner) * SIDES / 2.0;
+                part.positions.push(to_plugin(place));
+                let normal = to_plugin(out).map(|number| number / 70.0);
+                part.normals.as_mut().unwrap().push(normal);
+                part.uv.as_mut().unwrap().push([0.5; 2]);
+            }
+            let corners = [[0, 1, 2], [0, 2, 3]];
+            let corners = corners.map(|all: [u16; 3]| all.map(|corner| first + corner));
+            part.triangles.extend(corners);
+        }
+    }
+    let model = Model {
+        parts: vec![part],
+        left_out: Vec::new(),
+    };
+    model.to_file().and_then(|file| file.write()).unwrap()
+}
+
+/// A face whose first number moves all of the hair by 35 centimetres to the right, and whose first colour takes red and green
+/// away from it.
+fn face() -> [Vec<u8>; 2] {
+    let right = Moves {
+        scale: 0.1,
+        steps: vec![[245, 0, 0]; 24],
+    };
+    let shapes = Shapes {
+        vertices: 24,
+        symmetric: vec![right],
+        ..Shapes::default()
+    };
+    let blue = Shade {
+        scale: 2.0,
+        red: vec![-60; 4],
+        green: vec![-60; 4],
+        blue: vec![0; 4],
+    };
+    let colours = Colours {
+        rows: 2,
+        columns: 2,
+        symmetric: vec![blue],
+        ..Colours::default()
+    };
+    [shapes.write().unwrap(), colours.write().unwrap()]
 }
 
 pub fn show(shown: &mut Shown, people: impl IntoIterator<Item = FigureState>) {
@@ -145,7 +235,7 @@ pub fn out_of_sight(shown: &mut Shown) {
         ..there
     });
     let (mut state, arm) = bent(HIGH, 0.5);
-    state.skin.as_mut().unwrap().models = [Arc::from(LINED)].into();
+    state.skin.as_mut().unwrap().models = [LINED.into()].into();
     show(shown, [state]);
     assert!(somebody(&shown.picture()).is_none());
     shown.app.insert_resource(there);
@@ -174,6 +264,69 @@ pub fn bends(shown: &mut Shown) {
     shown.app.insert_resource(before);
 }
 
+/// Hair has the colour of its record, skin is shaded and a head has its shape by the numbers of a face. What hangs from no bone
+/// goes with the head.
+pub fn own_looks(shown: &mut Shown) {
+    let before = *shown.app.world().resource::<CameraState>();
+    let there = camera(HIGH + Vec3::Y * 1.6, 1.6);
+    shown.app.insert_resource(there);
+    let numbers = |file: &str, both_sides: &[f32]| {
+        Some(Arc::new(FaceNumbers {
+            file: file.into(),
+            both_sides: both_sides.to_vec(),
+            one_side: Vec::new(),
+        }))
+    };
+    let mut with = |changes: ModelChanges, stance: &Stance| {
+        let mut state = person(HIGH, 0.0, &[BODY], stance);
+        let hair = SkinModel {
+            path: HAIR.into(),
+            changes: Some(Arc::new(ModelChanges {
+                on_head: Some(head().into()),
+                ..changes
+            })),
+        };
+        state.skin.as_mut().unwrap().models = [BODY.into(), hair].into();
+        show(shown, [state]);
+        shown.picture()
+    };
+
+    let tinted = |tint| ModelChanges {
+        tint: Some(tint),
+        ..ModelChanges::default()
+    };
+    let upright = Stance::default();
+    let picture = with(tinted([30, 170, 40]), &upright);
+    let hair = area(&picture, green).unwrap();
+    assert!(is_block(&hair, &there, HIGH + TOP, SIDES), "{hair:?}");
+    // Another person has another colour in the same frame that shows it.
+    let picture = with(tinted([200, 40, 30]), &upright);
+    assert!(area(&picture, green).is_none());
+
+    // On something this dark a shade that takes away half is not black, as it would be if it was taken off.
+    let shaded = ModelChanges {
+        tint: Some([110, 110, 230]),
+        shade: numbers(COLOURS, &[1.0]).map(|numbers| (PartsOf::All, numbers)),
+        shape: numbers(SHAPES, &[1.0]),
+        ..ModelChanges::default()
+    };
+    let picture = with(shaded, &upright);
+    let dark_blue =
+        |colour: [f32; 3]| blue(colour) && colour[0] > 10.0 && colour[0] < 0.4 * colour[2];
+    let moved = area(&picture, dark_blue).unwrap();
+    let there_now = HIGH + TOP + Vec3::X * (24.5 / 70.0);
+    assert!(is_block(&moved, &there, there_now, SIDES), "{moved:?}");
+
+    // A head that lies on its side takes the hair along.
+    let aside = Stance::default().with(HEAD, Quat::from_rotation_z(FRAC_PI_2));
+    let neck = Vec3::from(aside.places()[HEAD].translation);
+    let hair = area(&with(tinted([30, 170, 40]), &aside), green).unwrap();
+    let middle = neck + Quat::from_rotation_z(FRAC_PI_2) * (TOP - neck);
+    let sides = Vec3::new(SIDES.y, SIDES.x, SIDES.z);
+    assert!(is_block(&hair, &there, HIGH + middle, sides), "{hair:?}");
+    shown.app.insert_resource(before);
+}
+
 /// Without a skeleton a body stands as its file has it, and in the place of a body that is missing or damaged is the cube.
 pub fn wrong_files(shown: &mut Shown) {
     let before = *shown.app.world().resource::<CameraState>();
@@ -191,7 +344,7 @@ pub fn wrong_files(shown: &mut Shown) {
     shown.app.insert_resource(there);
     for path in [DAMAGED, "meshes\\made\\nobody.nif"] {
         let mut other = state.clone();
-        other.skin.as_mut().unwrap().models = [Arc::from(path)].into();
+        other.skin.as_mut().unwrap().models = [path.into()].into();
         show(shown, [other]);
         // It is on the first bone, which is between the feet.
         let cube = area(&shown.picture(), magenta).unwrap();

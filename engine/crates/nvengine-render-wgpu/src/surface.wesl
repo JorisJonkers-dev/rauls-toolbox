@@ -63,7 +63,8 @@ struct Numbers {
 /// How far a pixel of 1 in the picture of a shade goes: `FaceColours::REACH` of `nvengine-assets`.
 const REACH: f32 = 0.5;
 
-/// The colour of a skin with that of one person on it. The two are added as a texture stores colours.
+/// The colour of a skin with that of one person on it. As a texture stores colours, each is made so much stronger or weaker
+/// than it is as a full colour would be: claim C24 of `specs/actors/looks-of-a-person.md`.
 fn shaded(colour: vec3f, in: VertexOutput) -> vec3f {
     @if(BINDLESS)
     let one = numbers[mesh[in.instance_index].material_and_lightmap_bind_group_slot & 0xffffu];
@@ -71,7 +72,7 @@ fn shaded(colour: vec3f, in: VertexOutput) -> vec3f {
     let more = textureSample(bindless_textures_2d[one.shade], bindless_samplers_filtering[one.shade_sampler], in.uv).rgb;
     @else
     let more = textureSample(shade, shade_sampler, in.uv).rgb;
-    let stored = pow(colour, vec3(1.0 / 2.2)) + more * REACH;
+    let stored = pow(colour, vec3(1.0 / 2.2)) * (1.0 + more * REACH);
     return pow(clamp(stored, vec3(0.0), vec3(1.0)), vec3(2.2));
 }
 }
