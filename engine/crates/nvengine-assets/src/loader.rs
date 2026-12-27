@@ -17,7 +17,7 @@ use bevy::tasks::{IoTaskPool, Task, TaskPool, block_on};
 use nvdata_vfs::VPath;
 
 use crate::convert::{ConvertCtx, Converter, EngineAsset};
-use crate::report::AssetReport;
+use crate::report::{AssetNote, AssetReport};
 use crate::source::{AssetError, AssetProblem, AssetSource};
 
 /// The files of the running game. It is empty until the program puts the files of a game here, and
@@ -157,6 +157,7 @@ fn read<A: EngineAsset>(
 
 /// Puts every asset that is ready in its place, or its placeholder.
 fn finish<A: EngineAsset>(
+    files: Option<Res<GameFiles>>,
     mut loads: ResMut<Loads<A>>,
     mut assets: ResMut<Assets<A>>,
     mut report: ResMut<AssetReport>,
@@ -165,6 +166,7 @@ fn finish<A: EngineAsset>(
     if loads.loading.is_empty() {
         return;
     }
+    let files = files.map(Res::into_inner);
     let Loads { loading, known, .. } = &mut *loads;
     for Loading { key, task } in loading.extract_if(.., |one| one.task.is_finished()) {
         let mut asset = block_on(task).unwrap_or_else(|problem| {
@@ -174,6 +176,13 @@ fn finish<A: EngineAsset>(
         asset.complete(&mut needs);
         if let Some(gaps) = asset.gaps() {
             report.count(&key.0, gaps);
+            if let Some(text) = gaps.note() {
+                report.note(AssetNote {
+                    from: files.and_then(|files| files.0.provider(&key.0)),
+                    path: key.0.clone(),
+                    text,
+                });
+            }
         }
         let Some(Known::Loading(handle)) = known.get(&key) else {
             continue;
@@ -465,6 +474,37 @@ mod tests {
         // Whoever else wants that texture gets the same one.
         assert_eq!(load(&mut app, FILE, TextureKind::Colour), colour);
         assert_eq!(problems(&app), []);
+    }
+
+    #[test]
+    fn a_model_with_a_broken_corner_is_shown_without_its_triangle_and_the_report_says_so() {
+        let dir = TempDir::new("loader-broken");
+        let corners = [[0.0; 3], [70.0, 0.0, 0.0], [0.0, 70.0, 0.0]];
+        let part = nvdata_nif::model::ModelPart {
+            positions: [corners, [[f32::NAN, 0.0, 0.0]; 3]].concat(),
+            triangles: vec![[0, 1, 2], [0, 1, 3], [3, 4, 5]],
+            ..Default::default()
+        };
+        let model = nvdata_nif::model::Model {
+            parts: vec![part],
+            left_out: Vec::new(),
+        };
+        let model = model.to_file().unwrap().write().unwrap();
+        let mut app = app(&dir, &[("Game", &[("meshes/made/up.nif", &model)])]);
+        // The same model twice is still one line.
+        for _ in 0..2 {
+            let handle = load::<Model>(&mut app, "Meshes\\Made\\Up.nif", ());
+            settle::<Model>(&mut app);
+            assert_eq!(parts(&app, &handle).1, [3]);
+        }
+        assert_eq!(problems(&app), []);
+        let notes: Vec<_> = app.world().resource::<AssetReport>().notes().collect();
+        let [note] = notes[..] else {
+            panic!("{notes:?}")
+        };
+        assert_eq!(note.path, "meshes/made/up.nif");
+        assert_eq!(note.from.as_ref().unwrap().mod_name, "Game");
+        assert!(note.text.contains("without 2 of its triangles"), "{note:?}");
     }
 
     /// A part with all six textures and the flags without which nobody looks at them.

@@ -94,7 +94,7 @@ low sun and one at night.
 The folder then has one picture for each place and beside it a text with the same name: where it is, how high the sun is, what
 stands there and what of it is not shown and why, by its kind, how much of the picture is black, white or magenta, its brightness, the time of a frame
 and the memory. A picture in which something looks wrong, such as much white or magenta, is marked in its text. `files.txt`
-has the files that could not be used, and `index.html` shows the pictures one by one with their texts, with the arrow keys.
+has the files that could not be used or not wholly, and `index.html` shows the pictures one by one with their texts, with the arrow keys.
 
 **These pictures are made from the files of the game. Keep them for yourself**: they belong into no repository, no issue and no
 pull request ([LEGAL.md](../../LEGAL.md#the-copyright-rules)).

@@ -247,13 +247,16 @@ pub fn of_game(town: &Town, words: &Words) -> Result<(), String> {
     Ok(())
 }
 
-/// Writes which files could not be used, and what the models have that is not shown.
+/// Writes which files could not be used or not wholly, and what the models have that is not shown.
 fn files(world: &World, file: &Path) -> Result<(), String> {
     let mut text = String::new();
     let report = world.resource::<AssetReport>();
     let far = world.resource::<FarLand>().problems().iter();
     for problem in report.problems().chain(far) {
         let _ = writeln!(text, "{}: {}", problem.path, problem.reason);
+    }
+    for note in report.notes() {
+        let _ = writeln!(text, "{}: {}", note.path, note.text);
     }
     for (name, count) in report.gaps() {
         let _ = writeln!(

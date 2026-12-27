@@ -85,7 +85,7 @@ A figure is a person or a creature. Its parts come from different files that nam
 | `Moves` | An `Animation` on a `Skeleton`: which bones it moves |
 | `Matcher` | System parameter: makes `Fit` and `Moves` and tells the report which names do not fit |
 | `Pose`, `Place` | One place for each bone, beside the bone above it, with the axes and the unit of `nvengine_world::axes` |
-| `AssetReport::notes` | The files that are used although something in them does not fit |
+| `AssetReport::notes` | The files that are used although something in them does not fit: bones that the skeleton does not have, or a model without some of its triangles |
 
 ### The rule for names
 
