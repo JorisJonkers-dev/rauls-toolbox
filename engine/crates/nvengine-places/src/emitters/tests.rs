@@ -120,6 +120,7 @@ impl Made {
             WorldPlugins,
             RenderPlugins,
         ));
+        crate::time::register(&mut app);
         register(&mut app);
         app.insert_resource(GameFiles(Arc::new(source)))
             .insert_resource(RunningGame::new(simulation()))
