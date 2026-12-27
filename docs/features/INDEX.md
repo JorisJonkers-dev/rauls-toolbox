@@ -6,6 +6,7 @@ One line per page, sorted by title.
 
 - [A first picture of the engine](engine-first-picture.md): open a window on made-up hills, a village with people and a room that the engine draws under the real sky, and fly through them (`cargo run -p nvengine-render-wgpu --example first_picture`).
 - [A first walk with the engine](engine-first-walk.md): play a made-up village in one window: people who talk, a quest, things to take, day and night, a first screen, a pause, settings and a save (`cargo run -p nvengine-app --example first_walk`).
+- [A walk through a written town](engine-town-walk.md): open a written town or the folder of a game, walk through it, go from view to view, and write pictures with their numbers (`cargo run -p nvengine-app --example town_walk -- <folder>`).
 - [Asset groups and picks](asset-groups-and-picks.md): choose parts of mods per Profile (partly built).
 - [Backups of a profile](backups.md): snapshots of a Profile's lists and INIs, made by yourself or by Raul before a change, with restore and prune.
 - [Bug report bundle](bug-report.md): write one zip with the versions, system, folders, Mod and plugin lists, Doctor report and recent logs for a bug report, and see where to report it (`raul report bundle`, `raul report bug`).
