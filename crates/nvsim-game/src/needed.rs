@@ -1,0 +1,125 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! [`NeededSoon`]: what the ticks to come need and nobody has made yet.
+
+use std::collections::BTreeSet;
+use std::fmt;
+use std::sync::Arc;
+
+use nvsim_physics::{CellKey, Contents, Solids, SolidsCache};
+use nvsim_world::CellPlace;
+use nvsim_world::stores::attended::{CENTRES, SIDE, side};
+
+use crate::Simulation;
+use crate::ground::key_of;
+use crate::models::Models;
+
+/// How many rings of cells are made ready around those in which bodies move. What holds a body is also in the cells beside
+/// its own, which is the first ring. The second is for who walks on: at the speed of somebody who runs it is there for more
+/// than ten seconds before it is the first one.
+const BEYOND: i32 = 2;
+
+/// What the ticks to come need and nobody has made yet: the models of the things around every player, and what is solid
+/// in the cells there.
+///
+/// A tick makes for itself what is not there, so no result depends on this. It only says how long the tick takes. Whoever
+/// runs a simulation keeps one of these, asks it between two ticks, and makes what it gives on another thread.
+#[derive(Debug, Default)]
+pub struct NeededSoon {
+    /// Around which cells of players `cells` lie, and how far.
+    around: (Vec<CellPlace>, i32),
+    /// The nearest first.
+    cells: Vec<CellKey>,
+}
+
+/// A piece of what is needed soon, to be made on any thread.
+pub struct NeededPiece(Work);
+
+enum Work {
+    Models(Arc<Models>, Vec<String>),
+    Solids(Arc<SolidsCache>, CellKey, Contents),
+}
+
+impl fmt::Debug for NeededPiece {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match &self.0 {
+            Work::Models(_, paths) => write!(f, "{} models", paths.len()),
+            Work::Solids(_, cell, _) => write!(f, "what is solid in {cell:?}"),
+        }
+    }
+}
+
+impl NeededPiece {
+    /// Makes it. The simulation it is from can make ticks meanwhile, or be gone.
+    pub fn make(self) {
+        match self.0 {
+            Work::Models(models, paths) => paths.iter().for_each(|path| models.warm(path)),
+            Work::Solids(cache, cell, contents) => {
+                cache.warm(Arc::new(Solids::of(cell, contents)));
+            }
+        }
+    }
+}
+
+impl NeededSoon {
+    /// The piece that is needed next. Nothing when all is there. The same piece comes again until it is made.
+    pub fn next(&mut self, simulation: &Simulation) -> Option<NeededPiece> {
+        let (world, ground) = (simulation.sim.world(), &simulation.ground);
+        ground.look(world);
+        self.follow(simulation);
+        self.cells.iter().find_map(|cell| {
+            let unread = ground.unread(world, *cell);
+            if !unread.is_empty() {
+                let models = Arc::clone(ground.models());
+                return Some(NeededPiece(Work::Models(models, unread)));
+            }
+            let contents = ground.contents(world, *cell);
+            let cache = ground.cache();
+            let is_there = cache.keeps(*cell, &contents);
+            let work = || Work::Solids(Arc::clone(cache), *cell, contents);
+            (!is_there).then(|| NeededPiece(work()))
+        })
+    }
+
+    /// Works out anew which cells count, when a player is in another cell: those around the players, and then those into
+    /// which a door near a player leads.
+    fn follow(&mut self, simulation: &Simulation) {
+        let (world, ground) = (simulation.sim.world(), &simulation.ground);
+        let stores = world.stores();
+        let centres = stores.get(CENTRES).iter().map(|(_, centre)| *centre);
+        let reach = i32::from(side(stores.get(SIDE)).cells() / 2);
+        let around = (centres.collect::<Vec<_>>(), reach + BEYOND);
+        if self.around == around {
+            return;
+        }
+        let (centres, far) = &around;
+        let centres = centres.iter().map(|centre| key_of(*centre));
+        let mut cells: Vec<_> = centres.flat_map(|centre| rings(centre, *far)).collect();
+        let near = cells.iter().filter(|(ring, _)| *ring <= 1);
+        let behind = near.flat_map(|(_, cell)| ground.behind_doors(world, *cell));
+        let behind = behind.flat_map(|cell| rings(cell, 1));
+        let last = far.unsigned_abs() + 1;
+        let behind: Vec<_> = behind.map(|(ring, cell)| (last + ring, cell)).collect();
+        cells.extend(behind);
+        cells.sort_unstable();
+        // One that counts twice counts where it is nearer.
+        let mut known = BTreeSet::new();
+        let cells = cells.into_iter().map(|(_, cell)| cell);
+        self.cells = cells.filter(|cell| known.insert(*cell)).collect();
+        self.around = around;
+    }
+}
+
+/// The cells around this one, each with how many rings it is away. A room has none around it.
+fn rings(cell: CellKey, far: i32) -> impl Iterator<Item = (u32, CellKey)> {
+    let far = if cell.grid.is_some() { far } else { 0 };
+    let ways = (-far..=far).flat_map(move |east| (-far..=far).map(move |north| [east, north]));
+    ways.filter_map(move |[east, north]| {
+        let ring = east.unsigned_abs().max(north.unsigned_abs());
+        let Some([x, y]) = cell.grid else {
+            return Some((ring, cell));
+        };
+        let grid = Some([x.checked_add(east)?, y.checked_add(north)?]);
+        Some((ring, CellKey { grid, ..cell }))
+    })
+}
