@@ -14,13 +14,12 @@ use std::collections::HashMap;
 
 use bevy::app::{App, Update};
 use bevy::asset::{Asset, Assets, Handle, RenderAssetUsages, uuid_handle};
-use bevy::color::{ColorToComponents, LinearRgba, Srgba};
 use bevy::ecs::entity::Entity;
 use bevy::ecs::resource::Resource;
 use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::system::{Commands, Local, ParamSet, Res, ResMut};
 use bevy::image::{Image, ImageAddressMode, ImageSampler, ImageSamplerDescriptor};
-use bevy::math::Vec4;
+use bevy::math::{Vec3, Vec4};
 use bevy::mesh::{Indices, Mesh, Mesh3d, MeshVertexBufferLayoutRef, PrimitiveTopology};
 use bevy::pbr::{
     ExtendedMaterial, MaterialExtension, MaterialExtensionKey, MaterialExtensionPipeline,
@@ -38,7 +37,9 @@ use bevy::shader::{Shader, ShaderRef};
 use nvengine_assets::{AssetLoader, TextureKind};
 use nvengine_looks::{Line, add_line};
 use nvengine_loop::Stage;
-use nvengine_render::{CellId, GroundState, LandTexture, LayerState, QuarterState};
+use nvengine_render::{
+    CellId, GroundState, LandTexture, LayerState, QuarterState, light_of_number,
+};
 use nvengine_settings::{SettingDef, SettingKey, Settings, declare};
 use nvengine_wgpu_seam::{ViewBuffer, normals};
 
@@ -368,9 +369,9 @@ fn mesh(ground: &GroundState, quarter: usize) -> Mesh {
         places.push(point.place.to_array());
         normals.push(point.normal.to_array());
         uv.push([along(x) * TIMES, (1.0 - along(y)) * TIMES]);
-        let [red, green, blue] = point.colour;
-        let colour = LinearRgba::from(Srgba::rgb_u8(red, green, blue));
-        colours.push(colour.to_f32_array());
+        // The colours of the textures are multiplied by it: `numbers.wesl` of the seam.
+        let number = Vec3::from_array(point.colour.map(f32::from)) / 255.0;
+        colours.push(light_of_number(number).extend(1.0).to_array());
     }
     let triangles = GroundState::triangles().into_flattened();
     Mesh::new(

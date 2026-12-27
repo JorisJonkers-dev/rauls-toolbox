@@ -449,11 +449,11 @@ pub fn shadows(shown: &mut Shown) {
         let sides = [Vec3::X, Vec3::Z, Vec3::NEG_X, Vec3::NEG_Z];
         let lights = sides.map(|side| ground(picture, foot + side * 1.5));
         let most = lights.into_iter().fold(0.0, f32::max);
-        // Two colours make the squares of the ground. The darker one has a sixth less in the bytes of the picture,
-        // and up to a third less in a dark night. A shadow has far less.
+        // Two colours make the squares of the ground. The darker one has a sixth less in the bytes of the picture, also
+        // in a dark night. A shadow has far less.
         (
             most,
-            lights.into_iter().fold(f32::MAX, f32::min) > 0.6 * most,
+            lights.into_iter().fold(f32::MAX, f32::min) > 0.7 * most,
         )
     };
     let mut sides = Vec::new();
@@ -473,7 +473,7 @@ pub fn shadows(shown: &mut Shown) {
         let picture = shown.picture();
         let (light, _) = around(&picture);
         assert!(light > 40.0, "{day}, {hour}: the ground is seen, {light}");
-        let is_dark = |far: f32| ground(&picture, foot - side * far) < 0.7 * light;
+        let is_dark = |far: f32| ground(&picture, foot - side * far) < 0.75 * light;
         // The post is two metres high, and the shadow ends with that of the farthest edge of its top. A
         // little outside of the post it begins.
         let edge = 0.2 / side.x.abs().max(side.z.abs());

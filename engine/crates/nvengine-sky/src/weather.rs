@@ -23,8 +23,8 @@ use bevy::ecs::system::{Res, ResMut};
 use bevy::math::Vec3;
 use nvdata_resolve::FormId;
 use nvengine_loop::{Deltas, RunningGame};
-use nvengine_render::LightState;
 use nvengine_render::place::LampState;
+use nvengine_render::{LightState, light_of_number};
 use nvengine_world::CameraSpace;
 use nvsim_core::{Forms, ProjectionDelta};
 use nvsim_weather::forms::weather::{ColorKind, KINDS, TIMES, TimeOfDay, Weather};
@@ -37,9 +37,6 @@ const LOW: f32 = 2.0;
 const HIGH: f32 = 14.0;
 /// From here on it is night, in degrees. The light of the real sky is that of a night there too.
 const NIGHT: f32 = -8.0;
-
-/// How a number of a file becomes light. With it the product of two numbers is the product of the light of both.
-const TO_LIGHT: f32 = 2.2;
 
 /// The weather of the game in the space of the camera.
 #[derive(Resource, Debug, Default)]
@@ -113,11 +110,11 @@ impl Colours {
             times[other as usize].lerp(times[one as usize], part)
         };
         let [around, of_the_sun] = [ColorKind::Around, ColorKind::Sunlight].map(number);
-        let shade = as_light(around);
+        let shade = light_of_number(around);
         DayLight {
             around: shade * LampState::WHITE / LightState::OF_A_SKY,
             // A surface without gloss spreads what comes from one side over half a ball.
-            direct: (as_light(around + of_the_sun) - shade) * LampState::WHITE * PI,
+            direct: (light_of_number(around + of_the_sun) - shade) * LampState::WHITE * PI,
         }
     }
 }
@@ -129,11 +126,6 @@ pub struct DayLight {
     pub around: Vec3,
     /// The light of the sun. A surface that faces it shows its colour multiplied with the sum of both.
     pub direct: Vec3,
-}
-
-/// The light of a number of a file.
-fn as_light(number: Vec3) -> Vec3 {
-    number.max(Vec3::ZERO).powf(TO_LIGHT)
 }
 
 /// Where the sun is on its way through the day, as far as it chooses between the times of a weather.

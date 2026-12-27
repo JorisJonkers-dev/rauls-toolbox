@@ -15,7 +15,7 @@ import bevy_pbr::render::{
     view_transformations::{position_world_to_clip, position_world_to_view},
 };
 import nvengine_wgpu_plants::stand::{Corner, kind, leaf, standing, values};
-import nvengine_wgpu_seam::{light::of_lamps, place::{Pixel, in_place}};
+import nvengine_wgpu_seam::{light::of_lamps, numbers::by_power, place::{Pixel, in_place}};
 
 struct Passed {
     @invariant @builtin(position) position: vec4<f32>,
@@ -54,7 +54,7 @@ struct Drawn {
 @fragment
 fn fragment(in: Passed) -> Drawn {
     let here = leaf(in.uv, in.left);
-    let colour = min(here.colour * in.colour.rgb * kind.look.w, vec3(1.0));
+    let colour = by_power(min(here.colour * in.colour.rgb * kind.look.w, vec3(1.0)));
 
     var surface = pbr_input_new();
     surface.frag_coord = in.position;

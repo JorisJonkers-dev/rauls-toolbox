@@ -6,7 +6,7 @@
 //     @group(constants::MATERIAL_BIND_GROUP) @binding(0) var<storage, read> values: ViewValues;
 
 import bevy_pbr::render::mesh_view_bindings::view;
-import nvengine_wgpu_seam::fog::fog_curve;
+import nvengine_wgpu_seam::{fog::fog_curve, numbers::shown};
 
 /// The values of a view. The order is that of `ViewValues::numbers` in `view.rs`.
 struct ViewValues {
@@ -28,7 +28,8 @@ struct ViewValues {
 
 /// What a material knows of a pixel.
 struct Pixel {
-    /// Its colour with the light that the material worked out itself, such as that of the sun and of lamps.
+    /// Its colour with the light that the material worked out itself, such as that of the sun and of lamps. This and the next one
+    /// are powers of numbers: `numbers.wesl`.
     colour: vec3<f32>,
     /// How much of the light around it gives back, by colour. It is 0 where that light is in the colour already.
     gives_back: vec3<f32>,
@@ -36,17 +37,21 @@ struct Pixel {
     place: vec3<f32>,
 }
 
-/// The colour of the pixel as it is seen from the camera: with the light around, and behind the fog.
+/// The colour of a pixel with light on it, as it is seen from the camera: with the light around too, and behind the fog.
 ///
 /// A lamp that takes light away takes it from the light around too, and never more than there is.
 fn in_place(pixel: Pixel, camera: vec3<f32>, values: ViewValues) -> vec3<f32> {
     let around = values.around.rgb * view.exposure * pixel.gives_back;
-    let colour = max(pixel.colour + around, vec3(0.0));
+    return behind_fog(shown(max(pixel.colour + around, vec3(0.0))), pixel.place, camera, values);
+}
+
+/// The light that comes from a place, as it is seen from the camera. What has its own light, or none on it, goes here at once.
+fn behind_fog(colour: vec3<f32>, place: vec3<f32>, camera: vec3<f32>, values: ViewValues) -> vec3<f32> {
     let range = values.fog_range;
     if range.w == 0.0 {
         return colour;
     }
-    let away = distance(pixel.place, camera);
+    let away = distance(place, camera);
     // Past the end nothing is seen, however thin the fog is there.
     let share = select(fog_curve(away, range.x, range.y, values.fog.w), 1.0, away >= range.z);
     return mix(colour, values.fog.rgb, share);

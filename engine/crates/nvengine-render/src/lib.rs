@@ -38,7 +38,7 @@ pub use ground::{
 pub use place::{Place, PlaceFrame};
 pub use sky::{
     AirState, LightState, MilkyWayState, MoonState, Sky, SkyState, StarState, StarlightState,
-    SunState,
+    SunState, light_of_number,
 };
 
 /// Makes the [`Scene`] of every frame and hands it to the [`Renderer`].

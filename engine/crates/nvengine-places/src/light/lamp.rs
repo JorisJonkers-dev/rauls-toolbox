@@ -10,7 +10,7 @@ use nvsim_light::LampMark;
 use nvsim_light::stores::near::HangingLamp;
 
 use super::flicker;
-use super::room::{UNITS, linear};
+use super::room::{UNITS, shining};
 
 /// Where a spot shines that is not turned, with the axes of a plugin file: straight down. That is a `[hypothesis]`, which the
 /// request `lamp-falloff` settles, and so is that its angle is the whole width of the cone.
@@ -38,7 +38,7 @@ pub fn state(
     } else {
         1.0
     };
-    let colour = linear(shines.colour) * strength * sign;
+    let colour = shining(shines.colour) * strength * sign;
     if colour == Vec3::ZERO || !colour.is_finite() {
         return None;
     }

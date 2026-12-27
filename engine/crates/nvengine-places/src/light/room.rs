@@ -6,17 +6,22 @@ use std::f32::consts::PI;
 
 use bevy::color::{ColorToComponents, LinearRgba, Srgba};
 use bevy::math::Vec3;
-use nvengine_render::LightState;
 use nvengine_render::place::{FogState, LampState};
+use nvengine_render::{LightState, light_of_number};
 use nvengine_world::axes::direction_to_bevy;
 use nvsim_light::RoomLight;
 
 /// How many units of a plugin file a metre has, as in `nvengine_world::axes`.
 pub const UNITS: f32 = 70.0;
 
-/// A colour of a record as light. That it is stored like the colours of a texture is a `[hypothesis]`, as with those of the
-/// ground.
-pub fn linear([red, green, blue]: [u8; 3]) -> Vec3 {
+/// A colour of a record that falls on things as light.
+pub fn shining(colour: [u8; 3]) -> Vec3 {
+    light_of_number(Vec3::from_array(colour.map(f32::from)) / 255.0)
+}
+
+/// A colour of a record as a screen shows it. That it is stored like the colours of a texture is a `[hypothesis]`, as with
+/// those of the ground.
+fn seen([red, green, blue]: [u8; 3]) -> Vec3 {
     LinearRgba::from(Srgba::rgb_u8(red, green, blue)).to_vec3()
 }
 
@@ -27,8 +32,8 @@ pub fn light(room: &RoomLight) -> LightState {
     LightState {
         from: from(room.rotation_xy, room.rotation_z),
         // What comes from one side is spread over half a ball by a surface without gloss.
-        direct: linear(room.directional) * fade * LampState::WHITE * PI,
-        around: linear(room.ambient) * LampState::WHITE,
+        direct: shining(room.directional) * fade * LampState::WHITE * PI,
+        around: shining(room.ambient) * LampState::WHITE,
     }
 }
 
@@ -62,7 +67,7 @@ pub fn fog(room: &RoomLight) -> Option<FogState> {
         _ => [room.fog_near, room.fog_far],
     };
     Some(FogState {
-        colour: linear(room.fog),
+        colour: seen(room.fog),
         near: near / UNITS,
         far: far / UNITS,
         power: room.fog_power.filter(|power| *power > 0.0).unwrap_or(1.0),
@@ -75,7 +80,7 @@ mod tests {
     use super::*;
 
     const ROOM: RoomLight = RoomLight {
-        ambient: [0, 255, 188],
+        ambient: [0, 255, 186],
         directional: [255, 0, 0],
         fog: [255, 255, 255],
         fog_near: 70.0,
@@ -90,7 +95,7 @@ mod tests {
     #[test]
     fn the_light_has_the_colours_of_the_record_and_the_fade_of_the_directed_one() {
         let light = light(&ROOM);
-        // 188 is half of the light of 255.
+        // 186 is half of the light of 255.
         let around = light.around / LampState::WHITE;
         assert!(
             (around - Vec3::new(0.0, 1.0, 0.5)).length() < 0.01,

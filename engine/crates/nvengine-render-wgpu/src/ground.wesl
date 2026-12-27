@@ -25,7 +25,8 @@ import bevy_pbr::render::{
     pbr_functions::main_pass_post_lighting_processing,
 };
 import nvengine_wgpu_seam::{
-    gloss::{reflectance_of, roughness_of}, light::lit, place::{ViewValues, in_place}, surface::bumps::way_of,
+    gloss::{reflectance_of, roughness_of}, light::lit, numbers::by_power, place::{ViewValues, in_place},
+    surface::bumps::way_of,
 };
 @if(PREPASS_PIPELINE)
 import nvengine_wgpu_seam::normals::stored::to_picture;
@@ -284,8 +285,8 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     colour = on(colour, material, 6u, last.g, place);
     colour = on(colour, material, 7u, last.b, place);
     colour = on(colour, material, 8u, last.a, place);
-    // The colour of the points is there already.
-    pbr_input.material.base_color = vec4(pbr_input.material.base_color.rgb * colour, 1.0);
+    // The colour of the points is there already, as a power.
+    pbr_input.material.base_color = vec4(pbr_input.material.base_color.rgb * by_power(colour), 1.0);
 
     @if(DIRECTIONS) {
         let mixed = mixed_shape(material, place, first, last);

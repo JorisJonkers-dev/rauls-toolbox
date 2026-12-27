@@ -17,8 +17,8 @@ import bevy_pbr::render::{
     pbr_types::{PbrInput, StandardMaterial, STANDARD_MATERIAL_FLAGS_DOUBLE_SIDED_BIT, STANDARD_MATERIAL_FLAGS_UNLIT_BIT},
 };
 import nvengine_wgpu_seam::{
-    gloss::{reflectance_by_colour, roughness_of}, light::lit, place::{Pixel, ViewValues, in_place},
-    surface::bumps::{along_corners, along_pixels, in_world, way_of},
+    gloss::{reflectance_by_colour, roughness_of}, light::lit, numbers::{by_power, to_light, to_number},
+    place::{ViewValues, behind_fog, in_place}, surface::bumps::{along_corners, along_pixels, in_world, way_of},
 };
 @if(BINDLESS && (BUMPS || CUT_AND_MIXED || FADES))
 import bevy_pbr::render::pbr_bindings::material_indices;
@@ -72,8 +72,8 @@ fn shaded(colour: vec3f, in: VertexOutput) -> vec3f {
     let more = textureSample(bindless_textures_2d[one.shade], bindless_samplers_filtering[one.shade_sampler], in.uv).rgb;
     @else
     let more = textureSample(shade, shade_sampler, in.uv).rgb;
-    let stored = pow(colour, vec3(1.0 / 2.2)) * (1.0 + more * REACH);
-    return pow(clamp(stored, vec3(0.0), vec3(1.0)), vec3(2.2));
+    let stored = to_number(colour) * (1.0 + more * REACH);
+    return to_light(clamp(stored, vec3(0.0), vec3(1.0)));
 }
 }
 
@@ -205,16 +205,19 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let now = values[numbers[mesh[in.instance_index].material_and_lightmap_bind_group_slot & 0xffffu].values];
     @else
     let now = values;
-    var pixel = Pixel(colour.rgb, vec3(0.0), in.world_position.xyz);
+    let place = in.world_position.xyz;
+    var seen = colour.rgb;
     if (flags & STANDARD_MATERIAL_FLAGS_UNLIT_BIT) == 0u {
-        pixel = lit(surface, now);
+        surface.material.base_color = vec4(by_power(colour.rgb), colour.a);
+        seen = in_place(lit(surface, now), view.world_position, now);
+    } else {
+        seen = behind_fog(seen, place, view.world_position, now);
     }
-    var seen = in_place(pixel, view.world_position, now);
     // What is behind has its fog already. So a part that is added to it brings none, and is less itself the more fog there is.
     @if(ADDS)
-    seen -= in_place(Pixel(vec3(0.0), vec3(0.0), pixel.place), view.world_position, now);
+    seen -= behind_fog(vec3(0.0), place, view.world_position, now);
     @if(MULTIPLIES)
-    seen += 1.0 - in_place(Pixel(vec3(1.0), vec3(0.0), pixel.place), view.world_position, now);
+    seen += 1.0 - behind_fog(vec3(1.0), place, view.world_position, now);
 
     var out: FragmentOutput;
     out.color = main_pass_post_lighting_processing(surface, vec4(seen, colour.a));

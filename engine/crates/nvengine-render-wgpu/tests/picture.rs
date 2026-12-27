@@ -198,6 +198,10 @@ fn of_light(step: Step) {
         "the light of a weather is added in the numbers of a file",
         light::of_a_weather,
     );
+    step(
+        "what a colour shows is its number multiplied with that of the light",
+        light::by_numbers,
+    );
     step("the fog grows from its near end to its far one", light::fog);
     step("a room has the lamps of its plugin", light::of_a_plugin);
 }

@@ -11,7 +11,8 @@ Role: `adapter`. The design is in [original-places.md](../../../docs/design/orig
 | `PartSystems` | The set in which the systems of a part find the scene of this frame, in `Update` |
 | `ViewValues`, `Sunlight` | What every surface of a place shares: the time, the light around and how that of the sun is added to it, the fog, the wind, and the square of near cells |
 | `ViewBuffer` | The same on the graphics card, as one buffer that every material has among its bindings |
-| `nvengine_wgpu_seam::place` | The piece of shader that every material of a place calls: `in_place`, for the light around and the fog |
+| `nvengine_wgpu_seam::place` | The piece of shader that every material of a place calls: `in_place`, for the light around and the fog, or `behind_fog` for what has no light on it |
+| `nvengine_wgpu_seam::numbers` | The piece that turns a colour into what light is multiplied with: `by_power` ([why](#colours-and-light)) |
 | `nvengine_wgpu_seam::light` | The piece for a material that is lit: `lit`, for the light of the sun and of the lamps |
 | `nvengine_wgpu_seam::gloss` | The piece for a material whose files have gloss: `reflectance_of` or `reflectance_by_colour`, and `roughness_of`, give Bevy's `PbrInput` its numbers |
 | `nvengine_wgpu_seam::surface::bumps` | The piece for a material whose files have directions: `way_of` reads one, and `in_world` turns it to where the texture lies |
@@ -28,7 +29,7 @@ A part is a Bevy plugin. It reads the [`Scene`](../nvengine-render) and nothing 
 
 1. **Its systems** are in `PartSystems`. They bring entities of its own up to date with what the scene lists as changed.
 2. **Its materials** have `ViewBuffer` as a storage buffer. The values change in every frame and the materials do not.
-3. **Its shaders** work out the colour of a pixel and give it to `in_place`, with the share of the light around that the surface gives back. So the light around and the fog are the same on every surface. A surface that the sun and the lamps light fills Bevy's `PbrInput` and calls `lit`, whose answer is what `in_place` takes. One that shines by itself gives its colour to `in_place` alone.
+3. **Its shaders** work out the colour of a pixel and give it to `in_place`, with the share of the light around that the surface gives back. So the light around and the fog are the same on every surface. A surface that the sun and the lamps light fills Bevy's `PbrInput` and calls `lit`, whose answer is what `in_place` takes. The colour in there has to go through [`by_power`](#colours-and-light) once. One that shines by itself gives its colour to `behind_fog` alone.
 4. **What it needs of the camera** it sets in `CameraNeeds` when it is built. Every camera of the scene gets it, also one that was there before the part.
 
 `tests/part.rs` has the smallest one. Its shader is `tests/square.wesl`.
@@ -102,7 +103,8 @@ A lamp that becomes a spot is a new light.
 
 | File | Holds | Whose |
 | --- | --- | --- |
-| `place.wesl` | `in_place`: adds the light around, takes away what a negative lamp takes, and never goes below black. Then it lays the fog over it. Past the end of a place there is nothing but its fog. | Ours |
+| `place.wesl` | `in_place`: adds the light around, takes away what a negative lamp takes, never goes below black, and makes of the product the light of a screen. Then `behind_fog` lays the fog over it. Past the end of a place there is nothing but its fog. | Ours |
+| `numbers.wesl` | `by_power` and `shown`: a colour before light is multiplied with it, and the product after that. `to_number` and `to_light`: the curve of a screen | Ours, by claim C36 of [the spec](../../../specs/weather/weather-climate-and-day.md), a `[hypothesis]` |
 | `fog.wesl` | `fog_curve`: how the fog grows from its near end to its far one, with the power of the record. A power of 1 is a straight line. | Ours, a `[hypothesis]`: the request `fog-curve` |
 | `falloff.wesl` | `lamp_falloff`: how the light of a lamp gets less, by its radius and its exponent | Ours, a `[hypothesis]`: the request `lamp-falloff` |
 | `gloss.wesl` | `reflectance_of` and `roughness_of`: how strongly and how widely a surface shines, by the gloss and the exponent of its files | Ours, a `[hypothesis]`: the request [`nif-surface-gloss`](../../../specs/observations/nif-surface-gloss.md) |
@@ -113,6 +115,16 @@ A lamp that becomes a spot is a new light.
 | `light.wesl` | `lit`: the sun and every lamp that reaches the pixel. Which lamps those are, the shadows, the cone of a spot, the light of the sun and the gloss come from functions of Bevy. That a lamp follows `lamp_falloff`, that it can take light away, and that a white wall close to a white lamp is white are ours. So is what a surface makes of the sun in a weather of the game: it follows the angle alone, the gloss comes on top, and the light is added by numbers, a `[hypothesis]`: claim C36 of [the spec](../../../specs/weather/weather-climate-and-day.md). | Both |
 
 An answer to one of the three requests changes one file.
+
+### Colours and light
+
+The games multiply the number of a colour with that of a light and show the product. Here light is multiplied, and that gives the same only when a number becomes light by a plain power. The curve of a screen is none, and it is steeper in the dark. When this engine used it, a grey of 51 in a blue-green shade of 70, 130 and 160 showed 6, 21 and 28 of 255, and the numbers give 14, 26 and 32. So dark things in the shade were too dark, and since shade has less red than blue, they were too blue.
+
+Now a number is a power everywhere where light is multiplied: `light_of_number` of [nvengine-render](../nvengine-render) for the light of a weather, of a room and of a lamp and for the colours of the ground, and `by_power` for what a texture gives. `shown` makes the light of a screen of the product. In white light a colour comes back as it was.
+
+- **Whoever reads a colour from a texture and calls `lit` or `in_place` calls `by_power` once.** Things, people, the ground, grass, trees, water and lit smoke do. A new part that forgets it has things that are lighter in the dark than all others.
+- **What has no light on it** does not need it: fire, a beam of light, the sky, the fog, the menus.
+- **The colours of the corners of a thing** are multiplied with its texture before that, by Bevy, with the curve of a screen. So a dark corner is still a little darker than in the games: at most by 7 of 255, where both are dark and the light is white. The ground has its corners right.
 
 ## Who fills it
 

@@ -26,10 +26,10 @@ import bevy_pbr::render::{
     view_transformations::position_world_to_view,
 };
 import bevy_render::maths::PI;
-import nvengine_wgpu_seam::{falloff::lamp_falloff, place::{Pixel, ViewValues}};
+import nvengine_wgpu_seam::{falloff::lamp_falloff, numbers::{POWER, by_power}, place::{Pixel, ViewValues}};
 
 /// The pixel with the light of the sun and of every lamp that reaches it, and with the part of the light around that it
-/// gives back.
+/// gives back. The colour of the surface has to be a power already: `numbers.wesl`. That of its glow is as a texture gives it.
 fn lit(surface: PbrInput, values: ViewValues) -> Pixel {
     let material = surface.material;
     let colour = material.base_color.rgb;
@@ -60,8 +60,12 @@ fn lit(surface: PbrInput, values: ViewValues) -> Pixel {
     let gives_back = input.diffuse_color
         + EnvBRDFApprox(mirrored, input.F_ab) * saturate(dot(mirrored, vec3(16.5)));
 
+    var shines = light * view.exposure;
     let glows = material.emissive.rgb * mix(1.0, view.exposure, material.emissive.a);
-    return Pixel(light * view.exposure + glows, gives_back * surface.diffuse_occlusion, surface.world_position.xyz);
+    if any(glows > vec3(0.0)) {
+        shines += by_power(glows);
+    }
+    return Pixel(shines, gives_back * surface.diffuse_occlusion, surface.world_position.xyz);
 }
 
 /// The light of the sun, or of the moon, or the light from one side of a room.
@@ -89,8 +93,8 @@ fn of_suns(
 const OF_BEVY: f32 = 0.0;
 const BY_NUMBERS: f32 = 1.0;
 
-/// How a number of a file becomes light, as in `nvengine-sky/src/weather.rs`.
-const TO_LIGHT: f32 = 2.2;
+/// How a number of a file becomes light.
+const TO_LIGHT: f32 = POWER;
 
 /// The light of the sun in a weather of the game. What a surface gives back of it follows from the angle between the two alone,
 /// as with a lamp, and not from its gloss: that is light on top. `share` is what no shadow takes.

@@ -8,8 +8,8 @@ import bevy_pbr::render::{mesh_functions::get_tag, mesh_view_bindings::view};
 @if(LIT)
 import bevy_pbr::render::{mesh_types::MESH_FLAGS_SHADOW_RECEIVER_BIT, pbr_types::pbr_input_new};
 @if(LIT)
-import nvengine_wgpu_seam::light::lit;
-import nvengine_wgpu_seam::place::{Pixel, ViewValues, in_place};
+import nvengine_wgpu_seam::{light::lit, numbers::by_power, place::in_place};
+import nvengine_wgpu_seam::place::{ViewValues, behind_fog};
 
 /// One particle, in the world.
 struct Particle {
@@ -111,9 +111,9 @@ fn shown(colour: vec3<f32>) -> vec3<f32> {
 /// A particle with its light. A square has no side that is turned away, and what it stands for has: so light from everywhere above
 /// falls on it as on something round, and nothing changes when the camera goes around it.
 @if(LIT)
-fn with_light(colour: vec3<f32>, in: Seen) -> Pixel {
+fn with_light(colour: vec3<f32>, in: Seen) -> vec3<f32> {
     var surface = pbr_input_new();
-    surface.material.base_color = vec4(colour, 1.0);
+    surface.material.base_color = vec4(by_power(colour), 1.0);
     surface.material.perceptual_roughness = 1.0;
     surface.material.reflectance = vec3(0.0);
     surface.material.metallic = 0.0;
@@ -123,7 +123,7 @@ fn with_light(colour: vec3<f32>, in: Seen) -> Pixel {
     surface.N = normalize(surface.V + vec3(0.0, 1.0, 0.0));
     surface.world_normal = surface.N;
     surface.flags = MESH_FLAGS_SHADOW_RECEIVER_BIT;
-    return lit(surface, values);
+    return in_place(lit(surface, values), view.world_position, values);
 }
 
 @fragment
@@ -134,17 +134,15 @@ fn fragment(in: Seen) -> @location(0) vec4<f32> {
     if alpha < cut {
         discard;
     }
-    @if(LIT)
-    let pixel = with_light(colour, in);
-    @if(!LIT)
-    let pixel = Pixel(colour, vec3(0.0), in.place);
-
     let camera = view.world_position;
-    var seen = in_place(pixel, camera, values);
+    @if(LIT)
+    var seen = with_light(colour, in);
+    @if(!LIT)
+    var seen = behind_fog(colour, in.place, camera, values);
     // What is behind has its fog already. So a particle that is added to it brings none, and is less itself the more fog there is.
     @if(ADDS)
-    seen -= in_place(Pixel(vec3(0.0), vec3(0.0), in.place), camera, values);
+    seen -= behind_fog(vec3(0.0), in.place, camera, values);
     @if(MULTIPLIES)
-    seen += 1.0 - in_place(Pixel(vec3(1.0), vec3(0.0), in.place), camera, values);
+    seen += 1.0 - behind_fog(vec3(1.0), in.place, camera, values);
     return vec4(shown(seen), alpha);
 }

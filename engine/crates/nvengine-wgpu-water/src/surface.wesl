@@ -9,7 +9,8 @@ import bevy_pbr::render::shadows::fetch_directional_shadow;
 import bevy_pbr::render::view_transformations::{position_ndc_to_world, uv_to_ndc};
 import bevy_pbr::prepass::utils::prepass_depth;
 import nvengine_wgpu_seam::light::{OF_BEVY, TO_LIGHT};
-import nvengine_wgpu_seam::place::{Pixel, ViewValues, in_place};
+import nvengine_wgpu_seam::numbers::{by_power, shown};
+import nvengine_wgpu_seam::place::{ViewValues, behind_fog};
 import nvengine_wgpu_water::sky::{Sky, colour_of_sky};
 import nvengine_wgpu_water::water::{CLEAR, DEEPEST, PI, Ruffle, Water, around_in_water, depth_of, hides, light_on_level, ruffle};
 
@@ -171,7 +172,7 @@ fn ground_below(place: vec3<f32>, position: vec4<f32>, to: vec3<f32>) -> Ground 
 
 /// A colour of the surface as it is seen from the camera.
 fn from_here(colour: vec3<f32>, place: vec3<f32>) -> vec3<f32> {
-    return in_place(Pixel(colour, vec3(0.0), place), view.world_position, values);
+    return behind_fog(colour, place, view.world_position, values);
 }
 
 /// How much of the light that comes from this side is mirrored.
@@ -348,7 +349,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let hidden = hides(water.shallow.a, water.above, ground.way);
     let colour = mix(water.shallow.rgb, water.deep.rgb, depth_of(water.above, ground.way));
     let light = light_on_level(values.around.rgb);
-    let lit = from_here(colour * light, place);
+    let lit = from_here(shown(by_power(colour) * light), place);
 
     // From far away one looks at the sides of waves that turn to the eye, and not along the water.
     let across = max(dot(normal, to_eye), 0.0);
@@ -357,7 +358,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let mirrored = share * at_shore;
     // A record can say that a part of what it mirrors is one colour of its own. The sun belongs to the other part.
     let image = mirrored_in(place, to_eye, surface, slope_right, slope_down, pixel);
-    let above = mix(from_here(water.mirror.rgb * light, place), image, water.below.w);
+    let above = mix(from_here(shown(by_power(water.mirror.rgb) * light), place), image, water.below.w);
     let sparks = glitter(in.world_position, in.position.xy, normal, to_eye, surface.unseen) * water.below.w;
     let sparks_here = from_here(sparks, place) - from_here(vec3(0.0), place);
 
