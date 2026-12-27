@@ -63,7 +63,8 @@ pub(crate) fn material(part: &ModelPart) -> Material {
         // Claims C27 and C39.
         let glossy = shader.kind.is_lit() && shader.flags.has(ShaderFlag::SPECULAR);
         material.gloss = (glossy && is_on(surface.specular, true)).then(|| Gloss {
-            colour: linear(colours.specular),
+            // Some models have 255 where 1 is meant.
+            colour: linear(colours.specular.map(|part| part.clamp(0.0, 1.0))),
             sharpness: colours.glossiness,
         });
         material.vertices = part.colours.is_some().then(|| VertexUse {
@@ -400,6 +401,23 @@ mod tests {
         let none = lit(&[]);
         assert_eq!((none.gloss, none.mirror, none.decal), (None, None, None));
         assert_eq!((none.parallax, none.refraction), (None, None));
+    }
+
+    #[test]
+    fn a_spot_of_light_is_not_brighter_than_white() {
+        let gloss = |specular| {
+            let kind = ShaderKind::Lighting(Lighting::default());
+            with(&[ShaderFlag::SPECULAR], kind, |surface| {
+                surface.material = Some(surface::Material {
+                    specular,
+                    ..surface::Material::default()
+                });
+            })
+            .gloss
+        };
+        assert_eq!(gloss([255.0; 3]), gloss([1.0; 3]));
+        assert_eq!(gloss([255.0, 0.5, -1.0]), gloss([1.0, 0.5, 0.0]));
+        assert_ne!(gloss([0.5; 3]), gloss([1.0; 3]));
     }
 
     #[test]
