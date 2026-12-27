@@ -19,15 +19,16 @@ pub struct OwnLight(Option<Box<Own>>);
 
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 struct Own {
-    radius: Option<f32>,
+    wider: Option<f32>,
     glow: Option<FormId>,
 }
 
 impl OwnLight {
-    /// Its own radius, which takes the place of that of its lamp: claims C20 and C21.
+    /// By how much its light goes farther than that of its lamp, in game units: claims C20 and C21. It is below 0 where it goes less
+    /// far.
     #[must_use]
-    pub fn radius(&self) -> Option<f32> {
-        self.0.as_ref()?.radius
+    pub fn wider(&self) -> Option<f32> {
+        self.0.as_ref()?.wider
     }
 
     /// The lamp or the region that gives what glows on it its colour and its brightness: claim C23. It is not checked
@@ -45,10 +46,10 @@ impl Form for OwnLight {
     /// reason, so the report of the start says that all of it is left out.
     fn from_record(record: &FormRecord<'_>) -> Result<Self, FormError> {
         ReferenceForm::from_record(record)?;
-        let radius = record.value(RADIUS)?;
+        let wider = record.value(RADIUS)?;
         let glow = record.value(GLOW)?;
         let own = Own {
-            radius: radius.map(|radius| float(RADIUS, &radius)).transpose()?,
+            wider: wider.map(|wider| float(RADIUS, &wider)).transpose()?,
             glow: glow.and_then(|glow| record.form_id(GLOW, &glow).ok().flatten()),
         };
         let is_any = own != Own::default();
@@ -78,7 +79,7 @@ mod tests {
         // The top byte 01 is the plugin itself, and 02 one that it does not have.
         let records = [
             at(0x10),
-            at(0x11).sub(b"XRDS", &radius(96.5)),
+            at(0x11).sub(b"XRDS", &radius(-96.5)),
             at(0x12).sub(b"XEMI", &0x41_u32.to_le_bytes()),
             at(0x13).sub(b"XEMI", &0x0200_0041_u32.to_le_bytes()),
             at(0x14).sub(b"XRDS", &radius(f32::NAN)),
@@ -87,10 +88,10 @@ mod tests {
         let game = Game::new(&Plugins::new(&[("Base.esm", &[], &records)]));
         let said = |local| {
             let own = game.table.get::<OwnLight>(id(0, local));
-            own.map(|own| (own.radius(), own.glow()))
+            own.map(|own| (own.wider(), own.glow()))
         };
         assert_eq!(said(0x10), Some((None, None)));
-        assert_eq!(said(0x11), Some((Some(96.5), None)));
+        assert_eq!(said(0x11), Some((Some(-96.5), None)));
         assert_eq!(said(0x12), Some((None, Some(id(0, 0x41)))));
         assert_eq!(said(0x13), Some((None, None)));
         assert_eq!([said(0x14), said(0x15)], [None, None]);

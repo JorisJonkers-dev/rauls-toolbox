@@ -287,7 +287,7 @@ Not in the archive, and asked for: the pages Light, Lighting Template, External 
 
 ### C20
 
-- claim: A reference can have a radius of its own. A script reads it and sets it, for a reference of any type, and it is made when the reference had none.
+- claim: A reference can have a number for the radius of its own. A script reads the radius of a reference of any type and sets it, and the number is made when the reference had none.
 - tag: documented
 - source: https://tes5edit.github.io/fopdoc/FalloutNV/Records/REFR.html
 - method: read 2026-12-26; also read https://tes5edit.github.io/fopdoc/Fallout3/Records/REFR.html (read 2026-12-26), https://geckwiki.com/index.php?title=SetRadius (saved 2026-11-21), https://geckwiki.com/index.php?title=GetRadius (saved 2026-11-21)
@@ -299,15 +299,15 @@ Not in the archive, and asked for: the pages Light, Lighting Template, External 
 
 ### C21
 
-- claim: The own radius takes the place of the radius of the lamp, and is not added to it. Colour, exponent, angle and fade are always those of the lamp.
-- tag: hypothesis
-- source: none
-- method: the request lamp-falloff has one such lamp
+- claim: The number of the reference is added to the radius of its lamp. It is below 0 where the light goes less far there than elsewhere.
+- tag: observed
+- source: observation:lights-of-rooms
+- method: counted in the plugins of both games in one, read as data: 22,927 placed lamps state the number, 8,129 of them one below 0, and the sum is above 0 for every single one. The least number is 0.925 times the radius of its lamp, below 0
 - tried: rung 1: the page of the record names the field and gives no meaning. A tutorial says that a placed light has its default radius until somebody makes that larger or smaller: https://geckwiki.com/index.php?title=Bethsoft_Tutorial_Lighting (saved 2026-11-21).
-- date: 2026-12-26
+- date: 2026-12-27
 - by: JorisJonkers-dev
-- confidence: low
-- falsified-by: A placed lamp with the radius 100 whose lamp has 200 and that reaches 300 units.
+- confidence: medium
+- falsified-by: A placed lamp whose number is further below 0 than its lamp has radius, or one with the number 100 on a lamp with 200 that does not reach 300 units.
 
 ### C22
 
@@ -433,15 +433,27 @@ Not in the archive, and asked for: the pages Light, Lighting Template, External 
 
 ### C32
 
-- claim: The radius of a reference that has none of its own reads as that of its lamp, and as 0 for a reference that is no lamp.
+- claim: The radius of a reference to a lamp reads as the whole one, that of the lamp with the number of the reference in it, and one that a script sets is the whole one too. For a reference that is no lamp it is the number alone, and 0 without one.
 - tag: hypothesis
 - source: none
-- method: not requested yet: read the radius of a placed lamp without the field
+- method: not requested yet: read the radius of a placed lamp without the field and of one with it
 - tried: rung 1: the page of GetRadius says that it gives the radius of a reference and not what a reference without one gives.
-- date: 2026-12-26
+- date: 2026-12-27
 - by: JorisJonkers-dev
 - confidence: low
-- falsified-by: GetRadius gives 0 for a placed lamp that shines.
+- falsified-by: GetRadius gives 0 for a placed lamp that shines, or a number below 0.
+
+### C35
+
+- claim: Colour, exponent, angle and fade of a placed lamp are always those of the lamp.
+- tag: hypothesis
+- source: none
+- method: not requested yet: the page of the reference has no field for any of them
+- tried: rung 1: the page of the record lists the fields of a reference, and only the radius is among them.
+- date: 2026-12-27
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: Two references to one lamp with different colours.
 
 ## Open questions
 

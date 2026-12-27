@@ -56,7 +56,7 @@ impl HashState for LitRoom {
 pub struct HangingLamp {
     /// Which lamp it is.
     pub lamp: FormId,
-    /// How it shines, with the own radius of this place when it has one: claim C21.
+    /// How it shines, with the radius that it has in this place: claim C21.
     pub shines: Lamp,
     /// Whether it shines at all: its reference is switched on, and the lamp has no mark to start off (claim C19).
     pub is_on: bool,

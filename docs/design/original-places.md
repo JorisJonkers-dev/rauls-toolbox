@@ -225,7 +225,8 @@ GetLightingTemplateTraitNumeric). A lamp has a radius, a colour, an exponent for
 distance, an angle of view, a fade value and flags: dynamic, can be carried, takes light away,
 flicker and pulse, each fast or slow, spot, a spot with a shadow, off at the start `[documented]`
 (fopdoc, LIGH of both games; wiki, GetLightFlag, GetLightTraitNumeric). A placed lamp can have a
-radius of its own `[documented]` (fopdoc, REFR). The model format knows lamps inside a model
+number for its radius `[documented]` (fopdoc, REFR), which is added to that of the lamp `[observed]`
+(`lights-of-rooms`). The model format knows lamps inside a model
 `[documented]` (PyFFI, the list of blocks); whether files of the games have them is counted
 (`place-block-counts`).
 
