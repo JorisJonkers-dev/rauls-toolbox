@@ -3,7 +3,7 @@
 Summary: see how far the engine gets with every file of your own games, and run every reader on them; you get counts and no content.
 
 `cargo xtask game-data` is test level T3. It runs the readers of this repository (archives, plugins, programs, file
-precedence, records, script bytecode, meshes, textures, menus, faces and trees) over the game files you own, on your machine.
+precedence, records, script bytecode, meshes, textures, menus, fonts, faces and trees) over the game files you own, on your machine.
 It tells you counts and kinds of failure. It never prints or keeps a byte of a game file. A change that ports, merges or
 alters a reader of game files lands only after this lane passed on a machine that has the game
 ([ADR 0026](../adr/0026-test-homes-and-cheap-gates.md)).
@@ -33,7 +33,7 @@ its folder. The same text is in the window.
 
 - **Every kind of file**, loose or in an archive: how many, how large, who reads it, and how many are read whole, in part
   or not at all. A kind that nobody reads yet is in it with its number and size. Models, animations, textures, plugins,
-  menus, the four kinds of files of a face and trees are read. A file with the extension `xml` is a menu only in the folder
+  menus, fonts, the four kinds of files of a face and trees are read. A file with the extension `xml` is a menu only in the folder
   `menus`; elsewhere it is something else, such as the settings of a mod, and is only counted.
 - **What is left out** of the files that are read in part, by the type of the block and the reason. So far every tree is read
   in part, because each has sections that no public page explains.
@@ -54,9 +54,10 @@ its folder. The same text is in the window.
   it makes nothing of others. Each menu is put together with the files that it puts in and worked out once without a running
   game: the report counts the files that it puts in by the folder in which they were, those that nobody has, the steps that read
   a tile that is not there, the traits that depend on themselves, and the words of the game whose number nobody knows. A piece
-  that only other menus put in counts once with each of them and not as a menu. The menus of the games are not in play yet. The
-  tiles are worked out here by the code that will do it there; in which folders a file that is put in is looked for is a guess
-  that these counts test.
+  that only other menus put in counts once with each of them and not as a menu. In which folders a file that is put in is looked
+  for is a guess that these counts test. The first screen, the pause and the settings have a row of their own: they are filled with
+  the entries of the engine, as in play, and the report counts the pieces, pictures and fonts that no file has, the entries
+  without a tile, outside of the screen or over each other, and the models that no menu shows yet.
 - **The far land** of each worldspace that has files of it: how many blocks of land, things and trees are read, and what they
   take in memory. The worldspaces have numbers, because their names are words of the game.
 - **The start of the game** from its own plugins: how many things stand in the world and how many of them have a model that

@@ -24,9 +24,11 @@ has to be built, in which order. How the engine draws the files of a game is in
    Its functions become rows of our table (D2), its effects become settings (D40), and what is left
    goes to the sandboxed host or to the original game
    ([ADR 0050](../adr/0050-plugin-dlls-in-a-sandboxed-host.md)).
-5. **Our own menus and our own display are the default.** When a mod brings a whole file for a menu
-   and it wins, that file is shown; what only adds pieces to the display is drawn over ours (P41). With the setting `ours` every menu that the game has is ours, and only a
-   menu that a mod adds comes out of its file. With `files` they all come out of files.
+5. **The menus of the game are the default, out of the file that wins** (P22, changed on 2026-12-27). So a mod that
+   replaces a menu file or adds to it counts by itself. Our own menu is there where no file can be used. As long as
+   the display is ours, what only adds pieces to it is drawn over ours (P41). With the setting `mods` a menu comes
+   out of a file only when a mod has a part in it, and with `ours` every menu that the game has is ours, and only a
+   menu that a mod adds comes out of its file.
 6. **The original look comes first.** What a mod or this engine adds to it is an addition that can be
    switched off.
 7. **Nothing of a mod is in this repository**: no file, no picture, no list of its files. Tests use
@@ -229,18 +231,19 @@ What our readers do with them `today`. The last column is the package, or none.
 
 ## Our display and menus beside a HUD mod
 
-Ticket #555 builds the setting `ui.menu-files`: `auto`, `ours` or `files`. With `auto` a menu comes out
-of its file when a mod replaces that file or adds to it. Ticket #594 gives our own menus their modern
-look. The owner changed P22 for this on 2026-12-26.
+The setting `ui.menu-files` has the values `game`, `mods` and `ours` (#555, #727). With `game`, the default since
+2026-12-27, a menu comes out of the file that wins, that of the game or that of a mod. With `mods` it does so only
+when a mod replaces that file or adds to it, and is ours else. Ticket #594 gave our own menus their modern look.
 
-The rule is right for a mod that brings a whole menu. It is not enough here:
+Both rules are right for a mod that brings a whole menu. They are not enough here. The rows 1 and 2 are about the
+display for as long as it is ours, and about every menu with `mods`:
 
 | # | Case | What goes wrong with the plain rule | What this page proposes |
 | --- | --- | --- | --- |
 | 1 | A mod adds one small thing to the display, such as a crosshair or a marker | The whole display turns into that of the game's file | **Added tiles over ours** (P41): the file is worked out, but only the tiles that mods added are drawn, over our display, at the places that the file gives them |
 | 2 | An added thing moves or hides a part of the original, as oHUD does `[hypothesis]` LIST | Our part stays where it is, and the two overlap | The bindings carry back: when a mod hides or moves a bound tile, our part with the same meaning is hidden or moved. What is not bound is named |
 | 3 | A mod needs its menu file and a function of the extender together | The file is shown and stays empty | The menu says which functions are missing. When a needed part has no value, ours is shown (P25) |
-| 4 | A mod replaces the pictures only | Nothing changes, because ours has other pictures | `files`, for one menu or for all (P42). Raul says that the mod counts only with that value |
+| 4 | A mod replaces the pictures only | Nothing changes, because ours has other pictures | It counts with `game`. Raul says so to a player who chose another value |
 | 5 | A mod brings fonts, or lines for the settings file | A text in our letters is wider than the place in the file | A menu out of a file uses the fonts that the files name (P30). Ours keeps its own letters |
 | 6 | Two mods replace the same menu file | One wins and the other is gone, which is so in the original too | Raul's view of conflicts shows it `today` |
 | 7 | A script asks whether the fonts of DarNified UI are in use, to choose one. MCM has a trait for that `[documented]` [menu-protocol](../../specs/mcm/menu-protocol.md) | Our own display has other letters | The answer goes by the files, also when ours is shown, because the script speaks to the file |
@@ -255,8 +258,8 @@ radiation, companions. Each can be ours, hidden, or that of a mod. M9 gets that 
 flowchart TD
   A[A menu is opened] --> B{ui.menu-files}
   B -- ours --> O[Our own menu]
-  B -- files --> F[The file that wins]
-  B -- auto --> C{What do mods bring?}
+  B -- game --> F[The file that wins]
+  B -- mods --> C{What do mods bring?}
   C -- the whole file --> F
   C -- only added pieces --> P[Our own menu, with the added tiles over it, and without what they hide or at the place to which they move it]
   C -- nothing --> O
@@ -307,12 +310,12 @@ The recommended answer is the choice until the owner says otherwise.
 | # | Question | Recommended | Alternatives |
 | --- | --- | --- | --- |
 | P40 | Whether the `.override` file counts without JIP LN in the list | Yes, always. The maker put it there for that, and this engine stands in for JIP LN | Only when the plugin is installed |
-| P41 | What a small addition to the display does with `auto` | Our display stays, and the added tiles are drawn over it. A part of ours is hidden or moved when the mod hides or moves the tile that it is bound to | The whole display comes out of the file, as #555 does today |
+| P41 | What a small addition to the display does while the display is ours | Our display stays, and the added tiles are drawn over it. A part of ours is hidden or moved when the mod hides or moves the tile that it is bound to | The whole display comes out of the file, as #555 does today |
 | P42 | Whether the choice between ours and the files is one or one for each menu | One for all, and an exception for each menu behind it | One only |
 | P43 | What happens at the start with a mod that cannot work | The game starts. Raul says it once for a Profile, before the first start, and lists it afterwards | Ask every time; refuse |
 | P44 | Whether settings of an ENB preset are read | No. Its numbers belong to another program. We offer presets of our own | Read those with a clear meaning |
 | P45 | Whether height is on when a mod brings the maps | On when a mod for it is installed, else off | Always off at first |
-| P46 | Whether a menu mod may take away what our menu can do more, such as the controller | No, with `auto`: the missing part stands beside the file, as #555 does. Whoever chooses `files` sees the file alone | The file is always shown alone |
+| P46 | Whether a menu mod may take away what our menu can do more, such as the controller | No: the missing part stands beside the file, as #555 does | The file is always shown alone |
 
 ## Questions only for the owner
 
