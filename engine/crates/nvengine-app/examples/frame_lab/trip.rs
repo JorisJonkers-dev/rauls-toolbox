@@ -18,12 +18,15 @@ use nvengine_actors::{FreeCamera, OwnBody};
 use nvengine_app::frames::{
     Clock, Frame, Frames, FramesPlugin, Hang, Happens, Stutter, Watch, card_memory, memory, worked,
 };
+use nvengine_app::newest;
 use nvengine_assets::GameFiles;
 use nvengine_input::send;
-use nvengine_loop::RunningGame;
+use nvengine_loop::{RunningGame, Saves};
 use nvengine_render_wgpu::{Work, draw_after_the_game, draw_beside_the_game};
 use nvengine_settings::Settings;
-use nvengine_ui_bevy::LoadingScreen;
+use nvengine_ui::screens::pause;
+use nvengine_ui::{Did, Owner, UiAction, UiAnswer};
+use nvengine_ui_bevy::{Answered, LoadingScreen, Menus};
 use nvengine_world::axes::{to_bevy, to_plugin};
 use nvsim_core::Tick;
 use nvsim_time::TimeCommand;
@@ -40,6 +43,7 @@ use crate::places::Finder;
 use crate::rays::Lands;
 use crate::shown::{self, Shown};
 use crate::suite::{self, Does, Line, Where};
+use crate::table::STILL;
 use crate::words::Words;
 
 /// So long the engine runs at a place before it counts, in seconds.
@@ -93,6 +97,8 @@ pub struct Measured {
     pub hidden: Vec<Frame>,
     pub passes: Vec<Pass>,
     pub stutters: Vec<Stutter>,
+    /// The frames for which the loading screen stood still, the longest first.
+    pub still: Vec<Stutter>,
     /// The systems that were slow in a stutter, by the number of its frame. Only a program with the feature `systems` knows them.
     pub slow: BTreeMap<u64, String>,
     pub ticks: u64,
@@ -113,6 +119,8 @@ impl Measured {
         self.frames.extend(again.frames);
         self.hidden.extend(again.hidden);
         self.stutters.extend(again.stutters);
+        self.still.extend(again.still);
+        self.still.sort_by(is_longer);
         self.slow.extend(again.slow);
         self.ticks += again.ticks;
         self.passes = again.passes;
@@ -126,6 +134,10 @@ impl Measured {
         self.others = others.map(|(one, other)| one.max(other));
         self.memory = again.memory;
     }
+}
+
+fn is_longer(one: &Stutter, other: &Stutter) -> std::cmp::Ordering {
+    other.frame.took.total_cmp(&one.frame.took)
 }
 
 /// The engine on its way through the places.
@@ -292,9 +304,13 @@ impl Trip {
     /// Goes there, and takes the time of all frames for as long as the step says.
     pub fn measures(&mut self, step: &Step) -> Result<Measured, String> {
         self.is_at(&format!("on the way to {}", step.name), GOES);
-        let comes = step.does == Does::Comes;
+        let (loads, comes) = (step.does == Does::Loads, step.does == Does::Comes);
         let first = step.from.filter(|_| comes).unwrap_or(step.stop);
         self.shown.goes_to(first)?;
+        if loads {
+            self.saves()?;
+        }
+        let comes = comes || loads;
         self.shown.draws(true);
         self.shown
             .app
@@ -318,7 +334,9 @@ impl Trip {
             sent: tick,
             is_open: false,
         };
-        if comes {
+        if loads {
+            self.loads();
+        } else if comes {
             self.guide().goes_to(step.stop);
         }
         let (mut there, mut quiet) = (None, 0);
@@ -362,8 +380,13 @@ impl Trip {
         let is_hidden = |frame: &Frame| frame.happened(Happens::Hidden) > 0;
         let (hidden, frames) = frames.into_iter().partition(is_hidden);
         let mut stutters = self.watch.stutters();
-        stutters.retain(|Stutter { frame, .. }| is_of_this(frame) && !is_hidden(frame));
-        let slow = stutters.iter().map(|Stutter { frame, .. }| {
+        stutters.retain(|Stutter { frame, .. }| is_of_this(frame));
+        let (mut still, stutters): (Vec<_>, Vec<_>) = stutters
+            .into_iter()
+            .partition(|Stutter { frame, .. }| is_hidden(frame));
+        still.retain(|Stutter { frame, .. }| frame.took > STILL);
+        still.sort_by(is_longer);
+        let slow = stutters.iter().chain(&still).map(|Stutter { frame, .. }| {
             let systems = self.keeps.slow.during(&self.clock, frame);
             (frame.number, systems)
         });
@@ -376,6 +399,7 @@ impl Trip {
             hidden,
             passes,
             stutters,
+            still,
             slow,
             ticks,
             work,
@@ -390,6 +414,37 @@ impl Trip {
     fn is_at(&self, place: &str, patience: Duration) {
         self.watch.is_at(place, patience);
         self.keeps.is_at(place);
+    }
+
+    /// Saves the game, and goes on when the file is whole.
+    fn saves(&mut self) -> Result<(), String> {
+        let world = self.shown.app.world_mut();
+        world.resource_scope(|world, mut saves: Mut<'_, Saves>| {
+            let saved = saves.save(world.resource::<RunningGame>(), newest());
+            saved.map_err(|why| why.to_string())?;
+            saves.wait();
+            let last = saves.last().map(|saved| &saved.done);
+            match last {
+                Some(Err(why)) => Err(why.to_string()),
+                _ => Ok(()),
+            }
+        })
+    }
+
+    /// Loads it, as a player does who chooses that in the pause.
+    fn loads(&mut self) {
+        let world = self.shown.app.world_mut();
+        let answer = UiAnswer {
+            owner: Owner::Engine,
+            player: world.resource::<Menus>().0.player(),
+            menu: pause::id(),
+            did: Did::Used {
+                node: "load".into(),
+                action: UiAction::new("pause.load"),
+                value: None,
+            },
+        };
+        world.write_message(Answered(answer));
     }
 
     fn tick(&self) -> Tick {
@@ -425,7 +480,7 @@ impl Trip {
         let world = self.shown.app.world_mut();
         let mut camera = step.stop.camera(world.resource::<Settings>());
         match step.does {
-            Does::Stands | Does::Comes | Does::Opens => return,
+            Does::Stands | Does::Comes | Does::Loads | Does::Opens => return,
             Does::Sees(speed) => {
                 let mut game = world.resource_mut::<RunningGame>();
                 let next = game.next_tick();

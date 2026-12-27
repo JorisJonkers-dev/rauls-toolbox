@@ -39,6 +39,7 @@ pub use arrive::Journey;
 pub use beside::{BesidePlugins, Front, InFront, Notes, USE};
 pub use names::Names;
 pub use play::{Enters, GamePlugins, Play, Starts, play};
+pub use session::newest;
 
 /// Every plugin group of the engine, in the order they are added.
 ///

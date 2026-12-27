@@ -272,6 +272,7 @@ mod tests {
             hidden: Vec::new(),
             passes: Vec::new(),
             stutters: Vec::new(),
+            still: Vec::new(),
             slow: BTreeMap::new(),
             ticks: 0,
             work: None,
