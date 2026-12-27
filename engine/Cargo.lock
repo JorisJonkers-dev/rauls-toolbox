@@ -4334,6 +4334,7 @@ dependencies = [
  "nvengine-wgpu-particles",
  "nvengine-wgpu-plants",
  "nvengine-wgpu-screen",
+ "nvengine-wgpu-water",
  "nvengine-world",
  "nvplay-contract",
  "nvsim-actors",
