@@ -51,7 +51,7 @@ impl<'a> Look<'a> {
     /// one: whoever asks takes a number of the one who stands there.
     #[must_use]
     pub fn of(forms: Forms<'a>, base: FormId, luck: u64) -> Option<Self> {
-        let part = |mark| source(forms, base, mark, luck);
+        let part = |mark| source::<PersonLook>(forms, base, mark, luck);
         Some(Self {
             person: part(TAKES_TRAITS)?.1,
             skeleton: part(TAKES_MODEL)?.1.skeleton.as_ref(),
@@ -91,18 +91,35 @@ impl<'a> Look<'a> {
     }
 }
 
-/// The person whose record has what the mark stands for.
-fn source(
+/// A record of which parts can come from a template.
+trait FromTemplate: Form {
+    /// The levelled list that can be the template.
+    type List: Form + Gives;
+
+    /// The template, when the record names one that gives what this mark stands for.
+    fn template(&self, mark: u64) -> Option<FormId>;
+}
+
+impl FromTemplate for PersonLook {
+    type List = People;
+
+    fn template(&self, mark: u64) -> Option<FormId> {
+        self.template.filter(|_| self.takes & mark != 0)
+    }
+}
+
+/// The record that has what the mark stands for.
+fn source<L: FromTemplate>(
     forms: Forms<'_>,
     base: FormId,
     mark: u64,
     luck: u64,
-) -> Option<(FormId, &PersonLook)> {
-    let own = (base, forms.get::<PersonLook>(base)?);
+) -> Option<(FormId, &L)> {
+    let own = (base, forms.get::<L>(base)?);
     let mut from = own;
     for step in 0..LONGEST_CHAIN {
-        let template = from.1.template.filter(|_| from.1.takes & mark != 0);
-        let next = template.and_then(|template| one_of(forms, template, luck, step));
+        let template = from.1.template(mark);
+        let next = template.and_then(|template| one_of::<L::List>(forms, template, luck, step));
         match next.and_then(|id| Some((id, forms.get(id)?))) {
             Some(next) => from = next,
             None => return Some(from),
@@ -112,16 +129,27 @@ fn source(
     Some(own)
 }
 
-/// The template itself, or one of the people when it is a list, or a list of lists.
-fn one_of(forms: Forms<'_>, template: FormId, luck: u64, step: usize) -> Option<FormId> {
+/// The template itself, or one of those in it when it is a list, or a list of lists.
+fn one_of<L: Form + Gives>(
+    forms: Forms<'_>,
+    template: FormId,
+    luck: u64,
+    step: usize,
+) -> Option<FormId> {
     let mut one = template;
     for deep in 0..LONGEST_CHAIN {
-        let Some(list) = forms.get::<People>(one) else {
+        let Some(list) = forms.get::<L>(one) else {
             return Some(one);
         };
         one = list.one(luck, step + deep)?;
     }
     None
+}
+
+/// What gives one of several.
+trait Gives {
+    /// One of the entries of the lowest level. They are there whatever the level of the player is.
+    fn one(&self, luck: u64, turn: usize) -> Option<FormId>;
 }
 
 /// A levelled list of people or of things, by the type of its record as a number: claims C1 to C4 of
@@ -139,8 +167,7 @@ struct List<const KIND: u32> {
 type People = List<{ u32::from_be_bytes(*b"LVLN") }>;
 type Goods = List<{ u32::from_be_bytes(*b"LVLI") }>;
 
-impl<const KIND: u32> List<KIND> {
-    /// One of the entries of the lowest level. They are there whatever the level of the player is.
+impl<const KIND: u32> Gives for List<KIND> {
     fn one(&self, luck: u64, turn: usize) -> Option<FormId> {
         let lowest = self.entries.iter().map(|(level, _)| *level).min()?;
         let there = self.entries.iter().filter(|(level, _)| *level == lowest);
