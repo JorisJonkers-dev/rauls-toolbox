@@ -64,7 +64,7 @@ its folder. The same text is in the window.
 - **The far land** of each worldspace that has files of it: how many blocks of land, things and trees are read, and what they
   take in memory. The worldspaces have numbers, because their names are words of the game.
 - **The start of the game** from its own plugins: how many things stand in the world and how many of them have a model that
-  the engine makes, the ground of the cells, the time and the memory. It says how many worldspaces have no file of far land,
+  the engine makes, why the others have none and of which type they are, the ground of the cells, the time and the memory. It says how many worldspaces have no file of far land,
   which `raul lod generate` can make. Then for each type of record how many of them the
   game uses, and what is wrong with the plugins.
 

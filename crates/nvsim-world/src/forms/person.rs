@@ -40,6 +40,11 @@ pub(super) fn is_kind(kind: FormKind) -> bool {
     [Human::KIND, Creature::KIND].contains(&kind)
 }
 
+/// Whether this is the type of the record of who a person or what a creature is.
+pub(crate) fn is_somebody(kind: FormKind) -> bool {
+    [*b"NPC_", *b"CREA"].contains(&kind.signature())
+}
+
 /// The person or the creature with this id, when it has a place.
 pub(super) fn find(forms: Forms<'_>, id: FormId) -> Option<&ReferenceForm> {
     let human = forms.get::<Human>(id).map(|Person(form)| form);

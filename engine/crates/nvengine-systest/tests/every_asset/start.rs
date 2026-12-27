@@ -16,7 +16,7 @@ use nvengine_render::GroundState;
 use nvplay_contract::plan::LaunchPlan;
 use nvsim_core::{FormError, FormFault, Forms, Grants};
 use nvsim_world::rows::cell::{CellRow, LandRow, cells};
-use nvsim_world::rows::reference::ReferenceRow;
+use nvsim_world::rows::reference::{ReferenceRow, Unseen};
 
 use super::convert::{Contexts, is_model};
 use super::{PROBLEM_ROWS, Part, Placed, RECORD_ROWS, START_ROWS, UNUSED_ROWS, far_land, people};
@@ -39,6 +39,9 @@ fn name_of(kind: [u8; 4]) -> &'static str {
     let known = all.find(|name| name.as_bytes() == kind);
     known.copied().unwrap_or("another type")
 }
+
+/// The row for all of them, and with a reason and a type for those of each kind.
+const WITHOUT_MODEL: &str = "things placed that have no model";
 
 /// The numbers of one game.
 struct Numbers<'a> {
@@ -100,7 +103,28 @@ pub fn start(part: &Part, table: &mut Table, contexts: Contexts) -> Placed {
     ground(&mut numbers, part, cells(forms));
     people::people(part, forms, contexts, numbers.table);
     let (_, things) = world.subscribe::<ReferenceRow>();
+    unseen(&mut numbers, &things.added, forms);
     placed(&mut numbers, part, &things.added)
+}
+
+/// Why the things without a model have none, by the type of their object.
+fn unseen(numbers: &mut Numbers<'_>, things: &[(impl Sized, ReferenceRow)], forms: Forms<'_>) {
+    let name = |kind: RecordKind| name_of(kind.signature());
+    for (_, row) in things {
+        let (why, kind) = match row.unseen(forms) {
+            None if row.is_disabled => ("they are switched off", ""),
+            None => continue,
+            Some(Unseen::NoObject) => ("no plugin has their object", ""),
+            Some(Unseen::NotRead(kind)) => {
+                ("nobody reads what such a thing looks like", name(kind))
+            }
+            Some(Unseen::NoModel(kind)) => ("their object names no model", name(kind)),
+            Some(Unseen::Somebody) => ("they are people and creatures", ""),
+            Some(Unseen::Tree) => ("they are trees", ""),
+        };
+        let row = [START_ROWS, WITHOUT_MODEL, why, kind];
+        numbers.table.add(numbers.root, row, "number", 1);
+    }
 }
 
 fn placed(numbers: &mut Numbers<'_>, part: &Part, things: &[(impl Sized, ReferenceRow)]) -> Placed {
@@ -114,7 +138,7 @@ fn placed(numbers: &mut Numbers<'_>, part: &Part, things: &[(impl Sized, Referen
             VPath::new(path).ok().filter(|_| there)
         });
         match file {
-            None => numbers.is("things placed that have no model", 1),
+            None => numbers.is(WITHOUT_MODEL, 1),
             Some(None) => numbers.is("things placed whose model no file has", 1),
             Some(Some(path)) if is_model(&path) => *models.entry(path).or_insert(0) += 1,
             Some(Some(_)) => numbers.is("things placed whose model is of another kind", 1),
