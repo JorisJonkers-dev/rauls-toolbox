@@ -75,6 +75,8 @@ pub struct View {
     pub is_faint: bool,
     /// The light is like that of a weather of a game. The made-up place has no weather, and an option can count in such a light only.
     pub is_in_a_weather: bool,
+    /// The place has a tint as those of a game have.
+    pub is_tinted: bool,
 }
 
 impl View {
@@ -91,6 +93,7 @@ impl View {
             compares: None,
             is_faint: false,
             is_in_a_weather: false,
+            is_tinted: false,
         }
     }
 
@@ -137,6 +140,11 @@ impl View {
 
     const fn in_a_weather(mut self) -> Self {
         self.is_in_a_weather = true;
+        self
+    }
+
+    const fn tinted(mut self) -> Self {
+        self.is_tinted = true;
         self
     }
 
@@ -191,6 +199,7 @@ pub const VIEWS: &[View] = &[
     View::of("graphics.bloom-strength", LAMP.0, LAMP.1, NIGHT)
         .needs_word("graphics.bloom", "enhanced"),
     View::of("graphics.brightness", HOUSE.0, HOUSE.1, MORNING),
+    View::of("graphics.colour-filter", HOUSE.0, HOUSE.1, MORNING).tinted(),
     View::of("graphics.colour-temperature", HOUSE.0, HOUSE.1, MORNING),
     View::of("graphics.contrast", HOUSE.0, HOUSE.1, MORNING),
     // The sky after the sun went down goes from bright to dark over all of the picture.

@@ -37,10 +37,10 @@ type Light = [f32; 3];
 // state: presentation
 struct Sheet;
 
-struct Shown(App);
+pub(super) struct Shown(pub(super) App);
 
 impl Shown {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         let mut app = alone::app();
         app.add_plugins((LooksPlugins, ScreenPlugins))
             .insert_resource(TimeUpdateStrategy::ManualDuration(FRAME))
@@ -59,7 +59,7 @@ impl Shown {
         Self(app)
     }
 
-    fn set(&mut self, name: &str, value: SettingValue) {
+    pub(super) fn set(&mut self, name: &str, value: SettingValue) {
         choose(&mut self.0, name, Some(value));
     }
 
@@ -68,7 +68,7 @@ impl Shown {
     }
 
     /// Puts all of these back to what a new player has, and takes away what a place says.
-    fn all_off(&mut self) {
+    pub(super) fn all_off(&mut self) {
         for name in [
             LOOK.name(),
             BLOOM.name(),
@@ -87,7 +87,7 @@ impl Shown {
     }
 
     /// Shows this light, where 1 is the white of a screen, for the pixel so far from the left and from the top.
-    fn show(&mut self, light: impl Fn(u32, u32) -> Light) {
+    pub(super) fn show(&mut self, light: impl Fn(u32, u32) -> Light) {
         let (mut corners, mut colours, mut triangles) = (Vec::new(), Vec::new(), Vec::new());
         let at = |number: u32| part(number) * 2.0 - 1.0;
         for (first, (x, y)) in (0..).step_by(4).zip(pixels()) {
@@ -114,12 +114,12 @@ impl Shown {
         world.entity_mut(sheet).insert(mesh);
     }
 
-    fn picture(&mut self) -> Vec<[u8; 4]> {
+    pub(super) fn picture(&mut self) -> Vec<[u8; 4]> {
         alone::picture(&mut self.0)
     }
 
     /// The light of one pixel in the middle after seven and a half seconds, when the eye is almost at rest.
-    fn at_rest(&mut self) -> f32 {
+    pub(super) fn at_rest(&mut self) -> f32 {
         for _ in 0..30 {
             self.0.update();
         }
@@ -164,7 +164,7 @@ fn part(pixels: u32) -> f32 {
 }
 
 /// The light of a step of a screen, from 0 to 1.
-fn light(step: u8) -> f32 {
+pub(super) fn light(step: u8) -> f32 {
     let step = f32::from(step) / 255.0;
     if step <= 0.04045 {
         step / 12.92
@@ -184,7 +184,7 @@ fn to_step(light: f32) -> f32 {
 }
 
 /// How many pixels of two pictures are not the same to the last bit.
-fn differ(one: &[[u8; 4]], other: &[[u8; 4]]) -> usize {
+pub(super) fn differ(one: &[[u8; 4]], other: &[[u8; 4]]) -> usize {
     one.iter()
         .zip(other)
         .filter(|(one, other)| one != other)
@@ -347,14 +347,23 @@ fn turned(shown: &mut Shown) {
 
 /// What a place says about the screen.
 fn place(shown: &mut Shown, eye: EyeState, bloom: BloomState) {
-    let nothing = CoverState {
-        colour: [0.0; 3].into(),
-        share: 0.0,
-    };
     let mut place = shown.0.world_mut().resource_mut::<Place>();
     place.screen = Some(ScreenState {
         eye,
         bloom,
+        ..of_a_place()
+    });
+}
+
+/// The look of a place that says of the eye and the glow what most places say, and changes no colour.
+pub(super) fn of_a_place() -> ScreenState {
+    let nothing = CoverState {
+        colour: [0.0; 3].into(),
+        share: 0.0,
+    };
+    ScreenState {
+        eye: EYE,
+        bloom: PLACE_GLOW,
         saturation: 1.0,
         contrast: 1.0,
         contrast_middle: 0.5,
@@ -365,18 +374,18 @@ fn place(shown: &mut Shown, eye: EyeState, bloom: BloomState) {
         double: 0.0,
         from_middle: None,
         focus: None,
-    });
+    }
 }
 
 const EYE: EyeState = EyeState {
-    speed: 1.0,
-    goal: 0.18,
+    speed: 0.9,
+    goal: 1.0,
     most: 1.0,
 };
 const PLACE_GLOW: BloomState = BloomState {
-    radius: 1.0,
-    from: 0.5,
-    strength: 0.3,
+    radius: 7.0,
+    from: 0.35,
+    strength: 1.5,
 };
 
 fn glow(shown: &mut Shown) {
@@ -421,7 +430,7 @@ fn glow(shown: &mut Shown) {
     place(shown, EYE, PLACE_GLOW);
     let wide = shown.picture();
     let narrow = BloomState {
-        radius: 0.3,
+        radius: 2.0,
         ..PLACE_GLOW
     };
     place(shown, EYE, narrow);
@@ -451,24 +460,33 @@ fn eye(shown: &mut Shown) {
         assert!(seen > least && seen < most, "{card}: {seen}");
     }
 
-    // A place says to which brightness, and how fast.
-    let seconds = [1.0, 4.0].map(|speed| {
+    // A place moves that: twice the brightness is one stop, of which the eye goes its share, and it can be faster.
+    let card = 0.177;
+    shown.show(|_, _| [card; 3]);
+    let seen = [1.0, 2.0].map(|goal| {
+        place(shown, EyeState { goal, ..EYE }, PLACE_GLOW);
+        shown.at_rest() / card
+    });
+    println!("  a card of {card} is seen {seen:?} times as bright with a goal of 1 and of 2");
+    assert!(seen[0] > 0.88 && seen[0] < 1.1);
+    assert!(seen[1] > 1.2 * seen[0] && seen[1] < 1.35 * seen[0]);
+
+    let seconds = [0.9, 3.6].map(|speed| {
         place(shown, EyeState { speed, ..EYE }, PLACE_GLOW);
         shown.show(|_, _| [1.0; 3]);
-        let bright = shown.at_rest();
+        let _ = shown.at_rest();
         shown.show(|_, _| [0.02; 3]);
         let mut frames = 0;
-        while shown.middle() < 0.15 {
+        while shown.middle() < 0.026 {
             frames += 1;
             assert!(frames < 80, "it comes to rest");
         }
-        let dark = shown.at_rest();
-        println!("  a place with 0.18: {bright} for white, {dark} for a card of 0.02");
-        assert!((bright - 0.18).abs() < 0.03 && (dark - 0.18).abs() < 0.03);
         FRAME.as_secs_f32() * part(frames) / part(1)
     });
-    println!("  from white to 0.02 in {seconds:?} seconds with a speed of 1 and of 4");
-    assert!(seconds[0] > 3.0 * seconds[1] && seconds[0] < 10.0);
+    println!(
+        "  from white to 0.02 in {seconds:?} seconds with the usual speed and four times that"
+    );
+    assert!(seconds[0] > 2.5 * seconds[1] && seconds[0] < 10.0);
 }
 
 fn colours(shown: &mut Shown) {

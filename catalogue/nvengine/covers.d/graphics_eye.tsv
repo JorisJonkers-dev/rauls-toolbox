@@ -6,7 +6,8 @@ engine/crates/nvengine-wgpu-screen/src/eye/mod.rs::a_new_player_has_the_tones_of
 engine/crates/nvengine-wgpu-screen/src/eye/mod.rs::a_pass_belongs_to_one_setting_whatever_is_on	rendering.settings.effect_cost
 engine/crates/nvengine-wgpu-screen/src/eye/values.rs::a_night_gets_brighter_and_stays_darker_than_a_day	rendering.screen.eye_adaptation
 engine/crates/nvengine-wgpu-screen/src/eye/values.rs::a_place_glows_as_it_says_and_not_without_sense	rendering.screen.bloom
-engine/crates/nvengine-wgpu-screen/src/eye/values.rs::a_place_has_its_own_eye_and_one_without_sense_has_that_of_the_engine	rendering.screen.eye_adaptation
+engine/crates/nvengine-wgpu-screen/src/eye/values.rs::a_place_moves_the_eye_from_that_of_the_engine_and_a_number_without_sense_does_not	rendering.screen.eye_adaptation
+engine/crates/nvengine-wgpu-screen/src/eye/values.rs::a_place_moves_the_glow_of_the_engine_and_not_by_much	rendering.screen.bloom
 engine/crates/nvengine-wgpu-screen/src/eye/values.rs::colours_at_0_are_those_of_bevy_without_any	rendering.output.own_colours
 engine/crates/nvengine-wgpu-screen/src/eye/values.rs::every_eye_makes_a_curve_that_bevy_takes	rendering.screen.eye_adaptation
 engine/crates/nvengine-wgpu-screen/src/eye/values.rs::what_glows_goes_with_the_light_and_with_the_strength	rendering.screen.bloom

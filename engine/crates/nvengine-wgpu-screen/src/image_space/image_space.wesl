@@ -37,7 +37,7 @@ fn to_light(number: vec3<f32>) -> vec3<f32> {
 @fragment
 fn fragment(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
     let seen = textureLoad(picture, vec2<i32>(position.xy), 0);
-    var colour = to_number(clamp(seen.rgb, vec3(0.0), vec3(MOST)));
+    var colour = to_number(max(min(seen.rgb, vec3(MOST)), vec3(0.0)));
     // The saturation leaves this as it is.
     let brightness = dot(colour, TO_AN_EYE);
     colour = mix(vec3(brightness), colour, colours.saturation);

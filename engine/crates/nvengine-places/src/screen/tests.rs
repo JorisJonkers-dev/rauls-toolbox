@@ -52,7 +52,8 @@ fn weather(local: u32, screens: [Option<u32>; 4]) -> RecordSpec {
 }
 
 fn simulation() -> Simulation {
-    let modifier = |local| RecordSpec::new(b"IMAD", local).sub(b"DNAM", &[0, 0, 0, 0, 0, 0, 128, 63]);
+    let modifier =
+        |local| RecordSpec::new(b"IMAD", local).sub(b"DNAM", &[0, 0, 0, 0, 0, 0, 128, 63]);
     let modifiers = [
         modifier(DAY)
             .sub(b"\x14IAD", &numbers(&[0.0, 0.0]))
@@ -193,6 +194,10 @@ fn a_place_without_an_image_space_has_no_look_and_leaves_that_of_a_program() {
     assert!(own.is_some());
     // The look of the last place goes with it.
     assert_eq!(made.screen(bare, &[]), None);
-    made.0.world_mut().resource_mut::<Place>().screen.clone_from(&own);
+    made.0
+        .world_mut()
+        .resource_mut::<Place>()
+        .screen
+        .clone_from(&own);
     assert_eq!(made.screen(bare, &[]), own);
 }

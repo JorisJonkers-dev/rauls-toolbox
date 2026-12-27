@@ -240,7 +240,7 @@ as values with a type and a range (D40, package E10 of existing-mods.md).
 | Tones | `screen.modern_tones` | bright places burn out | none | G3 | 0.05 ms | `graphics.tone-mapping`: as the game, soft | as the game, when V4 has measured it | a curve by name |
 | Skies and fog without bands | `output.smooth_gradients` | — | no | G3 | 0.05 ms | `graphics.dithering` | off | nothing |
 | The player's own brightness, warmth, saturation and contrast | `output.own_colours` | — | no | G3 | 0.05 ms | `graphics.brightness`, `graphics.colour-temperature`, `graphics.saturation`, `graphics.contrast`: −100 to 100 | 0 | values |
-| Colour of a place, timed effects | `screen.colour_grading`, `timed_effects` | image spaces and modifiers | no | V4 | in the frame | none | all | records |
+| Colour of a place, timed effects | `screen.colour_grading`, `timed_effects` | image spaces and modifiers | the colours of a place and of a weather, not the effects | V4 | in the frame | `graphics.colour-filter`: 0 to 100, how much of the tint | all | records |
 | Depth of field | `screen.depth_of_field` | in a modifier | no | G9 | 0.4 ms | `graphics.depth-of-field`: off, as the game says, always | as the game says | a strength |
 | Blur of motion | `screen.motion_blur` | in a modifier | no | G9 | 0.3 ms | `graphics.motion-blur`: off, as the game says, always | as the game says | a strength |
 | Grain, flares, fringes, dark corners | `lens.film_grain`, `lens.lens_effects` | — | no | G9 | 0.1 ms | `graphics.film-grain`, `graphics.lens-effects`: 0 to 100 each | 0 | strengths |

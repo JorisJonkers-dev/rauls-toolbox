@@ -435,22 +435,20 @@ fn the_weathers_that_count_are_told_with_their_time_also_when_the_sky_is_not_the
     assert!(share > 0.95 && other == TimeOfDay::Day && (share + rest - 1.0).abs() < 1e-6);
 
     // Two weathers at two times of the day are four parts, and together they are 1.
-    let change = delta(
-        false,
-        &[(ANN, row(WORLD, DARK, Some(CLEAR), 0.25))],
-        &[],
-    );
+    let change = delta(false, &[(ANN, row(WORLD, DARK, Some(CLEAR), 0.25))], &[]);
     let parts = told(vec![change], Some(civil(7 * 60)));
     let of = |local: u32| -> f32 {
-        let of_it = parts.iter().filter(|(weather, ..)| *weather == id(0, local));
+        let of_it = parts
+            .iter()
+            .filter(|(weather, ..)| *weather == id(0, local));
         of_it.map(|(.., share)| share).sum()
     };
     assert_eq!(parts.len(), 4, "{parts:?}");
     assert!((of(DARK) - 0.25).abs() < 1e-6 && (of(CLEAR) - 0.75).abs() < 1e-6);
 
     // Without a time there is no sun, and then it is day.
-    let parts = told(vec![], None);
-    assert!(parts.iter().all(|(_, time, _)| *time == TimeOfDay::Day));
+    let WeatherNow(parts) = WeatherNow::of(&row(WORLD, CLEAR, None, 1.0), None);
+    assert_eq!(parts, [(id(0, CLEAR), TimeOfDay::Day, 1.0)]);
 
     let night = Some(civil(0));
     let settings = &mut app.world_mut().resource_mut::<Settings>();

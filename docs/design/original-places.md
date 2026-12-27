@@ -204,8 +204,9 @@ the place (#549).
   into another, in both looks. How the two are added is a `[hypothesis]`
   ([C36](../../specs/weather/weather-climate-and-day.md), `light-of-a-weather`). In the enhanced look
   `graphics.natural-shading` lets a side that the sun grazes be as light as in the real world. A night
-  keeps the light of the real sky until V4: the colours of a weather for the night are about as bright
-  as those for the day, and a modifier of its image space makes the picture dark.
+  keeps the light of the real sky: the colours of a weather for the night are about as bright as those
+  for the day, and the modifiers of its image space for the night make them blue and only somewhat
+  darker. In the main weathers of both games they take about a third of the brightness, by their tint.
 
 ## Point by point
 
@@ -297,6 +298,24 @@ each time of the day `[documented]` (fopdoc, WTHR).
   test can check with a grey picture. Which sums the original makes of its numbers is a
   `[hypothesis]`, and so is its curve from light to screen (`image-space-curve`). No shader of the
   game is read for it, ever.
+
+**Built since #755: the colours of a place**, in both looks. The image space of a room and of a
+worldspace, the modifiers of the weather mixed by its times of the day, and the pass with
+saturation, tint, brightness, contrast and fade. The claims are in
+[image-spaces.md](../../specs/weather/image-spaces.md).
+
+- **The formula is one of three**, chosen by its picture, and says so. In the numbers of light instead
+  of the screen New Vegas gets dark and brown. With the tint as a flat colour both games lose their
+  dark parts.
+- **The eye and the glow are no part of it in the original look** until `image-space-eye` is
+  answered: both stay off there. In the enhanced look they are ours, and the numbers of a place move
+  them from the middle of all places, up to a bound.
+- **The factor of the sun is read and not used.** With it and without an eye Fallout 3 is burned out.
+- **`graphics.colour-filter`** is how much of the tint is seen, 100 in both looks. The original has no
+  such setting; many players take the orange of New Vegas away with a mod.
+- **Not built:** a modifier that a script or an effect switches on. Its record is read with its curves,
+  and nothing of the simulation says yet which ones are on. Blur, double sight and the depth of field
+  are not read.
 
 **Left out for now.** The blur of movement. The night sight and the blur when hit, which come with
 the fights.
@@ -817,7 +836,7 @@ writes a `[hypothesis]` where the page is missing ([pages to save](#pages-to-sav
 | V1 | Light of a place. Parts: the spec and the forms of room light, templates and lamps; the mirror with flicker and pulse; in the backend lamps in clusters with the fade of the file, lamps that take away, the light of the room, fog with its power as the body of the shared piece of the seam, and the normal and gloss of the ground | `specs/light/`, `crates/nvsim-light/`, `engine/crates/nvengine-places/src/light/`, `engine/crates/nvengine-render-wgpu/`, `engine/crates/nvengine-wgpu-seam/`, `catalogue/nvengine/rendering/lighting.toml` | V0; for the backend #504 and #556; #525 for lamps that are switched, which the mirror reads and does not edit | 5,200 | A room of boxes: points on a wall against numbers worked out by hand, at three distances and three exponents. A template gives exactly the values of its bits. 1,000 lamps with 100 in view stay in the budget, and none goes out because another came near | How many rooms and lamps there are, and the most lamps in one view. Whether the fade and the flicker are those of the original (`lamp-falloff`, `lamp-flicker`) | R, E, P |
 | V2 | The weather that is on (#575). Parts: the spec; forms of weather, climate and region; the store with the draw, the change and the wind; the day by the climate; the rows of the documented functions; the save; then, as a Task of its own, the join in `nvsim-game` | `specs/weather/`, `crates/nvsim-weather/`, `crates/nvsim-game/src/domains/weather.rs` | none; a page that is missing is a `[hypothesis]` in its spec | 4,200 | A made-up weather with four times of the day and one with six give the same kind of form. The same seed gives the same weathers for a year on three systems. A region with a higher priority wins. Two players in two worlds have two weathers, and one hash on both machines. Two players in two regions of one world both get the weather that a made-up script sets | How often the original draws and what volatility does (`weather-choice`); the unit of the times (`climate-timing-unit`); four or six times in the plugins of both games in one (`weather-times-of-day`) | R |
 | V3 | The sky of the game. The light by day is built (#748). Parts: the weather mirror with the colours by the real sun or by the climate, and its sounds; in the backend four layers of clouds over the real sky, the fog at the horizon, lightning; then the sky of the original for the switch: the dome, sun and glare, moons, the night sky | `engine/crates/nvengine-sky/`, `engine/crates/nvengine-render-wgpu/src/sky/`, `docs/features/engine-sky.md`, `docs/adr/0059-the-sky-is-the-real-one.md` | V0; rows of V2, made by hand at first; V1 for the backend. The sounds go through what #439 built | 5,500 | A day in a minute as 24 small pictures. A cloud of a made-up picture moves by its speed and hides a star. No colour jumps by more than 2 of 255 between two frames of a change. With the switch off the made-up sun is where the made-up climate puts it | The score of pictures with the switch off against the original (T3); how colours go between two times (`day-parts`) | E, P |
-| V4 | Image spaces. Parts: forms of image spaces and modifiers, the store of modifiers of a player; the mirror, which also takes the modifier of the weather at its time of the day from the rows of V2; one pass of plain sums in the folder `image_space/` of the crate of the screen. Adapting, glow and depth of field are packages G3 and G9 of [graphics.md](graphics.md), which take the numbers from here | `crates/nvsim-light/src/screen/`, `engine/crates/nvengine-places/src/screen/`, `engine/crates/nvengine-wgpu-screen/src/image_space/` | G1 of graphics.md, which makes the crate; the first part of V1, which is its forms; V0 for its fields and the seam; rows of V2, made by hand at first | 4,000 | A grey picture of a known brightness in, a number out, for each value. A modifier at three moments of its curve. Two modifiers at once. A made-up weather changes the tint when its time of the day changes | The curve of the original (`image-space-curve`) | R, E, P |
+| V4 | Image spaces. The colours of a place are built (#755); the modifiers that a script switches on are not. Parts: forms of image spaces and modifiers, the store of modifiers of a player; the mirror, which also takes the modifier of the weather at its time of the day from the rows of V2; one pass of plain sums in the folder `image_space/` of the crate of the screen. Adapting, glow and depth of field are packages G3 and G9 of [graphics.md](graphics.md), which take the numbers from here | `crates/nvsim-light/src/screen/`, `engine/crates/nvengine-places/src/screen/`, `engine/crates/nvengine-wgpu-screen/src/image_space/` | G1 of graphics.md, which makes the crate; the first part of V1, which is its forms; V0 for its fields and the seam; rows of V2, made by hand at first | 4,000 | A grey picture of a known brightness in, a number out, for each value. A modifier at three moments of its curve. Two modifiers at once. A made-up weather changes the tint when its time of the day changes | The curve of the original (`image-space-curve`) | R, E, P |
 | V5 | The far land. Parts: `nvdata-lod` moved through the ledger; the marks of references; which block at which level, and the square of near cells; the part that draws land, things and trees and cuts them at the square | `crates/nvdata-lod/`, `ports/ledger/`, `crates/nvsim-scenery/src/far/`, `engine/crates/nvengine-places/src/far/`, `engine/crates/nvengine-wgpu-far/` | V0 for its fields and the seam | 5,500 | A made-up world with far land from `lodwright-testkit`: a full turn changes no level, a walk over 32 cells shows no hole and no pixel of the sky below the horizon, and no thing is seen twice. A bench with the camera at a corner of the square of near cells, where several far blocks cross it | How many blocks of each world are read, and their memory; `near-far-change` | R, E, P |
 | V6 | Water. Parts: where water is and of which kind, and how deep somebody is in it; the look of a kind; the mirror; the part with the surface, its colours, noise, mirror image and the view from below, and the far sheet | `crates/nvsim-world/src/water/`, `crates/nvsim-physics/src/water/`, `crates/nvsim-scenery/src/water/`, `engine/crates/nvengine-places/src/water/`, `engine/crates/nvengine-wgpu-water/` | V0 for its fields and the seam; #525 for `nvsim-world` | 5,000 | A pool: the colour at three depths, the horizon in the mirror image, the view from below. A far sheet ends where the near cells begin. The share of a body under water, without a screen | How many cells have water, of how many kinds; `water-look` | R, E, P |
 | V7 | Rooms, portals, bounds and planes, and collections of statics. Parts: a spec of the bounds in models and their reader; the forms; what is seen, as a pure function | `specs/nif/`, `crates/nvdata-nif/`, `crates/nvsim-scenery/src/rooms/`, `engine/crates/nvengine-places/src/visible/` | V0; `nvdata-nif` after #556 and V8a | 3,500 | Ten rooms in a row: only those behind portals in view are in the scene. For a thousand views at random, nothing that a ray from the camera reaches is ever left out | How many rooms, portals and planes the games have, and what a crowded place costs with and without them; `portal-door` | R, E |
@@ -913,7 +932,9 @@ ruler on a picture that stays private, and waits for the capture machine (#52).
 | `light-of-a-weather` | 3 | The brightness of grey cards in the sun and in the shade of a made-up weather | #748, V4 |
 | `weather-choice` | 3 | The weather every hour for thirty days, in a climate, in a region, and with two volatilities | V2 |
 | `wind-direction-rule`, `moon-phase-rule` | 3 | The documented direction of the wind at each change; the documented phase each day | V2 |
-| `image-space-curve` | 3 | A grey card of known brightness in, the value on the screen out, for five image spaces; the time of adapting | V4 |
+| `image-space-curve` | 3 | Cards of known colours in, the numbers on the screen out, for each number of an image space alone, for two at once and for five image spaces | #755 |
+| `image-space-modifiers` | 3 | What of a modifier counts, how several of them go together, and what lies between two times of the day | #755, V4 |
+| `image-space-eye` | 3 | The time and the aim of adapting, the glow, and the factor of the sun | V4, G3 |
 | `water-look` | 3 | The colour at three depths; what the mirror image holds | V6 |
 | `near-far-change` | 3 | At which distance a far block goes, and whether both are ever seen | V5 |
 | `grass-placement` | 3 | The number of blades on a flat test cell, for three densities and three opacities | V9 |

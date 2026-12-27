@@ -9,6 +9,7 @@ Several packages can be built side by side without a file that two of them chang
 | Folder | Adds |
 | --- | --- |
 | `sharp` | Anisotropic filtering, anti-aliasing, sharpening and the render scale |
+| `image_space` | The colours of a place as the game says them, and the setting `graphics.colour-filter`. It is no addition, so it is on in both looks |
 
 | Item | Is |
 | --- | --- |
@@ -49,7 +50,7 @@ What is shared stays out of it:
 - **No line of a manifest.** The parts of Bevy for G2 to G4 are in [Cargo.toml](Cargo.toml), each with what it is for.
 - **`Hdr`, `DepthPrepass`, `NormalPrepass` and `MotionVectorPrepass` are lent.** This crate gives them to the camera while an effect needs them and takes them back with the last one. So no folder removes one, and none sets the resource `CameraNeeds`, which holds for good. Bevy adds some by itself, such as `Hdr` with `Bloom`, so an effect that uses one has to name it in `needs`.
 - **Every other component of the camera has one owner:** `Msaa` and the size of the inner picture `sharp`, `Tonemapping`, `DebandDither`, `ColorGrading` and the exposure `eye`.
-- **The original look is the picture without this crate to the last bit**, also after the enhanced one: with the step `high`, and as long as the player switched no effect on by hand. `tests/drawn.rs` looks at that with every folder.
+- **The original look of a place without an image space is the picture without this crate to the last bit**, also after the enhanced one: with the step `high`, and as long as the player switched no effect on by hand. `tests/drawn.rs` looks at that with every folder.
 - `cargo fmt` does not find these folders, because only made code names them: `rustfmt --edition 2024 <file>` does it. `embedded_asset!` finds a shader beside `mod.rs`.
 
 ## What an effect costs

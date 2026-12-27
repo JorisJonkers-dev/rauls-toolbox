@@ -60,7 +60,8 @@ impl Eye {
                 let light = frame.place.light.or(sky);
                 // The plain sky has no light of its own here, and it is always day under it.
                 let around = light.map_or(f32::MAX, |light| light.around.max_element());
-                Glow::enhanced(settings.get(BLOOM_STRENGTH), around)
+                let place = place.map(|place| &place.bloom);
+                Glow::enhanced(settings.get(BLOOM_STRENGTH), around, place)
             }
             _ => None,
         };
