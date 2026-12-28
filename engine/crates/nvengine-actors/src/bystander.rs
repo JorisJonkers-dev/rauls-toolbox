@@ -19,9 +19,9 @@ use nvengine_mirror::RowHistory;
 use nvengine_render::CameraState;
 use nvengine_world::axes::{to_bevy, to_plugin};
 use nvengine_world::{Near, ReferenceMirror, Spot, Things};
-use nvsim_actors::Look;
 use nvsim_actors::forms::person::Person as PersonForm;
 use nvsim_actors::rows::person::PersonRow;
+use nvsim_actors::{Look, NOTICES};
 use nvsim_world::Position;
 use nvsim_world::rows::reference::ReferenceRow;
 
@@ -30,8 +30,6 @@ use crate::person::{LooksUp, Person, PersonMirror, PlayedBy};
 use crate::pose::go_on;
 use crate::view::View;
 
-/// How near somebody has to come, in units of a plugin file along the ground, so that a bystander turns to them: 5 metres.
-const NOTICES: f32 = 350.0;
 /// How far a bystander turns in one tick, in the steps of a [`Look`]: half a turn in a little more than half a second.
 const TURNS: i16 = 900;
 

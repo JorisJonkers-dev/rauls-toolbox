@@ -9,6 +9,7 @@ use std::sync::Arc;
 use bevy::app::{App, Plugin, Update};
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
+use bevy::ecs::query::Has;
 use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::system::{Commands, Query, Res, SystemParam};
 use bevy::math::Vec3;
@@ -31,6 +32,7 @@ use super::playing::Playing;
 use super::rig::Rig;
 use crate::bystander::Bystanders;
 use crate::eyes::leaps;
+use crate::limp::Limp;
 use crate::own::{Me, see};
 use crate::person::{Person, PersonMirror, PlayedBy};
 use crate::settings::seconds_of_a_tick;
@@ -208,6 +210,7 @@ type One<'a> = (
     &'a Transform,
     Option<&'a mut Moving>,
     Option<&'a mut Posed>,
+    Has<Limp>,
 );
 
 /// Takes everybody through the ticks of this frame, in their order, and works out how they stand between the last two.
@@ -226,7 +229,7 @@ pub fn go_on(
 ) {
     let seconds = seconds_of_a_tick(&picture.settings);
     let ticks: Vec<_> = deltas.start.iter().chain(&deltas.ticks).map(said).collect();
-    for (entity, person, player, feet, moving, posed) in &mut people {
+    for (entity, person, player, feet, moving, posed, is_limp) in &mut people {
         if player.0 == Some(picture.me.0) {
             if moving.is_some() {
                 commands.entity(entity).remove::<(Moving, Posed)>();
@@ -256,7 +259,8 @@ pub fn go_on(
                 // Somebody who has other clothes now needs them at once.
                 let same = |posed: &Posed| Arc::ptr_eq(&posed.files, files);
                 let stays = posed.as_deref().is_some_and(same);
-                if !stays || picture.can_show(feet.translation) {
+                // Whoever fell down limp has their pose from there.
+                if !stays || (!is_limp && picture.can_show(feet.translation)) {
                     let now = Posed {
                         files: Arc::clone(files),
                         rig: Arc::clone(rig),

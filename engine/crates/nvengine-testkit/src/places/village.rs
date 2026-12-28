@@ -11,6 +11,8 @@ mod house;
 mod solid;
 pub mod talk;
 
+pub use solid::model as solid_model;
+
 use std::collections::BTreeMap;
 use std::f32::consts::{FRAC_PI_2, PI};
 
@@ -26,10 +28,10 @@ use nvsim_world::Space;
 
 use super::hills::WORLD;
 use super::{Hills, Place, Records, Size, Stand, street};
-use crate::MadeUpWorld;
 use crate::models::{File, model, named};
-use crate::person::{Clothes, animations, body, skeleton};
+use crate::person::{self, Clothes, animations, body, skeleton};
 use crate::things::{at, stands};
+use crate::{MadeUpWorld, hound};
 
 /// The first of its models.
 const MODELS: u32 = 0x500;
@@ -202,6 +204,36 @@ pub const MARA: Villager = Villager {
 /// Everybody who lives there.
 pub const VILLAGERS: [Villager; 5] = [TESSA, ODO, ILSE, PIET, MARA];
 
+/// The hound of the village. It stands on the meadow behind the fire.
+pub const RUSK: Animal = Animal {
+    number: 0x715,
+    base: 0x556,
+    name: "Rusk",
+    feet: Vec3::new(1.6, 0.0, 7.0),
+    turned: -FRAC_PI_2,
+};
+
+/// An animal that lives there.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Animal {
+    number: u32,
+    base: u32,
+    /// The name.
+    pub name: &'static str,
+    /// Where it stands, in metres.
+    pub feet: Vec3,
+    /// How it is turned, like [`Villager`].
+    turned: f32,
+}
+
+impl Animal {
+    /// The reference, in a world whose plugin is the first one.
+    #[must_use]
+    pub fn id(self) -> FormId {
+        id(0, self.number)
+    }
+}
+
 /// Everything that can be taken.
 pub const ITEMS: [Item; 5] = [
     CLAPPER,
@@ -265,8 +297,8 @@ impl Village {
     pub fn names() -> BTreeMap<FormId, String> {
         let people = VILLAGERS.iter().map(|one| (one.base, one.name));
         let items = ITEMS.iter().map(|item| (item.base, item.name));
-        let coins = [(COIN, "Coin")];
-        let all = people.chain(items).chain(coins);
+        let others = [(COIN, "Coin"), (RUSK.base, RUSK.name)];
+        let all = people.chain(items).chain(others);
         all.map(|(local, name)| (id(0, local), name.to_owned()))
             .collect()
     }
@@ -309,10 +341,13 @@ impl Place for Village {
                 .iter()
                 .map(|item| at(item.number, item.base, item.middle)),
         );
-        outside.extend(VILLAGERS.iter().map(|one| {
-            RecordSpec::new(b"ACHR", one.number)
-                .sub(b"NAME", &one.base.to_le_bytes())
-                .sub(b"DATA", &stands(one.feet, [0.0, 0.0, one.turned]))
+        let people = VILLAGERS.iter();
+        let people = people.map(|one| (one.number, one.base, one.feet, one.turned));
+        let rusk = (RUSK.number, RUSK.base, RUSK.feet, RUSK.turned);
+        outside.extend(people.chain([rusk]).map(|(number, base, feet, turned)| {
+            RecordSpec::new(b"ACHR", number)
+                .sub(b"NAME", &base.to_le_bytes())
+                .sub(b"DATA", &stands(feet, [0.0, 0.0, turned]))
         }));
         let mut top = vec![
             begins_at(Self::MORNING),
@@ -322,9 +357,11 @@ impl Place for Village {
         ];
         for one in VILLAGERS {
             let person = holder(*b"NPC_", one.base, one.token, 1);
-            top.push(healthy(person, 50));
+            top.push(healthy(on_bones(person, person::SKELETON), 50));
             top.push(RecordSpec::new(b"MISC", one.token));
         }
+        let rusk = RecordSpec::new(b"NPC_", RUSK.base);
+        top.push(healthy(on_bones(rusk, hound::SKELETON), 30));
         let mut objects = BTreeMap::new();
         for one in ITEMS {
             objects.insert(one.base, item(one.base, one.name, one.model));
@@ -350,6 +387,7 @@ impl Place for Village {
         files.extend(house::textures(size.pixels));
         files.push(skeleton());
         files.extend(animations());
+        files.extend(hound::files());
         files.extend(
             VILLAGERS
                 .iter()
@@ -362,6 +400,12 @@ impl Place for Village {
 /// The hour at which the clock of a new game stands. The day is that of a world to which nobody gave one.
 fn begins_at(hour: f32) -> RecordSpec {
     a_global(HOUR, b'f', hour).sub(b"EDID", b"GameHour\0")
+}
+
+/// Somebody with the bones of this file. The simulation takes from it what holds them together when they fall.
+fn on_bones(person: RecordSpec, path: &str) -> RecordSpec {
+    let path = path.strip_prefix("meshes/").unwrap_or(path);
+    person.sub(b"MODL", format!("{}\0", path.replace('/', "\\")).as_bytes())
 }
 
 /// A thing that can be carried.

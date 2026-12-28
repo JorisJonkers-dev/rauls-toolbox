@@ -15,6 +15,7 @@ use nvdata_nif::figure::{Figure, Node};
 use nvdata_nif::model::Transform;
 use nvengine_render::{FigureState, SkinState};
 use nvengine_world::axes::to_plugin;
+use nvsim_testkit::limbs;
 
 pub use body::{Clothes, body, body_with, plain};
 pub use motion::{RUNS, STANDS, WALKS, animations, head};
@@ -209,16 +210,26 @@ const RUN: Gait = Gait {
     lean: 0.22,
 };
 
-/// The file of the bones.
+/// The file of the bones, with the bodies on them that hold somebody together who falls.
+///
+/// # Panics
+///
+/// Never: its numbers are always the same.
 #[must_use]
 pub fn skeleton() -> File {
-    file(
-        SKELETON,
-        &Figure {
-            nodes: nodes(),
-            ..Figure::default()
-        },
-    )
+    let figure = Figure {
+        nodes: nodes(),
+        ..Figure::default()
+    };
+    let mut names = BONES.into_iter().map(|(name, ..)| name);
+    let bones = rest()
+        .into_iter()
+        .map(|rest| (names.next().unwrap_or_default(), to_plugin(rest)));
+    let bones: Vec<_> = bones.collect();
+    let bones = bones.try_into().expect("the bodies are for as many bones");
+    let file = limbs(&bones).to_file_with(&figure);
+    let bytes = file.and_then(|file| file.write());
+    (SKELETON.to_owned(), bytes.expect("the bones are sound"))
 }
 
 /// A made-up person in the scene, with the skin of these models. `towards` is the direction in which they look, in radians
