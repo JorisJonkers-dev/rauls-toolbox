@@ -37,7 +37,7 @@ pub use commands::ActorCommand;
 pub use events::ActorEvent;
 pub use look::{Look, NotALook};
 pub use player::{FIRST, player_of};
-pub use reach::{REACH, Used, in_reach};
+pub use reach::{NOTICES, REACH, Used, in_reach};
 pub use rows::person::{Happened, PersonRow};
 pub use rows::values::{Stands, ValuesRow};
 pub use section::ActorsSection;

@@ -118,6 +118,8 @@ Somebody whom no player plays and who has not walked yet stands where the plugin
 - A door that leads to another cell holds, and so does one with a lock. Any other door is a way through, because nothing opens it yet.
 - A model that nobody has read before the tick that needs it is read in that tick. The tick is slow then and its result is the same. `Models::warm` reads one beforehand, on any thread, and `Models::late` counts those that came too late.
 
+The bones of a skeleton hold nobody. `src/skeletons.rs` finds the skeleton of somebody by their record, and `Models::bones` reads its bodies once, for the fall of whoever has it. The system `game.dies` lets somebody fall in the tick in which the last of their health is gone. It leaves out players, because what a dead player sees and does is not decided, and whoever has no health in their record.
+
 Which thing is in which cell is worked out from the stores once and then kept up with what they say has changed. It is no state: a save does not have it, and it is forgotten when the stores are replaced by a load.
 
 ## What a player can use

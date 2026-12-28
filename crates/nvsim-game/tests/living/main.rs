@@ -10,6 +10,7 @@ mod place;
 
 mod ahead;
 mod doors;
+mod falls;
 mod people;
 mod scripts;
 mod session;
