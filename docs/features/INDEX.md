@@ -35,6 +35,7 @@ One line per page, sorted by title.
 - [Mod lists and Nexus collections](mod-lists-and-collections.md): read, plan, export, get and install a Mod list or a Nexus collection with `raul modlist`.
 - [Names in an archive](archive-names.md): one rule spells the path of every file of a BSA archive, in every reader of `nvdata-bsa`, and `get_bsa_file_sizes` reads through the same reader.
 - [Overwrite and sweep](overwrite-folder.md): take what a program wrote into the Staging tree into the Overwrite folder, then keep it, give it to a Mod or delete it.
+- [People who are at their places](engine-people-on-places.md): a person whose task is at a chair, a bed or another piece of furniture sits or lies there from the moment that a game begins.
 - [People who look as their records say](engine-people.md): a person of a plugin has the face, the hair, the eyes, the clothes and the height of the records, in the engine.
 - [Pinned tools](pinned-tools.md): list, fetch, verify, trust and run the external tools and data files that `tools.lock.toml` pins, each checked by SHA-256, with `raul tools`; make the small add-on Mods of Raul with `raul addons`.
 - [Placing a profile for a launch](profile-launch.md): place a Profile in a Wine prefix before a launch, collect afterwards, edit its switches.

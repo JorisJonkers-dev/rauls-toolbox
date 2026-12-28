@@ -1,0 +1,51 @@
+# People who are at their places
+
+Summary: a person whose task is at a chair, a bed or another piece of furniture sits or lies there from the moment that a game begins.
+
+Many people of a game have no more to do than to be at a place: a guest on a chair, a dealer behind a table, somebody tied up. Their
+[task](../../specs/actors/tasks-of-a-person.md) names a piece of furniture. The engine puts them on it, in the pose that the files of the
+game have for it. It does so for every plugin, so an original game, a mod and a made-up world go the same way.
+
+## State
+
+Partly built.
+
+- **Built**: the marks of the furniture, the choice of the pose, and that somebody is on his mark.
+- **Missing**: that somebody is seen sitting down and getting up, and the places of the tasks to sleep, to eat and to use something.
+- **What is a guess**: nearly everything that the original does with these files. The claims tagged `[hypothesis]` in
+  [the marks of furniture](../../specs/nif/furniture.md) and [the poses](../../specs/actors/idles-of-a-person.md) are the list.
+
+## How to use it
+
+There is nothing to switch on. Whoever has such a task at the hour at which you come near is on his place. To begin a world, see
+[a first walk](engine-first-walk.md).
+
+A mod changes it as in the original: with a task at another piece of furniture, a model with other marks, or a record of an animation
+with other conditions.
+
+## What happens
+
+- **Who is new is there at once.** At the first moment in which a player is near, he is on the mark. Later he walks to his place and is on it
+  when he has come to it.
+- **One mark is for one person.** The nearest free mark counts that the record of the piece switches on.
+- **When no mark is free**, or the piece has none, he stays where the plugin has put him, and looks again after ten seconds.
+- **The pose** is the first one of the plugins whose conditions hold. A condition that the engine cannot answer counts as "no".
+- **Without a pose** he stands at the mark. So does everybody who should lean on a wall: the files ask for the step of his task there,
+  and no page that can be read says what its numbers mean.
+- **A save has it**: whoever sits when a game is saved sits there after it is loaded.
+- **When his next task is elsewhere** he stands beside the piece again and walks there.
+
+## Limits and known faults
+
+- Nobody is seen sitting down or getting up.
+- A pose is chosen once, when somebody sits down. The small movements in between, such as a drink, are not there.
+- Somebody far from every player goes on only when a player is near again.
+- What somebody holds or uses at his place is not there.
+
+## Where it lives
+
+- Who goes where, and which pose: [`nvsim-ai`](../../crates/nvsim-ai/README.md#furniture).
+- The marks and the ways in the files of a game: [`nvsim-game`](../../crates/nvsim-game/README.md#where-people-sit), with the readers of
+  [`nvdata-nif`](../../crates/nvdata-nif/README.md#where-people-sit).
+- The picture: [`nvengine-actors`](../../engine/crates/nvengine-actors/README.md#who-sits-lies-or-leans).
+- Rows of the catalogue: `actors_ai.routines.furniture` and `animation.marks.furniture_marks`.
