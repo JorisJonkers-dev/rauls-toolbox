@@ -145,6 +145,25 @@ Switch off **Real sky** (`sky.real`) to see the sky that the files of your game 
 Which colours and pictures there are is in the files. How they mix, where the sun and the moon stand and how large they look is a
 guess `[hypothesis]`, from the names and numbers of settings of the game. It waits for somebody who measures it in the original.
 
+## Rain, snow and lightning
+
+- **With Rain and snow (`graphics.rain-and-snow`) drops and flakes fall** in every weather that is one with rain or snow by its file.
+  The enhanced look has it on, and the original look off, because in the files no weather of the two games says what falls
+  `[observed]`. So how a drop looks is a choice of this engine.
+- **The wind drives them**, and a stronger one more. Snow is slow and sways, and a flake right before the eye is out of focus. Both have
+  the light of the place, so a flake is grey in a shadow and hardly to be seen before a white sky.
+- **They come and go with the weather**: while it changes, the shower gets denser, and at the end it gets thin and stops.
+- **Under a roof it is dry**, on a porch, under a bridge and in a room.
+- **With Wet ground (`graphics.wet-surfaces`) stone, sand and things under the open sky get darker** in the rain, and water
+  stands in the hollows of level ground and mirrors the sky. That takes 20 seconds, and after the rain it takes three minutes until all
+  is dry. Snow makes nothing wet. It is on in the enhanced look too.
+- **Lightning lights the clouds and the land for a moment**, in the colour of the weather and as often as it says. It is on in both
+  looks, and it never flashes more than twice in a second. **Lightning flashes** (`ui.lightning`) under **Interface** switches it off, for
+  whom flashes of light do harm, and so does [Reduce motion](engine-menus.md#the-settings) beside it. Nothing there shows you a flash.
+- When it comes, how long a flash lasts and how bright it is are not in the files. They are a guess `[hypothesis]`, and a
+  [request](../../specs/observations/what-falls.md) asks the game.
+- While the game rests, the drops stand still.
+
 ## NASA's part in it
 
 The map of the moon is from the [CGI Moon Kit](https://science.nasa.gov/svs/cgi-moon-kit). Credit: **NASA's Scientific
@@ -169,7 +188,15 @@ A player reads both credits in the settings, in the description of `sky.real`.
   that sky it uses the clouds, and the colours of the air under thick ones.
 - **In the sky of the original** the glare is as strong as the weather says wherever you look, and it is not in front of a hill or a
   house. The stars stand still.
-- **Of a weather there are its light, its fog and its clouds.** Its rain and its lightning are not drawn yet.
+- **What a roof is comes from the solid shapes of things**, up to 48 metres and more around the camera. So it rains through the crown of
+  a tree and through a cloth that nobody can stand on, and farther away all ground is wet. Whether the original game keeps rain out is
+  not known: `rain-shelter` in [the design](../design/original-places.md) asks it.
+- No drop splashes or makes rings on water, plants and people stay dry, and rain and thunder make no sound yet.
+- **Standing water mirrors the sky alone**, with the colour that it has at the horizon, and no cloud and no house. Where it stands is a
+  pattern on level ground and not the lowest places of a road, because a road has no hollows in the files.
+- **The storm of Honest Hearts is switched on by a script** in the original, with emitters of its own. The engine runs no such script
+  yet, so there one sees the drops of this engine. A flash that a script asks for is not shown either.
+- Lightning is a flash on the clouds and the land. There is no bolt.
 - The clouds throw no shadow on the land, and the sun does not light their rims.
 - How thick the clouds are is one number for the whole sky. So under a sky that is nearly closed the sun does not come out when a hole
   is in front of it.

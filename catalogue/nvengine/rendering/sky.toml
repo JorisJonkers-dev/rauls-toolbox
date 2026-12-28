@@ -44,7 +44,7 @@ notes = "Original: a climate lists weathers with a chance, and a region can brin
 id = "weather_change"
 title = "Blends from one weather to the next"
 status = "partial"
-notes = "Original: a weather gives the speed of the change [documented] GECK Wiki, GetWeatherTraitNumeric. Built: the light, the fog, the colours of the picture and the clouds go from those of one weather to those of the next by the share that the simulation says. Missing: rain, dust and lightning. Needs: rendering.sky.weather_choice."
+notes = "Original: a weather gives the speed of the change [documented] GECK Wiki, GetWeatherTraitNumeric. Built: the light, the fog, the colours of the picture and the clouds go from those of one weather to those of the next by the share that the simulation says. What falls and the lightning come and go with it. Missing: dust. Needs: rendering.sky.weather_choice."
 evidence = ["engine/crates/nvengine-sky/src/weather/clouds/tests.rs#fn while_a_weather_comes_both_have_their_clouds_and_the_shares_are_one", "engine/crates/nvengine-sky/src/weather/tests.rs#fn the_light_is_that_of_the_weather_where_the_camera_is"]
 
 [[item]]
@@ -56,8 +56,9 @@ notes = "Original: [documented] GECK Wiki, ForceClimate and GetCurrentWeather. N
 [[item]]
 id = "rain_and_snow"
 title = "Lets rain, snow and dust fall when the weather brings them"
-status = "missing"
-notes = "Original: a weather names a model for what falls and when it fades in and out [documented] GECK Wiki, GetWeatherPrecipitationModel and GetWeatherTraitNumeric; the rain was flat and looked wrong when looking up or down [documented] Viva New Vegas, visuals, on 3D Rain. Needs: rendering.sky.weather_change, rendering.effects.particles."
+status = "partial"
+notes = "Original: a weather names a model for what falls and when it fades in and out [documented] GECK Wiki, GetWeatherPrecipitationModel and GetWeatherTraitNumeric; the rain was flat and looked wrong when looking up or down [documented] Viva New Vegas, visuals, on 3D Rain. No weather of the two games names a model [observed] specs/observations/what-falls-counted.md. Built: drops and flakes of our own in a weather of the class rainy or snow, with the wind and the light of the place, off at first and on in the style Enhanced. Missing: the model that a mod names, dust, splashes and sound; how the two numbers count is a [hypothesis] of specs/weather/weather-climate-and-day.md C51. Needs: rendering.sky.weather_change, rendering.effects.particles."
+evidence = ["engine/crates/nvengine-render-wgpu/tests/picture/falls.rs#fn from_the_sky", "engine/crates/nvengine-sky/src/weather/storm/tests.rs#fn what_falls_comes_and_goes_when_the_record_says"]
 
 [[item]]
 id = "distance_fog"
@@ -76,16 +77,16 @@ evidence = ["engine/crates/nvengine-sky/src/of_files/tests.rs#fn by_day_there_ar
 [[item]]
 id = "lightning"
 title = "Flashes lightning in a storm"
-status = "deferred"
-reason = "Later: a storm is readable without it."
-notes = "Original: a weather gives a frequency, a fade and a colour [documented] GECK Wiki, GetWeatherTraitNumeric. NUMOS: draws lightning in clouds [documented] NUMOS README. Needs: rendering.sky.weather_change."
+status = "partial"
+notes = "Original: a weather gives a frequency, a fade and a colour [documented] GECK Wiki, GetWeatherTraitNumeric. NUMOS: draws lightning in clouds [documented] NUMOS README. Built: flashes on the clouds and the land in the colour of the weather, never more than two in a second, with a switch beside the other ones for comfort, and off with less motion. Missing: a bolt, thunder, and the flash of a script; when flashes come, how long they last and what they light is a [hypothesis] of specs/weather/weather-climate-and-day.md C52. Needs: rendering.sky.weather_change."
+evidence = ["engine/crates/nvengine-places/src/clouds/tests.rs#fn a_storm_lights_the_clouds_up_for_a_moment_unless_the_player_wants_none"]
 
 [[item]]
 id = "rain_shelter"
 title = "Keeps rain out from under a roof"
-status = "deferred"
-reason = "Later: depends on the answer to the observation."
-notes = "Original: that the original does this is [hypothesis], settled by standing under a roof in the rain. Needs: rendering.sky.rain_and_snow, physics.queries.first_hit."
+status = "partial"
+notes = "Original: that the original does this is [hypothesis], settled by standing under a roof in the rain. Built: how high the solid shapes around the camera are at each half metre, looked at beside the game, and no drop and no wet ground below that. Missing: a roof without a solid shape, such as a cloth or the crown of a tree. Needs: rendering.sky.rain_and_snow, physics.queries.first_hit."
+evidence = ["engine/crates/nvengine-render-wgpu/tests/picture/falls.rs#fn ends_at_a_roof", "engine/crates/nvengine-places/src/falls/tests.rs#fn the_roofs_go_along_with_the_camera_while_it_rains", "crates/nvsim-game/tests/living/ahead.rs#fn a_program_knows_what_stands_around_a_place"]
 
 [[item]]
 id = "modern_sky"

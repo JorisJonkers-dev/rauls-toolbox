@@ -41,7 +41,7 @@ use nvengine_render::{
     CellId, GroundState, LandTexture, LayerState, QuarterState, StillToCome, light_of_number,
 };
 use nvengine_settings::{SettingDef, SettingKey, Settings, declare};
-use nvengine_wgpu_seam::{ViewBuffer, normals};
+use nvengine_wgpu_seam::{ROOFS, ViewBuffer, normals};
 use nvengine_world::Portion;
 
 use crate::backend::{Inbox, WgpuBackend};
@@ -91,6 +91,8 @@ pub struct Cover {
     opacities: [Handle<Image>; 2],
     /// The values of the view.
     values: Handle<ShaderBuffer>,
+    /// What is under a roof, and stays dry.
+    roofs: Handle<ShaderBuffer>,
     /// What the records say. A file without a gloss is found when the graphics card has it.
     shines: Shines,
 }
@@ -106,9 +108,9 @@ const OPACITIES_AT: [u32; 2] = [110, 112];
 #[derive(AsBindGroup)]
 #[cfg_attr(
     not(target_vendor = "apple"),
-    bindless(index_table(range(100..125), binding(125)))
+    bindless(index_table(range(100..126), binding(126)))
 )]
-#[data(115, Shines, binding_array(126))]
+#[data(115, Shines, binding_array(127))]
 pub struct Bound {
     #[texture(113)]
     #[sampler(100)]
@@ -156,10 +158,16 @@ pub struct Bound {
     way_7: Option<Handle<Image>>,
     #[cfg_attr(
         not(target_vendor = "apple"),
-        storage(114, read_only, binding_array(127))
+        storage(114, read_only, binding_array(128))
     )]
     #[cfg_attr(target_vendor = "apple", storage(114, read_only))]
     values: Handle<ShaderBuffer>,
+    #[cfg_attr(
+        not(target_vendor = "apple"),
+        storage(125, read_only, binding_array(129))
+    )]
+    #[cfg_attr(target_vendor = "apple", storage(125, read_only))]
+    roofs: Handle<ShaderBuffer>,
     shines: Shines,
 }
 
@@ -262,6 +270,7 @@ impl OnPages for Cover {
             way_6,
             way_7,
             values: self.values.clone(),
+            roofs: self.roofs.clone(),
             shines,
         }
     }
@@ -537,6 +546,7 @@ fn cover(
         ways,
         opacities: [opacity_0, opacity_4].map(|one| one.unwrap_or_else(|| laid.nothing.clone())),
         values: values.0.clone(),
+        roofs: ROOFS,
         shines: Shines::new(quarter, laid.strength),
     }
 }

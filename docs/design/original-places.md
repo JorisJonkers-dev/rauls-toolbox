@@ -381,15 +381,17 @@ a climate does, and how the direction of the wind is chosen are each a `[hypothe
   of 256 by 256 points, half a metre apart. That is worked out beside the game when the camera went 16 metres, and the graphics card gets
   it as numbers: a drop below the roof of its point is not drawn. A picture of the depths from above would show each leaf, and drawing
   all things once more would make a frame stutter. `rain-shelter` still asks what the original does.
-- **The ground gets wet** in the shaders of the ground and of things: a darker colour, less rough, the gloss of water, by how long it has
-  rained and where no roof is. It has a setting of its own, `graphics.wet-surfaces`.
+- **The ground gets wet** in the shaders of the ground and of things, by how long it has rained and where no roof is. What is rough keeps
+  55 in 100 of its number and what is smooth 80. On what is level is a film of water, all of it in patches some metres wide where the
+  bumps are flat, and a third elsewhere. It mirrors as water does, 2 in 100 from straight above and nearly all along it, and what it
+  mirrors is the sky at the horizon, but never more than the mean of the sky. It has a setting of its own, `graphics.wet-surfaces`.
 - **Lightning** is a flash of the light around and of the clouds in the colour of the weather,
   at moments that hang on the time of the place alone. The sound for thunder is to come. It never flashes more than twice in a second.
   Its switch is beside the other ones for comfort in the settings, and Reduce motion switches it off too.
 - **Sounds** of the weather and of the region go to `nvengine-audio` as sounds that last, with
   the share of the change as their loudness.
 
-**Left out for now.** Rings of drops on water, splashes and puddles. Clouds that throw shadows.
+**Left out for now.** Rings of drops on water, and splashes. Houses in the water that stands on a road. Clouds that throw shadows.
 
 ### Water
 

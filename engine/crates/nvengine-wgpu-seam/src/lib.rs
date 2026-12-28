@@ -3,12 +3,14 @@
 //! What the backend that draws and its parts share.
 //!
 //! A **part** draws one kind of thing with shaders of its own, such as water, and is a crate of its own. It is a Bevy
-//! plugin that reads the [`Scene`](nvengine_render::Scene) and nothing else of the engine. From here it gets four things:
+//! plugin that reads the [`Scene`](nvengine_render::Scene) and nothing else of the engine. From here it gets five things:
 //!
 //! - [`SceneCamera`], the mark of the camera through which the scene is seen;
 //! - [`PartSystems`], the set in which its systems find the scene of the frame;
 //! - [`ViewValues`], what every surface of a place shares, and [`ViewBuffer`], the same on the graphics card, with the piece
 //!   of shader that every material calls: `nvengine_wgpu_seam::place`;
+//! - [`RoofValues`], what of a place is under a roof, and [`ROOFS`], the same on the graphics card, with
+//!   `nvengine_wgpu_seam::roofs` for whoever draws rain or what gets wet;
 //! - [`CameraNeeds`], in which it says what it needs of the camera, such as a picture of the [`normals`] or of the [`movement`].
 //!
 //! It finds the lights by their marks, [`SceneSun`] and [`SceneLamp`]. Who puts a texture on the graphics card by itself takes the
@@ -29,6 +31,7 @@ pub mod movement;
 pub mod normals;
 pub mod own_light;
 pub mod pane;
+mod roofs;
 mod samplers;
 mod view;
 
@@ -40,6 +43,7 @@ use nvengine_loop::Stage;
 pub use beams::Beams;
 pub use camera::{CameraNeeds, SceneCamera, SharesShadows};
 pub use light::{SceneLamp, SceneSun};
+pub use roofs::{ROOFS, RoofValues};
 pub use samplers::Samplers;
 pub use view::{Sunlight, ViewBuffer, ViewValues};
 
@@ -61,13 +65,16 @@ impl Plugin for SeamPlugin {
         load_shader_library!(app, "numbers.wesl");
         load_shader_library!(app, "own_light.wesl");
         load_shader_library!(app, "place.wesl");
+        load_shader_library!(app, "roofs.wesl");
         load_shader_library!(app, "surface/bumps.wesl");
+        load_shader_library!(app, "wet.wesl");
         app.init_resource::<Beams>()
             .init_resource::<CameraNeeds>()
             .init_resource::<ViewValues>()
             .init_resource::<ViewBuffer>()
+            .init_resource::<RoofValues>()
             .configure_sets(Update, PartSystems.after(Stage::Present))
-            .add_systems(PostUpdate, (camera::equip, view::send));
+            .add_systems(PostUpdate, (camera::equip, view::send, roofs::send));
         mixture::add(app);
         movement::add(app);
         normals::add(app);

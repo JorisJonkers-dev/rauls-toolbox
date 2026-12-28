@@ -466,6 +466,12 @@ fn room() -> Space {
     Space::Inside(id(SLOT, ROOM))
 }
 
+/// The room, and where a white tile lies in it and a black one, both without gloss.
+pub fn white_and_black() -> (Space, [Vec3; 2]) {
+    let white = SHEET + middle(ROWS.len(), 0);
+    (room(), [white, DIFFERENT + middle(SHINE, 4)])
+}
+
 /// Goes above the middle of a sheet, where nothing but the lamp gives light.
 fn above(shown: &mut Shown, sheet: Vec3, step: impl FnOnce(&mut Shown, &CameraState)) {
     let middle = Vec3::new(3.5, 0.0, 3.0) * STEP;

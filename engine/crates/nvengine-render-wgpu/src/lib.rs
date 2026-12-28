@@ -33,6 +33,7 @@ mod shot;
 mod sky;
 mod surface;
 mod turns;
+mod wet;
 mod work;
 
 use bevy::app::{App, Plugin, PluginGroup, PluginGroupBuilder, TaskPoolOptions, TaskPoolPlugin};
@@ -54,6 +55,8 @@ pub use flow::{draw_after_the_game, draw_beside_the_game};
 pub use light::{NATURAL_SHADING, SOFT_UNDER_CLOUDS};
 pub use picture::Picture;
 pub use shot::{Shot, Shots, TakesShot};
+pub use sky::RAIN_AND_SNOW;
+pub use wet::WET_SURFACES;
 pub use work::Work;
 
 /// Where the pictures go.
@@ -140,6 +143,7 @@ impl Plugin for BackendPlugin {
         light::add_sun(app);
         figures::add(app, &backend);
         sky::add(app, &backend);
+        wet::add(app, &backend);
         ground::add(app, &backend);
         flow::add(app);
         grouped::add(app);

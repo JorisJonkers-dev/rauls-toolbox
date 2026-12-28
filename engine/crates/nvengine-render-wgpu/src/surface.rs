@@ -38,7 +38,7 @@ use nvengine_assets::material::{Gloss, TextureRole};
 use nvengine_assets::{AlphaUse, DrawnFeatures, Feature, Part};
 use nvengine_looks::{Line, add_line};
 use nvengine_settings::{SettingDef, SettingKey, Settings, declare};
-use nvengine_wgpu_seam::{Beams, ViewBuffer, mixture, normals};
+use nvengine_wgpu_seam::{Beams, ROOFS, ViewBuffer, mixture, normals};
 
 use crate::pages::{Here, OnPages, Picture, bind_on_pages};
 use mixing::Mixing;
@@ -79,6 +79,8 @@ pub type SurfaceMaterial = ExtendedMaterial<StandardMaterial, InPlace>;
 #[derive(Asset, TypePath, Debug, Clone)]
 pub struct InPlace {
     values: Handle<ShaderBuffer>,
+    /// What is under a roof, and stays dry.
+    roofs: Handle<ShaderBuffer>,
     /// The texture with the colours.
     colours: Option<Handle<Image>>,
     /// The texture of directions, when it has one.
@@ -98,7 +100,7 @@ pub struct InPlace {
 #[derive(AsBindGroup)]
 #[cfg_attr(
     not(target_vendor = "apple"),
-    bindless(index_table(range(50..57), binding(100)))
+    bindless(index_table(range(50..58), binding(100)))
 )]
 #[data(53, Found, binding_array(102))]
 pub struct Bound {
@@ -117,6 +119,12 @@ pub struct Bound {
     directions: Option<Handle<Image>>,
     #[texture(56, dimension = "2d_array")]
     glow: Option<Handle<Image>>,
+    #[cfg_attr(
+        not(target_vendor = "apple"),
+        storage(57, read_only, binding_array(103))
+    )]
+    #[cfg_attr(target_vendor = "apple", storage(57, read_only))]
+    roofs: Handle<ShaderBuffer>,
     found: Found,
 }
 
@@ -147,6 +155,7 @@ impl OnPages for InPlace {
             colours: self.colours.clone(),
             directions: self.directions.clone(),
             glow: self.glow.clone(),
+            roofs: self.roofs.clone(),
             found: Found {
                 has_gloss: has_gloss(self.directions.as_ref(), here.images).into(),
                 colours: here.layer(self.colours.as_ref()),
@@ -387,6 +396,7 @@ pub fn in_place(base: StandardMaterial, values: &ViewBuffer) -> SurfaceMaterial 
         base,
         extension: InPlace {
             values,
+            roofs: ROOFS,
             colours: None,
             directions: None,
             glow: None,

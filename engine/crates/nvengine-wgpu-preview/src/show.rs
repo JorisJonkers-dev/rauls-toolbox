@@ -35,7 +35,7 @@ use nvengine_assets::{AssetLoader, Model};
 use nvengine_loop::{RunningGame, Stage};
 use nvengine_places::far::FarSystems;
 use nvengine_places::light::settings::{DISTANCE, share};
-use nvengine_render::place::{GrassId, GrassState};
+use nvengine_render::place::{FallsState, GrassId, GrassState};
 use nvengine_render::{AirState, CameraState, LightState, Place, SceneStage, Sky, SkyState};
 use nvengine_settings::{SettingValue, Settings};
 use nvengine_sky::{Civil, REAL, SkyTime};
@@ -522,6 +522,7 @@ fn stage(mut set: Set<'_, '_>, mut open: Option<ResMut<'_, Open>>, mut built: Lo
     set.put_up(landing, seen, view, eye.place);
     set.plant_and_burn(landing, view.air, grass, time);
     set.fill_air(dust, view.air);
+    set.rain(view.weather);
     let tint = view.tint.map(landing::tint);
     if set.place.screen != tint {
         set.place.screen = tint;
@@ -531,6 +532,14 @@ fn stage(mut set: Set<'_, '_>, mut open: Option<ResMut<'_, Open>>, mut built: Lo
 /// How much of the light from all sides is left in the light of a weather. Under the real sky it is a third of all light. In a
 /// weather of a game shade is much darker. This is a choice for a clear day, and no weather has just these numbers.
 const SHADE_OF_A_WEATHER: f32 = 0.3;
+
+/// A heavy shower.
+const SHOWER: FallsState = FallsState {
+    rain: 1.0,
+    snow: 0.0,
+    wet: 1.0,
+    roofs: None,
+};
 
 /// The air under thick clouds, as light. It is as bright as the lower part of the sky of a clear day.
 const GREY: Vec3 = Vec3::new(0.36, 0.4, 0.42);
@@ -576,7 +585,7 @@ fn shine(
         },
         ..SkyState::clone(&own)
     };
-    if wanted == Weather::Grey {
+    if wanted != Weather::Clear {
         ours.clear = 0.0;
         ours.air = AirState {
             overhead: GREY,
@@ -744,6 +753,9 @@ impl Set<'_, '_> {
         {
             place.screen = None;
         }
+        if place.falls == Some(SHOWER) {
+            place.falls = None;
+        }
         // A game that began has a time of its own.
         if let Some(time) = built.time.take().filter(|_| place.time == fire::AGE) {
             place.time = time;
@@ -753,6 +765,14 @@ impl Set<'_, '_> {
             self.commands.entity(dust).despawn();
         }
         built.seen = None;
+    }
+
+    /// Lets it rain, or stops that.
+    fn rain(&mut self, weather: Option<Weather>) {
+        let falls = (weather == Some(Weather::Rain)).then_some(SHOWER);
+        if self.place.falls != falls {
+            self.place.falls = falls;
+        }
     }
 
     /// Fills the air with the dust of the view, or takes that of the last one away.

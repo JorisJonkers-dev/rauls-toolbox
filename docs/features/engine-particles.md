@@ -76,4 +76,5 @@ Measured on a Radeon RX 7900 XTX with the camp fire of the example, 1600x900, wh
 - Without "Soft particles" smoke has a hard edge where it touches a wall or the ground, as in the game. With it water still cuts it,
   because water leaves no depth behind.
 - Particles that are small models of their own, such as leaves and chips, are not drawn yet.
-- Rain, snow, explosions and what a shot throws up are not there yet, and neither is what a door or a machine throws up when it moves.
+- Explosions and what a shot throws up are not there yet, and neither is what a door or a machine throws up when it moves. Rain and snow
+  are no particles of the game: [the sky](engine-sky.md#rain-snow-and-lightning) lets them fall.

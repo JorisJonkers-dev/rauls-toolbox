@@ -98,6 +98,8 @@ pub enum Weather {
     Clear,
     /// Thick clouds over the whole sky.
     Grey,
+    /// The same with a heavy shower.
+    Rain,
 }
 
 impl View {
@@ -302,6 +304,16 @@ pub const VIEWS: &[View] = &[
         EVENING,
     ),
     View::of("graphics.preset", INTO_THE_SUN.0, INTO_THE_SUN.1, EVENING).air(Air::DustOutside),
+    // The dark gate of the barn is behind the drops.
+    View::of(
+        "graphics.rain-and-snow",
+        [-4.6, 17.6],
+        place(-11.0, 1.5, 16.0),
+        AFTERNOON,
+    )
+    .angle(26.0)
+    .in_a(Weather::Rain)
+    .needs(REAL_SKY),
     View::of("graphics.render-scale", WIRES.0, WIRES.1, AFTERNOON).enlarged(),
     View::of("graphics.saturation", HOUSE.0, HOUSE.1, MORNING),
     View::of(
@@ -371,6 +383,15 @@ pub const VIEWS: &[View] = &[
         place(66.0, 1.6, -40.0),
         AFTERNOON,
     ),
+    // Over the road that is dry in the view of the gloss.
+    View::of(
+        "graphics.wet-surfaces",
+        [-1.6, -19.5],
+        place(-10.0, 3.7, -17.0),
+        AFTERNOON,
+    )
+    .in_a(Weather::Rain)
+    .needs(REAL_SKY),
     View::of(
         "sky.milky-way",
         [1.0, 0.0],

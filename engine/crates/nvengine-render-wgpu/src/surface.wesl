@@ -21,7 +21,8 @@ import bevy_pbr::render::{
 };
 import nvengine_wgpu_seam::{
     gloss::{reflectance_by_colour, roughness_of}, light::lit, mixture::mixture::mixed, numbers::{by_power, to_light, to_number},
-    own_light::{added, mark}, place::{ViewValues, added_behind_fog, before_fog, behind_fog, fog_before, multiplied_behind_fog}, surface::bumps::{along_corners, along_pixels, in_world, way_of},
+    own_light::{added, mark}, place::{ViewValues, added_behind_fog, before_fog, behind_fog, fog_before, multiplied_behind_fog},
+    roofs::{Roofs, around, open_sky}, wet::{ABOVE, mirrors_the_sky, wetted}, surface::bumps::{along_corners, along_pixels, in_world, way_of},
 };
 @if(BINDLESS)
 import bevy_pbr::render::pbr_bindings::material_indices;
@@ -66,10 +67,12 @@ struct Numbers {
     colours: u32,
     directions: u32,
     glow: u32,
+    roofs: u32,
 }
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var<storage> numbers: array<Numbers>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(101) var<storage> values: binding_array<ViewValues>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(102) var<storage> all_found: array<Found>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(103) var<storage> all_roofs: binding_array<Roofs>;
 }
 @else {
 @group(constants::MATERIAL_BIND_GROUP) @binding(50) var<storage> values: ViewValues;
@@ -79,6 +82,7 @@ struct Numbers {
 @group(constants::MATERIAL_BIND_GROUP) @binding(54) var colours: texture_2d_array<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(55) var directions: texture_2d_array<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(56) var glow: texture_2d_array<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(57) var<storage> roofs: Roofs;
 }
 
 @if(BINDLESS)
@@ -230,6 +234,28 @@ const BRIGHTEST: f32 = 2.0;
 /// A glow that is not too bright. It keeps its colour, and what its texture has in the dark stays as bright as its file says.
 fn at_most(glow: vec3<f32>) -> vec3<f32> {
     return glow * (BRIGHTEST / max(BRIGHTEST, max(glow.r, max(glow.g, glow.b))));
+}
+
+@if(!PREPASS_PIPELINE)
+/// How much of the sky is open over a pixel: `roofs.wesl`.
+fn open_above(in: VertexOutput) -> f32 {
+    let place = in.world_position.xyz;
+    @if(BINDLESS) {
+        let number = numbers[mesh[in.instance_index].material_and_lightmap_bind_group_slot & 0xffffu].roofs;
+        let near = around(place.xz, all_roofs[number].square);
+        let n = near.points;
+        let tops = vec4(
+            all_roofs[number].heights[n.x], all_roofs[number].heights[n.y],
+            all_roofs[number].heights[n.z], all_roofs[number].heights[n.w],
+        );
+        return open_sky(near, tops, place.y + ABOVE);
+    }
+    @else {
+        let near = around(place.xz, roofs.square);
+        let n = near.points;
+        let tops = vec4(roofs.heights[n.x], roofs.heights[n.y], roofs.heights[n.z], roofs.heights[n.w]);
+        return open_sky(near, tops, place.y + ABOVE);
+    }
 }
 
 @if(PREPASS_PIPELINE)
@@ -385,7 +411,11 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     var own = colour.rgb;
     if (flags & STANDARD_MATERIAL_FLAGS_UNLIT_BIT) == 0u {
         surface.material.base_color = vec4(by_power(colour.rgb), colour.a);
-        seen = before_fog(lit(surface, now), now);
+        var film = 0.0;
+        if now.weather.x > 0.0 {
+            film = wetted(&surface, now.weather.x * open_above(in));
+        }
+        seen = before_fog(mirrors_the_sky(lit(surface, now), surface, film, now), now);
         own = surface.material.emissive.rgb * mix(1.0, view.exposure, surface.material.emissive.a);
     }
     // What is behind has its fog already. So a part that is added to it or multiplied with it brings none.

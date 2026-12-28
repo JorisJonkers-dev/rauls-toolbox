@@ -26,7 +26,7 @@ import bevy_pbr::render::{
 };
 import nvengine_wgpu_seam::{
     gloss::{reflectance_of, roughness_of}, light::lit, numbers::by_power, place::{ViewValues, in_place},
-    surface::bumps::way_of,
+    roofs::{Roofs, around, open_sky}, surface::bumps::way_of, wet::{ABOVE, mirrors_the_sky, wetted},
 };
 @if(PREPASS_PIPELINE)
 import nvengine_wgpu_seam::normals::stored::to_picture;
@@ -45,9 +45,9 @@ struct Shines {
 @if(BINDLESS) {
 /// Where the textures, the samplers and the values of a quarter are in the lists. Each stands here at its number in `Cover`, counted
 /// from 100.
-@group(constants::MATERIAL_BIND_GROUP) @binding(125) var<storage> numbers: array<array<u32, 25>>;
-@group(constants::MATERIAL_BIND_GROUP) @binding(126) var<storage> all_shines: array<Shines>;
-@group(constants::MATERIAL_BIND_GROUP) @binding(127) var<storage> all_values: binding_array<ViewValues>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(126) var<storage> numbers: array<array<u32, 26>>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(127) var<storage> all_shines: array<Shines>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(128) var<storage> all_values: binding_array<ViewValues>;
 }
 @else {
 /// It is the one with which every texture of the ground is read.
@@ -75,6 +75,32 @@ struct Shines {
 @group(constants::MATERIAL_BIND_GROUP) @binding(122) var way_5: texture_2d_array<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(123) var way_6: texture_2d_array<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(124) var way_7: texture_2d_array<f32>;
+}
+
+@if(BINDLESS && !PREPASS_PIPELINE)
+@group(constants::MATERIAL_BIND_GROUP) @binding(129) var<storage> all_roofs: binding_array<Roofs>;
+@if(!BINDLESS && !PREPASS_PIPELINE)
+@group(constants::MATERIAL_BIND_GROUP) @binding(125) var<storage> roofs: Roofs;
+
+@if(!PREPASS_PIPELINE)
+/// How much of the sky is open over a pixel: `roofs.wesl`.
+fn open_above(material: u32, place: vec3<f32>) -> f32 {
+    @if(BINDLESS) {
+        let number = numbers[material][25];
+        let near = around(place.xz, all_roofs[number].square);
+        let n = near.points;
+        let tops = vec4(
+            all_roofs[number].heights[n.x], all_roofs[number].heights[n.y],
+            all_roofs[number].heights[n.z], all_roofs[number].heights[n.w],
+        );
+        return open_sky(near, tops, place.y + ABOVE);
+    }
+    @else {
+        let near = around(place.xz, roofs.square);
+        let n = near.points;
+        let tops = vec4(roofs.heights[n.x], roofs.heights[n.y], roofs.heights[n.z], roofs.heights[n.w]);
+        return open_sky(near, tops, place.y + ABOVE);
+    }
 }
 
 /// How often a texture is there along a side, and the points along it.
@@ -307,12 +333,18 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         pbr_input.material.perceptual_roughness = mixed.roughness;
     }
 
-    var out: FragmentOutput;
     @if(BINDLESS)
     let now = all_values[numbers[material][14]];
     @else
     let now = values;
-    let seen = in_place(lit(pbr_input, now), view.world_position, now);
+    var film = 0.0;
+    if now.weather.x > 0.0 {
+        film = wetted(&pbr_input, now.weather.x * open_above(material, in.world_position.xyz));
+    }
+
+    var out: FragmentOutput;
+    let pixel = mirrors_the_sky(lit(pbr_input, now), pbr_input, film, now);
+    let seen = in_place(pixel, view.world_position, now);
     out.color = main_pass_post_lighting_processing(pbr_input, vec4(seen, 1.0));
     return out;
 }
