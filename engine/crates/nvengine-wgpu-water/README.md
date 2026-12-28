@@ -74,6 +74,8 @@ Each level water is one flat sheet, and everything on it is worked out for each 
 
 By its corners a lake can be in the picture and still stand behind a house or a hill. So the graphics card counts. When all things are drawn that one cannot see through, it lays the sheets of the water over them, and each pixel where nothing is before the water counts for the water of that height. The numbers come back two or three frames later, and with no pixel the mirror image is not drawn. An answer that is so old holds for somebody who stands still, and is of no use for somebody who turns. So water that was not in the picture when it was asked for counts as seen, and so does all water in the picture while the camera has turned by more than a degree since then: whoever turns to a lake has its image in the first frame. Whoever steps out from behind a wall has it two or three frames later. The first pixels of the water mirror the sky then, and the image comes in over a tenth of a second.
 
+Each cell of a game has its own sheet, so a town at a river has more than a hundred. The card [gets them ready in one go](../nvengine-render-wgpu/README.md).
+
 Where the water bends what lies in it, the same pixels are copied for it. The rest of the picture is not. The time for that is in `render/water_seen/elapsed_gpu`: 0.02 to 0.17 ms at 1920x1080, by how much of the picture is water.
 
 ### Times

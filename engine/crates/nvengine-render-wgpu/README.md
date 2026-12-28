@@ -35,7 +35,7 @@ When another backend takes its place, everything that it drew goes.
 Glass, smoke, dust and beams of light are drawn from the farthest to the nearest, because one that is seen through another has to be there first. A place outside has some hundred of them, of about twenty kinds by turns, and two things share a draw call only when they follow each other and are of one kind.
 
 - **Things of one kind go together** (`src/grouped.rs`). The order matters only between things that cover each other in the picture. So a thing moves forward to the last one of its kind, unless it may cover one of those that it passes. The picture stays the same to the last bit. That takes the processor less than 0.2 ms for 600 things.
-- **The card gets them ready in one go** (`src/joined.rs`). It works out how many of each thing are seen, and Bevy starts that work once for every draw call of a list. The card finishes each part before it begins the next one, so in a place outside that took it longer than all drawing. Now a list is one part.
+- **The card gets them ready in one go** (`src/joined.rs`). It works out how many of each thing are seen, and Bevy starts that work once for every draw call of a list. The card finishes each part before it begins the next one, so in a place outside that took it longer than all drawing. Now a list is one part. That holds for what bends the light too: a town at a river has a sheet of water in each of its cells.
 
 `Work` counts the draw calls, and `Work::parts` those parts.
 
