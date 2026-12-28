@@ -69,6 +69,7 @@ on your card.
   not seen. The same holds under water, and with `sky-only`.
 - **One water at a time** mirrors what stands at it: the one that takes most of the picture. Water at another height shows the sky.
 - **By day the sun falls apart into single waves.** Only near its image is the water white, also when you look down on a lake.
+- **The waves do not repeat**, also when you look over a whole lake from a hill.
 - **The sun shines on the water where it is seen from there.** A hill or a house before it takes its path away. For what is farther than
   the shadows go this needs the reflections of the land, so with `sky-only` a low sun shines through a far mountain.
 - **The waves go by the clock of the place**, so they stand still while the game is paused.

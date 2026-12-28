@@ -14,7 +14,7 @@ use nvdata_testkit::modfolder::ModFolder;
 use nvdata_testkit::{TempDir, dds};
 use nvengine_assets::{AssetSource, GameFiles, Layers, Loads};
 use nvengine_render::place::{DiscState, DomeState, WaterLook, WaveState};
-use nvengine_render::{AirState, LightState, Sky};
+use nvengine_render::{AirState, CameraState, LightState, Sky};
 use nvengine_testkit::made_up_sky;
 use nvengine_wgpu_seam::alone::SIDE;
 use nvengine_wgpu_water::WavePicture;
@@ -270,46 +270,102 @@ pub fn the_sun_of_a_weather() {
     assert!(of_weather.abs_diff(114) <= 3, "{of_weather}");
 }
 
+/// Where the picture of waves lies in the files of a mod.
+const WAVES: &str = "textures/made/waves.dds";
+
+/// A lake below the dome, with a file that has a height from 0 to 255 for each of 256 columns and rows. The folder has to stay.
+fn with_a_file(height: impl Fn(u32, u32, u32) -> u32) -> (Lake, TempDir) {
+    let folder = TempDir::new("water-waves");
+    let picture = dds::masked_file(256, 256, 1, &dds::Layout::L8, height);
+    let made = ModFolder::new(folder.path().join("made")).file(WAVES, &picture);
+    let layers = Layers {
+        folders: vec![("Made".to_owned(), made.write())],
+        ..Layers::default()
+    };
+    let mut lake = Lake::new();
+    let source = AssetSource::mount(&layers);
+    lake.0.insert_resource(GameFiles(Arc::new(source)));
+    lake.place().dome = Some(dome());
+    (lake, folder)
+}
+
+/// Waits until the picture of the waves is there.
+fn load(lake: &mut Lake) {
+    lake.0.update();
+    while lake.0.world().resource::<Loads<WavePicture>>().pending() > 0 {
+        lake.0.update();
+    }
+}
+
+/// A picture of waves repeats every four metres, and from high above that is every sixteenth pixel. The water there does not repeat,
+/// or the light of the sun would stand on a lake in rows.
+pub fn that_do_not_repeat_far_away() {
+    // One hill that is steeper to one side.
+    let up = |at: u32| if at < 64 { at * 2 } else { (255 - at) * 2 / 3 };
+    let (mut lake, _folder) = with_a_file(|_, x, y| u32::midpoint(up(x), up(y)));
+    let mut look = mirror();
+    look.noise = Some(WAVES.into());
+    look.waves[0] = WaveState {
+        direction: Vec2::X,
+        speed: 0.0,
+        scale: 4.0,
+        height: 1.5,
+    };
+    let lake_with = level(0.0, look);
+    lake.place().waters.insert(id(1), lake_with);
+    load(&mut lake);
+    let mut differ = |metres_in_a_pixel: f32| {
+        let angle = 0.05_f32;
+        let half = metres_in_a_pixel * f32::from(u8::try_from(SIDE / 2).unwrap());
+        let mut camera = lake.0.world_mut().resource_mut::<CameraState>();
+        camera.field_of_view = angle;
+        let from = Vec3::Y * half / (0.5 * angle).tan();
+        let picture = lake.picture(from, Quat::from_rotation_x(-FRAC_PI_2));
+        let step = 4.0 / metres_in_a_pixel;
+        #[allow(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "it is 16"
+        )]
+        let step = step as u32;
+        let pixels = (0..SIDE).flat_map(|row| (step..SIDE).map(move |column| (column, row)));
+        let pairs = pixels.map(|(column, row)| {
+            let both = [column, column - step].map(|column| at(&picture, column, row));
+            let [one, other] = both;
+            one.iter()
+                .zip(other)
+                .any(|(one, other)| one.abs_diff(other) > 12)
+        });
+        let (count, all) = pairs.fold((0, 0), |(count, all), is| (count + u32::from(is), all + 1));
+        println!("{count} of {all} pixels are other ones a picture farther");
+        f64::from(count) / f64::from(all)
+    };
+    assert!(differ(0.25) > 0.3);
+}
+
 /// The picture rises evenly from its left to its right side, by one step of 255 from each of its 256 pixels to the next. The water
 /// is lifted by 0.4 m to both sides and the picture is one metre wide, so its surface rises by 0.8 m for each metre. That turns the
 /// light by twice 38.8 degrees, so straight from above one sees the sky 12.4 degrees over the horizon: a sine of 0.215, and
 /// 0.336 of the horizon, whose red is 92 on a screen.
 pub fn from_a_file() {
-    let folder = TempDir::new("water-waves");
-    let rising = dds::masked_file(256, 256, 1, &dds::Layout::L8, |_, x, _| x);
-    let layers = Layers {
-        folders: vec![(
-            "Made".to_owned(),
-            ModFolder::new(folder.path().join("made"))
-                .file("textures/made/rising.dds", &rising)
-                .write(),
-        )],
-        ..Layers::default()
-    };
     let slope = WaveState {
         direction: Vec2::X,
         speed: 0.0,
         scale: 1.0,
         height: 0.4,
     };
-    let mut lake = Lake::new();
-    let source = AssetSource::mount(&layers);
-    lake.0.insert_resource(GameFiles(Arc::new(source)));
-    lake.place().dome = Some(dome());
+    let (mut lake, _folder) = with_a_file(|_, x, _| x);
     // Each of the three layers does the same, with its own size.
     for (layer, size) in [(0, 1.0), (1, 2.0), (2, 4.0)] {
         let mut look = mirror();
-        look.noise = Some("textures/made/rising.dds".into());
+        look.noise = Some(WAVES.into());
         look.waves[layer] = WaveState {
             scale: size * slope.scale,
             height: size * slope.height,
             ..slope
         };
         lake.place().waters.insert(id(1), level(0.0, look));
-        lake.0.update();
-        while lake.0.world().resource::<Loads<WavePicture>>().pending() > 0 {
-            lake.0.update();
-        }
+        load(&mut lake);
         let picture = lake.picture(Vec3::new(0.5, 1.0, 0.0), Quat::from_rotation_x(-FRAC_PI_2));
         let [red, ..] = at(&picture, SIDE / 2, SIDE / 2);
         assert!(red.abs_diff(92) <= 3, "layer {layer}: {red}");
