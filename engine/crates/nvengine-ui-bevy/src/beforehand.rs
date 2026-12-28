@@ -215,7 +215,7 @@ pub(crate) mod tests {
         });
         app.insert_resource(GameFiles(Arc::new(source)))
             .insert_resource(BindingsOfMenus(Some(bindings)));
-        let files = SettingValue::Text("files".to_owned());
+        let files = SettingValue::Text("game".to_owned());
         let mut settings = app.world_mut().resource_mut::<Settings>();
         settings.set(MENU_FILES.name(), files).unwrap();
     }
