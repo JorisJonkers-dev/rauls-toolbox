@@ -24,6 +24,7 @@ use bevy::math::Vec3;
 use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow, Window};
 use nvdata_testkit::TempDir;
 use nvengine_app::{Names, Notes};
+use nvengine_input::send;
 use nvengine_loop::{RunningGame, Saves};
 use nvengine_testkit::places::village::{
     ASKED, CLAPPER, COIN, DONE, FOUND, ODO, QUEST, REWARD, TESSA, Village, talk,
@@ -33,7 +34,9 @@ use nvengine_ui::screens::{conversation, pause, start};
 use nvengine_ui::{ENGLISH, Moon, When};
 use nvengine_ui_bevy::{LoadingScreen, Menus, Playing};
 use nvengine_world::CameraSpace;
+use nvsim_actors::commands::renumber;
 use nvsim_actors::stores::players::{PLAYERS, body_of};
+use nvsim_actors::{ActorCommand, CharacterId};
 use nvsim_core::{PeerId, Precision};
 use nvsim_items::stores::held::HELD;
 use nvsim_quests::stores::progress::QUESTS;
@@ -285,6 +288,14 @@ fn visit(is_on_many_threads: bool) -> Vec<String> {
         ));
     };
     walk::begins(&mut hands, "new-game");
+    // The number of a new character is by chance, and it is a part of the state.
+    let (from, to) = (CharacterId(plays(&hands)), CharacterId(7));
+    let mut game = hands.app.world_mut().resource_mut::<RunningGame>();
+    let tick = game.next_tick();
+    let named = ActorCommand::from(renumber::Command { from, to });
+    send(&mut game, tick, named.into()).unwrap();
+    hands.waits(5);
+    assert_eq!(plays(&hands), to.0);
     notes(&hands);
     hands.walks_to(TESSA.feet + Vec3::new(0.3, 0.0, 1.8));
     notes(&hands);

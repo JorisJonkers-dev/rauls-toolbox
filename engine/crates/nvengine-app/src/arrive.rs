@@ -26,6 +26,7 @@ use bevy::math::Vec3;
 use bevy::time::{Real, Time};
 use nvengine_assets::{Animation, FaceColours, FaceShapes, Loads, Model, Skeleton, SkinnedModel};
 use nvengine_loop::{Deltas, RunningGame, Stage};
+use nvengine_mirror::ApplySystems;
 use nvengine_render::{CameraState, StillToCome};
 use nvengine_ui::UiAnswer;
 use nvengine_ui::screens::{load, start};
@@ -59,7 +60,13 @@ impl Plugin for ArrivePlugin {
         app.init_resource::<Arrival>()
             .init_resource::<Journey>()
             .init_resource::<Portion>()
-            .add_systems(Update, journey::make_ready.in_set(Stage::Mirror))
+            // The rows of the game are taken in first, and that takes the whole world.
+            .add_systems(
+                Update,
+                journey::make_ready
+                    .in_set(Stage::Mirror)
+                    .after(ApplySystems),
+            )
             .add_systems(PostUpdate, watch.before(DarkSystems));
     }
 }

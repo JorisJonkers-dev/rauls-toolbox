@@ -316,6 +316,10 @@ fn whoever_goes_far_waits_behind_the_loading_screen_until_the_place_is_ready() {
     hands.waits(5);
     assert!(screen(&mut hands.app).is_some());
     hands.app.world_mut().resource_mut::<Behind>().0 = Some(cellar());
+    // The curtain opens by the clock, and by the real one that is more frames than anybody waits for.
+    hands
+        .app
+        .insert_resource(TimeUpdateStrategy::ManualDuration(FRAME));
     until_it_is_gone(&mut hands);
 }
 
@@ -341,6 +345,7 @@ fn a_load_keeps_the_land_that_is_there() {
     hands.waits(300);
     let played = tick(&hands);
     walk::pauses_and(&mut hands, "load");
+    walk::goes_through_the_pages(&mut hands);
     until_it_is_gone(&mut hands);
     // It is the game of the save again.
     assert!(tick(&hands) < played);
