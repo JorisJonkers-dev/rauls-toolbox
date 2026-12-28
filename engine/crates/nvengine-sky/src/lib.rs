@@ -37,8 +37,8 @@ pub use state::GALAXY;
 
 use crate::look::Taste;
 use crate::of_game::GameSky;
-use crate::weather::{Colours, GameWeather, TheSun};
-pub use crate::weather::{WeatherFog, WeatherNow};
+use crate::weather::{Colours, GameWeather};
+pub use crate::weather::{TheSun, WeatherFog, WeatherNow};
 
 /// NASA's map of the moon, byte for byte as NASA publishes it: a JPEG file of 2048 by 1024 pixels.
 ///

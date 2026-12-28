@@ -33,6 +33,8 @@ pub struct Mixing {
     shines: bool,
     /// It is smoke or mist, which can end softly.
     is_smoke: bool,
+    /// No light falls on it, so it shows its colour and nothing else.
+    is_sheet: bool,
 }
 
 impl Mixing {
@@ -61,7 +63,13 @@ impl Mixing {
                     (Factor::Alpha | Factor::One, Factor::One)
                 ),
             is_smoke,
+            is_sheet: part.look.unlit,
         }
+    }
+
+    /// Whether it only adds light of its own to what is behind it.
+    pub const fn shines(self) -> bool {
+        self.shines
     }
 
     /// The words for `surface.wesl`.
@@ -77,6 +85,7 @@ impl Mixing {
             (self.shines, "SHINES"),
             (self.shines && factors[0] == Factor::Alpha, "BY_ALPHA"),
             (self.is_smoke, "SMOKE"),
+            (self.is_sheet, "SHEET"),
         ]
         .into_iter()
         .filter_map(|(is_on, word)| is_on.then_some(word))
@@ -147,15 +156,12 @@ pub fn mix(base: &mut StandardMaterial, part: &Part) {
     }
 }
 
-/// Whether anything of a part is seen. These are left out, and the report on the files names them:
-///
-/// - Something without light whose colour comes from the place in the world, which is not known here. Drawn in white it hides a
-///   town: the dome of light over a city is one.
-/// - Something without light, a texture or colours. It has nothing to show.
+/// Whether anything of a part is seen. Something without light, a texture or colours has nothing to show, so it is left out, and
+/// the report on the files names it.
 pub fn is_seen(part: &Part) -> bool {
     let material = &part.material;
     let has_colours = part.colour.is_some() || material.vertices.is_some();
-    !part.look.unlit || (has_colours && !material.glow.from_outside)
+    !part.look.unlit || has_colours
 }
 
 /// Whether a part throws a shadow: light does not, and nor does a shadow that is painted.

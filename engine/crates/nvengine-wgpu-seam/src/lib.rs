@@ -20,6 +20,7 @@
 #![forbid(unsafe_code)]
 
 pub mod alone;
+mod beams;
 mod camera;
 mod light;
 pub mod mixture;
@@ -34,6 +35,7 @@ use bevy::ecs::schedule::{IntoScheduleConfigs, SystemSet};
 use bevy::shader::load_shader_library;
 use nvengine_loop::Stage;
 
+pub use beams::Beams;
 pub use camera::{CameraNeeds, SceneCamera};
 pub use light::{SceneLamp, SceneSun};
 pub use view::{Sunlight, ViewBuffer, ViewValues};
@@ -48,6 +50,7 @@ pub struct SeamPlugin;
 
 impl Plugin for SeamPlugin {
     fn build(&self, app: &mut App) {
+        load_shader_library!(app, "beams.wesl");
         load_shader_library!(app, "falloff.wesl");
         load_shader_library!(app, "fog.wesl");
         load_shader_library!(app, "gloss.wesl");
@@ -56,7 +59,8 @@ impl Plugin for SeamPlugin {
         load_shader_library!(app, "own_light.wesl");
         load_shader_library!(app, "place.wesl");
         load_shader_library!(app, "surface/bumps.wesl");
-        app.init_resource::<CameraNeeds>()
+        app.init_resource::<Beams>()
+            .init_resource::<CameraNeeds>()
             .init_resource::<ViewValues>()
             .init_resource::<ViewBuffer>()
             .configure_sets(Update, PartSystems.after(Stage::Present))

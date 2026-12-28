@@ -126,10 +126,11 @@ const fn purpose(role: TextureRole) -> &'static str {
 
 /// What the backend that draws the game draws beyond a plain picture: `DRAWN` in `src/surface.rs` of `nvengine-render-wgpu`.
 /// This crate does not link that backend.
-const DRAWN: [Feature; 8] = [
+const DRAWN: [Feature; 9] = [
     Feature::Directions,
     Feature::Gloss,
     Feature::Glow,
+    Feature::OutsideGlow,
     Feature::Alpha,
     Feature::Mixture,
     Feature::CutAndMixture,

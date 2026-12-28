@@ -12,7 +12,7 @@ use nvengine_looks::{LOOK, LooksPlugins, QUALITY};
 use nvengine_render::Scene;
 use nvengine_settings::{SettingDef, SettingKey, SettingValue, Settings, declare};
 use nvengine_sky::{Civil, REAL, SkyTime};
-use nvengine_wgpu_seam::SceneCamera;
+use nvengine_wgpu_seam::{Beams, SceneCamera};
 
 use super::fog::LitFog;
 use super::rays::RaysFrom;
@@ -229,14 +229,16 @@ fn fog_is_lit_while_the_setting_is_on_and_nothing_stays() {
 
 /// The look decides while the player has not chosen a value.
 #[test]
-fn the_original_look_has_no_light_in_the_air() {
+fn the_original_look_has_no_light_in_the_air_but_that_of_the_files() {
     let mut made = Made::new();
     made.app.update();
+    let beams = |made: &Made| *made.app.world().resource::<Beams>();
     let values = |made: &Made| {
         let settings = made.app.world().resource::<Settings>();
         (settings.get(GOD_RAYS), settings.get(VOLUMETRIC_LIGHTING))
     };
     assert_eq!(values(&made), (0, "off".to_owned()));
+    assert_eq!(beams(&made), Beams::OfTheFiles);
     let words = [LOOK.name(), QUALITY.name()];
     let enhanced = ["enhanced", "high"].map(|word| SettingValue::Text(word.to_owned()));
     for (name, word) in words.into_iter().zip(enhanced) {
@@ -244,4 +246,13 @@ fn the_original_look_has_no_light_in_the_air() {
     }
     made.app.update();
     assert_eq!(values(&made), (60, "high".to_owned()));
+    assert_eq!(beams(&made), Beams::Weaker(0.4));
+    // The strength of the rays is that of the beams too, also where the sky has no sun.
+    made.set(REAL_SKY, SettingValue::Bool(false));
+    for (strength, part) in [(30, 0.2), (0, 0.0)] {
+        made.set(GOD_RAYS.name(), SettingValue::Integer(strength));
+        assert_eq!(beams(&made), Beams::Weaker(part));
+    }
+    made.set(LOOK.name(), SettingValue::Text("original".to_owned()));
+    assert_eq!(beams(&made), Beams::OfTheFiles);
 }

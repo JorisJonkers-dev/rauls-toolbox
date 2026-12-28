@@ -11,15 +11,21 @@
 //! wall behind it.
 //!
 //! Both need the real sky. The plain one has no sun that could be seen, and its light throws no shadows.
+//!
+//! - **Beams of the files**, those of windows and lamps, are things of the game with a picture. The backend draws them, and the
+//!   strength of the god rays is theirs too: [`beams`] says how much is seen of them. In the original look they are as in the files.
 
 mod fog;
 mod rays;
 
-use bevy::app::App;
-use nvengine_looks::{Line, add_line};
+use bevy::app::{App, Update};
+use bevy::ecs::change_detection::DetectChangesMut;
+use bevy::ecs::schedule::IntoScheduleConfigs;
+use bevy::ecs::system::{Res, ResMut};
+use nvengine_looks::{Line, Look, Looks, add_line};
 use nvengine_render::SkyState;
 use nvengine_settings::{SettingDef, SettingKey, SettingValue, Settings, declare};
-use nvengine_wgpu_seam::CameraNeeds;
+use nvengine_wgpu_seam::{Beams, CameraNeeds, PartSystems};
 
 pub use fog::{Fineness, FogBox, brighter};
 
@@ -37,6 +43,12 @@ const FINENESS: [(&str, Option<Fineness>); 3] = [
     ("high", Some(Fineness::Grid([320, 180, 64]))),
     ("ultra", Some(Fineness::Grid([384, 216, 96]))),
 ];
+
+/// The strength of the god rays in the enhanced look.
+const USUAL: u8 = 60;
+/// How much of the number of a beam of the files is seen with that strength: of the light through a window, the cone of a lamp and the
+/// glow around one. One is to see the room first, and then the light in it.
+const OF_A_BEAM: f32 = 0.4;
 
 /// The switch of the real sky. It is that of `nvengine-sky`, of which this crate knows nothing but the scene.
 const REAL_SKY: &str = "sky.real";
@@ -58,7 +70,7 @@ pub fn register(app: &mut App) -> Vec<Effect> {
             SettingDef::number(
                 GOD_RAYS,
                 "God rays",
-                "How strong the rays are that stand around a low sun or moon where a hill, a roof or a tree is in front of it. They need the real sky. 0 switches them off.",
+                "How strong the rays are that stand around a low sun or moon where a hill, a roof or a tree is in front of it, and the beams of light at windows and lamps. The rays around the sun need the real sky. 0 switches both off. In the original style the beams at windows and lamps stay as the game has them.",
                 0..=100,
                 0,
             ),
@@ -72,12 +84,14 @@ pub fn register(app: &mut App) -> Vec<Effect> {
         ]
         .map(SettingDef::graphics_addition),
     );
-    add_line(app, Line::of(GOD_RAYS).beautiful([60; 4]));
+    add_line(app, Line::of(GOD_RAYS).beautiful([i64::from(USUAL); 4]));
     let [off, high, ultra] = FINENESS.map(|(word, _)| word);
     let line = Line::of(VOLUMETRIC_LIGHTING).beautiful([off, off, high, ultra]);
     add_line(app, line);
     rays::add(app);
     fog::add(app);
+    app.init_resource::<Beams>()
+        .add_systems(Update, weaken.in_set(PartSystems));
     vec![
         Effect {
             switch: GOD_RAYS.name(),
@@ -97,12 +111,34 @@ pub fn register(app: &mut App) -> Vec<Effect> {
 
 /// How strong the god rays are, from 0 to 1. Under the plain sky they are off.
 fn strength(settings: &Settings) -> f32 {
-    let percent = u8::try_from(settings.get(GOD_RAYS)).unwrap_or(0);
     if has_real_sky(settings) {
-        f32::from(percent) / 100.0
+        chosen(settings) / 100.0
     } else {
         0.0
     }
+}
+
+/// The number of the player for them, from 0 to 100.
+fn chosen(settings: &Settings) -> f32 {
+    f32::from(u8::try_from(settings.get(GOD_RAYS)).unwrap_or(0))
+}
+
+/// How much is seen of the beams of the files. They have no need of the real sky.
+fn beams(look: Look, settings: &Settings) -> Beams {
+    match look {
+        Look::Original => Beams::OfTheFiles,
+        Look::Beautiful => Beams::Weaker(OF_A_BEAM * chosen(settings) / f32::from(USUAL)),
+    }
+}
+
+/// Tells the backend.
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "Bevy hands a system its parameters by value"
+)]
+fn weaken(settings: Res<'_, Settings>, looks: Res<'_, Looks>, mut now: ResMut<'_, Beams>) {
+    let (look, _) = looks.shown();
+    now.set_if_neq(beams(look, &settings));
 }
 
 /// How finely light is seen in fog, or nothing when it is not. Under the plain sky it is not.

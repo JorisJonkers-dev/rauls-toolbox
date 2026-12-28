@@ -45,6 +45,8 @@ pub struct News {
     pub sun: Option<(LightState, bool)>,
     /// The states of the lamps that are new or other, and nothing for those that are gone.
     pub lamps: BTreeMap<SourceId, Option<LampState>>,
+    /// The light that comes from the place, for the things that have one now or lost it.
+    pub glows: BTreeMap<InstanceId, Option<Vec3>>,
     /// What every surface shares in the last frame.
     pub view: ViewValues,
     /// The backend is switched off.
@@ -68,6 +70,9 @@ impl News {
         let lamps = &place.lamps;
         let changes = lamps.changed().map(|id| (id, lamps.current(id).cloned()));
         self.lamps.extend(changes);
+        let glows = &place.glows;
+        let light = |id| glows.current(id).map(|glow| glow.colour);
+        self.glows.extend(glows.changed().map(|id| (id, light(id))));
     }
 }
 

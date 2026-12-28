@@ -27,6 +27,8 @@ struct ViewValues {
     /// What moved things in the last picture: its time, and where the wind blew to, east and south. `movement::corners` has
     /// what a material does with them. The last one is 1 when smoke gets thinner where it touches something: `mixture/soft.wesl`.
     before: vec4<f32>,
+    /// Between which depths light in the air appears before the eye, or 0 when it is there everywhere: `beams.wesl`.
+    beams: vec4<f32>,
 }
 
 /// What a material knows of a pixel.

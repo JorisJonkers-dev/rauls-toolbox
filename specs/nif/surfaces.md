@@ -419,8 +419,8 @@ The page [Normal Maps](https://cs.uesp.net/wiki/Normal_map) of the makers' wiki 
 - tag: hypothesis
 - source: none
 - method: none: no source states it
-- tried: rung 1: the flag has a name only. The records of a region and of a room name a light for it
-- date: 2026-12-26
+- tried: rung 1: the flag has a name only. The records of a region and of a room name a light for it. A tutorial of the editor says what a placed effect gets, claims C37 and C38 of [rooms and lamps](../light/rooms-and-lamps.md), and names no flag. Counted in a Tale of Two Wastelands installation: of 14,250 placed beams of light whose model has the flag 13,241 name a lamp or a region
+- date: 2026-12-28
 - by: JorisJonkers-dev
 - confidence: low
 - falsified-by: A shape with the flag that glows alike in two places with different lights.

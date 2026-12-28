@@ -27,6 +27,10 @@ const DARK: u32 = 0x11;
 /// A worldspace, and one without a weather.
 const WORLD: u32 = 0x20;
 const OTHER: u32 = 0x21;
+/// A region that is clear three times of four, one that is dark as often, and one that says nothing of a weather.
+const CLEAR_REGION: u32 = 0x30;
+const DARK_REGION: u32 = 0x31;
+const BARE: u32 = 0x32;
 
 /// Grey colours, all of them black but for the light around and that of the sun at these times of the day.
 fn grey(numbers: impl Fn(TimeOfDay) -> [f32; 2]) -> Colours {
@@ -401,7 +405,19 @@ fn record(local: u32, around: u8, sun: u8) -> RecordSpec {
 }
 
 fn game() -> RunningGame {
-    let records = [record(CLEAR, 51, 153), record(DARK, 51, 0)];
+    let region = |local, [clear, dark]: [u32; 2]| {
+        let chances = [CLEAR, clear, 0, DARK, dark, 0].map(u32::to_le_bytes);
+        RecordSpec::new(b"REGN", local)
+            .sub(b"RDAT", &[3, 0, 0, 0, 0, 0, 0, 0])
+            .sub(b"RDWT", &chances.concat())
+    };
+    let records = [
+        record(CLEAR, 51, 153),
+        record(DARK, 51, 0),
+        region(CLEAR_REGION, [75, 25]),
+        region(DARK_REGION, [25, 75]),
+        RecordSpec::new(b"REGN", BARE),
+    ];
     let plugins = Plugins::new(&[("Made.esm", &[], &records)]);
     let setup = Setup {
         order: plugins.order().clone(),
@@ -586,4 +602,25 @@ fn the_weathers_that_count_are_told_with_their_time_also_when_the_sky_is_not_the
     app.insert_resource(CameraSpace(Some(Space::Inside(id(0, 0x30)))));
     app.update();
     assert_eq!(app.world().resource::<WeatherNow>().0, []);
+}
+
+#[test]
+fn the_sun_over_a_region_is_that_of_its_likeliest_weather() {
+    let game = game();
+    let forms = game.world().stores().forms();
+    let over = |region: u32, sun: Option<SunPlace>| {
+        let light = TheSun(sun).over(id(0, region), forms);
+        light.map(|light| (light.x * 255.0).round())
+    };
+    let day = Some(sun(HIGH, 60.0, false));
+    // 153 is the sun of the clear weather, and the dark one has none.
+    assert_eq!(over(CLEAR_REGION, day), Some(153.0));
+    assert_eq!(
+        over(CLEAR_REGION, None),
+        Some(153.0),
+        "without a sun it is day"
+    );
+    assert_eq!(over(DARK_REGION, day), Some(0.0));
+    assert_eq!(over(BARE, day), None);
+    assert_eq!(over(CLEAR, day), None, "no region");
 }

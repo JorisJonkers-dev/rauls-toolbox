@@ -18,6 +18,7 @@ use bevy::color::{Color, ColorToComponents, LinearRgba};
 use bevy::core_pipeline::tonemapping::{DebandDither, Tonemapping};
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
+use bevy::ecs::hierarchy::Children;
 use bevy::ecs::message::MessageReader;
 use bevy::ecs::query::With;
 use bevy::ecs::resource::Resource;
@@ -36,7 +37,7 @@ use nvengine_render::{InstanceId, MeshState};
 use nvengine_wgpu_seam::{SceneCamera, ViewBuffer};
 
 use crate::backend::{Inbox, News, WgpuBackend};
-use crate::surface::SurfaceMaterial;
+use crate::surface::{FromOutside, SurfaceMaterial};
 use crate::{light, surface};
 
 /// What is seen where nothing is drawn, under a plain sky.
@@ -54,10 +55,16 @@ struct Drawn {
     /// What the parts of each model are drawn with. Everything with one model shares it, so Bevy can
     /// draw many of them at once.
     models: HashMap<AssetId<Model>, Vec<DrawnPart>>,
+    /// The light that the place gives to a thing whose model asks for it.
+    glows: HashMap<InstanceId, Vec3>,
 }
 
-/// The last one says whether it throws a shadow.
-type DrawnPart = (Handle<Mesh>, Handle<SurfaceMaterial>, bool);
+struct DrawnPart {
+    mesh: Handle<Mesh>,
+    material: Handle<SurfaceMaterial>,
+    throws_a_shadow: bool,
+    from_outside: Option<FromOutside>,
+}
 
 struct Thing {
     entity: Entity,
@@ -67,7 +74,7 @@ struct Thing {
 /// The model of a thing. This keeps it loaded.
 #[derive(Component)]
 // state: presentation
-struct Shows(Handle<Model>);
+struct Shows(Handle<Model>, InstanceId);
 
 /// The parts of the thing are still to be made, because its model is on its way.
 #[derive(Component)]
@@ -86,10 +93,13 @@ pub fn add(app: &mut App, backend: &WgpuBackend) {
         inbox: backend.inbox(),
         things: HashMap::new(),
         models: HashMap::new(),
+        glows: HashMap::new(),
     })
     .add_systems(
         Update,
-        (take, dress, glide, look).chain().after(Stage::Present),
+        (take, shine, dress, glide, look)
+            .chain()
+            .after(Stage::Present),
     );
 }
 
@@ -138,6 +148,7 @@ fn take(
         for (_, thing) in drawn.things.drain() {
             commands.entity(thing.entity).despawn();
         }
+        drawn.glows.clear();
         return;
     }
     for (id, states) in changes {
@@ -154,7 +165,7 @@ fn take(
                 if let Some(thing) = other {
                     commands.entity(thing.entity).despawn();
                 }
-                let shows = Shows(loader.load(&current.model, ()));
+                let shows = Shows(loader.load(&current.model, ()), id);
                 let entity = commands.spawn((shows, Waits, Visibility::default())).id();
                 let model = Arc::clone(&current.model);
                 Thing { entity, model }
@@ -187,17 +198,21 @@ fn dress(
             drawn.models.remove(id);
         }
     }
-    for (entity, Shows(handle)) in &waiting {
+    let Drawn {
+        models: known,
+        glows,
+        ..
+    } = &mut *drawn;
+    for (entity, Shows(handle, id)) in &waiting {
         let Some(model) = models.get(handle) else {
             continue;
         };
-        let parts = drawn.models.entry(handle.id()).or_insert_with(|| {
-            let part = |part: &Part| {
-                (
-                    part.mesh.clone(),
-                    materials.add(surface::of_part(part, &values)),
-                    surface::throws_a_shadow(part),
-                )
+        let parts = known.entry(handle.id()).or_insert_with(|| {
+            let part = |part: &Part| DrawnPart {
+                mesh: part.mesh.clone(),
+                material: materials.add(surface::of_part(part, &values)),
+                throws_a_shadow: surface::throws_a_shadow(part),
+                from_outside: FromOutside::of(part),
             };
             let seen = model.parts.iter().filter(|part| surface::is_seen(part));
             seen.map(part).collect()
@@ -206,14 +221,39 @@ fn dress(
             .entity(entity)
             .remove::<Waits>()
             .with_children(|thing| {
-                for (mesh, material, throws_a_shadow) in parts {
-                    let part = (Mesh3d(mesh.clone()), MeshMaterial3d(material.clone()));
-                    let mut part = thing.spawn(part);
-                    if !*throws_a_shadow {
-                        part.insert(NotShadowCaster);
+                for part in parts {
+                    let looks = MeshMaterial3d(part.material.clone());
+                    let mut entity = thing.spawn((Mesh3d(part.mesh.clone()), looks));
+                    if !part.throws_a_shadow {
+                        entity.insert(NotShadowCaster);
+                    }
+                    if let Some(one) = part.from_outside {
+                        entity.insert(one.in_light(glows.get(id).copied()));
                     }
                 }
             });
+    }
+}
+
+/// Gives the parts of a thing the light that comes from its place now.
+fn shine(
+    mut drawn: ResMut<'_, Drawn>,
+    parts: Query<'_, '_, &Children>,
+    mut lit: Query<'_, '_, &mut FromOutside>,
+) {
+    let news = drawn.inbox.with(|news| std::mem::take(&mut news.glows));
+    for (id, light) in news {
+        match light {
+            Some(light) => drawn.glows.insert(id, light),
+            None => drawn.glows.remove(&id),
+        };
+        let thing = drawn.things.get(&id);
+        let parts = thing.and_then(|thing| parts.get(thing.entity).ok());
+        for part in parts.into_iter().flatten() {
+            if let Ok(mut one) = lit.get_mut(*part) {
+                *one = one.in_light(light);
+            }
+        }
     }
 }
 
@@ -259,7 +299,6 @@ fn look(
 mod tests {
     use bevy::asset::AssetApp;
     use bevy::ecs::change_detection::{DetectChanges, Tick};
-    use bevy::ecs::hierarchy::Children;
     use bevy::ecs::world::Ref;
     use bevy::math::Quat;
     use nvdata_resolve::FormId;
