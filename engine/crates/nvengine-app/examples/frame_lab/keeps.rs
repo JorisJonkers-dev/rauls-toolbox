@@ -50,6 +50,8 @@ pub struct Keeps {
     run: PathBuf,
     baseline: PathBuf,
     state: Arc<Mutex<State>>,
+    /// Whoever writes the report has this.
+    pen: Arc<Mutex<()>>,
     /// The systems that were slow.
     pub slow: Arc<Slow>,
 }
@@ -85,6 +87,7 @@ impl Keeps {
                 said: BTreeMap::new(),
                 words: String::new(),
             })),
+            pen: Arc::default(),
             slow: Arc::default(),
         };
         keeps.is_at("the start");
@@ -106,10 +109,19 @@ impl Keeps {
 
     /// The report of now. Only one thread writes at a time.
     fn writes(&self) -> Result<(), String> {
+        self.writes_by(|text| write(&self.run.join(STABILITY), text))
+    }
+
+    /// A file can wait for seconds while other programs keep the disk busy. A frame in which the engine warns would wait with it if
+    /// the report were not free meanwhile.
+    fn writes_by(&self, write: impl FnOnce(&str) -> Result<(), String>) -> Result<(), String> {
+        let _pen = self.pen.lock().unwrap_or_else(PoisonError::into_inner);
         let mut state = self.open();
         let took = state.began.elapsed().as_millis();
         state.report.duration_ms = u64::try_from(took).unwrap_or(u64::MAX);
-        write(&self.run.join(STABILITY), &state.report.to_json())
+        let text = state.report.to_json();
+        drop(state);
+        write(&text)
     }
 
     /// The folder of the run, for whoever wants to look there.
@@ -320,6 +332,24 @@ mod tests {
             report(&keeps).crash_summary.as_deref(),
             Some("a walk: nothing")
         );
+    }
+
+    #[test]
+    fn a_warning_does_not_wait_for_a_disk_that_is_busy() {
+        let folder = TempDir::new("busy");
+        let keeps = Keeps::begins(folder.path(), "quick").unwrap();
+        let written = keeps.writes_by(|_| {
+            let (says, hears) = std::sync::mpsc::channel();
+            let warned = keeps.clone();
+            std::thread::spawn(move || {
+                warned.counts("nvengine_places::far", false, " a file is left out");
+                says.send(())
+            });
+            let is_there = hears.recv_timeout(Duration::from_secs(10));
+            is_there.map_err(|_| "the warning waits".to_owned())
+        });
+        assert_eq!(written, Ok(()));
+        assert_eq!(keeps.open().report.warnings, 1);
     }
 
     #[test]
