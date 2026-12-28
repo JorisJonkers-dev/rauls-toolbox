@@ -27,7 +27,9 @@ import bevy_pbr::render::{
     view_transformations::position_world_to_view,
 };
 import bevy_render::maths::PI;
-import nvengine_wgpu_seam::{falloff::lamp_falloff, numbers::{POWER, by_power}, place::{Pixel, ViewValues}};
+import nvengine_wgpu_seam::{
+    falloff::lamp_falloff, numbers::{POWER, by_power}, own_light::hue_in, place::{Pixel, ViewValues},
+};
 
 /// The pixel with the light of the sun and of every lamp that reaches it, and with the part of the light around that it
 /// gives back. The colour of the surface has to be a power already: `numbers.wesl`. That of its glow is as a texture gives it.
@@ -55,7 +57,8 @@ fn lit(surface: PbrInput, values: ViewValues) -> Pixel {
     // The lamps come first. The other way round the software driver of Mesa (llvmpipe) crashes in a surface with holes.
     let lamps = of_lamps(surface, &input, view_z, has_shadows, values);
     let suns = of_suns(surface, &input, view_z, has_shadows, values);
-    let light = on_white(suns.white, lamps.white, values) * input.diffuse_color + suns.back + lamps.back;
+    let white = on_white(suns.white, lamps.white, values);
+    let light = white * input.diffuse_color + suns.back + lamps.back;
 
     // A rough surface gives back the light around by its colour. A glossy one mirrors it too, as Bevy's own material does.
     let mirrored = calculate_F0(colour, material.metallic, material.reflectance);
@@ -67,7 +70,8 @@ fn lit(surface: PbrInput, values: ViewValues) -> Pixel {
     if any(glows > vec3(0.0)) {
         shines += by_power(glows);
     }
-    return Pixel(shines, gives_back * surface.diffuse_occlusion, surface.world_position.xyz);
+    let hue = hue_of_lamps(lamps.white, white, values);
+    return Pixel(shines, gives_back * surface.diffuse_occlusion, surface.world_position.xyz, hue);
 }
 
 /// What lights do at a place.
@@ -110,6 +114,18 @@ fn on_white(suns: vec3<f32>, lamps: vec3<f32>, values: ViewValues) -> vec3<f32> 
         return vec3(0.0);
     }
     return pow(max(number, vec3(0.0)), vec3(TO_LIGHT)) / view.exposure - around;
+}
+
+/// How much of the hue of all light on a white surface is that of `lamps`. `white` is what `on_white` made of them.
+fn hue_of_lamps(lamps: vec3<f32>, white: vec3<f32>, values: ViewValues) -> f32 {
+    if values.wind.w < 2.0 || all(lamps == vec3(0.0)) {
+        return 0.0;
+    }
+    var number = max(lamps, vec3(0.0));
+    if values.wind.z == OF_BEVY {
+        number = number_of(number);
+    }
+    return hue_in(number, number_of(max(values.around.rgb + white, vec3(0.0))));
 }
 
 /// The light of the sun, or of the moon, or the light from one side of a room. With `BY_NUMBERS` what falls on white has the number
@@ -200,16 +216,25 @@ fn of_lamps(
     return falls;
 }
 
-/// The light that a surface without gloss gives back of the lamps alone.
+/// What a surface has of the lamps.
+struct OfLamps {
+    /// The light that it gives back.
+    light: vec3<f32>,
+    /// `Pixel::hue`.
+    hue: f32,
+}
+
+/// The lamps alone, on a surface without gloss.
 fn of_lamps_alone(
     surface: PbrInput, input: ptr<function, LightingInput>, view_z: f32, has_shadows: bool, values: ViewValues,
-) -> vec3<f32> {
+) -> OfLamps {
     let lamps = of_lamps(surface, input, view_z, has_shadows, values).white;
     var suns = vec3(0.0);
     if values.wind.z == BY_NUMBERS {
         suns = number_of(values.around.rgb);
     }
-    return on_white(suns, lamps, values) * (*input).diffuse_color;
+    let white = on_white(suns, lamps, values);
+    return OfLamps(white * (*input).diffuse_color, hue_of_lamps(lamps, white, values));
 }
 
 /// What something small and white gives back of the sun, such as a drop, on top of the light around. The sun lights half of it, from

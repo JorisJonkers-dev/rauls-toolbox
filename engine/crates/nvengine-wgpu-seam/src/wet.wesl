@@ -82,7 +82,7 @@ fn mirrors_the_sky(pixel: Pixel, surface: PbrInput, part: f32, values: ViewValue
     let sky = by_power(values.fog.rgb * values.weather.y);
     let things = min(values.around.rgb * view.exposure * pow(THINGS, POWER), sky);
     // Level water mirrors what is as far over the horizon as one looks down.
-    return Pixel(mix(pixel.colour, mix(things, sky, facing), part), gives_back * (1.0 - part), pixel.place);
+    return Pixel(mix(pixel.colour, mix(things, sky, facing), part), gives_back * (1.0 - part), pixel.place, pixel.hue * (1.0 - part));
 }
 
 /// Where water stands on level ground, from 0 to 1: in the hollows of a land that nobody has made, with patches some metres wide.

@@ -21,7 +21,7 @@ fn fragment(in: Passed) -> @location(0) vec4<f32> {
     let normal = faces(in, view.mip_bias);
     leave_out(in, colour.a);
     let power = by_power(colour.rgb);
-    let pixel = Pixel(power * of_suns(normal, values) * view.exposure, power, in.place);
+    let pixel = Pixel(power * of_suns(normal, values) * view.exposure, power, in.place, 0.0);
     return vec4(in_place(pixel, view.world_position, values), 1.0);
 }
 

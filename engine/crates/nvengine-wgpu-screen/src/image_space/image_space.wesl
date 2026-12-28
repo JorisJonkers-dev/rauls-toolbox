@@ -3,7 +3,7 @@
 // The colours of a place. All of it is done in the numbers of the screen, because those are what a file has and what the game
 // worked with: claim C13 of `specs/weather/image-spaces.md`, a hypothesis. What is brighter than white has a number above 1.
 
-import nvengine_wgpu_seam::{numbers::{to_light, to_number}, own_light::is_a_light};
+import nvengine_wgpu_seam::{numbers::{to_light, to_number}, own_light::{is_a_light, is_of_lamps}};
 
 struct Colours {
     tint: vec4<f32>,
@@ -12,7 +12,7 @@ struct Colours {
     contrast: f32,
     contrast_middle: f32,
     brightness: f32,
-    /// 1 when fire and lamps keep their own colour, otherwise 0.
+    /// 1 when fire and lamps keep their own colour, also in their light, otherwise 0.
     lights: f32,
 }
 
@@ -53,12 +53,13 @@ fn fragment(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
     colour = mix(vec3(brightness), colour, colours.saturation);
     colour = mix(colour, brightness * colours.tint.rgb, colours.tint.a);
     let left = strength(colour);
-    let share = colours.lights * is_a_light(seen) * smoothstep(0.0, MORE, strength(own) - left);
+    let share = colours.lights * max(is_a_light(seen), is_of_lamps(seen)) * smoothstep(0.0, MORE, strength(own) - left);
     if share > 0.0 {
         colour = as_strong(mix(colour, own, share), left);
     }
     colour *= colours.brightness;
     colour = (colour - colours.contrast_middle) * colours.contrast + colours.contrast_middle;
     colour = mix(colour, colours.fade.rgb, colours.fade.a);
-    return vec4(min(to_light(max(colour, vec3(0.0))), vec3(MOST)), seen.a);
+    // Nothing is see-through, and nobody after this pass asks for the lamps.
+    return vec4(min(to_light(max(colour, vec3(0.0))), vec3(MOST)), max(seen.a, 1.0));
 }

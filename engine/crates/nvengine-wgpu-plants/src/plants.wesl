@@ -15,7 +15,9 @@ import bevy_pbr::render::{
     view_transformations::{position_world_to_clip, position_world_to_view},
 };
 import nvengine_wgpu_plants::stand::{Corner, kind, leaf, standing, values};
-import nvengine_wgpu_seam::{light::of_lamps_alone, numbers::by_power, place::{Pixel, in_place}};
+import nvengine_wgpu_seam::{
+    light::{OfLamps, of_lamps_alone}, numbers::{POWER, by_power}, own_light::{brightest, mark_of_lamps}, place::{Pixel, in_place},
+};
 
 struct Passed {
     @invariant @builtin(position) position: vec4<f32>,
@@ -71,20 +73,28 @@ fn fragment(in: Passed) -> Drawn {
     let view_z = position_world_to_view(in.place).z;
     // The lamps come first, as in `lit`: the other way round Mesa's software driver crashes in a surface with holes.
     let lamps = of_lamps_on(surface, view_z);
-    let light = lamps + of_sun(surface, view_z, in.crown_reach);
+    let sun = of_sun(surface, view_z, in.crown_reach);
+    let light = lamps.light + sun;
+    var hue = lamps.hue;
+    if hue > 0.0 {
+        // Of the sun the lamps know nothing.
+        let others = lamps.light + colour * values.around.rgb;
+        hue *= pow(brightest(others) / max(brightest(others + sun), 1e-6), 1.0 / POWER);
+    }
     // Little light comes down to the foot between the others.
     let open = mix(1.0 - kind.look.z, 1.0, smoothstep(0.0, 0.8, in.colour.a));
-    let pixel = Pixel(light * view.exposure * open, colour * open, in.place);
+    let pixel = Pixel(light * view.exposure * open, colour * open, in.place, hue);
 
     var out: Drawn;
     @if(SEVERAL_SAMPLES)
     out.samples = here.samples;
-    out.colour = main_pass_post_lighting_processing(surface, vec4(in_place(pixel, view.world_position, values), 1.0));
+    let seen = vec4(in_place(pixel, view.world_position, values), 1.0 - mark_of_lamps(pixel, view.world_position, values));
+    out.colour = main_pass_post_lighting_processing(surface, seen);
     return out;
 }
 
 /// The light of the lamps, as every other surface has it, but without any gloss.
-fn of_lamps_on(surface: PbrInput, view_z: f32) -> vec3<f32> {
+fn of_lamps_on(surface: PbrInput, view_z: f32) -> OfLamps {
     var input: LightingInput;
     input.layers[LAYER_BASE].NdotV = max(dot(surface.N, surface.V), 0.0001);
     input.layers[LAYER_BASE].N = surface.N;

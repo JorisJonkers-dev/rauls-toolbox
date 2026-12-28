@@ -17,7 +17,8 @@
 //!
 //! **Fire and lamps.** At night these numbers leave a flame nearly no colour. That is what the files say, so the original look has it
 //! so. With [`LIGHTS_KEEP_COLOUR`] what shines by itself adds its light to what is behind it and not its number, and keeps its own
-//! colour. Nothing else does.
+//! colour. What such a lamp lights keeps it too, by how much of the hue of its light comes from the lamp. That is nothing for a white
+//! one, and little by day. Nothing else does.
 
 mod pass;
 
@@ -41,7 +42,7 @@ use crate::Effect;
 /// How much of the tint of a place is seen, in percent. 100 is what the game has.
 pub const COLOUR_FILTER: SettingKey<i64> = SettingKey::new("graphics.colour-filter");
 
-/// Whether fire and lamps keep their own colour through the colours of a place. The game has nothing like it.
+/// Whether fire and lamps, and what they light, keep their own colour through the colours of a place. The game has nothing like it.
 pub const LIGHTS_KEEP_COLOUR: SettingKey<bool> = SettingKey::new("graphics.lights-keep-colour");
 
 /// Adds the settings, the system and the pass.
@@ -61,7 +62,7 @@ pub fn register(app: &mut App) -> Vec<Effect> {
             LIGHTS_KEEP_COLOUR,
             "Fire and lamps keep their colour",
             "A fire stays orange where the game makes it grey, as at night in the Capital Wasteland, or white, as before a bright \
-             sky. Everything else looks as before.",
+             sky, and so does its light on the ground. Everything else looks as before.",
             false,
         )
         .graphics_addition()],
@@ -163,6 +164,7 @@ fn equip(
     values.adds_light = lights;
     let screen = scene.frame().place.screen.as_ref();
     let colours = screen.and_then(|screen| Colours::of(screen, filter, lights));
+    values.lamps_have_a_mark = lights && colours.is_some();
     for (camera, before) in &cameras {
         if colours.as_ref() == before {
             continue;

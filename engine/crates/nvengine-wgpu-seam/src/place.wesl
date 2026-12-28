@@ -20,7 +20,8 @@ struct ViewValues {
     /// Where the fog begins, where it is thickest, past where nothing is drawn, and whether there is fog: 1 or 0.
     fog_range: vec4<f32>,
     /// Where the wind blows to, east and south, as long as it is strong. The third says how the lights are added to that around:
-    /// `Sunlight` of `view.rs`. The last one is 1 when what shines adds light, and 0 when it adds its number: `own_light.wesl`.
+    /// `Sunlight` of `view.rs`. The last one is 0 when what shines adds its number, 1 when it adds light, and 2 when surfaces also say
+    /// how much of their hue is that of lamps: `own_light.wesl`.
     wind: vec4<f32>,
     /// The square of near cells: its west, north, east and south side. It has no size when there is none.
     near: vec4<f32>,
@@ -42,6 +43,8 @@ struct Pixel {
     gives_back: vec3<f32>,
     /// Where it is in the world.
     place: vec3<f32>,
+    /// How much of the hue of its light is that of lamps, from 0 to 1. It is 0 for a white lamp, which has none.
+    hue: f32,
 }
 
 /// The colour of a pixel with light on it, as it is seen from the camera: with the light around too, and behind the fog.

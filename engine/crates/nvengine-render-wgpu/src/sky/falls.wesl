@@ -114,13 +114,13 @@ fn fragment(in: Corner) -> @location(0) vec4<f32> {
         // It has no edge, and fades from its middle on.
         let soft = max(1.0 - on.x - on.y, 0.0);
         share = soft * soft;
-        pixel = Pixel(on_a_flake(place, in.position.xy, values) * view.exposure, vec3(1.0), place);
+        pixel = Pixel(on_a_flake(place, in.position.xy, values) * view.exposure, vec3(1.0), place, 0.0);
         // The sky behind a flake shines through it, so before a light sky it is hardly lighter or darker than that.
         if values.fog_range.w > 0.0 {
-            pixel = Pixel(mix(pixel.colour, by_power(values.fog.rgb), SKY), vec3(1.0 - SKY), place);
+            pixel = Pixel(mix(pixel.colour, by_power(values.fog.rgb), SKY), vec3(1.0 - SKY), place, 0.0);
         }
     } else {
-        pixel = Pixel(on_a_drop(values) * view.exposure, vec3(1.0), place);
+        pixel = Pixel(on_a_drop(values) * view.exposure, vec3(1.0), place, 0.0);
     }
     return vec4(mixed(in_place(pixel, view.world_position, values)), in.drop.w * share);
 }

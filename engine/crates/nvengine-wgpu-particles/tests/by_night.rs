@@ -38,7 +38,7 @@ use nvengine_render::place::{
     BloomState, CoverState, EmitterState, EyeState, LampState, Place as InPlace, ScreenState,
     SourceId,
 };
-use nvengine_render::{CameraState, LightState};
+use nvengine_render::{CameraState, LightState, light_of_number};
 use nvengine_settings::SettingValue;
 use nvengine_testkit::places::{Place, Records, Room, Size, Stand};
 use nvengine_wgpu_particles::{Drawn, ParticlesPlugins};
@@ -70,6 +70,19 @@ const SPARKS: Vec3 = Vec3::new(2.0, 0.0, 0.0);
 /// A flame with a pale blue sky behind it, which is seen through the flame.
 const BEFORE_A_SKY: Vec3 = Vec3::new(3.0, 0.0, 0.0);
 const SKY: [f32; 3] = [0.6, 0.7, 0.8];
+
+/// A grey floor that one looks at from above, 8 metres long, with a lamp over its left end.
+const FLOOR: Vec3 = Vec3::new(0.0, -1.5, 0.0);
+const FLOOR_HALF: [f32; 2] = [4.0, 0.4];
+/// Where the lamp is, a metre and a half beside it, and where its light does not come.
+const BESIDE: Vec3 = Vec3::new(-2.5, -1.5, 0.0);
+const FARTHER: Vec3 = Vec3::new(-1.1, -1.5, 0.0);
+const FAR: Vec3 = Vec3::new(2.0, -1.5, 0.0);
+/// Thick smoke before the floor, as far from the lamp as the clear floor on its other side.
+const SMOKE: Vec3 = Vec3::new(-3.0, -1.5, 0.0);
+const AS_FAR: Vec3 = Vec3::new(-2.0, -1.5, 0.0);
+/// The light of the lamp of a fire: the numbers 1, 0.63 and 0.25.
+const OF_FIRE: Vec3 = Vec3::new(1.0, 0.36, 0.05);
 
 /// A dark room with nothing but these tiles.
 #[derive(Debug)]
@@ -110,13 +123,20 @@ impl Place for Tiles {
                 adds(BEAM, 0.12),
                 sky(),
                 adds(BEFORE_A_SKY, 1.0),
+                floor(),
+                smoke(),
             ],
             left_out: Vec::new(),
         };
         let model = model.to_file().and_then(|file| file.write()).unwrap();
         files.push(("meshes/made/tiles.nif".to_owned(), model));
         files.push(("meshes/made/flame.nif".to_owned(), flame()));
-        for (name, colour) in [("white", u32::MAX), ("black", 0xff00_0000)] {
+        let textures = [
+            ("white", u32::MAX),
+            ("grey", 0xff80_8080),
+            ("black", 0xff00_0000),
+        ];
+        for (name, colour) in textures {
             let file = masked_file(2, 2, 1, &Layout::ARGB8888, |_, _, _| colour);
             files.push((format!("textures/made/{name}.dds"), file));
         }
@@ -165,6 +185,46 @@ fn adds(middle: Vec3, alpha: f32) -> ModelPart {
         },
         colours: Some(vec![[red, green, blue, 1.0]; 4]),
         ..tile(middle, HALF, "white")
+    }
+}
+
+/// The floor. It is half as bright as white.
+fn floor() -> ModelPart {
+    let [wide, high] = FLOOR_HALF;
+    let corners = [[-wide, high], [wide, high], [wide, -high], [-wide, -high]];
+    let place = |[x, y]: [f32; 2]| to_plugin(FLOOR + Vec3::new(x, y, 0.0));
+    ModelPart {
+        positions: corners.map(place).into(),
+        ..tile(FLOOR, 1.0, "grey")
+    }
+}
+
+/// Smoke that hides nine tenths of the floor, in a grey of its own.
+fn smoke() -> ModelPart {
+    let shader = Shader {
+        kind: ShaderKind::NoLighting(Edges(3), Fade::default()),
+        ..Shader::default()
+    };
+    ModelPart {
+        surface: Some(Surface {
+            shader: Some(shader),
+            material: Some(Material {
+                alpha: 0.9,
+                ..Material::default()
+            }),
+            alpha: Some(AlphaRule {
+                flags: 1 | 6 << 1 | 7 << 5,
+                threshold: 0,
+            }),
+            ..Surface::default()
+        }),
+        unlit: true,
+        alpha: Alpha {
+            blend: true,
+            test: None,
+        },
+        colours: Some(vec![[0.4, 0.4, 0.4, 1.0]; 4]),
+        ..tile(SMOKE + Vec3::Z * 0.05, 0.2, "white")
     }
 }
 
@@ -380,6 +440,27 @@ impl Shown {
         Self(made_up)
     }
 
+    /// Hangs a lamp with this light over the left end of the floor, in a place with so much light of a night or a day.
+    fn light_floor(&mut self, colour: Vec3, around: Vec3) {
+        let mut place = self.0.app.world_mut().resource_mut::<InPlace>();
+        if let Some(light) = &mut place.light {
+            light.around = light_of_number(around) * LampState::WHITE;
+        }
+        let hangs = LampState {
+            place: BESIDE + Vec3::Z * 0.5,
+            colour,
+            radius: 3.0,
+            exponent: 1.0,
+            shadow: false,
+            spot: None,
+        };
+        let source = SourceId {
+            form: FormId::from_parts(0, 0x999).unwrap(),
+            number: 2,
+        };
+        place.lamps.insert(source, hangs);
+    }
+
     fn picture(&mut self, screen: Option<ScreenState>, keeps: bool) -> Picture {
         let set = SettingValue::Bool(keeps);
         self.0.set(LIGHTS_KEEP_COLOUR.name(), set).unwrap();
@@ -427,8 +508,8 @@ fn hue([red, green, blue, _]: [u8; 4]) -> [f32; 2] {
     ]
 }
 
-fn by_night() {
-    let mut shown = Shown::new();
+/// With the numbers of the game a flame before a sky is white, and with light it keeps its colour.
+fn before_a_sky(shown: &mut Shown) {
     let [as_the_game, keeps] = [false, true].map(|keeps| shown.picture(Some(plain()), keeps));
     let at = pixel(BEFORE_A_SKY);
     println!(
@@ -438,7 +519,11 @@ fn by_night() {
     // The number of the flame comes on top of that of the sky, and together they are white.
     assert!(as_the_game[at][..3].iter().all(|part| *part > 252));
     assert!(keeps[at][2] < 230, "{:?}", keeps[at]);
+}
 
+fn by_night() {
+    let mut shown = Shown::new();
+    before_a_sky(&mut shown);
     shown.0.app.insert_resource(AddsLight(true));
     let own = shown.picture(None, false);
     let as_the_game = shown.picture(Some(night()), false);
@@ -509,7 +594,7 @@ fn by_night() {
         "from its own to that of the place"
     );
 
-    // A wall in the light of a lamp has the colours of the place, however bright it is, and so nearly has a faint beam.
+    // A wall in the light of a warm lamp keeps a part of its hue, and a faint beam has nearly the colours of the place.
     for (name, place) in [("wall", WALL), ("beam", BEAM)] {
         let at = pixel(place);
         println!(
@@ -520,8 +605,11 @@ fn by_night() {
         assert!(own[at][0] > 20, "{name} is seen");
     }
     assert_eq!(own[pixel(WALL)][0], 255, "the wall is as bright as white");
-    // Only what shines has other pixels, and all else is the same to the last bit, but for the beam. A sheet of light and a flame
-    // have the same block, mixture and fade in the files of the games, so only how bright they are tells them apart.
+    let [[_, left], [_, kept]] = [as_the_game[pixel(WALL)], keeps[pixel(WALL)]].map(hue);
+    assert!(kept > left + 0.05, "the wall: {left} and {kept}");
+    // Only what shines or has the light of a lamp has other pixels, and all else is the same to the last bit, but for the beam. A sheet
+    // of light and a flame have the same block, mixture and fade in the files of the games, so only how bright they are tells them
+    // apart.
     let metre = pixel(Vec3::X) - pixel(Vec3::ZERO);
     let is_at = |at: usize, place: Vec3| {
         let middle = pixel(Vec3::X * place.x) % SIZE[0] as usize;
@@ -529,7 +617,7 @@ fn by_night() {
     };
     let mut others = 0;
     for (at, (one, other)) in as_the_game.iter().zip(&keeps).enumerate() {
-        let lights = [FLAME, LAMP, SPARKS, BEFORE_A_SKY];
+        let lights = [FLAME, LAMP, SPARKS, BEFORE_A_SKY, WALL];
         let is_light = lights.iter().any(|place| is_at(at, *place));
         let bound = if is_at(at, BEAM) { 3 } else { 0 };
         let parts = one.iter().zip(other);
@@ -542,4 +630,64 @@ fn by_night() {
         others += usize::from(one != other);
     }
     assert!(others > 1000, "{others} pixels keep their colour");
+    on_a_floor(&mut shown);
+}
+
+/// The light of a coloured lamp keeps its hue on what it falls on, as far as the light there is that of the lamp.
+fn on_a_floor(shown: &mut Shown) {
+    let mut pictures = |lamp: Vec3, around: Vec3, screen: &ScreenState| {
+        shown.light_floor(lamp, around);
+        let own = shown.picture(None, false);
+        let [game, keeps] = [false, true].map(|keeps| shown.picture(Some(screen.clone()), keeps));
+        // Nothing of the mark is left in the picture.
+        assert!(
+            keeps.iter().all(|pixel| pixel[3] == 255),
+            "it is see-through"
+        );
+        [own, game, keeps]
+    };
+    let moon = Vec3::new(0.08, 0.1, 0.12);
+    let [own, game, keeps] = pictures(OF_FIRE, moon, &night());
+    let at = |place: Vec3| [&own, &game, &keeps].map(|picture| hue(picture[pixel(place)]));
+    let share = |place: Vec3| {
+        let [[of_its_own, strong], [_, pale], [kept, as_strong]] = at(place);
+        println!("{place}: {strong}, {pale} as in the game, {as_strong} kept");
+        assert!(strong > 0.3 && pale < strong / 3.0, "{strong} and {pale}");
+        [
+            (as_strong - pale) / (strong - pale),
+            (kept - of_its_own).abs(),
+        ]
+    };
+    let ([beside, degrees], [farther, _]) = (share(BESIDE), share(FARTHER));
+    assert!(
+        beside > 0.5 && degrees < 12.0,
+        "{beside}, {degrees} degrees"
+    );
+    assert!(farther > 0.2 && farther < beside, "{farther}");
+    // Smoke before the floor has the colours of the place.
+    let differs = |place: Vec3| {
+        let [game, keeps] = [&game, &keeps].map(|picture| hue(picture[pixel(place)])[1]);
+        keeps - game
+    };
+    let (smoke, clear) = (differs(SMOKE), differs(AS_FAR));
+    let [at_smoke, beside_it] = [SMOKE, AS_FAR].map(|at| [game[pixel(at)], keeps[pixel(at)]]);
+    println!("{smoke} through the smoke {at_smoke:?} and {clear} without {beside_it:?}");
+    assert!(smoke < clear * 0.2, "{smoke} and {clear}");
+    // Past the light of the lamp no pixel is another one.
+    let row = |picture: &Picture, from: f32| {
+        let [from, to] = [from, 3.2].map(|x| pixel(Vec3::new(x, FLOOR.y, 0.0)));
+        picture[from..to].to_vec()
+    };
+    assert_eq!(row(&game, 0.6), row(&keeps, 0.6));
+    assert!(hue(game[pixel(FAR)])[1] > 0.0, "the floor is seen there");
+    // A white lamp has no hue to keep.
+    let [_, game, keeps] = pictures(Vec3::ONE, moon, &night());
+    assert_eq!(row(&game, -3.2), row(&keeps, -3.2));
+    // By day a fire is lost in the light of the sky.
+    let [_, game, keeps] = pictures(OF_FIRE, Vec3::splat(0.9), &warm_day());
+    let [game, keeps] = [row(&game, -3.2), row(&keeps, -3.2)];
+    let parts = game.iter().flatten().zip(keeps.iter().flatten());
+    let most = parts.map(|(one, other)| one.abs_diff(*other)).max();
+    println!("by day at most {most:?} of 255");
+    assert!(most < Some(9), "{most:?} of 255 by day");
 }

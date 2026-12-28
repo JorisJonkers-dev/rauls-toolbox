@@ -107,7 +107,8 @@ In a program of the engine there are six [settings](engine-settings.md):
   original look it is darker. A room follows the same setting with its lamps.
 - **At night a fire stays orange in the enhanced look** (`graphics.lights-keep-colour`), and so do lamps and signs that glow. What the
   files say for a night of the Capital Wasteland leaves a flame a fifth of its colour under a green tint, so in the original look it is
-  grey `[hypothesis]`. The light of a fire on a wall is no fire and has the colours of the place in both looks.
+  grey `[hypothesis]`. The light of a fire on the ground or a wall stays orange too, the more of the light there is that of the fire. So
+  it goes over into the colours of the place farther away, and by day it is lost. A white lamp changes nothing.
   With the option fire also adds its light to what is behind it, so it stays orange before a bright sky. Without it fire adds its
   number, as in the games `[hypothesis]`. Where many flames are behind each other a fire has a yellow heart in both looks. The signs
   of a casino have a little more colour with the option.

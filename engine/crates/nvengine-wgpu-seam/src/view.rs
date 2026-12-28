@@ -39,6 +39,10 @@ const TO_AN_EYE: Vec3 = Vec3::new(0.2126, 0.7152, 0.0722);
 /// The backend writes it before [`PartSystems`](crate::PartSystems). Who draws a part without the backend writes it in its
 /// place.
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Default)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "each of them is a switch of its own"
+)]
 // state: presentation
 pub struct ViewValues {
     /// By which everything moves that moves by itself.
@@ -61,6 +65,9 @@ pub struct ViewValues {
     pub wet: f32,
     /// What shines adds its light to what is behind it, and not its number. The game has nothing like it.
     pub adds_light: bool,
+    /// What lamps light says how much of its hue it has from them, for the pass that knows what that is for. Without that pass a picture
+    /// would be a little see-through. It needs `adds_light`.
+    pub lamps_have_a_mark: bool,
     /// Smoke and mist get thinner where they touch something. The game has nothing like it.
     pub soft: bool,
 }
@@ -90,6 +97,7 @@ impl ViewValues {
             near: place.near,
             wet: 0.0,
             adds_light: false,
+            lamps_have_a_mark: false,
             soft: false,
         }
     }
@@ -113,6 +121,7 @@ impl ViewValues {
             near,
             wet,
             adds_light,
+            lamps_have_a_mark,
             soft,
             ..
         } = *self;
@@ -135,7 +144,7 @@ impl ViewValues {
                 east,
                 south,
                 f32::from(sunlight as u8),
-                f32::from(u8::from(adds_light)),
+                f32::from(u8::from(adds_light) + u8::from(adds_light && lamps_have_a_mark)),
             ],
             [near.min.x, near.min.y, near.max.x, near.max.y],
             [was, blew_east, blew_south, f32::from(u8::from(soft))],
@@ -273,6 +282,18 @@ mod tests {
         let weaker = values.numbers(Beams::Weaker(0.4), before);
         assert_eq!(weaker[6], [0.75, 1.0, 0.3, 2.0]);
         assert_eq!(weaker[..6], numbers[..6]);
+    }
+
+    /// The surfaces take from the alpha of the picture only for a pass that asked for it, and only one that lets a fire add light does.
+    #[test]
+    fn lamps_have_a_mark_only_beside_a_fire_that_adds_light() {
+        let mut values = ViewValues::default();
+        let mut rule = |adds_light: bool, lamps_have_a_mark: bool| {
+            (values.adds_light, values.lamps_have_a_mark) = (adds_light, lamps_have_a_mark);
+            values.numbers([0.0; 4])[3][3]
+        };
+        assert_eq!([rule(false, false), rule(false, true)], [0.0; 2]);
+        assert_eq!([rule(true, false), rule(true, true)], [1.0, 2.0]);
     }
 
     #[test]
