@@ -344,6 +344,49 @@ fn middle(number: usize, of: usize) -> f32 {
     (number as f32 + 0.5) / of as f32 * 2.0 - 1.0
 }
 
+/// How far the hue of a pixel is on the way from its brightest colour to the second one: 0 is that colour alone, and 1 both alike.
+fn hue([red, green, blue]: [f32; 3]) -> f32 {
+    let [most, least] = [red.max(green).max(blue), red.min(green).min(blue)];
+    (red + green + blue - most - 2.0 * least) / (most - least)
+}
+
+impl Shown {
+    /// Two flames behind each other are brighter than a single one. Fire gets a yellow heart then, and every other hue stays.
+    fn has_yellow_hearts(&mut self) {
+        /// Orange, yellow, green and blue.
+        const FLAMES: [[f32; 3]; 4] = [
+            [0.70, 0.46, 0.10],
+            [0.70, 0.62, 0.10],
+            [0.42, 0.70, 0.10],
+            [0.10, 0.42, 0.70],
+        ];
+        self.app.insert_resource(AddsLight(true));
+        for (which, numbers) in FLAMES.into_iter().enumerate() {
+            let at = Vec2::new(middle(0, WALLS.len()), 0.0);
+            for away in [5.0, 4.0] {
+                let card = self.put((Kind::Flame, numbers, 1.0), at, Vec2::splat(0.2), away);
+                self.cards.push(card);
+            }
+            let picture = alone::picture(&mut self.app);
+            let side = SIDE as usize;
+            let [red, green, blue, _] = picture[side / 2 * side + side / 6].map(f32::from);
+            let is = [red, green, blue];
+            let was = numbers.map(|number| 255.0 * to_number(2.0 * to_light(number)));
+            let brightest = |[red, green, blue]: [f32; 3]| red.max(green).max(blue);
+            assert!(
+                (brightest(is) - brightest(was)).abs() <= 2.0,
+                "{is:?} {was:?}"
+            );
+            if which == 0 {
+                assert!(green > was[1] + 8.0 && hue(is) < 0.66, "{is:?} {was:?}");
+            } else {
+                assert!((hue(is) - hue(was)).abs() < 0.02, "{is:?} {was:?}");
+            }
+            self.empty();
+        }
+    }
+}
+
 fn numbers_are_mixed() {
     let mut shown = Shown::new();
     let whole = SIDE as usize;
@@ -354,6 +397,7 @@ fn numbers_are_mixed() {
     let walls = alone::picture(&mut shown.app);
     shown.is("with Hdr", Mixes::Numbers, whole);
     shown.is("flames add light", Mixes::NumbersAndLight, whole);
+    shown.has_yellow_hearts();
     assert_eq!(alone::picture(&mut shown.app), walls, "without a card");
 
     shown.draws(Some(SIDE / 2));
