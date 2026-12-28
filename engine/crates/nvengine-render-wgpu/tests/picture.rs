@@ -168,6 +168,10 @@ fn all_steps() {
         "what comes, goes and changes is seen with bindings that are kept",
         kept::bindings,
     );
+    step(
+        "the ground behind a border is seen in its first frame",
+        kept::over_a_border,
+    );
     step("another backend leaves nothing", another_backend);
 }
 
@@ -353,18 +357,20 @@ impl Shown {
     fn reads(&mut self) {
         // The first frame asks for the models.
         self.app.update();
-        let loading = |app: &App| {
-            let world = app.world();
-            world.resource::<Loads<Model>>().pending()
-                + world.resource::<Loads<Image>>().pending()
-                + world.resource::<Loads<Skeleton>>().pending()
-                + world.resource::<Loads<SkinnedModel>>().pending()
-                + world.resource::<Loads<FaceShapes>>().pending()
-                + world.resource::<Loads<FaceColours>>().pending()
-        };
-        while loading(&self.app) > 0 {
+        while self.wanted() > 0 {
             self.app.update();
         }
+    }
+
+    /// So many files are wanted and have not been read yet.
+    fn wanted(&self) -> usize {
+        let world = self.app.world();
+        world.resource::<Loads<Model>>().pending()
+            + world.resource::<Loads<Image>>().pending()
+            + world.resource::<Loads<Skeleton>>().pending()
+            + world.resource::<Loads<SkinnedModel>>().pending()
+            + world.resource::<Loads<FaceShapes>>().pending()
+            + world.resource::<Loads<FaceColours>>().pending()
     }
 }
 

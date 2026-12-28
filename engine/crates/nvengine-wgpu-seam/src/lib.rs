@@ -11,6 +11,8 @@
 //!   of shader that every material calls: `nvengine_wgpu_seam::place`;
 //! - [`CameraNeeds`], in which it says what it needs of the camera, such as a picture of the [`normals`] or of the [`movement`].
 //!
+//! It adds its material with [`ReadyMaterialPlugin`], so that nothing is seen a frame late.
+//!
 //! It finds the lights by their marks, [`SceneSun`] and [`SceneLamp`]. Who puts a texture on the graphics card by itself takes the
 //! sampler from [`Samplers`].
 //!
@@ -23,6 +25,7 @@
 pub mod alone;
 mod camera;
 mod light;
+mod material;
 pub mod movement;
 pub mod normals;
 pub mod pane;
@@ -31,11 +34,14 @@ mod view;
 
 use bevy::app::{App, Plugin, PluginGroup, PluginGroupBuilder, PostUpdate, Update};
 use bevy::ecs::schedule::{IntoScheduleConfigs, SystemSet};
+use bevy::pbr::StandardMaterial;
+use bevy::pbr::decal::ForwardDecalMaterial;
 use bevy::shader::load_shader_library;
 use nvengine_loop::Stage;
 
 pub use camera::{CameraNeeds, SceneCamera};
 pub use light::{SceneLamp, SceneSun};
+pub use material::ReadyMaterialPlugin;
 pub use samplers::Samplers;
 pub use view::{Sunlight, ViewBuffer, ViewValues};
 
@@ -60,6 +66,9 @@ impl Plugin for SeamPlugin {
             .init_resource::<ViewBuffer>()
             .configure_sets(Update, PartSystems.after(Stage::Present))
             .add_systems(PostUpdate, (camera::equip, view::send));
+        // Bevy adds these two by itself.
+        material::after_its_textures::<StandardMaterial>(app);
+        material::after_its_textures::<ForwardDecalMaterial<StandardMaterial>>(app);
         movement::add(app);
         normals::add(app);
         samplers::add(app);

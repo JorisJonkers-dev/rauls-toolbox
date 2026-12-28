@@ -21,7 +21,7 @@ use bevy::material::AlphaMode;
 use bevy::mesh::{Mesh, MeshVertexBufferLayoutRef};
 use bevy::pbr::{
     ExtendedMaterial, MaterialExtension, MaterialExtensionKey, MaterialExtensionPipeline,
-    MaterialPlugin, StandardMaterial,
+    StandardMaterial,
 };
 use bevy::reflect::TypePath;
 use bevy::render::render_asset::RenderAssets;
@@ -36,7 +36,7 @@ use nvengine_assets::material::{Gloss, TextureRole};
 use nvengine_assets::{AlphaUse, DrawnFeatures, Feature, Part};
 use nvengine_looks::{Line, add_line};
 use nvengine_settings::{SettingDef, SettingKey, Settings, declare};
-use nvengine_wgpu_seam::{ViewBuffer, normals};
+use nvengine_wgpu_seam::{ReadyMaterialPlugin, ViewBuffer, normals};
 
 use crate::pages::{Here, OnPages, Picture, bind_on_pages};
 use mixing::Mixing;
@@ -275,7 +275,7 @@ impl MaterialExtension for InPlace {
 /// Adds the shader and the material.
 pub fn add(app: &mut App) {
     name_shader(app, &SHADER, "surface.wesl", include_str!("surface.wesl"));
-    app.add_plugins(MaterialPlugin::<SurfaceMaterial>::default())
+    app.add_plugins(ReadyMaterialPlugin::<SurfaceMaterial>::default())
         .insert_resource(DrawnFeatures(DRAWN.into_iter().collect()))
         .add_systems(PostUpdate, polish.after(AssetEventSystems));
     declare(app, [def()]);

@@ -17,7 +17,7 @@ use bevy::ecs::entity::Entity;
 use bevy::ecs::query::{Has, With};
 use bevy::math::{Quat, UVec2, Vec2, Vec3};
 use bevy::mesh::{Mesh, Mesh3d};
-use bevy::pbr::{Material, MaterialPlugin, MeshMaterial3d, StandardMaterial};
+use bevy::pbr::{Material, MeshMaterial3d, StandardMaterial};
 use bevy::reflect::TypePath;
 use bevy::render::RenderApp;
 use bevy::render::camera::ExtractedCamera;
@@ -31,7 +31,7 @@ use nvengine_render::CameraState;
 use nvengine_render::place::{Place, WindState};
 use nvengine_wgpu_seam::alone::{self, SIDE};
 use nvengine_wgpu_seam::pane::{PanePlugin, Shows};
-use nvengine_wgpu_seam::{SceneCamera, ViewBuffer};
+use nvengine_wgpu_seam::{ReadyMaterialPlugin, SceneCamera, ViewBuffer};
 
 /// The movement that is as bright as it gets: a quarter of the picture.
 const MOST: f32 = 0.25;
@@ -127,7 +127,7 @@ impl Material for Sways {
 impl Plugin for Swaying {
     fn build(&self, app: &mut App) {
         embedded_asset!(app, "tests", "swaying.wesl");
-        app.add_plugins(MaterialPlugin::<Sways>::default());
+        app.add_plugins(ReadyMaterialPlugin::<Sways>::default());
     }
 }
 

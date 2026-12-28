@@ -9,6 +9,7 @@ Role: `adapter`. The design is in [original-places.md](../../../docs/design/orig
 | `SeamPlugins` | The one plugin group of this crate. Who adds Bevy's renderer adds it after that and before the parts. A part does not add it. |
 | `SceneCamera` | The mark of the camera through which the scene is seen |
 | `PartSystems` | The set in which the systems of a part find the scene of this frame, in `Update` |
+| `ReadyMaterialPlugin` | Adds a material as the `MaterialPlugin` of Bevy does, and has the textures that come with it ready before it. With that of Bevy a new thing can be [a frame late](#a-material-and-its-textures) |
 | `ViewValues`, `Sunlight` | What every surface of a place shares: the time, the light around and how that of the sun is added to it, the fog, the wind, and the square of near cells |
 | `ViewBuffer` | The same on the graphics card, as one buffer that every material has among its bindings |
 | `nvengine_wgpu_seam::place` | The piece of shader that every material of a place calls: `in_place`, for the light around and the fog |
@@ -28,11 +29,17 @@ Role: `adapter`. The design is in [original-places.md](../../../docs/design/orig
 A part is a Bevy plugin. It reads the [`Scene`](../nvengine-render) and nothing else of the engine.
 
 1. **Its systems** are in `PartSystems`. They bring entities of its own up to date with what the scene lists as changed.
-2. **Its materials** have `ViewBuffer` as a storage buffer. The values change in every frame and the materials do not.
+2. **Its materials** are added with `ReadyMaterialPlugin` and have `ViewBuffer` as a storage buffer. The values change in every frame and the materials do not.
 3. **Its shaders** work out the colour of a pixel and give it to `in_place`, with the share of the light around that the surface gives back. So the light around and the fog are the same on every surface. A surface that the sun and the lamps light fills Bevy's `PbrInput` and calls `lit`, whose answer is what `in_place` takes. One that shines by itself gives its colour to `in_place` alone.
 4. **What it needs of the camera** it sets in `CameraNeeds` when it is built. Every camera of the scene gets it, also one that was there before the part.
 
 `tests/part.rs` has the smallest one. Its shader is `tests/square.wesl`.
+
+## A material and its textures
+
+Bevy hands new textures to the graphics card in the same step in which it binds them for new materials, and does not say which of the two comes first. When it is the material, Bevy tries again in the next frame, and until then nothing with this material is drawn. The ground of a cell that comes is a hole for one frame then.
+
+Which of the two comes first is chance, and it changes when anybody adds or removes a step of the drawing. So every material of the engine is added with `ReadyMaterialPlugin`. The test `drawn` of [nvengine-app](../nvengine-app) asks Bevy for all pairs without an order and fails when a material is among them.
 
 ## The normals and the movement
 

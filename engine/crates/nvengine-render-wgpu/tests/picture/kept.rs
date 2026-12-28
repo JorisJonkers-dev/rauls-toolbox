@@ -28,6 +28,7 @@ use nvengine_world::axes::to_plugin;
 use nvsim_world::commands::place;
 
 use super::flow::{EachFrame, last};
+use super::ground::{sky, to_the_west};
 use super::pages::late;
 use super::sky::civil;
 use super::{HEIGHT, Shown, WIDTH, area, magenta};
@@ -84,6 +85,45 @@ pub fn bindings(shown: &mut Shown) {
 
     shown.app.world_mut().remove_resource::<EachFrame>();
     shown.real_sky(false);
+}
+
+/// Somebody goes over the borders of cells and back. The ground that comes is there in its first frame, with the bindings that are kept
+/// and with new ones, and it is the same in all that follow.
+pub fn over_a_border(shown: &mut Shown) {
+    let sky = sky(shown);
+    let no_ground = |picture: &Picture| {
+        let holes = picture.pixels().filter(|(_, colour)| *colour == sky);
+        holes.count()
+    };
+    shown.app.insert_resource(EachFrame);
+    let [kept, new] = [How::Kept, How::New].map(|how| {
+        shown.go(Hills.space(), to_the_west(0.0));
+        shown.picture();
+        let mut pictures = Vec::new();
+        for (cells, grounds) in [(2.0, 6), (0.0, 9), (-2.0, 6), (0.0, 9)] {
+            shown.go(Hills.space(), to_the_west(cells));
+            let frames = [(); FRAMES as usize].map(|()| {
+                if how == How::New {
+                    forget(shown);
+                }
+                shown.app.update();
+                assert_eq!(shown.grounds(), grounds);
+                (shown.wanted() == 0, last(shown))
+            });
+            let at_rest = shown.picture();
+            for (number, (is_read, frame)) in frames.iter().enumerate() {
+                let name = format!("frame {number} in cell {cells}");
+                assert_eq!(no_ground(frame), no_ground(&at_rest), "{name}");
+                // A stone comes when its file has been read.
+                assert!(!is_read || *frame == at_rest, "{name}");
+            }
+            pictures.push(at_rest);
+        }
+        pictures
+    });
+    let are_equal = kept == new;
+    assert!(are_equal, "new bindings draw something else");
+    shown.app.world_mut().remove_resource::<EachFrame>();
 }
 
 /// While things only move and the camera turns nothing is made. Gives whether anything is made at all, which it is not when the

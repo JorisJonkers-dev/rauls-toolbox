@@ -12,6 +12,8 @@
 #[path = "../examples/first_walk/hands.rs"]
 #[expect(dead_code, reason = "this test does only a part of what hands can do")]
 mod hands;
+#[path = "drawn/materials.rs"]
+mod materials;
 #[path = "../examples/first_walk/saltwell.rs"]
 mod saltwell;
 #[path = "../examples/first_walk/walk.rs"]
@@ -107,6 +109,9 @@ fn all_steps() {
     hands.looks_at(ILSE.feet + Vec3::Y);
     let inside = whole(&mut hands);
     assert!(inside.length() < outside.length(), "{inside} {outside}");
+
+    println!("every material is made after its textures");
+    materials::come_after_their_textures(&mut hands.app);
 }
 
 /// The part of the interface of Rust's test programs that a test runner uses.
