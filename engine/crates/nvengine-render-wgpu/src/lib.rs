@@ -24,6 +24,7 @@ mod flow;
 mod ground;
 mod grouped;
 mod joined;
+mod kept;
 mod light;
 mod pages;
 mod picture;
@@ -158,6 +159,7 @@ impl Plugin for BackendPlugin {
     fn finish(&self, app: &mut App) {
         light::ask_the_card(app);
         draw::ask_the_card(app);
+        kept::add(app);
         flow::draw_on_one_thread(app);
     }
 }

@@ -28,6 +28,8 @@ mod flow;
 mod foot;
 #[path = "picture/ground.rs"]
 mod ground;
+#[path = "picture/kept.rs"]
+mod kept;
 #[path = "picture/light.rs"]
 mod light;
 #[path = "../examples/first_picture/lit.rs"]
@@ -161,6 +163,10 @@ fn all_steps() {
     step("one thread draws", flow::one_thread);
     step("what is drawn beside the game is the same", flow::beside);
     step("so are shadows that are kept", flow::kept_shadows);
+    step(
+        "what comes, goes and changes is seen with bindings that are kept",
+        kept::bindings,
+    );
     step("another backend leaves nothing", another_backend);
 }
 

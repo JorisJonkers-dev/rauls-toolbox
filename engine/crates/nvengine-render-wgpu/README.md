@@ -38,6 +38,7 @@ Glass, smoke, dust and beams of light are drawn from the farthest to the nearest
 
 - **Things of one kind go together** (`src/grouped.rs`). The order matters only between things that cover each other in the picture. So a thing moves forward to the last one of its kind, unless it may cover one of those that it passes. The picture stays the same to the last bit. That takes the processor less than 0.2 ms for 600 things.
 - **The card gets them ready in one go** (`src/joined.rs`). It works out how many of each thing are seen, and Bevy starts that work once for every draw call of a list. The card finishes each part before it begins the next one, so in a place outside that took it longer than all drawing. Now a list is one part. That holds for what bends the light too: a town at a river has a sheet of water in each of its cells.
+- **It gets them ready with what it had before** (`src/kept.rs`). For that work the card needs two or three bindings for every kind of things in every list, some two hundred at a place outside. Bevy makes all of them anew in every frame, although they only say in which buffers something lies and how much of it there is. Now it makes only those that are others than before: none for a list in which nothing came or went. Bevy has most of the buffers twice and changes between the two with every frame, so the bindings of two frames are kept. `Work::bindings` counts what was made. A test fails when a new version of Bevy binds something else.
 
 `Work` counts the draw calls, and `Work::parts` those parts.
 
@@ -299,6 +300,8 @@ Its steps with the normals and the movement are in `tests/picture/before.rs`. Th
 Its steps with what is mixed are in `tests/picture/mixed.rs`. Tiles of two kinds stand by turns, some before others, and each colour is one that is worked out by hand. They may take a few draw calls. 150 panes of three kinds, large and small, near and far, then make the same picture as in the order of Bevy, to the last bit and in fewer calls.
 
 Its steps with frames that follow each other are in `tests/picture/flow.rs`. 24 steps that take a while are all done by one thread. A frame that is drawn beside the game comes one later and is the same. While the maps of the shadows take turns the camera runs and turns and a box moves away, and at any moment the picture is the one with all maps drawn anew.
+
+Its step with the bindings that are kept is in `tests/picture/kept.rs`. Things come and go, the picture gets another size, a second camera wakes, sleeps and goes, and each of these frames is the same to the last bit as with all bindings made anew. So is a place after a door, and one with a new page of textures. While the camera turns and a box moves nothing is made.
 
 Where there is no driver at all, this program has another test in its place, and the name says so: `all_left_out_because_there_is_no_graphics_driver`.
 

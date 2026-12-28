@@ -29,7 +29,7 @@ use super::{HEIGHT, Shown, WIDTH};
 /// The camera draws in every frame while this is there.
 #[derive(Resource)]
 // state: presentation
-struct EachFrame;
+pub(super) struct EachFrame;
 
 fn draw(mut eye: Single<'_, '_, &mut Camera, With<SceneCamera>>) {
     eye.is_active = true;
@@ -169,7 +169,7 @@ pub fn kept_shadows(shown: &mut Shown) {
 }
 
 /// The picture that the camera drew last.
-fn last(shown: &mut Shown) -> Picture {
+pub(super) fn last(shown: &mut Shown) -> Picture {
     let world = shown.app.world_mut();
     let mut eyes = world.query_filtered::<&RenderTarget, With<SceneCamera>>();
     let RenderTarget::Image(paper) = eyes.single(world).unwrap() else {
