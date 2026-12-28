@@ -238,6 +238,21 @@ fn a_guest_has_the_numbers_of_the_maps_on_the_card() {
 }
 
 #[test]
+fn nothing_is_listed_for_the_maps_of_a_guest() {
+    let mut world = World::new();
+    let [scene, guest] = [(); 2].map(|()| world.spawn_empty().id());
+    world.entity_mut(guest).insert(SharesShadows);
+    let mut lists = CascadesVisibleEntities::default();
+    for camera in [scene, guest] {
+        lists.entities.insert(camera, Vec::new());
+    }
+    let sun = world.spawn(lists).id();
+    world.run_system_once(leave_out).unwrap();
+    let lists = world.entity(sun).get::<CascadesVisibleEntities>().unwrap();
+    assert!(lists.entities.keys().eq([&scene]));
+}
+
+#[test]
 fn a_guest_draws_no_maps() {
     let mut world = World::new();
     let mut view = || {

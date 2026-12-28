@@ -25,6 +25,7 @@ use std::time::Duration;
 
 use bevy::app::{App, PostUpdate};
 use bevy::camera::Projection;
+use bevy::camera::visibility::CascadesVisibleEntities;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::query::With;
 use bevy::ecs::resource::Resource;
@@ -125,7 +126,9 @@ pub fn add(app: &mut App) {
     let turns = take_turns
         .after(SimulationLightSystems::UpdateDirectionalLightCascades)
         .before(SimulationLightSystems::UpdateLightFrusta);
-    app.init_resource::<Turns>().add_systems(PostUpdate, turns);
+    let leave_out = leave_out.after(SimulationLightSystems::CheckLightVisibility);
+    app.init_resource::<Turns>()
+        .add_systems(PostUpdate, (turns, leave_out));
     if let Some(drawing) = app.get_sub_app_mut(RenderApp) {
         drawing
             .init_resource::<Kept>()
@@ -186,6 +189,19 @@ fn take_turns(
             && on_card.len() == cascades.len()
         {
             cascades.clone_from(&on_card);
+        }
+    }
+}
+
+/// Keeps no lists of what throws a shadow for the guests, who draw no maps. Every list has all things of a place that stand still,
+/// and there is one for each map: for a guest that comes in a town the renderer would fill three of them in one frame.
+fn leave_out(
+    mut lights: Query<'_, '_, &mut CascadesVisibleEntities>,
+    guests: Query<'_, '_, Entity, With<SharesShadows>>,
+) {
+    for mut light in &mut lights {
+        for guest in &guests {
+            light.entities.remove(&guest);
         }
     }
 }
