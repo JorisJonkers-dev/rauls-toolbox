@@ -28,6 +28,7 @@ A window opens with the first screen, and **New game** leads into the town. You 
 | Key | Does |
 | --- | --- |
 | Page Down, Page Up | Goes to the next view or to the one before it, and sets its hour and its weather. |
+| K | Lets whoever you look at [fall down](engine-falling-bodies.md). |
 | T | Flies along all views in 90 seconds, from the one with the earliest hour to the one with the latest. T again, or a step, ends it. |
 
 At a view you see exactly what its picture shows. As soon as you walk or look around, you see through your own eyes from
