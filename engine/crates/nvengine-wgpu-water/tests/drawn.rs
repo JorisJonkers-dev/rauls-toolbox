@@ -74,11 +74,12 @@ const TESTS: &[(&str, fn())] = &[
         "drawn::people_are_mirrored_when_everything_is",
         mirror::of_people,
     ),
-    (
-        "drawn::shadows_are_mirrored_when_the_water_is_fine_enough",
-        mirror::of_a_shadow,
-    ),
+    ("drawn::shadows_are_mirrored", mirror::of_a_shadow),
     ("drawn::waves_bend_the_mirror_image", mirror::in_waves),
+    (
+        "drawn::water_behind_a_wall_has_no_mirror_image",
+        mirror::behind_a_wall,
+    ),
     (
         "drawn::many_things_in_one_pixel_of_the_mirror_image_are_mixed",
         mirror::of_a_fence_in_steep_waves,
@@ -118,6 +119,10 @@ const TESTS: &[(&str, fn())] = &[
     (
         "drawn::without_water_the_picture_is_the_same",
         village::without_water,
+    ),
+    (
+        "drawn::the_mirror_image_has_the_shadows_of_the_picture",
+        village::the_shadows_of_the_picture,
     ),
     (
         "drawn::the_mirror_image_takes_time_only_when_it_is_wanted",

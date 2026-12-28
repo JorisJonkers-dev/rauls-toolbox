@@ -42,10 +42,10 @@ Medium, High and Ultra. What you choose by hand stays, with both styles. A new v
 
 | Water quality | Reflections | The ground in the water |
 | --- | --- | --- |
-| `low` | a little soft, without shadows in them | seen straight through |
-| `medium` | finer, without shadows in them | bent by the water, and it moves with the waves |
-| `high` | finer again, with shadows | the same, more exact |
-| `ultra` | as fine as the picture itself, with shadows | the same, most exact |
+| `low` | a little soft | seen straight through |
+| `medium` | finer | bent by the water, and it moves with the waves |
+| `high` | finer again | the same, more exact |
+| `ultra` | as fine as the picture itself | the same, most exact |
 
 ### What it costs
 
@@ -64,8 +64,8 @@ Vegas and 6 ms in a ruined street of Fallout 3, with `high`. `bench=6` after the
 
 ## What happens
 
-- **Without water in the picture there are no reflections to draw**, so they cost nothing. The same holds under water, and with
-  `sky-only`.
+- **Where you see no water there are no reflections to draw**, so they cost next to nothing. Water behind a house or a hill counts as
+  not seen. The same holds under water, and with `sky-only`.
 - **One water at a time** mirrors what stands at it: the one that takes most of the picture. Water at another height shows the sky.
 - **By day the sun falls apart into single waves.** Only near its image is the water white, also when you look down on a lake.
 - **The sun shines on the water where it is seen from there.** A hill or a house before it takes its path away. For what is farther than
@@ -77,7 +77,6 @@ Vegas and 6 ms in a ruined street of Fallout 3, with `high`. `bench=6` after the
 ## Limits and known faults
 
 - With a render scale below 100 percent the ground in the water is not bent, whatever the quality is.
-- Water that a hill hides still has its reflections drawn.
 - Reflections end where the picture that they come from ends. A wave that turns the light farther to the side shows the sky.
 - No rings around somebody who wades or where rain falls, no foam, and no moving light on the ground below.
 - Pools and falling water that an author placed as a model are not drawn yet.
