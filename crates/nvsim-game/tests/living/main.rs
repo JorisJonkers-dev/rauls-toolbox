@@ -14,6 +14,7 @@ mod falls;
 mod needed;
 mod people;
 mod scripts;
+mod seats;
 mod session;
 mod shapes;
 mod street;

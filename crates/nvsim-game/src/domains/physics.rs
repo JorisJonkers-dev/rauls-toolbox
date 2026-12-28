@@ -11,7 +11,7 @@ use nvsim_actors::stores::players::PLAYERS;
 use nvsim_actors::stores::values::VALUES;
 use nvsim_actors::stores::wishes::{self, WISHES};
 use nvsim_actors::{ActorValue, NOTICES, People, Wish as Wants};
-use nvsim_ai::stores::seats::SEATS;
+use nvsim_ai::stores::seats::{SEATS, leave};
 use nvsim_core::{Access, Change, SimSystem, SystemId, Tick};
 use nvsim_physics::limp::{Fall, FallenSection, Hit, Limp, Stands};
 use nvsim_physics::stores::fallen::{FALLEN, fall};
@@ -35,7 +35,7 @@ impl Around<Any> for World {
     fn access(&self, access: Access) -> Access {
         let access = Ground::reads(access).writes(POSITIONS);
         let access = access.reads(WISHES).reads(PLAYERS).reads(RATE);
-        access.reads(CENTRES).reads(SIDE).reads(SEATS)
+        access.reads(CENTRES).reads(SIDE).writes(SEATS)
     }
 
     /// Whoever is far from every player stands still, and so does who is switched off. Whoever sits or lies is held by the
@@ -79,6 +79,10 @@ impl Around<Any> for World {
     fn moved(&self, change: &mut Change<'_, Any>, body: FormId, to: [f32; 3]) {
         // It is there, because it was in the list, and what the mover gives is a place.
         let _ = move_reference(change, body, to);
+        // Whoever falls off a chair leaves it free in the tick in which the fall begins. Nobody else has a seat here, because
+        // the mover leaves them out. And whoever does not fall, because nothing can move him or nobody can read his skeleton,
+        // is not moved, and keeps the seat.
+        leave(change, body);
     }
 }
 
