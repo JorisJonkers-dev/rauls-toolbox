@@ -10,6 +10,7 @@ mod font;
 mod kf;
 mod material;
 mod nif;
+mod shade;
 mod skeleton;
 mod skin;
 
