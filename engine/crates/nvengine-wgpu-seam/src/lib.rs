@@ -36,6 +36,7 @@ mod samplers;
 mod view;
 
 use bevy::app::{App, Plugin, PluginGroup, PluginGroupBuilder, PostUpdate, Update};
+use bevy::asset::AssetEventSystems;
 use bevy::ecs::schedule::{IntoScheduleConfigs, SystemSet};
 use bevy::shader::load_shader_library;
 use nvengine_loop::Stage;
@@ -74,7 +75,12 @@ impl Plugin for SeamPlugin {
             .init_resource::<ViewBuffer>()
             .init_resource::<RoofValues>()
             .configure_sets(Update, PartSystems.after(Stage::Present))
-            .add_systems(PostUpdate, (camera::equip, view::send, roofs::send));
+            // Bevy tells the drawing after this which buffers are others. Whoever comes later is seen one picture later.
+            .add_systems(
+                PostUpdate,
+                (view::send, roofs::send).before(AssetEventSystems),
+            )
+            .add_systems(PostUpdate, camera::equip);
         mixture::add(app);
         movement::add(app);
         normals::add(app);
