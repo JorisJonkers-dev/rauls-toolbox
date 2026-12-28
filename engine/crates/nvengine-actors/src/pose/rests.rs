@@ -77,8 +77,8 @@ pub fn sit(
             rest.files = None;
             continue;
         };
-        let same = |[of, _]: &&[Arc<MoveFiles>; 2]| Arc::ptr_eq(of, usual);
-        if rest.files.as_ref().filter(same).is_none() {
+        let is_other = |[of, _]: &[Arc<MoveFiles>; 2]| !Arc::ptr_eq(of, usual);
+        if rest.files.as_ref().is_none_or(is_other) {
             rest.files = Some([Arc::clone(usual), resting(usual, &rest.file, &known)]);
         }
         let now = rest.files.as_ref().map(|[_, now]| now);

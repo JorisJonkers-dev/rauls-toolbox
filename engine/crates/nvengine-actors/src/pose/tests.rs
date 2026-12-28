@@ -634,14 +634,14 @@ fn whoever_sits_rests_in_the_animation_of_his_seat_until_he_gets_up() {
         let file = file.map(Into::into);
         (id, SeatRow { seat, file })
     };
-    let hear = |app: &mut App, said| {
+    let tell = |app: &mut App, said| {
         app.insert_resource(NextSeats(Some(said)));
         wait(app);
     };
     let near = |is: f32, wanted: f32| (is - wanted).abs() < 1e-5;
     // The file is the second one of the folder, and no movement of the one who sits is asked for it.
     let sits = |file| seats(vec![row(BEN, Some(file))], Vec::new(), Vec::new());
-    hear(&mut app, sits("meshes/made/1.kf"));
+    tell(&mut app, sits("meshes/made/1.kf"));
     assert!(near(head(&mut app, ANNA), 1.0) && near(head(&mut app, BEN), 2.0));
     // The mover does not hold him, so nothing says that he stands on something.
     let mut falls = goes(BEN, 0.0, 0.0, 0.0);
@@ -649,12 +649,12 @@ fn whoever_sits_rests_in_the_animation_of_his_seat_until_he_gets_up() {
     frame(&mut app, vec![go_on(falls)], 0.0);
     assert!(near(head(&mut app, BEN), 2.0));
     let ben = row(BEN, None).0;
-    hear(&mut app, seats(Vec::new(), Vec::new(), vec![ben]));
+    tell(&mut app, seats(Vec::new(), Vec::new(), vec![ben]));
     assert!(near(head(&mut app, BEN), 1.0));
     // One whose file is not there stands, and so does one who has no pose at his place.
-    hear(&mut app, sits("meshes/made/gone.kf"));
+    tell(&mut app, sits("meshes/made/gone.kf"));
     assert!(near(head(&mut app, BEN), 1.0));
-    hear(
+    tell(
         &mut app,
         seats(Vec::new(), vec![row(BEN, None)], Vec::new()),
     );
