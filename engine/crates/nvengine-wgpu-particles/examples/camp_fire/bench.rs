@@ -12,7 +12,7 @@ use bevy::ecs::system::ResMut;
 use bevy::math::Vec3;
 use nvdata_resolve::FormId;
 use nvengine_loop::Stage;
-use nvengine_render::place::{EmitterState, Place, SourceId};
+use nvengine_render::place::{EmitterState, Place, PlaceList, SourceId};
 use nvengine_settings::SettingValue;
 use nvengine_wgpu_particles::{Drawn, PARTICLE_DENSITY};
 use nvengine_wgpu_seam::PartSystems;
@@ -118,7 +118,7 @@ pub fn run(made_up: &mut MadeUp, rounds: usize) -> Result<(), String> {
             let word = SettingValue::Text(word.to_owned());
             made_up.set(PARTICLE_DENSITY.name(), word)?;
             made_up.app.world_mut().resource_mut::<Place>().emitters = match step {
-                0 | 5 => std::collections::BTreeMap::default(),
+                0 | 5 => PlaceList::default(),
                 _ => seen.clone(),
             };
             if step == 5 {

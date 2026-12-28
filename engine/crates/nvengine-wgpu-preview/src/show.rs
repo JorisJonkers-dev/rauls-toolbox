@@ -645,8 +645,8 @@ impl Set<'_, '_> {
                 ground: ground.map(|(id, cell)| (*id, cell.clone())).collect(),
             });
         }
-        if self.place.waters != landing.waters {
-            self.place.waters.clone_from(&landing.waters);
+        if *self.place.waters != landing.waters {
+            self.place.waters = landing.waters.clone().into();
         }
         #[allow(clippy::cast_precision_loss, reason = "it is at most 500")]
         let limit = self.settings.get(DISTANCE) as f32;
@@ -675,14 +675,14 @@ impl Set<'_, '_> {
             _ => grass.insert((density, landing.meadow.grass(density))),
         };
         let place = &mut self.place;
-        if place.grasses != *grass {
-            place.grasses.clone_from(grass);
+        if *place.grasses != *grass {
+            place.grasses = grass.clone().into();
         }
-        if place.trees != landing.meadow.bushes {
-            place.trees.clone_from(&landing.meadow.bushes);
+        if *place.trees != landing.meadow.bushes {
+            place.trees = landing.meadow.bushes.clone().into();
         }
-        if place.emitters != landing.emitters {
-            place.emitters.clone_from(&landing.emitters);
+        if *place.emitters != landing.emitters {
+            place.emitters = landing.emitters.clone().into();
         }
         time.get_or_insert(place.time);
         place.time = fire::AGE;

@@ -12,7 +12,7 @@ use nvdata_resolve::FormId;
 use crate::digest::{DIRECTION, Digest, Digester, PLACE, digest};
 use crate::figure::FigureState;
 use crate::ground::{CellId, GroundState};
-use crate::place::PlaceFrame;
+use crate::place::{PlaceFrame, PlaceList};
 use crate::sky::SkyState;
 
 /// Everything that is drawn in one frame.
@@ -129,11 +129,20 @@ pub struct RunningPictures(pub Option<[u32; 2]>);
 ///
 /// It exists so that a backend uploads only what is new. Everything comes in the order of the keys,
 /// so it is the same on every machine.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone)]
 pub struct Tracked<K, V> {
     /// The state after the tick before the last one, and after the last one.
     states: BTreeMap<K, [V; 2]>,
     changed: BTreeSet<K>,
+    /// The number of the list of a place that has the same in it. Nothing when it is not known that one has.
+    list: Option<u64>,
+}
+
+/// Two are the same when they have the same states and the same is changed, wherever they come from.
+impl<K: PartialEq, V: PartialEq> PartialEq for Tracked<K, V> {
+    fn eq(&self, other: &Self) -> bool {
+        self.states == other.states && self.changed == other.changed
+    }
 }
 
 impl<K, V> Default for Tracked<K, V> {
@@ -141,6 +150,7 @@ impl<K, V> Default for Tracked<K, V> {
         Self {
             states: BTreeMap::new(),
             changed: BTreeSet::new(),
+            list: None,
         }
     }
 }
@@ -181,6 +191,7 @@ impl<K: Ord + Copy, V: PartialEq> Tracked<K, V> {
         if self.states.get(&key) != Some(&states) {
             self.states.insert(key, states);
             self.changed.insert(key);
+            self.list = None;
         }
     }
 
@@ -188,6 +199,7 @@ impl<K: Ord + Copy, V: PartialEq> Tracked<K, V> {
     pub fn remove(&mut self, key: K) {
         if self.states.remove(&key).is_some() {
             self.changed.insert(key);
+            self.list = None;
         }
     }
 
@@ -215,12 +227,26 @@ impl<K: Ord + Copy, V: PartialEq> Tracked<K, V> {
         }
     }
 
+    /// The same for a list of a place. When nobody wrote in it since the last frame there is nothing to look at.
+    pub(crate) fn follow_list(&mut self, now: &PlaceList<K, V>)
+    where
+        V: Clone,
+    {
+        if self.list == Some(now.written()) {
+            self.begin();
+            return;
+        }
+        self.follow(now);
+        self.list = Some(now.written());
+    }
+
     /// Takes in what `news` lists as changed and nothing else.
     pub fn take_in(&mut self, news: &Self)
     where
         V: Clone,
     {
         self.changed.clone_from(&news.changed);
+        self.list = None;
         for key in &news.changed {
             match news.states.get(key) {
                 Some(states) => self.states.insert(*key, states.clone()),
@@ -237,6 +263,7 @@ impl<K: Ord + Copy, V: PartialEq> Tracked<K, V> {
         Self {
             states: self.states.clone(),
             changed: self.keys().collect(),
+            list: None,
         }
     }
 }
@@ -254,6 +281,8 @@ impl<K: Digest, V: Digest> Digest for Tracked<K, V> {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
     use super::*;
 
     fn changed(tracked: &Tracked<u8, char>) -> Vec<u8> {
@@ -311,6 +340,41 @@ mod tests {
         tracked.set(2, 'a', 'b');
         tracked.follow(&[(2, 'b'), (3, 'a')].into());
         assert_eq!(changed(&tracked), [2]);
+    }
+
+    #[test]
+    fn a_list_in_which_nobody_wrote_is_not_looked_at_again() {
+        /// Counts how often one is compared.
+        #[derive(Debug, Clone)]
+        struct Counts(char, Arc<AtomicUsize>);
+        impl PartialEq for Counts {
+            fn eq(&self, other: &Self) -> bool {
+                self.1.fetch_add(1, Ordering::Relaxed);
+                self.0 == other.0
+            }
+        }
+        let count = Arc::new(AtomicUsize::new(0));
+        let state = |state| Counts(state, Arc::clone(&count));
+        let mut list: PlaceList<_, _> = (0..1000).map(|key| (key, state('a'))).collect();
+        let mut tracked = Tracked::default();
+        let looks = |tracked: &mut Tracked<_, _>, list: &PlaceList<_, _>| {
+            tracked.follow_list(list);
+            (tracked.changed().len(), count.swap(0, Ordering::Relaxed))
+        };
+        assert_eq!(looks(&mut tracked, &list).0, 1000);
+        for _ in 0..3 {
+            assert_eq!(looks(&mut tracked, &list), (0, 0));
+        }
+        // Who writes in it, writes another one, or writes in what was made of it, is seen in the next frame.
+        list.insert(7, state('b'));
+        assert_eq!(looks(&mut tracked, &list).0, 1);
+        tracked.remove(8);
+        assert_eq!(looks(&mut tracked, &list).0, 1);
+        list = [(1, state('a'))].into();
+        assert_eq!(looks(&mut tracked, &list).0, 999);
+        assert_eq!(looks(&mut tracked, &list.clone()), (0, 0));
+        assert_eq!(looks(&mut tracked, &PlaceList::default()).0, 1);
+        assert!(tracked.is_empty());
     }
 
     #[test]
