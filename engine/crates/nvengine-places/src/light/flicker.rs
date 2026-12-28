@@ -11,6 +11,8 @@ use std::f64::consts::TAU;
 use nvdata_resolve::FormId;
 use nvsim_light::{LampMark, Marks};
 
+use crate::chance::{mix, unit};
+
 /// What is left of the light when a lamp is darkest.
 const FLICKER_LEAST: f32 = 0.55;
 const PULSE_LEAST: f32 = 0.35;
@@ -81,22 +83,6 @@ fn pulse(of_its_own: u64, times: f64) -> f32 {
     #[expect(clippy::cast_possible_truncation, reason = "it is from 0 to 1")]
     let down = (0.5 - 0.5 * (along * TAU).cos()) as f32;
     1.0 - (1.0 - PULSE_LEAST) * down
-}
-
-/// A number from 0 to 1 from the upper bits, which are the best mixed ones.
-fn unit(bits: u64) -> f32 {
-    let bits = u16::try_from(bits >> 48).expect("sixteen bits are left");
-    f32::from(bits) / f32::from(u16::MAX)
-}
-
-/// Makes numbers that lie side by side into numbers that have nothing in common: it multiplies by the golden ratio, as a whole
-/// number of 64 bits, and folds the upper half on the lower one.
-const fn mix(number: u64) -> u64 {
-    const RATIO: u64 = 0x9e37_79b9_7f4a_7c15;
-    let number = number.wrapping_add(1).wrapping_mul(RATIO);
-    let number = (number ^ (number >> 32)).wrapping_mul(RATIO);
-    let number = (number ^ (number >> 32)).wrapping_mul(RATIO);
-    number ^ (number >> 32)
 }
 
 #[cfg(test)]

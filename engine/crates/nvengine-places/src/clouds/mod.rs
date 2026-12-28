@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The clouds of the weather.
+//! The clouds of the weather, its rain, its snow and its lightning.
 //!
-//! `nvengine-sky` works them out as [`WeatherClouds`], because they hang on where the real sun stands. Here they go into the place.
+//! `nvengine-sky` works them out as [`WeatherClouds`] and [`WeatherStorm`], because they hang on where the real sun stands and on which
+//! weather is on. Here they go into the place. `lightning.rs` says at which moments it flashes.
 //! It also wants to know how much of the sky they hide, and knows no files. So the pictures are looked at here, on another thread.
 
 #![allow(
@@ -10,6 +11,7 @@
     reason = "Bevy hands a system its parameters by value"
 )]
 
+pub mod lightning;
 #[cfg(test)]
 mod tests;
 
@@ -25,21 +27,34 @@ use bevy::tasks::{IoTaskPool, Task, TaskPool, block_on};
 use nvengine_assets::{AssetSource, GameFiles};
 use nvengine_loop::Stage;
 use nvengine_render::Place;
-use nvengine_render::place::CloudState;
-use nvengine_sky::{CloudPictures, WeatherClouds, WeatherSystems};
+use nvengine_render::place::{CloudState, CloudsState};
+use nvengine_settings::{Settings, declare};
+use nvengine_sky::{CloudPictures, WeatherClouds, WeatherStorm, WeatherSystems};
 
 use crate::small_copy::small_copy;
+use crate::time::TimeSystems;
 
-/// Writes the clouds. Where no weather has any, a program can have some of its own.
+/// Writes the clouds, in the light of a lightning when there is one. Where no weather has any, a program can have some of its own.
 fn show(
     weather: Res<'_, WeatherClouds>,
+    storm: Res<'_, WeatherStorm>,
+    settings: Res<'_, Settings>,
     mut are_ours: Local<'_, bool>,
     mut place: ResMut<'_, Place>,
 ) {
-    if (weather.0.is_some() || *are_ours) && place.clouds != weather.0 {
-        place.clouds.clone_from(&weather.0);
+    let flash = storm.lightning.and_then(|lightning| {
+        let level = lightning::level(lightning.often, place.time);
+        (level > 0.0 && lightning::is_wanted(&settings)).then_some((lightning.colour, level))
+    });
+    let lit: Option<CloudsState> = weather.0.as_ref().zip(flash).map(|(clouds, light)| {
+        let (colour, level) = light;
+        lightning::lit(clouds, colour, level)
+    });
+    let clouds = if lit.is_some() { &lit } else { &weather.0 };
+    if (clouds.is_some() || *are_ours) && place.clouds != *clouds {
+        place.clouds.clone_from(clouds);
     }
-    *are_ours = weather.0.is_some();
+    *are_ours = clouds.is_some();
 }
 
 /// How thick a picture is on the whole, from 0 to 1. One that is missing or cannot be read is not drawn, so it hides nothing.
@@ -88,10 +103,13 @@ fn look(
 
 /// Adds the systems of the clouds. The build calls it.
 pub fn register(app: &mut App) {
+    declare(app, [lightning::def()]);
     app.add_systems(
         Update,
         (
-            show.run_if(resource_exists::<Place>),
+            show.run_if(resource_exists::<Place>)
+                .run_if(resource_exists::<WeatherStorm>)
+                .after(TimeSystems),
             look.run_if(resource_exists::<CloudPictures>),
         )
             .run_if(resource_exists::<WeatherClouds>)

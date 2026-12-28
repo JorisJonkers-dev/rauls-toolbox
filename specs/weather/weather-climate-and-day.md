@@ -8,7 +8,7 @@ status: draft
 
 ## Scope
 
-What the records of weathers, climates and regions say, which weather is on at a place, how one becomes the next, the wind, day and night by the climate, and the phase of the moon. The functions of the script extenders are in [jip-textures-water-weather-worldspace](../script/jip-textures-water-weather-worldspace.md), [jip-challenge-class-climate](../script/jip-challenge-class-climate.md) and [johnnyguitar-sound-and-weather](../script/johnnyguitar-sound-and-weather.md), and are not repeated here. Of how a weather looks its light, its fog, its clouds and its sky are here, and not what falls. The clock is in [time-and-cell-reset](../world/time-and-cell-reset.md).
+What the records of weathers, climates and regions say, which weather is on at a place, how one becomes the next, the wind, day and night by the climate, and the phase of the moon. The functions of the script extenders are in [jip-textures-water-weather-worldspace](../script/jip-textures-water-weather-worldspace.md), [jip-challenge-class-climate](../script/jip-challenge-class-climate.md) and [johnnyguitar-sound-and-weather](../script/johnnyguitar-sound-and-weather.md), and are not repeated here. Of how a weather looks its light, its fog, its clouds, its sky, what falls and its lightning are here. The clock is in [time-and-cell-reset](../world/time-and-cell-reset.md).
 
 ## Claims
 
@@ -622,6 +622,44 @@ What the records of weathers, climates and regions say, which weather is on at a
 - confidence: low
 - falsified-by: Stars at noon, or a sunrise whose colours are strongest at its beginning or its end.
 
+**What falls, and lightning**
+
+### C50
+
+- claim: Of the 109 weathers of both games in one none names a model of what falls. Two have the class rainy and one the class snow. 17 of the class cloudy have numbers for what falls and 20 for lightning.
+- tag: observed
+- source: observation:what-falls-counted
+- method: counted in the plugins of both games, read as data
+- tried: rung 1: the page of the record names the field of the model, and not which weathers have one.
+- date: 2026-12-28
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: Another count of the same files.
+
+### C51
+
+- claim: It rains in a weather of the class rainy and snows in one of the class snow, and in no other one. The two bytes of what falls are parts of 255 of the change from one weather to the next. When the weather comes, nothing falls up to the first of them, and then evenly more up to the end of the change. When it goes, evenly less falls up to the second. A second byte of 0 is no number, and then it goes up to the end of the change.
+- tag: hypothesis
+- source: none
+- method: the request what-falls
+- tried: rung 1: the pages of the record and of GetWeatherTraitNumeric call the two numbers where what falls begins to fade in and ends to fade out, and give no unit.
+- date: 2026-12-28
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: Rain in a weather of the class cloudy, or a shower that is whole before the change is over.
+
+### C52
+
+- claim: Lightning comes by itself in a weather of the class rainy only. The byte for how often it comes is a part of 255 of the most there can be, and its two other bytes count like those of what falls in C51. A flash lights the land and the clouds in the colour of the record.
+- tag: hypothesis
+- source: none
+- method: the request what-falls. That a script can make lightning only while it rains is claim C27.
+- tried: rung 1: the pages name the four values and say neither how many flashes a number means nor what a flash lights.
+- date: 2026-12-28
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A flash in a weather of the class cloudy, or a flash that leaves the land as dark as it was.
+
 ## Open questions
 
 - Which weather comes when, and how fast: C12, C15, C16, C17 and C19. Request: [weather-choice](../observations/weather-choice.md).
@@ -635,4 +673,5 @@ What the records of weathers, climates and regions say, which weather is on at a
 - How the light around and the sunlight are added, and what the image space of a worldspace changes of them (C36). Request: [light-of-a-weather](../observations/light-of-a-weather.md).
 - How thick the fog is at a distance, when that of the night counts, and in which numbers it is mixed (C38 and C40). Request: [fog-curve](../observations/fog-curve.md).
 - On which shape a layer of clouds is, how fast and to which side it moves, and how it is coloured (C41, C43 and C44). Request: [clouds-of-a-weather](../observations/clouds-of-a-weather.md).
+- When it rains and snows, how the two bytes count, how many flashes the number of lightning means, how long one lasts and what it lights (C51 and C52). Request: [what-falls](../observations/what-falls.md).
 - What the harm by the sun of a weather does. No page that was read says it.

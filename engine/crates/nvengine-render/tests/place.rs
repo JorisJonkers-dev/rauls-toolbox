@@ -195,6 +195,18 @@ fn made_up() -> Place {
                 }),
             }),
         }),
+        falls: Some(FallsState {
+            rain: 0.5,
+            snow: 0.25,
+            wet: 0.5,
+            roofs: Some(Shared(
+                RoofsState {
+                    corner: Vec2::ZERO,
+                    heights: [1.0, RoofsState::OPEN].into(),
+                }
+                .into(),
+            )),
+        }),
         screen: Some(ScreenState {
             eye: EyeState {
                 speed: 1.0,
@@ -331,6 +343,11 @@ fn moon(place: &mut Place) -> &mut MaskState {
     night.unwrap().moon.as_mut().unwrap()
 }
 
+fn roofs(place: &mut Place, corner: Vec2, heights: [f32; 2]) {
+    let heights = heights.into();
+    place.falls.as_mut().unwrap().roofs = Some(Shared(RoofsState { corner, heights }.into()));
+}
+
 fn screen(place: &mut Place) -> &mut ScreenState {
     place.screen.as_mut().unwrap()
 }
@@ -443,6 +460,13 @@ const LIGHT: &[Change] = &[
     |place| dome(place).night.as_mut().unwrap().moon = None,
     |place| moon(place).direction = Vec3::X,
     |place| moon(place).radius = 0.125,
+    |place| place.falls = None,
+    |place| place.falls.as_mut().unwrap().rain = 0.75,
+    |place| place.falls.as_mut().unwrap().snow = 0.75,
+    |place| place.falls.as_mut().unwrap().wet = 0.75,
+    |place| place.falls.as_mut().unwrap().roofs = None,
+    |place| roofs(place, Vec2::X, [1.0, RoofsState::OPEN]),
+    |place| roofs(place, Vec2::ZERO, [1.0, 2.0]),
 ];
 
 const SCREEN: &[Change] = &[

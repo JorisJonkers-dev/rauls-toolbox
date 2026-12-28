@@ -12,6 +12,7 @@
 //! `specs/weather/weather-climate-and-day.md`.
 
 pub mod clouds;
+pub mod storm;
 #[cfg(test)]
 mod tests;
 

@@ -11,6 +11,7 @@
 
 use bevy::app::{App, Plugin, PluginGroup, PluginGroupBuilder};
 
+mod chance;
 mod small_copy;
 
 include!(concat!(env!("OUT_DIR"), "/kinds.rs"));
