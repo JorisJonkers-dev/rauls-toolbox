@@ -81,6 +81,8 @@ pub struct At {
     pub place: [f32; 3],
     /// Where to look, in degrees clockwise from the north. Without it: where most things are.
     pub look: Option<f32>,
+    /// How far up, in degrees.
+    pub up: f32,
     /// The weather there, instead of the one that the game chooses.
     pub weather: Option<FormId>,
 }
@@ -105,6 +107,7 @@ impl At {
             space: number(id)?,
             place: numbers,
             look: None,
+            up: 0.0,
             weather: None,
         })
     }
@@ -123,6 +126,12 @@ impl At {
         let way = match self.look {
             Some(look) => Quat::from_rotation_y(-look.to_radians()) * Vec3::NEG_Z,
             None => finder.way(space, eye),
+        };
+        let level = Vec3::new(way.x, 0.0, way.z).normalize_or(Vec3::NEG_Z);
+        let way = if self.up == 0.0 {
+            way
+        } else {
+            Quat::from_axis_angle(level.cross(Vec3::Y), self.up.to_radians()) * level
         };
         Ok(Stop {
             eye,
