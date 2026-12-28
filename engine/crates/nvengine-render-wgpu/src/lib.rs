@@ -23,6 +23,7 @@ mod flow;
 mod ground;
 mod grouped;
 mod joined;
+mod leaving;
 mod light;
 mod picture;
 mod shaders;
@@ -139,6 +140,7 @@ impl Plugin for BackendPlugin {
         flow::add(app);
         grouped::add(app);
         joined::add(app);
+        leaving::add(app);
         turns::add(app);
         shaders::add(app);
         if let Target::Memory { width, height } = self.0 {
