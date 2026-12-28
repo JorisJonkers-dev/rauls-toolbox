@@ -10,10 +10,11 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use bevy::a11y::AccessibilityPlugin;
-use bevy::app::{App, PluginGroup, PluginGroupBuilder, Startup};
+use bevy::app::{App, PluginGroup, PluginGroupBuilder, Startup, Update};
 use bevy::core_pipeline::Core3d;
 use bevy::ecs::resource::Resource;
 use bevy::ecs::schedule::IntoScheduleConfigs;
+use bevy::ecs::schedule::common_conditions::condition_changed_to;
 use bevy::ecs::system::{Res, ResMut};
 use bevy::render::RenderApp;
 use bevy::ui_render::ui_pass;
@@ -23,7 +24,7 @@ use nvengine_actors::{ActorPlugins, FilesOfPeople};
 use nvengine_assets::{AssetPlugins, AssetSource, GameFiles, Layers};
 use nvengine_audio::AudioPlugins;
 use nvengine_loop::Saves;
-use nvengine_render_wgpu::{TakesShot, Target, WgpuPlugins};
+use nvengine_render_wgpu::{RoomForCommands, TakesShot, Target, WgpuPlugins};
 use nvengine_settings::{SettingValue, Settings, SettingsFile, use_file};
 use nvengine_ui::tiles::{self, FontFiles};
 use nvengine_ui::{Game, PlayerId};
@@ -166,7 +167,15 @@ pub fn play(play: Play, target: Option<Target>) -> App {
         ));
     }
     if is_drawn {
-        app.add_systems(Startup, tell_of_seen_memory);
+        let is_there = |room: Res<'_, RoomForCommands>| room.is_there();
+        // So that whoever looks for the cause of a late frame knows it.
+        let tell_of_room = |room: Res<'_, RoomForCommands>| {
+            let frames = room.frames();
+            tracing::info!(frames, "there is room for the commands of a frame");
+        };
+        let tell_of_room = tell_of_room.run_if(condition_changed_to(true, is_there));
+        app.add_systems(Startup, tell_of_seen_memory)
+            .add_systems(Update, tell_of_room);
     }
     app.add_plugins((GamePlugins { is_drawn }, OneThreadPlugin));
     if let Some(draws) = app.get_sub_app_mut(RenderApp) {

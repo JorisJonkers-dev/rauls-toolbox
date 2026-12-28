@@ -18,7 +18,7 @@ use bevy::math::{Quat, Vec3};
 use bevy::pbr::SkipGpuPreprocess;
 use bevy::render::{Render, RenderApp};
 use nvengine_render::RunningPictures;
-use nvengine_render_wgpu::{Picture, draw_after_the_game, draw_beside_the_game};
+use nvengine_render_wgpu::{Picture, RoomForCommands, draw_after_the_game, draw_beside_the_game};
 use nvengine_testkit::places::yard::BOX;
 use nvengine_testkit::places::{Place, Yard};
 use nvengine_wgpu_seam::SceneCamera;
@@ -33,6 +33,16 @@ pub(super) struct EachFrame;
 
 fn draw(mut eye: Single<'_, '_, &mut Camera, With<SceneCamera>>) {
     eye.is_active = true;
+}
+
+/// The first frames made room for the commands of a frame, and the later ones do nothing for it.
+pub fn room(shown: &mut Shown) {
+    let room = shown.app.world().resource::<RoomForCommands>().clone();
+    println!("{} frames made room", room.frames());
+    assert!(room.is_there());
+    let frames = room.frames();
+    shown.app.update();
+    assert_eq!(room.frames(), frames);
 }
 
 /// What the game does while its last frame is drawn is in the picture as if one came after the other. A picture takes the drawing

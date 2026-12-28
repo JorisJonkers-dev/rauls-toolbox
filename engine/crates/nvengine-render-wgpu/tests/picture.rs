@@ -166,6 +166,7 @@ fn all_steps() {
         "smoke behind glass and before it is as it was",
         mixed::smoke_and_glass,
     );
+    step("there is room for the commands of a frame", flow::room);
     step("one thread draws", flow::one_thread);
     step("what is drawn beside the game is the same", flow::beside);
     step("so are shadows that are kept", flow::kept_shadows);

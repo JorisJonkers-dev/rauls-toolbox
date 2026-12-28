@@ -147,6 +147,7 @@ fn plays(
     if let Some(room) = trip.room() {
         println!("{}\n", room.says(&all));
     }
+    println!("{}\n", table::of_the_start(trip.frames_that_made_room()));
     println!("{}", table::of_parts(&all));
     println!("{}", table::of_passes(&all));
     println!("{}", table::of_stutters(&all));
