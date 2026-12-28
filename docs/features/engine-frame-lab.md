@@ -99,7 +99,8 @@ is 500 frames in a second.
 | Others | How many threads of the processor other programs had meanwhile. Above two the numbers say little. |
 
 The second table has the parts of the main world (input, ticks, loading, menus and so on) and of the render world, each with the frame in
-the middle and the one that 99 of 100 do not pass.
+the middle and the one that 99 of 100 do not pass. Its last row has the draw calls: how often the engine told the card in one frame to
+draw something, for the picture, the shadows, the reflections and the water. Each of them takes the render world about a microsecond.
 
 The game makes 60 ticks in a second whatever the frames do. At 100 frames in a second most of them have a tick, and at 400 only a
 few, so the frame in the middle of all jumps when the engine gets faster. That is why the first table also has the frame in

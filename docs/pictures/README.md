@@ -116,6 +116,8 @@ A picture here shows the program of the day it was made. When something looks di
   sky](../features/engine-sky.md) have the commands with the place, the date and the direction.
 - **The menus** come from the example `menus` with `--pictures <folder>` ([the menus of the engine](../features/engine-menus.md)).
 - **The preview of a graphics option** comes from the example `previews` of `nvengine-wgpu-preview` with `pages=yes`.
+- **The order of mixed things** comes from the sheets in `tests/picture/mixed.rs` of `nvengine-render-wgpu`. Two of its three parts
+  show a fault that is repaired, so it cannot be made again.
 - **Raul** is the preview on the site, in a window of 1280 by 800, dark.
 - Save photographs of the world and menus over one as JPEG, and windows as PNG, below 400 KB each. The list of images in
   [guard.toml](../../guard.toml) lets this folder through. It cannot see what is in a picture, so whoever adds and whoever reviews
