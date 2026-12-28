@@ -26,6 +26,8 @@ pub const HINTS: SettingKey<bool> = SettingKey::new("ui.loading-hints");
 
 /// How solid the display while playing is, in percent. At nothing there is none.
 pub const SOLID: SettingKey<i64> = SettingKey::new("ui.display-solid");
+/// Whether a soft dark shade lies behind the display.
+pub const SHADE: SettingKey<bool> = SettingKey::new("ui.display-shade");
 /// Whether there is a crosshair.
 pub const CROSSHAIR: SettingKey<bool> = SettingKey::new("ui.crosshair");
 
@@ -47,7 +49,7 @@ const FACES: [(&str, WhichFace); 3] = [
     ("ours", WhichFace::Ours),
 ];
 
-pub fn defs() -> [SettingDef; 10] {
+pub fn defs() -> [SettingDef; 11] {
     let looks: Vec<_> = [OF_THE_GAME]
         .into_iter()
         .chain([LIKE_THE_ORIGINAL])
@@ -120,6 +122,13 @@ pub fn defs() -> [SettingDef; 10] {
             0..=100,
             80,
         ),
+        SettingDef::switch(
+            SHADE,
+            "HUD shadow",
+            "Puts a soft shadow behind the HUD, so that it can be read over bright ground.",
+            false,
+        )
+        .graphics_addition(),
         SettingDef::switch(
             CROSSHAIR,
             "Crosshair",

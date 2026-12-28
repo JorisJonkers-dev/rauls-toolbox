@@ -62,7 +62,7 @@ So a text can need six lines on a small screen, and `lines` in `screens/loading.
 
 ## The display while playing
 
-`display.rs` draws it beside the menus: its boxes are its own, below those of every menu, and no part of it can have the focus. It is worked out anew only when `OnDisplay`, the files, the screen or a setting is another one, and then only the boxes that are other than before go to Bevy. Turning changes none of them: the band of the compass is one picture, and `Heading` moves the part of it that is seen.
+`display.rs` draws it beside the menus: its boxes are its own, below those of every menu, and no part of it can have the focus. It is worked out anew only when `OnDisplay`, the files, the screen or a setting is another one, and then only the boxes that are other than before go to Bevy. Turning changes none of them: the band of the compass is one picture, and `Heading` moves the part of it that is seen. The soft shade behind it (`ui.display-shade`) is a part of its textures: the loader makes it beside the frame (`TextureKind::Shaded`), so there is no box and no draw call more for it. A menu that shows the same picture has the one without.
 
 ## The files of a game
 

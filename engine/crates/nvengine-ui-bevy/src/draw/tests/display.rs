@@ -11,7 +11,7 @@ use super::*;
 use crate::display::{Heading, OnDisplay, Turning};
 use crate::settings::SOLID;
 
-fn plays() -> Display {
+pub(super) fn plays() -> Display {
     Display {
         health: Some([120, 200]),
         action_points: Some([65, 80]),

@@ -22,6 +22,7 @@ Play, for instance with [a walk in a town](engine-town-walk.md). The display is 
 | Setting, on the page **Interface** | Values | Default |
 | --- | --- | --- |
 | **HUD opacity** (`ui.display-solid`): how strong the display is, in percent. With 0 there is none | 0 to 100 | 80 |
+| **HUD shadow** (`ui.display-shade`): a soft dark shade behind the marks and the letters, so that you can read them over bright ground. The original has none | on or off | off, and on in the graphics style [Enhanced](graphics.md) |
 | **Crosshair** (`ui.crosshair`): whether there is one in the middle of the screen | on or off | on |
 | **HUD colour** (`ui.colour.display`): the colour of the display and of the menus | `auto`, that of the game; `amber`; `green`; `blue`; `white` | `auto` |
 | **Menus** (`ui.menu-files`): whether the display is that of the game or ours | `game`; `mods`, ours except where a mod brings one; `ours` | `game` |
@@ -44,6 +45,7 @@ All of them count at once.
 ## What it costs
 
 It is drawn in every frame, so it changes nothing while no value changes: turning moves the band of the compass on the card alone. The
+shade is made once, when the pictures are read, and is a part of them: nothing more is drawn for it. The
 README of `nvengine-ui-bevy` says how that is measured.
 
 ## Limits and known faults

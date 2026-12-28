@@ -482,6 +482,7 @@ impl<'a> Build<'a> {
             size: [rect.width, rect.height],
             unit: unit.size,
             turn,
+            shaded: false,
         });
     }
 

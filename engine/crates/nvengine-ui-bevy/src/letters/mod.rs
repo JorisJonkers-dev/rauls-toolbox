@@ -72,6 +72,8 @@ pub struct Written {
     lacking: Vec<(Rect, Words)>,
     /// How high all lines are.
     pub height: f32,
+    /// Whether a soft dark shade lies behind the letters. Large ones have none.
+    pub shaded: bool,
 }
 
 impl Written {
@@ -79,6 +81,17 @@ impl Written {
     pub fn colours(&mut self) -> impl Iterator<Item = &mut Color> {
         let lacking = self.lacking.iter_mut();
         std::iter::once(&mut self.colour).chain(lacking.map(|(_, words)| &mut words.colour))
+    }
+
+    /// What its picture is read as.
+    fn kind(&self) -> TextureKind {
+        if self.is_large() {
+            TextureKind::LargeLetters
+        } else if self.shaded {
+            TextureKind::Shaded
+        } else {
+            TextureKind::Colour
+        }
     }
 
     /// Whether its letters are much larger than those in the picture.
@@ -106,6 +119,7 @@ impl Written {
             letters: Vec::new(),
             lacking: Vec::new(),
             height: 0.0,
+            shaded: false,
         };
         for line in lines.into_iter().take(most) {
             let free = room - line.width * unit;
@@ -164,7 +178,7 @@ impl Written {
 /// The pictures with letters that were needed. They stay, so that a menu that opens again has its texts at once.
 #[derive(Resource, Debug, Default)]
 // state: presentation
-pub struct Sheets(HashMap<(String, bool), Handle<Image>>);
+pub struct Sheets(HashMap<(String, TextureKind), Handle<Image>>);
 
 /// The systems that put the letters into the box of their text. They come before those that bring the pictures.
 pub fn systems() -> ScheduleConfigs<ScheduleSystem> {
@@ -201,6 +215,7 @@ fn write(
                 size: [place.width, place.height],
                 unit: written.unit,
                 turn: None,
+                shaded: written.shaded,
             };
             commands.spawn((at(*place), anywhere, shows, ChildOf(entity)));
         }
@@ -220,13 +235,8 @@ fn keep(
         sheets.0.clear();
     }
     for written in &texts {
-        let is_large = written.is_large();
-        let kind = if is_large {
-            TextureKind::LargeLetters
-        } else {
-            TextureKind::Colour
-        };
-        let sheet = sheets.0.entry((written.sheet.clone(), is_large));
+        let kind = written.kind();
+        let sheet = sheets.0.entry((written.sheet.clone(), kind));
         sheet.or_insert_with(|| loader.load(&written.sheet, kind));
     }
 }

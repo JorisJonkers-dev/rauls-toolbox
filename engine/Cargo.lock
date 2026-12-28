@@ -4962,6 +4962,8 @@ dependencies = [
  "nvengine-settings",
  "nvengine-sky",
  "nvengine-testkit",
+ "nvengine-ui",
+ "nvengine-ui-bevy",
  "nvengine-wgpu-seam",
  "nvengine-world",
  "nvsim-core",

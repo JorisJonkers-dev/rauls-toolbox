@@ -132,6 +132,19 @@ pub fn lighter(pieces: &mut [Piece], solid: f32) {
     }
 }
 
+/// Puts a soft dark shade behind every picture and every letter of the player's game in these boxes. It is a part of their
+/// textures, so nothing more is drawn.
+pub fn shaded(pieces: &mut [Piece]) {
+    for piece in pieces {
+        if let Some(shows) = &mut piece.shows {
+            shows.shaded = true;
+        }
+        if let Some(written) = &mut piece.written {
+            written.shaded = true;
+        }
+    }
+}
+
 /// The boxes of what is on the screen. `screen` is how wide and how high that is, in the unit of the theme.
 pub fn pieces(shown: &Shown<'_>, theme: &Theme, screen: [f32; 2]) -> Vec<Piece> {
     let mut build = Build::new(shown, theme);

@@ -163,6 +163,7 @@ impl<'a> Build<'a> {
             size,
             unit,
             turn: None,
+            shaded: false,
         });
         node
     }

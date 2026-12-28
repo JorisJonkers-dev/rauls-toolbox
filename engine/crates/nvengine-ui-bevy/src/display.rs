@@ -30,8 +30,8 @@ use nvengine_ui::{Asked, Faces, Limits, Owner, Shown, StandIns, Theme, UiTree};
 use crate::draw::{Drawing, ON_TOP, bring};
 use crate::free::Fonts;
 use crate::menus::{Menus, ThemeOfMenus};
-use crate::pieces::{Piece, lighter, pieces, whole_lines};
-use crate::settings::SOLID;
+use crate::pieces::{Piece, lighter, pieces, shaded, whole_lines};
+use crate::settings::{SHADE, SOLID};
 
 /// What the display shows. Nothing: it is not seen, as while a menu is open.
 #[derive(Resource, Debug, Clone, Default, PartialEq, Eq)]
@@ -75,6 +75,8 @@ struct Made {
     revision: u64,
     /// How solid it is, from 0 to 1.
     solid: f32,
+    /// Whether a soft dark shade lies behind everything.
+    has_shade: bool,
     theme: Theme,
     screen: [f32; 2],
     dot: f32,
@@ -109,10 +111,13 @@ fn work_out(
 ) {
     let boxes = &mut *boxes;
     let revision = settings.revision();
-    // The setting is asked for only when the player chose something.
-    let solid = match &boxes.made {
-        Some(made) if made.revision == revision => made.solid,
-        _ => f32::from(u8::try_from(settings.get(SOLID)).unwrap_or(100)) / 100.0,
+    // The settings are asked for only when the player chose something.
+    let (solid, has_shade) = match &boxes.made {
+        Some(made) if made.revision == revision => (made.solid, made.has_shade),
+        _ => {
+            let percent = u8::try_from(settings.get(SOLID)).unwrap_or(100);
+            (f32::from(percent) / 100.0, settings.get(SHADE))
+        }
     };
     let is_hidden = on.0.is_none() || solid <= 0.0;
     if std::mem::replace(&mut boxes.is_hidden, is_hidden) != is_hidden
@@ -143,6 +148,7 @@ fn work_out(
         files,
         revision,
         solid,
+        has_shade,
         theme: theme.0,
         screen,
         dot: drawing.dot,
@@ -209,6 +215,9 @@ fn boxes_of(made: &Made, menus: &Menus) -> Vec<Piece> {
     let mut wanted = pieces(&shown, &made.theme, made.screen);
     whole_lines(&mut wanted, made.dot);
     lighter(&mut wanted, made.solid);
+    if made.has_shade {
+        shaded(&mut wanted);
+    }
     wanted
 }
 
