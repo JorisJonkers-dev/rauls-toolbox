@@ -382,6 +382,57 @@ mod tests {
     }
 
     #[test]
+    fn the_records_say_what_nobody_has_in_a_list_and_what_a_map_shows() {
+        let root = TempDir::new("engine-plugins-maps");
+        // The marks are the second number of what a thing to wear has for its place on the body.
+        let worn = |local, marks: u8| {
+            let body = [vec![0; 4], vec![marks, 0, 0, 0]].concat();
+            RecordSpec::new(b"ARMO", local)
+                .sub(b"FULL", b"A hat\0")
+                .sub(b"BMDT", &body)
+        };
+        let things = [worn(0x20, 0), worn(0x21, 0x40)];
+        let things = things
+            .into_iter()
+            .fold(GroupSpec::top(b"ARMO"), GroupSpec::record);
+        // From the cell 2 to the west and 1 to the north, to the one 2 to the east and 3 to the south.
+        let corners = [-2_i16, 1, 2, -3].map(i16::to_le_bytes).concat();
+        let corners = [vec![0; 8], corners].concat();
+        let twice = [2.0_f32, 4096.0, 0.0].map(f32::to_le_bytes).concat();
+        let land = |local| RecordSpec::new(b"WRLD", local).sub(b"FULL", b"A land\0");
+        let own = land(0x30).sub(b"MNAM", &corners).sub(b"ONAM", &twice);
+        let of_another = land(0x31)
+            .sub(b"WNAM", &0x30_u32.to_le_bytes())
+            .sub(b"PNAM", &0x04_u16.to_le_bytes());
+        let none = land(0x32).sub(b"WNAM", &0x30_u32.to_le_bytes());
+        let flat = land(0x33).sub(b"MNAM", &[0; 16]);
+        let lands = [own, of_another, none, flat];
+        let lands = lands
+            .into_iter()
+            .fold(GroupSpec::top(b"WRLD"), GroupSpec::record);
+        let file = PluginFile::new().group(things).group(lands);
+        write_file(root.path(), "game/Base.esm", &file.build());
+
+        let plugins = PluginFiles::find(&plan(&root, &["Base.esm"])).unwrap();
+        let copy = plugins.clone();
+        plugins.start(Vec::new(), Grants::new()).unwrap();
+        let all = copy.said().unwrap();
+        assert_eq!(
+            [0x20, 0x21].map(|at| all[&id(0, at)].is_hidden),
+            [false, true]
+        );
+        let map = all[&id(0, 0x30)].map.expect("it has a map");
+        assert_eq!(map.sides, [-8192.0, 4096.0, 8192.0, -12288.0]);
+        // The middle of the picture, and a place that is moved by a cell after it is made twice as far.
+        assert_eq!(map.share([-2048.0, -2048.0]), [0.5, 0.5]);
+        assert_eq!(map.share([-6144.0, 2048.0]), [0.0, 0.0]);
+        let of = |local| (all[&id(0, local)].map.is_some(), all[&id(0, local)].map_of);
+        assert_eq!(of(0x31), (false, Some(id(0, 0x30))));
+        assert_eq!(of(0x32), (false, None));
+        assert_eq!(of(0x33), (false, None));
+    }
+
+    #[test]
     fn what_is_wrong_with_records_comes_before_what_gives_no_form() {
         let root = TempDir::new("engine-plugins-damaged");
         let damaged = plugin(&[], &[RecordSpec::new(b"REFR", 0x10)]);
