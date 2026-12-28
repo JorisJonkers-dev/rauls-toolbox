@@ -182,7 +182,7 @@ mod tests {
 
     fn file(plugins: &Plugins) -> SaveFile {
         SaveFile::new(SaveHeader {
-            plan_digest: [0; 32].into(),
+            card: None,
             plugins: plugins.order().iter().cloned().collect(),
             tick: 9,
         })
