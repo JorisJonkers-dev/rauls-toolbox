@@ -51,6 +51,42 @@ pub fn turned(radians: f32) -> u16 {
     u16::try_from(steps % 65_536).unwrap_or(0)
 }
 
+/// Which way this is as seen from above: clockwise from +Y, in steps of which a whole turn has 65,536. The arc tangent of
+/// the standard library may differ from system to system, so this one is made of the four rules and `√`.
+#[must_use]
+pub fn heading(x: f64, y: f64) -> u16 {
+    let (low, high) = (x.abs().min(y.abs()), x.abs().max(y.abs()));
+    if high == 0.0 || !high.is_finite() {
+        return 0;
+    }
+    // Half of an angle twice over: then it is so small that five parts of the row are enough.
+    let half = |tangent: f64| tangent / (1.0 + (1.0 + tangent * tangent).sqrt());
+    let small = half(half(low / high));
+    let square = small * small;
+    let row = [1.0 / 9.0, -1.0 / 7.0, 1.0 / 5.0, -1.0 / 3.0, 1.0];
+    let angle = small * row.iter().fold(0.0, |sum, part| sum * square + part);
+    let steps = angle * 4.0 * 65_536.0 / std::f64::consts::TAU;
+    #[allow(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "it is between 0 and an eighth of a turn"
+    )]
+    let steps = steps.round() as u16;
+    // From the nearer axis to the right quarter.
+    let quarter = 0x4000_u16;
+    let from_y = if x.abs() > y.abs() {
+        quarter - steps
+    } else {
+        steps
+    };
+    match (x < 0.0, y < 0.0) {
+        (false, false) => from_y,
+        (false, true) => 0x8000 - from_y,
+        (true, true) => 0x8000 + from_y,
+        (true, false) => from_y.wrapping_neg(),
+    }
+}
+
 /// The place on the line from `a` to `b` that is this share of it away from `a`.
 #[must_use]
 pub fn between(a: Point, b: Point, share: f64) -> Point {
@@ -135,6 +171,30 @@ mod tests {
         assert!(turn(from, ahead, [0.0, 9.0, 0.0]) > 0.0);
         assert!(turn(from, ahead, [2.0, 9.0, 0.0]) < 0.0);
         assert_eq!(turn(from, ahead, [1.0, -3.0, 8.0]), 0.0);
+    }
+
+    #[test]
+    fn a_heading_counts_clockwise_from_the_north() {
+        let axes = [
+            (0.0, 5.0),
+            (5.0, 5.0),
+            (3.0, 0.0),
+            (0.0, -2.0),
+            (-7.0, 0.0),
+            (-1.0, 1.0),
+        ];
+        let expected = [0, 0x2000, 0x4000, 0x8000, 0xc000, 0xe000];
+        assert_eq!(axes.map(|(x, y)| heading(x, y)), expected);
+        assert_eq!([heading(0.0, 0.0), heading(f64::INFINITY, 1.0)], [0, 0]);
+        for step in 0..360_u16 {
+            let (sin, cos) = f64::from(step).to_radians().sin_cos();
+            let steps = f64::from(heading(sin * 90.0, cos * 90.0));
+            let right = f64::from(step) * 65_536.0 / 360.0;
+            assert!(
+                (steps - right).abs() < 0.51,
+                "{step}: {steps} is not {right}"
+            );
+        }
     }
 
     #[test]

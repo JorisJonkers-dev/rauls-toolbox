@@ -7,6 +7,7 @@ use nvsim_core::{Change, Start, StoreKey};
 
 use crate::doing::Doing;
 use crate::stores::routes::ROUTES;
+use crate::stores::seats::SEATS;
 
 /// What every person does who was in an attended cell, by the reference that is his body.
 pub const TASKS: StoreKey<Doing> = StoreKey::new("ai.tasks");
@@ -24,5 +25,8 @@ pub fn forget<E>(change: &mut Change<'_, E>, person: FormId) {
     }
     if change.read(ROUTES).get(person).is_some() {
         change.write(ROUTES).remove(person);
+    }
+    if change.read(SEATS).get(person).is_some() {
+        change.write(SEATS).remove(person);
     }
 }

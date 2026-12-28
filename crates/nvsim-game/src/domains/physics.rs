@@ -10,6 +10,7 @@ use nvdata_resolve::FormId;
 use nvsim_actors::Wish as Wants;
 use nvsim_actors::stores::players::PLAYERS;
 use nvsim_actors::stores::wishes::{self, WISHES};
+use nvsim_ai::stores::seats::SEATS;
 use nvsim_core::{Access, Change};
 use nvsim_physics::stores::motion::MOTION;
 use nvsim_physics::{Around, CellKey, Contents, Move, Moving, PhysicsSection, Wish};
@@ -30,15 +31,19 @@ impl Around<Any> for World {
     fn access(&self, access: Access) -> Access {
         let access = Ground::reads(access).writes(POSITIONS);
         let access = access.reads(WISHES).reads(PLAYERS).reads(RATE);
-        access.reads(CENTRES).reads(SIDE)
+        access.reads(CENTRES).reads(SIDE).reads(SEATS)
     }
 
-    /// Whoever is far from every player stands still, and so does who is switched off.
+    /// Whoever is far from every player stands still, and so does who is switched off. Whoever sits or lies is held by the
+    /// furniture: he is where its mark says, which can be inside of the solid shapes of the piece.
     fn bodies(&self, change: &Change<'_, Any>) -> Option<Vec<Moving>> {
         self.0.look(change);
         let near = Near::of(change.read(CENTRES), change.read(SIDE));
         let bodies = wishes::bodies(change).into_iter();
         let moving = bodies.filter_map(|(id, _, wish)| {
+            if change.read(SEATS).get(id).is_some() {
+                return None;
+            }
             let (space, at) = moves_at(change, &near, id)?;
             let rests = rests_where_it_was_put(change, id, (space, at), wish);
             (!rests).then(|| moving(id, space, at, wish))
