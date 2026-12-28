@@ -9,7 +9,7 @@ use nvdata_nif::NifFile;
 use nvdata_nif::figure::{BodyPart, Figure, FigurePart};
 use nvdata_nif::model::{LeftOut, ModelPart, Transform};
 
-use super::nif::{draft, is_mirrored};
+use super::nif::{draft, is_mirrored, is_seen};
 use super::{ConvertCtx, Converter};
 use crate::figure::{MAX_BONES, MAX_NAME, Node, SkinBone, SkinnedModel, matrix, weigh};
 use crate::model::Draft;
@@ -39,9 +39,10 @@ impl Converter for SkinConverter {
 
     fn convert(bytes: &[u8], _: &ConvertCtx<()>) -> Result<SkinnedModel, String> {
         let mut figure = Figure::read(bytes).map_err(|error| error.to_string())?;
-        figure
-            .parts
-            .retain_mut(|part| !part.hidden && is_whole_body(part));
+        let mut gaps = Gaps::default();
+        figure.parts.retain_mut(|part| {
+            !part.hidden && is_seen(&part.part, &mut gaps) && is_whole_body(part)
+        });
         check(&figure)?;
         let rest = figure.places(|_, node| node.transform);
         // `check` made sure that no number is too large.
@@ -51,7 +52,6 @@ impl Converter for SkinConverter {
             parent: node.parent.map(number),
             place: matrix(&node.transform),
         });
-        let mut gaps = Gaps::default();
         gaps.left_out(&figure.left_out);
         let mut model = SkinnedModel {
             nodes: nodes.collect(),
@@ -79,12 +79,18 @@ impl Converter for SkinConverter {
 }
 
 /// The parts with a skin of a file, in the pose of the file, and what the reader of skins left out.
-pub(super) fn standing(file: &NifFile) -> Result<(Vec<Draft>, Vec<LeftOut>), String> {
+pub(super) fn standing(
+    file: &NifFile,
+    gaps: &mut Gaps,
+) -> Result<(Vec<Draft>, Vec<LeftOut>), String> {
     let figure = Figure::of(file).map_err(|error| error.to_string())?;
     let rest = figure.places(|_, node| node.transform);
     let parts = figure.parts.into_iter();
     let parts = parts.filter_map(|mut part| {
-        let is_shown = part.skin.is_some() && !part.hidden && is_whole_body(&mut part);
+        let is_shown = part.skin.is_some()
+            && !part.hidden
+            && is_seen(&part.part, gaps)
+            && is_whole_body(&mut part);
         is_shown.then_some(part)
     });
     let parts = parts.map(|part| draft(&Moved::of(part, &rest).stand()));
@@ -287,10 +293,12 @@ mod tests {
     use bevy::mesh::{Mesh, VertexAttributeValues};
     use nvdata_nif::figure::Partition;
     use nvdata_nif::model::Tangents;
+    use nvdata_nif::surface::Surface;
     use nvengine_world::axes::to_bevy;
 
     use super::*;
     use crate::NifConverter;
+    use crate::convert::EngineAsset as _;
     use crate::figure::made::{self, arm};
     use crate::figure::{Bone, Place, Skeleton};
 
@@ -383,6 +391,31 @@ mod tests {
         assert_eq!(weights(&draft.mesh), [FIRST, elbow, both]);
         assert!(draft.mesh.skinned_mesh_bounds().is_some());
         assert_eq!(model.bones[0].len(), 2);
+    }
+
+    #[test]
+    fn a_part_without_a_shader_is_not_there_and_the_report_counts_it() {
+        let mut figure = arm();
+        let mut bare = figure.parts[0].clone();
+        bare.name = "Made Hull".to_owned();
+        bare.part.surface = Some(Surface::default());
+        let mut hidden = bare.clone();
+        hidden.hidden = true;
+        figure.parts.extend([bare, hidden]);
+
+        let mut expected = Gaps::default();
+        expected.add("a shape without a shader");
+        let worn = skinned(&figure);
+        assert_eq!(
+            (worn.drafts.len(), &worn.names[..]),
+            (1, &[String::new()][..])
+        );
+        assert_eq!(worn.gaps(), Some(&expected));
+
+        let ctx = ConvertCtx::new(());
+        let mut stands = NifConverter::convert(&made::file(&figure), &ctx).unwrap();
+        assert_eq!(stands.gaps(), Some(&expected));
+        assert_eq!(stands.take_drafts().len(), 1);
     }
 
     #[test]
