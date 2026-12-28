@@ -10,8 +10,8 @@ use nvsim_physics::{Body, CellKey, Motion, step_body};
 use nvsim_testkit::records::players;
 use nvsim_time::TimeCommand;
 use nvsim_time::commands::pause;
-use nvsim_world::WorldCommand;
 use nvsim_world::commands::enable;
+use nvsim_world::{Space, WorldCommand};
 
 use crate::place::{Played, of};
 use crate::street::{FENCE, GATE, comes, stands, street};
@@ -86,6 +86,30 @@ fn a_body_goes_where_a_program_has_worked_out_that_it_will() {
         held += u32::from(after.on_ground && speed[0].hypot(speed[1]) < 300.0);
     }
     assert!(held > 20, "they never bump into anything");
+}
+
+/// Whoever draws the rain asks where it ends, also while the world rests.
+#[test]
+fn a_program_knows_what_stands_around_a_place() {
+    let mut game = game();
+    let space = game.game.mover_of(game.body(0).unwrap()).unwrap().space;
+    let roofs = |game: &Played| game.game.roofs_around(Space::World(space), HERE);
+    let before = roofs(&game);
+    let top = before.top([1050.0, 1100.0]).unwrap();
+    assert!(top > 50.0 && top < 500.0, "{top}");
+    assert_eq!(before.top([1000.0, 400.0]), None);
+    game.lab(TimeCommand::from(pause::Command { on: true }));
+    assert_eq!(roofs(&game), before);
+    // The gate is gone.
+    let (reference, on) = (of(0x30), false);
+    game.lab(TimeCommand::from(pause::Command { on: false }));
+    game.lab(WorldCommand::from(enable::Command { reference, on }));
+    let after = roofs(&game);
+    assert_ne!(after, before);
+    assert_eq!(after.top([1050.0, 1100.0]), None);
+    // Nothing is where no cell can be.
+    let nowhere = game.game.roofs_around(Space::World(space), [f32::NAN; 3]);
+    assert_eq!(nowhere.top([1050.0, 1100.0]), None);
 }
 
 #[test]
