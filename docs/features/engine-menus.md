@@ -93,7 +93,8 @@ They are on the page **Interface**, but for the last one, which is under **Contr
 | **Menu style** (`ui.look`): how the menus look | `auto`, the modern one in the colours of the game that you play; `original`, closer to the menus of that game; `new-vegas`; `fallout-3`; `plain` | `auto` | at once |
 | **HUD colour** (`ui.colour.display`): the one colour of the menus, and that of what you see while you play | `auto`, that of the game; `amber`; `green`; `blue`; `white` | `auto` | at once |
 | **Menus from mods** (`ui.menu-files`): whether the main menu, the pause menu and the settings are ours or come out of menu files | `auto`, out of a file when a mod brings it; `ours`, always our own; `files`, always out of a file, also out of that of the game | `auto` | at once |
-| **Reduce motion** (`ui.less-motion`): nothing fades, and nothing moves by itself | on or off | off | at once |
+| **Reduce motion** (`ui.less-motion`): nothing fades, nothing moves by itself, and no lightning flashes | on or off | off | at once |
+| **Lightning flashes** (`ui.lightning`): whether [lightning](engine-sky.md#rain-snow-and-lightning) lights the land and the clouds up in a storm. It never flashes more than twice in a second | on or off | on | at once |
 | **Loading spinner** (`ui.loading-spinner`) and **Loading screen hints** (`ui.loading-hints`): what turns while a place loads, and whether hints are shown | see [the loading screen](loading-screens.md#the-settings) | `auto`, on | with the next one |
 | `input.bind.ui.menu`: opens the pause menu while you play | keys and buttons | Escape; Start on a controller | at once |
 

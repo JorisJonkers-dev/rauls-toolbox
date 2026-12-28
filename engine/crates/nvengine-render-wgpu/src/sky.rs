@@ -6,7 +6,7 @@
 //! sun and the moon, and one small square for each star, which `stars.wesl` puts in its place. Both are
 //! as far away as a picture can show, so everything else is in front of them. The plain sky has neither.
 //! With the real sky off there is that of the original from the files of the game, which is in [`dome`]. In front of every sky are the
-//! clouds of the weather, which are in [`clouds`].
+//! clouds of the weather, which are in [`clouds`]. Rain and snow are in [`falls`].
 
 #![allow(
     clippy::needless_pass_by_value,
@@ -15,6 +15,7 @@
 
 mod clouds;
 mod dome;
+mod falls;
 
 use std::sync::Arc;
 
@@ -44,6 +45,7 @@ use bevy::render::render_resource::{
 use bevy::render::storage::ShaderBuffer;
 use bevy::shader::ShaderRef;
 use bevy::transform::components::Transform;
+pub use falls::RAIN_AND_SNOW;
 use nvengine_render::{SkyState, StarState};
 use nvengine_wgpu_seam::{ViewBuffer, mixture, own_light};
 
@@ -238,9 +240,11 @@ pub fn add(app: &mut App, backend: &WgpuBackend) {
     );
     clouds::add(app, backend);
     dome::add(app, backend);
+    falls::add(app, backend);
 }
 
-/// The mark of what is drawn of a sky: the two entities of a real one, and the layers of clouds.
+/// The mark of what is drawn of a sky: the two entities of a real one, the parts of that of the original, the layers of clouds, and what
+/// falls.
 #[derive(Component, Clone)]
 // state: presentation
 struct Overhead;

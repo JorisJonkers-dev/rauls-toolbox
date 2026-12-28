@@ -36,7 +36,7 @@ use nvengine_assets::material::{Gloss, TextureRole};
 use nvengine_assets::{AlphaUse, DrawnFeatures, Feature, Part};
 use nvengine_looks::{Line, add_line};
 use nvengine_settings::{SettingDef, SettingKey, Settings, declare};
-use nvengine_wgpu_seam::{ViewBuffer, mixture, normals};
+use nvengine_wgpu_seam::{ROOFS, ViewBuffer, mixture, normals};
 
 use mixing::Mixing;
 pub use mixing::{is_seen, throws_a_shadow};
@@ -71,7 +71,7 @@ pub type SurfaceMaterial = ExtendedMaterial<StandardMaterial, InPlace>;
 #[derive(Asset, TypePath, AsBindGroup, Debug, Clone)]
 #[cfg_attr(
     not(target_vendor = "apple"),
-    bindless(index_table(range(50..54), binding(100)))
+    bindless(index_table(range(50..55), binding(100)))
 )]
 #[data(53, Found, binding_array(102))]
 #[bind_group_data(SurfaceKey)]
@@ -86,6 +86,13 @@ pub struct InPlace {
     #[texture(51)]
     #[sampler(52)]
     shade: Option<Handle<Image>>,
+    /// What is under a roof, and stays dry.
+    #[cfg_attr(
+        not(target_vendor = "apple"),
+        storage(54, read_only, binding_array(103))
+    )]
+    #[cfg_attr(target_vendor = "apple", storage(54, read_only))]
+    roofs: Handle<ShaderBuffer>,
     /// The texture of directions of the base, when it has one.
     directions: Option<Handle<Image>>,
     /// The spot that a light makes on it, when it has one and a texture that says where.
@@ -301,6 +308,7 @@ pub fn in_place(base: StandardMaterial, values: &ViewBuffer) -> SurfaceMaterial 
         extension: InPlace {
             values,
             shade: None,
+            roofs: ROOFS,
             directions: None,
             gloss: None,
             mixing: Mixing::default(),

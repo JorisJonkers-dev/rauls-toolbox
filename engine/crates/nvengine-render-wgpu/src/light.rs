@@ -81,7 +81,7 @@ const PLACES: [usize; 2] = [1 << 15, 1 << 20];
 /// The lights that are there.
 #[derive(Resource)]
 // state: presentation
-struct Lights {
+pub struct Lights {
     inbox: Inbox,
     /// The light from one side, and whether it throws shadows.
     sun: Option<(LightState, bool)>,
@@ -320,7 +320,11 @@ fn spot(lamp: &LampState, before: SpotLight) -> Option<(SpotLight, Transform)> {
 }
 
 /// Writes what every surface shares, before a part reads it.
-fn share(lights: Res<'_, Lights>, settings: Res<'_, Settings>, mut values: ResMut<'_, ViewValues>) {
+pub fn share(
+    lights: Res<'_, Lights>,
+    settings: Res<'_, Settings>,
+    mut values: ResMut<'_, ViewValues>,
+) {
     let now = lights.inbox.with(|news| {
         let mut view = news.view;
         if view.sunlight == Sunlight::ByNumbers && settings.get(NATURAL_SHADING) {

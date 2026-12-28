@@ -199,14 +199,16 @@ as values with a type and a range (D40, package E10 of existing-mods.md).
 | Roughness and metal | `materials.physically_based`, `fine_surfaces.roughness_from_gloss` | colour and gloss only | no | G10 | 0.3 ms | `graphics.enhanced-materials` | off | a material as data |
 | Reflections of what is around | `fine_surfaces.live_reflections` | a fixed picture | no | G10 | 0.8 ms | `graphics.reflections`: off, screen | the fixed picture | nothing |
 | Glass | `fine_surfaces.glass`, `materials.refraction` | a shape can bend what is behind | no | G10 | 0.2 ms | with `graphics.enhanced-materials` | see-through | nothing |
-| Wet ground | `fine_surfaces.wet_surfaces` | — | no | none: after V3 | 0.1 ms | `graphics.wet-surfaces` | off | a strength |
+| Wet ground | `fine_surfaces.wet_surfaces` | — | darker and glossy, and water stands in the hollows | #755 | 0.1 ms | `graphics.wet-surfaces` | off | a strength |
 | Skin, hair, eyes | `materials.skin_hair_eyes`, `skin.light_through_skin`, `hair_shine`, `eye_depth` | kinds of shader of their own | read | #556, then G11 | 0.3 ms | `graphics.skin-shading` | the way of the original | nothing |
 
 ### Air
 
 | What a player sees | Row | Original | Built | Package | Aim | Setting and steps | In `Original` | A mod can say |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Fog by distance, clouds, rain, lightning | `sky.distance_fog`, `clouds`, `rain_and_snow`, `lightning` | as the weather says | no | #592, #575, V3, V8b | in the frame | none | all | records |
+| Fog by distance, clouds | `sky.distance_fog`, `clouds` | as the weather says | #755 | #592, #575, V3 | in the frame | none | all | records |
+| Rain and snow | `sky.rain_and_snow` | no weather names a model, and scripts switch on some emitters `[observed]` | #755 | V3 | 0.2 ms | `graphics.rain-and-snow` | off | records |
+| Lightning | `sky.lightning` | as the weather says | #755 | V3 | nothing | `ui.lightning`, and off with `ui.less-motion` | on | records |
 | God rays | `air.god_rays` | — | no | G4 | 0.2 ms | `graphics.god-rays`: 0 to 100 | off | a strength, a length |
 | Light in dust and fog | `lighting.light_shafts`, `air.fog_banks` | — | G4, #606 | G4, #685 | 0.3 ms with High, 0.5 ms with Ultra | `graphics.volumetric-lighting`: off, high, ultra | off | a density |
 | Fog with height, haze | `air.fog_with_height`, `air.far_haze` | — | no | none: after #592 and V3 | 0.1 ms | `graphics.height-fog` | off | two numbers |

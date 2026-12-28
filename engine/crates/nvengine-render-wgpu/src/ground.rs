@@ -41,7 +41,7 @@ use nvengine_render::{
     CellId, GroundState, LandTexture, LayerState, QuarterState, light_of_number,
 };
 use nvengine_settings::{SettingDef, SettingKey, Settings, declare};
-use nvengine_wgpu_seam::{ViewBuffer, normals};
+use nvengine_wgpu_seam::{ROOFS, ViewBuffer, normals};
 
 use crate::backend::{Inbox, WgpuBackend};
 use crate::surface;
@@ -103,6 +103,9 @@ pub struct Cover {
     /// The values of the view.
     #[storage(114, read_only)]
     values: Handle<ShaderBuffer>,
+    /// What is under a roof, and stays dry.
+    #[storage(125, read_only)]
+    roofs: Handle<ShaderBuffer>,
     /// What the records say. A file without a gloss is found when the graphics card has it.
     shines: Shines,
     /// The directions of each texture, with the gloss in the alpha. One without them has no picture here, and its shine says
@@ -427,6 +430,7 @@ fn cover(
         opacity_0: opacity_0.unwrap_or_else(|| laid.nothing.clone()),
         opacity_4: opacity_4.unwrap_or_else(|| laid.nothing.clone()),
         values: values.0.clone(),
+        roofs: ROOFS,
         shines: Shines::new(quarter, laid.strength),
         base_way,
         way_0,

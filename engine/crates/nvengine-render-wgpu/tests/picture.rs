@@ -22,6 +22,8 @@ mod before;
 mod clouds;
 #[path = "picture/dome.rs"]
 mod dome;
+#[path = "picture/falls.rs"]
+mod falls;
 #[path = "picture/ground.rs"]
 mod ground;
 #[path = "picture/light.rs"]
@@ -196,6 +198,8 @@ fn of_the_sky(step: Step) {
         "the sky of the original comes from its files",
         dome::of_the_original,
     );
+    step("rain and snow fall from the sky", falls::from_the_sky);
+    step("the ground and things get wet in the rain", falls::wet);
     step("another picture is seen at once", sky::other_maps);
     step("the moon of 2021 is that of NASA", sky::year_of_nasa);
 }

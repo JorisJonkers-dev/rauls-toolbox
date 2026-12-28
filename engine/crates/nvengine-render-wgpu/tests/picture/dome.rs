@@ -94,6 +94,22 @@ fn dome() -> DomeState {
     }
 }
 
+/// One whose air has no light.
+pub fn black() -> DomeState {
+    grey(0.0)
+}
+
+/// One whose air shows the same number everywhere.
+pub fn grey(number: f32) -> DomeState {
+    let [above, low, horizon] = [light(Vec3::splat(number)); 3];
+    DomeState {
+        above,
+        low,
+        horizon,
+        ..dome()
+    }
+}
+
 /// A picture, whose number is multiplied with a fourth, and half of it.
 fn disc(picture: &str, direction: Vec3, adds: bool) -> DiscState {
     DiscState {

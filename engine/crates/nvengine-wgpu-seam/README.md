@@ -9,7 +9,7 @@ Role: `adapter`. The design is in [original-places.md](../../../docs/design/orig
 | `SeamPlugins` | The one plugin group of this crate. Who adds Bevy's renderer adds it after that and before the parts. A part does not add it. |
 | `SceneCamera` | The mark of the camera through which the scene is seen |
 | `PartSystems` | The set in which the systems of a part find the scene of this frame, in `Update` |
-| `ViewValues`, `Sunlight` | What every surface of a place shares: the time, the light around, that from clouds, how that of the sun is added, the fog, the wind, and the square of near cells |
+| `ViewValues`, `Sunlight` | What every surface of a place shares: the time, the light around, that from clouds, how that of the sun is added, the fog, the wind, the square of near cells, and how wet the ground is |
 | `ViewBuffer` | The same on the graphics card, as one buffer that every material has among its bindings |
 | `nvengine_wgpu_seam::place` | The piece of shader that every material of a place calls: `in_place`, for the light around and the fog, or `behind_fog` for what has no light on it |
 | `nvengine_wgpu_seam::numbers` | The piece that turns a colour into what light is multiplied with: `by_power` ([why](#colours-and-light)) |
@@ -19,6 +19,8 @@ Role: `adapter`. The design is in [original-places.md](../../../docs/design/orig
 | `nvengine_wgpu_seam::mixture::soft` | `soft(position, over, values)`: how much is left of a pixel of smoke before a wall, from 0 to 1. It is 1 without `ViewValues::soft` and for a camera without a picture of depths |
 | `own_light::ADDED`, `nvengine_wgpu_seam::own_light` | What a material of fire is mixed with and gives back, `added`, so that a pass after the scene knows how much of a pixel shines by itself: `is_a_light` |
 | `nvengine_wgpu_seam::surface::bumps` | The piece for a material whose files have directions: `way_of` reads one, and `in_world` turns it to where the texture lies |
+| `RoofValues`, `ROOFS`, `nvengine_wgpu_seam::roofs` | [The roofs](#the-roofs) of the place, the buffer with them on the graphics card, and the piece that asks how much of the sky is open over a place |
+| `nvengine_wgpu_seam::wet` | The piece that makes a surface [wet](#what-gets-wet): `wetted` |
 | `SceneSun`, `SceneLamp` | The marks of the entities that are the [light from one side and the lamps](#the-marks-of-the-lights) |
 | `CameraNeeds` | What the parts need of the camera: pictures of the depths, the [normals and the movement](#the-normals-and-the-movement), and colours brighter than white |
 | `nvengine_wgpu_seam::normals::stored`, `normals` | The piece that reads and writes a stored normal, and what a material says so that its normals are right |
@@ -96,6 +98,16 @@ Water has nothing to do, because one can see through it. Grass, trees and flags 
 
 The scene itself takes no longer with the normals and the movement. With four samples and the depths too it does, by 0.07 ms in the village and 0.01 ms on the hills. 2,000 parts that fill the picture and all have bumps cost most: both pictures make them 0.01 ms slower at 1920 by 1080 and 0.11 ms at 3840 by 2160 (`--bench surfaces`). The machine had other work, and at the larger size the time of the scene went up and down by 0.05 ms. Nobody has measured on a smaller card, nor four samples at the larger size.
 
+## The roofs
+
+Rain falls, and the ground gets wet, where nothing is above. `RoofValues` has how high the highest solid thing is over each of 256 by 256 points, half a metre apart. The backend writes it when it draws anything that needs it, and the seam sends it to the graphics card when it is another one: 256 KiB, into the same buffer each time. So a material has [`ROOFS`](src/roofs.rs) among its bindings and is never made anew.
+
+A shader reads the heights of the four points around a place with `around`, and `open_sky` makes of them how much of the sky is open there. Beside the square and without roofs that is all of it. No function can be given a buffer, so each shader reads the four by itself.
+
+### What gets wet
+
+`ViewValues::wet` says how wet the ground is under the open sky, from 0 to 1. A material that can get wet multiplies it with the open sky over the pixel and calls `wetted` before `lit`: the surface gets darker, by 45 in 100 of its number when it is rough and by 20 when it is smooth, and what faces down stays dry. On what is level there is a film of water too: all of it in hollows, which are patches some metres wide where the bumps are flat, and a third on what is above them. The answer of `lit` goes through `mirrors_the_sky` before `in_place`: the film mirrors the sky by the angle, 2 in 100 from straight above and more the flatter one looks, and hides so much of what is below it. That sky is the one at the horizon, which has the colour of the fog. It is never brighter than the mean of the sky, so a bright fog before a dark sky makes no milk of the water. A lamp shines in it, and the sun does not, because it is behind the clouds. The games have nothing like all of this.
+
 ## The marks of the lights
 
 A part finds the light from one side with `With<SceneSun>` and the lamps with `With<SceneLamp>`. It may read them, and switch on what Bevy has for a light: a field such as `contact_shadows_enabled`, or a component beside it such as `VolumetricLight`. It does so once for each light that is new (`Added<SceneLamp>`), in `PartSystems`, and that stays for as long as the light is there. The colour, the strength, the reach, the cone, the place and whether there is a shadow at all come from the scene, and the backend writes them whenever they change. A part never moves a light and never takes one away.
@@ -113,10 +125,12 @@ A lamp that becomes a spot is a new light.
 | `falloff.wesl` | `lamp_falloff`: how the light of a lamp gets less, by its radius and its exponent | Ours, a `[hypothesis]`: the request `lamp-falloff` |
 | `gloss.wesl` | `reflectance_of` and `roughness_of`: how strongly and how widely a surface shines, by the gloss and the exponent of its files | Ours, a `[hypothesis]`: the request [`nif-surface-gloss`](../../../specs/observations/nif-surface-gloss.md) |
 | `surface/bumps.wesl` | `way_of`, `along_corners`, `along_pixels` and `in_world`: from the numbers of a texture of directions to a direction in the world, with the directions of the corners or without them | Ours. Which way the numbers go is `[observed]`, claims C18 and C20 of [surfaces](../../../specs/nif/surfaces.md) |
+| `roofs.wesl` | `around` and `open_sky`: whether something is above a place | Ours |
+| `wet.wesl` | `wetted` and `mirrors_the_sky`: what water makes of a surface, and what is seen in it | Ours, after what Lagarde says of wet stone |
 | `normals/stored.wesl` | `to_picture` and `from_picture`: a normal as the picture has it, and back | Ours |
 | `movement/corners.wesl` | `as_before`: the values of the view with the time and the wind of the last picture. `moved`: how far a pixel came, from its place in the world now and before | Ours |
 | `movement/sky.wesl` | The movement of the sky, for a pass of Bevy whose own shader is wrong while the camera turns | Ours |
-| `light.wesl` | `lit`: the sun and every lamp that reaches the pixel. Which lamps those are, the shadows, the cone of a spot, the light of the sun and the gloss come from functions of Bevy. That a lamp follows `lamp_falloff`, that it can take light away, and that a white wall close to a white lamp is white are ours. So is what a surface makes of the lights in a weather and in a room of the game: they follow the angle alone, the gloss comes on top, and the light is added by numbers, a `[hypothesis]`: claim C36 of [the spec of the weather](../../../specs/weather/weather-climate-and-day.md) and C33 of [that of rooms](../../../specs/light/rooms-and-lamps.md). `of_lamps_alone` is for a part that adds its light by itself, as the grass does. | Both |
+| `light.wesl` | `lit`: the sun and every lamp that reaches the pixel. Which lamps those are, the shadows, the cone of a spot, the light of the sun and the gloss come from functions of Bevy. That a lamp follows `lamp_falloff`, that it can take light away, and that a white wall close to a white lamp is white are ours. So is what a surface makes of the lights in a weather and in a room of the game: they follow the angle alone, the gloss comes on top, and the light is added by numbers, a `[hypothesis]`: claim C36 of [the spec of the weather](../../../specs/weather/weather-climate-and-day.md) and C33 of [that of rooms](../../../specs/light/rooms-and-lamps.md). `of_lamps_alone` is for a part that adds its light by itself, as the grass does, and `on_a_flake` is what a drop or a flake gives back of the sun. | Both |
 
 An answer to one of the three requests changes one file.
 

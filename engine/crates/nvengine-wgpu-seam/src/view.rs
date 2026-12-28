@@ -11,7 +11,7 @@ use bevy::ecs::world::{FromWorld, World};
 use bevy::math::{Rect, Vec2, Vec3};
 use bevy::render::storage::ShaderBuffer;
 use nvengine_render::SceneFrame;
-use nvengine_render::place::{FogState, WindState};
+use nvengine_render::place::{DomeState, FogState, WindState};
 
 /// How a surface adds the light of the sun and of lamps to that around. The numbers are those of `light.wesl`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -28,6 +28,9 @@ pub enum Sunlight {
     /// its number.
     AsLight = 2,
 }
+
+/// How much of the light of each colour an eye sees, as in `place.wesl`.
+const TO_AN_EYE: Vec3 = Vec3::new(0.2126, 0.7152, 0.0722);
 
 /// What every surface of a place shares in one frame.
 ///
@@ -49,10 +52,14 @@ pub struct ViewValues {
     pub is_a_room: bool,
     /// The fog.
     pub fog: Option<FogState>,
+    /// The mean colour of the sky, without its clouds and without the fog. What is wet mirrors nothing brighter.
+    pub sky: Option<Vec3>,
     /// The wind.
     pub wind: Option<WindState>,
     /// The square of the cells that are near: east and south, as x and z of a place.
     pub near: Option<Rect>,
+    /// How wet the ground is under the open sky, from 0 to 1. The game has nothing like it, so whoever draws the rain says it.
+    pub wet: f32,
     /// What shines adds its light to what is behind it, and not its number. The game has nothing like it.
     pub adds_light: bool,
     /// Smoke and mist get thinner where they touch something. The game has nothing like it.
@@ -80,8 +87,10 @@ impl ViewValues {
             },
             is_a_room: place.light.is_some() && place.dome.is_none(),
             fog: place.fog,
+            sky: mean_of_sky(frame),
             wind: place.wind,
             near: place.near,
+            wet: 0.0,
             adds_light: false,
             soft: false,
         }
@@ -94,16 +103,18 @@ impl ViewValues {
         [self.time.as_secs_f32(), wind.x, wind.y, 0.0]
     }
 
-    /// The numbers of `ViewValues` in `place.wesl`, in the same order. The last ones are what [moved](Self::moves) things in the
-    /// picture before.
-    fn numbers(&self, before: [f32; 4]) -> [[f32; 4]; 7] {
+    /// The numbers of `ViewValues` in `place.wesl`, in the same order. `before` is what [moved](Self::moves) things in the picture
+    /// before.
+    fn numbers(&self, before: [f32; 4]) -> [[f32; 4]; 8] {
         let [time, east, south, _] = self.moves();
         let Self {
             around,
             above,
             sunlight,
             fog,
+            sky,
             near,
+            wet,
             adds_light,
             soft,
             ..
@@ -115,6 +126,9 @@ impl ViewValues {
             (fog.colour, fog.power, [fog.near, fog.far, end, 1.0])
         });
         let near = near.unwrap_or_default();
+        let mirrored = sky.map_or(1.0, |sky| {
+            (sky.dot(TO_AN_EYE) / colour.dot(TO_AN_EYE).max(1.0e-6)).min(1.0)
+        });
         [
             around.extend(time).into(),
             colour.extend(power).into(),
@@ -128,8 +142,18 @@ impl ViewValues {
             [near.min.x, near.min.y, near.max.x, near.max.y],
             [was, blew_east, blew_south, f32::from(u8::from(soft))],
             above.extend(0.0).into(),
+            [wet, mirrored, 0.0, 0.0],
         ]
     }
+}
+
+/// The mean colour of the upper half of the sky. As the formula of the air has it, the colour of the horizon goes with 4.5 as the
+/// power of what is missing to straight up, so 2 parts of 11 are of that colour.
+fn mean_of_sky(frame: &SceneFrame) -> Option<Vec3> {
+    let air = frame.sky.as_ref().map(|sky| &sky.air);
+    let air = air.map(|air| [air.overhead, air.horizon]);
+    let [above, horizon] = air.or_else(|| frame.place.dome.as_ref().map(DomeState::plain))?;
+    Some(above.lerp(horizon, 2.0 / 11.0))
 }
 
 /// [`ViewValues`] on the graphics card.
@@ -148,14 +172,14 @@ impl FromWorld for ViewBuffer {
     }
 }
 
-fn buffer(numbers: [[f32; 4]; 7]) -> ShaderBuffer {
+fn buffer(numbers: [[f32; 4]; 8]) -> ShaderBuffer {
     ShaderBuffer::new(numbers.to_vec(), RenderAssetUsages::default())
 }
 
 /// What went to the graphics card for the last picture.
 #[derive(Default)]
 pub struct Sent {
-    numbers: [[f32; 4]; 7],
+    numbers: [[f32; 4]; 8],
     /// What moved things in it.
     moves: Option<[f32; 4]>,
 }
@@ -232,7 +256,11 @@ mod tests {
     #[test]
     fn every_value_of_a_frame_has_its_number() {
         let mut values = ViewValues::of(&frame());
-        assert_eq!(values.around, Vec3::new(21.0, 20.0, 20.0));
+        assert_eq!(
+            (values.around, values.wet),
+            (Vec3::new(21.0, 20.0, 20.0), 0.0)
+        );
+        values.wet = 0.75;
         let numbers = [
             [21.0, 20.0, 20.0, 1.5],
             [0.25, 0.5, 0.75, 3.0],
@@ -241,10 +269,31 @@ mod tests {
             [-1.0, -2.0, 3.0, 4.0],
             [1.25, 0.25, 0.0, 0.0],
             [7.0, 8.0, 9.0, 0.0],
+            [0.75, 1.0, 0.0, 0.0],
         ];
         assert_eq!(values.above, Vec3::ZERO, "who draws says what comes of it");
         values.above = Vec3::new(7.0, 8.0, 9.0);
         assert_eq!(values.numbers([1.25, 0.25, 0.0, 0.0]), numbers);
+    }
+
+    #[test]
+    fn what_is_wet_mirrors_no_fog_that_is_brighter_than_the_sky() {
+        let mut frame = frame();
+        let mut mirrored = |fog: f32, horizon: f32, overhead: f32| {
+            let mut sky = made_up_sky();
+            sky.air.horizon = Vec3::splat(horizon);
+            sky.air.overhead = Vec3::splat(overhead);
+            frame.sky = Some(Arc::new(sky));
+            frame.place.fog = Some(FogState {
+                colour: Vec3::splat(fog),
+                ..FOG
+            });
+            ViewValues::of(&frame).numbers([0.0; 4])[7][1]
+        };
+        assert!((mirrored(0.8, 0.2, 0.2) - 0.25).abs() < 1.0e-4);
+        // Most of the sky is high up.
+        assert!((mirrored(0.8, 0.8, 0.0) - 2.0 / 11.0).abs() < 1.0e-4);
+        assert_eq!([mirrored(0.1, 0.2, 0.2), mirrored(0.0, 0.2, 0.2)], [1.0; 2]);
     }
 
     #[test]
@@ -282,7 +331,7 @@ mod tests {
             let ShaderBufferData::Initialized { data: bytes, .. } = &buffer.unwrap().data else {
                 panic!("the numbers are there");
             };
-            // The time is the fourth number, and those of before are the sixth four.
+            // The time is the fourth number, and the four from the twentieth on are from before.
             let number = |at: usize| f32::from_le_bytes(bytes[4 * at..][..4].try_into().unwrap());
             [number(3), number(12), number(20), number(21)]
         };

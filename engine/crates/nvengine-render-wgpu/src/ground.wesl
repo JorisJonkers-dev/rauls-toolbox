@@ -19,7 +19,7 @@ import bevy_pbr::render::{
 };
 import nvengine_wgpu_seam::{
     gloss::{reflectance_of, roughness_of}, light::lit, numbers::by_power, place::{ViewValues, in_place},
-    surface::bumps::way_of,
+    roofs::{Roofs, around, open_sky}, surface::bumps::way_of, wet::{ABOVE, mirrors_the_sky, wetted},
 };
 @if(PREPASS_PIPELINE)
 import nvengine_wgpu_seam::normals::stored::to_picture;
@@ -51,12 +51,23 @@ import nvengine_wgpu_seam::movement::corners::moved;
 @group(constants::MATERIAL_BIND_GROUP) @binding(122) var way_5: texture_2d<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(123) var way_6: texture_2d<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(124) var way_7: texture_2d<f32>;
+@if(!PREPASS_PIPELINE)
+@group(constants::MATERIAL_BIND_GROUP) @binding(125) var<storage> roofs: Roofs;
 
 /// For the first texture and the eight on it: 1 if it has directions, 1 if they have a gloss, and the exponent of the shine.
 /// `strength` is 1 when the ground may shine at all, and 0 when it is as dull as in the game.
 struct Shines {
     each: array<vec4<f32>, 9>,
     strength: f32,
+}
+
+@if(!PREPASS_PIPELINE)
+/// How much of the sky is open over a pixel: `roofs.wesl`.
+fn open_above(place: vec3<f32>) -> f32 {
+    let near = around(place.xz, roofs.square);
+    let n = near.points;
+    let tops = vec4(roofs.heights[n.x], roofs.heights[n.y], roofs.heights[n.z], roofs.heights[n.w]);
+    return open_sky(near, tops, place.y + ABOVE);
 }
 
 /// How often a texture is there along a side, and the points along it.
@@ -190,8 +201,14 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         pbr_input.material.perceptual_roughness = mixed.roughness;
     }
 
+    var film = 0.0;
+    if values.weather.x > 0.0 {
+        film = wetted(&pbr_input, values.weather.x * open_above(in.world_position.xyz));
+    }
+
     var out: FragmentOutput;
-    let seen = in_place(lit(pbr_input, values), view.world_position, values);
+    let pixel = mirrors_the_sky(lit(pbr_input, values), pbr_input, film, values);
+    let seen = in_place(pixel, view.world_position, values);
     out.color = main_pass_post_lighting_processing(pbr_input, vec4(seen, 1.0));
     return out;
 }

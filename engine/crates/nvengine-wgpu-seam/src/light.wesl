@@ -166,7 +166,9 @@ fn add_of_a_file(
     // What a white surface gives back that faces the sun.
     let full = (*sun).color.rgb / PI;
     let light = full * reaches;
-    (*falls).back += light * specular(input, &angles, (*input).layers[LAYER_BASE].roughness, 1.0) * PI;
+    // While it rains the sun is behind the clouds, and nothing wet mirrors it.
+    let is_seen = 1.0 - values.weather.x;
+    (*falls).back += light * specular(input, &angles, (*input).layers[LAYER_BASE].roughness, 1.0) * PI * is_seen;
     if values.wind.z == BY_NUMBERS {
         let before = (*falls).white;
         let around = values.around.rgb;
@@ -219,6 +221,41 @@ fn of_lamps_alone(
         suns = number_of(values.around.rgb);
     }
     return on_white(suns, lamps, values) * (*input).diffuse_color;
+}
+
+/// What something small and white gives back of the sun, such as a drop, on top of the light around. The sun lights half of it, from
+/// whichever side one looks. No shadow is looked for.
+fn on_a_drop(values: ViewValues) -> vec3<f32> {
+    var full = vec3(0.0);
+    for (var id = 0u; id < lights.n_directional_lights; id++) {
+        full += lights.directional_lights[id].color.rgb / PI;
+    }
+    return half_lit(full, values);
+}
+
+/// The same for a flake, which is grey in a shadow. `pixel` is where it is in the picture.
+fn on_a_flake(place: vec3<f32>, pixel: vec2<f32>, values: ViewValues) -> vec3<f32> {
+    let view_z = position_world_to_view(place).z;
+    var full = vec3(0.0);
+    for (var id = 0u; id < lights.n_directional_lights; id++) {
+        let sun = &lights.directional_lights[id];
+        var share = 1.0;
+        if ((*sun).flags & DIRECTIONAL_LIGHT_FLAGS_SHADOWS_ENABLED_BIT) != 0u {
+            share = fetch_directional_shadow(id, vec4(place, 1.0), (*sun).direction_to_light.xyz, view_z, pixel);
+        }
+        full += (*sun).color.rgb / PI * share;
+    }
+    return half_lit(full, values);
+}
+
+/// What half of this light adds to the light around.
+fn half_lit(full: vec3<f32>, values: ViewValues) -> vec3<f32> {
+    let around = values.around.rgb;
+    if values.wind.z != BY_NUMBERS {
+        return full * 0.5;
+    }
+    let number = mix(number_of(around), number_of(around + full), 0.5);
+    return pow(number, vec3(TO_LIGHT)) / view.exposure - around;
 }
 
 /// One lamp without a shadow. A white surface that faces a lamp close by gives back what the lamp gives.

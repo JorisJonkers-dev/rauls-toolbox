@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use bevy::math::Vec3;
-use nvengine_render::place::{CloudsState, DomeState, LampState, SourceId};
+use nvengine_render::place::{CloudsState, DomeState, FallsState, LampState, SourceId};
 use nvengine_render::{
     CameraState, CellId, FigureState, GroundState, InstanceId, LightState, MaterialModel,
     MeshState, RenderBackend, RenderCaps, SceneFrame, SkyState,
@@ -45,6 +45,8 @@ pub struct News {
     pub dome: Option<DomeState>,
     /// The clouds of the last frame.
     pub clouds: Option<CloudsState>,
+    /// What falls in the last frame.
+    pub falls: Option<FallsState>,
     /// The light from one side in the last frame, and whether it throws shadows. Nothing under the plain sky.
     pub sun: Option<(LightState, bool)>,
     /// How much the clouds spread that light over the whole sky, from 0 to 1.
@@ -81,6 +83,9 @@ impl News {
         }
         if self.clouds != place.clouds {
             self.clouds.clone_from(&place.clouds);
+        }
+        if self.falls != place.falls {
+            self.falls.clone_from(&place.falls);
         }
         let lamps = &place.lamps;
         let changes = lamps.changed().map(|id| (id, lamps.current(id).cloned()));

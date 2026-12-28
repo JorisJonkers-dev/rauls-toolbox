@@ -30,6 +30,9 @@ struct ViewValues {
     /// What the clouds spread over the sky of the light of the sun: what a level white surface gives back of it under the open sky.
     /// `clouds.wesl` says how much of it comes to a place. The last one is free.
     above: vec4<f32>,
+    /// How wet the ground is under the open sky, from 0 to 1, and how much of the light of the fog what is wet mirrors, so that it is
+    /// never brighter than the sky: `wet.wesl`. The other two are free.
+    weather: vec4<f32>,
 }
 
 /// What a material knows of a pixel.
