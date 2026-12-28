@@ -92,6 +92,7 @@ It is open (question B4, claim C7). So every shape of a thing that rests is soli
 
 `Around` answers who has a body, where it is, what it wants, what is in a cell and how long a tick is, and takes the new place. The rate belongs to the save. So a game that lets a save have its own has to answer `Around::seconds` with it: without an answer a tick is a sixtieth of a second, the rate with which every game starts. [`nvsim-game`](../nvsim-game/README.md) answers from the stores of the other domains. The system runs after every system that writes what `Around::access` names.
 
+- `Solids::top_of_things` says how high the highest thing is over a place on the map. Whoever draws rain asks it, and no rule of the simulation does.
 - `stores::motion::MOTION` has the speed of each body, as it really was in the tick, and whether something holds it. A body that comes to rest is no change any more, so nobody is told of it.
 - A script, a code mod and an explosion throw a body with `stores::motion::throw`, and from outside the command `throw` does it, with the permission `physics.write`. The event `thrown` says so. Whoever puts a body somewhere else does that in the domain that owns places, and it keeps its speed.
 - A guest of a session works out beforehand where his body will be with `SolidsCache::around` and `step_body`. It is what the host gets, bit for bit, as long as the wish and the things around are the same.

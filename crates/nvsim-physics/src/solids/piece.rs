@@ -8,10 +8,11 @@
 
 use parry3d::bounding_volume::{Aabb, BoundingVolume as _};
 use parry3d::math::{Pose, Vector};
-use parry3d::shape::{Cuboid, Segment, Triangle};
+use parry3d::query::{Ray, RayCast as _};
+use parry3d::shape::{Capsule, Cuboid, Segment, Triangle};
 
-use super::grown;
 use super::hull::Hull;
+use super::{grown, height_at_zero};
 
 const AXES: [Vector; 3] = [Vector::X, Vector::Y, Vector::Z];
 
@@ -112,6 +113,44 @@ impl Piece<'_> {
         match self {
             Self::Hull(.., hull) => !hull.sides[side.number].is_narrow,
             _ => true,
+        }
+    }
+
+    /// How high its highest point is on the upright line through the zero, when the line meets it. Nothing for the ground.
+    pub(crate) fn top_at_zero(&self) -> Option<f32> {
+        match self {
+            Self::Ground(_) => None,
+            Self::Plate(triangle, skin) => {
+                let Triangle { a, b, c } = *triangle;
+                let height = height_at_zero(triangle);
+                let height = height.or_else(|| height_at_zero(&Triangle::new(a, c, b)));
+                height.map(|height| height + skin)
+            }
+            Self::Round(line, skin) => {
+                let above = self.bounds().maxs.z + 1.0;
+                let down = Ray::new(Vector::Z * above, -Vector::Z);
+                let ball_or_capsule = Capsule::new(line.a, line.b, *skin);
+                let way = ball_or_capsule.cast_local_ray(&down, f32::MAX, true)?;
+                Some(above - way)
+            }
+            Self::Block(..) | Self::Hull(..) => {
+                // The line is cut by each side, and what is left is inside.
+                let (mut low, mut high) = (f32::MIN, f32::MAX);
+                for side in self.sides() {
+                    let room = self.behind(side, Vector::ZERO) + self.skin();
+                    let up = side.out.z;
+                    if up.abs() < 1e-5 {
+                        if room < 0.0 {
+                            return None;
+                        }
+                    } else if up > 0.0 {
+                        high = high.min(room / up);
+                    } else {
+                        low = low.max(room / up);
+                    }
+                }
+                (low <= high && high < f32::MAX).then_some(high)
+            }
         }
     }
 

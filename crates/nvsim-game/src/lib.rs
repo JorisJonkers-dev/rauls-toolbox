@@ -24,6 +24,7 @@ mod parts;
 mod reads;
 mod report;
 mod rest;
+mod roofs;
 mod rules;
 mod save;
 mod settings;
@@ -39,6 +40,7 @@ use nvsim_core::{CommandSource, Grants};
 pub use nvsim_time::stores::rules::TimeRules;
 use parts::Parts;
 pub use report::LoadReport;
+pub use roofs::Roofs;
 pub use rules::{GameRules, GameTable, used_settings};
 pub use simulation::{Setup, Simulation, StartError};
 
