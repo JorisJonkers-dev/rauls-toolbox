@@ -5,15 +5,21 @@
 use std::f32::consts::PI;
 use std::sync::Arc;
 
-use bevy::app::App;
+use bevy::app::{App, Update};
+use bevy::ecs::resource::Resource;
+use bevy::ecs::schedule::IntoScheduleConfigs;
+use bevy::ecs::system::ResMut;
 use bevy::math::{Quat, Vec3};
 use bevy::transform::components::Transform;
 use nvdata_nif::motion::Sequence;
+use nvdata_resolve::FormId;
 use nvdata_testkit::TempDir;
 use nvengine_assets::{Animation, Loads, Pose, Skeleton};
+use nvengine_loop::{Deltas, Stage};
 use nvengine_render::{CameraState, Figures, RunningPictures};
 use nvsim_actors::{FIRST, Look, Velocity};
-use nvsim_core::PeerId;
+use nvsim_core::{EventSeq, PeerId, ProjectionDelta, Tick};
+use nvsim_game::{Act, Seat, SeatRow};
 use nvsim_world::Position;
 
 use super::Does::{self, InAir, Jumps, Lands, Runs, Stands, Walks};
@@ -569,4 +575,88 @@ fn the_head_turns_to_the_look_and_only_when_there_is_such_a_bone() {
     wait(&mut app);
     frame(&mut app, vec![go_on(looks(8192)); 60], 0.0);
     assert!(nose(&mut app).abs() < 1e-3);
+}
+
+/// What the next frame hears of who sits.
+#[derive(Resource, Default)]
+// state: presentation
+struct NextSeats(Option<ProjectionDelta<SeatRow>>);
+
+/// Who sits, and where.
+type Sits = (FormId, SeatRow);
+
+/// What a tick says of those who sit: who sat down, who sits otherwise, and who got up.
+fn seats(added: Vec<Sits>, changed: Vec<Sits>, removed: Vec<FormId>) -> ProjectionDelta<SeatRow> {
+    ProjectionDelta {
+        tick: Tick(0),
+        events: EventSeq(0),
+        full: false,
+        added,
+        changed,
+        removed,
+    }
+}
+
+fn hand_in_seats(mut next: ResMut<'_, NextSeats>, mut seats: ResMut<'_, Deltas<SeatRow>>) {
+    seats.ticks.extend(next.0.take());
+}
+
+#[test]
+fn whoever_sits_rests_in_the_animation_of_his_seat_until_he_gets_up() {
+    let dir = TempDir::new("pose-seat");
+    let files = [(Stands, 1.0), (Jumps, 2.0)];
+    let files = files.map(|(does, aside)| (does, made::marked(0.15, aside)));
+    let mut app = ready(&dir, &files);
+    app.init_resource::<NextSeats>().add_systems(
+        Update,
+        hand_in_seats.after(Stage::Step).before(Stage::Mirror),
+    );
+    let head = |app: &mut App, local| {
+        let (pose, _) = posed(app, local).unwrap();
+        let entity = entity(app, local).unwrap();
+        let rig = &app.world().get::<Posed>(entity).unwrap().rig;
+        let bone = rig.skeleton().find(made::HEAD).unwrap().bone;
+        pose.places[usize::from(bone)].translation.x
+    };
+    let people = [ANNA, BEN].map(|local| goes(local, 0.0, 0.0, 0.0));
+    frame(&mut app, vec![come(people.concat())], 0.0);
+    wait(&mut app);
+    let row = |local, file: Option<&str>| {
+        let (id, _) = person(local, [0.0; 3], 0);
+        let seat = Seat {
+            furniture: id,
+            mark: 0,
+            kind: 14,
+            lies: false,
+            act: Act::Stays,
+            pose: None,
+        };
+        let file = file.map(Into::into);
+        (id, SeatRow { seat, file })
+    };
+    let hear = |app: &mut App, said| {
+        app.insert_resource(NextSeats(Some(said)));
+        wait(app);
+    };
+    let near = |is: f32, wanted: f32| (is - wanted).abs() < 1e-5;
+    // The file is the second one of the folder, and no movement of the one who sits is asked for it.
+    let sits = |file| seats(vec![row(BEN, Some(file))], Vec::new(), Vec::new());
+    hear(&mut app, sits("meshes/made/1.kf"));
+    assert!(near(head(&mut app, ANNA), 1.0) && near(head(&mut app, BEN), 2.0));
+    // The mover does not hold him, so nothing says that he stands on something.
+    let mut falls = goes(BEN, 0.0, 0.0, 0.0);
+    falls[0].1.on_ground = false;
+    frame(&mut app, vec![go_on(falls)], 0.0);
+    assert!(near(head(&mut app, BEN), 2.0));
+    let ben = row(BEN, None).0;
+    hear(&mut app, seats(Vec::new(), Vec::new(), vec![ben]));
+    assert!(near(head(&mut app, BEN), 1.0));
+    // One whose file is not there stands, and so does one who has no pose at his place.
+    hear(&mut app, sits("meshes/made/gone.kf"));
+    assert!(near(head(&mut app, BEN), 1.0));
+    hear(
+        &mut app,
+        seats(Vec::new(), vec![row(BEN, None)], Vec::new()),
+    );
+    assert!(near(head(&mut app, BEN), 1.0));
 }

@@ -7,6 +7,7 @@
 //! - [`playing`] says where in it they are and how one goes over into the next, and gives the pose.
 //! - [`head`] turns the head to where they look.
 //! - [`often`] says how often that is worked out for somebody who is small in the picture.
+//! - [`rests`] knows who sits or lies, and in which animation.
 //!
 //! These are pure functions. The simulation decides where a body is and what happens, and nothing here goes back to it.
 
@@ -18,6 +19,7 @@ mod load;
 mod made;
 mod often;
 mod playing;
+mod rests;
 mod rig;
 mod run;
 mod step;
