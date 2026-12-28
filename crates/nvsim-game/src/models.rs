@@ -151,7 +151,10 @@ impl Models {
         match bones {
             Ok(bones) => Some(bones).filter(|bones| !bones.bones.is_empty()),
             Err(error) => {
-                self.leave_out(path, format!("nobody with this skeleton can fall down: {error}"));
+                self.leave_out(
+                    path,
+                    format!("nobody with this skeleton can fall down: {error}"),
+                );
                 None
             }
         }
