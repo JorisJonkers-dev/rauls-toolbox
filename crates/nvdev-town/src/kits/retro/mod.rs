@@ -19,7 +19,9 @@ mod coach;
 mod gear;
 mod hull;
 mod look;
+mod machines;
 mod place;
+mod robots;
 mod sand;
 mod stops;
 #[cfg(test)]
@@ -53,6 +55,7 @@ impl Kit for Retro {
                 stops::pieces(state),
                 booths::pieces(state),
                 cars::pieces(state),
+                machines::pieces(state),
             ]
             .concat()
         };

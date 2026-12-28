@@ -62,6 +62,7 @@ pub(super) fn everything(map: &Map, town: &mut Town) {
     the_fallen_bus(town);
     stops(town);
     the_station(map, town);
+    the_way_north(town);
 }
 
 /// The coach. Who waited put the bags in a row, and one of them was opened in a hurry. In it lies what somebody meant to come
@@ -134,7 +135,7 @@ fn the_call(town: &mut Town) {
     town.put_free(&name, place, [lean[0], at.yaw, lean[2]], 1.0, Space::Open);
 }
 
-/// Before the station: a car of tomorrow that somebody pushed to the bay. The hood is open, and
+/// Before the station: a machine that still hums, and a car of tomorrow that somebody pushed to the bay. The hood is open, and
 /// whoever looked under it went away.
 fn the_station(map: &Map, town: &mut Town) {
     use State::{Broken, Worn};
@@ -144,12 +145,34 @@ fn the_station(map: &Map, town: &mut Town) {
     // The corner of the office, as the road stop counts it: the office goes on to the east of that, and then two bays.
     let corner = lot.front.on(Frame::at(-6.0, 0.0, 17.5));
     let mut set = Set { town, on: corner };
+    let machine = Frame::at(-0.52, 0.0, 0.44);
+    set.put("drinks_1", Worn, machine);
+    set.put(
+        "drinks_light",
+        Worn,
+        machine.on(Frame::at(0.0, 1.02, -0.41)),
+    );
     let car = Frame::at(12.4, 0.0, -5.4).yaw(SOUTH + 0.13);
     set.put("car_arrow_5", Worn, car);
     let engine = car.on(Frame::at(0.0, 0.62, -1.58));
     set.put("car_engine_light", Worn, engine);
     let tools = car.on(Frame::at(-1.75, 0.0, -1.5).yaw(0.9));
     set.thing("suitcase", Broken, tools);
+}
+
+/// Along the street to the city: a policeman at the crossing, one who swept until his cells were empty, and the city as it was
+/// to be, on a board before the city as it is.
+fn the_way_north(town: &mut Town) {
+    use State::Worn;
+    let mut set = Set {
+        town,
+        on: Frame::default(),
+    };
+    let post = Frame::at(-9.6, 0.0, -7.4).yaw(-0.75 * PI);
+    set.put("police_box_1", Worn, post);
+    set.put("police_light", Worn, post.on(Frame::at(0.0, 2.18, 0.0)));
+    set.put("news_1", Worn, Frame::at(34.4, 0.0, -13.4).yaw(SOUTH));
+    set.put("sweeper_1", Worn, Frame::at(-2.6, 0.0, -53.0).yaw(0.35));
 }
 
 /// The bus that did not get out of the city: it lies on its left side, and those who were in it climbed out of the doors.

@@ -25,6 +25,16 @@ const STILL: &[Stands] = &[
     // Telephones at the corners.
     ("booth_1", Worn, [-28.5, 5.9], -FRAC_PI_4), ("booth_1_leans", Broken, [29.4, 6.3], 0.5), ("booth_1", Ruined, [-28.4, -5.9], PI + FRAC_PI_4),
     ("videophone_1", Worn, [-13.3, -6.3], PI), ("videophone_1", Broken, [35.6, 6.5], 0.0),
+    // Along the kerbs one paid for an hour.
+    ("parking_meter", Worn, [-65.0, 4.85], 0.0), ("parking_meter", Worn, [-61.0, 4.85], 0.06), ("parking_meter", Broken, [-43.4, 4.85], 0.0),
+    ("parking_meter", Worn, [-39.4, 4.85], 0.0), ("parking_meter", Ruined, [-35.4, 4.85], 0.4), ("parking_meter", Worn, [-56.4, -4.85], PI),
+    ("parking_meter", Broken, [-52.4, -4.85], PI), ("parking_meter", Worn, [-42.4, -4.85], PI), ("parking_meter", Worn, [-38.4, -4.85], PI),
+    ("parking_meter", Ruined, [33.6, -4.85], PI), ("parking_meter", Worn, [48.6, -4.85], PI), ("parking_meter", Worn, [39.0, 4.85], 0.0),
+    ("parking_meter", Broken, [45.6, 4.85], 0.1), ("parking_meter", Worn, [14.8, -4.85], PI),
+    // What kept the time, the order and the street.
+    ("street_clock", Worn, [3.2, 9.8], 0.0), ("police_box_1", Worn, [-17.4, 5.8], FRAC_PI_4), ("police_box_1", Ruined, [17.2, -5.9], PI - 0.6),
+    ("sweeper_1", Worn, [-31.6, -2.4], 1.9), ("sweeper_1", Broken, [48.4, -1.4], 0.7),
+    ("ring_lamp", Worn, [-10.4, 9.2], 0.0), ("ring_lamp", Broken, [10.4, 9.2], 0.6), ("ring_lamp", Broken, [-10.4, 30.4], 1.2), ("ring_lamp", Ruined, [10.4, 30.4], 2.0),
     // Cars.
     ("car_comet_5", Worn, [-13.8, -3.35], -FRAC_PI_2), ("car_glider_5", Broken, [20.6, -1.6], 0.75), ("car_comet_5", Ruined, [59.6, 2.6], 1.7),
     ("car_arrow_5", Broken, [13.2, -3.35], FRAC_PI_2),
@@ -38,6 +48,13 @@ const USED: &[(Stands, f32)] = &[
     (("stop_light", Kept, [-6.0, -5.94], PI), 2.34), (("stop_light", Broken, [-50.5, 5.94], 0.0), 2.34),
     (("booth_light", Worn, [-28.5, 5.9], -FRAC_PI_4), 2.15),
     (("videophone_light", Worn, [-13.3, -6.84], PI), 1.44),
+    // One machine still hums before the shops, and one was opened by somebody who was thirsty.
+    (("drinks_1", Worn, [-43.0, 7.62], 0.0), 0.0), (("drinks_light", Worn, [-43.0, 7.29], 0.0), 1.02), (("drinks_1", Broken, [-37.2, 7.60], 0.08), 0.0), (("drinks_1", Broken, [31.8, 7.60], -0.1), 0.0),
+    (("news_1", Worn, [-46.6, 6.2], 0.2), 0.0), (("news_1", Kept, [-27.0, 6.4], -0.7), 0.0), (("news_1", Broken, [-3.0, -6.4], PI), 0.0), (("news_1", Broken, [39.6, 6.6], 0.4), 0.0),
+    // A rocket for those who wait while somebody buys bread.
+    (("rocket_ride_2", Worn, [42.2, 6.9], FRAC_PI_2 + 0.12), 0.0),
+    (("police_light", Worn, [-17.4, 5.8], FRAC_PI_4), 2.18),
+    (("ring_light", Worn, [-10.4, 9.2], 0.0), 0.0),
     // What people had with them.
     (("suitcase", Worn, [-49.3, 6.3], 0.3), 0.12), (("suitcase", Worn, [-7.3, -6.2], 2.9), 0.12), (("paper", Worn, [-46.2, 5.8], 0.4), 0.0),
     (("paper", Broken, [-28.0, 6.8], 1.4), 0.0), (("toy_wagon", Worn, [39.9, 7.0], 1.2), 0.0), (("suitcase", Broken, [30.2, 5.7], 0.8), 0.0),
