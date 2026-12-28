@@ -330,9 +330,6 @@ impl Trip {
         let (loads, comes) = (step.does == Does::Loads, step.does == Does::Comes);
         let first = step.from.filter(|_| comes).unwrap_or(step.stop);
         self.shown.goes_to(first)?;
-        if loads {
-            self.saves()?;
-        }
         let comes = comes || loads;
         self.shown.draws(true);
         self.shown
@@ -359,7 +356,7 @@ impl Trip {
             is_open: false,
         };
         if loads {
-            self.loads();
+            self.saves_and_loads()?;
         } else if comes {
             self.guide().goes_to(step.stop);
         }
@@ -439,24 +436,13 @@ impl Trip {
         self.keeps.is_at(place);
     }
 
-    /// Saves the game, and goes on when the file is whole.
-    fn saves(&mut self) -> Result<(), String> {
+    /// Saves the game and loads it at once, as a player does who chooses that in the pause. Both count for the next frame.
+    fn saves_and_loads(&mut self) -> Result<(), String> {
         let world = self.shown.app.world_mut();
         world.resource_scope(|world, mut saves: Mut<'_, Saves>| {
             let saved = saves.save(world.resource::<RunningGame>(), newest());
-            saved.map_err(|why| why.to_string())?;
-            saves.wait();
-            let last = saves.last().map(|saved| &saved.done);
-            match last {
-                Some(Err(why)) => Err(why.to_string()),
-                _ => Ok(()),
-            }
-        })
-    }
-
-    /// Loads it, as a player does who chooses that in the pause.
-    fn loads(&mut self) {
-        let world = self.shown.app.world_mut();
+            saved.map_err(|why| why.to_string())
+        })?;
         let answer = UiAnswer {
             owner: Owner::Engine,
             player: world.resource::<Menus>().0.player(),
@@ -468,6 +454,7 @@ impl Trip {
             },
         };
         world.write_message(Answered(answer));
+        Ok(())
     }
 
     fn tick(&self) -> Tick {
