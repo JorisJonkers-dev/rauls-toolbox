@@ -65,6 +65,10 @@ A town has some two thousand textures. All materials share one list of them, so 
 
 A material with textures says which ones it has with `OnPages`, and `bind_on_pages!` does the rest.
 
+### The memory that both see
+
+What the processor writes for the graphics card lies in memory that both see. Without resizable BAR that is a window of 256 MiB for all programs together, and when it is full the driver moves memory at every hand-over of a frame. The same program then drew 50 frames in a second instead of 317. wgpu takes this memory in blocks and keeps the last one. Its first block has 64 MiB and the next one 128, and what the last frames handed over took 1.4 of them. So `src/blocks.rs` begins with a block of 16 MiB. wgpu has one number for both kinds of blocks, so those for what only the card sees begin with 32 MiB. Each new one is twice as large, so there are no more than a few of them, and handing over a frame takes as long as before. When much is loaded at once more blocks are made, and one of them stays.
+
 ## People
 
 `src/figures.rs` draws the `Figures` of the scene. Somebody is a plain figure or has a skin, and is always one of the two.
