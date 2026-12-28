@@ -216,12 +216,15 @@ impl Made {
 
     /// Runs frames until everything has grown.
     fn settle(&mut self) -> &Place {
+        // The next frame can bring the cells whose trees ask a thread for more, so twice in a row it has to be settled.
+        let mut was_settled = false;
         for _ in 0..100_000 {
             self.app.update();
-            if self.app.world().resource::<Plants>().is_settled() {
-                self.app.update();
+            let is_settled = self.app.world().resource::<Plants>().is_settled();
+            if is_settled && was_settled {
                 return self.app.world().resource();
             }
+            was_settled = is_settled;
             std::thread::yield_now();
         }
         panic!("the grass does not stop growing");
