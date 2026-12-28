@@ -13,6 +13,7 @@ use std::time::{Duration, Instant};
 use super::clock::{Clock, Frame, Of};
 use super::kernel::memory;
 use super::looks::Looks;
+use super::pauses::Pauses;
 use super::stop::{Stop, Stops, everybody};
 use super::stutter::{Judge, Stutter};
 
@@ -25,8 +26,6 @@ const STUTTERS: usize = 1_000;
 const STOPS: usize = 100;
 /// How long a frame may take before it hangs, unless somebody says another time.
 const PATIENCE: Duration = Duration::from_secs(10);
-/// When the watch itself did nothing for so long, the system had stopped the whole program, and no frame hangs because of that.
-const STOPPED: Duration = Duration::from_secs(1);
 
 /// A frame that does not end.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -76,7 +75,10 @@ type Tells<T> = Box<dyn Fn(&T) + Send>;
 
 /// Watches the frames of a [`Clock`] until it is dropped.
 pub struct Watch {
+    clock: Arc<Clock>,
     known: Arc<Mutex<Known>>,
+    /// Not with the rest, because the lab asks for it in every frame and somebody else can hold that for a while.
+    pauses: Arc<Mutex<Pauses>>,
     ends: Arc<AtomicBool>,
     thread: Option<JoinHandle<()>>,
 }
@@ -104,23 +106,27 @@ impl Watch {
         hangs: impl Fn(&Hang) + Send + 'static,
     ) -> Self {
         let known = Arc::<Mutex<Known>>::default();
+        let pauses = Pauses::since(clock.milliseconds());
+        let pauses = Arc::new(Mutex::new(pauses));
         let ends = Arc::<AtomicBool>::default();
         let watches = Watches {
-            clock,
+            clock: Arc::clone(&clock),
             known: Arc::clone(&known),
+            pauses: Arc::clone(&pauses),
             late: Box::new(late),
             hangs: Box::new(hangs),
             looks: Looks::default(),
             judge: Judge::default(),
             stops: Stops::default(),
             told: None,
-            awake: Instant::now(),
         };
         let is_over = Arc::clone(&ends);
         let thread = std::thread::Builder::new().name("frame watch".to_owned());
         let thread = thread.spawn(move || watches.goes_on(&is_over));
         Self {
+            clock,
             known,
+            pauses,
             ends,
             thread: Some(thread.expect("the system has a thread left")),
         }
@@ -166,6 +172,15 @@ impl Watch {
     pub fn memory(&self) -> u64 {
         open(&self.known).memory
     }
+
+    /// The time since the clock began, and how much of it the system had stopped the whole program, both in seconds. Whoever has
+    /// patience for something takes the second away from the first.
+    #[must_use]
+    pub fn time(&self) -> [f64; 2] {
+        let pauses = open(&self.pauses);
+        let now = self.clock.milliseconds();
+        [now, pauses.long(now)].map(|time| time / 1000.0)
+    }
 }
 
 impl Drop for Watch {
@@ -182,6 +197,7 @@ impl Drop for Watch {
 struct Watches {
     clock: Arc<Clock>,
     known: Arc<Mutex<Known>>,
+    pauses: Arc<Mutex<Pauses>>,
     late: Tells<Stutter>,
     hangs: Tells<Hang>,
     looks: Looks,
@@ -189,19 +205,13 @@ struct Watches {
     stops: Stops,
     /// The frame whose hang was told.
     told: Option<u64>,
-    /// Since when the system lets the program work.
-    awake: Instant,
 }
 
 impl Watches {
     fn goes_on(mut self, is_over: &AtomicBool) {
         let mut memory_at = Instant::now();
-        let mut looked = Instant::now();
         while !is_over.load(Ordering::Relaxed) {
-            if looked.elapsed() > STOPPED {
-                self.awake = Instant::now();
-            }
-            looked = Instant::now();
+            open(&self.pauses).looks(self.clock.milliseconds());
             self.looks.looks(&self.clock);
             self.judges();
             self.stands();
@@ -222,6 +232,9 @@ impl Watches {
         if frames.is_empty() {
             return;
         }
+        let pauses = open(&self.pauses);
+        frames.retain(|frame| !pauses.is_in(frame));
+        drop(pauses);
         if std::mem::take(&mut open(&self.known).is_new) {
             self.judge.forgets();
         }
@@ -243,8 +256,18 @@ impl Watches {
         known.stutters.drain(..over);
     }
 
+    /// How long the system lets the program work since it had stopped it last.
+    fn awake(&self) -> Duration {
+        let since = open(&self.pauses).awake();
+        Duration::from_secs_f64((self.clock.milliseconds() - since).max(0.0) / 1000.0)
+    }
+
     /// Looks at all threads while a frame stands still.
     fn stands(&mut self) {
+        let (_, took) = self.clock.goes();
+        if took > self.awake() {
+            return;
+        }
         let says = || {
             let known = open(&self.known);
             (
@@ -263,7 +286,7 @@ impl Watches {
     /// Sees whether the main world is in the same part of a frame for too long.
     fn waits(&mut self) {
         let (part, since) = self.clock.is_in(Of::Main);
-        let since = since.min(self.awake.elapsed());
+        let since = since.min(self.awake());
         let frame = self.clock.number();
         let known = open(&self.known);
         if since < known.patience.unwrap_or(PATIENCE) || self.told == Some(frame) {

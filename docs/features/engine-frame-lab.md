@@ -168,6 +168,9 @@ large game:
 frame_lab soak --only anew --minutes 5 --game <folder>
 ```
 
+It says `STOPPED` when the system had stopped the whole program for more than a second, as with `kill -STOP`. The lab waits as much
+longer then, and leaves out the frame in which that was. A program that gets no processor at all for a second looks the same.
+
 It says `THE ALLOCATOR IS SET` when the shell has a variable such as `MALLOC_ARENA_MAX`. A player has none. It changes how much memory
 the engine takes, and it can change the frames. Take it away for a run that counts:
 

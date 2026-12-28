@@ -16,6 +16,7 @@ mod kernel;
 mod looks;
 mod machine;
 mod notes;
+mod pauses;
 mod stop;
 mod stutter;
 mod watch;

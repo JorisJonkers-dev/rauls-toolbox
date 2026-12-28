@@ -183,8 +183,9 @@ fn plays(
     println!("The reports are in {}", keeps.folder().display());
     let verdict = table::verdict(&all);
     println!(
-        "{}{}{}; {}; {}; {} errors; {:.0} s",
+        "{}{}{}{}; {}; {}; {} errors; {:.0} s",
         loud.map_or(String::new(), |loud| format!("{loud}; ")),
+        stopped(trip.stopped()),
         allocator.map_or(String::new(), |allocator| format!("{allocator}; ")),
         verdict.text,
         grows.says(),
@@ -194,6 +195,16 @@ fn plays(
     );
     let is_stable = !grows.too_much() && classify(&stability, &Limits::default()).is_pass();
     Ok(verdict.is_good && !is_slower && is_stable)
+}
+
+/// That the system had stopped the whole program for so many seconds. The watch cannot tell that from a program that gets no
+/// processor for a second, so nobody may miss it.
+fn stopped(seconds: f64) -> String {
+    if seconds > 0.0 {
+        format!("STOPPED for {seconds:.1} s, and those frames do not count; ")
+    } else {
+        String::new()
+    }
 }
 
 /// How busy the machine was in the last minute.
@@ -211,7 +222,7 @@ fn measures(
 ) -> Result<(Vec<Measured>, Grows), String> {
     let mut all: Vec<Measured> = Vec::new();
     let mut grows = Grows::default();
-    let begins = Instant::now();
+    let begins = trip.now();
     let long = f64::from(words.minutes.unwrap_or_default()) * 60.0;
     loop {
         for (at, step) in steps.iter().enumerate() {
@@ -228,7 +239,7 @@ fn measures(
             }
         }
         grows.adds(&all);
-        if begins.elapsed().as_secs_f64() >= long {
+        if trip.now() - begins >= long {
             break;
         }
     }

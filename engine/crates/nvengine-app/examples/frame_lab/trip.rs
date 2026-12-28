@@ -4,7 +4,7 @@
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use bevy::ecs::change_detection::Mut;
 use bevy::ecs::entity::Entity;
@@ -318,6 +318,17 @@ impl Trip {
         Ok(steps)
     }
 
+    /// The seconds in which the system let the program work until now.
+    pub fn now(&self) -> f64 {
+        let [all, stopped] = self.watch.time();
+        all - stopped
+    }
+
+    /// And those in which it had stopped the whole program.
+    pub fn stopped(&self) -> f64 {
+        self.watch.time()[1]
+    }
+
     /// Goes there, and takes the time of all frames for as long as the step says.
     pub fn measures(&mut self, step: &Step) -> Result<Measured, String> {
         self.is_at(&format!("on the way to {}", step.name), GOES);
@@ -333,14 +344,14 @@ impl Trip {
         }
         self.watch.forgets();
         // The first frame after the change has all the time since the last one in it.
-        let begins = Instant::now();
-        while begins.elapsed().as_secs_f64() < WARMS {
+        let begins = self.now();
+        while self.now() - begins < WARMS {
             self.shown.app.update();
         }
         self.is_at(&step.name, PLAYS);
         let since = Moment::now();
         let worked_before = worked();
-        let begins = Instant::now();
+        let begins = self.now();
         let first = self.clock.number() + 1;
         let tick = self.tick();
         let mut hand = Hand {
@@ -351,7 +362,8 @@ impl Trip {
         self.starts(step)?;
         let (mut there, mut quiet) = (None, 0);
         loop {
-            let seconds = begins.elapsed().as_secs_f32();
+            #[expect(clippy::cast_possible_truncation, reason = "some seconds")]
+            let seconds = (self.now() - begins) as f32;
             if is_over(step, seconds, there.is_some()) {
                 break;
             }
@@ -361,7 +373,7 @@ impl Trip {
             if comes && is_begun && there.is_none() {
                 quiet = if self.is_all_there() { quiet + 1 } else { 0 };
                 let from = hand.begun.unwrap_or(begins);
-                there = (quiet == QUIET).then(|| from.elapsed().as_secs_f64() * 1000.0);
+                there = (quiet == QUIET).then(|| (self.now() - from) * 1000.0);
             }
         }
         let last = self.clock.number();
@@ -370,7 +382,7 @@ impl Trip {
         }
         let others = worked_before.zip(worked()).map(|(before, now)| {
             let [all, own] = [0, 1].map(|of| now[of] - before[of]);
-            (all - own).max(0.0) / begins.elapsed().as_secs_f64()
+            (all - own).max(0.0) / (self.now() - begins)
         });
         let before = if hand.begun.is_some() { Tick(0) } else { tick };
         let ticks = self.tick().0.saturating_sub(before.0);
@@ -528,7 +540,7 @@ impl Trip {
             self.presses(KeyCode::Escape);
         }
         if step.does.is_from_the_first_screen() && hand.begun.is_none() && seconds >= CHOOSES {
-            hand.begun = Some(Instant::now());
+            hand.begun = Some(self.now());
             if step.does == Does::Begins {
                 self.chooses(start::id(), "new-game", "start.new-game");
             } else {
@@ -583,8 +595,8 @@ struct Hand {
     sent: Tick,
     /// Whether the menu is open.
     is_open: bool,
-    /// When the player chose a game in the first screen.
-    begun: Option<Instant>,
+    /// When the player chose a game in the first screen, by [`Trip::now`].
+    begun: Option<f64>,
 }
 
 /// The way straight ahead from a place, on the ground, a point for every metre.
