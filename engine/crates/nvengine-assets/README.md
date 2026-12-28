@@ -146,7 +146,7 @@ What Bevy 0.20 needs to draw a skin:
 1. Load `Skeleton` and one `SkinnedModel` for each file of the figure, and wait until they are in their `Assets`.
 2. `let fit = matcher.fit((skeleton_path, &skeleton), (model_path, &model));` once for each pair. Everybody with the same two files shares it.
 3. One entity for each bone of the figure, with a `GlobalTransform` and no `Transform`. Without a `Transform`, Bevy's own propagation leaves it alone. It is needed because a `SkinnedMesh` names its bones as entities. They belong to the backend: no other crate sees them.
-4. One entity for each part, with `Mesh3d(part.mesh)`, its material, `DynamicSkinnedMeshBounds` and
+4. One entity for each part, with `Mesh3d(part.mesh)`, its material, a box (`Aabb` with `NoAutoAabb`) and
 
    ```rust
    SkinnedMesh {
@@ -159,7 +159,7 @@ What Bevy 0.20 needs to draw a skin:
 5. In each frame, before `PostUpdate`: `skeleton.places(&pose)` gives a `Place` for each bone in the space of the figure. The `GlobalTransform` of a bone is the place of the figure in this frame times `place.affine()`. Take that place from the `SceneFrame` and not from a `GlobalTransform`, which Bevy works out in `PostUpdate` only, or the skin is a frame late. Bevy uploads what changed.
 
 - A mesh of a `SkinnedModel` must not be drawn without its `SkinnedMesh`: Bevy chooses the pipeline by the attributes of the mesh and the bones by the component, and the two then do not fit. Load the file as a `Model` for that.
-- The place of the part's own entity does not move its corners. It matters for the box by which Bevy leaves out who is not seen, and `DynamicSkinnedMeshBounds` works that box out from the bones. The meshes have what it needs.
+- The place of the part's own entity does not move its corners. It matters for the box by which Bevy leaves out who is not seen. `entity_aabb_from_skinned_mesh_bounds` works that box out from the bones, and the meshes have what it needs. Write the box only when the bones changed: a part whose box was written goes to the graphics card again. `DynamicSkinnedMeshBounds` of Bevy writes it in every frame.
 - A mesh may have 256 bones where the graphics card has no storage buffers, and any number otherwise. No part here has more than 256.
 - A backend without entities can use `PartFit::matrices`, which gives what the shader multiplies a corner with, in the space of the figure.
 - For a test, `nvdata_nif::figure::Figure::to_file` and `nvdata_nif::motion::Motion::to_file` make the files of a figure from code, and `Skeleton::new` makes a skeleton without one.
