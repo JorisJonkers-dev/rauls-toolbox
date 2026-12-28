@@ -26,7 +26,7 @@ use bevy::render::sync_world::{RenderEntity, SyncToRenderWorld};
 use bevy::render::view::RetainedViewEntity;
 use bevy::render::{Extract, ExtractSchedule, RenderApp};
 use bevy::time::Time;
-use nvengine_render::{Scene, SceneFrame};
+use nvengine_render::{LightState, Scene, SceneFrame};
 use nvengine_settings::Settings;
 use nvengine_wgpu_seam::SceneCamera;
 
@@ -56,10 +56,7 @@ impl Eye {
         let glow = match settings.get(BLOOM).as_str() {
             ORIGINAL => place.and_then(|place| Glow::of(&place.bloom)),
             ENHANCED => {
-                let sky = frame.sky.as_ref().map(|sky| sky.light);
-                let light = frame.place.light.or(sky);
-                // The plain sky has no light of its own here, and it is always day under it.
-                let around = light.map_or(f32::MAX, |light| light.around.max_element());
+                let around = around(frame);
                 let place = place.map(|place| &place.bloom);
                 Glow::enhanced(settings.get(BLOOM_STRENGTH), around, place)
             }
@@ -88,6 +85,20 @@ impl Eye {
             Tonemapping::None
         }
     }
+}
+
+/// The brightest colour of the light from all sides, in the measure of a sky.
+fn around(frame: &SceneFrame) -> f32 {
+    let place = &frame.place;
+    let sky = frame.sky.as_ref().map(|sky| sky.light);
+    // The light of a place is only what a white surface gives back, also when it is that of a sky.
+    let measure = match &place.dome {
+        Some(_) if place.light.is_some() => LightState::OF_A_SKY,
+        _ => 1.0,
+    };
+    // The plain sky has no light of its own here, and it is always day under it.
+    let light = place.light.or(sky);
+    light.map_or(f32::MAX, |light| light.around.max_element() / measure)
 }
 
 /// Puts what the eye does on the camera when it is something else than before, and takes off what it no longer does.
@@ -224,11 +235,16 @@ pub fn set_speed(
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
     use std::time::Duration;
 
     use bevy::ecs::system::RunSystemOnce;
+    use bevy::math::Vec3;
     use bevy::render::view::ColorGrading;
+    use nvengine_render::SkyState;
+    use nvengine_render::place::DomeState;
     use nvengine_settings::SettingValue;
+    use nvengine_testkit::made_up_sky;
 
     use super::*;
 
@@ -282,6 +298,37 @@ mod tests {
         assert!(speed(&mut app, 0).iter().all(|share| share.is_finite()));
         app.world_mut().entity_mut(camera).remove::<AdaptsAtOnce>();
         assert_eq!(speed(&mut app, 16), slow);
+    }
+
+    #[test]
+    fn the_same_sky_is_as_bright_when_it_is_that_of_the_files() {
+        let light = |around: f32| LightState {
+            from: Vec3::Y,
+            direct: Vec3::ONE,
+            around: Vec3::new(0.0, around, 0.0),
+        };
+        let mut frame = SceneFrame::default();
+        assert_eq!(around(&frame).to_bits(), f32::MAX.to_bits());
+        frame.sky = Some(Arc::new(SkyState {
+            light: light(200.0),
+            ..made_up_sky()
+        }));
+        assert!((around(&frame) - 200.0).abs() < 1e-3);
+        frame.sky = None;
+        frame.place.light = Some(light(200.0 * LightState::OF_A_SKY));
+        assert!((around(&frame) - 90.48).abs() < 1e-3, "a room");
+        frame.place.dome = Some(DomeState {
+            model: "".into(),
+            above: Vec3::ZERO,
+            low: Vec3::ZERO,
+            horizon: Vec3::ZERO,
+            discs: Vec::new(),
+            night: None,
+            clear: 1.0,
+            spread: 0.0,
+            by_moon: false,
+        });
+        assert!((around(&frame) - 200.0).abs() < 1e-3);
     }
 
     #[test]

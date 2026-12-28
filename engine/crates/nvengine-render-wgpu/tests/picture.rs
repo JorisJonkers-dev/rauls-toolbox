@@ -20,6 +20,8 @@
 mod before;
 #[path = "picture/clouds.rs"]
 mod clouds;
+#[path = "picture/dome.rs"]
+mod dome;
 #[path = "picture/ground.rs"]
 mod ground;
 #[path = "picture/light.rs"]
@@ -190,6 +192,10 @@ fn of_the_sky(step: Step) {
         sky::no_bank_at_the_horizon,
     );
     step("the clouds are over the sky", clouds::over_the_sky);
+    step(
+        "the sky of the original comes from its files",
+        dome::of_the_original,
+    );
     step("another picture is seen at once", sky::other_maps);
     step("the moon of 2021 is that of NASA", sky::year_of_nasa);
 }
@@ -281,7 +287,7 @@ impl Shown {
         let files = people::files().into_iter().chain(turned::files());
         let files = files.chain(light::files()).chain(lit::files());
         let files = files.chain(shapes::files()).chain(surfaces::files());
-        let files = files.chain(clouds::files());
+        let files = files.chain(clouds::files()).chain(dome::files());
         let made_up = made_up.with_files(files);
         let folder = world::show(&mut app, target, &made_up, &Yard);
         // Else the picture stays empty on a card that refuses something, and nobody reads why.

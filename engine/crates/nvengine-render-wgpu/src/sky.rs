@@ -5,7 +5,8 @@
 //! A real sky is two things: one triangle over the whole picture, on which `sky.wesl` draws the air, the
 //! sun and the moon, and one small square for each star, which `stars.wesl` puts in its place. Both are
 //! as far away as a picture can show, so everything else is in front of them. The plain sky has neither.
-//! In front of either sky are the clouds of the weather, which are in [`clouds`].
+//! With the real sky off there is that of the original from the files of the game, which is in [`dome`]. In front of every sky are the
+//! clouds of the weather, which are in [`clouds`].
 
 #![allow(
     clippy::needless_pass_by_value,
@@ -13,6 +14,7 @@
 )]
 
 mod clouds;
+mod dome;
 
 use std::sync::Arc;
 
@@ -229,6 +231,7 @@ pub fn add(app: &mut App, backend: &WgpuBackend) {
         (paint, hide).chain().after(nvengine_loop::Stage::Present),
     );
     clouds::add(app, backend);
+    dome::add(app, backend);
 }
 
 /// The mark of what is drawn of a sky: the two entities of a real one, and the layers of clouds.

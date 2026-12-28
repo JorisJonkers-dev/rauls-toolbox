@@ -124,9 +124,29 @@ In a program of the engine there are six [settings](engine-settings.md):
   nearly hides it.
 - **How bright a night is in a made-up world without a weather, is a choice of this engine**, so that the ground can be seen. So are all
   colours of the sky.
-- **The real sky is on from the start**, as soon as a program knows the date. The original game has another sky. With the setting off,
-  the sky is the plain one, and pictures that are compared with the game are made that way.
+- **The real sky is on from the start**, as soon as a program knows the date. The original game has another sky. With the setting off
+  you see [that one](#the-sky-of-the-original-game), and pictures that are compared with the game are made that way. A made-up world
+  without a weather has the plain sky then.
 - Nothing in the game changes. The sky is only looked at.
+
+## The sky of the original game
+
+Switch off **Real sky** (`sky.real`) to see the sky that the files of your game have. It changes at once, in the middle of a game too.
+
+- **The air has the three colours of the weather**: one at the horizon, one above it and one at the top. How they lie on the sky is in
+  the model of the game, and the skies of New Vegas and of Fallout 3 are not the same.
+- **The sun, its glare, the moon and the stars are the pictures of the game.** The sun and its glare have the colour of the weather, so
+  they are orange in the evening and nearly gone in a storm.
+- **The day goes by the climate of the game**, and not by the date: in most lands the sun rises from five to nine or from six to eight.
+  The sun goes from the east over the south to the west. The moon goes the same way at night, comes out high above the horizon, and has
+  the phase of the game, which changes every three days.
+- **The light and the shadows come from this sun and this moon.** The light, the fog, the clouds and the colours of the picture follow
+  the same hours.
+- The settings for the size of the sun and the moon, for the stars and for the Milky Way are for the real sky alone. So are beams of
+  light in the air.
+
+Which colours and pictures there are is in the files. How they mix, where the sun and the moon stand and how large they look is a
+guess `[hypothesis]`, from the names and numbers of settings of the game. It waits for somebody who measures it in the original.
 
 ## NASA's part in it
 
@@ -148,8 +168,10 @@ A player reads both credits in the settings, in the description of `sky.real`.
 
 ## Limits and known faults
 
-- **What the original game does is left out**: when its sun rises and sets, its moon and its stars and its climates. Of the
-  files of its sky only the clouds are used.
+- **The real sky does not know the sky of the original game**: when its sun rises and sets, its moon and its stars. Of the files of
+  that sky it uses the clouds, and the colours of the air under thick ones.
+- **In the sky of the original** the glare is as strong as the weather says wherever you look, and it is not in front of a hill or a
+  house. The stars stand still.
 - **Of a weather there are its light, its fog and its clouds.** Its rain and its lightning are not drawn yet.
 - The clouds throw no shadow on the land, and the sun does not light their rims.
 - How thick the clouds are is one number for the whole sky. So under a sky that is nearly closed the sun does not come out when a hole

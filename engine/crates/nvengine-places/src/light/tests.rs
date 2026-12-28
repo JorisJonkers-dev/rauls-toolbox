@@ -9,10 +9,10 @@ use nvengine_assets::AssetPlugins;
 use nvengine_input::InputPlugins;
 use nvengine_loop::LoopPlugins;
 use nvengine_mirror::MirrorPlugins;
-use nvengine_render::place::FogState;
+use nvengine_render::place::{DomeState, FogState};
 use nvengine_render::{LightState, RenderPlugins, Scene, light_of_number};
 use nvengine_settings::SettingValue;
-use nvengine_sky::WeatherFog;
+use nvengine_sky::{WeatherDome, WeatherFog};
 use nvengine_world::WorldPlugins;
 use nvsim_actors::rows::person::PersonRow;
 use nvsim_actors::{FIRST, Look};
@@ -248,7 +248,10 @@ fn a_limit_makes_far_lamps_darker_and_takes_none_away_that_is_near() {
     assert_eq!(colours(&mut app), [(1, half()), (13, half() / 2.0)]);
     // The camera goes there.
     app.world_mut().resource_mut::<CameraState>().place.x = 11.0;
-    assert_eq!(colours(&mut app), [(1, half()), (13, half()), (24, half() / 2.0)]);
+    assert_eq!(
+        colours(&mut app),
+        [(1, half()), (13, half()), (24, half() / 2.0)]
+    );
 }
 
 #[test]
@@ -308,6 +311,60 @@ fn a_room_has_its_light_and_its_fog_and_outside_there_is_that_of_the_weather() {
     app.insert_resource(WeatherFog(None));
     rooms(&mut app, vec![]);
     assert_eq!(fog(&app), None);
+}
+
+#[test]
+fn the_sky_of_the_original_is_over_the_land_with_its_light_and_not_over_a_room() {
+    let mut app = app();
+    let street = Space::World(id(0, STREET));
+    let of_the_sky = LightState {
+        from: Vec3::Y,
+        direct: Vec3::ONE,
+        around: Vec3::X,
+    };
+    let dome = |clear| DomeState {
+        model: "sky.nif".into(),
+        above: Vec3::X,
+        low: Vec3::Y,
+        horizon: Vec3::Z,
+        discs: Vec::new(),
+        night: None,
+        clear,
+        spread: 0.0,
+        by_moon: false,
+    };
+    let mut seen = |space, sky: Option<f32>, rooms| {
+        app.insert_resource(CameraSpace(Some(space)));
+        app.insert_resource(WeatherDome(sky.map(|clear| (dome(clear), of_the_sky))));
+        app.world_mut().resource_mut::<Next>().rooms = rooms;
+        app.update();
+        let place = &app.world().resource::<Scene>().frame().place;
+        (place.light, place.dome.as_ref().map(|dome| dome.clear))
+    };
+    let hall = vec![delta(vec![(HALL, lit())], vec![], &[])];
+    let of_the_hall = Some(room::light(&lit().light.unwrap()));
+    assert_eq!(seen(inside(HALL), Some(1.0), hall), (of_the_hall, None));
+    assert_eq!(
+        seen(street, Some(1.0), vec![]),
+        (Some(of_the_sky), Some(1.0))
+    );
+    assert_eq!(
+        seen(street, Some(0.5), vec![]),
+        (Some(of_the_sky), Some(0.5))
+    );
+    // In a room that behaves like the outside it stays.
+    let like_outside = LitRoom {
+        is_like_outside: true,
+        ..lit()
+    };
+    let shed = vec![delta(vec![(SHED, like_outside)], vec![], &[])];
+    assert_eq!(
+        seen(inside(SHED), Some(0.5), shed),
+        (Some(of_the_sky), Some(0.5))
+    );
+    assert_eq!(seen(inside(HALL), Some(0.5), vec![]), (of_the_hall, None));
+    // With the real sky, or without a weather, there is none.
+    assert_eq!(seen(street, None, vec![]), (None, None));
 }
 
 /// The body of the player here.

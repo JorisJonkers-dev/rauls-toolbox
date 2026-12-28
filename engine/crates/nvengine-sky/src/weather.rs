@@ -30,6 +30,7 @@ use nvengine_render::{LightState, light_of_number};
 use nvengine_world::CameraSpace;
 use nvengine_world::axes::UNITS_PER_METRE;
 use nvsim_core::{Forms, ProjectionDelta};
+use nvsim_weather::forms::climate::Climate;
 use nvsim_weather::forms::weather::{Color, ColorKind, Fog, KINDS, TIMES, TimeOfDay, Weather};
 use nvsim_weather::rows::weather::WeatherRow;
 use nvsim_world::Space;
@@ -71,6 +72,11 @@ impl GameWeather {
         let (Space::World(space) | Space::Inside(space)) = space;
         let mut rows = self.rows.values();
         rows.find(|row| row.is_outside && row.space == space)
+    }
+
+    /// The climate in this space.
+    pub fn climate<'a>(&self, forms: Forms<'a>, space: Option<Space>) -> Option<&'a Climate> {
+        forms.get(self.row(space?)?.climate?)
     }
 
     /// The colours of the weather in this space.
@@ -165,10 +171,12 @@ pub struct Colours {
     cover: f32,
     /// How much they spread the light of the sun over it, from 0 to 1.
     spread: f32,
+    /// How much of the glare of the sun is there, from 0 to 1.
+    glare: f32,
 }
 
 impl Colours {
-    fn of(weather: &Weather) -> Self {
+    pub fn of(weather: &Weather) -> Self {
         let mut colours = weather.colors.map(|times| times.map(by_number));
         for time in [TimeOfDay::Noon, TimeOfDay::Midnight] {
             let filled = filled(weather, time);
@@ -181,6 +189,7 @@ impl Colours {
             fog: [&weather.fog_by_day, &weather.fog_by_night].map(Thickness::of),
             cover: 0.0,
             spread: 0.0,
+            glare: f32::from(weather.sun_glare) / 255.0,
         }
     }
 
@@ -196,6 +205,7 @@ impl Colours {
         }
         mixed.cover = mixed.cover.lerp(other.cover, share);
         mixed.spread = mixed.spread.lerp(other.spread, share);
+        mixed.glare = mixed.glare.lerp(other.glare, share);
         mixed
     }
 
@@ -207,13 +217,27 @@ impl Colours {
 
     /// The same as light that a screen shows as this number.
     fn shown(&self, kind: ColorKind, times: [(TimeOfDay, f32); 2]) -> Vec3 {
-        LinearRgba::from(Srgba::from_vec3(self.number(kind, times))).to_vec3()
+        light_on_screen(self.number(kind, times))
+    }
+
+    /// The number of a kind with the sun here.
+    pub fn number_at(&self, kind: ColorKind, sun: SunPlace) -> Vec3 {
+        self.number(kind, sun.times_with_the_night())
+    }
+
+    /// The same as light that a screen shows as this number.
+    pub fn shown_at(&self, kind: ColorKind, sun: SunPlace) -> Vec3 {
+        self.shown(kind, sun.times_with_the_night())
+    }
+
+    /// How much of the glare of the sun is there, from 0 to 1.
+    pub const fn glare(&self) -> f32 {
+        self.glare
     }
 
     /// The colours of the sky with the sun here: straight up, and at the horizon.
     pub fn air(&self, sun: SunPlace) -> [Vec3; 2] {
-        let times = sun.times_with_the_night();
-        [ColorKind::SkyAbove, ColorKind::Horizon].map(|kind| self.shown(kind, times))
+        [ColorKind::SkyAbove, ColorKind::Horizon].map(|kind| self.shown_at(kind, sun))
     }
 
     /// How much of the light of the sun comes through the clouds as it is.
@@ -260,6 +284,11 @@ impl Colours {
     }
 }
 
+/// The light that a screen shows for a number.
+pub fn light_on_screen(number: Vec3) -> Vec3 {
+    LinearRgba::from(Srgba::from_vec3(number)).to_vec3()
+}
+
 /// How much of these two times is night.
 fn share_of_the_night(times: [(TimeOfDay, f32); 2]) -> f32 {
     let at_night = times
@@ -294,12 +323,37 @@ pub struct SunPlace {
 
 impl SunPlace {
     /// High at noon, for a game that does not say where its sun is.
-    const NOON: Self = Self {
+    pub const NOON: Self = Self {
         height: 60.0,
         highest: 60.0,
         lowest: -60.0,
         rises: false,
     };
+
+    /// How high the sun of [`NOON`](Self::NOON) is while it rises: at 0 it is night, at 1 day, and between them are the colours of
+    /// the rising.
+    pub fn at_the_rising(part: f32) -> f32 {
+        if part < 0.5 {
+            NIGHT.lerp(LOW, 2.0 * part)
+        } else {
+            LOW.lerp(HIGH, 2.0 * part - 1.0)
+        }
+    }
+
+    /// The same by day, from its beginning at 0 to noon at 1.
+    pub fn by_day(part: f32) -> f32 {
+        HIGH.lerp(Self::NOON.highest, part)
+    }
+
+    /// The same at night, from its beginning at 0 to its middle at 1.
+    pub fn at_night(part: f32) -> f32 {
+        NIGHT.lerp(Self::NOON.lowest, part)
+    }
+
+    /// How much of it is night, from 0 to 1.
+    pub fn night(self) -> f32 {
+        share_of_the_night(self.times_with_the_night())
+    }
 
     /// The two times of the day between which the sun is. The first has this share and the other one the rest.
     ///
@@ -331,7 +385,7 @@ impl SunPlace {
     }
 
     /// The whole day and the night, for all that is not the light of the sun or of the moon itself.
-    fn times_with_the_night(self) -> [(TimeOfDay, f32); 2] {
+    pub fn times_with_the_night(self) -> [(TimeOfDay, f32); 2] {
         if self.height >= LOW {
             return self.times();
         }
@@ -399,7 +453,8 @@ pub fn tell(
     fog.set_if_neq(WeatherFog(is_fog));
 }
 
-/// Where the sun is now where the game is set, also when the sky is not the real one.
+/// Where the sun is now. With the real sky off that is by the times of the climate, and otherwise as it really is where the game is
+/// set.
 #[derive(Resource, Debug, Default)]
 // state: presentation
 pub struct TheSun(pub Option<SunPlace>);

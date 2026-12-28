@@ -30,7 +30,7 @@ use bevy::math::Rect;
 use nvdata_resolve::FormId;
 
 pub use clouds::{CloudState, CloudsState};
-pub use dome::{DiscState, DomeState, NightState};
+pub use dome::{DISCS, DiscState, DomeState, MaskState, NightState};
 pub use effects::{EdgeState, EffectState, EffectsState, FillState, HolesState};
 pub use emitter::EmitterState;
 pub use far::{FarBlockState, FarId, FarPictures};

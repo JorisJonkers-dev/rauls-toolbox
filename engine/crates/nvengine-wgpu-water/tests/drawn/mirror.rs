@@ -173,11 +173,15 @@ pub fn of_the_largest_water() {
     };
     lake.place().waters.insert(id(2), small);
     lake.place().dome = Some(DomeState {
+        model: "".into(),
         above: Vec3::Y,
+        low: Vec3::Y,
         horizon: Vec3::Y,
-        below: Vec3::ZERO,
         discs: Vec::new(),
         night: None,
+        clear: 1.0,
+        spread: 0.0,
+        by_moon: false,
     });
     lake.wall(20.0, RED);
     lake.set(REFLECTIONS, "land-and-buildings");
