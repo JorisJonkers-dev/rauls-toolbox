@@ -41,8 +41,9 @@ use nvengine_assets::{AssetLoader, Loads, TextureKind};
 use nvengine_input::ActionId;
 use nvengine_loop::{RunningGame, Stage};
 use nvengine_settings::{SettingValue, Settings};
+use nvengine_testkit::MadeUpWorld;
 use nvengine_testkit::places::village::Village;
-use nvengine_testkit::places::{Place as _, Size};
+use nvengine_testkit::places::{Hills, Place as _, Size};
 use nvengine_ui::screens::loading::hints::{HINTS, actions};
 use nvengine_ui::screens::{load, loading, start};
 use nvengine_ui::{PlainText, Theme};
@@ -91,12 +92,13 @@ fn ask(
     }
 }
 
+const SMALL: Size = Size {
+    cells_around: 1,
+    pixels: 16,
+};
+
 fn begin(home: &TempDir) -> (Hands, Saltwell) {
-    let small = Size {
-        cells_around: 1,
-        pixels: 16,
-    };
-    let mut village = saltwell(small, Village::MORNING, home.path());
+    let mut village = saltwell(SMALL, Village::MORNING, home.path());
     let Names(names) = &mut village.play.names;
     for (space, name) in [(Village.space(), "Saltwell"), (cellar(), "The dry cellar")] {
         let (Space::World(form) | Space::Inside(form)) = space;
@@ -221,18 +223,17 @@ fn the_loading_screen_stays_until_the_first_ticks_need_no_file() {
     // The thread that reads the models of the game beforehand gets them when the test wants.
     let (goes_on, may_go_on) = channel::<()>();
     let may_go_on = Arc::new(Mutex::new(may_go_on));
-    let mut play = hands.app.world_mut().resource_mut::<Play>();
-    let starts = Arc::clone(&play.starts);
-    play.starts = Arc::new(move |grants| {
+    let world = MadeUpWorld::of(&[&Hills, &Village]).size(SMALL);
+    let world = world.and("The Hour.esp", Village::hour(Village::MORNING));
+    hands.app.world_mut().resource_mut::<Play>().starts = Arc::new(move |grants| {
         let may_go_on = Arc::clone(&may_go_on);
-        let game = starts(grants)?.with_models(move |_| {
+        world.begin_with(grants, move |_| {
             if std::thread::current().name() == Some("ahead") {
                 // It is an error as soon as the test has let go.
                 let _ = may_go_on.lock().unwrap().recv();
             }
             Err(ErrorKind::NotFound.into())
-        });
-        Ok(game)
+        })
     });
     begins(&mut hands, "new-game");
     // Somebody plays, so frames have a limit.

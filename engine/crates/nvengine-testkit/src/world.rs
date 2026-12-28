@@ -118,17 +118,34 @@ impl MadeUpWorld {
     ///
     /// Panics like [`MadeUpWorld::plugins`].
     pub fn begin(&self, grants: Grants) -> Result<Simulation, String> {
+        let bones = [person::skeleton()].into_iter().chain(hound::files());
+        let bones: BTreeMap<_, _> = bones.collect();
+        self.begin_with(grants, move |path| {
+            let bytes = bones.get(&path.replace('\\', "/")).cloned();
+            bytes.ok_or_else(|| io::ErrorKind::NotFound.into())
+        })
+    }
+
+    /// The same game with models that come from `read`. A game keeps the first reader that it gets, so nobody can give it another
+    /// one later.
+    ///
+    /// # Errors
+    ///
+    /// Fails like [`MadeUpWorld::begin`].
+    ///
+    /// # Panics
+    ///
+    /// Panics like [`MadeUpWorld::plugins`].
+    pub fn begin_with(
+        &self,
+        grants: Grants,
+        read: impl Fn(&str) -> io::Result<Vec<u8>> + Send + Sync + 'static,
+    ) -> Result<Simulation, String> {
         let plugins = self.plugins();
         let setup = setup(&plugins, grants);
         let functions = nvsim_testkit::village::functions();
         let started = Simulation::start_with(functions, setup, |plugin| plugins.open(plugin));
         let (simulation, problems) = started.map_err(|why| why.to_string())?;
-        let bones = [person::skeleton()].into_iter().chain(hound::files());
-        let bones: BTreeMap<_, _> = bones.collect();
-        let read = move |path: &str| {
-            let bytes = bones.get(&path.replace('\\', "/")).cloned();
-            bytes.ok_or_else(|| io::ErrorKind::NotFound.into())
-        };
         match problems.first() {
             None => Ok(simulation.with_models(read)),
             Some(problem) => Err(format!("a record is wrong: {problem:?}")),
