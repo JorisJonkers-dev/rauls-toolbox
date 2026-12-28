@@ -77,6 +77,14 @@ impl<A: EngineAsset> Loads<A> {
     pub fn pending(&self) -> usize {
         self.loading.len()
     }
+
+    /// How many of them another thread still reads. The next frame takes all others. Whoever wants every run to be alike lets no
+    /// frame begin before this is zero.
+    #[must_use]
+    pub fn reading(&self) -> usize {
+        let loading = self.loading.iter();
+        loading.filter(|one| !one.task.is_finished()).count()
+    }
 }
 
 /// Gives an engine asset for a file of the game.

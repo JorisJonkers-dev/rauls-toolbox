@@ -18,6 +18,7 @@ use bevy::time::{Real, Time};
 use nvdata_resolve::FormId;
 use nvengine_input::send;
 use nvengine_loop::RunningGame;
+use nvengine_render::SceneSystems;
 use nvengine_ui::UiModel;
 use nvengine_ui::screens::conversation::{self, Seen, Talk, What, Wish};
 use nvengine_ui_bevy::{Answered, MenuSystems, Menus, Playing, open_pause};
@@ -42,7 +43,8 @@ impl Plugin for TalkPlugin {
             Update,
             (follow, draw)
                 .chain()
-                .after(session::follow)
+                .after(session::tell)
+                .before(SceneSystems)
                 .in_set(MenuSystems::Follow),
         );
     }

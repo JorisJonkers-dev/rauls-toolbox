@@ -25,6 +25,16 @@ A save waits up to 30 frames for its picture, which `Shots` of `nvengine-render-
 
 What is in front of the player is found by his look and a rough size for everything of one kind, up to three metres away. A wall does not stop the look yet. The size, the distance, the six seconds of a note and the key are choices of this engine.
 
+### The order of a frame
+
+A frame has the stages of [nvengine-loop](../nvengine-loop). In the last one, `Present`, whoever has to do with the game has a fixed turn:
+
+1. The menus hear the player, the engine's own menus follow, then the game begins, ends or is loaded (`session.rs`), then the conversation follows (`talk.rs`), and then it is settled which menu is open. That is the order of `MenuSystems`.
+2. The world rests or goes on (`rest.rs`), the pointer is held or let go (`pointer.rs`), and what stands beside the world is worked out (`beside.rs`).
+3. The scene (`SceneSystems` of [nvengine-render](../nvengine-render)) and the sounds are made of that.
+
+Two steps that share the game or the menus always need an order. Without one the state of a new game was another one after its first 31 ticks when the threads took the steps in another order, and with several players each machine has to have the same game. A test in `tests/walk.rs` looks through all steps of a frame and names two that have none.
+
 ## The run log
 
 `run_log::start` starts the log of a run with `nvdiag-log`, or joins the run of the launcher that started the engine. It is here because one crate has to do it for the program; every other crate of the engine writes with the `tracing` macros. The folders of the launch plan have a name in the log, such as `$GAME` and `$MODS`, and other paths are hidden.

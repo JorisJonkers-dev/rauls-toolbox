@@ -23,7 +23,7 @@ mod reference;
 use bevy::app::{App, Plugin, PluginGroup, PluginGroupBuilder, Update};
 use bevy::ecs::schedule::IntoScheduleConfigs;
 use nvengine_loop::Stage;
-use nvengine_mirror::MirrorPlugin;
+use nvengine_mirror::{ApplySystems, MirrorPlugin};
 use nvengine_settings::declare;
 
 pub use camera::CameraSystems;
@@ -46,7 +46,10 @@ impl Plugin for CellsPlugin {
             .init_resource::<Near>()
             .init_resource::<Portion>()
             .configure_sets(Update, camera)
-            .add_systems(Update, cells::ask.in_set(Stage::Mirror));
+            .add_systems(
+                Update,
+                cells::ask.in_set(Stage::Mirror).before(ApplySystems),
+            );
     }
 }
 
