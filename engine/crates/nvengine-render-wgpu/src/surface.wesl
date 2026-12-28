@@ -20,8 +20,8 @@ import bevy_pbr::render::{
     pbr_types::{PbrInput, StandardMaterial, STANDARD_MATERIAL_FLAGS_ALPHA_MODE_BLEND, STANDARD_MATERIAL_FLAGS_ALPHA_MODE_RESERVED_BITS, STANDARD_MATERIAL_FLAGS_DOUBLE_SIDED_BIT, STANDARD_MATERIAL_FLAGS_UNLIT_BIT},
 };
 import nvengine_wgpu_seam::{
-    gloss::{reflectance_by_colour, roughness_of}, light::lit, mixture::mixture::mixed, numbers::{by_power, to_light, to_number},
-    own_light::{added, mark, mark_of_lamps},
+    gloss::{reflectance_by_colour, roughness_of}, light::lit, numbers::{by_power, to_light, to_number},
+    own_light::{added, hiding, mark, mark_of_lamps},
     place::{ViewValues, added_behind_fog, before_fog, behind_fog, fog_before, multiplied_behind_fog},
     roofs::{Roofs, around, open_sky}, wet::{ABOVE, mirrors_the_sky, wetted}, surface::bumps::{along_corners, along_pixels, in_world, way_of},
 };
@@ -359,7 +359,7 @@ fn fragment(in: VertexOutput) -> FragmentOutput {
         seen = behind_fog(seen, place, view.world_position, now);
         @if(SMOKE)
         colour.a *= soft(in.position, SOFT, now);
-        out.color = vec4(mixed(seen), colour.a);
+        out.color = hiding(seen, colour.a);
     }
     return out;
 }
@@ -440,7 +440,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     @if(SHINES && !BY_ALPHA)
     out.color = added(out.color.rgb, 1.0, now);
     @if(!SHINES)
-    out.color = vec4(mixed(out.color.rgb), out.color.a);
+    out.color = hiding(out.color.rgb, out.color.a);
     // In a mixture the alpha says how much of the part is seen.
     @if(!SHINES)
     if (flags & STANDARD_MATERIAL_FLAGS_ALPHA_MODE_RESERVED_BITS) != STANDARD_MATERIAL_FLAGS_ALPHA_MODE_BLEND && colour.a >= 1.0 {

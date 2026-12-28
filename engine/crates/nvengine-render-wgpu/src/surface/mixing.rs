@@ -8,9 +8,7 @@
 use bevy::color::{Alpha, LinearRgba};
 use bevy::material::AlphaMode;
 use bevy::pbr::StandardMaterial;
-use bevy::render::render_resource::{
-    BlendComponent, BlendFactor, BlendOperation, BlendState, RenderPipelineDescriptor,
-};
+use bevy::render::render_resource::RenderPipelineDescriptor;
 use nvengine_assets::material::{Compare, Factor, Mixture};
 use nvengine_assets::{AlphaUse, Part};
 use nvengine_wgpu_seam::own_light;
@@ -79,6 +77,8 @@ impl Mixing {
     /// The words for `surface.wesl`.
     pub fn words(self) -> impl Iterator<Item = &'static str> {
         let factors = self.factors.unwrap_or([Factor::Alpha, Factor::NotAlpha]);
+        let [own, behind] = factors;
+        let hides = (!self.shines).then(|| own_light::word(own, behind));
         [
             (adds(factors), "ADDS"),
             (multiplies(factors), "MULTIPLIES"),
@@ -91,6 +91,7 @@ impl Mixing {
         ]
         .into_iter()
         .filter_map(|(is_on, word)| is_on.then_some(word))
+        .chain(hides.flatten())
     }
 
     /// Lets the graphics card mix as the file says.
@@ -102,14 +103,7 @@ impl Mixing {
                 target.blend = Some(if self.shines {
                     own_light::ADDED
                 } else {
-                    BlendState {
-                        color: BlendComponent {
-                            src_factor: factor(own),
-                            dst_factor: factor(behind),
-                            operation: BlendOperation::Add,
-                        },
-                        alpha: BlendComponent::OVER,
-                    }
+                    own_light::mixture(own, behind)
                 });
             }
         }
@@ -129,20 +123,6 @@ fn adds([_, behind]: [Factor; 2]) -> bool {
 /// Whether white leaves what is behind as it is.
 fn multiplies([own, behind]: [Factor; 2]) -> bool {
     behind == Factor::Colour || (own, behind) == (Factor::BehindColour, Factor::Zero)
-}
-
-/// The picture itself has an alpha of 1. More than that is a mark of [`own_light`] and counts for no mixture.
-const fn factor(factor: Factor) -> BlendFactor {
-    match factor {
-        Factor::One | Factor::BehindAlpha => BlendFactor::One,
-        Factor::Zero | Factor::NotBehindAlpha | Factor::AlphaSaturated => BlendFactor::Zero,
-        Factor::Colour => BlendFactor::Src,
-        Factor::NotColour => BlendFactor::OneMinusSrc,
-        Factor::BehindColour => BlendFactor::Dst,
-        Factor::NotBehindColour => BlendFactor::OneMinusDst,
-        Factor::Alpha => BlendFactor::SrcAlpha,
-        Factor::NotAlpha => BlendFactor::OneMinusSrcAlpha,
-    }
 }
 
 /// Gives a material the alpha of a part. `surface.wesl` finds the numbers of the cut and of the angles in two places that Bevy has
@@ -236,14 +216,5 @@ mod tests {
             tinted: false,
         };
         assert!(!is_seen(&part(Some(hot_air))));
-    }
-
-    #[test]
-    fn no_mixture_of_a_file_asks_for_the_alpha_of_the_picture() {
-        for one in Factor::ALL {
-            let mut mixture = own_light::ADDED;
-            mixture.color.src_factor = factor(one);
-            assert!(!own_light::reads_the_mark(&mixture), "{one:?}");
-        }
     }
 }

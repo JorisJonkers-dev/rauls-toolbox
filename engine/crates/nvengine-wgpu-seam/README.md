@@ -19,6 +19,7 @@ Role: `adapter`. The design is in [original-places.md](../../../docs/design/orig
 | `mixture::draw`, `nvengine_wgpu_seam::mixture` | What a material that one can see through calls in its `specialize`, and `mixed`, through which its shader gives its colour: see [what one can see through](#what-one-can-see-through). `mixture::IsLightAgain` is the set of the pass after which the picture is light again |
 | `nvengine_wgpu_seam::mixture::soft` | `soft(position, over, values)`: how much is left of a pixel of smoke before a wall, from 0 to 1. It is 1 without `ViewValues::soft` and for a camera without a picture of depths |
 | `own_light::ADDED`, `nvengine_wgpu_seam::own_light` | What a material of fire is mixed with and gives back, `added`, so that a pass after the scene knows how much of a pixel shines by itself: `is_a_light`. What a lamp lights says with `mark_of_lamps` how much of its hue it has from that: `is_of_lamps` |
+| `own_light::mixture`, `own_light::word` | How a thing is mixed by the two factors of its file, and what its shader has to know for `hiding`: see [what becomes of the mark](#what-becomes-of-the-mark) |
 | `nvengine_wgpu_seam::surface::bumps` | The piece for a material whose files have directions: `way_of` reads one, and `in_world` turns it to where the texture lies |
 | `RoofValues`, `ROOFS`, `nvengine_wgpu_seam::roofs` | [The roofs](#the-roofs) of the place, the buffer with them on the graphics card, and the piece that asks how much of the sky is open over a place |
 | `nvengine_wgpu_seam::wet` | The piece that makes a surface [wet](#what-gets-wet): `wetted` |
@@ -157,16 +158,37 @@ So the picture has numbers while such parts are drawn. One pass turns it before 
 | A material that | Does this |
 | --- | --- |
 | is mixed with what is behind it | Calls `mixture::draw(descriptor, key.mesh_key)` at the end of its `specialize`, and gives `mixed(light)` to the picture instead of `light`. The alpha stays as it is |
+| is mixed by the factors of its file | Does the same with the mixture `own_light::mixture`, and gives back `hiding(light, alpha)` |
 | only adds light of its own, such as fire | Does the same, has the mixture `own_light::ADDED` and gives back `added(light, alpha, values)` |
 | copies what is behind it, such as water that bends it | Nothing: it is drawn before the first pass, and gives light |
 
 - **Fire** adds its number in the original look, as in the games `[hypothesis]`: two flames of a half are white together. With `ViewValues::adds_light` it adds its light, so it keeps its colour before a bright sky and a faint beam stays faint before a wall. The picture has numbers all the same then. The mark of the fire in the alpha says how much of a pixel is such light, and the second pass takes that out before it turns the rest. Which of the three colours it has is what came on top of the numbers from before the first pass, which are kept in a picture with a step for each of a screen. Where smoke is before the fire too, its colour is a little nearer to that of the smoke.
 - **Light in the air** adds its number in each look, whatever `ViewValues::adds_light` says. Its sheets are so faint that with their light they would be a veil: a tenth of white adds 89 of 255 to a black wall as light, and 26 as a number. It has no mark either, because it belongs to the air of the place
-- **The alpha of the picture is the mark of what shines by itself and of the light of lamps, and nothing else.** It is 1, and `added` and `mark` of `own_light.wesl` alone add to it. `mark_of_lamps` alone takes from it, a sixty-fourth at most and only with `ViewValues::lamps_have_a_mark`, for the part of the hue of a surface that lamps give it. Smoke, a stain or glass over such a surface gives back by its alpha what it hides. Between the two passes nobody reads it: a mixture that asks for it stops a test (`own_light::reads_the_mark`). The second pass reads it, and after that the colours of the place do. The last of the two gives back what the lamps took. A finished picture has 8 bits, where everything from 1 on is 1, so a screenshot, a picture beside a save and the preview in the settings are whole
+- **A lamp or a sign that hides what is behind it** has a mark too, for the colours of the place. In the picture of numbers it has a number like a wall, and glass and smoke before it mix that. So the option for fire changes nothing on it. The numbers from before keep its mark, and only what the mark has grown by since then is fire. With a fire, a sign behind it and smoke before both, a small part of the fire counts as a number.
+- **The alpha of the picture is the mark of what shines by itself and of the light of lamps, and nothing else.** It is 1, and `added` and `mark` of `own_light.wesl` alone add to it. `mark_of_lamps` alone takes from it, a sixty-fourth at most and only with `ViewValues::lamps_have_a_mark`, for the part of the hue of a surface that lamps give it. What hides the light [takes its part of the mark](#what-becomes-of-the-mark). Between the two passes nobody reads it: a mixture that asks for it stops a test (`own_light::reads_the_mark`). The second pass reads it, and after that the colours of the place do. The last of the two gives back what the lamps took. A finished picture has 8 bits, where everything from 1 on is 1, so a screenshot, a picture beside a save and the preview in the settings are whole
 - **The heart of a fire** is yellow in both looks. In the original one that comes by itself: the numbers of many flames are more than a screen has, red first and green after it. With light the second pass does the same with the hue and leaves how bright it is. It goes from red to yellow and not beyond, and a flame of another colour keeps its hue. That is a choice of this engine
 - **Only a camera with `Hdr` and one sample** has numbers, and in every place of a game the camera has `Hdr`, because the colours of the place need it. With several samples light is mixed as before.
 - **What comes after what one can see through**, such as light in dust, is drawn after `IsLightAgain`.
 - While the two passes are compiled nothing is drawn that one can see through, or it would be far too bright for some pictures.
+
+#### What becomes of the mark
+
+What a thing leaves of the colour behind it, it leaves of the mark. Otherwise light would be taken for a number or a number for light, and a sign behind glass would be dark. These are all ways of mixing in the files of a Tale of Two Wastelands installation, `[observed]` by a count of the factors of all models. A white thing has a colour of 1, and a clear one an alpha of 0.
+
+| Its own factor, and that of what is behind | Parts, systems of particles | What is left of the colour behind it | What is left of the mark | Such as |
+| --- | --: | --- | --- | --- |
+| alpha, rest of the alpha | 7,737, 1,202 | The rest of the alpha | The same | Smoke, glass, leaves |
+| 0, rest of the alpha | 3, 0 | The rest of the alpha | The same | A stain that is black |
+| alpha, 1 | 2,916, 596 | All of it | All of it | Fire, and dirty glass with light on it |
+| 1, 1 | 371, 9 | All of it | All of it | The same without an alpha |
+| colour, 1 | 12, 0 | All of it | All of it | Light in the air |
+| 0, colour | 1,207, 0 | Its colour times that of the thing | As much as of the brightest of the three | A painted shadow |
+| colour, colour | 3, 0 | The same, and the square of its own colour comes on top | The same | |
+| alpha, colour | 4, 0 | Its colour times that of the thing | All of it, because the colour needs the alpha | |
+| 1, 0, or none | 4, 91 | Nothing | Nothing | What hides everything and is drawn late |
+| colour, 0, and 0, 0 | 2, 0 | Nothing | Nothing | |
+
+What shines by itself, such as fire, adds its own mark on top. A colour of what is behind as the first factor and 0 as the second is another way to write a painted shadow. No file has it, and it is drawn like one. A way that no file has and that does not go by the alpha leaves the mark as it is.
 
 ## Who fills it
 
@@ -180,7 +202,7 @@ The light of a sky is worked out by the backend, so `ViewValues::of` has none fo
 
 The unit tests need no graphics card. `tests/part.rs` draws a made-up part through the seam and counts pixels: a lamp of the scene is a square of its colour, in its place and in its size, as seen from the camera of the scene. The shader draws the square without its colour when one of the values of the view is another than the one that the scene has. Then the square is white, and the test compares the light around and the fog on it with numbers that are worked out by hand.
 
-`tests/mixture.rs` puts glass, flames and a lamp before a black, a grey and a white wall, in one and in several layers, and compares each with what its numbers or its light give, within 2 of 255: without `Hdr`, with it, with flames that add light, in a quarter of the picture and with four samples.
+`tests/mixture.rs` puts glass, flames and a lamp before a black, a grey and a white wall, in one and in several layers, and compares each with what its numbers or its light give, within 2 of 255: without `Hdr`, with it, with flames that add light, in a quarter of the picture and with four samples. Then a flame and a sign are behind two panes of each way of mixing in the table above, with four alphas and with smoke before them.
 
 `tests/pictures.rs` shows the normals and the movement on the pane and compares every pixel with what the places of a box and of the camera give: the box turns and is carried, the camera turns and walks, and between that everything rests. It does so with one sample and with four, in the whole picture and in a quarter of it. Then a material moves its corners by the time and the wind.
 

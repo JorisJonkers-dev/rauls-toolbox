@@ -62,6 +62,18 @@ fn added(light: vec3<f32>, alpha: f32, values: ViewValues) -> vec4<f32> {
     return vec4(light * alpha, brightest(light) * alpha);
 }
 
+/// What a material gives back that is mixed by the factors of its file, with `own_light::mixture`: its colour, and in the alpha how
+/// much it hides of what is behind it. As much goes from the mark. What only adds to the picture hides nothing, whatever it gives back.
+fn hiding(light: vec3<f32>, alpha: f32) -> vec4<f32> {
+    let colour = mixed(light);
+    @if(HIDES_BY_COLOUR)
+    return vec4(colour, 1.0 - min(brightest(colour), 1.0));
+    @elif(HIDES_ALL)
+    return vec4(colour, 1.0);
+    @else
+    return vec4(colour, alpha);
+}
+
 /// How much of a pixel of the finished scene is fire or a lamp, from 0 to 1.
 ///
 /// It is the share of what shines by itself in the light of the pixel. A faint beam of light in the dust belongs to the air of the
