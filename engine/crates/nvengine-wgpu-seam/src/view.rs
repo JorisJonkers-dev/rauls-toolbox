@@ -55,6 +55,8 @@ pub struct ViewValues {
     pub near: Option<Rect>,
     /// What shines adds its light to what is behind it, and not its number. The game has nothing like it.
     pub adds_light: bool,
+    /// Smoke and mist get thinner where they touch something. The game has nothing like it.
+    pub soft: bool,
 }
 
 impl ViewValues {
@@ -81,6 +83,7 @@ impl ViewValues {
             wind: place.wind,
             near: place.near,
             adds_light: false,
+            soft: false,
         }
     }
 
@@ -102,8 +105,10 @@ impl ViewValues {
             fog,
             near,
             adds_light,
+            soft,
             ..
         } = *self;
+        let [was, blew_east, blew_south, _] = before;
         let (colour, power, range) = fog.map_or((Vec3::ZERO, 1.0, [0.0; 4]), |fog| {
             // A place that goes on has nothing past which it ends.
             let end = fog.end.unwrap_or(f32::MAX);
@@ -121,7 +126,7 @@ impl ViewValues {
                 f32::from(u8::from(adds_light)),
             ],
             [near.min.x, near.min.y, near.max.x, near.max.y],
-            before,
+            [was, blew_east, blew_south, f32::from(u8::from(soft))],
             above.extend(0.0).into(),
         ]
     }

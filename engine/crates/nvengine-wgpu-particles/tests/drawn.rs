@@ -14,8 +14,17 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use bevy::app::App;
-use bevy::color::{LinearRgba, Srgba};
-use bevy::math::{Quat, Vec3};
+use bevy::asset::Assets;
+use bevy::camera::Camera3d;
+use bevy::color::{Color, LinearRgba, Srgba};
+use bevy::core_pipeline::prepass::DepthPrepass;
+use bevy::ecs::entity::Entity;
+use bevy::ecs::query::With;
+use bevy::math::{Quat, Vec2, Vec3};
+use bevy::mesh::{Mesh, Mesh3d};
+use bevy::pbr::{MeshMaterial3d, StandardMaterial};
+use bevy::shape::Plane3d;
+use bevy::transform::components::Transform;
 use effects::{Made, emitter};
 use nvdata_nif::particles::{EmitterShape, ModifierKind, Particles, SystemKind};
 use nvdata_resolve::FormId;
@@ -26,7 +35,7 @@ use nvengine_looks::LooksPlugins;
 use nvengine_render::place::{EmitterState, FogState, Place, SourceId};
 use nvengine_render::{CameraState, LightState};
 use nvengine_settings::{SettingValue, Settings};
-use nvengine_wgpu_particles::{Drawn, PARTICLE_DENSITY, ParticlesPlugins};
+use nvengine_wgpu_particles::{Drawn, PARTICLE_DENSITY, ParticlesPlugins, SOFT_PARTICLES};
 use nvengine_wgpu_seam::alone::{self, SIDE};
 
 fn main() -> ExitCode {
@@ -38,6 +47,7 @@ const FIRE: &str = "meshes\\made\\camp fire.nif";
 const SQUARE: &str = "meshes\\made\\square.nif";
 const SHADE: &str = "meshes\\made\\shade.nif";
 const TRAIL: &str = "meshes\\made\\trail.nif";
+const PUFF: &str = "meshes\\made\\puff.nif";
 
 /// Particles of half a metre that stay where they are, one after the other in the same place. Each is `first` in the first half of its
 /// life and `then` after it. They come forward, so the oldest one hides the others.
@@ -72,6 +82,17 @@ fn square(first: [f32; 4], then: [f32; 4], adds: bool, is_lit: bool) -> Particle
         pictures: [1, 1],
     };
     effects::file(&[(made, 0.0)])
+}
+
+/// White smoke that stays where it is.
+fn puff() -> Particles {
+    let mut file = square([1.0; 4], [1.0; 4], false, true);
+    for modifier in &mut file.systems[0].modifiers {
+        if let ModifierKind::Emitter(emitter) = &mut modifier.kind {
+            emitter.speed = 0.0;
+        }
+    }
+    file
 }
 
 /// A spark that flies to the east and has a trail behind it.
@@ -113,6 +134,7 @@ fn app() -> Scene {
         (SQUARE, square(red, green, false, false)),
         (SHADE, square([1.0; 4], [1.0; 4], false, true)),
         (TRAIL, trail()),
+        (PUFF, puff()),
         (
             "meshes\\made\\light.nif",
             square([0.0, 0.0, 1.0, 0.5], [0.0, 0.0, 1.0, 0.5], true, false),
@@ -212,6 +234,7 @@ fn particles_are_drawn() {
 
     added(&mut app);
     lit_and_in_the_fog(&mut app);
+    where_a_wall_is(&mut app);
     with_a_trail(&mut app);
     a_whole_fire(&mut app);
 }
@@ -232,6 +255,61 @@ fn added(app: &mut App) {
     };
     let both = picture(app, &[emitter_of(SQUARE, 2.0), behind]);
     assert_eq!(pixel(&both, MIDDLE, MIDDLE), [0, 255, 0]);
+}
+
+/// Smoke that goes into a wall ends there in a line, as in the game. With the option it gets thinner towards the wall.
+fn where_a_wall_is(app: &mut App) {
+    /// How far a side of the puff is from its middle, in metres.
+    const HALF: f32 = 0.25;
+    let world = app.world_mut();
+    // It goes through the middle of the puff, and away from the viewer to the right.
+    let wall = Plane3d::new(Vec3::new(1.0, 0.0, 1.0).normalize(), Vec2::splat(4.0));
+    let wall = world.resource_mut::<Assets<Mesh>>().add(wall);
+    let black = StandardMaterial {
+        base_color: Color::BLACK,
+        unlit: true,
+        ..StandardMaterial::default()
+    };
+    let black = world.resource_mut::<Assets<StandardMaterial>>().add(black);
+    let at = Transform::from_xyz(0.0, 0.0, -2.0);
+    let wall = world.spawn((Mesh3d(wall), MeshMaterial3d(black), at)).id();
+    let mut eyes = world.query_filtered::<Entity, With<Camera3d>>();
+    let eye = eyes.single(world).unwrap();
+    world.entity_mut(eye).insert(DepthPrepass);
+    world.resource_mut::<Place>().light = Some(LightState {
+        from: Vec3::Y,
+        direct: Vec3::ZERO,
+        around: Vec3::ONE * nvengine_render::place::LampState::WHITE,
+    });
+    let puff = EmitterState {
+        limit: Some(1),
+        ..emitter_of(PUFF, 2.0)
+    };
+    for is_soft in [false, true] {
+        let mut settings = app.world_mut().resource_mut::<Settings>();
+        let chosen = settings.set(SOFT_PARTICLES.name(), SettingValue::Bool(is_soft));
+        chosen.unwrap();
+        let picture = picture(app, std::slice::from_ref(&puff));
+        for x in MIDDLE - 16..MIDDLE + 16 {
+            #[allow(clippy::cast_precision_loss, reason = "a picture has few pixels")]
+            let off = (x as f32 + 0.5 - MIDDLE as f32) / MIDDLE as f32;
+            // How far the ray through this pixel goes to the side on each metre, and how far behind the puff the wall is.
+            let aside = off * 22.5_f32.to_radians().tan();
+            let gap = 2.0 / (1.0 - aside) - 2.0;
+            let near = (gap / HALF).clamp(0.0, 1.0);
+            let left = if is_soft {
+                near * near * (3.0 - 2.0 * near)
+            } else {
+                f32::from(u8::from(gap > 0.0))
+            };
+            let seen = pixel(&picture, x, MIDDLE);
+            assert!(is(seen, [left; 3]), "{is_soft}, {x}: {seen:?} for {left}");
+        }
+    }
+    let world = app.world_mut();
+    world.entity_mut(eye).remove::<DepthPrepass>();
+    world.despawn(wall);
+    world.resource_mut::<Place>().light = None;
 }
 
 /// Smoke has the light of the place, and the fog is before it. Light that is added loses in the fog and brings none of it.

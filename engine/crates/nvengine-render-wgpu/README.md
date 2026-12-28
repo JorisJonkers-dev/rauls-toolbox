@@ -105,6 +105,7 @@ A cell comes and goes as four entities, four meshes, four materials and at most 
 | Mixtures | What the part and what is behind it are multiplied with is given to the graphics card as the file has it, so a beam of light is added and a painted shadow makes darker. The numbers of a screen are mixed and not light, as [the seam](../nvengine-wgpu-seam#what-one-can-see-through) says | Always |
 | Alpha | That of the whole part, of the corner, of the texture and of the angle from which it is seen, multiplied | Always |
 | Cut and mixed | Left out where the alpha is too small, and mixed elsewhere | Always |
+| Mist, smoke and dust | Thinner over the last 0.3 metres before what is behind them | With `graphics.soft-particles`, which is off, and on in the style Enhanced |
 
 What is behind a part has its fog already. So a beam that is added gets weaker in the fog and brings none, and a painted shadow fades to nothing.
 
@@ -125,6 +126,7 @@ What this engine chose, because nothing is known about the game:
 - **A glow is at most twice as bright as white.** The files go up to more than ten times, and what is brighter than white makes a halo.
 - A part with gloss and no texture of directions is dull, because nothing says where it shines.
 - A texture of directions without blocks and without an alpha, which no part of the games has, shines everywhere: its format does not say that the alpha is missing.
+- **What is mist**: a part without light that is mixed as usual, neither lies on something nor hides something, and has angles of its own at which it fades. Nothing in a file says it in a word. `[observed]` by a count of all models of a Tale of Two Wastelands installation: of 1,780 such parts 486 have angles of their own, and those are mist, smoke, dust and light in the air. The others are signs, stains and beams.
 - A part that is mixed hides nothing, unless it is cut too.
 - The shadow of a part that is cut and mixed goes as far as its alpha is above 0.05, by Bevy, so it can be a little wider than the part.
 

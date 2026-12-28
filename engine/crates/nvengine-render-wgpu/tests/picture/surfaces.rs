@@ -11,6 +11,16 @@
 
 use std::f32::consts::{FRAC_PI_2, PI};
 
+use bevy::app::Update;
+use bevy::camera::{Camera3d, Hdr};
+use bevy::color::{ColorToComponents, LinearRgba, Srgba};
+use bevy::core_pipeline::prepass::DepthPrepass;
+use bevy::ecs::entity::Entity;
+use bevy::ecs::query::With;
+use bevy::ecs::resource::Resource;
+use bevy::ecs::schedule::IntoScheduleConfigs;
+use bevy::ecs::system::{Res, ResMut};
+use bevy::ecs::world::EntityWorldMut;
 use bevy::math::{Quat, Vec3};
 use bevy::transform::components::Transform;
 use nvdata_nif::model::{Alpha, AlphaTest, Model, ModelPart, Tangents};
@@ -22,6 +32,7 @@ use nvdata_testkit::plugin_file::{GroupSpec, PluginFile, RecordSpec};
 use nvengine_render::place::{FogState, LampState};
 use nvengine_render::{CameraState, Sky};
 use nvengine_settings::SettingValue;
+use nvengine_wgpu_seam::{PartSystems, ViewValues};
 use nvengine_world::axes::to_plugin;
 use nvsim_testkit::{CellSpec, id, inner_cells, object};
 use nvsim_world::Space;
@@ -193,6 +204,8 @@ struct Mixed {
     alpha: f32,
     fade: Fade,
     outside: bool,
+    /// How far it is over the grey one, in metres.
+    over: f32,
 }
 
 const ALIKE: Fade = Fade {
@@ -211,6 +224,7 @@ const USUAL: Mixed = Mixed {
     alpha: 1.0,
     fade: ALIKE,
     outside: false,
+    over: 0.1,
 };
 
 const MIXTURES: [Mixed; 10] = [
@@ -242,8 +256,9 @@ const MIXTURES: [Mixed; 10] = [
         alpha: 0.5,
         ..USUAL
     },
-    // Seen from right above it has three quarters less.
+    // Seen from right above it has three quarters less. Smoke is soft over 0.3 metres, and this is half of that.
     Mixed {
+        over: 0.15,
         fade: Fade {
             start: 0.0,
             stop: 1.0,
@@ -267,7 +282,11 @@ impl Mixed {
         let [own, behind] = self.factors;
         let test = self.cut.map_or(0, |_| 1 << 9 | 4 << 10);
         let shader = Shader::default();
-        let flags = shader.flags;
+        let mut flags = shader.flags;
+        if self.fade != ALIKE {
+            // As mist in the games, it leaves no depth. All that the second number has here is the flag for that.
+            flags.second = 0;
+        }
         let shader = Shader {
             kind: ShaderKind::NoLighting(Edges(3), self.fade),
             flags: if self.outside {
@@ -304,7 +323,7 @@ impl Mixed {
     }
 
     /// The grey one under it, which has no light either.
-    fn under(at: Vec3) -> ModelPart {
+    fn under(&self, at: Vec3) -> ModelPart {
         let kind = ShaderKind::NoLighting(Edges(3), ALIKE);
         let shader = Shader {
             kind,
@@ -316,7 +335,7 @@ impl Mixed {
                 ..Surface::default()
             }),
             unlit: true,
-            ..ROWS[0].tile(at - Vec3::Y * 0.1, &["grey"])
+            ..ROWS[0].tile(at - Vec3::Y * self.over, &["grey"])
         }
     }
 }
@@ -393,7 +412,7 @@ pub fn files() -> Vec<(String, Vec<u8>)> {
     });
     let mixed = MIXTURES.iter().enumerate().flat_map(|(column, mixed)| {
         let at = middle(MIXED, column);
-        [Mixed::under(at), mixed.part(at)]
+        [mixed.under(at), mixed.part(at)]
     });
     let texture = |name: &str, pixel: u32| {
         let file = masked_file(4, 4, 1, &Layout::ARGB8888, |_, _, _| pixel);
@@ -585,35 +604,82 @@ pub fn glowing(shown: &mut Shown) {
     });
 }
 
+/// Whether smoke ends softly, for a step that has no setting for it.
+#[derive(Resource)]
+struct Soft(bool);
+
+fn soften(soft: Option<Res<'_, Soft>>, mut values: ResMut<'_, ViewValues>) {
+    values.soft = soft.is_some_and(|soft| soft.0);
+}
+
+/// Changes something of the camera.
+fn change_eye(shown: &mut Shown, change: impl FnOnce(&mut EntityWorldMut<'_>)) {
+    let world = shown.app.world_mut();
+    let mut eyes = world.query_filtered::<Entity, With<Camera3d>>();
+    let eye = eyes.single(world).unwrap();
+    change(&mut world.entity_mut(eye));
+}
+
+/// Looks at each tile of the last row over its grey one, from right above. The numbers of a screen are mixed when the camera keeps
+/// what is brighter than white, as in every place of a game, and light with another one. So much is left of the tile that has an
+/// angle of its own at which it fades, because that is what mist has.
+fn mixes(shown: &mut Shown, camera: &CameraState, by_numbers: bool, left: f32) {
+    let at = |column| DIFFERENT + middle(MIXED, column);
+    let angle = (camera.place - at(7)).normalize().y;
+    let counts = |light: Vec3| {
+        if by_numbers {
+            Srgba::from(LinearRgba::from_vec3(light)).to_vec3()
+        } else {
+            light
+        }
+    };
+    let [grey, colour] = [GREY, COLOUR].map(counts);
+    let over = |alpha: f32| grey.lerp(colour, alpha);
+    let expected = [
+        over(ALPHA),
+        grey + colour * ALPHA,
+        grey + colour,
+        grey * colour,
+        over(ALPHA),
+        grey,
+        over(ALPHA * 0.5),
+        over(ALPHA * (1.0 - 0.75 * angle) * left),
+        grey,
+        grey,
+    ];
+    let picture = shown.picture();
+    for (column, expected) in expected.into_iter().enumerate() {
+        let seen = counts(light_at(&picture, camera, at(column)));
+        let expected = expected.min(Vec3::ONE);
+        assert!(
+            seen.abs_diff_eq(expected, 0.012),
+            "{column}, by numbers {by_numbers}, {left} left: {seen} for {expected}"
+        );
+    }
+}
+
 /// What is mixed comes together with what is under it as its file says: by the alpha of its texture, of the whole part and of
 /// the angle, added, multiplied, or left out where it is too clear. What cannot be drawn right is not there. In a fog a part
 /// that is added fades away and never brings the fog a second time.
 pub fn mixing(shown: &mut Shown) {
+    shown
+        .app
+        .add_systems(Update, soften.in_set(PartSystems))
+        .insert_resource(Soft(false));
     above(shown, DIFFERENT, |shown, camera| {
+        mixes(shown, camera, false, 1.0);
+        change_eye(shown, |eye| {
+            eye.insert((Hdr, DepthPrepass));
+        });
+        mixes(shown, camera, true, 1.0);
+        shown.app.insert_resource(Soft(true));
+        mixes(shown, camera, true, 0.5);
+        shown.app.insert_resource(Soft(false));
+        change_eye(shown, |eye| {
+            eye.remove::<(Hdr, DepthPrepass)>();
+        });
+
         let at = |column| DIFFERENT + middle(MIXED, column);
-        let angle = (camera.place - at(7)).normalize().y;
-        let over = |alpha: f32| GREY.lerp(COLOUR, alpha);
-        let expected = [
-            over(ALPHA),
-            GREY + COLOUR * ALPHA,
-            GREY + COLOUR,
-            GREY * COLOUR,
-            over(ALPHA),
-            GREY,
-            over(ALPHA * 0.5),
-            over(ALPHA * (1.0 - 0.75 * angle)),
-            GREY,
-            GREY,
-        ];
-        let picture = shown.picture();
-        for (column, expected) in expected.into_iter().enumerate() {
-            let seen = light_at(&picture, camera, at(column));
-            let expected = expected.min(Vec3::ONE);
-            assert!(
-                seen.abs_diff_eq(expected, 0.012),
-                "{column}: {seen} for {expected}"
-            );
-        }
         // Half of the way through this fog.
         let colour = Vec3::new(0.0, 0.0, 0.5);
         place(shown).fog = Some(FogState {

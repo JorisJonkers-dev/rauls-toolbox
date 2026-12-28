@@ -52,10 +52,10 @@ notes = "Original: an effect can give a body an edge glow, a texture that moves,
 [[item]]
 id = "soft_particles"
 title = "Fades smoke where it touches a wall or the ground"
-status = "deferred"
-reason = "Later: an addition that starts off."
+status = "implemented"
 origin = "ours"
-notes = "Original: shows a hard edge [documented] Viva New Vegas, visuals, on Vanilla Plus Particles. Needs: rendering.effects.particles."
+notes = "Original: shows a hard edge [documented] Viva New Vegas, visuals, on Vanilla Plus Particles. Built: smoke and mist, of particles and of models, get thinner before what is behind them, with a setting that starts off. Needs: rendering.effects.particles."
+evidence = ["engine/crates/nvengine-wgpu-particles/tests/drawn.rs#fn where_a_wall_is"]
 
 [[item]]
 id = "casings"

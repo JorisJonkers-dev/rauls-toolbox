@@ -14,6 +14,13 @@ import nvengine_wgpu_seam::mixture::mixture::mixed;
 import nvengine_wgpu_seam::place::{ViewValues, added_behind_fog, behind_fog, multiplied_behind_fog};
 @if(SHINES)
 import nvengine_wgpu_seam::own_light::added;
+@if(SOFT)
+import nvengine_wgpu_seam::mixture::soft::soft;
+
+/// A large puff of smoke gets thinner over so many metres, and a small one over half its width. Much smoke lies close to a wall or to
+/// the ground, and has to be seen there.
+@if(SOFT)
+const SOFT_AT_MOST: f32 = 0.5;
 
 /// One particle, in the world.
 struct Particle {
@@ -52,6 +59,8 @@ struct Seen {
     @location(0) place: vec3<f32>,
     @location(1) uv: vec2<f32>,
     @location(2) @interpolate(flat) colour: vec4<f32>,
+    /// How far its sides are from its middle.
+    @location(3) @interpolate(flat) size: f32,
 }
 
 /// `[hypothesis]`: they are stored like the colours of a texture, as those of a corner of a model are.
@@ -101,6 +110,7 @@ fn vertex(corner: Corner) -> Seen {
     out.position = view.clip_from_world * vec4(place, 1.0);
     out.uv = one.picture.xy + part * one.picture.zw;
     out.colour = vec4(linear(one.colour.rgb), one.colour.a);
+    out.size = size;
     return out;
 }
 
@@ -135,10 +145,12 @@ fn with_light(colour: vec3<f32>, in: Seen) -> vec3<f32> {
 fn fragment(in: Seen) -> @location(0) vec4<f32> {
     let texel = textureSample(picture, picture_sampler, in.uv);
     let colour = texel.rgb * in.colour.rgb;
-    let alpha = saturate(texel.a * in.colour.a);
+    var alpha = saturate(texel.a * in.colour.a);
     if alpha < cut {
         discard;
     }
+    @if(SOFT)
+    alpha *= soft(in.position, min(in.size, SOFT_AT_MOST), values);
     let camera = view.world_position;
     var seen = colour;
     @if(LIT)
