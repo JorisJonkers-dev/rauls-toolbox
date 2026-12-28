@@ -79,7 +79,7 @@ No pixel of the image is brighter than ten times white. The flames of a fire lie
 
 ### A camera that wakes
 
-What stands still belongs to every camera, and the graphics card finds out what of it is in the picture. So a camera that wakes gets all things of the place at once, and Bevy looks for the shaders and the group of each in that one frame. In a town of the game that was a frame of 55 to 80 ms for somebody who came from behind a house to the water. So the things are held back and come over a quarter of a second, by the time that the last frame took. When all are there the image comes in over a tenth of a second, and until then the water shows the sky. A picture for a check has all of them in its first frame.
+What stands still belongs to every camera, and the graphics card finds out what of it is in the picture. So a camera that wakes gets all things of the place at once, and Bevy looks for the shaders and the group of each in that one frame. In a town of the game that was a frame of 55 to 80 ms for somebody who came from behind a house to the water. So the things are held back and come over a quarter of a second, by the time that the last frame took. No frame gets more than 600 of them, because a frame that took long would otherwise make the next one long too, so in a large town it takes somewhat longer. When all are there the image comes in over a tenth of a second, and until then the water shows the sky. A picture for a check has all of them in its first frame.
 
 ### Which water is seen
 

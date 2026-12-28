@@ -66,7 +66,7 @@ about 0.5 ms at a wide river before a ruined town, and 0.8 to 1.0 ms in a floode
 ## What happens
 
 - **Where you see no water there are no reflections to draw**, so they cost next to nothing. Water behind a house or a hill counts as
-  not seen. The same holds under water, and with `sky-only`. After ten seconds without water the reflections need a third of a second
+  not seen. The same holds under water, and with `sky-only`. After ten seconds without water the reflections need up to half a second
   to come back, and the water shows the sky until then.
 - **One water at a time** mirrors what stands at it: the one that takes most of the picture. Water at another height shows the sky.
 - **By day the sun falls apart into single waves.** Only near its image is the water white, also when you look down on a lake.
