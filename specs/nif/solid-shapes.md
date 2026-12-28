@@ -39,7 +39,7 @@ Three pages refuse automated requests and were not read: [Units](https://geckwik
 | `bhkTransformShape`, `bhkConvexTransformShape`, `bhkListShape`, `bhkConvexListShape` | Read: the shapes in them, with their place |
 | `bhkMoppBvTreeShape` | The shape in it is read. The search tree is passed over; a scale other than 1 is named |
 | `bhkPackedNiTriStripsShape` with `hkPackedNiTriStripsData`, `bhkNiTriStripsShape` with `NiTriStripsData` | Read. Points in the short form are left out (C32) |
-| `bhkBlendCollisionObject` | Left out: the bodies of bones |
+| `bhkBlendCollisionObject` | Left out: the bodies of bones. Another reader has them, see [joints](joints.md) |
 | `bhkPCollisionObject`, `bhkSPCollisionObject`, `bhkSimpleShapePhantom`, `bhkAabbPhantom` | Left out: not solid |
 | `bhkBallAndSocketConstraint`, `bhkHingeConstraint`, `bhkLimitedHingeConstraint`, `bhkPrismaticConstraint`, `bhkRagdollConstraint`, `bhkStiffSpringConstraint`, `bhkMalleableConstraint`, `bhkBreakableConstraint`, `bhkBallSocketConstraintChain` that a body names | Read: which two bodies, where, and the line of a hinge. A damaged one is left out by name, and the bodies are there without it |
 | Every other kind of joint, and the joints of a body that is not read | Left out: the bodies are there without it |

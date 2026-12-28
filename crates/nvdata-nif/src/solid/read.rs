@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Reads the blocks of a body and of its shapes.
 
-use super::joints::Joints;
-use super::{Filter, Form, LARGEST, MAX_DEPTH, Material, SolidBody, SolidShape, UNITS, WindFlags};
+use super::{
+    Filter, Form, LARGEST, MAX_DEPTH, Material, SolidBody, SolidShape, UNITS, Whose, WindFlags,
+};
 use crate::block::{AvObject, Body};
 use crate::io::Reader;
 use crate::links::{Links, Result, Wrong, ended, wrong};
@@ -20,6 +21,9 @@ const PIECE: usize = 64;
 /// How far three rows may be from a turn.
 const TURN: f32 = 0.01;
 
+/// Below this stream the block that joins a body to a bone has two numbers more (claim C1 of `specs/nif/joints.md`).
+const OLD_BLEND: u32 = 9;
+
 /// Reads a block from its first field to its last.
 fn fields<'a, T>(
     block: usize,
@@ -31,22 +35,46 @@ fn fields<'a, T>(
     all.map_err(|what| what.at(block))
 }
 
-/// The body that hangs from a node or a drawn shape, when there is one with a shape (claims C1 to C10). It gets this
-/// number, and its joints wait for the other bodies.
-pub(super) fn body(
+/// A body that was found, before its joints are looked at.
+pub(crate) struct Found {
+    pub body: SolidBody,
+    /// Its block.
+    pub block: usize,
+    /// From the space of its fields to that of the model.
+    pub place: Transform,
+    /// The joints that it names.
+    pub joints: Vec<i32>,
+    pub numbers: Numbers,
+}
+
+/// What a body has beside [`SolidBody`], as the file has it: any of these can be no number.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub(crate) struct Numbers {
+    /// Its middle, in its own space.
+    pub middle: [f32; 3],
+    /// How much of its speed and of its turning it loses in a second.
+    pub slows: [f32; 2],
+    pub friction: f32,
+    pub bounce: f32,
+}
+
+/// The body that hangs from a node or a drawn shape, when there is one with a shape (claims C1 to C10).
+pub(crate) fn body(
     links: &mut Links<'_>,
-    (number, joints): (usize, &mut Joints),
+    whose: Whose,
     from: usize,
     av: &AvObject,
     outer: &Transform,
     hidden: bool,
-) -> Result<Option<SolidBody>> {
+) -> Result<Option<Found>> {
     let Some(object) = links.link(from, av.collision_object)? else {
         return Ok(None);
     };
     let kind = links.kind(object);
+    let of_a_bone = kind == b"bhkBlendCollisionObject";
     let why = match kind {
         b"bhkCollisionObject" => None,
+        b"bhkBlendCollisionObject" if whose == Whose::Bones => None,
         b"bhkBlendCollisionObject" => Some(Why::Ragdoll),
         b"bhkPCollisionObject" | b"bhkSPCollisionObject" => Some(Why::Region),
         _ => Some(Why::Unknown),
@@ -55,8 +83,16 @@ pub(super) fn body(
         links.leave_out(object, why);
         return Ok(None);
     }
+    let old = links.profile().user_version2 < OLD_BLEND;
     let bytes = links.look_at(object, kind)?;
-    let (target, flags, body) = fields(object, bytes, |r| Ok((r.i32()?, r.u16()?, r.i32()?)))?;
+    let (target, flags, body) = fields(object, bytes, |r| {
+        let all = (r.i32()?, r.u16()?, r.i32()?);
+        if of_a_bone {
+            // How an animation and the body go together. In the files of an older game two more numbers follow.
+            r.take(if old { 16 } else { 8 })?;
+        }
+        Ok(all)
+    })?;
     links.link(object, target)?;
     let Some(block) = links.link(object, body)? else {
         links.leave_out(object, Why::Empty);
@@ -90,23 +126,28 @@ pub(super) fn body(
     if shapes.is_empty() {
         return no_joints(links, block, &body.joints);
     }
-    joints.of_body(links, (block, number, place), &body.joints)?;
-    Ok(Some(SolidBody {
-        node: links.text(from, av.net.name)?,
-        hidden,
-        filter: body.filter,
-        flags,
-        motion: body.motion,
-        quality: body.quality,
-        mass: body.mass,
-        wind: body.wind,
-        shapes,
-        joints: Vec::new(),
+    Ok(Some(Found {
+        body: SolidBody {
+            node: links.text(from, av.net.name)?,
+            hidden,
+            filter: body.filter,
+            flags,
+            motion: body.motion,
+            quality: body.quality,
+            mass: body.mass,
+            wind: body.wind,
+            shapes,
+            joints: Vec::new(),
+        },
+        block,
+        place,
+        joints: body.joints,
+        numbers: body.numbers,
     }))
 }
 
 /// Names the joints of a body that is not read.
-fn no_joints(links: &mut Links<'_>, body: usize, joints: &[i32]) -> Result<Option<SolidBody>> {
+fn no_joints(links: &mut Links<'_>, body: usize, joints: &[i32]) -> Result<Option<Found>> {
     for joint in joints {
         links.leave_out_link(body, *joint, Why::Joint)?;
     }
@@ -124,6 +165,7 @@ struct BodyFields {
     quality: u8,
     joints: Vec<i32>,
     wind: WindFlags,
+    numbers: Numbers,
 }
 
 impl BodyFields {
@@ -134,11 +176,13 @@ impl BodyFields {
         r.take(20 + 4 + 20)?;
         let [move_x, move_y, move_z, _] = r.f32s()?;
         let turn = r.f32s()?;
-        // Its two speeds, how its weight is spread, and its middle.
-        r.take(16 + 16 + 48 + 16)?;
+        // Its two speeds, and how its weight is spread.
+        r.take(16 + 16 + 48)?;
+        let [middle_x, middle_y, middle_z, _] = r.f32s()?;
         let mass = size(r.f32()?)?;
-        // How it slows down, slides and springs back, and its limits.
-        r.take(7 * 4)?;
+        let [slows, slows_turning, friction, bounce] = r.f32s()?;
+        // Its limits.
+        r.take(3 * 4)?;
         let motion = r.u8()?;
         r.take(2)?;
         let quality = r.u8()?;
@@ -160,6 +204,12 @@ impl BodyFields {
             quality,
             joints,
             wind,
+            numbers: Numbers {
+                middle: [middle_x, middle_y, middle_z],
+                slows: [slows, slows_turning],
+                friction,
+                bounce,
+            },
         })
     }
 }
@@ -189,7 +239,7 @@ fn filter(r: &mut Reader<'_>) -> Read<Filter> {
     })
 }
 
-pub(super) fn number(n: f32) -> Read<f32> {
+pub(crate) fn number(n: f32) -> Read<f32> {
     if n.abs() <= LARGEST {
         Ok(n)
     } else {
@@ -206,7 +256,7 @@ fn size(n: f32) -> Read<f32> {
 }
 
 /// A place or a way, and what each of its numbers is worth.
-pub(super) fn lengths(numbers: [f32; 3], unit: f32) -> Read<[f32; 3]> {
+pub(crate) fn lengths(numbers: [f32; 3], unit: f32) -> Read<[f32; 3]> {
     let [x, y, z] = numbers.map(number);
     Ok([x? * unit, y? * unit, z? * unit])
 }
