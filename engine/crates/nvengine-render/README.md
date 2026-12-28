@@ -67,9 +67,10 @@ A place consists of more than meshes, people and the ground. [original-places.md
 | `light`, `lamps`, `glows` | The light of a room, each lamp that is on, and the things whose glow comes from outside, such as a window by day |
 | `fog`, `wind` | The fog and the wind, one of each for everything |
 | `clouds`, `dome` | The layers of clouds with the light of a lightning, and the sky of the original for when the real one is off |
+| `falls` | How much rain and snow falls around the camera by the weather, how wet the ground is, and how high what stands around is, as the roofs under which it is dry |
 | `screen` | What is done to the whole picture: the image space of the place with its modifiers |
 | `waters` | The surface of each water, and its look, which all water of one kind shares |
-| `emitters` | Fire, smoke, steam, rain and snow: a file, a seed and when it began. The particles are not here. |
+| `emitters` | Fire, smoke and steam: a file, a seed and when it began. The particles are not here. |
 | `marks`, `effects` | Marks on surfaces, and what effects do to the figure of somebody |
 | `grasses`, `trees` | The grass of each cell and the trees that are flat pictures, one entry for each kind in a cell |
 | `far_land`, `far_things`, `far_trees`, `near` | The far land in blocks, and the square of near cells along which it is cut |

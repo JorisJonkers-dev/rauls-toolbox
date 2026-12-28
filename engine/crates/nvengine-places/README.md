@@ -8,8 +8,9 @@ Each kind has a folder of its own, so that several can be built side by side wit
 
 | Kind | Writes |
 | --- | --- |
-| [`clouds`](src/clouds/mod.rs) | `clouds` of the place: those of the weather, which [nvengine-sky](../nvengine-sky#the-clouds-of-the-weather) works out. It also reads how thick their pictures are, on another thread, and tells that crate |
+| [`clouds`](src/clouds/mod.rs) | `clouds` of the place: those of the weather, which [nvengine-sky](../nvengine-sky#the-clouds-of-the-weather) works out. It also reads how thick their pictures are, on another thread, and tells that crate. And it lets [lightning](src/clouds/lightning.rs) light the clouds |
 | [`emitters`](#fire-and-smoke) | `emitters` of the place |
+| [`falls`](#rain-and-roofs) | `falls` of the place: rain, snow, how wet the ground is, and the roofs |
 | [`far`](#the-far-land) | `far_land`, `far_things`, `far_trees` and `near` of the place |
 | [`light`](#the-light) | `light`, `fog` and `lamps` of the place |
 | [`screen`](#the-look-of-the-screen) | `screen` of the place |
@@ -64,6 +65,15 @@ All of them count while playing. The numbers, and that the finer land is the nea
 | A worldspace that takes the far land of its parent has the same positions as the parent | `[hypothesis]` |
 | The blocks for very far are seen further than the others, and what is in one is in the other block of its square too | `[documented]`, rows `fnv-lod-object-block-names` and `fnv-lod-folders` of the [provenance records](../../../notices/lodwright-rs/README.md). How much further is a choice of this engine |
 | The picture of far trees, by the name of the worldspace | `[documented]`, row `xedit-tree-lod-files` |
+
+## Rain and roofs
+
+`WeatherStorm` of [nvengine-sky](../nvengine-sky#rain-snow-and-lightning) says how much falls. This kind adds what of it the place knows.
+
+- **How wet the ground is** follows from how long it rains. It takes 20 seconds until it is as wet as the shower is dense, and 180 seconds until a wet ground is dry. Rain that is there from one frame to the next is that of another place or of a saved game, so who comes there finds the ground wet at once. So does who waited.
+- **The roofs** are asked of the simulation, which knows the solid shape of everything around: `RunningGame::roofs_around` gives a handle, and a thread beside the game looks down at each of 256 by 256 points. It looks again when the camera went 16 metres, or when other cells are there. Until it is ready the last ones hold. Nothing is looked at as long as it is dry.
+
+A program that lets it rain by itself, without a weather, writes `falls` of the place and keeps it.
 
 ## The light
 

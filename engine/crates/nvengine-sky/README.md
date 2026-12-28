@@ -57,6 +57,10 @@ Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-s
 
 **How much they spread the light of the sun** is another number, `SkyState::spread`, because the usual weathers of both games are of the class pleasant, have such clouds and, as far as anybody remembers, hard shadows: a `[hypothesis]`, with the request [clouds-of-a-weather](../../../specs/observations/clouds-of-a-weather.md). So it goes to 1 only in a weather of the class cloudy, rainy or snow, and in a fine one whose clouds hide all of the sky. Under the clouds of any other weather it is a fifth of that. Of the 109 weathers 26 are at 1, 26 at a fifth and 57 at 0 `[observed]`.
 
+## Rain, snow and lightning
+
+`src/weather/storm.rs` works out `WeatherStorm`: how much rain and snow falls, from 0 to 1, and how often lightning comes and in which colour. It rains in a weather of the class rainy and snows in one of the class snow. While one weather goes over into another, the bytes of both records say when what falls begins and ends. All of that is a `[hypothesis]`: claims C51 and C52 of [the spec](../../../specs/weather/weather-climate-and-day.md). `nvengine-places` makes the flashes of it and puts both into the scene.
+
 ## A frame
 
 Four systems run after the mirrors and before the scene is made. Three of them are the ones above, and the last one asks the almanac only when the sky would look different: another weather, another place, another day, or so many seconds that the sky turned by the eight-thousandth part of the height of the picture. That is an eighth of a line on a screen with a thousand lines. Otherwise the scene keeps the same `Arc`, by which a backend knows that nothing changed. The stars are read once for each year.
@@ -105,5 +109,5 @@ It finds the bright stars in the photograph and compares them with the almanac. 
 ## Open
 
 - The original games have no real sky, so nothing says what a player of Tale of Two Wastelands should see in a worldspace that a mod adds to Fallout 3.
-- Of a weather the light, the fog and the clouds are drawn, and no rain. The climate records of the game are not read here. When the sun rises in the original game, and which moon it shows, is not looked at here.
+- The model that a weather can name for what falls is not played, and a flash that a script asks for is not shown. The climate records of the game are not read here. When the sun rises in the original game, and which moon it shows, is not looked at here.
 - The light of cities is left out. There are no eclipses: the moon does not cover the sun, which with both drawn five times as large would happen far too often, and it does not darken in the shadow of the earth.

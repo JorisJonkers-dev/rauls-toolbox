@@ -41,6 +41,7 @@ pub use crate::of_files::WeatherDome;
 use crate::of_files::{Times, minute};
 use crate::of_game::GameSky;
 pub use crate::weather::clouds::{CloudPictures, WeatherClouds};
+pub use crate::weather::storm::{Lightning, WeatherStorm};
 use crate::weather::{Colours, GameWeather, TheSun};
 pub use crate::weather::{WeatherFog, WeatherNow};
 
@@ -229,11 +230,12 @@ fn still((was, there): (Civil, Place), (is, here): (Civil, Place), step: f64) ->
     there == here && day(was) == day(is) && (was.seconds() - is.seconds()).abs() < step
 }
 
-/// When [`WeatherNow`], [`WeatherFog`], [`WeatherClouds`] and [`WeatherDome`] are written. Whoever reads them comes after this.
+/// When [`WeatherNow`], [`WeatherFog`], [`WeatherClouds`], [`WeatherStorm`] and [`WeatherDome`] are written. Whoever reads them comes after this.
 #[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct WeatherSystems;
 
-/// Keeps the [`Sky`] of the scene up to date, the [`WeatherNow`], the [`WeatherFog`], the [`WeatherClouds`] and the [`WeatherDome`].
+/// Keeps the [`Sky`] of the scene up to date, the [`WeatherNow`], the [`WeatherFog`], the [`WeatherClouds`], the [`WeatherStorm`] and
+/// the [`WeatherDome`].
 #[derive(Debug, Clone, Copy, Default)]
 pub struct RealSkyPlugin;
 
@@ -284,6 +286,7 @@ impl Plugin for RealSkyPlugin {
             find_sun,
             weather::tell,
             weather::clouds::tell,
+            weather::storm::tell,
             of_files::tell,
         )
             .chain()
@@ -296,6 +299,7 @@ impl Plugin for RealSkyPlugin {
             .init_resource::<WeatherNow>()
             .init_resource::<WeatherFog>()
             .init_resource::<WeatherClouds>()
+            .init_resource::<WeatherStorm>()
             .init_resource::<WeatherDome>()
             .init_resource::<CloudPictures>()
             .init_resource::<CameraSpace>()

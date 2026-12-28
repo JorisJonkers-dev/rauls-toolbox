@@ -10,8 +10,9 @@ use bevy::ecs::resource::Resource;
 use nvdata_resolve::{FormId, PluginKey};
 use nvplay_contract::game::Played;
 use nvsim_core::{Answer, Answered, CommandEnvelope, CommandSource, EventSeq, Tick};
-use nvsim_game::{Command, LoadReport, Simulation};
+use nvsim_game::{Command, LoadReport, Roofs, Simulation};
 use nvsim_save::{SaveError, SaveFile, SectionId};
+use nvsim_world::Space;
 
 use crate::deltas::Moment;
 use crate::{Frame, GameWorld};
@@ -85,6 +86,12 @@ impl RunningGame {
     #[must_use]
     pub const fn world(&self) -> &GameWorld {
         self.simulation.sim().world()
+    }
+
+    /// What stands around a place now, seen from above. See [`Simulation::roofs_around`].
+    #[must_use]
+    pub fn roofs_around(&self, space: Space, place: [f32; 3]) -> Roofs {
+        self.simulation.roofs_around(space, place)
     }
 
     /// The next tick that will be made.
