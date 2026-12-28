@@ -42,6 +42,7 @@ use crate::pointer::PointerPlugin;
 use crate::rest::RestPlugin;
 use crate::session::SessionPlugin;
 use crate::talk::TalkPlugin;
+use crate::wrist::WristPlugin;
 use crate::{EnginePlugins, Names};
 
 /// Makes the simulation of a new game, before its first tick, in which everybody may do what the grants say. The text says
@@ -135,6 +136,7 @@ impl PluginGroup for GamePlugins {
             .add(RestPlugin)
             .add(PointerPlugin)
             .add(TalkPlugin)
+            .add(WristPlugin)
             .add_group(BesidePlugins { is_drawn })
     }
 }

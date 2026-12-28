@@ -35,6 +35,7 @@ use std::process::ExitCode;
 use bevy::app::AppExit;
 use bevy::ecs::world::World;
 use bevy::window::{PresentMode, Window, WindowResolution};
+use nvdata_resolve::FormId;
 use nvengine_app::Play;
 use nvengine_looks::{LOOK, Look, Quality};
 use nvengine_render_wgpu::{Target, adapter};
@@ -55,6 +56,9 @@ Without words: a window that begins with the first screen.
 --around <piece>     one piece of the town on a grey ground, from eight sides and from near. A piece is the name of its file, such as
                      houses/wall_2_window_worn. Without a state it is every state, and part of a name is all that have it
 --menus              writes the menus into the folder of --sheet, from the first screen to the settings
+--wrist              after --menus: ends with the pages of the wrist computer
+--carry <id>x<count> after --menus: the player gets so many of the thing with this number, so that the lists of the wrist computer
+                     have something in them. The word can come again
 --numbers            says what a frame of every view costs, or of the one of --view, at 2560x1440 and at 1920x1080
 --hour <0 to 24>     the hour of the pictures of a piece, instead of 10
 --size <1920x1080>   the size of each picture, or the one at which the numbers are made
@@ -87,6 +91,10 @@ struct Words {
     what: Vec<[u32; 2]>,
     kinds: bool,
     menus: bool,
+    /// Whether only the pages of the wrist computer are wanted of the menus.
+    wrist: bool,
+    /// What the player gets before they are written, and how many of it.
+    carry: Vec<(FormId, u32)>,
     /// Whether the display while playing is in the pictures.
     display: bool,
     view: Option<String>,
@@ -141,6 +149,8 @@ impl Words {
             what: Vec::new(),
             kinds: false,
             menus: false,
+            wrist: false,
+            carry: Vec::new(),
             display: false,
             view: None,
             around: None,
@@ -157,6 +167,7 @@ impl Words {
             let switch = match word.as_str() {
                 "--numbers" => Some(&mut all.numbers),
                 "--menus" => Some(&mut all.menus),
+                "--wrist" => Some(&mut all.wrist),
                 "--display" => Some(&mut all.display),
                 "--kinds" => Some(&mut all.kinds),
                 _ => None,
@@ -196,6 +207,10 @@ impl Words {
                     all.size = Some(size).filter(|size| size.iter().all(is_one));
                     all.size?;
                 }
+                "--carry" => {
+                    let (id, count) = value.split_once('x')?;
+                    all.carry.push((places::number(id)?, count.parse().ok()?));
+                }
                 "--set" => {
                     let (name, value) = value.split_once('=')?;
                     all.set.push((name.to_owned(), value.to_owned()));
@@ -225,6 +240,7 @@ impl Words {
                     self.numbers || self.kinds || self.tour.is_some() || !self.what.is_empty();
                 self.sheet.is_some() && !is_of_something_else && !asks
             }
+            _ if self.wrist || !self.carry.is_empty() => false,
             _ if self.game.is_some() => {
                 let is_of_a_town = self.around.is_some() || self.view.is_some() || self.numbers;
                 let asks = self.kinds || !self.what.is_empty();
@@ -372,10 +388,15 @@ mod words {
         assert_eq!((asks.tour, asks.what), (Some(3), vec![[960, 540]]));
         let menus = words("--game folder --mods one --menus --sheet out").unwrap();
         assert!(menus.menus && words("town --sheet out --menus").is_some());
+        let full = words("--game folder --menus --wrist --sheet out --carry 0100003Cx12").unwrap();
+        assert!(full.wrist);
+        assert_eq!(full.carry, [(space, 12)]);
         for wrong in [
             "",
             "--view junction",
             "town --menus",
+            "town --sheet out --wrist",
+            "town --sheet out --menus --carry 0100003C",
             "town --menus --sheet out --view junction",
             "town --view",
             "town --picture file.png",

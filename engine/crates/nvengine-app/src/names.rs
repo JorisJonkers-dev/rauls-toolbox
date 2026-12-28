@@ -8,7 +8,7 @@ use std::sync::Arc;
 use bevy::ecs::resource::Resource;
 use bevy::ecs::system::{Res, ResMut};
 use nvdata_resolve::FormId;
-use nvengine_loop::{GameWorld, PluginFiles, Records};
+use nvengine_loop::{Described, GameWorld, PluginFiles, Records};
 use nvsim_world::forms::reference::find;
 
 use crate::Play;
@@ -23,7 +23,21 @@ pub struct Names(pub BTreeMap<FormId, String>);
 /// [`Names`].
 #[derive(Resource, Debug, Clone, Default)]
 // state: presentation
-pub struct Said(pub Option<Arc<Records>>);
+pub struct Said {
+    /// All of it, by the object.
+    pub records: Option<Arc<Records>>,
+    /// The number of each for which the name in the editor counts.
+    by_id: BTreeMap<Box<str>, FormId>,
+}
+
+impl Said {
+    /// What the plugins say about what the editor calls so, and its number.
+    #[must_use]
+    pub fn called(&self, id: &str) -> Option<(FormId, &Described)> {
+        let object = *self.by_id.get(id)?;
+        Some((object, self.records.as_ref()?.get(&object)?))
+    }
+}
 
 /// Takes what the plugins say as soon as a game has started, and with it the names that whoever starts the game did not give.
 pub fn learn(
@@ -31,7 +45,7 @@ pub fn learn(
     mut said: ResMut<'_, Said>,
     mut names: ResMut<'_, Names>,
 ) {
-    if said.0.is_some() {
+    if said.records.is_some() {
         return;
     }
     let plugins = play.and_then(|play| play.into_inner().plugins.as_ref());
@@ -43,7 +57,11 @@ pub fn learn(
         let name = names.0.entry(*object);
         name.or_insert_with(|| says.name.to_string());
     }
-    said.0 = Some(records);
+    let ids = records
+        .iter()
+        .filter_map(|(object, says)| Some((says.id.clone()?, *object)));
+    said.by_id = ids.collect();
+    said.records = Some(records);
 }
 
 impl Names {

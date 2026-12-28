@@ -129,6 +129,11 @@ impl Way {
 }
 
 impl Session {
+    /// The name of whoever plays, while a game runs.
+    pub(crate) fn name(&self) -> Option<&str> {
+        self.played.as_ref().map(|played| played.name.as_str())
+    }
+
     /// Another game runs from now on.
     fn begins(&mut self, played: Played, from: Option<SaveName>) {
         *self = Self {
@@ -151,6 +156,8 @@ impl Session {
 fn alone() -> Grants {
     grant_here(Grants::new(), |grants, player| {
         let grants = plays(grants, player).with(player.clone(), nvsim_actors::RUN);
+        // He looks into his own pockets and drops what is in them.
+        let grants = grants.with(player.clone(), nvsim_items::WRITE);
         grants.with(player.clone(), nvsim_time::RUN)
     })
 }
