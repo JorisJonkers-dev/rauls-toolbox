@@ -115,6 +115,7 @@ struct Next {
     more: Option<Delta>,
     people: Vec<Delta>,
     fallen: Vec<ProjectionDelta<FallenRow>>,
+    more_fallen: Option<ProjectionDelta<FallenRow>>,
     references: Vec<ProjectionDelta<ReferenceRow>>,
     fraction: f32,
 }
@@ -130,6 +131,7 @@ fn hand_in(
     people.ticks = std::mem::take(&mut next.people);
     references.ticks = std::mem::take(&mut next.references);
     fallen.ticks = std::mem::take(&mut next.fallen);
+    fallen.more = next.more_fallen.take();
     frame.fraction = next.fraction;
 }
 
@@ -168,6 +170,15 @@ pub fn frame(app: &mut App, people: Vec<Delta>, fraction: f32) {
 pub fn frame_with_more(app: &mut App, more: Delta) {
     app.insert_resource(Next {
         more: Some(more),
+        ..Next::default()
+    });
+    app.update();
+}
+
+/// The same with somebody in them who lies there already.
+pub fn frame_with_more_fallen(app: &mut App, more: ProjectionDelta<FallenRow>) {
+    app.insert_resource(Next {
+        more_fallen: Some(more),
         ..Next::default()
     });
     app.update();

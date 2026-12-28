@@ -18,7 +18,10 @@ use nvsim_testkit::{UPRIGHT, id, limbs};
 use super::*;
 use crate::Does;
 use crate::pose::{FilesOfPeople, MoveFiles, PersonFiles, made};
-use crate::tests::{BEN, METRE, app, come, delta, entity, frame, frame_with_fallen, load, person};
+use crate::tests::{
+    BEN, METRE, app, come, delta, entity, frame, frame_with_fallen, frame_with_more_fallen, load,
+    person,
+};
 
 const SKELETON: &str = "meshes/made/upright.nif";
 const STANDS: &str = "meshes/made/waves.kf";
@@ -227,4 +230,31 @@ fn who_lay_there_before_is_seen_lying_at_once_and_who_is_taken_out_stands_again(
     frame(&mut app, Vec::new(), 0.0);
     let again = bone(&mut app, "Made Head").translation;
     assert!(again.distance(stands) < 1e-3, "{again}");
+}
+
+#[test]
+fn who_comes_lying_with_later_rows_of_a_game_lies_there_at_once() {
+    let dir = TempDir::new("limp-later");
+    let mut app = app_with_a_person(&dir);
+    let stands = bone(&mut app, "Made Head").translation;
+    let (_, mut fallen) = begun();
+    for part in &mut fallen.parts {
+        part.at[2] -= 70.0;
+    }
+    frame_with_more_fallen(&mut app, tick(&fallen, true));
+    let lies = bone(&mut app, "Made Head").translation;
+    assert!(lies.distance(stands - Vec3::Y) < 1e-3, "{lies}");
+}
+
+#[test]
+fn later_rows_of_a_game_are_no_tick_for_somebody_who_falls() {
+    let dir = TempDir::new("limp-no-tick");
+    let mut app = app_with_a_person(&dir);
+    let (_, fallen) = begun();
+    frame_with_fallen(&mut app, tick(&fallen, true), 0.0);
+    let since = |app: &App| app.world().resource::<FallenBodies>().0[&id(0, BEN)].since;
+    assert_eq!(since(&app).to_bits(), 0.0_f32.to_bits());
+    let other = delta(vec![(id(0, BEN + 1), row(&fallen))], Vec::new());
+    frame_with_more_fallen(&mut app, other);
+    assert_eq!(since(&app).to_bits(), 0.0_f32.to_bits());
 }
