@@ -10,6 +10,8 @@
 //!   first gets the first place. Of two bushes of one kind, one before the other, now the near one was drawn first and now the far one,
 //!   and some of their pixels changed from frame to frame. Here each thing is a draw of its own, and the card goes through the draws of
 //!   a call in their order.
+//! - Water that bends what is behind it is a call for each sheet there, because Bevy can draw that list in several steps. The engine draws
+//!   it in one. Each cell of a game has its own sheet, and a flooded street has more than two hundred.
 //! - The card gets the draws ready call by call there, and finishes each call before it begins the next one, which takes 2 µs. A place
 //!   outside has hundreds of them, so that took longer than all drawing. No call needs another one, so here it is one piece of work
 //!   for a list.
@@ -27,7 +29,9 @@ use bevy::ecs::query::Has;
 use bevy::ecs::schedule::common_conditions::resource_exists;
 use bevy::ecs::schedule::{IntoScheduleConfigs, ScheduleCleanupPolicy};
 use bevy::ecs::system::{Query, ResMut, StaticSystemParam};
-use bevy::pbr::{MeshInputUniform, MeshPipeline, MeshUniform, Transmissive3d};
+use bevy::pbr::{
+    MeshInputUniform, MeshPipeline, MeshUniform, ScreenSpaceTransmission, Transmissive3d,
+};
 use bevy::render::batching::gpu_preprocessing::{
     BatchedInstanceBuffers, PhaseBatchedInstanceBuffers, PhaseIndirectParametersBuffers,
     PreprocessWorkItem, UntypedPhaseBatchedInstanceBuffers, batch_and_prepare_sorted_render_phase,
@@ -75,6 +79,7 @@ type View = (
     &'static ExtractedView,
     Has<NoIndirectDrawing>,
     Has<OcclusionCulling>,
+    Option<&'static ScreenSpaceTransmission>,
 );
 
 /// Gives the card the things of every list, and each call its draws.
@@ -92,13 +97,15 @@ fn put_together<P: CachedRenderPipelinePhaseItem + SortedPhaseItem>(
         late_non_indexed_indirect_parameters_buffer: late_without_indices,
     } = &mut copies.buffers;
     let draws = &mut draws.buffers;
-    for (view, is_direct, hides) in &views {
+    for (view, is_direct, hides, transmission) in &views {
         let view = view.retained_view_entity;
         let Some(list) = lists.get_mut(&view) else {
             continue;
         };
         let work = get_or_create_work_item_buffer::<P>(work, view, is_direct, hides);
         init_work_item_buffers(work, late, late_without_indices);
+        // A call may not go over the end of a step.
+        let is_one_step = P::AUTOMATIC_BATCHING || transmission.is_none_or(|how| how.steps < 2);
         // The draws of this list: those with indices and those without.
         let mut all: [Option<Range<u32>>; 2] = [None, None];
         // The first thing of the call, and what all of it have in common.
@@ -114,9 +121,9 @@ fn put_together<P: CachedRenderPipelinePhaseItem + SortedPhaseItem>(
                 continue;
             };
             let how = (thing.cached_pipeline(), thing.draw_function());
-            // Without draws that the card writes, a call has one mesh. Bevy draws water that bends the light sheet by sheet.
+            // Without draws that the card writes, a call has one mesh.
             let kind = known
-                .filter(|_| P::AUTOMATIC_BATCHING)
+                .filter(|_| is_one_step)
                 .map(|(set, mesh)| (how, set, is_direct.then_some(mesh)));
 
             #[expect(

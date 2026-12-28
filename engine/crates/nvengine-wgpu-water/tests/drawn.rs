@@ -137,6 +137,10 @@ const TESTS: &[(&str, fn())] = &[
         village::in_one_go,
     ),
     (
+        "drawn::sheets_of_one_look_are_one_call_and_lie_over_each_other_as_before",
+        village::over_each_other,
+    ),
+    (
         "drawn::the_mirror_image_has_the_shadows_of_the_picture",
         village::the_shadows_of_the_picture,
     ),
