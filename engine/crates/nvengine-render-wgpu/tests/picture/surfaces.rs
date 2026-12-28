@@ -140,9 +140,14 @@ impl Lies {
     }
 }
 
-/// The tiles whose material differs: their textures, one for each slot, their flag for a spot of light or for a
-/// glow from outside, and their numbers.
-fn different() -> [Vec<([&'static str; 3], Option<ShaderFlag>, Material)>; 2] {
+/// The textures of a tile, one for each slot, its flag for a spot of light or for a glow from outside, and its numbers.
+type Different = ([&'static str; 3], Option<ShaderFlag>, Material);
+
+const SPOT: Option<ShaderFlag> = Some(ShaderFlag::SPECULAR);
+const OUTSIDE: Option<ShaderFlag> = Some(ShaderFlag::OUTSIDE_GLOW);
+
+/// The tiles whose material differs.
+fn different() -> [Vec<Different>; 2] {
     let spot = |glossiness, specular| Material {
         glossiness,
         specular,
@@ -158,8 +163,6 @@ fn different() -> [Vec<([&'static str; 3], Option<ShaderFlag>, Material)>; 2] {
         ..glow(1.0, 8.0)
     };
     let white = [1.0; 3];
-    const SPOT: Option<ShaderFlag> = Some(ShaderFlag::SPECULAR);
-    const OUTSIDE: Option<ShaderFlag> = Some(ShaderFlag::OUTSIDE_GLOW);
     [
         vec![
             (["black", "shiny", ""], SPOT, spot(200.0, white)),
@@ -214,10 +217,8 @@ struct Mixed {
     /// Whether the numbers of its fade count.
     falls: bool,
     outside: bool,
-    /// How far it is over the grey one, in metres.
-    over: f32,
-    /// There is no grey one under it.
-    alone: bool,
+    /// How far it is over the grey one, in metres. Without this there is no grey one.
+    over: Option<f32>,
 }
 
 const ALIKE: Fade = Fade {
@@ -237,8 +238,7 @@ const USUAL: Mixed = Mixed {
     fade: ALIKE,
     falls: false,
     outside: false,
-    over: 0.1,
-    alone: false,
+    over: Some(0.1),
 };
 
 /// Seen from right above it has three quarters less.
@@ -280,7 +280,7 @@ const MIXTURES: [Mixed; 12] = [
     },
     // Smoke is soft over 0.3 metres, and this is half of that.
     Mixed {
-        over: 0.15,
+        over: Some(0.15),
         fade: FALLS,
         falls: true,
         ..USUAL
@@ -295,7 +295,7 @@ const MIXTURES: [Mixed; 12] = [
     },
     // A sign: its file has the numbers of a fade, and no flag that says that they count.
     Mixed {
-        over: 0.15,
+        over: Some(0.15),
         fade: FALLS,
         ..USUAL
     },
@@ -303,7 +303,7 @@ const MIXTURES: [Mixed; 12] = [
     Mixed {
         factors: [6, 0],
         outside: true,
-        alone: true,
+        over: None,
         ..USUAL
     },
 ];
@@ -355,20 +355,21 @@ impl Mixed {
     }
 
     /// The grey one under it, which has no light either.
-    fn under(&self, at: Vec3) -> ModelPart {
+    fn under(&self, at: Vec3) -> Option<ModelPart> {
+        let over = self.over?;
         let kind = ShaderKind::NoLighting(Edges(3), ALIKE);
         let shader = Shader {
             kind,
             ..Shader::default()
         };
-        ModelPart {
+        Some(ModelPart {
             surface: Some(Surface {
                 shader: Some(shader),
                 ..Surface::default()
             }),
             unlit: true,
-            ..ROWS[0].tile(at - Vec3::Y * self.over, &["grey"])
-        }
+            ..ROWS[0].tile(at - Vec3::Y * over, &["grey"])
+        })
     }
 }
 
@@ -440,7 +441,7 @@ pub fn files() -> Vec<(String, Vec<u8>)> {
     });
     let mixed = MIXTURES.iter().enumerate().flat_map(|(column, mixed)| {
         let at = mixed_at(column);
-        let under = (!mixed.alone).then(|| mixed.under(at));
+        let under = mixed.under(at);
         under.into_iter().chain([mixed.part(at)])
     });
     let texture = |name: &str, pixel: u32| {
@@ -678,6 +679,10 @@ fn number(light: Vec3) -> Vec3 {
 #[derive(Resource)]
 struct AddsLight(bool);
 
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "Bevy hands a system its parameters by value"
+)]
 fn add_light(adds: Res<'_, AddsLight>, mut values: ResMut<'_, ViewValues>) {
     values.adds_light = adds.0;
 }
