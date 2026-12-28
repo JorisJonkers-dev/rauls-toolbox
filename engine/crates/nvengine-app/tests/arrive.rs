@@ -20,6 +20,7 @@ mod saltwell;
 #[expect(dead_code, reason = "this test does not play the quest")]
 mod walk;
 
+use std::io::ErrorKind;
 use std::sync::mpsc::channel;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -206,6 +207,54 @@ fn the_loading_screen_goes_on_while_a_game_is_made() {
         .insert_resource(TimeUpdateStrategy::ManualDuration(FRAME));
     until_it_is_gone(&mut hands);
     assert!(Hands::is_in(&hands.app, ""));
+}
+
+#[test]
+fn the_loading_screen_stays_until_the_first_ticks_need_no_file() {
+    let home = TempDir::new("arrive-ready");
+    let (mut hands, _village) = begin(&home);
+    // The thread that reads the models of the game beforehand gets them when the test wants.
+    let (goes_on, may_go_on) = channel::<()>();
+    let may_go_on = Arc::new(Mutex::new(may_go_on));
+    let mut play = hands.app.world_mut().resource_mut::<Play>();
+    let starts = Arc::clone(&play.starts);
+    play.starts = Arc::new(move |grants| {
+        let may_go_on = Arc::clone(&may_go_on);
+        let game = starts(grants)?.with_models(move |_| {
+            if std::thread::current().name() == Some("ahead") {
+                // It is an error as soon as the test has let go.
+                let _ = may_go_on.lock().unwrap().recv();
+            }
+            Err(ErrorKind::NotFound.into())
+        });
+        Ok(game)
+    });
+    begins(&mut hands, "new-game");
+    // Somebody plays, so frames have a limit.
+    hands.app.insert_resource(TimeUpdateStrategy::Automatic);
+    let is_there = |app: &App| app.world().resource::<LoadingScreen>().is_there();
+    while hands.game().is_none() {
+        hands.waits(1);
+    }
+    // Nothing else is missing after so long.
+    let since = Instant::now();
+    while since.elapsed() < Duration::from_millis(1500) {
+        hands.waits(1);
+        assert!(is_there(&hands.app), "after {:?}", since.elapsed());
+    }
+    assert_eq!(pending(&hands.app), 0);
+    drop(goes_on);
+    while is_there(&hands.app) {
+        hands.waits(1);
+        std::thread::yield_now();
+    }
+    let made = |hands: &Hands| hands.game().map(RunningGame::made_in_ticks);
+    let before = made(&hands);
+    hands
+        .app
+        .insert_resource(TimeUpdateStrategy::ManualDuration(FRAME));
+    hands.waits(60);
+    assert_eq!(made(&hands), before);
 }
 
 #[test]

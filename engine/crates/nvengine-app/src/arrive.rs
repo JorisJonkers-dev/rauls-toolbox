@@ -3,9 +3,9 @@
 //! The loading screen opens when a game starts or is loaded, at a door and after a fast journey, and goes when the place is
 //! there.
 //!
-//! A place is there when no file is read any more for what is seen of it, and all of it is in the picture. A small place whose
-//! files are all known already is there at once, and nobody sees a loading screen for it. When several play together each
-//! machine looks at its own files, so each has a screen of its own.
+//! A place is there when no file is read any more for what is seen of it or for the next ticks, and all of it is in the
+//! picture. A small place whose files are all known already is there at once, and nobody sees a loading screen for it. When
+//! several play together each machine looks at its own files, so each has a screen of its own.
 
 #![expect(
     clippy::needless_pass_by_value,
@@ -97,7 +97,7 @@ impl Way {
     const BEGUN: f32 = 0.12;
 
     /// So much is on its way now, after a picture that was seen for so long. `is_somewhere` says that the player is in
-    /// the world, or that there is none.
+    /// the world and the game is ready for that, or that there is none.
     fn step(&mut self, left: usize, is_somewhere: bool, seen: Duration) {
         self.quiet = if left == self.left {
             self.quiet + seen.min(LATEST)
@@ -310,7 +310,10 @@ fn watch(
         return;
     };
     if !is_waiting {
-        let is_somewhere = !journey.is_under_way() && (place.is_some() || here.game.is_none());
+        let is_somewhere = match place {
+            Some(_) => !journey.is_under_way() && journey.has_what_ticks_need(),
+            None => !journey.is_under_way() && here.game.is_none(),
+        };
         way.step(left, is_somewhere, time.map_or_default(|time| time.delta()));
     }
     let coming = here.coming(way, place.is_some() && !is_waiting);
