@@ -88,6 +88,11 @@ impl Models {
         self.get(path, false);
     }
 
+    /// Whether nobody has read this model yet, so that it is worth to call [`Models::warm`].
+    pub(crate) fn lacks(&self, path: &str) -> bool {
+        self.read.get().is_some() && !self.held().models.contains_key(&path.to_ascii_lowercase())
+    }
+
     /// How often a tick had to read a model itself. It is no part of the game: it says whether whoever calls
     /// [`Models::warm`] is early enough.
     #[must_use]

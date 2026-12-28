@@ -6,6 +6,7 @@ use nvsim_actors::commands::steer;
 use nvsim_actors::rows::person::PersonRow;
 use nvsim_actors::stores::persons::PERSONS;
 use nvsim_actors::{ActorCommand, Look, Walk};
+use nvsim_game::Walls;
 use nvsim_physics::{Body, CellKey, Motion, step_body};
 use nvsim_testkit::records::players;
 use nvsim_time::TimeCommand;
@@ -14,7 +15,7 @@ use nvsim_world::commands::enable;
 use nvsim_world::{Space, WorldCommand};
 
 use crate::place::{Played, of};
-use crate::street::{FENCE, GATE, comes, stands, street};
+use crate::street::{DOOR, FENCE, GATE, comes, outside, stands, street};
 
 const HERE: [f32; 3] = [1000.0, 1000.0, 0.0];
 
@@ -110,6 +111,56 @@ fn a_program_knows_what_stands_around_a_place() {
     // Nothing is where no cell can be.
     let nowhere = game.game.roofs_around(Space::World(space), [f32::NAN; 3]);
     assert_eq!(nowhere.top([1050.0, 1100.0]), None);
+}
+
+/// Whoever draws a lamp asks where its light ends.
+#[test]
+fn light_ends_on_what_stands_there_and_on_a_door_that_holds_nobody() {
+    // The gate is a hundred units to the north of the lamp, with a door in its doorway. Behind it is a fence.
+    let frame = stands(0x30, GATE, [1000.0, 1100.0, 0.0], 0.0);
+    let door = stands(0x31, DOOR, [1000.0, 1100.0, 0.0], 0.0);
+    let fence = stands(0x32, FENCE, [1000.0, 1300.0, 0.0], 0.0);
+    let mut game = street(vec![frame, door, fence], Vec::new(), &[]);
+    game.lab(comes(0, HERE));
+    game.ticks(1);
+    let lamp = [1000.0, 1000.0, 80.0];
+    // No body bumps into the door, so no tick has read its model. Whoever asks does not read it either.
+    let late = game.game.models().late();
+    let unread = game.game.walls_around(outside(), lamp).unwrap_err();
+    let paths: Vec<_> = unread.paths().collect();
+    assert_eq!(paths.len(), 1, "{paths:?}");
+    unread.read();
+    let walls = |game: &Played| game.game.walls_around(outside(), lamp).unwrap();
+    let before = walls(&game);
+    assert_eq!(game.game.models().late(), late);
+    let to = |walls: &Walls, lamp_is: u32, [x, y]: [f32; 2]| {
+        let length = x.hypot(y);
+        let far = walls.sight(of(lamp_is), lamp, 1000.0);
+        far.far([x / length, y / length, 0.0])
+            .map(|far| (far * y / length).round())
+    };
+    // The place of a body does not count: whoever stands at the lamp is no wall.
+    assert_eq!(to(&before, 0x99, [0.0, 1.0]), Some(97.0), "the door");
+    assert_eq!(to(&before, 0x99, [1.0, 1.0]), Some(95.0), "the gate");
+    assert_eq!(to(&before, 0x99, [0.0, -1.0]), None);
+    // A lamp is not in its own way.
+    assert_eq!(to(&before, 0x31, [0.0, 1.0]), Some(295.0), "the fence");
+    // As long as nothing moves they are the same, also while the world rests.
+    game.lab(TimeCommand::from(pause::Command { on: true }));
+    assert_eq!(walls(&game), before);
+    game.lab(TimeCommand::from(pause::Command { on: false }));
+    let (reference, on) = (of(0x31), false);
+    game.lab(WorldCommand::from(enable::Command { reference, on }));
+    let after = walls(&game);
+    assert_ne!(after, before);
+    assert_eq!(
+        to(&after, 0x99, [0.0, 1.0]),
+        Some(295.0),
+        "through the doorway"
+    );
+    // Nothing is where no cell can be.
+    let nowhere = game.game.walls_around(outside(), [f32::NAN; 3]).unwrap();
+    assert_eq!(to(&nowhere, 0x99, [0.0, 1.0]), None);
 }
 
 #[test]

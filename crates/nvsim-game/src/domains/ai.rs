@@ -9,7 +9,7 @@ use std::sync::Arc;
 use nvdata_resolve::FormId;
 use nvsim_actors::stores::players::PLAYERS;
 use nvsim_actors::{ActorValue, People};
-use nvsim_ai::{AiSection, Around, Decide, Grounds, Person, Spot, Task, turned};
+use nvsim_ai::{AiSection, Around, Decide, Person, Spot, Task, turned};
 use nvsim_conditions::{Asked, Condition, Doubt};
 use nvsim_core::{Access, Change, Forms, Guarded, Permission, Refusal, SaveCommand};
 use nvsim_quests::holds_for;
@@ -144,7 +144,7 @@ pub fn register(parts: &mut Parts) {
             ground: Arc::clone(given.ground),
             game: ByGame::of(given),
         };
-        let decide = || Decide::new(world, Arc::new(Grounds::of(forms)), forms);
+        let decide = || Decide::new(world, Arc::clone(given.paths), forms);
         has_tasks(forms).then(|| Box::new(decide()) as Box<_>)
     }));
     parts.sections.push(Kept {

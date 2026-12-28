@@ -12,11 +12,12 @@ use parry3d::partitioning::{Bvh, BvhBuildStrategy};
 use parry3d::shape::{Cuboid, Triangle};
 
 use crate::cell::{CellKey, SIDE};
-use shapes::{FAR, Shapes};
+use shapes::{FAR, Kind, Shapes};
 
 mod hull;
 mod piece;
 pub(crate) mod shapes;
+pub(crate) mod sight;
 
 pub(crate) use hull::nearest_of_lines;
 #[cfg(test)]
@@ -115,6 +116,7 @@ pub struct Solids {
 /// What is solid of a thing.
 #[derive(Debug, Clone)]
 struct Solid {
+    id: FormId,
     /// Where the thing stands.
     at: [f32; 3],
     turn: Rotation,
@@ -207,7 +209,35 @@ impl Solids {
         let pose = solid.seen_from(eye);
         match &solid.form {
             Form::Block { half, .. } => into.push(Piece::Block(pose, Cuboid::new(*half))),
-            Form::Shapes(shapes, size) => shapes.near(&pose, *size, area, found, into),
+            Form::Shapes(shapes, size) => shapes.near((&pose, *size), area, |_| true, found, into),
+        }
+    }
+
+    /// Hands over every thing that may touch an area: the sides of its model, the shortest first, and those of its pieces that may
+    /// touch it. A thing without shapes of its own is not among them. `counts` says which kinds of shapes of which thing it is about.
+    fn things_near<'a>(
+        &'a self,
+        eye: [f32; 3],
+        area: &Aabb,
+        counts: impl Fn(FormId, Kind) -> bool,
+        mut take: impl FnMut([f32; 3], &mut Vec<Piece<'a>>),
+    ) {
+        let [west, south] = self.cell.corner();
+        let from_corner = Vector::new(eye[0] - west, eye[1] - south, eye[2]);
+        let here = area.translated(from_corner).loosened(1.0);
+        let (mut found, mut pieces) = (Vec::new(), Vec::new());
+        for number in self.tree.intersect_aabb(&here) {
+            let solid = &self.things[number as usize];
+            let Form::Shapes(shapes, size) = &solid.form else {
+                continue;
+            };
+            let counts = |kind| counts(solid.id, kind);
+            let place = (&solid.seen_from(eye), *size);
+            shapes.near(place, area, counts, &mut found, &mut pieces);
+            let mut sides = (shapes.bounds().extents() * *size).to_array();
+            sides.sort_by(f32::total_cmp);
+            take(sides, &mut pieces);
+            pieces.clear();
         }
     }
 
@@ -331,7 +361,12 @@ impl Solid {
         };
         let at = thing.at;
         let is_sound = turn.is_finite() && Vector::from_array(at).is_finite();
-        is_sound.then_some(Self { at, turn, form })
+        is_sound.then_some(Self {
+            id: thing.id,
+            at,
+            turn,
+            form,
+        })
     }
 
     /// Where its shapes stand, or the middle of its box.

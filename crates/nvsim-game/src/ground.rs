@@ -56,6 +56,8 @@ struct Residents {
     /// The solid things as the mover wants them, until one of them is different. It is cheap to compare a list with
     /// itself, so the mover gets the same one every tick.
     list: Option<Arc<[Thing]>>,
+    /// The doors that hold nobody. As long as none of the things is different it is the same one.
+    doors: Option<Arc<Solids>>,
 }
 
 /// Which list of a cell a reference is in.
@@ -140,14 +142,43 @@ impl Ground {
         }
     }
 
+    /// The doors in a cell that hold nobody, because they are only a way through a wall. They are drawn all the same. Nothing where
+    /// no thing is.
+    pub fn doors(&self, now: &impl Reads, cell: CellKey) -> Option<Arc<Solids>> {
+        let mut index = self.index();
+        let Residents { things, doors, .. } = index.cells.get_mut(&cell)?;
+        let doors = doors.get_or_insert_with(|| {
+            let ways = things.iter().filter(|id| is_way(now.forms(), **id));
+            let contents = Contents {
+                things: ways.filter_map(|id| self.any_thing(now, *id)).collect(),
+                land: None,
+            };
+            Arc::new(Solids::of(cell, contents))
+        });
+        Some(Arc::clone(doors))
+    }
+
+    /// The models that the things of this cell have and nobody has read yet. The doors that hold nobody count too.
+    pub fn unread(&self, now: &impl Reads, cell: CellKey) -> BTreeSet<Arc<str>> {
+        let index = self.index();
+        // With both lists all of them were read.
+        let is_known = |cell: &&Residents| cell.list.is_some() && cell.doors.is_some();
+        let residents = index.cells.get(&cell).filter(|cell| !is_known(cell));
+        let things = residents.into_iter().flat_map(|cell| &cell.things);
+        let models = things.filter_map(|id| Some(modelled(now, *id)?.1));
+        models.filter(|model| self.models.lacks(model)).collect()
+    }
+
     /// The thing for a body to bump into. Nothing for one that holds nobody.
     fn thing(&self, now: &impl Reads, id: FormId) -> Option<Thing> {
+        let holds = !is_way(now.forms(), id);
+        holds.then(|| self.any_thing(now, id)).flatten()
+    }
+
+    /// What is solid of a thing that is switched on.
+    fn any_thing(&self, now: &impl Reads, id: FormId) -> Option<Thing> {
         let forms = now.forms();
-        let position = now.store(POSITIONS).get(id)?;
-        if !is_enabled(now.store(DISABLED), id) || is_way(forms, id) {
-            return None;
-        }
-        let model = ReferenceRow::row(id, position, forms).model?;
+        let (position, model) = modelled(now, id)?;
         let solid = self.models.solid(&model)?;
         Some(Thing {
             id,
@@ -226,7 +257,7 @@ impl Residents {
             }
             Kind::Thing => {
                 self.things.insert(id);
-                self.list = None;
+                (self.list, self.doors) = (None, None);
             }
         }
     }
@@ -238,10 +269,16 @@ impl Residents {
             }
             Kind::Thing => {
                 self.things.remove(&id);
-                self.list = None;
+                (self.list, self.doors) = (None, None);
             }
         }
     }
+}
+
+/// Whether these are the same ones, and not only equal ones. Then nothing was put there, taken away or moved between them.
+pub fn are_same(one: &[Arc<Solids>], other: &[Arc<Solids>]) -> bool {
+    let mut pairs = one.iter().zip(other);
+    one.len() == other.len() && pairs.all(|(one, other)| Arc::ptr_eq(one, other))
 }
 
 /// The cell in which a reference is. One that is not in the world, or that is in no space, is in none.
@@ -249,6 +286,16 @@ fn cell_of(now: &impl Reads, id: FormId) -> Option<CellKey> {
     let position = now.store(POSITIONS).get(id)?;
     let space = space_of(now.forms(), now.store(SPACES), id)?;
     cell_at(space, *position)
+}
+
+/// Where a thing is, and its model. Nothing for one that is switched off or has no model.
+fn modelled(now: &impl Reads, id: FormId) -> Option<(Position, Arc<str>)> {
+    let position = now.store(POSITIONS).get(id)?;
+    if !is_enabled(now.store(DISABLED), id) {
+        return None;
+    }
+    let model = ReferenceRow::row(id, position, now.forms()).model?;
+    Some((*position, model))
 }
 
 /// The cell in which a place is.

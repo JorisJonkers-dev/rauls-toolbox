@@ -32,6 +32,7 @@ pub use mover::{Body, Wish, step_body};
 pub use rules::Rules;
 pub use section::{Motions, PhysicsSection};
 pub use solids::shapes::{Flaw, Kind, LeftOut, Shapes};
+pub use solids::sight::{Sight, Small};
 pub use solids::{Contents, Solids, Thing};
 
 /// The permission to throw a body, `physics.write`.

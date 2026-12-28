@@ -15,6 +15,7 @@ Role: `domain`. No file, no clock, no process. The crate holds registrations and
 | `Models`, `ModelLeftOut` | The solid shapes of the models, each read once, and what of them was left out |
 | `MoverOf` | How the next tick would move a body, from `Simulation::mover_of`: the ground, the rules and the length of the tick, for a program that shows a body before the simulation has moved it |
 | `Roofs` | What stands around a place, seen from above, from `Simulation::roofs_around`: for a program that draws rain, which ends on it |
+| `Walls` | What stops light around a place, from `Simulation::walls_around`: for a program that draws the light of a lamp, which ends on a wall. It has the floor where people walk too. Asking opens no file: when nobody has read a model yet, it gives `UnreadModels`, which another thread reads |
 | `LoadReport` | What a load says: the sections that were damaged and left out, the plugins that are missing with the number of their forms that sleep, the sections that no part of this program knows, the forms that play changed and their plugins have changed too, and the version that a section was brought up from |
 
 ## The rules of a game

@@ -346,6 +346,22 @@ impl Grounds {
         pieces.filter_map(move |(number, piece)| (piece.cell == cell).then_some(number))
     }
 
+    /// The corners of every triangle of the ground that comes this near to a place as seen from above, along X and along Y.
+    pub fn around(&self, spot: Spot, reach: f64) -> impl Iterator<Item = [Point; 3]> {
+        let from = point(spot.at);
+        let here = self.in_space.get(&spot.space).into_iter().flatten();
+        let meshes = here.filter_map(move |&mesh| {
+            let reaches = self.boxes.get(usize::try_from(mesh).ok()?)?;
+            comes_near(*reaches, from, reach).then(|| self.piece(mesh))?
+        });
+        meshes.flat_map(move |piece| {
+            let mesh = &piece.mesh;
+            let ground = mesh.triangles().iter().filter(|one| is_ground(one));
+            let corners = ground.map(|triangle| mesh.corners_of(triangle));
+            corners.filter(move |corners| comes_near(reach_of(*corners), from, reach))
+        })
+    }
+
     /// The place on the ground that is nearest to this one, when there is one within [`OFF_THE_GROUND`]. Of two that are
     /// equally near it is that of the lower number.
     #[must_use]
@@ -374,24 +390,17 @@ impl Grounds {
         let from = point(spot.at);
         let mut best: Option<(On, f64)> = None;
         for &mesh in self.in_space.get(&spot.space)? {
-            let (Some(piece), Some([low, high])) =
+            let (Some(piece), Some(reaches)) =
                 (self.piece(mesh), self.boxes.get(mesh as usize).copied())
             else {
                 continue;
             };
-            let is_near = |low: [f64; 2], high: [f64; 2]| {
-                (0..2).all(|axis| {
-                    from[axis] >= low[axis] - OFF_THE_GROUND
-                        && from[axis] <= high[axis] + OFF_THE_GROUND
-                })
-            };
-            if !is_near(low, high) {
+            if !comes_near(reaches, from, OFF_THE_GROUND) {
                 continue;
             }
             for (triangle, found) in (0..).zip(piece.mesh.triangles()) {
                 let corners = piece.mesh.corners_of(found);
-                let [low, high] = reach_of(corners);
-                if !is_ground(found) || !is_near(low, high) {
+                if !is_ground(found) || !comes_near(reach_of(corners), from, OFF_THE_GROUND) {
                     continue;
                 }
                 let at = onto(corners, from);
@@ -410,6 +419,11 @@ impl Grounds {
 /// keeps people out of it.
 fn is_ground(triangle: &Triangle) -> bool {
     !triangle.marks.has(Marks::DELETED)
+}
+
+/// Whether something that reaches from here to there along X and Y comes this near to a place.
+fn comes_near([low, high]: [[f64; 2]; 2], to: Point, by: f64) -> bool {
+    (0..2).all(|axis| to[axis] >= low[axis] - by && to[axis] <= high[axis] + by)
 }
 
 /// From where to where a triangle reaches along X and Y.
@@ -579,6 +593,24 @@ mod tests {
         assert_eq!(floor([5.0, 9.0, 500.0], 400.0), Some(200.0));
         assert_eq!(floor([5.0, 9.0, 500.0], 200.0), None);
         assert_eq!(floor([5.0, -1.0, 0.0], 400.0), None);
+    }
+
+    #[test]
+    fn the_ground_around_a_place_is_that_of_its_space_and_no_deleted_one() {
+        let mut long = Drawn::squares(&["...."], SIDE, [0.0; 3]);
+        long.triangles[1].marks = 0x8;
+        let other = Drawn::squares(&["."], SIDE, [0.0; 3]);
+        let grounds = grounds(&[(1, 9, &long), (2, 8, &other)], &[]);
+        let around = |cell, at, reach| grounds.around(spot(cell, at), reach).count();
+        // Four squares of two triangles, without the deleted one.
+        assert_eq!(around(9, [0.0, 0.0, 900.0], 1000.0), 7);
+        assert_eq!(around(9, [500.0, 60.0, 0.0], 10.0), 2);
+        assert_eq!(around(9, [500.0, 190.0, 0.0], 60.0), 0);
+        assert_eq!(around(8, [0.0; 3], 1000.0), 2);
+        assert_eq!(around(7, [0.0; 3], 1000.0), 0);
+        assert_eq!(around(9, [f32::NAN; 3], 1000.0), 0);
+        let found: Vec<_> = grounds.around(spot(8, [0.0; 3]), 1.0).collect();
+        assert_eq!(found[0], grounds.corners(1, 0).unwrap());
     }
 
     #[test]

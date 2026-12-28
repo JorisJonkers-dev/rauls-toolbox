@@ -11,6 +11,7 @@ Role: `domain`. No file, no clock, no process. The design is in [engine-extensio
 | `src/solids/shapes.rs` | `Shapes`: what is solid of a model, made from what [`nvdata-nif`](../nvdata-nif/README.md) read of it, with a list of what is left out |
 | `src/solids/piece.rs` | `Piece`: one shape without a hollow, as a body meets it. The only place where the mover meets the kinds of shapes |
 | `src/solids/hull.rs` | `Hull`: the smallest such shape around some points |
+| `src/solids/sight.rs` | `Sight`: how far one sees from a place in every direction. No rule asks it, only whoever draws |
 | `src/cache.rs` | `SolidsCache`: the solids that were made already |
 | `src/mover.rs` | `step_body`: where a body is one tick later. `src/mover/near.rs` finds what it meets, and `src/mover/out.rs` the way out of what it is in |
 | `src/rules.rs` | `Rules`: the numbers of a body |

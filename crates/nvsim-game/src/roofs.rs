@@ -8,7 +8,7 @@ use nvsim_physics::{CellKey, Solids};
 use nvsim_world::Space;
 
 use crate::Simulation;
-use crate::ground::room_of;
+use crate::ground::{are_same, room_of};
 
 /// What stands in the cell of a place and in those around it, seen from above.
 ///
@@ -30,8 +30,7 @@ impl Roofs {
 /// Two are equal when nothing was put there, taken away or moved between them.
 impl PartialEq for Roofs {
     fn eq(&self, other: &Self) -> bool {
-        let pairs = self.0.iter().zip(&other.0);
-        self.0.len() == other.0.len() && { pairs }.all(|(one, other)| Arc::ptr_eq(one, other))
+        are_same(&self.0, &other.0)
     }
 }
 
