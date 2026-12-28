@@ -25,8 +25,8 @@ use crate::{Frame, GameWorld};
 /// every so many more.
 pub const LOG_LIMIT: u64 = 100;
 
-/// Drops this on a thread of its own. A game with a million references takes longer than ten frames for that.
-fn drop_beside(what: impl Send + 'static) {
+/// Drops this on a thread of its own. What is there for each of a million references takes longer than ten frames for that.
+pub fn drop_beside(what: impl Send + 'static) {
     // Without a thread the closure is dropped here, and that with it.
     let _ = Builder::new()
         .name("drop".to_owned())

@@ -10,7 +10,7 @@ use bevy::ecs::resource::Resource;
 use bevy::ecs::system::{Local, Res, ResMut, SystemParam};
 use bevy::math::Vec3;
 use nvdata_resolve::FormId;
-use nvengine_loop::{Frame, RunningGame};
+use nvengine_loop::{Frame, RunningGame, drop_beside};
 use nvengine_mirror::RowHistory;
 use nvengine_settings::Settings;
 use nvengine_world::axes::{to_bevy, to_plugin, turn_to_bevy};
@@ -102,7 +102,7 @@ impl SceneBuilder<'_, '_> {
         }
         // After a load a reference of the same form is another one, so the old one goes first.
         if self.rows.is_new() {
-            *self.things = Things::default();
+            drop_beside(std::mem::take(&mut *self.things));
             let old: Vec<_> = scene.meshes.keys().collect();
             for id in old {
                 scene.meshes.remove(id);

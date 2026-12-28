@@ -9,6 +9,7 @@ use std::thread::{Builder, JoinHandle};
 use std::time::Duration;
 
 use nvengine_loop::{GameLoader, RunningGame, SaveReader, Saves};
+use nvengine_world::Cells;
 use nvsim_game::Loaded;
 use nvsim_save::SaveName;
 
@@ -50,9 +51,10 @@ impl SavedGame {
 /// What came of it.
 #[derive(Debug)]
 pub enum Made {
-    /// A game before its first tick, who plays it, and the save from which it goes on.
+    /// A game before its first tick and its cells, who plays it, and the save from which it goes on.
     Game {
         game: RunningGame,
+        cells: Cells,
         played: Played,
         from: Option<SaveName>,
     },
@@ -127,6 +129,7 @@ fn start(play: &Play, begins: Begins, reader: SaveReader) -> io::Result<JoinHand
             let played = Played::new(new_number(), name, Duration::ZERO);
             enter(&mut game, &play.enters, played.id);
             Ok(Made::Game {
+                cells: Cells::of(&game),
                 game,
                 played,
                 from: None,
@@ -138,6 +141,7 @@ fn start(play: &Play, begins: Begins, reader: SaveReader) -> io::Result<JoinHand
             loaded.map_err(|why| not_loaded(&why))?;
             let played = goes_on(&mut game, &play.enters, from.owner, from.new_name);
             Ok(Made::Game {
+                cells: Cells::of(&game),
                 game,
                 played,
                 from: Some(from.save),

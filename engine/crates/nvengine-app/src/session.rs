@@ -398,7 +398,13 @@ fn take_up(
     // A test and a picture count on it that every run has the same frames.
     let waits = portion.is_none_or(|portion| !portion.is_limited());
     let (played, from) = match session.making.goes_on(&play, &mut saves, waits) {
-        Some(Ok(Made::Game { game, played, from })) => {
+        Some(Ok(Made::Game {
+            game,
+            cells,
+            played,
+            from,
+        })) => {
+            commands.insert_resource(cells);
             commands.insert_resource(game);
             (played, from)
         }
