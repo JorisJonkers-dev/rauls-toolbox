@@ -19,6 +19,7 @@ Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-s
 | `digest` | What a state is made of, for a digest: `Digest`, and the steps in which numbers count |
 | `SceneStage` | Resource: things and ground that are shown while no game runs, such as the place of a preview. They become meshes and ground of the frame as those of a game do, and go with the resource. |
 | `CameraState` | Resource: where the scene is seen from. Nothing moves it yet. |
+| `RunningPictures` | Resource: how large the pictures are while one follows the other quickly, as in a window. A backend writes it. Nothing means that each is looked at by itself |
 | `RenderBackend`, `RenderCaps` | The seam: what draws takes a `SceneFrame`, and says what it can do |
 | `MaterialModel` | A way in which a surface takes the light. A backend lists those that it has. |
 | `Renderer` | Resource: the backend that is switched on. There is none at first. |

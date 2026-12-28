@@ -6,6 +6,7 @@
 //! - [`files`] says which files somebody has, and [`rig`] which animation is played for a movement.
 //! - [`playing`] says where in it they are and how one goes over into the next, and gives the pose.
 //! - [`head`] turns the head to where they look.
+//! - [`often`] says how often that is worked out for somebody who is small in the picture.
 //!
 //! These are pure functions. The simulation decides where a body is and what happens, and nothing here goes back to it.
 
@@ -15,6 +16,7 @@ mod head;
 mod load;
 #[cfg(test)]
 mod made;
+mod often;
 mod playing;
 mod rig;
 mod run;

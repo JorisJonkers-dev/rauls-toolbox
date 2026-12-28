@@ -116,6 +116,14 @@ impl Default for CameraState {
     }
 }
 
+/// How many pixels the pictures are wide and high while one follows the other quickly, as in a window. A backend writes it. What is
+/// small in them may then be worked out less often.
+///
+/// Nothing means that each picture is looked at by itself, as in a check. Then all of it has to be as it is in its frame.
+#[derive(Resource, Debug, Clone, Copy, Default, PartialEq, Eq)]
+// state: presentation
+pub struct RunningPictures(pub Option<[u32; 2]>);
+
 /// The state of many things after the last two ticks, and which of them changed since the last
 /// frame.
 ///
