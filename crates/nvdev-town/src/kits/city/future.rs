@@ -4,7 +4,7 @@
 //! wanted a coin, cars that nobody drove for long, and signs. What stands still becomes a part of the blocks of the streets, and
 //! what one can use or what gives light is a thing of its own.
 
-use std::f32::consts::{FRAC_PI_4, PI};
+use std::f32::consts::{FRAC_PI_2, FRAC_PI_4, PI};
 
 use super::plan::{Plan, place};
 use super::streets::half;
@@ -25,6 +25,9 @@ const STILL: &[Stands] = &[
     // Telephones at the corners.
     ("booth_1", Worn, [-28.5, 5.9], -FRAC_PI_4), ("booth_1_leans", Broken, [29.4, 6.3], 0.5), ("booth_1", Ruined, [-28.4, -5.9], PI + FRAC_PI_4),
     ("videophone_1", Worn, [-13.3, -6.3], PI), ("videophone_1", Broken, [35.6, 6.5], 0.0),
+    // Cars.
+    ("car_comet_5", Worn, [-13.8, -3.35], -FRAC_PI_2), ("car_glider_5", Broken, [20.6, -1.6], 0.75), ("car_comet_5", Ruined, [59.6, 2.6], 1.7),
+    ("car_arrow_5", Broken, [13.2, -3.35], FRAC_PI_2),
 ];
 
 /// What one can sit on, open or light the way with, and how high it is.
@@ -54,6 +57,9 @@ pub(super) fn everything(p: &mut Plan) {
         let at = place(booth, 0.0, yaw).on(Frame::at(0.0, 1.10, 0.38));
         p.other("retro", piece, state, at);
     }
+    let comet = place([-13.8, -3.35], 0.0, -FRAC_PI_2);
+    let tail = comet.on(Frame::at(0.0, 0.63, 2.74));
+    p.other("retro", "car_tail_light", Worn, tail);
     for ((piece, state, at, yaw), high) in USED.iter().copied() {
         let kit = if matches!(piece, "suitcase" | "paper" | "toy_wagon") {
             "things"

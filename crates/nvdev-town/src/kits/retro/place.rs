@@ -7,7 +7,7 @@ use std::f32::consts::{FRAC_PI_2, PI};
 
 use super::{booths, coach, sand};
 
-use crate::kit::{Frame, Map, Name, Space, State, Town, turned};
+use crate::kit::{Frame, Holds, Map, Name, Space, State, Town, turned};
 
 const NORTH: f32 = 0.0;
 const WEST: f32 = FRAC_PI_2;
@@ -56,11 +56,12 @@ impl Set<'_> {
     }
 }
 
-pub(super) fn everything(_map: &Map, town: &mut Town) {
+pub(super) fn everything(map: &Map, town: &mut Town) {
     the_coach(town);
     the_call(town);
     the_fallen_bus(town);
     stops(town);
+    the_station(map, town);
 }
 
 /// The coach. Who waited put the bags in a row, and one of them was opened in a hurry. In it lies what somebody meant to come
@@ -131,6 +132,24 @@ fn the_call(town: &mut Town) {
     let ground = town.map().height(to.at[0], to.at[2]);
     let place = [to.at[0], ground + to.at[1], to.at[2]];
     town.put_free(&name, place, [lean[0], at.yaw, lean[2]], 1.0, Space::Open);
+}
+
+/// Before the station: a car of tomorrow that somebody pushed to the bay. The hood is open, and
+/// whoever looked under it went away.
+fn the_station(map: &Map, town: &mut Town) {
+    use State::{Broken, Worn};
+    let Some(lot) = map.lots().iter().find(|lot| lot.holds == Holds::Station) else {
+        return;
+    };
+    // The corner of the office, as the road stop counts it: the office goes on to the east of that, and then two bays.
+    let corner = lot.front.on(Frame::at(-6.0, 0.0, 17.5));
+    let mut set = Set { town, on: corner };
+    let car = Frame::at(12.4, 0.0, -5.4).yaw(SOUTH + 0.13);
+    set.put("car_arrow_5", Worn, car);
+    let engine = car.on(Frame::at(0.0, 0.62, -1.58));
+    set.put("car_engine_light", Worn, engine);
+    let tools = car.on(Frame::at(-1.75, 0.0, -1.5).yaw(0.9));
+    set.thing("suitcase", Broken, tools);
 }
 
 /// The bus that did not get out of the city: it lies on its left side, and those who were in it climbed out of the doors.

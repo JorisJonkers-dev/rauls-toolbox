@@ -14,6 +14,7 @@
 
 mod booths;
 mod bus;
+mod cars;
 mod coach;
 mod gear;
 mod hull;
@@ -51,6 +52,7 @@ impl Kit for Retro {
                 vec![sand::drift(state)],
                 stops::pieces(state),
                 booths::pieces(state),
+                cars::pieces(state),
             ]
             .concat()
         };
