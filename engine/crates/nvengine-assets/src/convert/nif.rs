@@ -41,15 +41,13 @@ impl Converter for NifConverter {
         let mut gaps = Gaps::default();
         let mut drafts = Vec::with_capacity(model.parts.len());
         for part in &model.parts {
-            if is_seen(part) {
+            if is_seen(part, &mut gaps) {
                 drafts.push(draft(part)?);
-            } else {
-                gaps.add("a shape without a shader");
             }
         }
         if model.left_out.iter().any(|one| one.why == Why::Skin) {
             // That reader comes by everything again, and by the parts with a skin.
-            let (standing, left_out) = skin::standing(&file)?;
+            let (standing, left_out) = skin::standing(&file, &mut gaps)?;
             drafts.extend(standing);
             gaps.left_out(&left_out);
         } else {
@@ -65,10 +63,14 @@ impl Converter for NifConverter {
     }
 }
 
-/// Whether a shape has a shader. One without any has no texture either, and would be white: claim C53.
-fn is_seen(part: &ModelPart) -> bool {
+/// Whether a shape has a shader. One without any has no texture either, and would be white, so it is only counted: claim C53.
+pub(super) fn is_seen(part: &ModelPart, gaps: &mut Gaps) -> bool {
     let surface = part.surface.as_ref();
-    surface.is_none_or(|surface| surface.shader.is_some())
+    let is_seen = surface.is_none_or(|surface| surface.shader.is_some());
+    if !is_seen {
+        gaps.add("a shape without a shader");
+    }
+    is_seen
 }
 
 pub(super) fn draft(part: &ModelPart) -> Result<Draft, String> {
