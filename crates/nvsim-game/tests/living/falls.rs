@@ -21,9 +21,11 @@ const PERSON: u32 = 0x5a;
 /// Somebody of whom no record says a health.
 const STATUE: u32 = 0x41;
 const SHAPE: u32 = 0x5b;
-/// Somebody whose skeleton has no bodies, and somebody whose skeleton is no file.
+/// Somebody whose skeleton has no bodies, somebody whose skeleton is no file, and somebody whom nothing can move, because the
+/// bodies weigh nothing.
 const STIFF: [u32; 2] = [0x43, 0x5c];
 const LOST: [u32; 2] = [0x44, 0x5d];
+const ROOTED: [u32; 2] = [0x45, 0x5e];
 /// As far from the player as nothing is that is near.
 const FAR: u32 = 0x42;
 
@@ -39,6 +41,7 @@ fn game() -> Played {
         put(FAR, PERSON, [100_000.0, 1000.0, 0.0]),
         put(STIFF[0], STIFF[1], [1200.0, 1300.0, 0.0]),
         put(LOST[0], LOST[1], [1200.0, 700.0, 0.0]),
+        put(ROOTED[0], ROOTED[1], [1400.0, 700.0, 0.0]),
     ];
     let with = |local, skeleton: &[u8]| {
         healthy(RecordSpec::new(b"NPC_", local), 100).sub(b"MODL", skeleton)
@@ -48,6 +51,7 @@ fn game() -> Played {
         RecordSpec::new(b"NPC_", SHAPE),
         with(STIFF[1], b"bare.nif\0"),
         with(LOST[1], b"lost.nif\0"),
+        with(ROOTED[1], b"rooted.nif\0"),
     ];
     let mut game = street(people, Vec::new(), &objects);
     game.lab(comes(0, [1000.0, 1000.0, 0.0]));
@@ -108,7 +112,7 @@ fn who_loses_the_last_health_falls_once() {
 #[test]
 fn whose_skeleton_has_no_bodies_falls_over_in_one_piece() {
     let mut game = game();
-    for [person, _] in [STIFF, LOST] {
+    for [person, _] in [STIFF, LOST, ROOTED] {
         hurts(&mut game, of(person), 1000.0);
     }
     game.ticks(2);
@@ -117,9 +121,11 @@ fn whose_skeleton_has_no_bodies_falls_over_in_one_piece() {
     let lies = fallen(&game, STIFF[0]).unwrap();
     let middle = lies.origin[2] + lies.parts[0].at[2];
     assert!(lies.rests && middle < 20.0, "{lies:?}");
-    // Nothing is known of the other one, who stays as they stand, and nobody asks again.
-    let stays = fallen(&game, LOST[0]).unwrap();
-    assert!(stays.rests && stays.parts.is_empty(), "{stays:?}");
+    // Nothing is known of the second one, and nothing can move the third one. Both stay as they stand, and nobody asks again.
+    for [person, _] in [LOST, ROOTED] {
+        let stays = fallen(&game, person).unwrap();
+        assert!(stays.rests && stays.parts.is_empty(), "{stays:?}");
+    }
 }
 
 #[test]

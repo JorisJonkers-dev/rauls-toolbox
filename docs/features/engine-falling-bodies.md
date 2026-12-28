@@ -56,12 +56,13 @@ Pictures of a game are for you alone and never go into this repository.
 - Pushes are as strong as physics says. The original games throw people further (`[hypothesis]`, asked for in
   [push-of-a-death](../../specs/observations/push-of-a-death.md)); one number of the simulation, `Rules::pushes`, can do that here.
 - Whoever has a skeleton without bodies falls over in one stiff piece.
+- Whoever has a skeleton that weighs nothing in its file does not fall, because nothing can move it. They keep their place.
 - Bodies stay forever. The original clears them away with the cell, and cells are not reset here yet.
 
 ## Where it lives
 
 - The bodies and the joints in the file: [`nvdata-nif`](../../crates/nvdata-nif/), `src/joints/`.
-- The fall: [`nvsim-physics`](../../crates/nvsim-physics/), `src/limp/`, with the command `fall` and the events `fell` and `rests`.
+- The fall: [`nvsim-physics`](../../crates/nvsim-physics/), `src/limp/`, with the command `fall` and the events `fell`, `rests` and `stays`.
 - Who falls when: [`nvsim-game`](../../crates/nvsim-game/), `src/domains/physics.rs` and `src/skeletons.rs`.
 - The picture: [`nvengine-actors`](../../engine/crates/nvengine-actors/), `src/limp/`.
 - The key: [`nvengine-app`](../../engine/crates/nvengine-app/), `src/beside/let_fall.rs`.

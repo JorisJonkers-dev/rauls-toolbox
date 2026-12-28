@@ -160,13 +160,16 @@ impl Limbs {
     ///
     /// A body that no joint holds to the others is not in it: its bone goes with the one above it. No joint is tighter than
     /// it is at rest in the file, because a body that is only let go must not move by itself.
+    ///
+    /// Nothing when none of its bodies has a weight. A weight of 0 says that nothing can move the body, `[documented]` in claim
+    /// C8 of `specs/nif/solid-shapes.md`, so whoever consists of such ones does not fall.
     #[must_use]
     pub fn of(bones: &JointedBones, size: f32) -> Option<Self> {
         if !(size > 0.01 && size < 100.0) {
             return None;
         }
         let kept = together(bones);
-        if kept.is_empty() {
+        if !kept.iter().any(|&at| bones.bones[at].mass > 0.0) {
             return None;
         }
         let mut parts: Vec<_> = kept

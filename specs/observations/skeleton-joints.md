@@ -120,6 +120,10 @@ The first reading is the best one in both. The one from the second body away fro
 | Files with the word for a skeleton in their name | 100 | 83 |
 | No body on any bone | 15 | 4 |
 | One body, and so no joint | 12 | 9 |
+| of them with a weight of 0 kilograms | 8 | 6 |
 | Bodies with joints | 73 | 70 |
+| of them with a body of 0 kilograms | 0 | 0 |
+
+By claim C8 of [solid-shapes](../nif/solid-shapes.md) nothing can move a body of 0 kilograms. All 14 of them also have the way to move 7, not at all, and the care 1, fixed, of the same claim.
 
 **Hypothesis and result.** The first bone is the lower one, as expected. Angles of hinges count from the second bone and not from the first one, which is the contrary. One joint in eight has its ends more than a unit apart, and one hinge in seventeen is out of its range at rest.

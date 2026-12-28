@@ -179,8 +179,9 @@ twenty. Who lies costs what somebody who stands costs.
 
 The command `fall` has who, a push in kilograms times units a second, and where it hit. Half of the push goes into the part that
 is nearest to that place and half into the whole body. A second push on somebody who lies wakes the body. The event `fell` comes
-once, and `rests` each time that the body comes to rest. When the health of somebody is out, the game gives the same command
-without a push; a fight that knows its hits gives one with it.
+once, in the tick in which the fall begins, and `rests` each time that the body comes to rest. Of whoever cannot fall, `stays`
+is said once in the place of both. When the health of somebody is out, the game gives the same command without a push; a fight
+that knows its hits gives one with it.
 
 ## A skeleton without bodies
 
@@ -190,6 +191,16 @@ its bones, of 60 kilograms, with the start of a turn over its longer side, becau
 rolls and comes to rest like every other body, and one that flew falls down. That looks like a statue, but nobody dead stands or
 hovers there. When a skeleton cannot be read at all, whoever has it stays as they stand; that is said once in the report of the
 start, and costs nothing from then on.
+
+## A skeleton that nothing can move
+
+A body that weighs 0 kilograms cannot be moved: `[documented]`, claim C8 of [solid-shapes](../../specs/nif/solid-shapes.md). A
+skeleton whose bodies all weigh 0 **does not fall at all**. Whoever has it keeps their place, no box is put around the bones,
+and the event `stays` says so. Its health is out all the same.
+
+The files have such a weight only at a single body: 8 of the 12 skeletons with one body in New Vegas, and 6 of the 9 in Tale of
+Two Wastelands. The other two marks of that body say the same, that it does not move at all and that it is fixed. No skeleton
+has a body of 0 kilograms among others with a weight. If a mod has one, it falls with the others and weighs 2 at least.
 
 ## What a body adds to a save, and how long it stays
 
@@ -219,11 +230,10 @@ So the reset of cells (`nvsim-time` knows already when one is due) is the place 
 - **No stiffness of a dying person**: the file of the game with poses for dead bodies is known by its type and not read.
 - **Not everybody falls over.** Who has a wide foot or a heavy base keeps standing with the parts above it at rest: a robot of
   20 parts, and what stands on a base of 1,000 kilograms and more. Their files hold them that way.
-- **A single body of 0 kilograms is moved like one of 2.** By the format nothing moves it. Of the skeletons with one body that
-  is so in 8 of 12 in New Vegas and in 6 of 9 in Tale of Two Wastelands. It rocks and mostly keeps standing. It should not move
-  at all; whether a creature has such a skeleton was not counted.
+- **Whoever stays moves on in the picture.** The animation of standing goes on for somebody who is dead and cannot fall, because
+  no death is played yet.
 - **Corners go into the ground**, because a part is as solid as its balls. At rest, the shapes of the files are less than a
-  tenth of a unit deep in half of all falls, less than 15 units in 97 of 100, and 19 at most (27 cm).
+  tenth of a unit deep in half of all falls, less than 2.5 units in 97 of 100, and 19 at most (27 cm).
 - **Only one group of bodies falls.** Two files of each game have five groups that no joint holds together. The heaviest group
   falls, with 6 of 17 bodies in one and 5 of 16 in the other, and all other bones go with the one above them.
 - No blood and no wounds.

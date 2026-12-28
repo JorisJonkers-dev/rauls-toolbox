@@ -64,6 +64,11 @@ pub fn model(path: &str) -> io::Result<Vec<u8>> {
             limbs(&UPRIGHT).to_file().unwrap().write().unwrap()
         }
         "meshes\\bare.nif" => bare(),
+        "meshes\\rooted.nif" => {
+            let mut rooted = limbs(&UPRIGHT);
+            rooted.bones.iter_mut().for_each(|body| body.mass = 0.0);
+            rooted.to_file().unwrap().write().unwrap()
+        }
         "meshes\\light.nif" => drawn(RAIL).to_file().unwrap().write().unwrap(),
         "meshes\\odd.nif" => unknown(&blocks(&[RAIL], STATIC), Some(&drawn(RAIL))),
         _ => return Err(io::ErrorKind::NotFound.into()),
