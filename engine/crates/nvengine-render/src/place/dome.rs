@@ -65,6 +65,9 @@ pub struct DiscState {
     pub share: f32,
     /// It is light that comes on top of the sky, as that of the sun. A moon hides what is behind it.
     pub adds: bool,
+    /// This is what a bright body in the middle of the picture does to an eye, and half of the width of that body, in radians. The less
+    /// is seen of the body, the less there is of the picture.
+    pub glare_of: Option<f32>,
 }
 
 /// The model of the night sky.
@@ -88,6 +91,6 @@ pub struct MaskState {
 }
 
 digest!(DomeState { model, above in LIGHT, low in LIGHT, horizon in LIGHT, discs, night, clear in LIGHT, by_moon });
-digest!(DiscState { picture, direction in DIRECTION, radius in WIDTH, colour in LIGHT, share in LIGHT, adds });
+digest!(DiscState { picture, direction in DIRECTION, radius in WIDTH, colour in LIGHT, share in LIGHT, adds, glare_of in WIDTH });
 digest!(NightState { model, colour in LIGHT, moon });
 digest!(MaskState { direction in DIRECTION, radius in WIDTH });

@@ -4,13 +4,14 @@
 // `AirNumbers` in `sky.rs`. All light is linear, and what comes from behind the air is added to it.
 
 import bevy_pbr::render::mesh_view_bindings::view;
-import nvengine_wgpu_seam::place::{ViewValues, added_to_sky, hidden_sky, sky_in_fog};
+import nvengine_wgpu_seam::{place::{ViewValues, added_to_sky, hidden_sky, sky_in_fog}, sun::seen::Seen};
 
 struct Air {
     overhead: vec4<f32>,
     horizon: vec4<f32>,
     glow: vec4<f32>,
     above_glow: vec4<f32>,
+    /// The last one is 0 while the light comes from the moon.
     halo: vec4<f32>,
     sun: vec4<f32>,
     /// The last one is how much of the sun and the moon comes through the clouds. A picture of clouds alone would leave a tenth of
@@ -34,6 +35,7 @@ struct Air {
 @group(constants::MATERIAL_BIND_GROUP) @binding(3) var milky_way_map: texture_2d<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(4) var milky_way_sampler: sampler;
 @group(constants::MATERIAL_BIND_GROUP) @binding(5) var<storage, read> values: ViewValues;
+@group(constants::MATERIAL_BIND_GROUP) @binding(6) var<storage, read> sun_seen: Seen;
 
 const PI: f32 = 3.14159265;
 /// The moon is looked at in so many places of a pixel, along each side of it, because its edge and the edge
@@ -90,11 +92,12 @@ fn colour_of_air(to: vec3<f32>) -> vec3<f32> {
     let near = 0.5 + 0.5 * dot(level, sun);
     colour = mix(colour, air.above_glow.rgb, air.glow.a * pow(near, 3.0) * exp(-up * 4.5));
     colour = mix(colour, air.glow.rgb, air.glow.a * pow(near, 5.0) * exp(-up * 13.0));
-    // The air close to the sun is brighter.
+    // The air close to the sun is brighter, also when the sun is behind a hill.
     let far = length(to - air.sun.xyz);
-    // Around a larger sun it is wider.
+    // What is brightest around it is the glare, which only an eye has that sees the sun. Around a larger sun it is wider.
     let wide = sqrt(air.sun.w / REAL_SUN);
-    colour += air.halo.rgb * (0.4 * exp(-far * 5.0) + 0.7 * exp(-far * 28.0 / wide));
+    let glare = sun_seen.glare * air.halo.a;
+    colour += air.halo.rgb * (0.4 * exp(-far * 5.0) + 0.7 * exp(-far * 28.0 / wide) * glare);
     // So is that around the moon, from its edge outwards.
     let beside = max(length(to - air.moon.xyz) - air.moon.w, 0.0);
     colour += air.moon_glow.rgb * (0.35 * exp(-beside * 7.0) + 0.65 * exp(-beside * 40.0));

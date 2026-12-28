@@ -55,6 +55,10 @@ const SOUTH: f32 = 100.0;
 /// `iMasserSize`. Claims C47 and C48.
 const SUN: f32 = 750.0;
 const GLARE: f32 = 800.0;
+/// So much of half the width of its picture is the bright disc in the middle, and that is what has to be seen of the sun to have a glare.
+/// It is `[observed]` in a picture of this engine with the files of New Vegas: the disc ends sharply at 0.64 degrees, and all around
+/// it is a glow that gets thinner slowly.
+const SUN_ITSELF: f32 = 0.024;
 const MOON: f32 = 85.0;
 /// How high the moon is when it is seen first and when it is there as a whole, in degrees: `fMasserAngleFadeEnd` and
 /// `fMasserAngleFadeStart` of both games. Claim C48.
@@ -167,16 +171,22 @@ fn dome(
             colour: Vec3::ONE,
             share: moon_share,
             adds: false,
+            glare_of: None,
         });
     }
     let file = |path: Option<&str>| path.map(|path| format!("textures\\{path}").into());
     let of_the_sun = climate.map(|climate| {
         [
-            (climate.sun.as_deref(), SUN, 1.0),
-            (climate.glare.as_deref(), GLARE, weather.glare()),
+            (climate.sun.as_deref(), SUN, 1.0, None),
+            (
+                climate.glare.as_deref(),
+                GLARE,
+                weather.glare(),
+                Some(half_of(SUN * SUN_ITSELF)),
+            ),
         ]
     });
-    for (path, width, share) in of_the_sun.into_iter().flatten() {
+    for (path, width, share, glare_of) in of_the_sun.into_iter().flatten() {
         let share = share * (1.0 - night);
         if let Some((picture, direction)) = file(path).zip(to_sun).filter(|_| share > 0.0) {
             discs.push(DiscState {
@@ -186,6 +196,7 @@ fn dome(
                 colour: weather.shown_at(ColorKind::Sun, sun),
                 share,
                 adds: true,
+                glare_of,
             });
         }
     }

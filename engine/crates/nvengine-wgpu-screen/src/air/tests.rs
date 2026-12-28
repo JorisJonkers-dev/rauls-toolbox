@@ -13,6 +13,7 @@ use nvengine_render::{Scene, SkyState};
 use nvengine_settings::{SettingDef, SettingKey, SettingValue, Settings, declare};
 use nvengine_sky::{Civil, REAL, SkyTime};
 use nvengine_wgpu_seam::SceneCamera;
+use nvengine_wgpu_seam::sun::SunSeen;
 
 use super::fog::LitFog;
 use super::rays::RaysFrom;
@@ -117,6 +118,17 @@ fn thick_clouds_let_no_beam_through() {
     assert!(under(1.0) > 0.4, "{}", under(1.0));
     assert!((under(0.5) - under(1.0) / 2.0).abs() < 1e-6);
     assert_eq!(under(0.0), 0.0);
+}
+
+#[test]
+fn only_the_original_look_keeps_a_part_of_the_glare_of_a_sliver_of_the_sun() {
+    let mut made = Made::new();
+    for (look, least) in [("original", 0.25), ("enhanced", 0.0), ("original", 0.25)] {
+        made.set(LOOK.name(), SettingValue::Text(look.to_owned()));
+        made.app.update();
+        let sun = made.app.world().resource::<SunSeen>();
+        assert!((sun.least - least).abs() < 1e-6, "{look}: {}", sun.least);
+    }
 }
 
 #[test]

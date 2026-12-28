@@ -15,11 +15,15 @@
 mod fog;
 mod rays;
 
-use bevy::app::App;
-use nvengine_looks::{Line, add_line};
+use bevy::app::{App, Update};
+use bevy::ecs::change_detection::DetectChangesMut;
+use bevy::ecs::schedule::IntoScheduleConfigs;
+use bevy::ecs::system::{Res, ResMut};
+use nvengine_looks::{Line, Look, Looks, add_line};
 use nvengine_render::SkyState;
 use nvengine_settings::{SettingDef, SettingKey, SettingValue, Settings, declare};
-use nvengine_wgpu_seam::CameraNeeds;
+use nvengine_wgpu_seam::sun::SunSeen;
+use nvengine_wgpu_seam::{CameraNeeds, PartSystems};
 
 pub use fog::{Fineness, FogBox, brighter};
 
@@ -78,6 +82,8 @@ pub fn register(app: &mut App) -> Vec<Effect> {
     add_line(app, line);
     rays::add(app);
     fog::add(app);
+    app.init_resource::<SunSeen>()
+        .add_systems(Update, glare.in_set(PartSystems));
     vec![
         Effect {
             switch: GOD_RAYS.name(),
@@ -103,6 +109,21 @@ fn strength(settings: &Settings) -> f32 {
     } else {
         0.0
     }
+}
+
+/// Tells how much of the glare is left of a sun of which hardly anything is seen. In the enhanced look it goes down to nothing, so it
+/// comes and goes without a step.
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "Bevy hands a system its parameters by value"
+)]
+fn glare(looks: Res<'_, Looks>, mut sun: ResMut<'_, SunSeen>) {
+    let least = match looks.shown().0 {
+        Look::Original => SunSeen::default().least,
+        Look::Beautiful => 0.0,
+    };
+    let now = SunSeen { least, ..*sun };
+    sun.set_if_neq(now);
 }
 
 /// How finely light is seen in fog, or nothing when it is not. Under the plain sky it is not.

@@ -70,8 +70,8 @@ evidence = ["engine/crates/nvengine-render-wgpu/tests/picture/sky.rs#fn in_the_f
 id = "sun_glare"
 title = "Shows glare when the player looks toward the sun"
 status = "partial"
-notes = "Original: a weather sets its strength [documented] GECK Wiki, GetWeatherTraitNumeric; its texture was lost after the player visited a cell [documented] specs/original-faults/engine-bugs-jip-jg-ttw.md C30. Built: with the real sky off the picture of the glare is around the sun, as strong as the weather says. Missing: it is behind the land, and it does not get stronger when one looks at the sun. Needs: rendering.sky.sun_and_moon, physics.queries.first_hit."
-evidence = ["engine/crates/nvengine-sky/src/of_files/tests.rs#fn by_day_there_are_the_sun_and_its_glare_and_no_night"]
+notes = "Original: a weather sets its strength [documented] GECK Wiki, GetWeatherTraitNumeric; its texture was lost after the player visited a cell [documented] specs/original-faults/engine-bugs-jip-jg-ttw.md C30. Built: with the real sky off the picture of the glare is around the sun, as strong as the weather says and weaker the less is seen of the sun, a [hypothesis] of specs/weather/weather-climate-and-day.md C53. The real sun has the same. Missing: it is behind the land, and it does not get stronger when one looks at the sun. Needs: rendering.sky.sun_and_moon."
+evidence = ["engine/crates/nvengine-sky/src/of_files/tests.rs#fn by_day_there_are_the_sun_and_its_glare_and_no_night", "engine/crates/nvengine-render-wgpu/tests/picture/dome.rs#fn the_glare_of_a_sun_that_is_hidden"]
 
 [[item]]
 id = "lightning"

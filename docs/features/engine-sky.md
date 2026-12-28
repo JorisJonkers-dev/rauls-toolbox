@@ -132,6 +132,8 @@ Switch off **Real sky** (`sky.real`) to see the sky that the files of your game 
   the model of the game, and the skies of New Vegas and of Fallout 3 are not the same.
 - **The sun, its glare, the moon and the stars are the pictures of the game.** The sun and its glare have the colour of the weather, so
   they are orange in the evening and nearly gone in a storm.
+- **Behind a hill the sun has no glare.** The less is seen of the sun, the weaker is its glare, and it comes back within a sixth of a
+  second. The glare of the real sun does the same.
 - **The day goes by the climate of the game**, and not by the date: in most lands the sun rises from five to nine or from six to eight.
   The sun goes from the east over the south to the west. The moon goes the same way at night, comes out high above the horizon, and has
   the phase of the game, which changes every three days.
@@ -165,8 +167,8 @@ A player reads both credits in the settings, in the description of `sky.real`.
 
 - **The real sky does not know the sky of the original game**: when its sun rises and sets, its moon and its stars. Of the files of
   that sky it uses the clouds, and the colours of the air under thick ones.
-- **In the sky of the original** the glare is as strong as the weather says wherever you look, and it is not in front of a hill or a
-  house. The stars stand still.
+- **In the sky of the original** the glare does not hang on where you look, and it is not in front of a hill or a house. How much
+  weaker it gets when a part of the sun is hidden is a guess. The stars stand still.
 - **Of a weather there are its light, its fog and its clouds.** Its rain and its lightning are not drawn yet.
 - The clouds throw no shadow on the land, and the sun does not light their rims.
 - How thick the clouds are is one number for the whole sky. So under a sky that is nearly closed the sun does not come out when a hole

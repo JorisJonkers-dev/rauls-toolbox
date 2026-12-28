@@ -5,17 +5,31 @@
 //! The model of the air is a level square one metre above the camera and one in front of it, whose corners all have the same
 //! shares of the three colours. The model of the stars is the first square alone, with an even picture.
 
+use bevy::asset::Assets;
 use bevy::color::{ColorToComponents, LinearRgba, Srgba};
-use bevy::math::Vec3;
+use bevy::ecs::entity::Entity;
+use bevy::math::{Quat, Vec3};
+use bevy::mesh::{Mesh, Mesh3d};
+use bevy::pbr::{MeshMaterial3d, StandardMaterial};
+use bevy::render::RenderApp;
+use bevy::render::render_asset::RenderAssets;
+use bevy::render::render_resource::{
+    BufferDescriptor, BufferUsages, CommandEncoderDescriptor, MapMode, PollType,
+};
+use bevy::render::renderer::{RenderDevice, RenderQueue};
+use bevy::render::storage::GpuShaderBuffer;
+use bevy::shape::Cuboid;
+use bevy::transform::components::Transform;
 use nvdata_nif::model::{Model, ModelPart};
 use nvdata_nif::surface::{Edges, Shader, ShaderKind, Surface};
 use nvengine_render::place::{DiscState, DomeState, FogState, MaskState, NightState};
 use nvengine_render::{CameraState, LightState, Sky};
+use nvengine_wgpu_seam::sun::SunBuffer;
 use nvengine_world::axes::to_plugin;
 
 use super::Shown;
 use super::clouds::{GREY, HALF, NUMBER};
-use super::light::{is, place};
+use super::light::{is, light_at, place};
 use super::sky::{ahead, civil, looks};
 
 const AIR: &str = "meshes\\made\\air.nif";
@@ -102,6 +116,7 @@ fn disc(picture: &str, direction: Vec3, adds: bool) -> DiscState {
         colour: light(Vec3::splat(0.25)),
         share: 0.5,
         adds,
+        glare_of: None,
     }
 }
 
@@ -241,4 +256,171 @@ fn stars(shown: &mut Shown, up: &CameraState) {
     is(with(shown, up, night(Some(above))), without);
     let beside = with(shown, up, night(Some(Vec3::new(0.1, 1.0, 0.0).normalize())));
     assert!(number(beside).x > number(without).x + 0.1);
+}
+
+/// Half of the width of the sun whose glare is looked at, and of that of the glare, in radians.
+const SUN: f32 = 0.05;
+const GLARE: f32 = 0.4;
+/// In so many milliseconds the glare gets as it stays.
+const LONG: u64 = 200;
+
+/// A wall before the sun takes its glare away, half a wall takes a part of it, and one beside the sun nothing.
+pub fn the_glare_of_a_sun_that_is_hidden(shown: &mut Shown) {
+    let before = *shown.app.world().resource::<CameraState>();
+    let sun = Vec3::new(0.0, 0.3, -1.0).normalize();
+    let camera = looks(sun, 0.6);
+    let glare = DiscState {
+        radius: GLARE,
+        glare_of: Some(SUN),
+        ..disc(GREY, sun, true)
+    };
+    let with_glare = DomeState {
+        discs: vec![glare],
+        ..dome()
+    };
+    let air = Vec3::from_array(SHARES);
+    let whole = f32::from(NUMBER) / 255.0 * 0.25 * 0.5;
+    // It is looked at to the left of every wall.
+    let beside = camera.place + Quat::from_rotation_y(0.25) * sun * 10.0;
+    let number = |shown: &mut Shown, dome: &DomeState| {
+        place(shown).dome = Some(dome.clone());
+        shown.app.insert_resource(camera);
+        let _ = shown.picture();
+        let light = light_at(&shown.moves(LONG), &camera, beside);
+        Srgba::from(LinearRgba::from_vec3(light)).to_vec3() - air
+    };
+    let left = |number: Vec3| number.element_sum() / 3.0 / whole;
+    let room = 1.0 / 255.0 / whole;
+
+    let clear = left(number(shown, &with_glare));
+    assert!((clear - 1.0).abs() < room, "nothing before it: {clear}");
+    // From the left edge of each wall to the middle of the sun, in radians. The last one stands beside the sun.
+    for (edge, expected) in [(-0.1, 0.0), (0.0, 0.25 + 0.75 * 0.5), (0.1, 1.0)] {
+        let wall = wall(shown, &camera, edge);
+        let seen = left(number(shown, &with_glare));
+        assert!(
+            (seen - expected).abs() < 0.05 + room,
+            "a wall from {edge} on: {seen}, and not {expected}"
+        );
+        if expected == 0.0 {
+            // To the last bit there is nothing of it.
+            let hidden = shown.picture();
+            let without = DomeState {
+                discs: Vec::new(),
+                ..with_glare.clone()
+            };
+            let _ = number(shown, &without);
+            let without = shown.picture();
+            assert!(hidden.pixels().eq(without.pixels()), "something is left");
+        }
+        shown.app.world_mut().despawn(wall);
+    }
+    a_pole_goes_past(shown, &camera, |shown| left(number(shown, &with_glare)));
+
+    place(shown).dome = None;
+    around_the_real_sun(shown);
+    shown.app.insert_resource(before);
+}
+
+/// With the real sky the bright ring close to the sun goes with as much of the sun as is hidden, and the light of the air stays.
+fn around_the_real_sun(shown: &mut Shown) {
+    shown.sky_at(0, civil(2281, 10, 28, 15.0));
+    let sky = shown.take_sky();
+    let sun = sky.sun.direction;
+    shown.app.insert_resource(Sky(Some(sky)));
+    let camera = looks(sun, 1.2);
+    let turned = |degrees: f32| {
+        let side = camera.rotation * Vec3::X;
+        camera.place + (sun + side * degrees.to_radians().tan()) * 10.0
+    };
+    let around = |shown: &mut Shown| {
+        shown.app.insert_resource(camera);
+        let _ = shown.picture();
+        let picture = shown.moves(LONG);
+        // On the left side, where no wall is before it.
+        [-4.0, -25.0].map(|degrees| light_at(&picture, &camera, turned(degrees)))
+    };
+    let clear = around(shown);
+    // It is a stripe from the top to the bottom, 2.5 degrees to each side of the sun.
+    let pole = block(shown, &camera, 0.0, 2.5_f32.to_radians().tan() * 10.0);
+    let hidden = around(shown);
+    shown.app.world_mut().despawn(pole);
+    let [close, far] = [0, 1].map(|place| (clear[place] - hidden[place]).max_element());
+    assert!(close > 0.02, "close to the sun: {clear:?} and {hidden:?}");
+    assert!(far < 0.01, "far from it: {clear:?} and {hidden:?}");
+    // Without the enhanced look half a sun keeps a quarter of the ring and a half of the rest.
+    let wall = wall(shown, &camera, 0.0);
+    let half = around(shown);
+    shown.app.world_mut().despawn(wall);
+    let gone = (clear[0] - half[0]).max_element() / close;
+    assert!((gone - 0.375).abs() < 0.05, "{gone} of the ring is gone");
+    shown.app.insert_resource(Sky::default());
+}
+
+/// A wall that hides everything to the right of an angle beside the middle of the picture.
+fn wall(shown: &mut Shown, camera: &CameraState, edge: f32) -> Entity {
+    block(shown, camera, edge.tan() * 10.0 + 5.0, 5.0)
+}
+
+/// A thing 10 metres ahead, as far to the right and half as wide as this.
+fn block(shown: &mut Shown, camera: &CameraState, right: f32, half: f32) -> Entity {
+    let world = shown.app.world_mut();
+    let shape = Cuboid::new(2.0 * half, 20.0, 0.1);
+    let mesh = world.resource_mut::<Assets<Mesh>>().add(Mesh::from(shape));
+    let mut paints = world.resource_mut::<Assets<StandardMaterial>>();
+    let paint = paints.add(StandardMaterial::default());
+    let at = camera.place + camera.rotation * Vec3::new(right, 0.0, -10.0);
+    let at = Transform::from_translation(at).with_rotation(camera.rotation);
+    world.spawn((Mesh3d(mesh), MeshMaterial3d(paint), at)).id()
+}
+
+/// How much of the glare is left, as the graphics card has it.
+fn glare(shown: &Shown) -> f32 {
+    let sun = shown.app.world().resource::<SunBuffer>().0.id();
+    let world = shown.app.sub_app(RenderApp).world();
+    let answer = world.resource::<RenderAssets<GpuShaderBuffer>>().get(sun);
+    let device = world.resource::<RenderDevice>();
+    // How much of the disc is seen comes first, and then the glare.
+    let buffer = device.create_buffer(&BufferDescriptor {
+        label: None,
+        size: 8,
+        usage: BufferUsages::COPY_DST | BufferUsages::MAP_READ,
+        mapped_at_creation: false,
+    });
+    let mut encoder = device.create_command_encoder(&CommandEncoderDescriptor::default());
+    encoder.copy_buffer_to_buffer(&answer.unwrap().buffer, 0, &buffer, 0, 8);
+    world.resource::<RenderQueue>().submit([encoder.finish()]);
+    let bytes = buffer.slice(..);
+    bytes.map_async(MapMode::Read, |copied| copied.unwrap());
+    device.poll(PollType::wait_indefinitely()).unwrap();
+    let bytes = bytes.get_mapped_range().unwrap();
+    f32::from_le_bytes(bytes[4..8].try_into().unwrap())
+}
+
+/// A pole as wide as the sun goes past it in half a second. From one frame to the next the glare changes by a tenth at the most.
+fn a_pole_goes_past(
+    shown: &mut Shown,
+    camera: &CameraState,
+    mut whole: impl FnMut(&mut Shown) -> f32,
+) {
+    let _ = whole(shown);
+    let pole = block(shown, camera, 2.0, SUN.tan() * 10.0);
+    let mut before = glare(shown);
+    let mut least = before;
+    for step in 0_u16..=30 {
+        let right = 2.0 - 4.0 * f32::from(step) / 30.0;
+        let at = camera.place + camera.rotation * Vec3::new(right, 0.0, -10.0);
+        let mut pole = shown.app.world_mut().entity_mut(pole);
+        pole.get_mut::<Transform>().unwrap().translation = at;
+        let _ = shown.moves(16);
+        let now = glare(shown);
+        assert!((now - before).abs() < 0.101, "{before} and then {now}");
+        least = least.min(now);
+        before = now;
+    }
+    assert!(least < 0.7, "the pole hides the sun: {least}");
+    assert!((before - 1.0).abs() < 1e-3, "it is gone again: {before}");
+    shown.app.world_mut().despawn(pole);
+    // The frames took 496 milliseconds, and the next step wants to begin with a tick of the game, which takes 50.
+    let _ = shown.moves(4);
 }

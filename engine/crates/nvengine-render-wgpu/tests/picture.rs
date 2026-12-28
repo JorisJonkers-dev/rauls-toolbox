@@ -190,6 +190,10 @@ fn of_the_sky(step: Step) {
         "the sky of the original comes from its files",
         dome::of_the_original,
     );
+    step(
+        "a sun that is hidden has no glare",
+        dome::the_glare_of_a_sun_that_is_hidden,
+    );
     step("another picture is seen at once", sky::other_maps);
     step("the moon of 2021 is that of NASA", sky::year_of_nasa);
 }

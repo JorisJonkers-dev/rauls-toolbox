@@ -141,6 +141,10 @@ fn by_day_there_are_the_sun_and_its_glare_and_no_night() {
     // 51 of 255 are a fifth.
     assert_eq!([sun.share, glare.share], [1.0, 0.2]);
     assert!(sun.adds && glare.adds && glare.radius > sun.radius);
+    // The glare is there as long as the bright disc of the sun is seen, and the picture of the sun itself does not hang on it.
+    assert_eq!(sun.glare_of, None);
+    let itself = glare.glare_of.unwrap().to_degrees();
+    assert!((itself - 0.64).abs() < 0.02, "{itself}");
     assert!((sun.radius.tan() - 375.0 / 800.0).abs() < 1e-6);
     assert_eq!([sun.colour, glare.colour], [Vec3::ONE; 2]);
     // A white surface shows the number of the light around, 64, and with the sun straight on it that of both together, 192.

@@ -4,12 +4,12 @@
 // is mixed in the numbers of a screen: claims C45 and C47 of `specs/weather/weather-climate-and-day.md`.
 
 import bevy_pbr::render::mesh_view_bindings::view;
-import nvengine_wgpu_seam::{numbers::{to_light, to_number}, place::{ViewValues, sky_in_fog}};
+import nvengine_wgpu_seam::{numbers::{to_light, to_number}, place::{ViewValues, sky_in_fog}, sun::seen::Seen};
 
 struct Disc {
     /// The last one is 1 for light that comes on top of the sky.
     middle: vec4<f32>,
-    /// Each is as long as one over half of the width of the picture at a distance of 1.
+    /// Each is as long as one over half of the width of the picture at a distance of 1. The first one has 1 more for a glare.
     right: vec4<f32>,
     up: vec4<f32>,
     /// The number by which the picture is multiplied, and how much of it is there.
@@ -30,6 +30,7 @@ struct Dome {
 @group(constants::MATERIAL_BIND_GROUP) @binding(4) var fourth: texture_2d<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(5) var pictures: sampler;
 @group(constants::MATERIAL_BIND_GROUP) @binding(6) var<storage, read> values: ViewValues;
+@group(constants::MATERIAL_BIND_GROUP) @binding(7) var<storage, read> sun: Seen;
 
 struct Corner {
     @builtin(position) position: vec4<f32>,
@@ -59,7 +60,9 @@ fn place_on(disc: Disc, to: vec3<f32>) -> vec2<f32> {
 /// The number of the sky with a picture on it.
 fn with_disc(number: vec3<f32>, disc: Disc, place: vec2<f32>, seen: vec4<f32>) -> vec3<f32> {
     let is_inside = all(place > vec2(0.0)) && all(place < vec2(1.0));
-    let thick = select(0.0, seen.a * disc.colour.a, is_inside);
+    // Of a sun that is hidden there is no glare: claim C53.
+    let left = select(1.0, sun.glare, disc.right.w > 0.0);
+    let thick = select(0.0, seen.a * disc.colour.a * left, is_inside);
     let own = to_number(seen.rgb) * disc.colour.rgb;
     return number * (1.0 - thick * (1.0 - disc.middle.w)) + own * thick;
 }

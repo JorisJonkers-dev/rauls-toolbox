@@ -51,8 +51,8 @@ impl Shown {
         self.picture()
     }
 
-    /// The movement in the very next frame, which takes this long.
-    fn moves(&mut self, milliseconds: u64) -> Picture {
+    /// The picture of the very next frame, which takes this long. In a frame without a picture nothing is drawn.
+    pub(super) fn moves(&mut self, milliseconds: u64) -> Picture {
         let time = Duration::from_millis(milliseconds);
         self.app
             .insert_resource(TimeUpdateStrategy::ManualDuration(time));

@@ -185,6 +185,7 @@ fn made_up() -> Place {
                 colour: Vec3::ONE,
                 share: 1.0,
                 adds: true,
+                glare_of: Some(0.03125),
             }],
             night: Some(NightState {
                 model: "meshes\\made\\night.nif".into(),
@@ -437,6 +438,7 @@ const LIGHT: &[Change] = &[
     |place| dome(place).discs[0].colour.y = 0.5,
     |place| dome(place).discs[0].share = 0.5,
     |place| dome(place).discs[0].adds = false,
+    |place| dome(place).discs[0].glare_of = None,
     |place| dome(place).night = None,
     |place| dome(place).night.as_mut().unwrap().model = "another".into(),
     |place| dome(place).night.as_mut().unwrap().colour.y = 0.5,

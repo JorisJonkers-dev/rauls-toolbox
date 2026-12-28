@@ -45,7 +45,8 @@ use bevy::render::storage::ShaderBuffer;
 use bevy::shader::ShaderRef;
 use bevy::transform::components::Transform;
 use nvengine_render::{SkyState, StarState};
-use nvengine_wgpu_seam::ViewBuffer;
+use nvengine_wgpu_seam::sun::{Disc, SunBuffer, SunSeen};
+use nvengine_wgpu_seam::{CameraNeeds, ViewBuffer};
 
 use crate::backend::{Inbox, WgpuBackend};
 
@@ -60,6 +61,7 @@ struct AirNumbers {
     /// With its strength.
     glow: Vec4,
     above_glow: Vec4,
+    /// With 1 while the light comes from the sun.
     halo: Vec4,
     /// The direction, and half of the width.
     sun: Vec4,
@@ -90,6 +92,8 @@ struct AirMaterial {
     milky_way: Handle<Image>,
     #[storage(5, read_only)]
     values: Handle<ShaderBuffer>,
+    #[storage(6, read_only)]
+    sun_seen: Handle<ShaderBuffer>,
 }
 
 impl Material for AirMaterial {
@@ -228,8 +232,11 @@ pub fn add(app: &mut App, backend: &WgpuBackend) {
     })
     .add_systems(
         Update,
-        (paint, hide).chain().after(nvengine_loop::Stage::Present),
+        (paint, hide, look_for_the_sun)
+            .chain()
+            .after(nvengine_loop::Stage::Present),
     );
+    app.world_mut().get_resource_or_init::<CameraNeeds>().depths = true;
     clouds::add(app, backend);
     dome::add(app, backend);
 }
@@ -251,11 +258,54 @@ fn hide(painted: Res<'_, Painted>, mut parts: Query<'_, '_, &mut Visibility, Wit
     }
 }
 
+/// Says where the sun is, for all that is there only as long as an eye sees it.
+fn look_for_the_sun(painted: Res<'_, Painted>, mut seen: ResMut<'_, SunSeen>) {
+    let disc = painted.inbox.with(|news| {
+        if news.view.is_a_room {
+            return None;
+        }
+        if let Some(sky) = &news.sky {
+            return Some(of_the_real_sky(sky));
+        }
+        let mut discs = news.dome.iter().flat_map(|dome| &dome.discs);
+        discs.find_map(|disc| {
+            Some(Disc {
+                direction: disc.direction,
+                radius: disc.glare_of?,
+            })
+        })
+    });
+    let now = SunSeen { disc, ..*seen };
+    seen.set_if_neq(now);
+}
+
+/// The sun, or the moon while that one gives the light.
+fn of_the_real_sky(sky: &SkyState) -> Disc {
+    let SkyState { sun, moon, .. } = sky;
+    if comes_from_the_moon(sky) {
+        Disc {
+            direction: moon.direction,
+            radius: moon.radius,
+        }
+    } else {
+        Disc {
+            direction: sun.direction,
+            radius: sun.radius,
+        }
+    }
+}
+
+fn comes_from_the_moon(sky: &SkyState) -> bool {
+    sky.light.from == sky.moon.direction
+}
+
 /// Changes the picture when the sky is another one than before, and does nothing when it is the same.
+#[allow(clippy::too_many_arguments, reason = "Bevy hands them in one by one")]
 fn paint(
     mut commands: Commands<'_, '_>,
     mut painted: ResMut<'_, Painted>,
     values: Res<'_, ViewBuffer>,
+    sun_seen: Res<'_, SunBuffer>,
     mut airs: ResMut<'_, Assets<AirMaterial>>,
     mut stars: ResMut<'_, Assets<StarMaterial>>,
     mut meshes: ResMut<'_, Assets<Mesh>>,
@@ -293,6 +343,7 @@ fn paint(
             map: Handle::default(),
             milky_way: Handle::default(),
             values: values.0.clone(),
+            sun_seen: sun_seen.0.clone(),
         });
         let points = stars.add(StarMaterial {
             numbers: StarNumbers::default(),
@@ -350,7 +401,9 @@ fn air_numbers(sky: &SkyState) -> AirNumbers {
         horizon: air.horizon.extend(0.0),
         glow: air.glow.extend(air.glow_strength),
         above_glow: air.above_glow.extend(0.0),
-        halo: air.halo.extend(0.0),
+        halo: air
+            .halo
+            .extend(f32::from(u8::from(!comes_from_the_moon(sky)))),
         sun: sun.direction.extend(sun.radius),
         sun_colour: sun.colour.extend(sky.clear),
         moon: moon.direction.extend(moon.radius),

@@ -179,6 +179,7 @@ fn under_the_sky_of_the_original() {
             colour: Vec3::ONE,
             share: seen,
             adds: !by_moon,
+            glare_of: None,
         };
         lake.place().dome = Some(DomeState {
             low: Vec3::ZERO,

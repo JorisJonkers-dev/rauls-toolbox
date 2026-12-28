@@ -37,6 +37,7 @@ use bevy::transform::components::Transform;
 use nvengine_assets::{AssetLoader, GameFiles, Model, TextureKind};
 use nvengine_render::place::{DISCS, DiscState, DomeState, NightState};
 use nvengine_wgpu_seam::ViewBuffer;
+use nvengine_wgpu_seam::sun::SunBuffer;
 
 use super::Overhead;
 use crate::backend::{Inbox, WgpuBackend};
@@ -46,7 +47,8 @@ use crate::backend::{Inbox, WgpuBackend};
 struct DiscNumbers {
     /// Where its middle is, and whether it comes on top of the sky: 1 or 0.
     middle: Vec4,
-    /// The way to its right side and to its upper one, each as long as one over half of its width at a distance of 1.
+    /// The way to its right side and to its upper one, each as long as one over half of its width at a distance of 1. The first one
+    /// also says whether it is a glare: 1 or 0.
     right: Vec4,
     up: Vec4,
     /// The number by which it is multiplied, and how much of it is there.
@@ -62,7 +64,7 @@ impl DiscNumbers {
         let width = state.radius.tan().recip();
         Self {
             middle: middle.extend(f32::from(u8::from(state.adds))),
-            right: (right * width).extend(0.0),
+            right: (right * width).extend(f32::from(u8::from(state.glare_of.is_some()))),
             up: (up * width).extend(0.0),
             colour: number(state.colour).extend(state.share),
         }
@@ -99,6 +101,8 @@ struct DomeMaterial {
     fourth: Handle<Image>,
     #[storage(6, read_only)]
     values: Handle<ShaderBuffer>,
+    #[storage(7, read_only)]
+    sun: Handle<ShaderBuffer>,
 }
 
 impl Material for DomeMaterial {
@@ -317,10 +321,12 @@ fn ask(
 }
 
 /// Makes the air and the night as the sky says. What is still loaded is not seen until it is there.
+#[allow(clippy::too_many_arguments, reason = "Bevy hands them in one by one")]
 fn gather(
     mut commands: Commands<'_, '_>,
     mut drawn: ResMut<'_, Drawn>,
     values: Res<'_, ViewBuffer>,
+    sun: Res<'_, SunBuffer>,
     models: Res<'_, Assets<Model>>,
     images: Res<'_, Assets<Image>>,
     mut airs: ResMut<'_, Assets<DomeMaterial>>,
@@ -369,6 +375,7 @@ fn gather(
             third,
             fourth,
             values: values.0.clone(),
+            sun: sun.0.clone(),
         }
     });
     let parts = material
