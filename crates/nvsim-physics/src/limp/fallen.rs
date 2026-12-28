@@ -6,7 +6,8 @@ use nvsim_core::{HashState, StateHash};
 use nvsim_save::{SaveError, SectionReader, SectionWriter};
 use parry3d::math::{Pose, Rotation, Vector};
 
-use super::limbs::Limbs;
+use super::limbs::{Limb, Limbs};
+use super::posture::Posture;
 use crate::rules::Rules;
 
 /// The step in which a part at rest has its place. It is 1/64 of a unit, less than a millimetre.
@@ -141,14 +142,23 @@ impl Stands {
 impl Fallen {
     /// Puts the parts where they are at rest in the skeleton, each with the speed with which the fall [begins](Self::begins).
     pub fn begin(&mut self, limbs: &Limbs, stands: &Stands) {
+        self.begin_in(limbs, stands, None);
+    }
+
+    /// The same for somebody who does not stand, when a posture is given.
+    pub fn begin_in(&mut self, limbs: &Limbs, stands: &Stands, posture: Option<&Posture>) {
         let speed = self.begins.unwrap_or_default().speed;
         self.origin = stands.at.map(f32::round);
         let feet = Vector::from_array(stands.at) - Vector::from_array(self.origin);
-        let feet = feet + Vector::Z * limbs.sunk;
+        let feet = feet + Vector::Z * posture.map_or(limbs.sunk, |posture| posture.sunk);
         let turn = Rotation::from_array(stands.turn).normalize();
         let stands_at = Pose::from_parts(feet, turn);
-        let parts = limbs.parts.iter().map(|limb| {
-            let place = stands_at * limb.rest;
+        let own = |(number, limb): (usize, &Limb)| {
+            let own = posture.and_then(|posture| posture.parts.get(number));
+            own.copied().unwrap_or(limb.rest)
+        };
+        let parts = limbs.parts.iter().enumerate().map(own).map(|own| {
+            let place = stands_at * own;
             Part {
                 at: place.translation.to_array(),
                 turn: place.rotation.to_array(),

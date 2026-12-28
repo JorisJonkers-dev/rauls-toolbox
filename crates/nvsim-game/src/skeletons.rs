@@ -58,9 +58,9 @@ fn lock<T>(held: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     held.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// The skeleton of somebody, and how large they are beside it. The picture has the same ones: `LooksPlugin` of
+/// The skeleton of somebody, by its path, and how large they are beside it. The picture has the same ones: `LooksPlugin` of
 /// `nvengine-actors`. Nothing for a creature without a skeleton.
-fn body_of(forms: Forms<'_>, id: FormId) -> Option<(String, f32)> {
+pub fn body_of(forms: Forms<'_>, id: FormId) -> Option<(String, f32)> {
     let base = find(forms, id)?.base;
     let is_skeleton = |path: &&Arc<str>| {
         let name = path.rsplit(['\\', '/']).next();

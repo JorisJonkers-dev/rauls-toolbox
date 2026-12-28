@@ -286,6 +286,53 @@ fn whoever_dies_on_a_chair_leaves_it_and_somebody_else_sits_down_there() {
     assert_eq!(seat(&game, DORA), Some(bench[1]));
 }
 
+/// Where the middle of the body of a bone is.
+fn part(game: &Played, local: u32, bone: &str) -> [f32; 3] {
+    let bones = limbs(&UPRIGHT).bones;
+    let number = bones.iter().position(|body| body.bone == bone).unwrap();
+    let falls = fallen(game, local);
+    [0, 1, 2].map(|axis| falls.origin[axis] + falls.parts[number].at[axis])
+}
+
+/// The game after the first tick of the fall of this one.
+fn begun(mut game: Played, local: u32) -> Played {
+    dies(&mut game, local);
+    game.ticks(1);
+    game
+}
+
+#[test]
+fn whoever_dies_on_a_chair_or_in_a_bed_falls_out_of_that_pose() {
+    // The thighs are four units in the seat, and it begins to push them out.
+    let near = |is: f32, wanted: f32| (is - wanted).abs() < 5.0;
+    // The body of the hip has its middle a unit over the bone.
+    let sits = begun(game(), ANN);
+    let [x, y, z] = part(&sits, ANN, "Made Hip");
+    assert!(
+        near(x, 100.0) && near(y, 200.0) && near(z, HIP + 1.0),
+        "{x} {y} {z}"
+    );
+    // The chair looks north and the player is in the south: the shins hang before it, and he does not turn round.
+    let [_, shin, _] = part(&sits, ANN, "Made Left Knee");
+    assert!(near(shin, 229.5), "{shin}");
+    // In the bed the head is as high as the hip, and behind it.
+    let lies = begun(game(), ED);
+    let [hip, head] = ["Made Hip", "Made Head"].map(|bone| part(&lies, ED, bone));
+    assert!(near(hip[2], LIES) && near(head[2], LIES), "{hip:?}");
+    assert!(near(hip[1] - head[1], 50.5), "{hip:?} {head:?}");
+
+    // Without a pose he is on the mark before the chair and stands.
+    let mut game = game_with(false);
+    game.lab(comes_inside(0, HOUSE, [30.0, 30.0, 0.0]));
+    game.ticks(3);
+    assert_eq!(seat(&game, ANN), Some((of(CHAIR), 0)));
+    let stands = part(&begun(game, ANN), ANN, "Made Hip");
+    assert!(
+        near(stands[1], 240.0) && near(stands[2], 67.5),
+        "{stands:?}"
+    );
+}
+
 #[test]
 fn whoever_lies_limp_and_lives_does_nothing() {
     let mut game = game();
@@ -300,4 +347,5 @@ fn whoever_lies_limp_and_lives_does_nothing() {
     game.ticks(700);
     assert_eq!(doing(&game), before);
     assert_eq!([DORA, BEN].map(|local| seat(&game, local)), [None, None]);
+    assert!(fallen(&game, DORA).rests);
 }

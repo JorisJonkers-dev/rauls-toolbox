@@ -4,6 +4,7 @@
 
 use bevy::app::App;
 use bevy::math::Vec3;
+use bevy::transform::TransformPlugin;
 use nvdata_nif::figure::{Figure, Node};
 use nvdata_nif::model::Transform as FileTransform;
 use nvdata_nif::motion::{Motion, Sequence};
@@ -11,6 +12,7 @@ use nvdata_testkit::TempDir;
 use nvdata_testkit::modfolder::ModFolder;
 use nvengine_assets::{Animation, AssetSource, GameFiles, Layers, Loads, Place, Skeleton};
 use nvsim_core::ProjectionDelta;
+use nvsim_game::{Act, Seat, SeatRow};
 use nvsim_physics::limp::{Begins, Fallen, Stands, fall_on};
 use nvsim_physics::{Rules, seconds_per_tick};
 use nvsim_testkit::{UPRIGHT, id, limbs};
@@ -19,13 +21,16 @@ use super::*;
 use crate::Does;
 use crate::pose::{FilesOfPeople, MoveFiles, PersonFiles, made};
 use crate::tests::{
-    BEN, METRE, app, come, delta, entity, frame, frame_with_fallen, frame_with_more_fallen, load,
-    person,
+    BEN, METRE, app, come, delta, entity, frame, frame_with_fallen, frame_with_more_fallen,
+    frame_with_rows, load, person,
 };
 
 const SKELETON: &str = "meshes/made/upright.nif";
 const STANDS: &str = "meshes/made/waves.kf";
+/// How somebody sits: with the hand out as well, and the hip lower and further back.
+const SITS: &str = "meshes/made/sits.kf";
 const HAND: &str = "Made Left Hand";
+const HIP: &str = "Made Hip";
 /// A finger, on which there is no body.
 const FINGER: &str = "Made Finger";
 
@@ -63,9 +68,17 @@ fn app_with_a_person(dir: &TempDir) -> App {
         sequences: vec![waves],
         left_out: Vec::new(),
     };
+    let back = [0.0, -0.4, 0.5];
+    let hand = made::way(HAND, 1.0, &[(0.0, out), (1.0, out)]);
+    let hip = made::way(HIP, 1.0, &[(0.0, back), (1.0, back)]);
+    let sits = Motion {
+        sequences: vec![made::sequence(1.0, vec![hand, hip])],
+        left_out: Vec::new(),
+    };
     let folder = ModFolder::new(dir.path().join("Made Mod"))
         .file(SKELETON, &bones.write().unwrap())
-        .file(STANDS, &waves.to_file().unwrap().write().unwrap());
+        .file(STANDS, &waves.to_file().unwrap().write().unwrap())
+        .file(SITS, &sits.to_file().unwrap().write().unwrap());
     let source = AssetSource::mount(&Layers {
         folders: vec![("Made Mod".to_owned(), folder.write())],
         ..Layers::default()
@@ -79,22 +92,28 @@ fn app_with_a_person(dir: &TempDir) -> App {
         ..PersonFiles::default()
     };
     let mut app = app();
-    app.insert_resource(GameFiles(Arc::new(source)))
+    app.add_plugins(TransformPlugin)
+        .insert_resource(GameFiles(Arc::new(source)))
         .insert_resource(FilesOfPeople {
             others: Some(Arc::new(files)),
             ..FilesOfPeople::default()
         });
     frame(&mut app, vec![come(vec![person(BEN, AT, AROUND)])], 0.0);
+    wait(&mut app);
+    app
+}
+
+/// Shows frames until every file is there that was asked for.
+fn wait(app: &mut App) {
     let pending = |app: &App| {
         let skeletons = app.world().resource::<Loads<Skeleton>>().pending();
         skeletons + app.world().resource::<Loads<Animation>>().pending()
     };
-    while pending(&app) > 0 {
+    while pending(app) > 0 {
         std::thread::yield_now();
-        frame(&mut app, Vec::new(), 0.0);
+        frame(app, Vec::new(), 0.0);
     }
-    frame(&mut app, Vec::new(), 0.0);
-    app
+    frame(app, Vec::new(), 0.0);
 }
 
 const AT: [f32; 3] = [1000.0, 2000.0, 70.0];
@@ -257,4 +276,63 @@ fn later_rows_of_a_game_are_no_tick_for_somebody_who_falls() {
     let other = delta(vec![(id(0, BEN + 1), row(&fallen))], Vec::new());
     frame_with_more_fallen(&mut app, other);
     assert_eq!(since(&app).to_bits(), 0.0_f32.to_bits());
+}
+
+/// What the next frame hears of who sits.
+#[derive(Resource, Default)]
+// state: presentation
+struct NextSeats(Option<ProjectionDelta<SeatRow>>);
+
+fn hand_in_seats(mut next: ResMut<'_, NextSeats>, mut seats: ResMut<'_, Deltas<SeatRow>>) {
+    seats.ticks.extend(next.0.take());
+}
+
+#[test]
+fn whoever_falls_off_a_chair_goes_on_from_the_pose_in_which_he_sat() {
+    let dir = TempDir::new("limp-seat");
+    let mut app = app_with_a_person(&dir);
+    app.init_resource::<NextSeats>().add_systems(
+        Update,
+        hand_in_seats.after(Stage::Step).before(Stage::Mirror),
+    );
+    let ben = id(0, BEN);
+    let row = SeatRow {
+        seat: Seat {
+            furniture: id(0, 7),
+            mark: 0,
+            kind: 14,
+            lies: false,
+            act: Act::Stays,
+            pose: None,
+        },
+        file: Some(SITS.into()),
+    };
+    let sits = delta(vec![(ben, row)], Vec::new());
+    app.insert_resource(NextSeats(Some(sits)));
+    frame(&mut app, Vec::new(), 0.0);
+    wait(&mut app);
+    let names = [HAND, HIP, "Made Head"];
+    let before = names.map(|name| bone(&mut app, name));
+    assert!((before[1].translation.y - (70.0 / METRE + 0.5)).abs() < 1e-3);
+
+    // In one tick he begins to fall, loses the seat, and is put under his hip, to the west of where he sat.
+    let (_, mut fallen) = begun();
+    for part in &mut fallen.parts {
+        part.at[0] -= 0.4 * METRE;
+        part.at[2] -= 0.4 * METRE;
+    }
+    let mut leaves = delta(Vec::new(), Vec::new());
+    leaves.removed = vec![ben];
+    app.insert_resource(NextSeats(Some(leaves)));
+    let [x, y, z] = AT;
+    let under = person(BEN, [x - 0.4 * METRE, y, z], AROUND);
+    // The picture comes in the middle of the tick, when the figure is half of that way to the west already.
+    frame_with_rows(&mut app, vec![under], tick(&fallen, true), 0.5);
+    let first = names.map(|name| bone(&mut app, name));
+    for ((name, before), first) in names.iter().zip(&before).zip(&first) {
+        let way = before.translation.distance(first.translation);
+        assert!(way < 5e-3, "{name} jumps by {way}");
+        let turned = before.rotation.angle_between(first.rotation);
+        assert!(turned < 1e-2, "{name} turns by {turned}");
+    }
 }

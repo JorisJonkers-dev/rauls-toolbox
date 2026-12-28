@@ -25,6 +25,7 @@ struct Told {
     cells: Mutex<BTreeMap<CellKey, Contents>>,
     at: [f32; 3],
     limbs: Option<Arc<Limbs>>,
+    on: Option<On>,
     moved: Mutex<Vec<[f32; 3]>>,
 }
 
@@ -52,6 +53,7 @@ impl Around<PhysicsEvent> for &Told {
             room: false,
             stands: Stands::turned(self.at, 0.0),
             limbs: self.limbs.clone(),
+            on: self.on.clone(),
         })
     }
 
@@ -75,6 +77,7 @@ fn told(world: World, at: [f32; 3]) -> Told {
         cells: Mutex::new(world.cells),
         at,
         limbs: Some(Arc::new(person())),
+        on: None,
         moved: Mutex::default(),
     }
 }

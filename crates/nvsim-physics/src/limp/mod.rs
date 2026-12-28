@@ -7,6 +7,7 @@
 
 mod fallen;
 mod limbs;
+mod posture;
 mod room;
 mod row;
 mod run;
@@ -20,6 +21,7 @@ use parry3d::math::Vector;
 
 pub use fallen::{Begins, Fallen, Hit, Part, Stands};
 pub use limbs::{Limb, Limbs};
+pub use posture::{On, Posture};
 pub use row::FallenRow;
 pub use run::{Fall, Limp};
 pub use section::{FallenBodies, FallenSection};

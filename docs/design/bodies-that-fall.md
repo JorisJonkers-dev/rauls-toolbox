@@ -30,6 +30,11 @@ their way when they walk, or to a player who is so near that they notice them. T
 goes over from the animation to the fall within 0.3 seconds. In that time the person already sinks, and the eye takes the two
 for one movement.
 
+**Whoever sits or lies is in a pose that every machine knows** ([places of people](../features/engine-people-on-places.md)): the
+simulation has chosen the animation, and it is the same moment of it for all. So the fall of such a person begins with the bones
+as the animation has them in its first moment. When that cannot be read, or nobody knows a pose for the place, they start like
+somebody who stands there.
+
 ```mermaid
 flowchart LR
   hit["a death, a key, a script, a mod"] -->|"command fall: who, push, where"| fallen

@@ -199,7 +199,7 @@ All numbers of the movements are choices of this engine, at the top of the files
 
 `nvsim-physics` says where each part of a limp body is after a tick ([the design](../../../docs/design/bodies-that-fall.md)), and `src/limp/` makes the `Posed` of that body from it, after the systems of `PosePlugin`. A part gives the place of the bone with its name. A bone without a part goes with the bone above it, as the last pose of the animation had it. Between two ticks the places are mixed.
 
-A fall begins with the last pose that was seen. How far each bone was from its part then is kept, and goes to nothing in 0.3 seconds. Whoever was limp already when they came into view, or in a game that was loaded, lies there at once. When the skeleton of the picture has other bodies than that of the simulation, they stay on their feet in the picture. Whoever lies still is worked out once and costs a frame nothing.
+A fall begins with the last pose that was seen. How far each bone was from its part then is kept, and goes to nothing in 0.3 seconds. Whoever falls off a chair has lost his place in the same tick, and goes on from the pose in which he sat all the same. Whoever was limp already when they came into view, or in a game that was loaded, lies there at once. When the skeleton of the picture has other bodies than that of the simulation, they stay on their feet in the picture. Whoever lies still is worked out once and costs a frame nothing.
 
 ## The own eyes
 

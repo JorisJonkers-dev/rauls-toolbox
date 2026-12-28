@@ -68,11 +68,16 @@ impl Around<Any> for World {
         let (space, at) = moves_at(change, &near, body)?;
         let stands = stands(change, &near, body, (space, at));
         let (space, room) = room_of(space);
+        let limbs = self.0.limbs(change.forms(), body);
+        // Only until the fall begins: then somebody else can have the seat.
+        let seat = change.read(SEATS).get(body).zip(limbs.as_ref());
+        let on = seat.map(|(seat, limbs)| self.0.fell_off(change.forms(), body, seat, limbs));
         Some(Limp {
             space,
             room,
             stands,
-            limbs: self.0.limbs(change.forms(), body),
+            limbs,
+            on,
         })
     }
 
@@ -88,8 +93,8 @@ impl Around<Any> for World {
 
 /// How somebody stands who begins to fall. The picture has them like that as well, so the fall does not turn them round.
 ///
-/// Whoever walks looks where they go. Everybody else looks at the nearest player who is so near that they notice them. When
-/// there is none, they look where they wanted to, or as the plugin has put them.
+/// Whoever walks looks where they go, and whoever sits looks as their place wants it. Everybody else looks at the nearest player
+/// who is so near that they notice them. When there is none, they look where they wanted to, or as the plugin has put them.
 fn stands(
     change: &Change<'_, Any>,
     near: &Near,
@@ -110,8 +115,9 @@ fn stands(
     let nearest = there.min_by(|one, other| far(*one).total_cmp(&far(*other)));
     let noticed = nearest.filter(|to| (1.0..NOTICES * NOTICES).contains(&far(*to)));
     let walks = wish.is_some_and(|wish| wish.walk.share > 0);
+    let sits = change.read(SEATS).get(body).is_some();
     match (noticed, wish) {
-        (Some(player), _) if !walks => Stands::looking(from, player),
+        (Some(player), _) if !walks && !sits => Stands::looking(from, player),
         (_, Some(wish)) => {
             let around = f32::from(wish.look.around());
             Stands::turned(from, around * (std::f32::consts::TAU / 65_536.0))

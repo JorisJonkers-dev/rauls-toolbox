@@ -34,7 +34,7 @@ use super::rests::{Rests, sit};
 use super::rig::Rig;
 use crate::bystander::Bystanders;
 use crate::eyes::leaps;
-use crate::limp::Limp;
+use crate::limp::{FallenBodies, Limp};
 use crate::own::{Me, see};
 use crate::person::{Person, PersonMirror, PlayedBy};
 use crate::settings::seconds_of_a_tick;
@@ -170,6 +170,7 @@ pub struct Movers<'w> {
     files: Res<'w, FilesOfPeople>,
     rests: Res<'w, Rests>,
     rigs: Res<'w, Rigs>,
+    fallen: Res<'w, FallenBodies>,
 }
 
 impl Movers<'_> {
@@ -289,7 +290,9 @@ pub fn go_on(
                 let stays = posed.as_deref().is_some_and(same);
                 let every = seen.every(feet.translation, rig.tall() * files.size);
                 let late = now - moving.posed;
-                // Whoever fell down limp has their pose from there.
+                // Whoever fell down limp has their pose from there, and the fall begins with the last one that was seen. Who falls
+                // off a chair has lost his seat in the same tick, and would stand for a frame.
+                let is_limp = is_limp || movers.fallen.has(person.0);
                 let is_due = !is_limp && every.is_some_and(|every| turns.next(every, late));
                 if is_due || !stays {
                     moving.posed = now;
@@ -352,6 +355,7 @@ impl Plugin for PosePlugin {
             .init_resource::<CameraState>()
             .init_resource::<RunningPictures>()
             .init_resource::<Sky>()
+            .init_resource::<FallenBodies>()
             .init_resource::<FilesOfPeople>()
             .init_resource::<Rests>()
             .init_resource::<Rigs>()
