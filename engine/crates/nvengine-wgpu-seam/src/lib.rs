@@ -32,7 +32,7 @@ use bevy::ecs::schedule::{IntoScheduleConfigs, SystemSet};
 use bevy::shader::load_shader_library;
 use nvengine_loop::Stage;
 
-pub use camera::{CameraNeeds, SceneCamera};
+pub use camera::{CameraNeeds, SceneCamera, SharesShadows};
 pub use light::{SceneLamp, SceneSun};
 pub use view::{Sunlight, ViewBuffer, ViewValues};
 

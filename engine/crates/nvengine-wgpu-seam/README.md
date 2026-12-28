@@ -16,6 +16,7 @@ Role: `adapter`. The design is in [original-places.md](../../../docs/design/orig
 | `nvengine_wgpu_seam::gloss` | The piece for a material whose files have gloss: `reflectance_of` or `reflectance_by_colour`, and `roughness_of`, give Bevy's `PbrInput` its numbers |
 | `nvengine_wgpu_seam::surface::bumps` | The piece for a material whose files have directions: `way_of` reads one, and `in_world` turns it to where the texture lies |
 | `SceneSun`, `SceneLamp` | The marks of the entities that are the [light from one side and the lamps](#the-marks-of-the-lights) |
+| `SharesShadows` | The mark of a second camera that looks into the shadow maps of the scene and draws none of its own |
 | `CameraNeeds` | What the parts need of the camera: pictures of the depths, the [normals and the movement](#the-normals-and-the-movement), and colours brighter than white |
 | `nvengine_wgpu_seam::normals::stored`, `normals` | The piece that reads and writes a stored normal, and what a material says so that its normals are right |
 | `nvengine_wgpu_seam::movement::corners` | The piece for a material that moves its corners by itself |
