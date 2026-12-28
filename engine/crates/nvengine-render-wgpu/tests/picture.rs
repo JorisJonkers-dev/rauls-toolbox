@@ -163,6 +163,10 @@ fn all_steps() {
         mixed::few_calls,
     );
     step(
+        "a sheet with one side shares a draw with those that have two",
+        mixed::one_side_and_two,
+    );
+    step(
         "sheets with one mesh lie over each other in every frame",
         mixed::one_mesh,
     );

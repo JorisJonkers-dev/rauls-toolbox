@@ -27,9 +27,9 @@ import nvengine_wgpu_seam::{
 };
 @if(BINDLESS)
 import bevy_pbr::render::pbr_bindings::material_indices;
-@if(BINDLESS && (CUT_AND_MIXED || FADES || PREPASS_PIPELINE || (FROM_OUTSIDE && SHEET)))
+@if(BINDLESS && (MIXED || PREPASS_PIPELINE))
 import bevy_pbr::render::pbr_bindings::material_array;
-@if(!BINDLESS && (CUT_AND_MIXED || FADES || PREPASS_PIPELINE || (FROM_OUTSIDE && SHEET)))
+@if(!BINDLESS && (MIXED || PREPASS_PIPELINE))
 import bevy_pbr::render::pbr_bindings::material;
 @if(!BINDLESS)
 import bevy_pbr::render::pbr_bindings::{base_color_sampler, emissive_sampler, normal_map_sampler};
@@ -203,13 +203,19 @@ fn polish(surface: ptr<function, PbrInput>, gloss: f32) {
     }
 }
 
-@if(CUT_AND_MIXED || FADES || PREPASS_PIPELINE || (FROM_OUTSIDE && SHEET))
+@if(MIXED || PREPASS_PIPELINE)
 /// The numbers of Bevy's material as the backend set them.
 fn stored_material(in: VertexOutput) -> StandardMaterial {
     @if(BINDLESS)
     return material_array[material_indices[material_of(in)].material];
     @else
     return material;
+}
+
+@if(MIXED)
+/// Whether this is the back of a part that has none. The card draws both sides of everything that is mixed: `surface/mixing.rs`.
+fn is_no_side(in: VertexOutput, is_front: bool) -> bool {
+    return !is_front && (stored_material(in).flags & STANDARD_MATERIAL_FLAGS_DOUBLE_SIDED_BIT) == 0u;
 }
 
 @if(FADES)
@@ -305,7 +311,11 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
 @if(PREPASS_PIPELINE && !PREPASS_FRAGMENT)
 /// The depth alone, which is also the shadow.
 @fragment
-fn fragment(in: VertexOutput) {
+fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) {
+    @if(MIXED)
+    if is_no_side(in, is_front) {
+        discard;
+    }
     leave_out(in);
 }
 
@@ -313,7 +323,10 @@ fn fragment(in: VertexOutput) {
 /// A sheet with the light of its place: of a beam, of the glow around a lamp, or of a window that one sees through. It has a colour and
 /// an alpha and nothing else of a surface, and one looks through many of them at once. So it goes without all that the others need.
 @fragment
-fn fragment(in: VertexOutput) -> FragmentOutput {
+fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
+    if is_no_side(in, is_front) {
+        discard;
+    }
     var colour = stored_material(in).base_color;
     @if(VERTEX_UVS_A)
     colour *= read_colours(in);
@@ -367,6 +380,10 @@ fn fragment(in: VertexOutput) -> FragmentOutput {
 @if(!PREPASS_PIPELINE && !(FROM_OUTSIDE && SHEET))
 @fragment
 fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
+    @if(MIXED)
+    if is_no_side(in, is_front) {
+        discard;
+    }
     var surface = pbr_input_from_standard_material(in, is_front);
     @if(VERTEX_UVS_A) {
         surface.material.base_color *= read_colours(in);

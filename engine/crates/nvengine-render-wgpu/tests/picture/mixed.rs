@@ -2,17 +2,20 @@
 
 //! The steps with many things that are mixed with what is behind them, in a room of their own.
 //!
-//! The first one looks at spots from above. On each of its spots two tiles without light lie over a grey one. One adds its colour and the other one multiplies, and which of
-//! them is on top alternates from spot to spot. So each spot shows whether its two were drawn in their order, and a call for each
-//! tile would be one for every tile.
+//! The first one looks at spots from above. On each of its spots two tiles without light lie over a grey one. One adds its colour
+//! and the other one multiplies, and which of them is on top alternates from spot to spot. So each spot shows whether its two were
+//! drawn in their order, and a call for each tile would be one for every tile.
 //!
-//! In the second one sheets with one mesh lie over each other. It has to look as it does when each of them has a mesh of its own, in
+//! The second one has a stack of sheets of which every other one is seen from behind too, and sheets that show their backs.
+//!
+//! In the third one sheets with one mesh lie over each other. It has to look as it does when each of them has a mesh of its own, in
 //! every frame.
 //!
 //! In the last one smoke, glass and fire hang behind and before each other. Its picture has to be the one that Bevy makes when it
 //! draws them from the farthest to the nearest.
 
 use std::f32::consts::FRAC_PI_2;
+use std::iter;
 
 use bevy::app::App;
 use bevy::asset::Assets;
@@ -32,22 +35,24 @@ use bevy::render::view::ExtractedView;
 use bevy::render::{Render, RenderApp, RenderSystems};
 use bevy::transform::components::Transform;
 use nvdata_nif::model::{Alpha, Model, ModelPart};
-use nvdata_nif::surface::{AlphaRule, Edges, Fade, Material, Shader, ShaderKind, Surface};
+use nvdata_nif::surface::{AlphaRule, Edges, Fade, Material, Shader, ShaderKind, Stencil, Surface};
 use nvdata_testkit::plugin_file::{GroupSpec, PluginFile, RecordSpec};
 use nvengine_render::CameraState;
+use nvengine_render::place::LampState;
 use nvengine_render_wgpu::Work;
 use nvengine_world::axes::to_plugin;
 use nvsim_testkit::{CellSpec, id, inner_cells, object};
 use nvsim_world::Space;
 
 use super::Shown;
-use super::light::{in_the_dark, light_at, numbers};
+use super::light::{self, in_the_dark, light_at, numbers};
 use super::world::thing;
 
 /// The slot of the plugin, and what is in it.
 const SLOT: u32 = 8;
 const ROOM: u32 = 1;
 const SPOTS: u32 = 0x10;
+const SIDES: u32 = 0x11;
 
 /// The spots, and how far one is from the next in metres. Then no thing covers a part of another spot.
 const COLUMNS: u8 = 8;
@@ -63,12 +68,29 @@ const GREY: Vec3 = Vec3::splat(0.5);
 /// The numbers of the file for what a colour and what is behind it are multiplied with.
 const ADDS: [u16; 2] = [6, 0];
 const MULTIPLIES: [u16; 2] = [1, 2];
+const IS_MIXED: [u16; 2] = [6, 7];
 
 /// The most calls for the 96 tiles that are mixed. Three would do: the lower ones that multiply, all that add, and the upper ones
 /// that multiply.
 const CALLS: usize = 8;
 /// The most parts in which the card gets the draws of a frame ready: one for each list of each picture.
 const PARTS: usize = 12;
+
+/// Where the sheets with one side and with two are.
+const SHEETS: Vec3 = Vec3::new(-100.0, 0.0, 0.0);
+/// So many lie over each other, and the numbers that each of them adds.
+const STACK: u8 = 6;
+const ADDED: Vec3 = Vec3::new(0.125, 0.0, 0.125);
+/// A sheet alone that shows its back, with one side and with two.
+const NO_SIDE: Vec3 = Vec3::new(0.0, 0.1, 2.5);
+const ITS_BACK: Vec3 = Vec3::new(0.0, 0.1, -2.5);
+/// Solid glass that hangs in the light of a lamp: the first shows it its front, and the others their backs, the last with two sides.
+const GLASS: [Vec3; 3] = [
+    Vec3::new(3.0, 1.0, -3.0),
+    Vec3::new(3.0, 1.0, 0.0),
+    Vec3::new(3.0, 1.0, 3.0),
+];
+const LAMP: Vec3 = Vec3::new(-1.0, 6.0, 0.0);
 
 /// Every spot, and whether its upper tile adds.
 fn spots() -> impl Iterator<Item = (Vec3, bool)> {
@@ -125,8 +147,61 @@ fn tile(at: Vec3, stored: [f32; 3], mixed: Option<[u16; 2]>) -> ModelPart {
     }
 }
 
-/// The model, for the archive of the world.
-pub fn files() -> [(String, Vec<u8>); 1] {
+/// The same with one side or two, and with its front up or down.
+fn sheet(part: ModelPart, double_sided: bool, is_up: bool) -> ModelPart {
+    let mut surface = part.surface.clone();
+    if let Some(surface) = &mut surface {
+        surface.stencil = double_sided.then(Stencil::default);
+    }
+    let turned = |[a, b, c]: [u16; 3]| if is_up { [a, b, c] } else { [a, c, b] };
+    ModelPart {
+        normals: Some(vec![[0.0, 0.0, if is_up { 1.0 } else { -1.0 }]; 4]),
+        triangles: part.triangles.iter().copied().map(turned).collect(),
+        surface,
+        double_sided,
+        ..part
+    }
+}
+
+/// The floor, the sheets over it, and the glass that takes the light of a lamp from it.
+fn sides() -> Vec<ModelPart> {
+    let corners = [[-6.0, -6.0], [-6.0, 6.0], [6.0, 6.0], [6.0, -6.0]];
+    let floor = ModelPart {
+        positions: corners.map(|[x, z]| to_plugin(Vec3::new(x, 0.0, z))).into(),
+        normals: Some(vec![[0.0, 0.0, 1.0]; 4]),
+        triangles: vec![[0, 1, 2], [0, 2, 3]],
+        colours: Some(vec![[1.0; 4]; 4]),
+        ..ModelPart::default()
+    };
+    let adds = |at| tile(at, [0.25, 0.0, 0.25], Some(ADDS));
+    let stack = (1..=STACK).map(|number| {
+        let at = Vec3::Y * 0.1 * f32::from(number);
+        sheet(adds(at), number % 2 == 0, true)
+    });
+    let alone = [
+        sheet(adds(NO_SIDE), false, false),
+        sheet(adds(ITS_BACK), true, false),
+    ];
+    let glass = GLASS
+        .into_iter()
+        .zip([(false, true), (false, false), (true, false)]);
+    let glass = glass.map(|(at, (double_sided, is_up))| {
+        let mut part = tile(at, [0.0; 3], Some(IS_MIXED));
+        part.unlit = false;
+        // The usual surface, which has light.
+        (part.surface, part.uv) = (None, None);
+        part.textures.clear();
+        sheet(part, double_sided, is_up)
+    });
+    iter::once(floor)
+        .chain(stack)
+        .chain(alone)
+        .chain(glass)
+        .collect()
+}
+
+/// The models, for the archive of the world.
+pub fn files() -> [(String, Vec<u8>); 2] {
     let parts = spots().flat_map(|(at, adds)| {
         let [lower, upper] = if adds {
             [MULTIPLIES, ADDS]
@@ -139,21 +214,27 @@ pub fn files() -> [(String, Vec<u8>); 1] {
             tile(at + Vec3::Y * 0.2, [1.0, 0.5, 0.0], Some(upper)),
         ]
     });
-    let file = Model {
-        parts: parts.collect(),
-        left_out: Vec::new(),
-    };
-    let bytes = file.to_file().and_then(|file| file.write()).unwrap();
-    [("meshes/made/spots.nif".to_owned(), bytes)]
+    [("spots", parts.collect()), ("sides", sides())].map(|(name, parts)| {
+        let file = Model {
+            parts,
+            left_out: Vec::new(),
+        };
+        let bytes = file.to_file().and_then(|file| file.write()).unwrap();
+        (format!("meshes/made/{name}.nif"), bytes)
+    })
 }
 
 /// The plugin with the room.
 pub fn plugin() -> PluginFile {
-    let model = object(SPOTS).sub(b"MODL", b"made\\spots.nif\0");
-    let things = vec![thing(0x100, SPOTS, Vec3::ZERO, [0.0; 3], 1.0)];
+    let spots = object(SPOTS).sub(b"MODL", b"made\\spots.nif\0");
+    let sides = object(SIDES).sub(b"MODL", b"made\\sides.nif\0");
+    let things = vec![
+        thing(0x100, SPOTS, Vec3::ZERO, [0.0; 3], 1.0),
+        thing(0x101, SIDES, SHEETS, [0.0; 3], 1.0),
+    ];
     let room = RecordSpec::new(b"CELL", ROOM).sub(b"DATA", &[1]);
     PluginFile::new()
-        .group(GroupSpec::top(b"STAT").record(model))
+        .group(GroupSpec::top(b"STAT").record(spots).record(sides))
         .group(inner_cells(vec![CellSpec::new(room, things)]))
 }
 
@@ -185,6 +266,55 @@ pub fn few_calls(shown: &mut Shown) {
         if parts > 0 && cfg!(not(target_vendor = "apple")) {
             assert!(work.mixed <= CALLS);
         }
+    });
+}
+
+/// A sheet that has one side is not seen from behind and throws no shadow away from a lamp behind it, and it shares a call with those
+/// that have two.
+pub fn one_side_and_two(shown: &mut Shown) {
+    let camera = CameraState {
+        place: SHEETS + Vec3::Y * 24.0,
+        rotation: Quat::from_rotation_x(-FRAC_PI_2),
+        field_of_view: 0.7,
+    };
+    in_the_dark(shown, Space::Inside(id(SLOT, ROOM)), camera, |shown| {
+        let picture = shown.picture();
+        let (work, parts) = (Work::of(&shown.app), Work::parts(&shown.app));
+        println!("{work:?} in {parts} parts");
+        for (at, sheets) in [(Vec3::ZERO, STACK), (NO_SIDE, 0), (ITS_BACK, 1)] {
+            let seen = numbers(light_at(&picture, &camera, SHEETS + at));
+            let expected = ADDED * f32::from(sheets);
+            assert!(seen.abs_diff_eq(expected, 0.012), "{at}: {seen}");
+        }
+        // The sheets are of one kind, and the glass is of another one.
+        if parts > 0 && cfg!(not(target_vendor = "apple")) {
+            assert!(work.mixed <= 2);
+        }
+        let mut under = |shadow| {
+            let lamp = LampState {
+                place: SHEETS + LAMP,
+                colour: Vec3::ONE,
+                radius: 20.0,
+                exponent: 1.0,
+                shadow,
+                spot: None,
+            };
+            light::hang(shown, [lamp]);
+            let picture = shown.picture();
+            GLASS.map(|glass| {
+                // Where the way from the lamp through the glass meets the floor, a little beside what the glass itself hides.
+                let floor = LAMP + (glass - LAMP) * (LAMP.y / (LAMP.y - glass.y));
+                light_at(&picture, &camera, SHEETS + floor + Vec3::X * 0.2)
+            })
+        };
+        let (open, shaded) = (under(false), under(true));
+        assert!(
+            open.iter().all(|light| light.min_element() > 0.05),
+            "{open:?}"
+        );
+        let [front, no_side, back] = shaded;
+        assert_eq!([front, back], [Vec3::ZERO; 2]);
+        assert_eq!(no_side, open[1]);
     });
 }
 

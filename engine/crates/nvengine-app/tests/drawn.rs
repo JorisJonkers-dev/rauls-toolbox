@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 //! Somebody plays the made-up village, and it is in the picture: the first screen, the people, the conversation, the open house,
-//! the land to the horizon, and a fire in a dark room.
+//! the land to the horizon, a fire in a dark room, and glass over water.
 //!
 //! `tests/walk.rs` plays the whole quest without a picture. Only these tests show that what [`nvengine_app::play`] wires for a
 //! picture is seen. A driver rounds in its own way, so nothing here compares one pixel with a number.
@@ -11,6 +11,8 @@
 
 #[path = "drawn/far.rs"]
 mod far;
+#[path = "drawn/glass.rs"]
+mod glass;
 #[path = "../examples/first_walk/hands.rs"]
 #[expect(dead_code, reason = "this test does only a part of what hands can do")]
 mod hands;
@@ -41,6 +43,10 @@ const DRAWN: &[Test] = &[
     (
         "a_fire_lights_the_floor_from_where_its_model_says",
         lamp::over_its_foot,
+    ),
+    (
+        "a_pane_is_seen_from_its_front_alone_and_in_the_water_too",
+        glass::over_water,
     ),
 ];
 const LEFT_OUT: &[Test] = &[("all_left_out_because_there_is_no_graphics_driver", say_why)];
