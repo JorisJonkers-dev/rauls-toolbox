@@ -60,6 +60,7 @@ pub fn lamp(place: Vec3) -> LampState {
         exponent: 1.0,
         shadow: false,
         spot: None,
+        walls: None,
     }
 }
 

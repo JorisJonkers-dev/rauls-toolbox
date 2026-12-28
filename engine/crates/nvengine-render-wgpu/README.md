@@ -13,6 +13,7 @@ Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-s
 | `NATURAL_SHADING` | The setting `graphics.natural-shading`, which is off, and on in the style Enhanced: see [outside](#the-light) |
 | `RAIN_AND_SNOW`, `WET_SURFACES` | The settings `graphics.rain-and-snow` and `graphics.wet-surfaces`, which are off, and on in the style Enhanced: see [the sky](#the-sky) |
 | `SOFT_UNDER_CLOUDS` | The setting `graphics.soft-light-under-clouds`, which is off, and on in the style Enhanced: see [outside](#the-light) |
+| `LAMP_SHADOWS` | The setting `graphics.lamp-shadows`, which is off, and on in the style Enhanced: whether the light of lamps ends on walls. The maps of what is around a lamp are in `LampState::walls`, and [the seam](../nvengine-wgpu-seam#where-the-light-of-a-lamp-ends) draws with them |
 | `adapter` | The name of what there is to draw with, or nothing. Bevy stops the program when there is nothing, so a program asks here first. |
 
 [A first picture](../../../docs/features/engine-first-picture.md) says how to see it.
@@ -262,7 +263,7 @@ Where there is no driver at all, this program has another test in its place, and
 - The moon is a smooth ball: its mountains throw no shadows.
 - [What a body of the game has](#what-a-body-of-the-game-has-and-this-leaves-out) and is not drawn yet.
 - A shader that cannot be compiled makes `Picture::of` panic with the reason. In a window nothing that needs it is seen, a skin too, and Bevy writes the reason to the log.
-- Shadows of lamps have hard edges and as many points as Bevy gives them. When more lamps are marked than the card has room for, Bevy says which ones throw one. In the files of the games only a spot has a mark for it.
+- Shadows of lamps that are marked have hard edges and as many points as Bevy gives them. When more lamps are marked than the card has room for, Bevy says which ones throw one. In the files of the games only a spot has a mark for it.
 - With llvmpipe of Mesa 26 a surface with holes crashed when the sun was worked out before the lamps, so `light.wesl` has the lamps first.
 - A window does not wait for shaders. When everything needs other ones, as when the real sky is switched on, all that is drawn can be missing for some frames, and people too.
 - Somebody more than ten metres behind the camera keeps their last pose, and so does the shadow that they throw into the picture.

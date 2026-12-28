@@ -20,6 +20,7 @@ mod mark;
 mod screen;
 mod shared;
 mod trees;
+mod walls;
 mod water;
 mod wind;
 
@@ -44,6 +45,7 @@ pub use mark::{MarkAlpha, MarkId, MarkState};
 pub use screen::{BloomState, CoverState, EyeState, FocusState, ScreenState, StreakState};
 pub use shared::Shared;
 pub use trees::{TreeState, TreesId, TreesState};
+pub use walls::WallsState;
 pub use water::{WaterFog, WaterId, WaterLook, WaterState, WaterSurface, WaveState};
 pub use wind::WindState;
 

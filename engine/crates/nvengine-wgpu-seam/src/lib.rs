@@ -31,6 +31,7 @@ pub mod own_light;
 pub mod pane;
 mod roofs;
 mod view;
+mod walls;
 
 use bevy::app::{App, Plugin, PluginGroup, PluginGroupBuilder, PostUpdate, Update};
 use bevy::asset::AssetEventSystems;
@@ -42,6 +43,7 @@ pub use camera::{CameraNeeds, SceneCamera};
 pub use light::{SceneLamp, SceneSun};
 pub use roofs::{ROOFS, RoofValues};
 pub use view::{Sunlight, ViewBuffer, ViewValues};
+pub use walls::{WALLS, WallValues};
 
 /// The systems of the parts, in [`Update`]. The scene of this frame is in when they run, and so are its [`ViewValues`].
 #[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -63,6 +65,7 @@ impl Plugin for SeamPlugin {
         load_shader_library!(app, "place.wesl");
         load_shader_library!(app, "roofs.wesl");
         load_shader_library!(app, "surface/bumps.wesl");
+        load_shader_library!(app, "walls.wesl");
         load_shader_library!(app, "wet.wesl");
         app.init_resource::<CameraNeeds>()
             .init_resource::<ViewValues>()
@@ -72,11 +75,13 @@ impl Plugin for SeamPlugin {
             // Whoever draws hears of a changed buffer in these events. What comes after them is drawn a frame late.
             .add_systems(
                 PostUpdate,
-                (camera::equip, view::send, roofs::send).before(AssetEventSystems),
+                (camera::equip, view::send, roofs::send, walls::make_room)
+                    .before(AssetEventSystems),
             );
         mixture::add(app);
         movement::add(app);
         normals::add(app);
+        walls::add(app);
     }
 }
 

@@ -263,6 +263,14 @@ pub const VIEWS: &[View] = &[
         AFTERNOON,
     )
     .compares([20, 200]),
+    // The gate of the barn and its south side, at night with its lamps on. Without shadows they light the sand behind the walls.
+    View::of(
+        "graphics.lamp-shadows",
+        [-4.2, 25.6],
+        place(-10.4, 0.6, 19.4),
+        NIGHT,
+    )
+    .in_a(Weather::Clear),
     // With 0 all lamps give light, and with the highest value all of this place do. The row of lamps is on the line between the two
     // pictures and below its handle, so half of each pool of light is in each.
     View::of(

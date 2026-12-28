@@ -15,6 +15,7 @@
     reason = "corners, colours and places in a plane have the names that they have in a drawing"
 )]
 
+mod block;
 pub mod fire;
 mod paint;
 mod plants;
@@ -24,7 +25,7 @@ mod water;
 
 use std::collections::BTreeMap;
 use std::f32::consts::FRAC_PI_2;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use bevy::asset::{Assets, Handle};
 use bevy::image::Image;
@@ -34,8 +35,8 @@ use nvdata_resolve::FormId;
 use nvengine_assets::material::{Gloss, MaterialTexture, TextureRole};
 use nvengine_assets::{AlphaUse, AssetLoader, Look, Material, Model, Part, TextureKind};
 use nvengine_render::place::{
-    BloomState, CoverState, EmitterState, EyeState, LampState, ScreenState, SourceId, WaterId,
-    WaterState,
+    BloomState, CoverState, EmitterState, EyeState, LampState, ScreenState, SourceId, WallsState,
+    WaterId, WaterState,
 };
 use nvengine_render::{
     CellId, GroundPoint, GroundState, InstanceId, LandDirections, LandTexture, LayerState,
@@ -44,6 +45,7 @@ use nvengine_render::{
 use nvengine_wgpu_particles::Effects;
 use nvengine_world::axes::to_bevy;
 
+use block::Block;
 use paint::between;
 use plants::Meadow;
 use shape::Shape;
@@ -111,6 +113,9 @@ pub struct Landing {
     /// The mist on the ground. It is there for an option that says how mist ends.
     pub mist: BTreeMap<SourceId, EmitterState>,
     pub meadow: Meadow,
+    /// What stops the light of the lamps, and where it does. Nobody works that out until it is wanted.
+    blocks: Vec<Block>,
+    walls: OnceLock<BTreeMap<SourceId, WallsState>>,
     /// They keep what was made here, because the loader forgets what nobody holds.
     kept: Kept,
 }
@@ -217,6 +222,20 @@ fn is_free(x: f32, z: f32) -> bool {
     !is_at_the_fire && !house(-14.0, 16.0) && !house(-11.5, -17.0) && !house(11.0, -31.0)
 }
 
+/// Where the dead trees stand, and how they are turned.
+fn snags() -> [(Vec3, f32); 7] {
+    let snags = [
+        (19.0, -14.0, 0.4),
+        (-24.0, -2.0, 2.2),
+        (15.0, -58.0, 1.1),
+        (-19.0, -71.0, 3.0),
+        (-31.0, 27.0, 0.9),
+        (66.0, -17.0, 0.7),
+        (74.0, -41.0, 2.6),
+    ];
+    snags.map(|(x, z, turn)| (on(x, z), turn))
+}
+
 /// A part of a model: its shape, its texture and how its alpha counts.
 type Piece = (Shape, &'static str, Look);
 
@@ -236,6 +255,7 @@ impl Landing {
         let mut number = 0;
         let mut add = |name: &str, pieces: Vec<Piece>, places: &[(Vec3, f32)]| {
             let mut model = Model::default();
+            let blocks = block::large(&pieces);
             let parts = pieces.into_iter().map(|(shape, texture, look)| Part {
                 mesh: meshes.add(shape.mesh()),
                 colour: known.get(texture).cloned(),
@@ -253,6 +273,8 @@ impl Landing {
                     rotation: Quat::from_rotation_y(turned),
                     size: 1.0,
                 };
+                let stand = blocks.iter().map(|it| it.stands(place, state.rotation));
+                landing.blocks.extend(stand);
                 landing.things.insert(InstanceId(id(number)), state);
             }
         };
@@ -291,17 +313,7 @@ impl Landing {
             &[(on(-6.6, -11.0), 0.4), (on(6.9, -22.0), 1.1)],
         );
         add("bush", bush(), &dry_bushes());
-        let snags = [
-            (19.0, -14.0, 0.4),
-            (-24.0, -2.0, 2.2),
-            (15.0, -58.0, 1.1),
-            (-19.0, -71.0, 3.0),
-            (-31.0, 27.0, 0.9),
-            (66.0, -17.0, 0.7),
-            (74.0, -41.0, 2.6),
-        ];
-        let snags: Vec<_> = snags.map(|(x, z, turn)| (on(x, z), turn)).into();
-        add("snag", snag(), &snags);
+        add("snag", snag(), &snags());
         // The model of a tuft stands nowhere by itself: the grass has it.
         add(plants::TUFT, plants::tuft(), &[]);
         let [x, z] = fire::AT;
@@ -331,6 +343,17 @@ impl Landing {
         }
         landing
     }
+
+    /// Where the light of a lamp of this place ends.
+    pub fn walls(&self, lamp: SourceId) -> Option<WallsState> {
+        let walls = self.walls.get_or_init(|| {
+            let lamps = self.lamps.iter().chain(&self.lamps_inside);
+            lamps
+                .map(|(id, lamp)| (*id, block::walls(&self.blocks, lamp)))
+                .collect()
+        });
+        walls.get(&lamp).cloned()
+    }
 }
 
 /// The lamp of each post, the one in the porch, and the light of the fire. They are warm, and throw no shadow, because there are
@@ -346,6 +369,7 @@ fn lamps(posts: &[(Vec3, f32)], porch: Vec3, fire: LampState) -> BTreeMap<Source
         exponent: 1.0,
         shadow: false,
         spot: None,
+        walls: None,
     });
     let form = id(0x1000);
     let all = (1..).map(|number| SourceId { form, number });
@@ -361,6 +385,7 @@ fn lamps_inside(barn: Vec3) -> BTreeMap<SourceId, LampState> {
         exponent: 1.0,
         shadow: false,
         spot: None,
+        walls: None,
     });
     let form = id(0x1002);
     let all = (0..).map(|number| SourceId { form, number });

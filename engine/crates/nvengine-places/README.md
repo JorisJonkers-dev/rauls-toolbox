@@ -89,6 +89,18 @@ A program that lets it rain by itself, without a weather, writes `falls` of the 
 
 **Flicker and pulse** are functions of the time of the game and of the id of the lamp. So a lamp looks the same on every machine and after a load, and it rests while the game does. They are in [`flicker.rs`](src/light/flicker.rs), which the request `lamp-flicker` will change and nothing else.
 
+**Where the light of a lamp ends.** With `graphics.lamp-shadows`, which whoever draws it declares, [`walls.rs`](src/light/walls.rs) gives each lamp a map of what is around it: how far something is in 62 by 62 directions. Where a thing ends it looks 13 times within each of them and goes on along that edge, so a board that is thinner than one direction is in all of them that it goes through. `WallsState::map` in `nvengine-render` says where. The simulation knows the solid shape of everything, and `RunningGame::walls_around` gives a handle to it, or the models that nobody has read yet. A thread beside the game reads those, so that no frame opens a file, and looks, once for each lamp and again only when something there was moved, four lamps at a time and the nearest to the camera first. No frame waits for it: a lamp shines through everything until its map is there, and then its shadows come in within half a second. Without the setting nobody looks, and nothing of this costs anything.
+
+| Such a lamp goes on shining through everything | Why |
+| --- | --- |
+| One with something nearer than 30 centimetres on more than half of its sides | Many a lamp in a room is not one that is seen, but light that somebody put there, and some of them are in a wall or below a floor |
+| One that moves, until it rests | Its map would be another one in every frame |
+| One of whose light on the floor less than a tenth gets there without a wall between, and one with no floor in its reach | `[hypothesis]`: it was put there for the other side of the wall, because nothing beside it is lit. The floor is where people walk, at the middle of a body. In 930 rooms of the games 51 lost more than a tenth of their light without this rule, and with it 17 do `[observed]`, by a count from the files, in which light ended right at the first shape |
+| One from which looking takes longer than a second | A mod can have any model. The run log names the lamp |
+| A spot with the mark for a shadow | The backend draws that one, with people in it |
+
+A thing of less than two metres that comes nearer than 30 centimetres holds the lamp, and does not count. [nvsim-game](../../../crates/nvsim-game) says which things stop light. Light also goes a little way into a large thing: half a metre into a wall and one and a half into a ceiling, but never out on the other side. The solid shape of a wall often goes straight over its windows, which lie deeper, and that of a ceiling runs flat below its beams. They would be black otherwise `[observed]`, in pictures of three halls. All these numbers are choices of this engine.
+
 | Setting | Says | Default |
 | --- | --- | --- |
 | `graphics.light-distance` | How many metres away lamps still give light. A lamp gets darker on the last fifth of the way and never goes out at once. With 0 every lamp gives light | 0 |

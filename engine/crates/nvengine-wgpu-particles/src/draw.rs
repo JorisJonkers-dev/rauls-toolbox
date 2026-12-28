@@ -29,7 +29,7 @@ use nvengine_assets::AssetLoader;
 use nvengine_render::place::{EmitterState, SourceId};
 use nvengine_render::{CameraState, Scene};
 use nvengine_settings::Settings;
-use nvengine_wgpu_seam::{SceneCamera, ViewBuffer};
+use nvengine_wgpu_seam::{SceneCamera, ViewBuffer, WALLS};
 
 use crate::batch::{BYTES, Batch, Now};
 use crate::file::{Cut, Effect, Effects, Kind};
@@ -360,6 +360,7 @@ pub fn equip(
                     groups: groups.handle.clone(),
                     texture: texture.cloned(),
                     cut: effect.cut.alpha(),
+                    walls: WALLS,
                     kind: effect.kind,
                     order,
                 })

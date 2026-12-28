@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use bevy::ecs::query::Added;
 use nvdata_resolve::FormId;
-use nvengine_render::place::{FogState, SpotState};
+use nvengine_render::place::{FogState, SpotState, WallsState};
 use nvengine_render::{RenderBackend, SceneFrame, SkyState};
 use nvengine_settings::SettingValue;
 use nvengine_testkit::made_up_sky;
@@ -24,7 +24,8 @@ impl Lighting {
     fn new() -> Self {
         let mut app = App::new();
         let backend = WgpuBackend::default();
-        app.init_resource::<ViewValues>();
+        app.init_resource::<ViewValues>()
+            .init_resource::<WallValues>();
         add(&mut app, &backend);
         add_sun(&mut app);
         let frame = SceneFrame::default();
@@ -80,6 +81,7 @@ fn lamp(radius: f32) -> LampState {
         exponent: 1.5,
         shadow: false,
         spot: None,
+        walls: None,
     }
 }
 
@@ -307,4 +309,51 @@ fn light_is_a_colour_and_a_strength() {
     assert_eq!(strength, 100.0);
     assert_eq!(colour, LinearRgba::rgb(0.5, 1.0, 0.25).into());
     assert_eq!(apart(Vec3::ZERO).1, 0.0);
+}
+
+/// `light.wesl` finds the map of a lamp by the number that stands in the place of what only shadows of Bevy need.
+#[test]
+fn a_lamp_with_walls_has_the_number_of_its_map_and_loses_it_with_them() {
+    let walls = |share: f32| WallsState {
+        far: vec![7; usize::from(WallsState::SIDE).pow(2)].into(),
+        share,
+    };
+    let mut lighting = Lighting::new();
+    let mut marks = |bulb: LampState, spot: LampState| {
+        lighting.frame(|frame| {
+            set(frame, 1, bulb);
+            set(frame, 2, spot);
+        });
+        let world = lighting.app.world_mut();
+        let bulb = world.query::<&PointLight>().single(world).unwrap();
+        let bulb = bulb.shadow_depth_bias;
+        let spot = world.query::<&SpotLight>().single(world).unwrap();
+        [bulb, spot.shadow_depth_bias]
+    };
+    let plain = [
+        PointLight::DEFAULT_SHADOW_DEPTH_BIAS,
+        SpotLight::DEFAULT_SHADOW_DEPTH_BIAS,
+    ];
+    let with = |lamp: LampState, share: Option<f32>| LampState {
+        walls: share.map(walls),
+        ..lamp
+    };
+    let cone = LampState {
+        shadow: false,
+        ..cone(1.0)
+    };
+    assert_eq!(marks(lamp(4.0), cone.clone()), plain);
+    let half = [Some(0.5), Some(1.0)];
+    let both = |[bulb, spot]: [Option<f32>; 2]| (with(lamp(4.0), bulb), with(cone.clone(), spot));
+    let (bulb, spot) = both(half);
+    assert_eq!(marks(bulb, spot), [1.25, 2.5]);
+    let (bulb, spot) = both([None, Some(0.0)]);
+    assert_eq!(marks(bulb, spot), [plain[0], 2.0]);
+    // A spot with shadows of Bevy has what Bevy needs there.
+    let (_, spot) = both([None, Some(1.0)]);
+    let spot = LampState {
+        shadow: true,
+        ..spot
+    };
+    assert_eq!(marks(lamp(4.0), spot), plain);
 }

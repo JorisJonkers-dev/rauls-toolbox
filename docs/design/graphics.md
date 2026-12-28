@@ -69,6 +69,7 @@ finest.
 | Shade in corners | off | low | high | highest |
 | Shade at contact | off | off | on | on |
 | Lamps with a shadow | 0 | 2 | 4 | 8 |
+| Light of lamps ends on walls | on | on | on | on |
 | Shadows of the sun | 2 steps, 1024 | 3 steps, the far one at half | 3 steps, 2048 | 4 steps, soft edges |
 | Glow that lights, sky on walls | sky only | both | both | both |
 | Reflections | off | off | on the screen | on the screen; in water by #657 |
@@ -179,6 +180,7 @@ as values with a type and a range (D40, package E10 of existing-mods.md).
 | Many lamps on one surface | `lighting.many_lamps` | the land took 3 | no | #592 | in the frame | none | all of them, as a correction | nothing |
 | Shadows of the sun and the moon | `shadows.sun_shadows`, `shadow_steps` | none of the world | 3 steps to 150 m | G7 for the steps | 1.1 ms in the frame | `graphics.shadow-quality`: off, low, medium, high, for 2, 3 and 4 steps | on with the real sky | nothing |
 | Shadows from lamps | `shadows.lamp_shadows` | a mark on a spot | no | #592 for the mark, G7 for more | 0.2 ms a lamp | `graphics.local-light-shadows`: 0 to 8 | only the marked ones | nothing |
+| The light of a lamp ends on walls | `shadows.lamps_and_walls` | no, light goes through everything | no | #783 | in the frame | `graphics.lamp-shadows` | off | the solid shapes |
 | Soft edges of shadows | `shadows.soft_edges` | a setting | plain | G7 | 0.2 ms | `graphics.soft-shadows`: plain, soft, by distance | plain | nothing |
 | Shade in corners | `lighting.ambient_occlusion` | — | no | G6 | 0.6 ms | `graphics.ambient-occlusion`: off, low, high, highest | off | a strength, a radius |
 | Shade at contact | `shade.contact_shadows` | — | no | G6 | 0.3 ms | `graphics.contact-shadows` | off | a length |

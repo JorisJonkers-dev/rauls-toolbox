@@ -25,13 +25,13 @@ use nvsim_world::{Position, Size, Turn};
 
 use super::*;
 
-const HALL: u32 = 0x100;
+pub const HALL: u32 = 0x100;
 const SHED: u32 = 0x101;
 const STREET: u32 = 0x200;
 /// The body of the player.
 const ANNA: u32 = 0x10;
 
-fn inside(cell: u32) -> Space {
+pub fn inside(cell: u32) -> Space {
     Space::Inside(id(0, cell))
 }
 
@@ -72,7 +72,11 @@ fn lit() -> LitRoom {
     }
 }
 
-fn delta<R>(added: Vec<(u32, R)>, changed: Vec<(u32, R)>, removed: &[u32]) -> ProjectionDelta<R> {
+pub fn delta<R>(
+    added: Vec<(u32, R)>,
+    changed: Vec<(u32, R)>,
+    removed: &[u32],
+) -> ProjectionDelta<R> {
     let ids = |rows: Vec<(u32, R)>| rows.into_iter().map(|(local, row)| (id(0, local), row));
     ProjectionDelta {
         tick: Tick(1),
@@ -117,7 +121,7 @@ fn hand_in(
 }
 
 /// An app with the light, whose camera is in the hall.
-fn app() -> App {
+pub fn app() -> App {
     let mut app = app_with(register);
     app.insert_resource(CameraSpace(Some(inside(HALL))));
     app
@@ -137,14 +141,14 @@ fn app_with(add: impl FnOnce(&mut App)) -> App {
 }
 
 /// Shows a frame with these ticks of the lamps, and gives the lamps of its scene.
-fn lamps(app: &mut App, ticks: Vec<ProjectionDelta<HangingLamp>>) -> Vec<(u32, LampState)> {
+pub fn lamps(app: &mut App, ticks: Vec<ProjectionDelta<HangingLamp>>) -> Vec<(u32, LampState)> {
     app.world_mut().resource_mut::<Next>().lamps = ticks;
     app.update();
     shown(app)
 }
 
 /// The lamps of the scene of the last frame.
-fn shown(app: &App) -> Vec<(u32, LampState)> {
+pub fn shown(app: &App) -> Vec<(u32, LampState)> {
     let frame = app.world().resource::<Scene>().frame();
     let lamps = &frame.place.lamps;
     let lamp = |source: SourceId| Some((source.form.local().get(), lamps.current(source)?.clone()));

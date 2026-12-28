@@ -101,6 +101,7 @@ fn place() -> Place {
         exponent: 1.0,
         shadow: false,
         spot: None,
+        walls: None,
     };
     Place {
         time: Duration::from_millis(1500),

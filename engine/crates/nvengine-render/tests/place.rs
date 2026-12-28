@@ -145,6 +145,10 @@ fn made_up() -> Place {
                     direction: Vec3::NEG_Y,
                     angle: 1.0,
                 }),
+                walls: Some(WallsState {
+                    far: vec![7, u32::MAX].into(),
+                    share: 0.5,
+                }),
             },
         )]
         .into(),
@@ -421,6 +425,9 @@ const LIGHT: &[Change] = &[
     |place| spot(place).direction = Vec3::X,
     |place| spot(place).angle = 0.5,
     |place| lamp(place).shadow = true,
+    |place| lamp(place).walls = None,
+    |place| lamp(place).walls.as_mut().unwrap().far = vec![8, u32::MAX].into(),
+    |place| lamp(place).walls.as_mut().unwrap().share = 1.0,
     |place| place.glows.clear(),
     |place| place.glows.values_mut().next().unwrap().colour.x = 0.5,
     |place| place.fog = None,

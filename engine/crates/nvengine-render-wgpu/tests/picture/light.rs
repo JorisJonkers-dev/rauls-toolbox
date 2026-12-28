@@ -16,7 +16,7 @@ use nvdata_nif::model::{Model, ModelPart};
 use nvdata_resolve::FormId;
 use nvdata_testkit::plugin_file::{GroupSpec, PluginFile, RecordSpec};
 use nvengine_loop::RunningGame;
-use nvengine_render::place::{FogState, LampState, Place, SourceId, SpotState};
+use nvengine_render::place::{FogState, LampState, Place, SourceId, SpotState, WallsState};
 use nvengine_render::{
     CameraState, LightState, MilkyWayState, MoonState, Scene, Sky, SkyState, light_of_number,
 };
@@ -177,6 +177,7 @@ fn lamp(exponent: f32) -> LampState {
         exponent,
         shadow: false,
         spot: None,
+        walls: None,
     }
 }
 
@@ -388,6 +389,150 @@ pub fn spots(shown: &mut Shown) {
         let below = light_at(&shown.picture(), &south(5.0), Vec3::X * 2.0);
         shows(below, Vec3::splat(0.8 * (1.0 - 2.0 / 12.0)));
         assert_eq!(middle(shown), Vec3::ZERO);
+    });
+}
+
+/// The middle of a box, and how far it goes from there to each side.
+type Boxed = (Vec3, Vec3);
+
+const CUBE: Boxed = (BESIDE, Vec3::splat(SIDE / 2.0));
+
+/// A flat box as large as the board, so far before it.
+const fn board(before: f32) -> Boxed {
+    (Vec3::new(0.0, 0.0, before), Vec3::new(HALF, HALF, 0.0))
+}
+
+/// What a lamp sees of these boxes.
+fn walls_around(lamp: &LampState, boxes: &[Boxed], share: f32) -> WallsState {
+    let far = |way: Vec3| {
+        let through = |&(middle, half): &Boxed| {
+            let [one, other] = [-half, half].map(|corner| (middle + corner - lamp.place) / way);
+            let (from, to) = (one.min(other).max_element(), one.max(other).min_element());
+            (from <= to && from > 0.0).then_some(from)
+        };
+        boxes.iter().filter_map(through).fold(lamp.radius, f32::min)
+    };
+    WallsState {
+        far: WallsState::around(lamp.radius, far),
+        share,
+    }
+}
+
+/// The light of a lamp with a map of what is around it ends on that, as it does with the shadows of Bevy. What is seen from the lamp
+/// has all of its light, also where it falls on it at a slant.
+pub fn walls(shown: &mut Shown) {
+    before_the_board(shown, |shown| {
+        let mut with = |lamp: &LampState, walls: Option<WallsState>, shadow: bool| {
+            let lamp = LampState {
+                walls,
+                shadow,
+                ..lamp.clone()
+            };
+            hang(shown, [lamp]);
+            shown.picture()
+        };
+        let number = |picture: &Picture, east: f32, north: f32| {
+            let light = light_at(picture, &south(5.0), Vec3::new(east, north, 0.0));
+            numbers(light).x
+        };
+        let behind = behind_the_cube(false, None);
+        let free = with(&behind, None, false);
+        let ends = with(
+            &behind,
+            Some(walls_around(&behind, &[CUBE, board(0.0)], 1.0)),
+            false,
+        );
+        let shadows = with(&behind, None, true);
+        // The cube is between the lamp and the middle of the board. A lamp goes around no corner.
+        assert!(number(&free, 0.0, 0.0) > 0.3);
+        assert!(number(&ends, 0.0, 0.0) < 0.004);
+        // At the edge of the shadow both differ in a strip as wide as three directions of the map, half a metre here.
+        let steps = -20..=20_i8;
+        let places = steps
+            .clone()
+            .flat_map(|east| steps.clone().map(move |north| [east, north]));
+        let [mut lit, mut dark, mut differs] = [0; 3];
+        for [east, north] in places.map(|at| at.map(|step| f32::from(step) / 10.0)) {
+            let [free, ends, shadows] = [&free, &ends, &shadows].map(|it| number(it, east, north));
+            let is = |one: f32, other: f32| (one - other).abs() < ROUNDS / 255.0;
+            lit += u32::from(is(ends, free) && is(shadows, free));
+            dark += u32::from(is(ends, 0.0) && is(shadows, 0.0) && free > 0.1);
+            differs += u32::from(!is(ends, shadows));
+        }
+        println!("of 1681 places {lit} are lit, {dark} are dark and {differs} are at an edge");
+        assert!(
+            lit > 1150 && dark > 80 && differs < 430,
+            "{lit}, {dark}, {differs}"
+        );
+        // Shelves half a metre before the board, thinner than one direction of the map is wide. The shadow of each is as dark along
+        // all of its length, and as high as it has to be: it goes from the front edge of the shelf to its back edge.
+        let front = LampState {
+            place: Vec3::new(0.2, 0.1, 3.0),
+            ..behind.clone()
+        };
+        let lit = with(&front, None, false);
+        for (high, half) in [(0.4, 0.02), (0.7, 0.015), (-0.3, 0.02)] {
+            let shelf = (Vec3::new(0.2, 0.1 + high, 0.5), Vec3::new(1.5, half, 0.15));
+            let walls = walls_around(&front, &[shelf, board(0.0)], 1.0);
+            let ends = with(&front, Some(walls), false);
+            let taken = |step: i8| {
+                let line = (-150..=150_i16).map(|up| f32::from(up) / 100.0);
+                let east = f32::from(step) / 20.0;
+                let taken = line.map(|up| {
+                    let [lit, ends] = [&lit, &ends].map(|it| number(it, east, up));
+                    1.0 - ends / lit
+                });
+                taken.sum::<f32>() / 100.0
+            };
+            // On the board as the lamp sees it, 3 metres away: from 2.65 metres before the lamp to 2.35.
+            let height = 3.0 * ((high.abs() + half) / 2.35 - (high.abs() - half) / 2.65);
+            let along = (-20..=20).map(taken);
+            let (least, most) = along.fold((f32::MAX, 0.0_f32), |(least, most), taken| {
+                (least.min(taken), most.max(taken))
+            });
+            println!("a shadow of {height} metres takes {least} to {most}");
+            assert!(
+                least > 0.75 * height && most < 1.25 * height,
+                "{high} metres over the lamp: {least} to {most} and not {height}"
+            );
+        }
+        // Half of the shadow takes half of the number.
+        let half = with(
+            &behind,
+            Some(walls_around(&behind, &[CUBE, board(0.0)], 0.5)),
+            false,
+        );
+        let expected = number(&free, 0.0, 0.0) / 2.0;
+        assert!((number(&half, 0.0, 0.0) - expected).abs() < ROUNDS / 255.0);
+        // Nothing but the board: it is as bright everywhere as without a map, from a lamp close to it too. So it is when its solid
+        // shape is a little before it, as that of a wall is before a window. A wall that is farther before it leaves no light.
+        for away in [0.1, 0.3, 1.0, 3.0] {
+            let near = LampState {
+                place: Vec3::new(-1.0, 0.5, away),
+                ..behind.clone()
+            };
+            let free = with(&near, None, false);
+            for before in [0.0, 0.1, 0.5] {
+                if before * 2.0 >= away {
+                    continue;
+                }
+                let walls = walls_around(&near, &[board(before)], 1.0);
+                let ends = with(&near, Some(walls), false);
+                let is_as = |of: f32| {
+                    let pixels = free.pixels().zip(ends.pixels());
+                    let part = pixels.filter(|((_, one), (_, other))| {
+                        let numbers = [one, other].map(|pixel| f32::from(pixel[0]));
+                        (numbers[0] * of - numbers[1]).abs() <= 1.0
+                    });
+                    part.count() == free.pixels().count()
+                };
+                let light = if before < 0.2 { 1.0 } else { 0.0 };
+                assert!(
+                    is_as(light),
+                    "from {away} metres, {before} before the board"
+                );
+            }
+        }
     });
 }
 

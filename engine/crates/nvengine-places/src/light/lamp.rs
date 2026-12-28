@@ -52,8 +52,8 @@ pub fn state(
     };
     let [from, to] = [previous, current].map(|lamp| to_bevy(lamp.position.xyz()));
     // With an exponent of 0 the curve of the backend gives no light at all. No page says what the game does then.
-    let exponent = Some(shines.falloff_exponent)
-        .filter(|exponent| exponent.is_finite() && *exponent > 0.0);
+    let exponent =
+        Some(shines.falloff_exponent).filter(|exponent| exponent.is_finite() && *exponent > 0.0);
     let shadow = LampMark::SpotShadow.is_in(shines.marks);
     let is_spot = shadow || LampMark::Spot.is_in(shines.marks);
     let spot = is_spot.then(|| {
@@ -71,6 +71,7 @@ pub fn state(
         exponent: exponent.unwrap_or(1.0),
         shadow,
         spot,
+        walls: None,
     })
 }
 
@@ -102,6 +103,7 @@ mod tests {
             exponent: 1.5,
             shadow: false,
             spot: None,
+            walls: None,
         };
         assert_eq!(with(&[]), expected);
         let negative = LampState {

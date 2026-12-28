@@ -51,6 +51,7 @@ pub const LAMP: LampState = LampState {
     exponent: 1.0,
     shadow: false,
     spot: None,
+    walls: None,
 };
 
 /// To the east, up and to the south, for a texture that leans to one of eight sides.

@@ -34,7 +34,7 @@ use nvengine_loop::Stage;
 use nvengine_render::place::{LampState, SourceId};
 use nvengine_render::{LightState, light_of_number};
 use nvengine_settings::{SettingDef, SettingKey, Settings, declare};
-use nvengine_wgpu_seam::{PartSystems, SceneLamp, SceneSun, Sunlight, ViewValues};
+use nvengine_wgpu_seam::{PartSystems, SceneLamp, SceneSun, Sunlight, ViewValues, WallValues};
 
 use crate::backend::{Inbox, News, WgpuBackend};
 use crate::draw::{FAR, NEAR};
@@ -44,6 +44,8 @@ pub const NATURAL_SHADING: SettingKey<bool> = SettingKey::new("graphics.natural-
 
 /// Whether the light of the sun is soft under thick clouds.
 pub const SOFT_UNDER_CLOUDS: SettingKey<bool> = SettingKey::new("graphics.soft-light-under-clouds");
+/// Whether the light of a lamp ends on walls. Whoever gives the lamps of a place gives what is around them too, when this is on.
+pub const LAMP_SHADOWS: SettingKey<bool> = SettingKey::new("graphics.lamp-shadows");
 /// So much of the light of the sun the thickest clouds take from it. The colours of a weather are those of its light under its clouds
 /// already, so this is only about where the light comes from.
 const TAKEN: f32 = 0.5;
@@ -91,20 +93,22 @@ pub struct Lights {
 
 /// Adds the systems that keep the lights up to date with this backend.
 pub fn add(app: &mut App, backend: &WgpuBackend) {
-    declare(app, [def(), soft_def()]);
+    declare(app, [def(), soft_def(), walls_def()]);
     add_line(app, Line::of(NATURAL_SHADING).beautiful([true; 4]));
     add_line(app, Line::of(SOFT_UNDER_CLOUDS).beautiful([true; 4]));
-    app.insert_resource(Lights {
-        inbox: backend.inbox(),
-        sun: None,
-        lamps: HashMap::new(),
-    })
-    .add_systems(
-        Update,
-        (shine, hang, share)
-            .after(Stage::Present)
-            .before(PartSystems),
-    );
+    add_line(app, Line::of(LAMP_SHADOWS).beautiful([true; 4]));
+    app.init_resource::<WallValues>()
+        .insert_resource(Lights {
+            inbox: backend.inbox(),
+            sun: None,
+            lamps: HashMap::new(),
+        })
+        .add_systems(
+            Update,
+            (shine, hang, share)
+                .after(Stage::Present)
+                .before(PartSystems),
+        );
 }
 
 fn def() -> SettingDef {
@@ -118,6 +122,12 @@ fn soft_def() -> SettingDef {
                  soft and weak, and what is under a roof gets no lighter. Without it things throw the same hard shadow under every sky.";
     SettingDef::switch(SOFT_UNDER_CLOUDS, "Soft light under clouds", about, false)
         .graphics_addition()
+}
+
+fn walls_def() -> SettingDef {
+    let about = "The light of a lamp ends on walls, floors and large things, so it no longer shines into the next room. People, glass, \
+                 fences and things that can be pushed or carried do not stop it. Without it light goes through everything.";
+    SettingDef::switch(LAMP_SHADOWS, "Lamp shadows", about, false).graphics_addition()
 }
 
 /// Adds the one light from one side. The light from all sides is not Bevy's: the shared piece of shader adds it.
@@ -251,6 +261,7 @@ fn linear(colour: Vec3) -> Color {
 fn hang(
     mut commands: Commands<'_, '_>,
     mut lights: ResMut<'_, Lights>,
+    mut walls: ResMut<'_, WallValues>,
     bulbs: Query<'_, '_, &PointLight>,
     spots: Query<'_, '_, &SpotLight>,
 ) {
@@ -258,12 +269,16 @@ fn hang(
         .inbox
         .with(|news| (std::mem::take(&mut news.lamps), news.off));
     if off {
-        for (_, (lamp, _)) in lights.lamps.drain() {
+        for (id, (lamp, _)) in lights.lamps.drain() {
             commands.entity(lamp).despawn();
+            let _ = WallValues::put(&mut walls, id, None);
         }
         return;
     }
     for (id, state) in changes {
+        // One with shadows of Bevy needs no others.
+        let alone = state.as_ref().filter(|state| !state.shadow);
+        let mark = WallValues::put(&mut walls, id, alone.and_then(|state| state.walls.as_ref()));
         let known = lights.lamps.remove(&id);
         let is_spot = state.as_ref().is_some_and(|state| state.spot.is_some());
         let same = known.filter(|(_, was_spot)| state.is_some() && *was_spot == is_spot);
@@ -273,11 +288,36 @@ fn hang(
         let Some(state) = state else { continue };
         let lamp = same.map_or_else(|| commands.spawn(SceneLamp(id)).id(), |(lamp, _)| lamp);
         let mut entity = commands.entity(lamp);
-        match spot(&state, spots.get(lamp).copied().unwrap_or_default()) {
-            Some(spot) => entity.insert(spot),
-            None => entity.insert(bulb(&state, bulbs.get(lamp).copied().unwrap_or_default())),
-        };
+        if let Some((mut spot, place)) = spot(&state, spots.get(lamp).copied().unwrap_or_default())
+        {
+            mark_with(
+                mark,
+                &mut spot.shadow_depth_bias,
+                SpotLight::DEFAULT_SHADOW_DEPTH_BIAS,
+            );
+            entity.insert((spot, place));
+        } else {
+            let before = bulbs.get(lamp).copied().unwrap_or_default();
+            let (mut bulb, place) = bulb(&state, before);
+            mark_with(
+                mark,
+                &mut bulb.shadow_depth_bias,
+                PointLight::DEFAULT_SHADOW_DEPTH_BIAS,
+            );
+            entity.insert((bulb, place));
+        }
         lights.lamps.insert(id, (lamp, is_spot));
+    }
+    WallValues::expect(&mut walls, lights.lamps.len());
+}
+
+/// Puts what [`WallValues::put`] says where Bevy has how far a shadow of a light is from what throws it. Only a light with shadows of
+/// Bevy uses that, and a lamp with a map has none. Without a map there is what was there before the lamp had one.
+fn mark_with(mark: Option<f32>, bias: &mut f32, plain: f32) {
+    if let Some(mark) = mark {
+        *bias = mark;
+    } else if *bias >= 1.0 {
+        *bias = plain;
     }
 }
 

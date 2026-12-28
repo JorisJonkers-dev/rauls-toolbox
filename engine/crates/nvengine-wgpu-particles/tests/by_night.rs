@@ -424,6 +424,7 @@ impl Shown {
             exponent: 1.0,
             shadow: false,
             spot: None,
+            walls: None,
         };
         place.lamps.insert(source(0), hangs);
         let flame = EmitterState {
@@ -453,6 +454,7 @@ impl Shown {
             exponent: 1.0,
             shadow: false,
             spot: None,
+            walls: None,
         };
         let source = SourceId {
             form: FormId::from_parts(0, 0x999).unwrap(),

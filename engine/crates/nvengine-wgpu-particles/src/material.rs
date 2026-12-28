@@ -41,6 +41,9 @@ pub struct ParticleMaterial {
     /// Where its alpha is smaller, nothing is drawn.
     #[uniform(5)]
     pub cut: f32,
+    /// Where the light of lamps ends.
+    #[storage(55, read_only)]
+    pub walls: Handle<ShaderBuffer>,
     pub kind: Kind,
     /// Its place among the systems of its file.
     pub order: u8,

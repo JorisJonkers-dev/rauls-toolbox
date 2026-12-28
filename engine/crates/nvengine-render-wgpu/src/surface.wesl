@@ -21,6 +21,8 @@ import nvengine_wgpu_seam::{
     own_light::{added, mark, mark_of_lamps}, place::{ViewValues, added_behind_fog, before_fog, behind_fog, multiplied_behind_fog},
     roofs::{Roofs, around, open_sky}, wet::{ABOVE, mirrors_the_sky, wetted}, surface::bumps::{along_corners, along_pixels, in_world, way_of},
 };
+@if(BINDLESS && !PREPASS_PIPELINE)
+import nvengine_wgpu_seam::walls::of_material;
 @if(BINDLESS && (BUMPS || CUT_AND_MIXED || FADES))
 import bevy_pbr::render::pbr_bindings::material_indices;
 @if(BINDLESS && (CUT_AND_MIXED || FADES || PREPASS_PIPELINE))
@@ -51,6 +53,7 @@ struct Numbers {
     shade_sampler: u32,
     found: u32,
     roofs: u32,
+    walls: u32,
 }
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var<storage> numbers: array<Numbers>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(101) var<storage> values: binding_array<ViewValues>;
@@ -235,9 +238,13 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let colour = surface.material.base_color;
 
     @if(BINDLESS)
-    let now = values[numbers[mesh[in.instance_index].material_and_lightmap_bind_group_slot & 0xffffu].values];
+    let which = numbers[mesh[in.instance_index].material_and_lightmap_bind_group_slot & 0xffffu];
+    @if(BINDLESS)
+    let now = values[which.values];
     @else
     let now = values;
+    @if(BINDLESS)
+    of_material = which.walls;
     let place = in.world_position.xyz;
     var seen = colour.rgb;
     // What it shows without a light on it: all of it, or its glow.

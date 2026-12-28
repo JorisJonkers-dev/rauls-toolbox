@@ -10,7 +10,7 @@ use bevy::ecs::resource::Resource;
 use nvdata_resolve::{FormId, PluginKey};
 use nvplay_contract::game::Played;
 use nvsim_core::{Answer, Answered, CommandEnvelope, CommandSource, EventSeq, Tick};
-use nvsim_game::{Command, LoadReport, Roofs, Simulation};
+use nvsim_game::{Command, LoadReport, Roofs, Simulation, UnreadModels, Walls};
 use nvsim_save::{SaveError, SaveFile, SectionId};
 use nvsim_world::Space;
 
@@ -92,6 +92,15 @@ impl RunningGame {
     #[must_use]
     pub fn roofs_around(&self, space: Space, place: [f32; 3]) -> Roofs {
         self.simulation.roofs_around(space, place)
+    }
+
+    /// What stops light around a place now. See [`Simulation::walls_around`].
+    ///
+    /// # Errors
+    ///
+    /// It opens no file, and gives the models that somebody has to read first.
+    pub fn walls_around(&self, space: Space, place: [f32; 3]) -> Result<Walls, UnreadModels> {
+        self.simulation.walls_around(space, place)
     }
 
     /// The next tick that will be made.

@@ -34,6 +34,7 @@ use nvdata_resolve::FormId;
 use nvengine_assets::{AssetLoader, Model};
 use nvengine_loop::{RunningGame, Stage};
 use nvengine_places::light::settings::{DISTANCE, share};
+use nvengine_places::light::walls::are_wanted;
 use nvengine_render::place::{FallsState, GrassId, GrassState};
 use nvengine_render::{AirState, CameraState, LightState, Place, SceneStage, Sky, SkyState};
 use nvengine_settings::{SettingValue, Settings};
@@ -687,10 +688,12 @@ impl Set<'_, '_> {
             .iter()
             .filter(|_| view.weather.is_some());
         let lamps = landing.lamps.iter().filter(|_| is_dark).chain(inside);
+        let has_shadows = are_wanted(&self.settings);
         let lamps = lamps.filter_map(|(id, lamp)| {
             let share = share(limit, lamp.place.distance(eye) - lamp.radius);
             let mut lamp = lamp.clone();
             lamp.colour *= share;
+            lamp.walls = has_shadows.then(|| landing.walls(*id)).flatten();
             (share > 0.0).then_some((*id, lamp))
         });
         self.place.lamps = lamps.collect();

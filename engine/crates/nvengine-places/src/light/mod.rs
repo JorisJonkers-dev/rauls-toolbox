@@ -12,6 +12,7 @@
 //! | `lamp.rs` | One lamp: its light, its place and its cone |
 //! | [`flicker`] | How a lamp flickers and pulses: the request `lamp-flicker` |
 //! | [`settings`] | How far away lamps still give light |
+//! | [`walls`] | Where the light of a lamp ends |
 //!
 //! **Which lamps.** Those of the space of the camera that are on. In a worldspace those of the cells that are shown and of one
 //! more all around, because light goes over a border. No lamp is ever left out because there are too many.
@@ -30,6 +31,7 @@ mod room;
 pub mod settings;
 #[cfg(test)]
 mod tests;
+pub mod walls;
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -38,6 +40,7 @@ use bevy::ecs::resource::Resource;
 use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::schedule::common_conditions::resource_exists;
 use bevy::ecs::system::{Res, ResMut};
+use bevy::time::{Real, Time};
 use nvdata_resolve::FormId;
 use nvengine_loop::{Deltas, Frame, RunningGame, Stage, follow as follow_rows};
 use nvengine_render::place::{LampState, SourceId};
@@ -51,6 +54,7 @@ use nvsim_light::rows::lamp::LampRow;
 use nvsim_light::rows::room::RoomRow;
 use nvsim_light::stores::near::{HangingLamp, LitRoom};
 use nvsim_world::Space;
+use walls::Shadows;
 
 /// What the rows say, and what of it is in the scene.
 #[derive(Resource, Debug, Default)]
@@ -64,6 +68,8 @@ struct Lights {
     due: BTreeSet<FormId>,
     /// From where the scene was seen in the last frame.
     seen_from: Option<View>,
+    /// Where the light of the lamps ends, when the player wants to see that.
+    shadows: Option<Shadows>,
     /// The light of the scene is that of a room or of the sky of the original.
     has_light: bool,
     /// The scene has the sky of the original.
@@ -197,10 +203,18 @@ fn show_room(
     lights.has_fog = fog.is_some();
 }
 
+/// How a lamp is called in the scene.
+const fn source(lamp: FormId) -> SourceId {
+    SourceId {
+        form: lamp,
+        number: 0,
+    }
+}
+
 /// Writes the lamps that others are now than in the last frame.
 fn show_lamps(
     game: Option<Res<'_, RunningGame>>,
-    frame: Res<'_, Frame>,
+    (frame, time): (Res<'_, Frame>, Res<'_, Time<Real>>),
     space: Res<'_, CameraSpace>,
     camera: Res<'_, CameraState>,
     settings: Res<'_, Settings>,
@@ -224,8 +238,19 @@ fn show_lamps(
         lights.seen_from = view;
     }
     lights.due.extend(&lights.moving);
-    let seconds = game.map_or(0.0, |game| seconds(&game, &frame));
+    let now = time.elapsed();
+    let has_shadows = walls::are_wanted(&settings);
+    if has_shadows != lights.shadows.is_some() {
+        lights.shadows = has_shadows.then(Shadows::default);
+        lights.due.extend(lights.lamps.keys());
+    }
+    if let Some(shadows) = &mut lights.shadows {
+        lights.due.extend(shadows.take(now));
+    }
+    let seconds = game.as_ref().map_or(0.0, |game| seconds(game, &frame));
     let mut due = std::mem::take(&mut lights.due);
+    // Those whose shadows come in, and those that move.
+    let mut again = Vec::new();
     for id in &due {
         let kept = lights
             .lamps
@@ -235,16 +260,25 @@ fn show_lamps(
             let state = lamp::state(*id, [previous, current], frame.fraction, seconds)?;
             dim(state, &camera, limit)
         });
-        let source = SourceId {
-            form: *id,
-            number: 0,
-        };
-        match state {
-            Some(state) => {
+        let source = source(*id);
+        match (state, &mut lights.shadows) {
+            (Some(mut state), Some(shadows)) => {
+                let before = place.lamps.get(&source);
+                let rests = before.is_none_or(|before| before.place == state.place);
+                state.walls = shadows.of(*id, &state, rests, now);
+                if !rests || state.walls.as_ref().is_some_and(|walls| walls.share < 1.0) {
+                    again.push(*id);
+                }
                 place.lamps.insert(source, state);
             }
-            None => {
+            (Some(state), None) => {
+                place.lamps.insert(source, state);
+            }
+            (None, shadows) => {
                 place.lamps.remove(&source);
+                if let Some(shadows) = shadows.as_mut().filter(|_| !lights.lamps.contains_key(id)) {
+                    shadows.forget(*id);
+                }
             }
         }
     }
@@ -253,7 +287,11 @@ fn show_lamps(
         let kept = lights.lamps.get(id);
         kept.is_some_and(|kept| kept.current.is_on && flicker::changes(kept.current.shines.marks))
     });
+    due.extend(again);
     lights.due = due;
+    if let (Some(shadows), Some(game), Some(view)) = (&mut lights.shadows, &game, view) {
+        shadows.go_on(game, view.spot.space, camera.place, &place);
+    }
 }
 
 /// Makes a lamp darker that is far away. Nothing when it is out.

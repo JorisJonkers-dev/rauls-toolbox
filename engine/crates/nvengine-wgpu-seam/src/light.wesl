@@ -29,7 +29,7 @@ import bevy_pbr::render::{
 import bevy_render::maths::PI;
 import nvengine_wgpu_seam::{
     clouds::{Under, from_above}, falloff::lamp_falloff, numbers::{POWER, by_power}, own_light::hue_in,
-    place::{Pixel, ViewValues},
+    place::{Pixel, ViewValues}, walls::comes_through,
 };
 
 /// The pixel with the light of the sun and of every lamp that reaches it, and with the part of the light around that it
@@ -217,6 +217,15 @@ fn of_lamps(
                 );
             } else {
                 share = fetch_point_shadow(id, surface.world_position, surface.world_normal, surface.frag_coord.xy);
+            }
+        } else if has_shadows {
+            let lamp = &clustered_lights.data[id];
+            share = comes_through(
+                (*lamp).shadow_depth_bias, (*lamp).position_radius.xyz, (*lamp).range, surface.world_position.xyz,
+                surface.world_normal,
+            );
+            if share <= 0.0 {
+                continue;
             }
         }
         falls.white += one.white * share;

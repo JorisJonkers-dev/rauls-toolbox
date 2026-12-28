@@ -42,7 +42,13 @@ pub fn direction_to_bevy([x, y, z]: [f32; 3]) -> Vec3 {
 /// [`to_bevy`], for whatever points at a place on the screen.
 #[must_use]
 pub fn to_plugin(place: Vec3) -> [f32; 3] {
-    AXES.map(|axis| axis.dot(place) * UNITS_PER_METRE)
+    direction_to_plugin(place * UNITS_PER_METRE)
+}
+
+/// The same for a direction, whose length stays: the reverse of [`direction_to_bevy`].
+#[must_use]
+pub fn direction_to_plugin(direction: Vec3) -> [f32; 3] {
+    AXES.map(|axis| axis.dot(direction))
 }
 
 /// The turn in Bevy of a thing with these angles about X, Y and Z, in radians, as a plugin file has them.
