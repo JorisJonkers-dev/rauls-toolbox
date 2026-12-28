@@ -4,8 +4,8 @@
 //!
 //! What stands still belongs to every camera, and the graphics card finds out what of it is in the picture. So a new camera gets all
 //! things of the place in its first frame, and Bevy looks for the shaders and the group of each. In a town of the game that takes as
-//! long as ten or twenty frames, and somebody who walks to a lake would feel it. Here they come over a quarter of a second, so that
-//! no frame takes much longer than another, and the image is drawn when all are there.
+//! long as ten or twenty frames, and somebody who walks to a lake would feel it. Here they come over a quarter of a second, or a
+//! little longer when there are very many, so that no frame takes much longer than another. The image is drawn when all are there.
 
 use std::any::TypeId;
 use std::sync::Arc;
@@ -25,8 +25,11 @@ use bevy::render::view::{RenderVisibleEntities, RenderVisibleEntitiesClass};
 
 use crate::mirror::MirrorCamera;
 
-/// So long it takes until a new camera has all things.
+/// So long it takes at least until a new camera has all things.
 const ARRIVE: Duration = Duration::from_millis(250);
+/// So many come in one frame at most. Without that a frame that took long would bring more things, and the next one would take long
+/// because of them.
+const MOST: usize = 600;
 
 /// Whether the second camera has all things. The part that draws says so, and the engine beside it reads it.
 #[derive(Resource, Clone, Default)]
@@ -52,13 +55,20 @@ pub struct Arrivals {
     waiting: Vec<MainEntity>,
     /// How many there were at first.
     count: usize,
+    /// The first frame has enough to do with the camera itself, so nothing comes in it.
+    is_first: bool,
 }
 
 impl Arrivals {
     /// How many come in this frame.
-    fn next(&self) -> usize {
+    fn next(&mut self) -> usize {
+        let is_first = std::mem::take(&mut self.is_first);
         let part = |frame: Duration| (self.count * micros(frame)).div_ceil(micros(ARRIVE));
-        self.frame.map_or(self.count, part)
+        match self.frame {
+            None => self.count,
+            Some(_) if is_first => 0,
+            Some(frame) => part(frame).min(MOST),
+        }
     }
 
     /// Writes down all things for a camera that is new and sees these layers.
@@ -68,6 +78,7 @@ impl Arrivals {
         self.waiting.clear();
         self.waiting.extend(all.map(|(thing, _)| *thing));
         self.count = self.waiting.len();
+        self.is_first = true;
     }
 
     /// Gives it the next ones, but none that is gone meanwhile.
@@ -179,12 +190,36 @@ mod tests {
             frames += 1;
             things.prepare_for_new_frame();
         }
-        assert_eq!(frames, 5);
+        // Nothing comes in the first one.
+        assert_eq!(frames, 6);
         // Nothing counts as new twice: the person does once, and the one that came back does not.
         assert_eq!(added, 999);
         assert_eq!(things.entities_gpu_culling.len(), 999);
         for never in [gone, elsewhere] {
             assert!(!things.entities_gpu_culling.contains_key(&never));
         }
+    }
+
+    #[test]
+    fn a_frame_that_took_long_does_not_make_the_next_one_long() {
+        let mut all = RenderGpuCulledEntities::default();
+        for number in 0..5000 {
+            all.entities.insert(thing(number), RenderLayers::default());
+        }
+        let mut arrivals = Arrivals {
+            frame: Some(ARRIVE / 2),
+            ..Arrivals::default()
+        };
+        arrivals.begins(&all, &RenderLayers::default());
+        let mut things = RenderVisibleEntitiesClass::default();
+        arrivals.go_on(&mut things, &all);
+        assert_eq!(things.added_entities.len(), 0);
+        arrivals.go_on(&mut things, &all);
+        assert_eq!(things.added_entities.len(), MOST);
+
+        // A picture for a check still has everything at once.
+        arrivals.frame = None;
+        arrivals.go_on(&mut things, &all);
+        assert_eq!(things.entities_gpu_culling.len(), 5000);
     }
 }
