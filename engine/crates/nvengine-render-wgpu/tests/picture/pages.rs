@@ -14,6 +14,7 @@ use bevy::math::{Quat, Vec3};
 use bevy::render::render_asset::RenderAssetBytesPerFrame;
 use nvdata_nif::model::{Model, ModelPart};
 use nvdata_nif::surface::{Edges, Fade, Shader, ShaderKind, Surface};
+use nvdata_resolve::FormId;
 use nvdata_testkit::dds::{Layout, masked_file};
 use nvdata_testkit::plugin_file::{GroupSpec, PluginFile, RecordSpec};
 use nvengine_render::CameraState;
@@ -31,6 +32,8 @@ const SLOT: u32 = 10;
 const ROOM: u32 = 1;
 const SHEET: u32 = 0x10;
 const LEVELS: u32 = 0x11;
+/// A tile that stands nowhere at first. No other texture has the size of its own.
+const LATE: u32 = 0x12;
 
 /// How many tiles are beside each other in the sheet, and how many rows it has. Each tile has a texture of another size.
 const COLUMNS: u32 = 30;
@@ -109,11 +112,17 @@ fn tile(at: Vec3, texture: &str, edges: Edges, times: f32) -> ModelPart {
     }
 }
 
+/// The object of that tile.
+pub fn late() -> FormId {
+    id(SLOT, LATE)
+}
+
 /// The plugin with the room.
 pub fn plugin() -> PluginFile {
     let models = [
         object(SHEET).sub(b"MODL", b"made\\sheet.nif\0"),
         object(LEVELS).sub(b"MODL", b"made\\levels.nif\0"),
+        object(LATE).sub(b"MODL", b"made\\late.nif\0"),
     ];
     let things = vec![
         thing(0x100, SHEET, Vec3::ZERO, [0.0; 3], 1.0),
@@ -153,6 +162,13 @@ pub fn files() -> Vec<(String, Vec<u8>)> {
     let mut files = vec![
         model("sheet", sheet.chain(halves).collect()),
         model("levels", far.collect()),
+        model("late", vec![tile(Vec3::ZERO, "late", Edges::REPEAT, 1.0)]),
+        texture(
+            "late",
+            masked_file(COLUMNS + 7, ROWS + 7, 1, &Layout::ARGB8888, |_, _, _| {
+                pixel([240, 10, 240])
+            }),
+        ),
         texture(
             "halves",
             masked_file(8, 8, 1, &Layout::ARGB8888, |_, x, _| {
