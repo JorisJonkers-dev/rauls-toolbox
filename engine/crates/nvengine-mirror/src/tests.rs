@@ -6,7 +6,7 @@ use bevy::ecs::component::Component;
 use bevy::ecs::lifecycle::{Add, Remove};
 use bevy::ecs::observer::On;
 use bevy::ecs::system::ResMut;
-use bevy::ecs::world::World;
+use bevy::ecs::world::{Mut, World};
 use nvengine_loop::{Deltas, Frame, LoopPlugins};
 use nvsim_core::{EventSeq, Forms, ProjectionDelta, StoreKey, Tick};
 
@@ -71,6 +71,7 @@ impl Mirror for CupMirror {
     // By name it comes before its parent.
     const ID: MirrorId = MirrorId("test.cups");
     const PARENTS: &'static [MirrorId] = &[ShelfMirror::ID, MirrorId("test.not-here")];
+    const IN_PARTS: bool = true;
 
     fn spawn(
         form: FormId,
@@ -351,6 +352,71 @@ fn a_full_delivery_after_a_load_leaves_no_old_entity() {
     assert_eq!(drawn(&app, 2), Some(1.0));
     let cup = app.world().get::<CupShown>(entity(&app, 2).unwrap());
     assert_eq!(cup.unwrap().shelf, entity(&app, 8).unwrap());
+}
+
+#[test]
+fn nobody_finds_the_old_game_in_the_next_one_that_begins_while_it_still_goes() {
+    let mut app = with_cups(&(10..9_010).collect::<Vec<_>>());
+    frame(&mut app, vec![full(nothing())], vec![full(nothing())], 0.0);
+    // The shelves go at once, because a query may look for them.
+    let shelves = |app: &mut App| {
+        app.world_mut()
+            .query::<&ShelfShown>()
+            .iter(app.world())
+            .count()
+    };
+    assert_eq!((cups(&mut app).len(), shelves(&mut app)), (7_000, 0));
+
+    // The next game has some of the same forms, and they are other cups.
+    let mut next = Next::default();
+    next.shelves.start = Some(full(delta(vec![(id(9), Shelf)], Vec::new())));
+    let new = (9_000..9_020).map(|form| (id(form), cup(9, 3.0)));
+    next.cups.start = Some(full(delta(new.collect(), Vec::new())));
+    app.insert_resource(next);
+    app.update();
+    let ours: Vec<_> = (9_000..9_020).map(|form| entity(&app, form)).collect();
+    let mut frames = 0;
+    loop {
+        let history = app.world().resource::<RowHistory<CupMirror>>();
+        for form in 10..9_020 {
+            let is_new = form >= 9_000;
+            assert_eq!(entity(&app, form).is_some(), is_new, "{form}");
+            assert_eq!(history.current(id(form)).is_some(), is_new, "{form}");
+        }
+        for (form, ours) in (9_000..).zip(&ours) {
+            assert_eq!((drawn(&app, form), entity(&app, form)), (Some(3.0), *ours));
+        }
+        if cups(&mut app).len() == 20 {
+            break;
+        }
+        frames += 1;
+        assert!(frames < 10, "the old ones never go");
+        frame(&mut app, Vec::new(), Vec::new(), 0.0);
+    }
+    assert_eq!(frames, 3);
+}
+
+#[test]
+fn what_a_large_game_leaves_goes_in_small_parts_until_the_next_one_comes() {
+    let all: Vec<_> = (10..26_010).collect();
+    let mut app = with_cups(&all);
+    let count = |app: &mut App| cups(app).len();
+    assert_eq!(count(&mut app), 26_000);
+    // The game ends, and the player sees the first screen. Nobody finds a cup any more, though most still have an entity.
+    frame(&mut app, Vec::new(), vec![full(nothing())], 0.0);
+    assert_eq!(count(&mut app), 24_000);
+    assert!(all.iter().all(|form| entity(&app, *form).is_none()));
+    assert!(entity(&app, 9).is_some(), "the shelf is of another mirror");
+    frame(&mut app, Vec::new(), Vec::new(), 0.0);
+    assert_eq!(count(&mut app), 22_000);
+    // The rows of another game come behind a loading screen.
+    let world = app.world_mut();
+    world.resource_scope(|world, mut history: Mut<'_, RowHistory<CupMirror>>| {
+        history.show(0.0, true, world);
+    });
+    assert_eq!(count(&mut app), 2_000);
+    frame(&mut app, Vec::new(), Vec::new(), 0.0);
+    assert_eq!(count(&mut app), 0);
 }
 
 #[test]

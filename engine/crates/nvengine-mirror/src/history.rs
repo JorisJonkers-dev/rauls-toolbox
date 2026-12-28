@@ -13,10 +13,11 @@ use nvsim_core::ProjectionDelta;
 
 use crate::{Mirror, MirrorIndices, MirrorWriter, Row};
 
-/// So many entities of a game that is gone go in one frame.
-const GO_IN_A_FRAME: usize = 20_000;
-/// And this part of them in the frame in which the next one begins, which has enough to do.
-const FIRST: usize = 10;
+/// So many entities of a game that is gone go in one frame, which takes about half a millisecond. The player may see the first
+/// screen meanwhile.
+const GO_IN_A_FRAME: usize = 2_000;
+/// So many times more go while the rows of another game come. Then there is a loading screen, and as many come in a frame.
+const BEHIND_IT: usize = 10;
 
 /// The row of every form after the last tick and after the one before it, so that drawing can stand
 /// between the two without asking the simulation.
@@ -38,7 +39,8 @@ pub struct RowHistory<M: Mirror> {
     left: Vec<FormId>,
     /// The forms that are shown otherwise than in the last frame.
     shown: Vec<FormId>,
-    /// What there was before a full delivery. The entities go in the next frames, because a large game has a million of them.
+    /// What there was before a full delivery, of a mirror whose entities go [in parts](Mirror::IN_PARTS). A large game has a
+    /// million of them. Their rows go with them, so their memory is given back in parts too.
     before: Vec<btree_map::IntoIter<FormId, Kept<Row<M>>>>,
     /// A full delivery came since the last frame was shown.
     begins: bool,
@@ -148,7 +150,14 @@ impl<M: Mirror> RowHistory<M> {
             self.fresh.clear();
             let rows = std::mem::take(&mut self.rows);
             if !rows.is_empty() {
-                self.before.push(rows.into_iter());
+                if M::IN_PARTS {
+                    self.before.push(rows.into_iter());
+                } else {
+                    let mut out = MirrorWriter::new(world);
+                    for kept in rows.values() {
+                        M::remove(kept.entity, &mut out);
+                    }
+                }
                 if M::IN_INDEX {
                     index.clear(M::ID);
                 }
@@ -159,7 +168,7 @@ impl<M: Mirror> RowHistory<M> {
                 M::remove(kept.entity, &mut MirrorWriter::new(world));
                 self.leaving.push(*id);
                 if M::IN_INDEX {
-                    index.remove(*id);
+                    index.remove(*id, M::ID);
                 }
                 self.going.insert(*id, kept.current);
             }
@@ -167,10 +176,11 @@ impl<M: Mirror> RowHistory<M> {
     }
 
     /// Takes away the next entities of what there was before a full delivery.
-    fn clear_away(&mut self, world: &mut World) {
+    fn clear_away(&mut self, others_come: bool, world: &mut World) {
         let mut out = MirrorWriter::new(world);
-        let mut left = if self.is_new {
-            GO_IN_A_FRAME / FIRST
+        // The frame in which the next game begins has enough to do.
+        let mut left = if others_come && !self.is_new {
+            GO_IN_A_FRAME * BEHIND_IT
         } else {
             GO_IN_A_FRAME
         };
@@ -226,12 +236,12 @@ impl<M: Mirror> RowHistory<M> {
     }
 
     /// Shows the place between the last two ticks of every form that is not at rest, and of those
-    /// that are new or came to rest.
-    pub(crate) fn show(&mut self, fraction: f32, world: &mut World) {
+    /// that are new or came to rest. `others_come` says whether rows of a game that began are still to come.
+    pub(crate) fn show(&mut self, fraction: f32, others_come: bool, world: &mut World) {
         self.gone = std::mem::take(&mut self.going);
         self.left = std::mem::take(&mut self.leaving);
         self.is_new = std::mem::take(&mut self.begins);
-        self.clear_away(world);
+        self.clear_away(others_come, world);
         let mut due = std::mem::take(&mut self.fresh);
         due.extend(&self.moving);
         due.sort_unstable();

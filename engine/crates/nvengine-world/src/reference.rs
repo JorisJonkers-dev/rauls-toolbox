@@ -13,6 +13,10 @@ use nvsim_world::rows::reference::ReferenceRow;
 use crate::axes::{to_bevy, turn_to_bevy};
 
 /// A placed reference of the simulation. [`Stands`] says where it is in this frame.
+///
+/// Nobody looks for them with a query: for some frames after a game has ended it still finds those of that game.
+/// [`MirrorIndices`] has the entity of a reference and [`RowHistory`](nvengine_mirror::RowHistory) its row, both only of the game
+/// that runs.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 // state: mirror
 pub struct PlacedReference {
@@ -40,6 +44,8 @@ impl Writes<Stands> for ReferenceMirror {}
 impl Mirror for ReferenceMirror {
     type Rows = ReferenceRow;
     const ID: MirrorId = MirrorId("world.reference");
+    /// Tale of Two Wastelands has a million.
+    const IN_PARTS: bool = true;
 
     fn spawn(
         id: FormId,

@@ -90,8 +90,9 @@ impl<M: Mirror> Run for Of<M> {
     }
 
     fn show(&self, fraction: f32, world: &mut World) {
+        let others_come = world.resource::<Deltas<M::Rows>>().left() > 0;
         world.resource_scope(|world, mut history: Mut<'_, RowHistory<M>>| {
-            history.show(fraction, world);
+            history.show(fraction, others_come, world);
         });
     }
 }
