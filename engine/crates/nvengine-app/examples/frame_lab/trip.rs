@@ -18,7 +18,7 @@ use nvengine_actors::{FreeCamera, OwnBody};
 use nvengine_app::frames::{
     Clock, Frame, Frames, FramesPlugin, Hang, Happens, Stutter, Watch, card_memory, memory, worked,
 };
-use nvengine_app::newest;
+use nvengine_app::{Play, newest};
 use nvengine_assets::GameFiles;
 use nvengine_input::send;
 use nvengine_loop::{RunningGame, Saves};
@@ -35,7 +35,7 @@ use nvsim_world::Space;
 use nvsim_world::WorldCommand;
 use nvsim_world::commands::move_;
 
-use crate::folder::Town;
+use crate::folder::{Town, around};
 use crate::guide::{Guide, Stop};
 use crate::keeps::Keeps;
 use crate::passes::{self, Pass};
@@ -66,6 +66,8 @@ const FOUND: usize = 3;
 const FAR: usize = 12;
 /// So long a player is in the first screen before he chooses a new game, in seconds.
 const CHOOSES: f32 = 0.5;
+/// So long a new game may take until all of it is there, in seconds.
+const BEGINS: f32 = 60.0;
 /// After so many seconds the menu opens and closes as before.
 const MENUS: f32 = 3.0;
 
@@ -74,6 +76,12 @@ const MENUS: f32 = 3.0;
 fn is_menu_open(seconds: f32) -> bool {
     let seconds = seconds % MENUS;
     seconds < 0.5 || (1.0..2.25).contains(&seconds)
+}
+
+/// Whether the time of a place is over. A new game takes seconds or half a minute, and the place lasts until it is there.
+fn is_over(step: &Step, seconds: f32, is_there: bool) -> bool {
+    let is_coming = step.does == Does::Begins && !is_there && seconds < BEGINS;
+    seconds >= step.seconds && !is_coming
 }
 
 /// A place with everything that is known before somebody goes there.
@@ -339,7 +347,7 @@ impl Trip {
         let (mut there, mut quiet) = (None, 0);
         loop {
             let seconds = begins.elapsed().as_secs_f32();
-            if seconds >= step.seconds {
+            if is_over(step, seconds, there.is_some()) {
                 break;
             }
             self.moves(step, seconds, &mut hand);
@@ -430,7 +438,19 @@ impl Trip {
             Does::Comes => self.guide().goes_to(step.stop),
             Does::Begins => {
                 // Where the new game begins, its player looks for himself.
-                self.shown.app.insert_resource(FreeCamera(None));
+                let world = self.shown.app.world_mut();
+                world.insert_resource(FreeCamera(None));
+                let Stop {
+                    eye,
+                    looks_at,
+                    space,
+                    ..
+                } = step.stop;
+                // A folder with a game does not say where it begins.
+                let enters = &mut world.resource_mut::<Play>().enters;
+                enters.space = space;
+                enters.at = to_plugin(eye - Vec3::Y * EYES);
+                enters.around = around(looks_at - eye);
                 self.chooses(pause::id(), "first-screen", "pause.first-screen");
             }
             _ => {}

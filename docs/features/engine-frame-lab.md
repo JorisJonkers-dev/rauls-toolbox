@@ -79,7 +79,7 @@ direction in degrees and `--hour` the hour of the day.
 | `hours` | Stands while 6 hours go by in a second, or `--speed`. |
 | `come` | Is at the place of the line before, and comes to this one at once, as through a door. What is loaded then is in the frames. |
 | `load` | Stands there, saves the game and loads it again, as from the pause. |
-| `begin` | Leaves the game for the first screen, and half a second later begins a new one there. The time until all is there counts from then. In a large game the place needs 20 seconds. |
+| `begin` | Leaves the game for the first screen, and half a second later begins a new one there. The time until all is there counts from then. The place lasts until then, a minute at most. |
 
 ## What it says
 

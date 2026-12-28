@@ -59,11 +59,10 @@ impl Does {
     pub const fn seconds(self) -> f32 {
         match self {
             Self::Stands | Self::Comes => 2.0,
-            Self::Opens => 3.0,
+            // A new game takes as long as it needs.
+            Self::Opens | Self::Begins => 3.0,
             // In a large game most of it is behind the loading screen.
             Self::Loads => 9.0,
-            // There the game is made, too.
-            Self::Begins => 20.0,
             // Twice round.
             Self::Turns => 3.2,
             Self::Sees(_) => 4.0,
