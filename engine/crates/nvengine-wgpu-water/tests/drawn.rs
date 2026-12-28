@@ -125,6 +125,10 @@ const TESTS: &[(&str, fn())] = &[
         village::without_water,
     ),
     (
+        "drawn::the_card_gets_all_sheets_of_water_ready_in_one_go",
+        village::in_one_go,
+    ),
+    (
         "drawn::the_mirror_image_has_the_shadows_of_the_picture",
         village::the_shadows_of_the_picture,
     ),

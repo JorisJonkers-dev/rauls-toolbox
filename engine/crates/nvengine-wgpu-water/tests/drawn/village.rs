@@ -14,14 +14,17 @@ use bevy::ecs::entity::Entity;
 use bevy::ecs::query::With;
 use bevy::light::DirectionalLight;
 use bevy::light::cluster::ClusterConfig;
-use bevy::math::{Quat, Vec3};
+use bevy::math::{Quat, Rect, Vec3};
 use bevy::mesh::{Mesh, Mesh3d};
-use bevy::pbr::{MeshMaterial3d, ShadowView, StandardMaterial};
+use bevy::pbr::{MeshMaterial3d, ShadowView, StandardMaterial, Transmissive3d};
 use bevy::render::RenderApp;
+use bevy::render::render_phase::ViewSortedRenderPhases;
 use bevy::shape::Cuboid;
 use bevy::transform::components::Transform;
-use nvengine_render::CameraState;
-use nvengine_render_wgpu::Picture;
+use nvdata_resolve::FormId;
+use nvengine_render::place::{Place, WaterId, WaterState, WaterSurface};
+use nvengine_render::{CameraState, CellId};
+use nvengine_render_wgpu::{Picture, Work};
 use nvengine_settings::SettingValue;
 use nvengine_testkit::places::Size;
 use nvengine_wgpu_seam::{SceneSun, SharesShadows};
@@ -89,6 +92,49 @@ pub fn without_water() {
     assert_eq!(how[0], how[1]);
     with.fill(false);
     is_same(&with.picture(), &want, "it left something");
+}
+
+/// The cells of a game have a sheet of water each. The card gets twelve of them ready in as many parts as a single one, because it
+/// finishes each part before it begins the next.
+pub fn in_one_go() {
+    let mut made_up = made_up(|app| {
+        app.add_plugins(WaterPlugins);
+    });
+    set(&mut made_up, "graphics.water-quality", "ultra");
+    made_up.fill(true);
+    let parts = |made_up: &mut MadeUp| {
+        made_up.picture();
+        let render = made_up.app.sub_app(RenderApp).world();
+        let lists = render.resource::<ViewSortedRenderPhases<Transmissive3d>>();
+        let sheets = lists.values().map(|list| list.items.len()).max();
+        (sheets, Work::parts(&made_up.app))
+    };
+    let (sheets, one) = parts(&mut made_up);
+    assert_eq!(sheets, Some(1));
+    let world = made_up.app.world_mut();
+    let waters = &mut world.resource_mut::<Place>().waters;
+    let (_, whole) = waters.pop_first().unwrap();
+    let WaterSurface::Level { height, area } = whole.surface else {
+        unreachable!("a lake is level");
+    };
+    let wide = area.width() / 12.0;
+    for number in 0..12_u16 {
+        let left = area.min.x + wide * f32::from(number);
+        let strip = Rect::new(left, area.min.y, left + wide, area.max.y);
+        let surface = WaterSurface::Level {
+            height,
+            area: strip,
+        };
+        let id = WaterId::Cell(CellId(
+            FormId::from_parts(0, 1 + u32::from(number)).unwrap(),
+        ));
+        let look = whole.look.clone();
+        waters.insert(id, WaterState { surface, look });
+    }
+    let (sheets, twelve) = parts(&mut made_up);
+    println!("{sheets:?} sheets in {twelve} parts, and one in {one}");
+    assert!(sheets > Some(6));
+    assert_eq!(twelve, one);
 }
 
 /// A wall stands behind the lake, and at noon a beam before it throws its shadow there. The mirror image has it from the maps of the

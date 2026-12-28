@@ -5,7 +5,8 @@
 //! The card itself works out how many of each thing are seen, and writes the numbers of its own draws. Bevy starts that work once for
 //! every draw of a list, and does it before the depth and again before the picture. Between two of them the card finishes the first
 //! one, which takes 2 µs. What is mixed with what is behind it is drawn in its order, so nearly each of its things is a draw of its
-//! own, and a place outside has 300 to 500 of them. Then the card spent more time on getting ready than on drawing.
+//! own, and a place outside has 300 to 500 of them. Then the card spent more time on getting ready than on drawing. What bends the
+//! light, as water does, is never drawn together, and a town at a river has more than a hundred sheets of water.
 //!
 //! The parts of a list lie one behind the other, and no part needs another one. So this makes one part of them.
 
@@ -17,6 +18,7 @@ use bevy::core_pipeline::core_3d::Transparent3d;
 use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::schedule::common_conditions::resource_exists;
 use bevy::ecs::system::{Res, ResMut};
+use bevy::pbr::Transmissive3d;
 use bevy::render::batching::gpu_preprocessing::{
     BuildIndirectParametersMetadata, IndirectParametersBuildJobs,
     MeshClassBuildIndirectParametersMetadata as Part,
@@ -31,7 +33,8 @@ use bevy::render::{Render, RenderApp, RenderSystems};
 pub fn add(app: &mut App) {
     if let Some(drawing) = app.get_sub_app_mut(RenderApp) {
         // Bevy has written its own parts by then, and the card reads them later.
-        let joins = join
+        let joins = (join::<Transparent3d>, join::<Transmissive3d>)
+            .chain()
             .in_set(RenderSystems::PrepareBindGroups)
             .run_if(resource_exists::<BuildIndirectParametersMetadata>)
             .run_if(resource_exists::<IndirectParametersBuildJobs>);
@@ -44,8 +47,8 @@ pub fn add(app: &mut App) {
     clippy::needless_pass_by_value,
     reason = "Bevy hands a system its parameters by value"
 )]
-fn join(
-    lists: Res<'_, ViewSortedRenderPhases<Transparent3d>>,
+fn join<P: SortedPhaseItem>(
+    lists: Res<'_, ViewSortedRenderPhases<P>>,
     written: Res<'_, IndirectParametersBuildJobs>,
     mut parts: ResMut<'_, BuildIndirectParametersMetadata>,
     queue: Res<'_, RenderQueue>,
@@ -54,14 +57,14 @@ fn join(
         return;
     };
     for (view, parts) in parts.iter_mut() {
-        let parts = parts.get_mut(&TypeId::of::<Transparent3d>());
+        let parts = parts.get_mut(&TypeId::of::<P>());
         let (Some(list), Some(parts)) = (lists.get(view), parts) else {
             continue;
         };
         for (indexed, parts) in [(true, &mut parts.indexed), (false, &mut parts.non_indexed)] {
-            let ranges = calls(list).filter(|item| item.indexed == indexed);
-            let ranges = ranges.filter_map(|item| match &item.extra_index {
-                PhaseItemExtraIndex::IndirectParametersIndex { range, .. } => Some(range.clone()),
+            let ranges = calls(list).filter(|item| item.indexed() == indexed);
+            let ranges = ranges.filter_map(|item| match PhaseItem::extra_index(item) {
+                PhaseItemExtraIndex::IndirectParametersIndex { range, .. } => Some(range),
                 _ => None,
             });
             if let Some((all, one)) = whole(ranges, parts) {
