@@ -422,6 +422,7 @@ mod tests {
         assert_eq!(stop.looks[0].also, ["The world is in order"]);
         #[cfg(target_os = "linux")]
         assert!(stop.to_string().contains("frame watch"), "{stop}");
+        assert!(stop.to_string().contains("the machine from"), "{stop}");
         assert_eq!(watch.stops(), []);
     }
 

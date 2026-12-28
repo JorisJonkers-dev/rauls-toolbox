@@ -11,6 +11,7 @@ use std::time::Duration;
 
 use super::clock::{Clock, Of};
 use super::kernel::threads;
+use super::machine::Machine;
 
 /// After so long a frame stands still.
 const STANDS: Duration = Duration::from_millis(100);
@@ -40,6 +41,8 @@ pub struct StopLook {
     pub threads: Vec<(String, Vec<String>)>,
     /// What the program itself knows of the moment, by [`Watch::asks`](super::Watch::asks).
     pub also: Vec<String>,
+    /// The numbers of the whole machine.
+    pub machine: Machine,
 }
 
 impl fmt::Display for Stop {
@@ -50,6 +53,7 @@ impl fmt::Display for Stop {
             parts: [main, render],
             threads,
             also,
+            ..
         } in &self.looks
         {
             write!(
@@ -62,6 +66,13 @@ impl fmt::Display for Stop {
             for what in also {
                 write!(f, "\n    {what}")?;
             }
+        }
+        if let [first, .., last] = &self.looks[..] {
+            let machine = last.machine.since(&first.machine);
+            write!(
+                f,
+                "\n  the machine from the first of these looks to the last: {machine}"
+            )?;
         }
         Ok(())
     }
@@ -123,6 +134,7 @@ impl Stops {
             parts: [Of::Main, Of::Render].map(|of| clock.is_in(of).0.says()),
             threads: everybody(),
             also,
+            machine: Machine::now(),
         });
         (stop.looks.len() == LOOKS).then(|| stop.clone())
     }

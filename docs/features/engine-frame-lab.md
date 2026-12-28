@@ -173,7 +173,7 @@ The folder of a run has these files:
 | `stability.json` | How the run ended, and how often the engine warned. It is written again every two seconds while the run goes on, so one that somebody kills, or that the system ends, has left a report with the place where it was. |
 | `benchmark.json` | The numbers of each slice of each place. |
 | `stutters.txt` | Every stutter with what each part of its frame took. |
-| `stops.txt` | Only when a frame took more than 100 ms: what every thread of the program did meanwhile, in ten looks that are 10 ms apart, with the part of the frame in which both worlds were. A program with the feature `systems` also names the system in which each thread was. |
+| `stops.txt` | Only when a frame took more than 100 ms: what every thread of the program did meanwhile, in ten looks that are 10 ms apart, with the part of the frame in which both worlds were. A thread that waits for the disk names the file. At the end it says what the whole machine did meanwhile: memory that went to the disk, waiting for the disk, and the memory of the card. A program with the feature `systems` also names the system in which each thread was. |
 | `warnings.txt` | What the engine warned of. In a run with your own game that can have names from it, so keep it to yourself. |
 
 ## Limits and known faults
