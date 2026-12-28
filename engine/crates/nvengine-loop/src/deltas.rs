@@ -15,6 +15,8 @@ use crate::GameWorld;
 /// So many rows of each kind come in one frame when a game begins or is loaded. A large game has a million references, and the
 /// picture would stand still for two seconds if all of them came at once.
 const IN_A_FRAME: usize = 20_000;
+/// The first frame takes this part of it, because everybody drops what he has of the game before in that frame.
+const FIRST: usize = 10;
 
 /// A kind of row that the engine can follow: every [`Projection`] whose rows may go from one thread
 /// to another.
@@ -95,10 +97,11 @@ impl<P: Followed> Deltas<P> {
                     return;
                 };
                 let place = self.place.get_or_insert_default();
-                place.takes(most);
+                place.takes((most / FIRST).max(1));
                 // Nothing has changed since the last tick, unless this is another world.
                 self.start = Some(world.project(place)).filter(|delta| delta.full);
                 if self.start.is_none() {
+                    place.takes(most);
                     self.more = world.project_more(place);
                 }
                 self.left = world.still_to_come(place);
@@ -178,7 +181,7 @@ mod tests {
             (rows.start.is_some(), came, rows.left())
         };
         rows.read(Moment::Start(Some(game.world())), 2);
-        assert_eq!(ids(&rows), (true, vec![1, 2], 3));
+        assert_eq!(ids(&rows), (true, vec![1], 4));
 
         // Two things move before the row of the second one has come.
         for at in [1, 5] {
@@ -188,19 +191,19 @@ mod tests {
         let tick = game.ticks_per_second().get();
         let tick = std::time::Duration::from_secs(1) / tick * 11 / 10;
         game.advance(tick, |moment| rows.read(moment, 2));
-        assert_eq!(ids(&rows), (false, vec![3, 4], 1));
+        assert_eq!(ids(&rows), (false, vec![2, 3], 2));
         let changed: Vec<_> = rows.ticks[0].changed.iter().map(|(id, _)| *id).collect();
         assert_eq!(changed, [id(0, 0x11)]);
         rows.read(Moment::Start(Some(game.world())), 2);
-        assert_eq!(ids(&rows), (false, vec![5], 0));
-        let row = &rows.more.as_ref().unwrap().added[0].1;
+        assert_eq!(ids(&rows), (false, vec![4, 5], 0));
+        let row = &rows.more.as_ref().unwrap().added[1].1;
         assert_eq!(row.position.xyz(), [9.0; 3]);
         rows.read(Moment::Start(Some(game.world())), 2);
         assert_eq!(ids(&rows), (false, vec![], 0));
 
         // Another game begins from the front, and its end takes everything away.
         rows.read(Moment::Start(Some(after.world())), 2);
-        assert_eq!(ids(&rows), (true, vec![1, 2], 3));
+        assert_eq!(ids(&rows), (true, vec![1], 4));
         rows.read(Moment::Start(None), 2);
         assert_eq!(ids(&rows), (true, vec![], 0));
     }
