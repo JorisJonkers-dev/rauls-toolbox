@@ -143,6 +143,40 @@ impl Thread {
     }
 }
 
+/// Every thread of this program: its name, and what it does now. Only Linux says it.
+#[must_use]
+pub fn threads() -> Vec<(String, String)> {
+    let Ok(all) = std::fs::read_dir("/proc/self/task") else {
+        return Vec::new();
+    };
+    let threads = all.flatten().filter_map(|thread| {
+        let read = |name| std::fs::read_to_string(thread.path().join(name));
+        let name = read("comm").ok()?.trim().to_owned();
+        let number = thread.file_name().to_str()?.parse().ok()?;
+        let does = Thread::of(number).does();
+        let asks = read("syscall").ok().and_then(|text| asks(&text));
+        let does = match asks {
+            Some(asks) => format!("{does}, {asks}"),
+            None => does,
+        };
+        Some((name, does))
+    });
+    threads.collect()
+}
+
+/// What a thread asked of the system, when it waits for that. The system says the number of the call and then what it was given.
+/// The second of these says to a driver what to do.
+fn asks(text: &str) -> Option<String> {
+    let mut words = text.split_ascii_whitespace();
+    let call: u32 = words.next()?.parse().ok()?;
+    let what = words.nth(1).unwrap_or_default();
+    Some(if cfg!(target_arch = "x86_64") && call == 16 {
+        format!("a call {what} of a driver")
+    } else {
+        format!("call {call}")
+    })
+}
+
 /// How long the thread that asks had the processor since it began. Nothing when the system does not say it.
 #[must_use]
 pub fn own_time() -> Option<Duration> {

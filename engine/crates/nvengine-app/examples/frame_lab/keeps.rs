@@ -5,7 +5,9 @@
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
-use std::fs;
+use std::fs::{self, OpenOptions};
+use std::io::Write as _;
+use std::ops::RangeInclusive;
 use std::panic;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -13,6 +15,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use nvdiag_contract::benchmark::BenchmarkReport;
 use nvdiag_contract::stability::{Outcome, StabilityReport};
+use nvengine_app::frames::Stop;
 use tracing::field::{Field, Visit};
 use tracing::span::{Attributes, Id, Record};
 use tracing::{Event, Level, Metadata, Subscriber};
@@ -26,6 +29,7 @@ const STABILITY: &str = "stability.json";
 const BENCHMARK: &str = "benchmark.json";
 const STUTTERS: &str = "stutters.txt";
 const WARNINGS: &str = "warnings.txt";
+const STOPS: &str = "stops.txt";
 /// So many bytes of warnings are enough to see what is wrong.
 const WORDS: usize = 100_000;
 
@@ -185,6 +189,28 @@ impl Keeps {
         said.collect::<Vec<_>>().join("; ")
     }
 
+    /// Writes down what the program did in those of these frames that stood still. A place is over then, and the run may not come
+    /// to its end.
+    pub fn stands(&self, stops: &[Stop], frames: RangeInclusive<u64>) -> Result<(), String> {
+        let mut text = String::new();
+        for stop in stops.iter().filter(|stop| frames.contains(&stop.frame)) {
+            // Writing to a text never fails.
+            let _ = writeln!(text, "{stop}");
+        }
+        if text.is_empty() {
+            return Ok(());
+        }
+        let file = self.run.join(STOPS);
+        let written = OpenOptions::new().create(true).append(true).open(&file);
+        let written = written.and_then(|mut file| file.write_all(text.as_bytes()));
+        written.map_err(|error| format!("{}: {error}", file.display()))?;
+        println!(
+            "A frame stood still. What every thread did then is in {}",
+            file.display()
+        );
+        Ok(())
+    }
+
     /// The end of a run in which everything was measured.
     pub fn ends(
         &self,
@@ -252,8 +278,8 @@ impl Subscriber for Counts {
         }
     }
 
-    fn enter(&self, _: &Id) {
-        Slow::begins();
+    fn enter(&self, id: &Id) {
+        self.0.slow.begins(id);
     }
 
     fn exit(&self, id: &Id) {

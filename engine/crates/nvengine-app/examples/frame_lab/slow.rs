@@ -8,7 +8,7 @@
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, VecDeque};
 use std::fmt::{Debug, Write as _};
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 use std::time::{Duration, Instant};
 
 use nvengine_app::frames::{Clock, Frame, own_time};
@@ -40,9 +40,14 @@ struct Long {
     ran: Option<Duration>,
 }
 
+/// The numbers of what goes on in a thread now, the outer one first. The thread writes it, and whoever watches it reads it.
+type Open = Mutex<Vec<u64>>;
+
 /// The names of the systems, and what was slow.
 #[derive(Debug, Default)]
 pub struct Slow {
+    /// The threads that ran a system, each with its name.
+    threads: Mutex<Vec<(String, Weak<Open>)>>,
     names: Mutex<(Vec<String>, HashMap<String, usize>)>,
     all: Mutex<VecDeque<Long>>,
 }
@@ -50,6 +55,7 @@ pub struct Slow {
 thread_local! {
     /// When each system began in which this thread is, and how long others took in it.
     static INSIDE: RefCell<Vec<(Instant, Duration)>> = const { RefCell::new(Vec::new()) };
+    static OPEN: RefCell<Option<Arc<Open>>> = const { RefCell::new(None) };
     /// When this thread last looked how long it had the processor, and how long that was.
     static LOOKED: Cell<Option<(Instant, Duration)>> = const { Cell::new(None) };
 }
@@ -115,12 +121,40 @@ impl Slow {
         Id::from_u64(place as u64 + RUNS + 1)
     }
 
-    pub fn begins() {
+    pub fn begins(&self, id: &Id) {
         INSIDE.with_borrow_mut(|inside| inside.push((Instant::now(), Duration::ZERO)));
+        OPEN.with_borrow_mut(|here| {
+            let here = here.get_or_insert_with(|| {
+                let here = Arc::<Open>::default();
+                let thread = std::thread::current();
+                let name = thread.name().unwrap_or("a thread").to_owned();
+                open(&self.threads).push((name, Arc::downgrade(&here)));
+                here
+            });
+            open(here).push(id.into_u64());
+        });
+    }
+
+    /// The systems in which each thread is now, the outer one first.
+    pub fn now(&self) -> Vec<String> {
+        let mut threads = open(&self.threads);
+        threads.retain(|(_, inside)| inside.strong_count() > 0);
+        let names = &open(&self.names).0;
+        let name = |id: &u64| {
+            let what = usize::try_from(id.checked_sub(RUNS + 1)?).ok()?;
+            names.get(what).map(String::as_str)
+        };
+        let all = threads.iter().filter_map(|(thread, inside)| {
+            let inside = inside.upgrade()?;
+            let systems: Vec<_> = open(&inside).iter().filter_map(name).collect();
+            (!systems.is_empty()).then(|| format!("{thread} is in {}", systems.join(", in it ")))
+        });
+        all.collect()
     }
 
     pub fn ends(&self, id: &Id) {
         let now = Instant::now();
+        OPEN.with_borrow(|here| here.as_ref().and_then(|here| open(here).pop()));
         let own = INSIDE.with_borrow_mut(|inside| {
             let (began, others) = inside.pop()?;
             let took = now - began;
@@ -195,12 +229,30 @@ mod tests {
         fn record(&self, _: &Id, _: &Record<'_>) {}
         fn record_follows_from(&self, _: &Id, _: &Id) {}
         fn event(&self, _: &Event<'_>) {}
-        fn enter(&self, _: &Id) {
-            Slow::begins();
+        fn enter(&self, id: &Id) {
+            self.0.begins(id);
         }
         fn exit(&self, id: &Id) {
             self.0.ends(id);
         }
+    }
+
+    #[test]
+    fn what_goes_on_is_named_until_it_ends() {
+        let slow = std::sync::Arc::<Slow>::default();
+        tracing::subscriber::with_default(Hears(slow.clone()), || {
+            assert_eq!(slow.now(), [""; 0]);
+            info_span!("system", name = "outer").in_scope(|| {
+                info_span!("schedule", name = "all").in_scope(|| {
+                    info_span!("system", name = "inner").in_scope(|| {
+                        let now = slow.now();
+                        assert_eq!(now.len(), 1, "{now:?}");
+                        assert!(now[0].ends_with(" is in outer, in it inner"), "{now:?}");
+                    });
+                });
+            });
+            assert_eq!(slow.now(), [""; 0]);
+        });
     }
 
     #[test]

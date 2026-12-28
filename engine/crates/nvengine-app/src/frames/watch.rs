@@ -12,6 +12,7 @@ use std::time::{Duration, Instant};
 
 use super::clock::{Clock, Frame, Of};
 use super::kernel::{Counters, Thread, memory};
+use super::stop::{Stop, Stops, everybody};
 use super::stutter::{Judge, Stutter};
 
 /// How often it looks.
@@ -21,6 +22,8 @@ const KEPT: usize = 4096;
 /// So many frames and stutters are kept until somebody takes them.
 const FRAMES: usize = 100_000;
 const STUTTERS: usize = 1_000;
+/// So many stops are kept, the first ones.
+const STOPS: usize = 100;
 /// How long a frame may take before it hangs, unless somebody says another time.
 const PATIENCE: Duration = Duration::from_secs(10);
 /// When the watch itself did nothing for so long, the system had stopped the whole program, and no frame hangs because of that.
@@ -43,7 +46,7 @@ pub struct Hang {
     pub frame: u64,
     /// See [`Hang::frame`].
     pub since: Duration,
-    /// Where the two threads are: the part of the frame, and what the system says about them.
+    /// Where the two threads are: the part of the frame, and what the system says about them. After that what all threads do.
     pub threads: Vec<String>,
 }
 
@@ -60,6 +63,9 @@ impl fmt::Display for Hang {
     }
 }
 
+/// What a program says about a moment.
+type Asks = Box<dyn Fn() -> Vec<String> + Send>;
+
 /// What it knows.
 #[derive(Default)]
 struct Known {
@@ -67,6 +73,8 @@ struct Known {
     patience: Option<Duration>,
     frames: VecDeque<Frame>,
     stutters: VecDeque<Stutter>,
+    stops: Vec<Stop>,
+    asks: Option<Asks>,
     memory: u64,
     /// Somebody is elsewhere since the last look, so nothing is usual yet.
     is_new: bool,
@@ -114,6 +122,7 @@ impl Watch {
             threads: [None, None],
             looks: VecDeque::new(),
             judge: Judge::default(),
+            stops: Stops::default(),
             told: None,
             awake: Instant::now(),
         };
@@ -134,6 +143,11 @@ impl Watch {
         known.patience = Some(patience);
     }
 
+    /// Each look at a frame that stands still also asks this, and [`StopLook::also`](super::StopLook::also) has the answers.
+    pub fn asks(&self, asks: impl Fn() -> Vec<String> + Send + 'static) {
+        open(&self.known).asks = Some(Box::new(asks));
+    }
+
     /// What was usual before counts no more, because the frames are of another kind now.
     pub fn forgets(&self) {
         open(&self.known).is_new = true;
@@ -149,6 +163,12 @@ impl Watch {
     #[must_use]
     pub fn stutters(&self) -> Vec<Stutter> {
         open(&self.known).stutters.drain(..).collect()
+    }
+
+    /// The frames that took longer than a tenth of a second and that nobody has taken, with what every thread did meanwhile.
+    #[must_use]
+    pub fn stops(&self) -> Vec<Stop> {
+        std::mem::take(&mut open(&self.known).stops)
     }
 
     /// The most memory that the program had, in bytes.
@@ -178,6 +198,7 @@ struct Watches {
     threads: [Option<(u64, Thread)>; 2],
     looks: VecDeque<Look>,
     judge: Judge,
+    stops: Stops,
     /// The frame whose hang was told.
     told: Option<u64>,
     /// Since when the system lets the program work.
@@ -195,6 +216,7 @@ impl Watches {
             looked = Instant::now();
             self.looks();
             self.judges();
+            self.stands();
             self.waits();
             if memory_at.elapsed() > Duration::from_millis(100) {
                 memory_at = Instant::now();
@@ -264,6 +286,23 @@ impl Watches {
         known.stutters.drain(..over);
     }
 
+    /// Looks at all threads while a frame stands still.
+    fn stands(&mut self) {
+        let says = || {
+            let known = open(&self.known);
+            (
+                known.place.clone(),
+                known.asks.as_ref().map_or_else(Vec::new, |asks| asks()),
+            )
+        };
+        if let Some(stop) = self.stops.looks(&self.clock, says) {
+            let mut known = open(&self.known);
+            if known.stops.len() < STOPS {
+                known.stops.push(stop);
+            }
+        }
+    }
+
     /// Sees whether the main world is in the same part of a frame for too long.
     fn waits(&mut self) {
         let (part, since) = self.clock.is_in(Of::Main);
@@ -290,7 +329,9 @@ impl Watches {
                 thread.does()
             ))
         });
-        let threads: Vec<_> = threads.collect();
+        let everybody = everybody().into_iter();
+        let everybody = everybody.map(|(does, names)| format!("{does}: {}", names.join(", ")));
+        let threads: Vec<_> = threads.chain(everybody).collect();
         let hang = Hang {
             place,
             frame,
@@ -354,6 +395,34 @@ mod tests {
         );
         assert!(found.above >= 40.0, "{found}");
         assert!(watch.takes().len() >= 80);
+    }
+
+    #[test]
+    fn a_frame_that_stands_still_says_what_every_thread_did() {
+        let clock = Arc::new(Clock::new());
+        let watch = Watch::new(Arc::clone(&clock), |_| (), |_| ());
+        watch.is_at("a walk to the south", PATIENCE);
+        watch.asks(|| vec!["The world is in order".to_owned()]);
+        for _ in 0..5 {
+            frame(&clock, || ());
+        }
+        frame(&clock, || std::thread::sleep(Duration::from_millis(400)));
+        for _ in 0..5 {
+            frame(&clock, || ());
+        }
+        std::thread::sleep(Duration::from_millis(20));
+        let stops = watch.stops();
+        // Another program can make a frame long, too.
+        let stop = stops.iter().find(|stop| stop.frame == 6);
+        let stop = stop.expect("the long frame is one");
+        assert_eq!(stop.place, "a walk to the south");
+        assert!((2..=10).contains(&stop.looks.len()), "{stop}");
+        assert!(stop.looks[0].after >= 100.0, "{stop}");
+        assert_eq!(stop.looks[0].parts[0], "ticks of the game");
+        assert_eq!(stop.looks[0].also, ["The world is in order"]);
+        #[cfg(target_os = "linux")]
+        assert!(stop.to_string().contains("frame watch"), "{stop}");
+        assert_eq!(watch.stops(), []);
     }
 
     #[test]

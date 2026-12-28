@@ -186,6 +186,8 @@ impl Trip {
                 },
             );
             watch.is_at("the start", STARTS);
+            let slow = Arc::clone(&keeps.slow);
+            watch.asks(move || slow.now());
             found = Some((clock, watch));
         };
         let mut shown = Shown::with(
@@ -374,6 +376,7 @@ impl Trip {
         let is_of_this = |frame: &Frame| (first..=last).contains(&frame.number);
         let mut frames = self.watch.takes();
         frames.retain(is_of_this);
+        self.keeps.stands(&self.watch.stops(), first..=last)?;
         let (hidden, frames) = frames.into_iter().partition(is_hidden);
         let mut stutters = self.watch.stutters();
         stutters.retain(|Stutter { frame, .. }| is_of_this(frame));
