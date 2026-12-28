@@ -324,6 +324,7 @@ mod tests {
             there: None,
             others: None,
             clock: None,
+            seen: None,
             memory: [0; 2],
         };
         report("r", "s", &[place])

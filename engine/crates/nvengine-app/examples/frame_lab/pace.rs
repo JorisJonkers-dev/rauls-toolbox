@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! How fast the graphics card ran at a place. See [`CardPace`].
+//! How fast the graphics card ran at a place, and how full it was. See [`CardPace`] and [`SeenMemory`].
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
-use nvengine_app::frames::CardPace;
+use nvengine_app::frames::{CardPace, SeenMemory};
 
 use crate::table::middle;
 
@@ -16,34 +16,48 @@ const LOOKS: Duration = Duration::from_millis(50);
 /// Two clocks that are farther apart than this share are two different ones.
 const APART: f64 = 0.1;
 
-/// Looks at the clock of the card until somebody asks for it.
+/// What the card said meanwhile.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Heard {
+    /// Its clock in the middle of the time, in megahertz.
+    pub clock: Option<f64>,
+    /// The most that was taken of the memory that the processor sees, in bytes.
+    pub seen: Option<u64>,
+}
+
+/// Looks at the clock of the card, and at the memory that the processor sees, until somebody asks for it.
 pub struct Listens {
     is_over: Arc<AtomicBool>,
-    looks: JoinHandle<Vec<f64>>,
+    looks: JoinHandle<Heard>,
 }
 
 impl Listens {
-    /// Begins, when the card says its clock.
+    /// Begins, when the card says one of them.
     pub fn begins() -> Option<Self> {
-        let pace = CardPace::of_this_program()?;
+        let pace = CardPace::of_this_program();
+        let memory = SeenMemory::of_this_program();
+        if pace.is_none() && memory.is_none() {
+            return None;
+        }
         let is_over = Arc::new(AtomicBool::new(false));
         let until = Arc::clone(&is_over);
         let looks = std::thread::spawn(move || {
-            let mut all = Vec::new();
+            let (mut clocks, mut seen) = (Vec::new(), None);
             while !until.load(Ordering::Relaxed) {
-                all.extend(pace.now());
+                clocks.extend(pace.as_ref().and_then(CardPace::now));
+                seen = seen.max(memory.as_ref().and_then(SeenMemory::taken));
                 std::thread::sleep(LOOKS);
             }
-            all
+            let clock = (!clocks.is_empty()).then(|| middle(&mut clocks));
+            Heard { clock, seen }
         });
         Some(Self { is_over, looks })
     }
 
-    /// The clock in the middle of the time, in megahertz.
-    pub fn ends(self) -> Option<f64> {
+    /// What it heard.
+    pub fn ends(self) -> Heard {
         self.is_over.store(true, Ordering::Relaxed);
-        let mut all = self.looks.join().ok()?;
-        (!all.is_empty()).then(|| middle(&mut all))
+        self.looks.join().unwrap_or_default()
     }
 }
 
