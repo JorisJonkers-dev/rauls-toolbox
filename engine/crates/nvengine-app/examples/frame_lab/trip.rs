@@ -343,7 +343,6 @@ impl Trip {
             }
         }
         let last = self.clock.number();
-        let clock = listens.and_then(Listens::ends);
         let others = worked_before.zip(worked()).map(|(before, now)| {
             let [all, own] = [0, 1].map(|of| now[of] - before[of]);
             (all - own).max(0.0) / begins.elapsed().as_secs_f64()
@@ -356,6 +355,8 @@ impl Trip {
         for _ in 0..8 {
             self.shown.app.update();
         }
+        // This waits for a thread, so it is not before the last frame that counts has ended.
+        let clock = listens.and_then(Listens::ends);
         // Nobody can look at the render world before that.
         draw_after_the_game(&mut self.shown.app);
         let work = Some(Work::of(&self.shown.app));
