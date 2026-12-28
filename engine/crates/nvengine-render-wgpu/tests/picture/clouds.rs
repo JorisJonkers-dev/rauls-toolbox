@@ -120,8 +120,6 @@ pub fn over_the_sky(shown: &mut Shown) {
     let time = place(shown).time;
     let up = looks(Vec3::new(0.0, 1.0, -1.0e-3).normalize(), 0.5);
     shown.app.insert_resource(up);
-    // As every place of a game. Without it the light of a cloud is mixed.
-    shown.keeps_what_is_bright(true);
     let behind = ahead(&shown.picture(), &up);
     let of_the_picture = f32::from(NUMBER) / 255.0;
 
@@ -163,7 +161,6 @@ pub fn over_the_sky(shown: &mut Shown) {
     place(shown).clouds = None;
     place(shown).time = time;
     is(ahead(&shown.picture(), &up), behind);
-    shown.keeps_what_is_bright(false);
     shown.app.insert_resource(before);
 }
 

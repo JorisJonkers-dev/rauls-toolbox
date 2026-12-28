@@ -51,19 +51,6 @@ impl Shown {
         nvsim_almanac::Sky::at(civil, place)
     }
 
-    /// Whether the camera has a picture with light that is brighter than white, as in a place of a game.
-    pub fn keeps_what_is_bright(&mut self, keeps: bool) {
-        let world = self.app.world_mut();
-        let mut eyes = world.query_filtered::<Entity, With<Camera3d>>();
-        let eye = eyes.single(world).unwrap();
-        let mut eye = world.entity_mut(eye);
-        if keeps {
-            eye.insert(Hdr);
-        } else {
-            eye.remove::<Hdr>();
-        }
-    }
-
     /// The radius of the sun or the moon as it is drawn, from the real one.
     #[allow(clippy::cast_possible_truncation, reason = "it is a small angle")]
     #[allow(clippy::cast_precision_loss, reason = "it is at most 10")]

@@ -38,7 +38,7 @@ use nvsim_testkit::{CellSpec, id, inner_cells, object};
 use nvsim_world::Space;
 
 use super::Shown;
-use super::light::{in_the_dark, light_at};
+use super::light::{in_the_dark, light_at, numbers};
 use super::world::thing;
 
 /// The slot of the plugin, and what is in it.
@@ -51,12 +51,11 @@ const COLUMNS: u8 = 8;
 const ROWS: u8 = 6;
 const APART: f32 = 2.5;
 
-/// The light of a tile over the grey one, its alpha, and the light of the grey one.
-const COLOUR: Vec3 = Vec3::new(1.0, HALF_STORED, 0.0);
+/// The colour of a tile over the grey one, its alpha, and the grey one, as the numbers of a file. The camera of the scene mixes those
+/// and not light.
+const COLOUR: Vec3 = Vec3::new(1.0, 0.5, 0.0);
 const ALPHA: f32 = 0.5;
-const GREY: Vec3 = Vec3::splat(HALF_STORED);
-/// The light of a half in the colours of a file.
-const HALF_STORED: f32 = 0.214_041;
+const GREY: Vec3 = Vec3::splat(0.5);
 
 /// The numbers of the file for what a colour and what is behind it are multiplied with.
 const ADDS: [u16; 2] = [6, 0];
@@ -172,7 +171,7 @@ pub fn few_calls(shown: &mut Shown) {
             } else {
                 (GREY + COLOUR * ALPHA) * COLOUR
             };
-            let seen = light_at(&picture, &camera, at);
+            let seen = numbers(light_at(&picture, &camera, at));
             assert!(
                 seen.abs_diff_eq(expected, 0.012),
                 "{at}: {seen} for {expected}"

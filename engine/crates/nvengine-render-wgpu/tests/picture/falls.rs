@@ -66,7 +66,6 @@ pub fn from_the_sky(shown: &mut Shown) {
     let before = *shown.app.world().resource::<CameraState>();
     let time = place(shown).time;
     shown.app.insert_resource(looks(Vec3::NEG_Z, 1.0));
-    shown.keeps_what_is_bright(true);
     {
         let mut place = place(shown);
         place.time = Duration::from_secs(100);
@@ -139,7 +138,6 @@ pub fn from_the_sky(shown: &mut Shown) {
 
     shown.set(RAIN_AND_SNOW.name(), SettingValue::Bool(false));
     assert_eq!(with(shown, 1.0, 1.0), nothing);
-    shown.keeps_what_is_bright(false);
     let mut place = place(shown);
     (place.falls, place.fog, place.light, place.dome) = (None, None, None, None);
     place.time = time;

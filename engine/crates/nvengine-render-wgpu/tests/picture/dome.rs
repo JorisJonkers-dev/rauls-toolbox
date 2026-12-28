@@ -239,8 +239,6 @@ fn stars(shown: &mut Shown, up: &CameraState) {
             ..dome()
         }
     };
-    // The pass that mixes numbers is there for a camera that keeps what is brighter than white.
-    shown.keeps_what_is_bright(true);
     let without = with(
         shown,
         up,
@@ -258,5 +256,4 @@ fn stars(shown: &mut Shown, up: &CameraState) {
     is(with(shown, up, night(Some(above))), without);
     let beside = with(shown, up, night(Some(Vec3::new(0.1, 1.0, 0.0).normalize())));
     assert!(number(beside).x > number(without).x + 0.1);
-    shown.keeps_what_is_bright(false);
 }
