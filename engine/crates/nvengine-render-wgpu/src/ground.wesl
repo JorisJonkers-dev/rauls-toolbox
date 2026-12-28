@@ -201,13 +201,13 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         pbr_input.material.perceptual_roughness = mixed.roughness;
     }
 
-    var film = 0.0;
+    var water = 0.0;
     if values.weather.x > 0.0 {
-        film = wetted(&pbr_input, values.weather.x * open_above(in.world_position.xyz));
+        water = wetted(&pbr_input, values.weather.x * open_above(in.world_position.xyz));
     }
 
     var out: FragmentOutput;
-    let pixel = mirrors_the_sky(lit(pbr_input, values), pbr_input, film, values);
+    let pixel = mirrors_the_sky(lit(pbr_input, values), pbr_input, water, values);
     let seen = in_place(pixel, view.world_position, values);
     out.color = main_pass_post_lighting_processing(pbr_input, vec4(seen, 1.0));
     return out;

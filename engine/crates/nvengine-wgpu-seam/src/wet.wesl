@@ -4,6 +4,7 @@
 // in the hollows, where it is a mirror. The games have nothing like it, and how much of each is a choice of this engine.
 
 import bevy_pbr::render::{
+    mesh_view_bindings::view,
     pbr_functions::calculate_F0,
     pbr_lighting::{EnvBRDFApprox, F_AB},
     pbr_types::PbrInput,
@@ -21,11 +22,21 @@ const MIRRORS: f32 = 0.354;
 const FROM_ABOVE: f32 = 0.02;
 /// So much of a film is on the ridges, when the hollows have all of it.
 const ON_RIDGES: f32 = 0.3;
+/// However flat one looks, a film mirrors no more than this part of what is behind it, because no two grains of stone lie the same way,
+/// and standing water no more than that, because it is never quite still.
+const FILM_AT_MOST: f32 = 0.3;
+const WATER_AT_MOST: f32 = 0.6;
+/// Houses and hills are as bright as a grey of this number in the light around.
+const THINGS: f32 = 0.45;
+/// Water runs off where the ground leans by more than 26 degrees, and stands where it leans by less than 11.
+const RUNS: f32 = 0.9;
+const STANDS: f32 = 0.98;
 /// How far above a point its own surface can be. The solid shape of a thing is not quite what is drawn.
 const ABOVE: f32 = 0.4;
 
-/// Puts so much water on a surface, from 0 to 1, and says how much of a film is on it. Nothing is wet from below, and on a wall is no
-/// film. The colour of the surface has to be a power already.
+/// Puts so much water on a surface, from 0 to 1, and says how much of it one does not see, because the water mirrors something there: by
+/// the angle, as the formula of Schlick has it for water. Nothing is wet from below, and no water stays on a wall. The colour of the
+/// surface has to be a power already.
 fn wetted(surface: ptr<function, PbrInput>, wet: f32) -> f32 {
     let level = (*surface).world_normal;
     let share = wet * smoothstep(-0.3, 0.0, level.y);
@@ -42,37 +53,42 @@ fn wetted(surface: ptr<function, PbrInput>, wet: f32) -> f32 {
         return 0.0;
     }
     // It runs off the sides of a crack or a bump, and stands in the hollows.
-    let stands = hollow((*surface).world_position.xz) * smoothstep(0.75, 0.97, dot((*surface).N, level));
+    let is_flat = smoothstep(RUNS, STANDS, level.y) * smoothstep(0.75, 0.97, dot((*surface).N, level));
+    let stands = is_flat * hollow((*surface).world_position.xz);
     (*surface).material.perceptual_roughness = mix(rough, mix(ROUGH, FLAT, stands), lies);
     (*surface).material.reflectance = max((*surface).material.reflectance, vec3(MIRRORS * lies));
     // Water lies flatter than what is below it.
     (*surface).N = normalize(mix((*surface).N, level, lies * mix(0.5, 1.0, stands)));
-    return lies * mix(ON_RIDGES, 1.0, stands);
+    let facing = saturate(dot((*surface).N, (*surface).V));
+    let mirrors = mix(FROM_ABOVE, 1.0, pow(1.0 - facing, 5.0));
+    return lies * mix(ON_RIDGES * min(mirrors, FILM_AT_MOST), min(mirrors, WATER_AT_MOST), stands);
 }
 
-/// The same pixel with so much of a film on it.
+/// The same pixel, of which water hides so much with what it mirrors. `wetted` says how much that is.
 ///
-/// The film mirrors the sky, by the angle as water does, and hides so much of what is below it. It has no colour of its own. At a flat
-/// angle, where it mirrors much, the sky is that at the horizon, which has the colour of the fog. A bright fog before a dark sky would
-/// make milk of it, so it is never brighter than the mean of the sky. The light around is brighter than both under a dark sky, so what
-/// `lit` lets a glossy surface mirror of it goes.
-fn mirrors_the_sky(pixel: Pixel, surface: PbrInput, film: f32, values: ViewValues) -> Pixel {
-    if film <= 0.0 || values.fog_range.w == 0.0 {
+/// The water has no colour of its own. Straight up there is only sky to mirror, and at the horizon only houses and hills, so the share of
+/// the sky is the sine of the height at which one looks into it. The sky has the colour of the fog, as at the horizon. A bright fog before
+/// a dark sky would make milk of the water, so that is never brighter than the mean of the sky, and the things are never brighter than
+/// that. The light around can be, so what `lit` lets a glossy surface mirror of it goes.
+fn mirrors_the_sky(pixel: Pixel, surface: PbrInput, part: f32, values: ViewValues) -> Pixel {
+    if part <= 0.0 || values.fog_range.w == 0.0 {
         return pixel;
     }
     let material = surface.material;
-    let facing = max(dot(surface.N, surface.V), 0.0001);
     let gloss = calculate_F0(material.base_color.rgb, material.metallic, material.reflectance);
+    let facing = max(dot(surface.N, surface.V), 0.0001);
     let around = EnvBRDFApprox(gloss, F_AB(material.perceptual_roughness, facing)) * saturate(dot(gloss, vec3(16.5)));
     let gives_back = max(pixel.gives_back - around * surface.diffuse_occlusion, vec3(0.0));
-    let part = film * mix(FROM_ABOVE, 1.0, pow(1.0 - facing, 5.0));
-    return Pixel(mix(pixel.colour, by_power(values.fog.rgb * values.weather.y), part), gives_back * (1.0 - part), pixel.place);
+    let sky = by_power(values.fog.rgb * values.weather.y);
+    let things = min(values.around.rgb * view.exposure * pow(THINGS, POWER), sky);
+    // Level water mirrors what is as far over the horizon as one looks down.
+    return Pixel(mix(pixel.colour, mix(things, sky, facing), part), gives_back * (1.0 - part), pixel.place);
 }
 
 /// Where water stands on level ground, from 0 to 1: in the hollows of a land that nobody has made, with patches some metres wide.
 fn hollow(place: vec2<f32>) -> f32 {
     let height = 0.65 * waves(place * 0.42) + 0.35 * waves(place * 1.3 + 17.0);
-    return smoothstep(0.5, 0.62, height);
+    return smoothstep(0.58, 0.64, height);
 }
 
 /// Hills and hollows from 0 to 1 that never repeat, one for each step.

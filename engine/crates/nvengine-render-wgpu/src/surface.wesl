@@ -244,11 +244,11 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     var own = colour.rgb;
     if (flags & STANDARD_MATERIAL_FLAGS_UNLIT_BIT) == 0u {
         surface.material.base_color = vec4(by_power(colour.rgb), colour.a);
-        var film = 0.0;
+        var water = 0.0;
         if now.weather.x > 0.0 {
-            film = wetted(&surface, now.weather.x * open_above(in));
+            water = wetted(&surface, now.weather.x * open_above(in));
         }
-        seen = before_fog(mirrors_the_sky(lit(surface, now), surface, film, now), now);
+        seen = before_fog(mirrors_the_sky(lit(surface, now), surface, water, now), now);
         own = surface.material.emissive.rgb * mix(1.0, view.exposure, surface.material.emissive.a);
     }
     // What is behind has its fog already. So a part that is added to it or multiplied with it brings none.

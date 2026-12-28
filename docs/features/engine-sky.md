@@ -196,7 +196,8 @@ A player reads both credits in the settings, in the description of `sky.real`.
   a tree and through a cloth that nobody can stand on, and farther away all ground is wet. Whether the original game keeps rain out is
   not known: `rain-shelter` in [the design](../design/original-places.md) asks it.
 - No drop splashes or makes rings on water, plants and people stay dry, and rain and thunder make no sound yet.
-- **Standing water mirrors the sky alone**, with the colour that it has at the horizon, and no cloud and no house. Where it stands is a
+- **Standing water is no true mirror.** From above it has the colour of the sky at the horizon, and along the ground it is as dark as
+  houses and hills are in that light. No cloud and no house can be made out in it. Where it stands is a
   pattern on level ground and not the lowest places of a road, because a road has no hollows in the files.
 - **The storm of Honest Hearts is switched on by a script** in the original, with emitters of its own. The engine runs no such script
   yet, so there one sees the drops of this engine. A flash that a script asks for is not shown either.
