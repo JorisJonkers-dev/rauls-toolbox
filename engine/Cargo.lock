@@ -5345,6 +5345,7 @@ version = "0.0.0"
 dependencies = [
  "nvbase-digest",
  "nvdata-land",
+ "nvdata-nif",
  "nvdata-records",
  "nvdata-resolve",
  "nvdata-script",

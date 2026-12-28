@@ -10,9 +10,11 @@ use nvsim_core::{Access, Change, SimSystem, SystemId, TickClock};
 
 use crate::cache::SolidsCache;
 use crate::cell::CellKey;
+use crate::limp::Limp;
 use crate::mover::{Body, Wish, step_body};
 use crate::rules::Rules;
 use crate::solids::Contents;
+use crate::stores::fallen::FALLEN;
 use crate::stores::motion::{MOTION, forget_all_but, set_motion};
 
 /// A body that moves in this tick.
@@ -39,7 +41,8 @@ pub trait Around<E>: Send + Sync {
     fn access(&self, access: Access) -> Access;
 
     /// The bodies that move, in the order of their ids. One that is not in the list stays where it is, and its motion is
-    /// forgotten. Nothing when the whole world stands still in this tick, as in a conversation: then no body moves, and
+    /// forgotten. Whoever has [fallen](crate::stores::fallen) is
+    /// passed over. Nothing when the whole world stands still in this tick, as in a conversation: then no body moves, and
     /// each goes on afterwards as it was.
     fn bodies(&self, change: &Change<'_, E>) -> Option<Vec<Moving>>;
 
@@ -55,6 +58,12 @@ pub trait Around<E>: Send + Sync {
     /// or too slow.
     fn seconds(&self, _change: &Change<'_, E>) -> f32 {
         seconds_per_tick()
+    }
+
+    /// Where somebody is who has fallen, and what their body consists of. Nothing when they do not move in this tick, for the
+    /// same reasons as in [`Around::bodies`]: then they go on falling afterwards. Without an answer of theirs nobody falls.
+    fn limp(&self, _change: &Change<'_, E>, _body: FormId) -> Option<Limp> {
+        None
     }
 
     /// A body is somewhere else now. It is called only when the place has changed.
@@ -89,13 +98,17 @@ impl<E, A: Around<E>> SimSystem<E> for Move<A> {
     }
 
     fn access(&self) -> Access {
-        self.around.access(Access::new().writes(MOTION))
+        self.around
+            .access(Access::new().reads(FALLEN).writes(MOTION))
     }
 
     fn run(&self, change: &mut Change<'_, E>) {
-        let Some(bodies) = self.around.bodies(change) else {
+        let Some(mut bodies) = self.around.bodies(change) else {
             return;
         };
+        // Nothing in somebody who has fallen holds them up.
+        let fallen = change.read(FALLEN);
+        bodies.retain(|body| fallen.get(body.id).is_none());
         let seconds = self.around.seconds(change);
         if !(seconds > 0.0 && seconds <= 1.0) {
             return;
