@@ -11,6 +11,7 @@ use nvdata_resolve::FormId;
 use nvengine_assets::{AssetSource, LOG_LIMIT};
 use nvengine_render::place::{TreeState, TreesId, TreesState};
 use nvengine_render::{CellId, Place};
+use nvengine_loop::drop_beside;
 use nvengine_world::axes::to_bevy;
 use nvengine_world::{Near, Spot, Things};
 use nvsim_core::{Forms, ProjectionDelta};
@@ -74,13 +75,19 @@ impl Trees {
         !matches!(self.looks, Some((_, Looks::Coming(_)))) && self.brights.is_empty()
     }
 
+    /// Somebody has read the pictures of the far trees, and nobody has taken them yet.
+    #[cfg(test)]
+    pub fn has_read(&self) -> bool {
+        matches!(&self.looks, Some((_, Looks::Coming(task))) if task.is_finished())
+    }
+
     pub const fn without_picture(&self) -> &BTreeSet<FormId> {
         &self.without_picture
     }
 
     pub fn clear(&mut self, place: &mut Place) {
         self.hide(place);
-        *self = Self::default();
+        drop_beside(std::mem::take(self));
     }
 
     /// No tree is in the scene any more.

@@ -147,6 +147,10 @@ fn plant(
     };
     let source = files.as_ref().map(|files| &files.0);
     trees.find_pictures(world, forms, source);
+    // What a kind looks like can be known from any tree of it, so all of them have to be there first.
+    if references.left() > 0 {
+        return;
+    }
     trees.show(&near, forms, source, &mut place);
 }
 
