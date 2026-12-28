@@ -38,12 +38,11 @@ impl Hides {
     const fn of(own: Factor, behind: Factor) -> Self {
         let needs_alpha = matches!(own, Factor::Alpha | Factor::NotAlpha);
         match (own, behind) {
-            (_, Factor::NotAlpha) => Self::ByAlpha,
             (Factor::BehindColour, Factor::Zero) => Self::ByColour,
             // The alpha cannot say how much goes when the colour of the thing needs it. White leaves everything.
             (_, Factor::Colour) if !needs_alpha => Self::ByColour,
             (_, Factor::Zero) if !needs_alpha => Self::All,
-            (_, Factor::Zero) => Self::ByAlpha,
+            (_, Factor::NotAlpha | Factor::Zero) => Self::ByAlpha,
             // It adds, or no file of the games has it.
             _ => Self::Nothing,
         }
