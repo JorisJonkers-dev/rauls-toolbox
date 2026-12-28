@@ -19,6 +19,8 @@ pub const STILL: f64 = 100.0;
 const QUIET: f64 = 2.0;
 /// So many passes are in the table.
 const LISTED: usize = 16;
+/// A thread that waited so long for a processor counts, in milliseconds. It takes a little each time that one wakes up.
+const WAITED: f64 = 0.5;
 /// So many stutters of a place have a line of their own.
 const WORST: usize = 5;
 
@@ -110,6 +112,74 @@ fn most(frames: &[Frame], what: impl Fn(&Frame) -> f64) -> f64 {
 
 fn over(frames: &[Frame], limit: f64) -> usize {
     frames.iter().filter(|frame| frame.took > limit).count()
+}
+
+/// The frames that are over the limit for every one.
+fn late(frames: &[Frame]) -> impl Iterator<Item = &Frame> {
+    frames.iter().filter(|frame| frame.took > EVERY)
+}
+
+/// How many of these late frames waited for a processor, and for how long. They stay late: this only says that the reason is not
+/// in the engine alone.
+fn waited<'a>(late: impl Iterator<Item = &'a Frame>) -> String {
+    let all: Vec<_> = late.map(|frame| (frame.took, frame.waited)).collect();
+    if all.is_empty() {
+        return String::new();
+    }
+    let known = all
+        .iter()
+        .filter_map(|(took, waited)| Some((took, waited.as_ref()?.most())));
+    let known: Vec<_> = known.collect();
+    if known.is_empty() {
+        return " (nobody knows here whether one waited for a processor)".to_owned();
+    }
+    let long: Vec<_> = known
+        .iter()
+        .filter(|(_, waited)| *waited >= WAITED)
+        .collect();
+    let waited = long.iter().map(|(_, waited)| *waited);
+    let shortest = waited.clone().fold(f64::INFINITY, f64::min);
+    let longest = waited.fold(0.0, f64::max);
+    let only = long
+        .iter()
+        .filter(|(took, waited)| *took - waited <= EVERY)
+        .count();
+    match long.len() {
+        0 => " (none of them waited for a processor)".to_owned(),
+        count => format!(
+            " ({count} of them waited {shortest:.1} to {longest:.1} ms for a processor, and {only} would not be late without that)"
+        ),
+    }
+}
+
+/// The late frames of each place that waited for a processor, the longest first, and which thread it was.
+pub fn of_waiting(all: &[Measured]) -> String {
+    let mut text = String::new();
+    for place in all {
+        let waits = late(&place.frames).filter_map(|frame| Some((frame, frame.waited?)));
+        let mut waits: Vec<_> = waits
+            .filter(|(_, waited)| waited.most() >= WAITED)
+            .collect();
+        if waits.is_empty() {
+            continue;
+        }
+        let _ = writeln!(
+            text,
+            "{}: {} over {EVERY} ms{}",
+            place.name,
+            over(&place.frames, EVERY),
+            waited(late(&place.frames))
+        );
+        waits.sort_by(|one, other| other.0.took.total_cmp(&one.0.took));
+        for (frame, waited) in waits.iter().take(WORST) {
+            let _ = writeln!(
+                text,
+                "  frame {} took {:.1} ms; for a processor waited the main world {:.1}, the render world {:.1}, one of the pool {:.1}",
+                frame.number, frame.took, waited.main, waited.render, waited.pool
+            );
+        }
+    }
+    text
 }
 
 /// The table of all places. All times are in milliseconds.
@@ -208,6 +278,19 @@ pub fn of_parts(all: &[Measured]) -> String {
         }
         let _ = write!(text, "| {} |", part.says());
         for [half, most] in cells {
+            let _ = write!(text, " {half:.2}, {most:.2} |");
+        }
+        text.push('\n');
+    }
+    let of = |frame: &Frame| frame.waited.map_or(0.0, |waited| waited.most());
+    if all
+        .iter()
+        .flat_map(|place| &place.frames)
+        .any(|frame| frame.waited.is_some())
+    {
+        text.push_str("| *waited for a processor* |");
+        for place in all {
+            let [half, most] = [Took::half(&place.frames, of), most(&place.frames, of)];
             let _ = write!(text, " {half:.2}, {most:.2} |");
         }
         text.push('\n');
@@ -357,13 +440,14 @@ pub fn verdict(all: &[Measured]) -> Verdict {
         };
     };
     let frames: usize = all.iter().map(|place| place.frames.len()).sum();
-    let late: usize = all.iter().map(|place| over(&place.frames, EVERY)).sum();
+    let late = || all.iter().flat_map(|place| late(&place.frames));
+    let (count, waited) = (late().count(), waited(late()));
     let stutters: usize = all.iter().map(|place| place.stutters.len()).sum();
     let word = if is_good { "OK" } else { "TOO SLOW" };
     Verdict {
         is_good,
         text: format!(
-            "{word}: {:.0} frames in a second at {}, half within {:.2} ms ({HALF}), 99 of 100 within {:.2} ({MOST}), the worst {:.1} at {} ({EVERY}); {late} of {frames} over {EVERY} ms; {stutters} stutters{stood}",
+            "{word}: {:.0} frames in a second at {}, half within {:.2} ms ({HALF}), 99 of 100 within {:.2} ({MOST}), the worst {:.1} at {} ({EVERY}); {count} of {frames} over {EVERY} ms{waited}; {stutters} stutters{stood}",
             half.per_second, slow.name, half.half, half.most, worst.worst, bad.name
         ),
     }
@@ -371,6 +455,8 @@ pub fn verdict(all: &[Measured]) -> Verdict {
 
 #[cfg(test)]
 mod tests {
+    use nvengine_app::frames::Waited;
+
     use crate::passes::Pass;
 
     use super::*;
@@ -414,10 +500,49 @@ mod tests {
         took[70] = 12.0;
         let bad = verdict(&[fast.clone(), place("door", &took)]);
         assert!(!bad.is_good);
-        let text = "the worst 12.0 at door (8); 1 of 400 over 8 ms";
+        let text = "the worst 12.0 at door (8); 1 of 400 over 8 ms (nobody knows here whether one waited for a processor); 0";
         assert!(bad.text.contains(text), "{}", bad.text);
         assert!(!verdict(&[place("slow", &[2.5; 200])]).is_good);
         assert!(!verdict(&[]).is_good);
+    }
+
+    #[test]
+    fn a_late_frame_that_waited_for_a_processor_is_named_and_stays_late() {
+        let waits = |pool| {
+            Some(Waited {
+                main: 0.25,
+                render: 0.125,
+                pool,
+            })
+        };
+        let mut took = [1.5; 200];
+        [took[20], took[70], took[90]] = [9.0, 30.0, 12.0];
+        let mut lake = place("lake", &took);
+        for frame in &mut lake.frames {
+            frame.waited = waits(0.0);
+        }
+        let said = |place: &Measured| verdict(std::slice::from_ref(place));
+        let none = "3 of 200 over 8 ms (none of them waited for a processor); 0 stutters";
+        assert!(said(&lake).text.contains(none), "{}", said(&lake).text);
+        assert_eq!(of_waiting(std::slice::from_ref(&lake)), "");
+
+        lake.frames[20].waited = waits(2.0);
+        lake.frames[70].waited = waits(4.25);
+        // One that was in time does not count, however long it waited.
+        lake.frames[71].waited = waits(1.25);
+        let run = said(&lake);
+        let two = "3 of 200 over 8 ms (2 of them waited 2.0 to 4.2 ms for a processor, and 1 would not be late without that); 0";
+        assert!(!run.is_good && run.text.contains(two), "{}", run.text);
+        let lines = of_waiting(&[place("hill", &[1.5; 9]), lake.clone()]);
+        let lines: Vec<_> = lines.lines().collect();
+        assert_eq!(lines.len(), 3);
+        assert!(lines[0].starts_with("lake: 3 over 8 ms (2 of them waited"));
+        assert!(lines[1].contains("took 30.0 ms") && lines[1].ends_with("one of the pool 4.2"));
+        let parts = of_parts(&[lake]);
+        assert!(
+            parts.contains("| *waited for a processor* | 0.25, 2.00 |"),
+            "{parts}"
+        );
     }
 
     #[test]

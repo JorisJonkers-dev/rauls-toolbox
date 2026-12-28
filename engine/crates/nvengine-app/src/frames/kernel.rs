@@ -90,6 +90,17 @@ impl Thread {
         Counters { ran, waited, read }
     }
 
+    /// How long it was ready to run while others had the processor, in billionths of a second.
+    #[must_use]
+    pub fn waited(&self) -> u64 {
+        let mut bytes = [0; 256];
+        let schedule = text(self.schedule.as_ref(), &mut bytes).unwrap_or_default();
+        let waited = schedule.split_ascii_whitespace().nth(1);
+        waited
+            .and_then(|waited| waited.parse().ok())
+            .unwrap_or_default()
+    }
+
     /// What it does now: whether it runs or sleeps, and where in the system it sleeps.
     #[must_use]
     pub fn does(&self) -> String {
@@ -136,11 +147,31 @@ impl Thread {
         }
     }
 
+    /// How long it was ready to run while others had the processor.
+    #[must_use]
+    pub const fn waited(&self) -> u64 {
+        0
+    }
+
     /// What it does now.
     #[must_use]
     pub fn does(&self) -> String {
         "is unknown to the system".to_owned()
     }
+}
+
+/// The numbers of the threads of this program whose names begin with this. Only Linux says it.
+#[must_use]
+pub fn named(name: &str) -> Vec<u64> {
+    let Ok(all) = std::fs::read_dir("/proc/self/task") else {
+        return Vec::new();
+    };
+    let threads = all.flatten().filter_map(|thread| {
+        let has = std::fs::read_to_string(thread.path().join("comm")).ok()?;
+        let number = thread.file_name().to_str()?.parse().ok()?;
+        has.starts_with(name).then_some(number)
+    });
+    threads.collect()
 }
 
 /// Every thread of this program: its name, and what it does now. Only Linux says it.

@@ -8,6 +8,7 @@ use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use super::kernel;
+use super::looks::Waited;
 
 /// Of so many frames nothing is thrown away before somebody takes them.
 const KEPT: usize = 60_000;
@@ -147,6 +148,9 @@ pub struct Frame {
     pub card: Option<f64>,
     /// When the card was ready with it, by the clock of the card.
     pub card_ends: Option<f64>,
+    /// How long its threads waited for a processor. Nothing until a [`Watch`](super::Watch) has seen it, or when the system does
+    /// not say it.
+    pub waited: Option<Waited>,
 }
 
 impl Frame {
@@ -269,7 +273,7 @@ impl Track {
     clippy::cast_precision_loss,
     reason = "a program runs for some days, which are 53 bits of billionths"
 )]
-fn milliseconds(nanos: u64) -> f64 {
+pub(super) fn milliseconds(nanos: u64) -> f64 {
     nanos as f64 / 1e6
 }
 

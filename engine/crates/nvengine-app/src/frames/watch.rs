@@ -11,14 +11,13 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use super::clock::{Clock, Frame, Of};
-use super::kernel::{Counters, Thread, memory};
+use super::kernel::memory;
+use super::looks::Looks;
 use super::stop::{Stop, Stops, everybody};
 use super::stutter::{Judge, Stutter};
 
 /// How often it looks.
 const LOOKS: Duration = Duration::from_millis(1);
-/// So many looks are kept: a frame that took longer than that is one whose beginning nobody knows.
-const KEPT: usize = 4096;
 /// So many frames and stutters are kept until somebody takes them.
 const FRAMES: usize = 100_000;
 const STUTTERS: usize = 1_000;
@@ -28,14 +27,6 @@ const STOPS: usize = 100;
 const PATIENCE: Duration = Duration::from_secs(10);
 /// When the watch itself did nothing for so long, the system had stopped the whole program, and no frame hangs because of that.
 const STOPPED: Duration = Duration::from_secs(1);
-
-/// What the two threads had at one moment.
-#[derive(Debug, Clone, Copy)]
-struct Look {
-    /// In milliseconds since the clock began.
-    at: f64,
-    of: [Counters; 2],
-}
 
 /// A frame that does not end.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -119,8 +110,7 @@ impl Watch {
             known: Arc::clone(&known),
             late: Box::new(late),
             hangs: Box::new(hangs),
-            threads: [None, None],
-            looks: VecDeque::new(),
+            looks: Looks::default(),
             judge: Judge::default(),
             stops: Stops::default(),
             told: None,
@@ -194,9 +184,7 @@ struct Watches {
     known: Arc<Mutex<Known>>,
     late: Tells<Stutter>,
     hangs: Tells<Hang>,
-    /// The threads of the two worlds, each with its number.
-    threads: [Option<(u64, Thread)>; 2],
-    looks: VecDeque<Look>,
+    looks: Looks,
     judge: Judge,
     stops: Stops,
     /// The frame whose hang was told.
@@ -214,7 +202,7 @@ impl Watches {
                 self.awake = Instant::now();
             }
             looked = Instant::now();
-            self.looks();
+            self.looks.looks(&self.clock);
             self.judges();
             self.stands();
             self.waits();
@@ -228,41 +216,9 @@ impl Watches {
         }
     }
 
-    /// Notes what the two threads have now.
-    fn looks(&mut self) {
-        for (thread, of) in self.threads.iter_mut().zip([Of::Main, Of::Render]) {
-            let number = self.clock.thread(of);
-            if thread.as_ref().map(|(number, _)| *number) != number {
-                *thread = number.map(|number| (number, Thread::of(number)));
-            }
-        }
-        let of = [0, 1].map(|of| {
-            let thread = self.threads[of].as_ref();
-            thread.map_or(Counters::default(), |(_, thread)| thread.counters())
-        });
-        let at = self.clock.milliseconds();
-        self.looks.push_back(Look { at, of });
-        if self.looks.len() > KEPT {
-            self.looks.pop_front();
-        }
-    }
-
-    /// What a frame got: from the last look before it to the first one after it.
-    fn during(&self, frame: &Frame) -> [Counters; 2] {
-        let ends = frame.begins + frame.took;
-        let first = self.looks.partition_point(|look| look.at <= frame.begins);
-        let last = self.looks.partition_point(|look| look.at < ends);
-        let first = self.looks.get(first.saturating_sub(1));
-        let last = self.looks.get(last).or(self.looks.back());
-        let (Some(first), Some(last)) = (first, last) else {
-            return Default::default();
-        };
-        [0, 1].map(|of| last.of[of].since(&first.of[of]))
-    }
-
     /// Looks at the frames that are whole.
     fn judges(&mut self) {
-        let frames = self.clock.takes();
+        let mut frames = self.clock.takes();
         if frames.is_empty() {
             return;
         }
@@ -270,8 +226,9 @@ impl Watches {
             self.judge.forgets();
         }
         let mut late = Vec::new();
-        for frame in &frames {
-            let counters = self.during(frame);
+        for frame in &mut frames {
+            let (counters, waited) = self.looks.during(frame);
+            frame.waited = waited;
             late.extend(self.judge.looks(*frame, counters));
         }
         for stutter in &late {
@@ -315,7 +272,7 @@ impl Watches {
         let place = known.place.clone();
         drop(known);
         self.told = Some(frame);
-        let threads = [Of::Main, Of::Render].into_iter().zip(&self.threads);
+        let threads = [Of::Main, Of::Render].into_iter().zip(&self.looks.threads);
         let threads = threads.filter_map(|(of, thread)| {
             let (_, thread) = thread.as_ref()?;
             let world = match of {

@@ -13,6 +13,7 @@
 mod card;
 mod clock;
 mod kernel;
+mod looks;
 mod machine;
 mod notes;
 mod stop;
@@ -31,6 +32,7 @@ use nvengine_loop::Stage;
 
 pub use clock::{Clock, Frame, Happens, Of, Part};
 pub use kernel::{card_memory, memory, own_time, worked};
+pub use looks::Waited;
 pub use machine::Machine;
 pub use stop::{Stop, StopLook};
 pub use stutter::{Cause, Stutter};

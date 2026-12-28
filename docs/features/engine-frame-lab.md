@@ -125,6 +125,20 @@ took more than usual in it, when that is at least a third of the delay:
 | other programs | The system gave the processor to another program. Such a run says little. |
 | unknown | Nothing of this has a third. |
 
+A late frame need not be the fault of the engine: its threads can be ready while no processor is free, because another program or
+another thread has them all. So the verdict says how many of the frames over 8 ms had a thread that waited for a processor for half
+a millisecond or more, and how many of them would not be late without that. They still count. Below the stutters stand the longest
+of them with the thread that waited:
+
+```text
+lake: 4 over 8 ms (4 of them waited 0.8 to 2.0 ms for a processor, and 3 would not be late without that)
+  frame 812 took 9.4 ms; for a processor waited the main world 0.0, the render world 1.9, one of the pool 0.2
+```
+
+Of the pool that works for both worlds only the thread that waited longest counts, because its threads wait beside each other. The
+row `waited for a processor` of the second table has what is usual. Only Linux counts it; elsewhere the verdict says that nobody
+knows it.
+
 To know which systems a cause was, build the lab with the feature `systems`. Then every line of a stutter ends with the systems that
 took 2 ms or more by themselves while its frame went on, the four longest first:
 
@@ -173,7 +187,7 @@ The folder of a run has these files:
 | `stability.json` | How the run ended, and how often the engine warned. It is written again every two seconds while the run goes on, so one that somebody kills, or that the system ends, has left a report with the place where it was. |
 | `benchmark.json` | The numbers of each slice of each place. |
 | `stutters.txt` | Every stutter with what each part of its frame took. |
-| `stops.txt` | Only when a frame took more than 100 ms: what every thread of the program did meanwhile, in ten looks that are 10 ms apart, with the part of the frame in which both worlds were. A thread that waits for the disk names the file. At the end it says what the whole machine did meanwhile: memory that went to the disk, waiting for the disk, and the memory of the card. A program with the feature `systems` also names the system in which each thread was. |
+| `stops.txt` | Only when a frame took more than 100 ms: what every thread of the program did meanwhile, in ten looks that are 10 ms apart, with the part of the frame in which both worlds were. A thread that waits for the disk names the file, which can be one of your game, so keep it to yourself. At the end it says what the whole machine did meanwhile: memory that went to the disk, waiting for the disk, and the memory of the card. A program with the feature `systems` also names the system in which each thread was. |
 | `warnings.txt` | What the engine warned of. In a run with your own game that can have names from it, so keep it to yourself. |
 
 ## Limits and known faults

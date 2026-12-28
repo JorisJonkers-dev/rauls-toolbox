@@ -144,6 +144,7 @@ fn plays(
     println!("{}", table::of_parts(&all));
     println!("{}", table::of_passes(&all));
     println!("{}", table::of_stutters(&all));
+    println!("{}", table::of_waiting(&all));
     let warnings = keeps.warnings();
     if !warnings.is_empty() {
         println!("The engine warned. {warnings}\n");
