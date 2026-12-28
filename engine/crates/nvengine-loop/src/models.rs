@@ -1,16 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 //! [`ModelFiles`]: the model files of a game, for what holds a body in the simulation, and its animations, for the way
-//! that a body goes in one.
+//! that a body goes in one. [`read_places`] reads those of the furniture before anybody sits down.
 
 use std::collections::BTreeMap;
 use std::fs::File;
 use std::io::{self, BufReader, Read as _};
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Weak};
+use std::thread::Builder;
 
 use nvdata_bsa::lod_error::Error as ArchiveError;
 use nvdata_bsa::lod_reader::Archive;
 use nvdata_vfs::{ArchiveListing, SourceKind, VPath, Vfs};
+use nvsim_game::{Models, Simulation, files_of_places};
 
 /// The most bytes of one model. The largest ones of a game have a few million; a file above this is a mistake.
 const MOST: u64 = 256 * 1024 * 1024;
@@ -140,6 +143,33 @@ impl ModelFiles {
     }
 }
 
+/// Reads what people have to know of the furniture of a game and of its animations, on a thread of its own, while the rest of
+/// the game is made. Then no tick waits for one of these files.
+///
+/// A tick that comes earlier reads what it needs itself, so no result depends on the thread. It ends with the game.
+pub fn read_places(simulation: &Simulation) {
+    let files = files_of_places(simulation.sim().world().stores().forms());
+    let models = Arc::downgrade(simulation.models());
+    let thread = Builder::new().name("places".to_owned());
+    let reads = thread.spawn(move || {
+        let count = files.len();
+        let read = read_while_there(&files, &models);
+        tracing::debug!(read, count, "the files of the places of people are read");
+    });
+    if let Err(error) = reads {
+        tracing::warn!(%error, "the places of people are read when somebody needs them");
+    }
+}
+
+/// Reads these files until nobody has the models any more, and gives how many it has read.
+fn read_while_there(files: &[Arc<str>], models: &Weak<Models>) -> usize {
+    let read = files.iter().map_while(|file| {
+        models.upgrade()?.warm_place(file);
+        Some(())
+    });
+    read.count()
+}
+
 #[cfg(test)]
 mod tests {
     use nvdata_testkit::TempDir;
@@ -160,5 +190,15 @@ mod tests {
         assert_eq!(read("sits.kf"), Some(b"Sits.KF".to_vec()));
         assert_eq!(read("chair.nif"), Some(b"Chair.nif".to_vec()));
         assert_eq!(read("chair.dds"), None);
+    }
+
+    #[test]
+    fn nobody_reads_on_for_a_game_that_is_gone() {
+        let models = Arc::new(Models::default());
+        let files = ["meshes\\made\\chair.nif", "meshes\\made\\sits.kf"].map(Arc::from);
+        assert_eq!(read_while_there(&files, &Arc::downgrade(&models)), 2);
+        let gone = Arc::downgrade(&models);
+        drop(models);
+        assert_eq!(read_while_there(&files, &gone), 0);
     }
 }
