@@ -23,6 +23,7 @@ mod machines;
 mod place;
 mod robots;
 mod sand;
+mod signs;
 mod stops;
 #[cfg(test)]
 mod tests;
@@ -56,6 +57,7 @@ impl Kit for Retro {
                 booths::pieces(state),
                 cars::pieces(state),
                 machines::pieces(state),
+                signs::pieces(state),
             ]
             .concat()
         };

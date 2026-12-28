@@ -163,7 +163,7 @@ fn the_station(map: &Map, town: &mut Town) {
 /// Along the street to the city: a policeman at the crossing, one who swept until his cells were empty, and the city as it was
 /// to be, on a board before the city as it is.
 fn the_way_north(town: &mut Town) {
-    use State::Worn;
+    use State::{Broken, Worn};
     let mut set = Set {
         town,
         on: Frame::default(),
@@ -173,6 +173,11 @@ fn the_way_north(town: &mut Town) {
     set.put("police_light", Worn, post.on(Frame::at(0.0, 2.18, 0.0)));
     set.put("news_1", Worn, Frame::at(34.4, 0.0, -13.4).yaw(SOUTH));
     set.put("sweeper_1", Worn, Frame::at(-2.6, 0.0, -53.0).yaw(0.35));
+    set.put(
+        "board_6_tomorrow",
+        Broken,
+        Frame::at(9.8, 0.0, -223.0).yaw(PI - 0.17),
+    );
 }
 
 /// The bus that did not get out of the city: it lies on its left side, and those who were in it climbed out of the doors.

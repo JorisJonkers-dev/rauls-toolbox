@@ -38,6 +38,8 @@ const STILL: &[Stands] = &[
     // Cars.
     ("car_comet_5", Worn, [-13.8, -3.35], -FRAC_PI_2), ("car_glider_5", Broken, [20.6, -1.6], 0.75), ("car_comet_5", Ruined, [59.6, 2.6], 1.7),
     ("car_arrow_5", Broken, [13.2, -3.35], FRAC_PI_2),
+    // What was to come, on boards along the walks.
+    ("poster_stand_2", Worn, [-41.2, 5.3], 0.0), ("poster_stand_2", Broken, [32.4, 5.4], 0.05), ("poster_stand_2", Broken, [11.6, -5.5], PI),
 ];
 
 /// What one can sit on, open or light the way with, and how high it is.
@@ -55,6 +57,8 @@ const USED: &[(Stands, f32)] = &[
     (("rocket_ride_2", Worn, [42.2, 6.9], FRAC_PI_2 + 0.12), 0.0),
     (("police_light", Worn, [-17.4, 5.8], FRAC_PI_4), 2.18),
     (("ring_light", Worn, [-10.4, 9.2], 0.0), 0.0),
+    // Neon that half works.
+    (("neon_comet_4", Worn, [-46.0, 7.98], 0.0), 4.9), (("neon_atom_2", Worn, [-55.0, 6.3], FRAC_PI_2), 0.0), (("neon_atom_2", Broken, [59.4, -6.2], -FRAC_PI_2), 0.0),
     // What people had with them.
     (("suitcase", Worn, [-49.3, 6.3], 0.3), 0.12), (("suitcase", Worn, [-7.3, -6.2], 2.9), 0.12), (("paper", Worn, [-46.2, 5.8], 0.4), 0.0),
     (("paper", Broken, [-28.0, 6.8], 1.4), 0.0), (("toy_wagon", Worn, [39.9, 7.0], 1.2), 0.0), (("suitcase", Broken, [30.2, 5.7], 0.8), 0.0),
@@ -64,6 +68,20 @@ pub(super) fn everything(p: &mut Plan) {
     for (piece, state, at, yaw) in STILL.iter().copied() {
         p.block(half(at[0]), |p| {
             p.other("retro", piece, state, place(at, 0.0, yaw));
+        });
+    }
+    // Two posters on every board, each side by side.
+    for (piece, state, at, yaw, along) in [
+        ("poster_1_rocket", Worn, [-41.2, 5.3], 0.0, 0.53),
+        ("poster_1_glass", Worn, [-41.2, 5.3], 0.0, -0.53),
+        ("poster_1_atom", Broken, [32.4, 5.4], 0.05, 0.53),
+        ("poster_1_rocket", Ruined, [32.4, 5.4], 0.05, -0.53),
+        ("poster_1_glass", Broken, [11.6, -5.5], PI, 0.53),
+        ("poster_1_atom", Worn, [11.6, -5.5], PI, -0.53),
+    ] {
+        p.block(half(at[0]), |p| {
+            let here = place(at, 0.0, yaw).on(Frame::at(along, 0.62, -0.03));
+            p.other("retro", piece, state, here);
         });
     }
     // The apparatus of a booth is a box that one can open, on the wall across from the door.
