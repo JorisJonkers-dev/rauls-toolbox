@@ -479,9 +479,22 @@ Not in the archive, and asked for: the pages Light, Lighting Template, External 
 - confidence: low
 - falsified-by: Two references to one lamp with different colours.
 
+### C36
+
+- claim: The light of a lamp with a model is at the node of that model whose name is `AttachLight`, with or without a number behind it. A lamp whose model has no such node, and one without a model, shines from the place of its reference.
+- tag: hypothesis
+- source: none
+- method: rung 2, 2026-12-28: counted in the player's files of a Tale of Two Wastelands. Of 28,028 placed lamps 1,043 have a model, one of 38. 13 of those models have a node with that name and 3 one with a number behind it, and 871 of the lamps have one of the 16. In 10 of them the node is not at the foot: 102 units over that of a burning barrel, which stands 603 times, and 224 units beside the middle of an alarm light that turns. The request `lamp-in-its-model` asks the games
+- tried: rung 1: no page that was read says it for these two games. A search finds advice of modders of older and newer games of the family, who put a node with this name where the light of a torch shall be
+- date: 2026-12-28
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A lamp whose model has such a node two metres over its foot, and that lights a wall the most beside its foot.
+
 ## Open questions
 
 - Which way a spot points, seen from the reference that is placed, and whether its angle is the whole width of the cone. The request `lamp-falloff` records both.
 - What the time of a lamp and the mark "dynamic" do. The page of the record gives the names.
 - What a room looks like that states no light and names no template. This project then says nothing of its light, and whoever draws takes a light of its own.
 - Whether models of the games have lamps inside.
+- Whether the light of an alarm light goes round with the node that its animation turns.
