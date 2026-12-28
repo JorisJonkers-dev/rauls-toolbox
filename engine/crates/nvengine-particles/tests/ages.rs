@@ -346,3 +346,67 @@ impl Broken for nvdata_nif::particles::System {
         self.controllers[0].timing.frequency = number;
     }
 }
+
+/// The box of a system has its particles, also those of seeds and ages that nobody looked at for it.
+#[test]
+fn the_box_of_a_system_has_its_particles_at_every_age() {
+    let few = effects::file(&[(effects::dust([300.0, 200.0, 100.0], 0.5), 0.0)]);
+    let fire = effects::camp_fire();
+    let systems = [(&fire, 0), (&fire, 1), (&fire, 2), (&few, 0)];
+    for (file, number) in systems {
+        let rule = Arc::new(Rule::of(file, number).unwrap());
+        let [from, to] = rule.reach().unwrap();
+        let (mut all, mut outside) = (0, 0);
+        for seed in 1..20 {
+            let mut run = Run::new(Arc::clone(&rule), seed);
+            for age in [0.3, 1.7, 9.0, 120.0, 3600.5] {
+                run.go(age, 1.0);
+                for one in seen(&mut run) {
+                    let is_in =
+                        (0..3).all(|axis| (from[axis]..to[axis]).contains(&one.place[axis]));
+                    all += 1;
+                    outside += i32::from(!is_in);
+                }
+            }
+        }
+        assert!(
+            all > 30 && outside * 200 <= all,
+            "{number}: {outside} of {all}"
+        );
+        // It is no larger than it has to be.
+        let mut run = Run::new(Arc::clone(&rule), 1);
+        run.go(120.0, 1.0);
+        let now = bounds(&seen(&mut run)).unwrap();
+        let sides =
+            |[from, to]: [[f32; 3]; 2]| (0..3).map(|axis| to[axis] - from[axis]).sum::<f32>();
+        if number != 0 || all > 1000 {
+            assert!(
+                sides([from, to]) < 3.0 * sides(now),
+                "{number}: {from:?} {to:?}"
+            );
+        }
+    }
+}
+
+/// What the wind takes along at most is known without looking at a particle.
+#[test]
+fn the_wind_takes_nothing_farther_than_it_is_said_to() {
+    let fire = effects::camp_fire();
+    let rule = Arc::new(Rule::of(&fire, 1).unwrap());
+    let wind = [300.0, -100.0, 0.0];
+    let way = rule.carried(wind);
+    let mut run = Run::new(Arc::clone(&rule), 5);
+    run.go(60.0, 1.0);
+    let still = seen(&mut run);
+    let mut blown = Vec::new();
+    run.particles(wind, &mut blown);
+    let mut farthest = 0.0_f32;
+    for (still, blown) in still.iter().zip(&blown) {
+        for axis in 0..3 {
+            let went = blown.place[axis] - still.place[axis];
+            assert!(went.abs() <= way[axis].abs() + 0.01, "{went} of {way:?}");
+        }
+        farthest = farthest.max(blown.place[0] - still.place[0]);
+    }
+    assert!(farthest > way[0] * 0.5, "{farthest} of {way:?}");
+}
