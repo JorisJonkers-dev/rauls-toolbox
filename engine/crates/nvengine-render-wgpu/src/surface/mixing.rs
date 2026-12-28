@@ -43,15 +43,12 @@ impl Mixing {
         };
         let is_cut = matches!(part.look.alpha, AlphaUse::Cut(_));
         // Nothing in a file says so. Of all parts of a Tale of Two Wastelands installation 1,780 are mixed as usual, have no light on
-        // them, lie on nothing and hide nothing. 486 of them have angles of their own at which they fade, and those are mist, smoke,
-        // dust and light in the air. The others are signs, stains and beams `[observed]`: a count of all models.
+        // them, lie on nothing and hide nothing. 410 of them fade by the angle, and those are mist, smoke, dust and light in the air.
+        // The others are signs, stains and beams `[observed]`: a count of all models.
         let is_smoke = part.look.unlit
             && mixture == Mixture::USUAL
             && !(is_cut || material.depth.hides || material.decal.is_some())
-            && material.fade.is_some_and(|fade| {
-                let [start, stop] = fade.cosines;
-                (start - 1.0).abs().max(stop.abs()) > 0.001
-            });
+            && material.fade.is_some();
         Self {
             factors: (mixture != Mixture::USUAL).then_some([mixture.own, mixture.behind]),
             is_cut,

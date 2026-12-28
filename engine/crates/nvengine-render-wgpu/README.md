@@ -102,7 +102,7 @@ A cell comes and goes as four entities, four meshes, four materials and at most 
 | Shine | The alpha of that texture is the gloss. The colour and the exponent of the spot are those of the material. | With `graphics.specular`, which is off, and on in the style Enhanced |
 | Glow | The glow texture, or else the colours of the part, times the colour and the strength of the material. How much light there is makes no difference to it. | Always |
 | Mixtures | What the part and what is behind it are multiplied with is given to the graphics card as the file has it, so a beam of light is added and a painted shadow makes darker. The numbers of a screen are mixed and not light, as [the seam](../nvengine-wgpu-seam#what-one-can-see-through) says | Always |
-| Alpha | That of the whole part, of the corner, of the texture and of the angle from which it is seen, multiplied | Always |
+| Alpha | That of the whole part, of the corner, of the texture and, where the file has the flag for it, of the angle from which it is seen, multiplied | Always |
 | Cut and mixed | Left out where the alpha is too small, and mixed elsewhere | Always |
 | Mist, smoke and dust | Thinner over the last 0.3 metres before what is behind them | With `graphics.soft-particles`, which is off, and on in the style Enhanced |
 
@@ -114,7 +114,8 @@ Two kinds are not drawn, because there they would stand as solid white: a part w
 | --- | --- |
 | The first list of directions in a file goes where the second number of a place in the texture grows, and the second list where the first grows | `[observed]`, claim C20 of [surfaces](../../../specs/nif/surfaces.md) |
 | The colours of the corners count without a flag. No part of New Vegas has the flag, and without them most painted shadows would be white | `[hypothesis]`, claim C13 |
-| The alpha changes evenly with the cosine of the angle, and the back is like the front | `[hypothesis]`, claim C8 |
+| The alpha changes evenly with the cosine of the angle, and the back is like the front | `[hypothesis]`, claim C9 of [surfaces](../../../specs/nif/surfaces.md) |
+| It does so only with a flag that the description of the format calls not used. So a sign stays as it is when it is seen from the side | `[hypothesis]`, claim C53 there, with a count of the files: hardly a sign has the flag, and most of what has angles of its own does |
 | A black colour of the spot counts as white, because nine of ten glossy parts have it | `[hypothesis]`, claim C27 |
 | A texture of directions without an alpha, as in DXT1, has no gloss. A card reads a full alpha there, and then pavements would be as wet as glass | `[hypothesis]`, claim C51 |
 | A part whose alpha a special idle keeps the same has that alpha, so the lit windows of New Vegas are lit. What switches them off by day is not known | `[hypothesis]`, claim C52 |
@@ -125,7 +126,7 @@ What this engine chose, because nothing is known about the game:
 - **A glow is at most twice as bright as white.** The files go up to more than ten times, and what is brighter than white makes a halo.
 - A part with gloss and no texture of directions is dull, because nothing says where it shines.
 - A texture of directions without blocks and without an alpha, which no part of the games has, shines everywhere: its format does not say that the alpha is missing.
-- **What is mist**: a part without light that is mixed as usual, neither lies on something nor hides something, and has angles of its own at which it fades. Nothing in a file says it in a word. `[observed]` by a count of all models of a Tale of Two Wastelands installation: of 1,780 such parts 486 have angles of their own, and those are mist, smoke, dust and light in the air. The others are signs, stains and beams.
+- **What is mist**: a part without light that is mixed as usual, neither lies on something nor hides something, and fades by the angle. Nothing in a file says it in a word. `[observed]` by a count of all models of a Tale of Two Wastelands installation: of 1,780 such parts 410 fade by the angle, and those are mist, smoke, dust and light in the air. The others are signs, stains and beams.
 - A part that is mixed hides nothing, unless it is cut too.
 - The shadow of a part that is cut and mixed goes as far as its alpha is above 0.05, by Bevy, so it can be a little wider than the part.
 

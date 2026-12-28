@@ -141,7 +141,7 @@ pub struct DrawnFeatures(pub Features);
 /// local map and for V.A.T.S., and no smoothing of edges by alpha.
 const KNOWN: ShaderFlags = ShaderFlags {
     first: bits(&[
-        0, 1, 3, 7, 8, 10, 11, 13, 15, 16, 17, 18, 20, 21, 23, 25, 26, 27, 28, 29, 30, 31,
+        0, 1, 3, 6, 7, 8, 10, 11, 13, 15, 16, 17, 18, 20, 21, 23, 25, 26, 27, 28, 29, 30, 31,
     ]),
     second: bits(&[0, 1, 2, 3, 4, 5, 7, 8, 9, 11, 13, 15, 16, 17, 18, 21, 22]),
 };

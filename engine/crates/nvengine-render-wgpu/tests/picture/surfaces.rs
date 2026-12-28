@@ -185,7 +185,12 @@ const SHINE: usize = 0;
 const GLOW: usize = 1;
 const MIXED: usize = 2;
 
-/// What the tiles of the last row have in their colours and in their alpha, and the grey of those under them.
+/// The middle of a tile that is mixed. They lie in rows of eight, as more than ten beside each other are not in the picture.
+fn mixed_at(number: usize) -> Vec3 {
+    middle(MIXED + number / 8, number % 8)
+}
+
+/// What the tiles of the last rows have in their colours and in their alpha, and the grey of those under them.
 const COLOUR: Vec3 = Vec3::new(1.0, HALF_STORED, 0.0);
 const ALPHA: f32 = 128.0 / 255.0;
 const GREY: Vec3 = Vec3::splat(HALF_STORED);
@@ -203,6 +208,8 @@ struct Mixed {
     corners: bool,
     alpha: f32,
     fade: Fade,
+    /// Whether the numbers of its fade count.
+    falls: bool,
     outside: bool,
     /// How far it is over the grey one, in metres.
     over: f32,
@@ -223,11 +230,20 @@ const USUAL: Mixed = Mixed {
     corners: false,
     alpha: 1.0,
     fade: ALIKE,
+    falls: false,
     outside: false,
     over: 0.1,
 };
 
-const MIXTURES: [Mixed; 10] = [
+/// Seen from right above it has three quarters less.
+const FALLS: Fade = Fade {
+    start: 0.0,
+    stop: 1.0,
+    start_alpha: 1.0,
+    stop_alpha: 0.25,
+};
+
+const MIXTURES: [Mixed; 11] = [
     USUAL,
     Mixed {
         factors: [6, 0],
@@ -256,15 +272,11 @@ const MIXTURES: [Mixed; 10] = [
         alpha: 0.5,
         ..USUAL
     },
-    // Seen from right above it has three quarters less. Smoke is soft over 0.3 metres, and this is half of that.
+    // Smoke is soft over 0.3 metres, and this is half of that.
     Mixed {
         over: 0.15,
-        fade: Fade {
-            start: 0.0,
-            stop: 1.0,
-            start_alpha: 1.0,
-            stop_alpha: 0.25,
-        },
+        fade: FALLS,
+        falls: true,
         ..USUAL
     },
     Mixed {
@@ -275,6 +287,12 @@ const MIXTURES: [Mixed; 10] = [
         outside: true,
         ..USUAL
     },
+    // A sign: its file has the numbers of a fade, and no flag that says that they count.
+    Mixed {
+        over: 0.15,
+        fade: FALLS,
+        ..USUAL
+    },
 ];
 
 impl Mixed {
@@ -283,9 +301,10 @@ impl Mixed {
         let test = self.cut.map_or(0, |_| 1 << 9 | 4 << 10);
         let shader = Shader::default();
         let mut flags = shader.flags;
-        if self.fade != ALIKE {
+        if self.falls {
             // As mist in the games, it leaves no depth. All that the second number has here is the flag for that.
             flags.second = 0;
+            flags = flags.with(ShaderFlag::FADES_BY_ANGLE);
         }
         let shader = Shader {
             kind: ShaderKind::NoLighting(Edges(3), self.fade),
@@ -411,7 +430,7 @@ pub fn files() -> Vec<(String, Vec<u8>)> {
         })
     });
     let mixed = MIXTURES.iter().enumerate().flat_map(|(column, mixed)| {
-        let at = middle(MIXED, column);
+        let at = mixed_at(column);
         [mixed.under(at), mixed.part(at)]
     });
     let texture = |name: &str, pixel: u32| {
@@ -621,10 +640,10 @@ fn change_eye(shown: &mut Shown, change: impl FnOnce(&mut EntityWorldMut<'_>)) {
 }
 
 /// Looks at each tile of the last row over its grey one, from right above. The numbers of a screen are mixed when the camera keeps
-/// what is brighter than white, as in every place of a game, and light with another one. So much is left of the tile that has an
-/// angle of its own at which it fades, because that is what mist has.
+/// what is brighter than white, as in every place of a game, and light with another one. So much is left of the tile that fades by
+/// the angle, because that is what mist does.
 fn mixes(shown: &mut Shown, camera: &CameraState, by_numbers: bool, left: f32) {
-    let at = |column| DIFFERENT + middle(MIXED, column);
+    let at = |column| DIFFERENT + mixed_at(column);
     let angle = (camera.place - at(7)).normalize().y;
     let counts = |light: Vec3| {
         if by_numbers {
@@ -646,6 +665,7 @@ fn mixes(shown: &mut Shown, camera: &CameraState, by_numbers: bool, left: f32) {
         over(ALPHA * (1.0 - 0.75 * angle) * left),
         grey,
         grey,
+        over(ALPHA),
     ];
     let picture = shown.picture();
     for (column, expected) in expected.into_iter().enumerate() {
@@ -679,7 +699,7 @@ pub fn mixing(shown: &mut Shown) {
             eye.remove::<(Hdr, DepthPrepass)>();
         });
 
-        let at = |column| DIFFERENT + middle(MIXED, column);
+        let at = |column| DIFFERENT + mixed_at(column);
         // Half of the way through this fog.
         let colour = Vec3::new(0.0, 0.0, 0.5);
         place(shown).fog = Some(FogState {

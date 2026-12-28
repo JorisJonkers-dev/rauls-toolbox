@@ -200,7 +200,9 @@ fn by_shader(material: &mut Material, shader: &Shader) {
     } else {
         None
     };
+    // Claim C53.
     if let ShaderKind::NoLighting(_, fade) = shader.kind
+        && flags.has(ShaderFlag::FADES_BY_ANGLE)
         && fade.is_there()
     {
         material.fade = Some(Fade {
@@ -519,7 +521,8 @@ mod tests {
             stop_alpha: 0.0,
             ..surface::Fade::default()
         };
-        let unlit = of(ShaderKind::NoLighting(edges, fade));
+        let falls = |kind| with(&[ShaderFlag::FADES_BY_ANGLE], kind, |_| {});
+        let unlit = falls(ShaderKind::NoLighting(edges, fade));
         let expected = Fade {
             cosines: [1.0, 0.0],
             alphas: [1.0, 0.0],
@@ -529,7 +532,9 @@ mod tests {
             (Shading::Unlit, Some(expected))
         );
         let without = ShaderKind::NoLighting(edges, surface::Fade::default());
-        assert_eq!(of(without).fade, None);
+        assert_eq!(falls(without).fade, None);
+        // Most signs have such numbers and no flag for them, and stay as they are when they are seen from the side.
+        assert_eq!(of(ShaderKind::NoLighting(edges, fade)).fade, None);
     }
 
     #[test]
