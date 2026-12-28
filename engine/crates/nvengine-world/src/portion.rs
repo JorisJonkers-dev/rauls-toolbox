@@ -11,6 +11,10 @@ use bevy::ecs::resource::Resource;
 
 /// How many bytes reach the card in a microsecond. An RX 7900 XTX with a Ryzen 7 5800X3D took 86 ms for 138 MB of textures.
 const BYTES: u32 = 1600;
+/// The most bytes that one frame gives to the card. What is on its way to the card lies in the part of the card's memory that the
+/// processor sees, which is 256 MiB on many machines, and up to three frames are on their way. When that part is full, every
+/// frame takes several times as long.
+const AT_ONCE: usize = 4 << 20;
 /// Which part of the portion everybody has, also when others were there first.
 const EACH: u32 = 4;
 
@@ -92,11 +96,11 @@ impl Portion {
         Duration::from_nanos(bytes as u64 * 1000 / u64::from(BYTES))
     }
 
-    /// How many bytes reach the card in the time that one frame may take.
+    /// How many bytes reach the card in the time that one frame may take, but never more than 4 MiB.
     #[must_use]
     pub fn bytes(&self) -> Option<usize> {
         let bytes = self.most?.as_micros() * u128::from(BYTES);
-        Some(usize::try_from(bytes).unwrap_or(usize::MAX))
+        Some(usize::try_from(bytes).map_or(AT_ONCE, |bytes| bytes.min(AT_ONCE)))
     }
 }
 
@@ -182,6 +186,7 @@ mod tests {
     fn the_card_gets_as_many_bytes_as_it_can_take_in_that_time() {
         let of = |micros| Portion::of(Some(Duration::from_micros(micros))).bytes();
         assert_eq!([of(0), of(250)], [Some(0), Some(400_000)]);
+        assert_eq!(of(20_000), Some(4 << 20));
         assert_eq!(Portion::default().bytes(), None);
         assert_eq!(Portion::on_the_way(400_000), Duration::from_micros(250));
     }
