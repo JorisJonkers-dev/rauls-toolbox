@@ -377,15 +377,10 @@ impl Trip {
         let is_of_this = |frame: &Frame| (first..=last).contains(&frame.number);
         let mut frames = self.watch.takes();
         frames.retain(is_of_this);
-        let is_hidden = |frame: &Frame| frame.happened(Happens::Hidden) > 0;
         let (hidden, frames) = frames.into_iter().partition(is_hidden);
         let mut stutters = self.watch.stutters();
         stutters.retain(|Stutter { frame, .. }| is_of_this(frame));
-        let (mut still, stutters): (Vec<_>, Vec<_>) = stutters
-            .into_iter()
-            .partition(|Stutter { frame, .. }| is_hidden(frame));
-        still.retain(|Stutter { frame, .. }| frame.took > STILL);
-        still.sort_by(is_longer);
+        let (still, stutters) = still_and_seen(stutters);
         let slow = stutters.iter().chain(&still).map(|Stutter { frame, .. }| {
             let systems = self.keeps.slow.during(&self.clock, frame);
             (frame.number, systems)
@@ -551,6 +546,21 @@ fn along(way: &[Vec3], metres: f32) -> Vec3 {
     let point = (metres / APART) as usize;
     let point = point.min(way.len().saturating_sub(2));
     way[point].lerp(way[point + 1], (metres / APART).fract())
+}
+
+/// Whether the loading screen covered this frame.
+fn is_hidden(frame: &Frame) -> bool {
+    frame.happened(Happens::Hidden) > 0
+}
+
+/// The late frames in which the loading screen stood still, the longest first, and those that the player saw.
+fn still_and_seen(stutters: Vec<Stutter>) -> (Vec<Stutter>, Vec<Stutter>) {
+    let (mut still, seen): (Vec<_>, Vec<_>) = stutters
+        .into_iter()
+        .partition(|Stutter { frame, .. }| is_hidden(frame));
+    still.retain(|Stutter { frame, .. }| frame.took > STILL);
+    still.sort_by(is_longer);
+    (still, seen)
 }
 
 #[cfg(test)]
