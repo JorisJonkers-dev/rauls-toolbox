@@ -31,12 +31,12 @@ Times of a Radeon RX 7900 XTX, by the [example](#the-example) at noon, at sunset
 
 | Quality | Mirror image | Surface |
 | --- | --- | --- |
-| `low` | 0.20 to 0.43 ms | drawn with other things |
-| `medium` | 0.22 to 0.42 ms | 0.15 to 0.23 ms |
-| `high` | 0.38 to 0.81 ms | 0.17 to 0.31 ms |
-| `ultra` | 0.43 to 0.90 ms | 0.18 to 0.38 ms |
+| `low` | 0.24 to 0.26 ms | drawn with other things |
+| `medium` | 0.26 to 0.29 ms | 0.15 to 0.27 ms |
+| `high` | 0.31 to 0.35 ms | 0.17 to 0.36 ms |
+| `ultra` | 0.38 to 0.45 ms | 0.19 to 0.41 ms |
 
-Water needs the depths of the scene before it is drawn. That picture costs 0.04 ms more, with every step.
+Water needs the depths of the scene before it is drawn. That picture costs 0.02 ms more, with every step.
 
 ## How it looks
 
