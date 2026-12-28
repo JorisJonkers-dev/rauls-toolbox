@@ -49,6 +49,7 @@ pub fn count(name: &str, bones: &JointedBones, figure: &Figure, all: &mut Parts)
         }
     }
     let Some(limbs) = Limbs::of(bones, 1.0) else {
+        add(END, "it does not fall, because nothing can move it");
         return;
     };
     // Only let go, pushed over, and thrown away, each by so much for every kilogram.
@@ -204,6 +205,7 @@ fn the_joints_of_a_made_up_skeleton_are_counted() {
     };
     let body = |bone: &str| BoneBody {
         bone: bone.to_owned(),
+        mass: 1.0,
         ..BoneBody::default()
     };
     let end = |bone, x, turned: f32| BoneEnd {
@@ -264,6 +266,15 @@ fn the_joints_of_a_made_up_skeleton_are_counted() {
     all.clear();
     count(name, &bones, &figure, &mut all);
     assert_eq!(all.get(&(TREE, "no tree")), Some(&1));
+    // One that nothing can move.
+    for bone in &mut bones.bones {
+        bone.mass = 0.0;
+    }
+    all.clear();
+    count(name, &bones, &figure, &mut all);
+    let stays = "it does not fall, because nothing can move it";
+    assert_eq!(all.get(&(END, stays)), Some(&1));
+    assert!(all.keys().all(|(what, _)| *what != ENERGY));
     all.clear();
     count(name, &JointedBones::default(), &figure, &mut all);
     assert!(all.is_empty());

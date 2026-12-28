@@ -386,6 +386,19 @@ fn a_body_without_shapes_falls_too() {
     assert!(fallen.rests && is_sound(&worst), "{ticks} {worst:?}");
 }
 
+/// Nothing can move a body of 0 kilograms, so a skeleton of nothing else has no limbs. One among others falls with them.
+#[test]
+fn a_skeleton_that_nothing_can_move_has_no_limbs() {
+    let mut bones = limbs(&UPRIGHT);
+    let parts = bones.bones.len();
+    bones.bones[0].mass = 0.0;
+    assert_eq!(Limbs::of(&bones, 1.0).unwrap().parts.len(), parts);
+    for bone in &mut bones.bones {
+        bone.mass = 0.0;
+    }
+    assert_eq!(Limbs::of(&bones, 1.0), None);
+}
+
 /// The chest is hit from the front: it goes back before the feet do, and the whole body gets no more than the push.
 #[test]
 fn a_push_moves_the_part_that_it_hits_the_most() {

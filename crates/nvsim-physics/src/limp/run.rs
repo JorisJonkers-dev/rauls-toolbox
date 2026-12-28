@@ -16,8 +16,9 @@ use crate::PhysicsEvent;
 use crate::around::{Around, Move};
 use crate::cache::SolidsCache;
 use crate::cell::CellKey;
+use crate::events::{fell, rests, stays};
 use crate::rules::Rules;
-use crate::stores::fallen::{FALLEN, lies};
+use crate::stores::fallen::FALLEN;
 
 /// Every so many ticks a body that lies still is asked whether anything still holds it.
 const LOOKS: u64 = 60;
@@ -31,7 +32,8 @@ pub struct Limp {
     pub room: bool,
     /// Where they stand. It counts only in the tick in which they begin to fall.
     pub stands: Stands,
-    /// What their body consists of. Nothing when nobody can read its skeleton: then it stays as it is.
+    /// What their body consists of. Nothing when nothing can move it, or when nobody can read its skeleton: then it stays as it
+    /// is.
     pub limbs: Option<Arc<Limbs>>,
 }
 
@@ -87,6 +89,7 @@ impl<E: From<PhysicsEvent>, A: Around<E>> SimSystem<E> for Fall<A> {
         }
         let mut around = BTreeMap::new();
         let mut done = Vec::new();
+        let mut said: Vec<PhysicsEvent> = Vec::new();
         for (id, was) in bodies {
             let Some(limp) = self.around.limp(change, id) else {
                 continue;
@@ -96,7 +99,10 @@ impl<E: From<PhysicsEvent>, A: Around<E>> SimSystem<E> for Fall<A> {
                 // Nothing is known that could fall, so this is done once and costs nothing from then on.
                 fallen.begins = None;
                 fallen.rests = true;
-                done.push((id, was.rests, fallen, None));
+                if !was.rests {
+                    said.push(stays::Event { body: id }.into());
+                }
+                done.push((id, fallen, None));
                 continue;
             };
             let is_new = fallen.begins.is_some() && fallen.parts.is_empty();
@@ -112,6 +118,8 @@ impl<E: From<PhysicsEvent>, A: Around<E>> SimSystem<E> for Fall<A> {
             });
             if is_new {
                 fallen.finds_room(limbs, &limp.stands, solids);
+                let hit = fallen.begins.unwrap_or_default().hit;
+                said.push(fell::Event { body: id, hit }.into());
             }
             if fallen.rests && fallen.begins.is_none() {
                 if step::is_held(&fallen, limbs, &self.rules, solids) {
@@ -120,20 +128,22 @@ impl<E: From<PhysicsEvent>, A: Around<E>> SimSystem<E> for Fall<A> {
                 fallen.wake();
             }
             fall_on(&mut fallen, limbs, &self.rules, seconds, solids);
+            if fallen.rests && !was.rests {
+                said.push(rests::Event { body: id }.into());
+            }
             if fallen != was {
                 let place = place(&fallen, limbs);
-                done.push((id, was.rests, fallen, place));
+                done.push((id, fallen, place));
             }
         }
-        for (id, rested, fallen, place) in done {
-            let comes_to_rest = fallen.rests && !rested;
+        for (id, fallen, place) in done {
             change.write(FALLEN).insert(id, fallen);
-            if comes_to_rest {
-                lies(change, id);
-            }
             if let Some(place) = place {
                 self.around.moved(change, id, place);
             }
+        }
+        for event in said {
+            change.emit(event.into());
         }
         self.cache.end_tick();
     }

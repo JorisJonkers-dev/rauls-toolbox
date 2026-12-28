@@ -15,7 +15,7 @@ use nvsim_testkit::Plugins;
 
 use super::*;
 use crate::around::{Around, Moving};
-use crate::events::{fell, rests};
+use crate::events::{fell, rests, stays};
 use crate::stores::fallen::{FALLEN, fall as fall_down};
 use crate::testing::{WORLD, id, stores};
 use crate::{CellKey, Contents, PhysicsEvent, SolidsCache};
@@ -211,6 +211,11 @@ fn a_body_without_limbs_stays_as_it_is() {
     assert!(game.body().rests && game.body().begins.is_none());
     let new = game.stores.get(FALLEN).changed_since(mark);
     assert!(new.changed.is_empty() && new.added.is_empty());
+    // It never fell, and that is said once, also when somebody pushes it again.
+    game.change(|change| fall_down(change, id(1), Hit::default()))
+        .unwrap();
+    game.go(1);
+    assert_eq!(game.said(), [stays::Event { body: id(1) }.into()]);
 }
 
 #[test]

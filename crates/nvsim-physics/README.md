@@ -17,7 +17,7 @@ Role: `domain`. No file, no clock, no process. The design is in [engine-extensio
 | `src/around.rs` | `Around`: what this domain asks of the others. `Move`: the system `physics.move` |
 | `src/stores/motion.rs` | How every body moves, with `throw`. The command and the event are in `src/commands/` and `src/events/` |
 | `src/limp/` | Bodies that fall down limp. `Limbs`: the parts and the joints, made from the skeleton file. `Fallen`: where the parts are. `fall_on`: where they are one tick later. `Fall`: the system `physics.fall` |
-| `src/stores/fallen.rs` | Who has fallen, with `fall`. The command `fall` and the events `fell` and `rests` are beside those of the other store |
+| `src/stores/fallen.rs` | Who has fallen, with `fall`. The command `fall` and the events `fell`, `rests` and `stays` are beside those of the other store |
 | `src/section.rs` | The section `physics` of a save, and `Motions` for the repair in a session |
 | `tests/game/mod.rs` | A small game with this domain and no other: the pattern for an `Around` |
 
@@ -68,6 +68,7 @@ Whoever dies, or is let go by a key or a mod, is no post any more but the parts 
 | Case | What happens |
 | --- | --- |
 | The skeleton has no body at all | One box around all bones falls over in one piece (`JointedBones::or_one_for_all` of `nvdata-nif`). It gets the start of a turn, because it would stand like a chair |
+| No body of the skeleton has a weight | Nothing can move it, so nobody falls: the event `stays` says so |
 | Nobody can read the skeleton | The person stays as they stand. They are looked at once and cost nothing from then on |
 | The skeleton is another one than when the body fell, because a mod has changed | The body stays where it is |
 | No joint holds a body to the others, or the reader has left one out | The parts that hang together fall, and the bone of the other one goes with the bone above it |
