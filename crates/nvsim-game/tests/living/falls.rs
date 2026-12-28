@@ -8,8 +8,11 @@ use nvdata_testkit::plugin_file::RecordSpec;
 use nvsim_actors::commands::change_value;
 use nvsim_actors::stores::values::ValueChange;
 use nvsim_actors::{ActorCommand, ActorValue};
-use nvsim_physics::limp::Fallen;
+use nvsim_physics::PhysicsCommand;
+use nvsim_physics::commands::fall;
+use nvsim_physics::limp::{Fallen, Hit};
 use nvsim_physics::stores::fallen::FALLEN;
+use nvsim_testkit::looks::{CreatureSpec, creature};
 use nvsim_testkit::records::healthy;
 use nvsim_testkit::{UPRIGHT, limbs};
 
@@ -26,6 +29,8 @@ const SHAPE: u32 = 0x5b;
 const STIFF: [u32; 2] = [0x43, 0x5c];
 const LOST: [u32; 2] = [0x44, 0x5d];
 const ROOTED: [u32; 2] = [0x45, 0x5e];
+/// A creature with the bones of a person, which is twice as large.
+const BEAST: [u32; 2] = [0x46, 0x5f];
 /// As far from the player as nothing is that is near.
 const FAR: u32 = 0x42;
 
@@ -35,6 +40,8 @@ fn game() -> Played {
         put.sig = *b"ACHR";
         put
     };
+    let mut beast = put(BEAST[0], BEAST[1], [1400.0, 1300.0, 0.0]);
+    beast.sig = *b"ACRE";
     let people = vec![
         put(BEN, PERSON, [1200.0, 1000.0, 0.0]),
         put(STATUE, SHAPE, [1000.0, 1300.0, 0.0]),
@@ -42,6 +49,7 @@ fn game() -> Played {
         put(STIFF[0], STIFF[1], [1200.0, 1300.0, 0.0]),
         put(LOST[0], LOST[1], [1200.0, 700.0, 0.0]),
         put(ROOTED[0], ROOTED[1], [1400.0, 700.0, 0.0]),
+        beast,
     ];
     let with = |local, skeleton: &[u8]| {
         healthy(RecordSpec::new(b"NPC_", local), 100).sub(b"MODL", skeleton)
@@ -52,6 +60,14 @@ fn game() -> Played {
         with(STIFF[1], b"bare.nif\0"),
         with(LOST[1], b"lost.nif\0"),
         with(ROOTED[1], b"rooted.nif\0"),
+        creature(
+            BEAST[1],
+            &CreatureSpec {
+                skeleton: "characters\\_male\\skeleton.nif".to_owned(),
+                size: 2.0,
+                ..CreatureSpec::default()
+            },
+        ),
     ];
     let mut game = street(people, Vec::new(), &objects);
     game.lab(comes(0, [1000.0, 1000.0, 0.0]));
@@ -126,6 +142,23 @@ fn whose_skeleton_has_no_bodies_falls_over_in_one_piece() {
         let stays = fallen(&game, person).unwrap();
         assert!(stays.rests && stays.parts.is_empty(), "{stays:?}");
     }
+}
+
+#[test]
+fn a_creature_falls_with_its_own_bones_in_its_own_size() {
+    let mut game = game();
+    for body in [BEN, BEAST[0]].map(of) {
+        let hit = Hit::default();
+        game.lab(PhysicsCommand::from(fall::Command { body, hit }));
+    }
+    game.ticks(1);
+    let hip = |local| {
+        let falls = fallen(&game, local).unwrap();
+        assert_eq!(falls.parts.len(), limbs(&UPRIGHT).bones.len());
+        falls.origin[2] + falls.parts[0].at[2]
+    };
+    let (person, beast) = (hip(BEN), hip(BEAST[0]));
+    assert!((beast / person - 2.0).abs() < 0.05, "{person} {beast}");
 }
 
 #[test]
