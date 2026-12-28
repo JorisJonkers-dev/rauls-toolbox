@@ -110,6 +110,8 @@ This draws it into memory and compares where each thing is with where it has to 
 - In a room the light around, the light from one side and all lamps are added in the numbers that the files have, as in the
   light of a weather outside, and the fog is mixed in them too, in a room and outside. That the games do so is a
   `[hypothesis]`. With `graphics.natural-shading` a side that a light only grazes is as light as in the real world.
+- A lamp with a model shines from the place in the model that is made for it. So a fire in a barrel lights the ground around the
+  barrel, and not only what is below its foot.
 - However many lamps there are, none goes out because another one comes near. How far away lamps still give light can be set:
   `graphics.light-distance`, in metres. It is 0 as long as nobody changes it, and then every lamp does.
 - Things and people have the bumps and the glow of their textures, and shine with the setting `graphics.specular`. Glass, beams
@@ -130,8 +132,8 @@ This draws it into memory and compares where each thing is with where it has to 
 - One light from the sun or the moon, one from the whole sky, and lamps. No smooth edges and no water.
 - How the light of a lamp gets less on its way, how a lamp flickers and pulses, how a fog grows and from where the light of a
   room comes is not known for the game. What is seen are the best guesses, and each is a `[hypothesis]` in the text of [rooms
-  and lamps](../../specs/light/rooms-and-lamps.md). The requests `lamp-falloff`, `lamp-flicker` and `room-shadows` ask for
-  them, and one for the fog is planned.
+  and lamps](../../specs/light/rooms-and-lamps.md). The requests `lamp-falloff`, `lamp-flicker`, `lamp-in-its-model` and
+  `room-shadows` ask for them, and one for the fog is planned.
 - The glow of a lamp, which its record can have beside its light, is not drawn.
 - The things rest, and only the people move. Particles and animation inside a model are left out. Of the textures of a thing
   those for the surroundings and for the height are not drawn. The log names once each kind of what the models have and the

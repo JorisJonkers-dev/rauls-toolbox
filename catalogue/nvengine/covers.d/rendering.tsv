@@ -9,6 +9,7 @@ engine/crates/nvengine-places/src/light/flicker.rs::a_lamp_is_the_same_at_the_sa
 engine/crates/nvengine-places/src/light/flicker.rs::every_mark_takes_light_away_and_never_adds_some_or_jumps	rendering.lighting.flicker_and_pulse
 engine/crates/nvengine-places/src/light/lamp.rs::a_spot_shines_down_in_a_cone_and_turns_with_its_lamp	rendering.lighting.spotlights
 engine/crates/nvengine-places/src/light/lamp.rs::every_value_of_a_lamp_is_in_the_scene	rendering.lighting.lamps rendering.lighting.negative_lamps
+engine/crates/nvengine-places/src/light/tests.rs::a_lamp_shines_from_the_node_that_its_model_has_for_it	rendering.lighting.lamps
 engine/crates/nvengine-places/src/light/tests.rs::a_lamp_that_is_switched_is_out_and_on_in_the_same_frame_and_no_other_one_changes	rendering.lighting.lamps rendering.lighting.many_lamps
 engine/crates/nvengine-places/src/light/tests.rs::a_limit_makes_far_lamps_darker_and_takes_none_away_that_is_near	rendering.lighting.lamp_fade rendering.lighting.many_lamps
 engine/crates/nvengine-places/src/light/tests.rs::a_room_has_its_light_and_its_fog_and_outside_there_is_that_of_the_weather	rendering.lighting.ambient_light rendering.lighting.room_light rendering.sky.distance_fog

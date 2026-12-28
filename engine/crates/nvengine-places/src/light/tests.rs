@@ -2,10 +2,16 @@
 
 //! The light in an app without a window. The rows are made up and handed in where the simulation would give them.
 
+use std::sync::Arc;
+
 use bevy::math::Vec3;
 use bevy::time::TimeUpdateStrategy;
+use nvdata_nif::figure::{Figure, Node};
+use nvdata_nif::model::Transform;
+use nvdata_testkit::TempDir;
+use nvdata_testkit::modfolder::ModFolder;
 use nvengine_actors::ActorPlugins;
-use nvengine_assets::AssetPlugins;
+use nvengine_assets::{AssetPlugins, AssetSource, GameFiles, Layers};
 use nvengine_input::InputPlugins;
 use nvengine_loop::LoopPlugins;
 use nvengine_mirror::MirrorPlugins;
@@ -364,6 +370,97 @@ fn the_sky_of_the_original_is_over_the_land_with_its_light_and_not_over_a_room()
     assert_eq!(seen(inside(HALL), Some(0.5), vec![]), (of_the_hall, None));
     // With the real sky, or without a weather, there is none.
     assert_eq!(seen(street, None, vec![]), (None, None));
+}
+
+/// The file of a lamp whose light is one metre to the east and two metres up, in a node with this name. That one hangs in
+/// another one, which is turned.
+fn torch(name: &str) -> Vec<u8> {
+    let foot = Node {
+        name: "Foot".to_owned(),
+        transform: Transform {
+            rotation: [[0.0, 1.0, 0.0], [-1.0, 0.0, 0.0], [0.0, 0.0, 1.0]],
+            ..Transform::default()
+        },
+        ..Node::default()
+    };
+    let light = Node {
+        name: name.to_owned(),
+        parent: Some(0),
+        transform: Transform {
+            translation: [0.0, 70.0, 140.0],
+            ..Transform::default()
+        },
+        ..Node::default()
+    };
+    let figure = Figure {
+        nodes: vec![foot, light],
+        ..Figure::default()
+    };
+    figure.to_file().unwrap().write().unwrap()
+}
+
+#[test]
+fn a_lamp_shines_from_the_node_that_its_model_has_for_it() {
+    let dir = TempDir::new("lamps");
+    let kinds = ["AttachLight", "AttachLight02", "AttachLighter"];
+    let path = |name: &str| format!("meshes\\made\\{name}.nif");
+    let mut folder = ModFolder::new(dir.path().join("Mod"));
+    for name in kinds {
+        folder = folder.file(&path(name), &torch(name));
+    }
+    let source = AssetSource::mount(&Layers {
+        folders: vec![("Mod".to_owned(), folder.write())],
+        ..Layers::default()
+    });
+    let mut app = app();
+    app.insert_resource(GameFiles(Arc::new(source)));
+
+    // Each stands one metre to the east, looks to the east and is twice as large.
+    let turn = Turn::new([0.0, 0.0, std::f32::consts::FRAC_PI_2]).unwrap();
+    let lamp = HangingLamp {
+        turn,
+        ..hangs([70.0, 0.0, 0.0])
+    };
+    let row = |name: Option<&str>, size: f32| ReferenceRow {
+        base: lamp.lamp,
+        model: name.map(|name| path(name).into()),
+        position: lamp.position,
+        turn,
+        size: Size::new(size).unwrap(),
+        space: Some(lamp.space),
+        is_disabled: false,
+    };
+    let rows = (1..).zip(kinds.map(|name| row(Some(name), 2.0)));
+    let rows = rows.chain([(4, row(None, 2.0))]).collect();
+    let mut next = app.world_mut().resource_mut::<Next>();
+    next.references = vec![delta(rows, vec![], &[])];
+    let hang = delta((1..5).map(|local| (local, lamp)).collect(), vec![], &[]);
+    let at_first = lamps(&mut app, vec![hang]);
+    assert_eq!(ids(&at_first), [1, 2, 3, 4]);
+
+    let foot = Vec3::X;
+    // What is in the east of the model is in the south now.
+    let node = foot + 2.0 * Vec3::new(0.0, 2.0, 1.0);
+    let settles = |app: &mut App, wanted: [Vec3; 4]| {
+        let begun = std::time::Instant::now();
+        loop {
+            app.update();
+            let places: Vec<Vec3> = shown(app).iter().map(|(_, lamp)| lamp.place).collect();
+            let is_close = |(one, other): (&Vec3, &Vec3)| one.distance(*other) < 1e-4;
+            if places.iter().zip(&wanted).all(is_close) {
+                return;
+            }
+            assert!(begun.elapsed().as_secs() < 60, "{places:?}");
+            std::thread::yield_now();
+        }
+    };
+    settles(&mut app, [node, node, foot, foot]);
+
+    // Another size, and another model without such a node.
+    let mut next = app.world_mut().resource_mut::<Next>();
+    let others = vec![(1, row(Some(kinds[0]), 1.0)), (2, row(Some(kinds[2]), 2.0))];
+    next.references = vec![delta(vec![], others, &[])];
+    settles(&mut app, [(foot + node) / 2.0, foot, foot, foot]);
 }
 
 /// The body of the player here.

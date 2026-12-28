@@ -21,9 +21,12 @@ const CONE: f32 = 90.0;
 
 /// The lamp between its last two ticks, so many seconds after the start of the game. Nothing for one that gives no light, or
 /// whose radius or strength is no number: a damaged file must not spoil the rest of the picture.
+///
+/// Its model says how far the light is from the place of the lamp, before the lamp is turned.
 pub fn state(
     id: FormId,
     [previous, current]: [&HangingLamp; 2],
+    off: Vec3,
     fraction: f32,
     seconds: f64,
 ) -> Option<LampState> {
@@ -56,16 +59,21 @@ pub fn state(
         .filter(|exponent| exponent.is_finite() && *exponent > 0.0);
     let shadow = LampMark::SpotShadow.is_in(shines.marks);
     let is_spot = shadow || LampMark::Spot.is_in(shines.marks);
-    let spot = is_spot.then(|| {
+    // Most lamps are a place and no more, so nobody works out how those are turned.
+    let turn = (is_spot || off != Vec3::ZERO).then(|| {
         let [before, after] = [previous, current].map(|lamp| turn_to_bevy(lamp.turn.radians()));
+        before.slerp(after, fraction)
+    });
+    let turn = turn.unwrap_or_default();
+    let spot = is_spot.then(|| {
         let cone = Some(shines.field_of_view).filter(|angle| *angle > 0.0);
         SpotState {
-            direction: before.slerp(after, fraction) * direction_to_bevy(SPOT),
+            direction: turn * direction_to_bevy(SPOT),
             angle: cone.unwrap_or(CONE).min(360.0).to_radians(),
         }
     });
     Some(LampState {
-        place: from.lerp(to, fraction),
+        place: from.lerp(to, fraction) + turn * off,
         colour,
         radius: shines.radius / UNITS,
         exponent: exponent.unwrap_or(1.0),
@@ -89,7 +97,7 @@ mod tests {
         lamp.shines.marks = marks
             .iter()
             .fold(Marks::default(), |all, mark| all.with(*mark as u8, true));
-        state(id(0, 1), [&lamp, &lamp], 0.0, 0.0).unwrap()
+        state(id(0, 1), [&lamp, &lamp], Vec3::ZERO, 0.0, 0.0).unwrap()
     }
 
     #[test]
@@ -116,7 +124,7 @@ mod tests {
         let mut lamp = hangs([0.0; 3]);
         for none in [0.0, f32::NAN, f32::INFINITY] {
             lamp.shines.falloff_exponent = none;
-            let shown = state(id(0, 1), [&lamp, &lamp], 0.0, 0.0).unwrap();
+            let shown = state(id(0, 1), [&lamp, &lamp], Vec3::ZERO, 0.0, 0.0).unwrap();
             assert_eq!(shown.exponent, 1.0);
         }
     }
@@ -135,7 +143,7 @@ mod tests {
         for change in change {
             let mut lamp = hangs([0.0; 3]);
             change(&mut lamp);
-            assert_eq!(state(id(0, 1), [&lamp, &lamp], 0.0, 0.0), None);
+            assert_eq!(state(id(0, 1), [&lamp, &lamp], Vec3::ZERO, 0.0, 0.0), None);
         }
     }
 
@@ -156,7 +164,7 @@ mod tests {
         // A quarter about X, clockwise from its positive end, turns what points down to the south.
         lamp.turn = Turn::new([std::f32::consts::FRAC_PI_2, 0.0, 0.0]).unwrap();
         let shown = |fraction| {
-            let shown = state(id(0, 1), [&before, &lamp], fraction, 0.0).unwrap();
+            let shown = state(id(0, 1), [&before, &lamp], Vec3::ZERO, fraction, 0.0).unwrap();
             shown.spot.unwrap()
         };
         assert!((shown(1.0).angle.to_degrees() - CONE).abs() < 1e-3);
@@ -172,7 +180,7 @@ mod tests {
         let before = lamp;
         lamp.position = Position::new([140.0, 0.0, 0.0]).unwrap();
         let place = |lamp: &HangingLamp| {
-            let shown = state(id(0, 1), [&before, lamp], 0.25, 0.0);
+            let shown = state(id(0, 1), [&before, lamp], Vec3::ZERO, 0.25, 0.0);
             shown.unwrap().place
         };
         assert_eq!(place(&lamp), Vec3::X * 0.5);

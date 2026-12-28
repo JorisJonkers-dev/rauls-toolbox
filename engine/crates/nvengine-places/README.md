@@ -77,6 +77,8 @@ All of them count while playing. The numbers, and that the finer land is the nea
 
 **The lamps.** The number that a placed lamp has for its radius is added to the radius of its lamp, and the fade multiplies the number of the colour, not the light: a fade of 2 shows a wall with twice the number. Every lamp of a room is in the scene when it is on, and outside every lamp of the cells that are shown and of one more all around. None is ever left out because there are too many. Only the lamps that are other ones now are written again. One that is switched off is out in the frame that shows its tick.
 
+**A lamp with a model** shines from the node that the model has for it, such as over the rim of a burning barrel, and that is a `[hypothesis]`: claim C36 of [rooms-and-lamps.md](../../../specs/light/rooms-and-lamps.md). [`model.rs`](src/light/model.rs) reads the place of that node, once for each model. Until the file is there the lamp shines from its foot. When an animation turns that node, the light does not go along yet.
+
 **Flicker and pulse** are functions of the time of the game and of the id of the lamp. So a lamp looks the same on every machine and after a load, and it rests while the game does. They are in [`flicker.rs`](src/light/flicker.rs), which the request `lamp-flicker` will change and nothing else.
 
 | Setting | Says | Default |

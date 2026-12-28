@@ -10,6 +10,7 @@
 //! | --- | --- |
 //! | `room.rs` | The light and the fog of a room |
 //! | `lamp.rs` | One lamp: its light, its place and its cone |
+//! | `model.rs` | Where the light is in the model of a lamp |
 //! | [`flicker`] | How a lamp flickers and pulses: the request `lamp-flicker` |
 //! | [`settings`] | How far away lamps still give light |
 //!
@@ -26,6 +27,7 @@
 
 pub mod flicker;
 mod lamp;
+mod model;
 mod room;
 pub mod settings;
 #[cfg(test)]
@@ -39,9 +41,10 @@ use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::schedule::common_conditions::resource_exists;
 use bevy::ecs::system::{Res, ResMut};
 use nvdata_resolve::FormId;
+use nvengine_assets::Loads;
 use nvengine_loop::{Deltas, Frame, RunningGame, Stage, follow as follow_rows};
 use nvengine_render::place::{LampState, SourceId};
-use nvengine_render::{CameraState, Place};
+use nvengine_render::{CameraState, Place, Scene};
 use nvengine_settings::{Settings, declare};
 use nvengine_sky::{WeatherDome, WeatherFog, WeatherSystems};
 use nvengine_world::axes::to_plugin;
@@ -58,6 +61,7 @@ use nvsim_world::Space;
 struct Lights {
     rooms: BTreeMap<FormId, LitRoom>,
     lamps: BTreeMap<FormId, Kept>,
+    models: model::Models,
     /// The lamps whose row the last tick changed. All others have two equal rows.
     moving: Vec<FormId>,
     /// The lamps that have to be worked out again.
@@ -122,16 +126,19 @@ impl Lights {
         }
         if delta.full {
             self.due.extend(self.lamps.keys());
+            self.models.due.extend(self.lamps.keys());
             self.lamps.clear();
         }
         for id in &delta.removed {
             self.lamps.remove(id);
             self.due.insert(*id);
+            self.models.due.insert(*id);
         }
         for (id, row) in &delta.added {
             let [previous, current] = [*row; 2];
             self.lamps.insert(*id, Kept { previous, current });
             self.due.insert(*id);
+            self.models.due.insert(*id);
         }
         for (id, row) in &delta.changed {
             if let Some(kept) = self.lamps.get_mut(id) {
@@ -232,7 +239,8 @@ fn show_lamps(
             .get(id)
             .filter(|kept| view.is_some_and(|view| view.has(&kept.current)));
         let state = kept.and_then(|Kept { previous, current }| {
-            let state = lamp::state(*id, [previous, current], frame.fraction, seconds)?;
+            let off = lights.models.off(*id);
+            let state = lamp::state(*id, [previous, current], off, frame.fraction, seconds)?;
             dim(state, &camera, limit)
         });
         let source = SourceId {
@@ -282,12 +290,17 @@ pub fn register(app: &mut App) {
     declare(app, settings::defs());
     follow_rows::<RoomRow>(app);
     follow_rows::<LampRow>(app);
+    app.add_plugins(model::ReadsModels);
+    let models = (model::ask, model::take_in)
+        .chain()
+        .run_if(resource_exists::<Loads<model::Shines>>)
+        .run_if(resource_exists::<Scene>);
     let show = (show_room, show_lamps)
         .run_if(resource_exists::<CameraSpace>)
         .run_if(resource_exists::<Place>);
     app.init_resource::<Lights>().add_systems(
         Update,
-        (follow, show)
+        (follow, models, show)
             .chain()
             .after(Stage::Mirror)
             .after(CameraSystems)

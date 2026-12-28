@@ -28,7 +28,7 @@ notes = "Original: a room has an ambient colour, a directed light and fog, and s
 id = "lamps"
 title = "Lights surfaces from lamps with a radius, a colour and a falloff"
 status = "partial"
-notes = "Original: [documented] GECK Wiki, GetLightTraitNumeric. RTX: lamps of the game become traced lights, and a lamp inside its fixture lights the room [documented] New Vegas RTX README and releases. Built: the lamps of a cell light things, people and the ground by their radius, colour, falloff exponent and fade. The curve is [hypothesis], and settled by the request lamp-falloff. Missing: the glow that a lamp can have beside its light. Needs: rendering.materials.colour_and_shape_maps."
+notes = "Original: [documented] GECK Wiki, GetLightTraitNumeric. RTX: lamps of the game become traced lights, and a lamp inside its fixture lights the room [documented] New Vegas RTX README and releases. Built: the lamps of a cell light things, people and the ground by their radius, colour, falloff exponent and fade. The curve is [hypothesis], and settled by the request lamp-falloff. A lamp with a model shines from the node that its model has for it, a [hypothesis] of the request lamp-in-its-model. Missing: the glow that a lamp can have beside its light, and a light that goes round with an animation. Needs: rendering.materials.colour_and_shape_maps."
 
 [[item]]
 id = "many_lamps"
