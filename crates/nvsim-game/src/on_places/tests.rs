@@ -236,6 +236,13 @@ fn game(more: &[Vec<u8>]) -> Simulation {
 /// The same after a player has come into the room.
 fn played(more: &[Vec<u8>]) -> Simulation {
     let mut game = game(more);
+    comes_near(&mut game);
+    game.sim_mut().run(3, |_| {});
+    game
+}
+
+/// A player comes into the room.
+fn comes_near(game: &mut Simulation) {
     let command = join::Command {
         player: PeerId(1),
         character: CharacterId(1),
@@ -244,9 +251,7 @@ fn played(more: &[Vec<u8>]) -> Simulation {
         at: [500.0, 600.0, 0.0],
         around: 0,
     };
-    lab::send(&mut game, 1, ActorCommand::from(command).into());
-    game.sim_mut().run(3, |_| {});
-    game
+    lab::send(game, 1, ActorCommand::from(command).into());
 }
 
 fn near(is: [f32; 3], wanted: [f32; 3]) {
@@ -380,6 +385,33 @@ fn a_way_is_read_from_the_two_animations_and_only_from_whole_ones() {
 }
 
 #[test]
+fn what_is_read_beforehand_leaves_no_file_for_a_tick_and_changes_no_result() {
+    let play = |reads: bool| {
+        let mut game = self::game(&[]);
+        if reads {
+            let files = files_of_places(game.sim().world().stores().forms());
+            // One of them is gone.
+            assert_eq!(files.len(), 4, "{files:?}");
+            for file in &files {
+                game.models().warm_place(file);
+            }
+        }
+        comes_near(&mut game);
+        let digests = (0..60).map(|_| {
+            game.sim_mut().run(1, |_| {});
+            game.sim().world().hash(Precision::Exact)
+        });
+        let digests: Vec<_> = digests.collect();
+        assert_eq!(seats(&game).len(), 1);
+        (digests, game.models().late())
+    };
+    let ((late, many), (early, few)) = (play(false), play(true));
+    assert_eq!(late, early);
+    // The chair, and how she comes and rests. What is solid of the chair is read for itself.
+    assert_eq!(many - few, 3);
+}
+
+#[test]
 fn a_file_that_is_missing_or_damaged_is_named_and_gives_nothing() {
     let models = Arc::new(Models::default());
     models.read_with(|path| match path {
@@ -387,8 +419,8 @@ fn a_file_that_is_missing_or_damaged_is_named_and_gives_nothing() {
         _ => read(path),
     });
     let places = Places::new(Arc::clone(&models));
-    assert_eq!(places.of_model("Meshes\\Made\\Chair.nif").len(), 2);
-    assert_eq!(places.of_model("meshes\\made\\bad.nif").len(), 0);
+    assert_eq!(marks_of(&models, "Meshes\\Made\\Chair.nif", true).len(), 2);
+    assert_eq!(marks_of(&models, "meshes\\made\\bad.nif", true).len(), 0);
     assert_eq!(places.way("meshes\\made\\gone.kf", RESTS_FILE), None);
     let said: Vec<_> = models.left_out().iter().map(ToString::to_string).collect();
     assert_eq!(said.len(), 2, "{said:?}");

@@ -2,7 +2,7 @@
 
 //! [`Idles`]: which animation the files give somebody who sits or lies.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use nvdata_resolve::FormId;
@@ -100,6 +100,18 @@ impl Idles {
         }
         None
     }
+
+    /// The file of every animation that somebody can ever play by this tree, for whoever reads them before he does.
+    #[must_use]
+    pub fn files(&self, forms: Forms<'_>) -> BTreeSet<Arc<str>> {
+        let mut files = BTreeSet::new();
+        let mut waiting = self.top.clone();
+        while let Some(id) = waiting.pop() {
+            files.extend(forms.get::<Idle>(id).and_then(|idle| idle.file.clone()));
+            waiting.extend(self.inside.get(&id).into_iter().flatten());
+        }
+        files
+    }
 }
 
 /// The animations of a group, each behind the one that it names. Several can name the same one, or none, when several
@@ -187,6 +199,10 @@ mod tests {
         let gun = (0x13, "meshes\\made\\gun.kf".to_owned());
         assert_eq!(picked(&game, &[SITS, LIES]), (Some(gun), vec![]));
         assert_eq!(picked(&game, &[LIES]), (None, vec![]));
+        let forms = Forms::new(&game);
+        let files = Idles::of(forms).files(forms);
+        let files: Vec<_> = files.iter().map(|file| &file[12..]).collect();
+        assert_eq!(files, ["Chair.KF", "gun.kf", "late.kf"]);
     }
 
     #[test]
@@ -213,6 +229,8 @@ mod tests {
                 is_not
             }),
         ]);
+        let forms = Forms::new(&game);
+        assert_eq!(Idles::of(forms).files(forms).len(), 0);
         assert_eq!(picked(&game, &[SITS, 7]), (None, vec![]));
     }
 
