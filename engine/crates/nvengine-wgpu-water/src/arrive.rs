@@ -213,7 +213,7 @@ mod tests {
         arrivals.begins(&all, &RenderLayers::default());
         let mut things = RenderVisibleEntitiesClass::default();
         arrivals.go_on(&mut things, &all);
-        assert!(things.added_entities.is_empty());
+        assert_eq!(things.added_entities.len(), 0);
         arrivals.go_on(&mut things, &all);
         assert_eq!(things.added_entities.len(), MOST);
 
