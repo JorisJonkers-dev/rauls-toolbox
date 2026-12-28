@@ -23,6 +23,7 @@ Files of the game as engine assets. The engine gets every file from here, and no
 - A missing or refused file gives a placeholder that code makes: magenta and black squares for colours, a flat surface for values, magenta on all sides for the surroundings, and a magenta cube of a metre for a model. A copy that loses is never used in its place.
 - An archive that cannot be read is left out whole. `AssetSource::refused` and the run log name it.
 - A model is made from what `nvdata-nif` reads of a `.nif` file. Its vertices get the axes and the unit of `nvengine_world::axes`, with the place of each part in the model worked in. The texture with the colours is asked for when the model is ready, and comes later.
+- A model of many parts gives its meshes to the graphics card over as many frames as its [portion](../nvengine-world) asks for, and is there when all of them are. An asset of another kind can do the same with `EngineAsset::complete_in_parts`. All others are made in one frame.
 - A part whose alpha is tested against a number is cut there, also when the file asks for a mixture too.
 - An asset stays for the frame in which it is ready, also when nobody holds it.
 - The pixels of a texture go to the graphics card in the next frame and are gone from the memory of the program. Whoever needs to know how large it is asks `bytes_of`. To change a texture, give it new pixels as a whole.

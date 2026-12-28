@@ -32,12 +32,12 @@ use bevy::render::RenderApp;
 use bevy::render::batching::gpu_preprocessing::GpuPreprocessingSupport;
 use bevy::render::view::Msaa;
 use bevy::transform::components::{GlobalTransform, Transform};
-use nvengine_assets::{AssetLoader, Model, Part};
+use nvengine_assets::{AssetLoader, Model};
 use nvengine_loop::Stage;
 use nvengine_render::place::FogState;
 use nvengine_render::{InstanceId, MeshState, StillToCome};
 use nvengine_wgpu_seam::{SceneCamera, ViewBuffer};
-use nvengine_world::Portion;
+use nvengine_world::{Portion, Taking};
 
 use crate::backend::{Inbox, News, WgpuBackend};
 use crate::surface::{FromOutside, SurfaceMaterial};
@@ -51,6 +51,8 @@ pub const FAR: f32 = 10_000.0;
 /// What a new part costs in the rest of its first frame, until it is drawn and throws its shadows. It is measured on a Ryzen 7
 /// 5800X3D.
 pub const LATER: Duration = Duration::from_micros(15);
+/// What a new material costs in the rest of its first frame, in the same way.
+const MATERIAL: Duration = Duration::from_micros(25);
 
 /// The entities of the backend.
 #[derive(Resource)]
@@ -62,7 +64,7 @@ struct Drawn {
     going: Going,
     /// What the parts of each model are drawn with. Everything with one model shares it, so Bevy can
     /// draw many of them at once.
-    models: HashMap<AssetId<Model>, Vec<DrawnPart>>,
+    models: HashMap<AssetId<Model>, DrawnModel>,
     /// The things that stand elsewhere since this frame.
     placed: Vec<Entity>,
     /// The graphics card finds out by itself what is in the picture, so the processor does not look at each part for that.
@@ -114,6 +116,46 @@ impl Going {
     fn still_seen(&mut self) -> impl Iterator<Item = Entity> + '_ {
         let hidden = std::mem::replace(&mut self.hidden, self.order.len());
         self.order.range(hidden..).copied()
+    }
+}
+
+/// What a model is drawn with.
+#[derive(Default)]
+struct DrawnModel {
+    /// One for each part that is seen.
+    parts: Vec<DrawnPart>,
+    /// So many parts of the model were looked at. The rest comes in the next frames, and nothing has this model before.
+    looked_at: usize,
+}
+
+impl DrawnModel {
+    /// Makes what as many parts need as the portion of this frame allows, at least one, and says whether that was the last.
+    fn goes_on(
+        &mut self,
+        model: &Model,
+        materials: &mut Assets<SurfaceMaterial>,
+        values: &ViewBuffer,
+        portion: &Taking,
+    ) -> bool {
+        for part in model.parts.iter().skip(self.looked_at) {
+            self.looked_at += 1;
+            if !surface::is_seen(part) {
+                continue;
+            }
+            let material = surface::of_part(part, values);
+            self.parts.push(DrawnPart {
+                mesh: part.mesh.clone(),
+                is_mixed: surface::is_mixed(&material),
+                material: materials.add(material),
+                throws_a_shadow: surface::throws_a_shadow(part),
+                from_outside: FromOutside::of(part),
+            });
+            portion.costs(MATERIAL);
+            if portion.is_over() {
+                break;
+            }
+        }
+        self.looked_at >= model.parts.len()
     }
 }
 
@@ -323,7 +365,8 @@ fn take(
     }
 }
 
-/// Gives a thing its parts when its model is there, as many things as the portion of this frame allows.
+/// Gives a thing its parts when its model is there, as many things as the portion of this frame allows. A thing gets all of its
+/// parts at once.
 #[expect(
     clippy::too_many_arguments,
     reason = "a system takes one parameter for each thing it reads or writes"
@@ -357,22 +400,12 @@ fn dress(
         let Some(model) = models.get(handle) else {
             continue;
         };
-        let parts = known.entry(handle.id()).or_insert_with(|| {
-            let part = |part: &Part| {
-                let material = surface::of_part(part, &values);
-                DrawnPart {
-                    mesh: part.mesh.clone(),
-                    is_mixed: surface::is_mixed(&material),
-                    material: materials.add(material),
-                    throws_a_shadow: surface::throws_a_shadow(part),
-                    from_outside: FromOutside::of(part),
-                }
-            };
-            let seen = model.parts.iter().filter(|part| surface::is_seen(part));
-            seen.map(part).collect()
-        });
+        let known = known.entry(handle.id()).or_default();
+        if !known.goes_on(model, &mut materials, &values, &portion) {
+            break;
+        }
         commands.entity(entity).remove::<Waits>();
-        for part in &*parts {
+        for part in &known.parts {
             let looks = (
                 Mesh3d(part.mesh.clone()),
                 MeshMaterial3d(part.material.clone()),
@@ -393,7 +426,7 @@ fn dress(
             }
         }
         left -= 1;
-        portion.costs(LATER * u32::try_from(parts.len()).unwrap_or(u32::MAX));
+        portion.costs(LATER * u32::try_from(known.parts.len()).unwrap_or(u32::MAX));
         if portion.is_over() {
             break;
         }
@@ -491,6 +524,7 @@ fn look(
 mod tests {
     use bevy::asset::AssetApp;
     use bevy::ecs::change_detection::{DetectChanges, Tick};
+    use bevy::ecs::system::SystemState;
     use bevy::ecs::world::Ref;
     use bevy::math::Quat;
     use nvdata_resolve::FormId;
@@ -805,6 +839,31 @@ mod tests {
         }
         assert_eq!(drawing.things().len(), 7);
         assert!(drawing.things().iter().all(|(_, parts)| *parts == 1));
+    }
+
+    #[test]
+    fn a_model_of_many_parts_takes_many_frames_and_is_seen_as_a_whole() {
+        let mut drawing = Drawing::new();
+        drawing.frame(0.0, |frame| frame.meshes.set(id(1), at(1.0), at(1.0)));
+        drawing.load();
+        let world = drawing.app.world_mut();
+        let known = world.resource::<Assets<Model>>().iter().next().unwrap().1;
+        let mut model = Model::default();
+        model.parts = vec![known.parts[0].clone(); 3];
+        let mut loader = SystemState::<AssetLoader<'_, Model>>::new(world);
+        let made = "meshes\\made\\of-three.nif";
+        let _model = loader.get_mut(world).unwrap().put(made, (), model);
+        let state = MeshState {
+            model: made.into(),
+            ..at(2.0)
+        };
+        // The limit is so small that a frame makes what one part needs.
+        world.insert_resource(Portion::of(Some(Duration::ZERO)));
+        drawing.frame(0.0, |frame| frame.meshes.set(id(2), state.clone(), state));
+        for parts in [0, 0, 3, 3] {
+            assert_eq!(drawing.things(), [(1.0, 1), (2.0, parts)]);
+            drawing.frame(0.0, |_| {});
+        }
     }
 
     #[test]

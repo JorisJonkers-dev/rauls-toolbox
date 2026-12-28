@@ -9,6 +9,7 @@ use bevy::ecs::system::SystemParamItem;
 use bevy::math::{Affine3A, Mat4};
 use bevy::mesh::{Mesh, VertexAttributeValues};
 use bevy::reflect::TypePath;
+use nvengine_world::Taking;
 
 use super::names::Found;
 use super::place::is_whole;
@@ -259,11 +260,15 @@ impl EngineAsset for SkinnedModel {
     }
 
     fn later(&self) -> Duration {
-        self.drafts.iter().map(Draft::later).sum()
+        self.drafts.first().map_or_default(Draft::later)
     }
 
-    fn complete(&mut self, needs: &mut SystemParamItem<'_, '_, Self::Needs>) {
-        self.parts = needs.make(&mut self.drafts, &mut self.gaps);
+    fn complete_in_parts(
+        &mut self,
+        needs: &mut SystemParamItem<'_, '_, Self::Needs>,
+        frame: &Taking,
+    ) -> bool {
+        needs.make(&mut self.drafts, &mut self.parts, &mut self.gaps, frame)
     }
 
     fn gaps(&self) -> Option<&Gaps> {

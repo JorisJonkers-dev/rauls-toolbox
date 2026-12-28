@@ -20,6 +20,7 @@ use std::time::Duration;
 
 use bevy::asset::Asset;
 use bevy::ecs::system::{SystemParam, SystemParamItem};
+use nvengine_world::Taking;
 
 use crate::report::Gaps;
 
@@ -53,6 +54,21 @@ pub trait EngineAsset: Asset {
     /// Makes what a converter cannot, because it has no access to the app: assets within the asset.
     /// It runs once for each asset, also for a placeholder, before anybody sees it.
     fn complete(&mut self, _needs: &mut SystemParamItem<'_, '_, Self::Needs>) {}
+
+    /// Does as much of [`EngineAsset::complete`] as the frame has room for, and says whether that was all of it. If not, it is
+    /// called again in the next frame, and nobody sees the asset before it is whole.
+    ///
+    /// An asset that can cost more than a frame has does a part of it here, at least one step each time, and tells the frame what
+    /// each step [costs](Taking::costs). [`EngineAsset::later`] is then only what the first step costs.
+    fn complete_in_parts(
+        &mut self,
+        needs: &mut SystemParamItem<'_, '_, Self::Needs>,
+        frame: &Taking,
+    ) -> bool {
+        frame.costs(self.later());
+        self.complete(needs);
+        true
+    }
 
     /// What the file has that is not shown, for the [report](crate::AssetReport::gaps). It is asked for
     /// after [`EngineAsset::complete`].

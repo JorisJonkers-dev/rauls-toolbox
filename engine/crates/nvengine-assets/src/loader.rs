@@ -5,6 +5,7 @@
 use std::any::type_name;
 use std::collections::HashMap;
 use std::marker::PhantomData;
+use std::mem::take;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -14,10 +15,10 @@ use bevy::app::{App, Plugin, PreUpdate};
 use bevy::asset::{AssetApp, AssetId, AssetTrackingSystems, Assets, Handle};
 use bevy::ecs::resource::Resource;
 use bevy::ecs::schedule::IntoScheduleConfigs;
-use bevy::ecs::system::{Res, ResMut, StaticSystemParam, SystemParam};
+use bevy::ecs::system::{Res, ResMut, StaticSystemParam, SystemParam, SystemParamItem};
 use bevy::tasks::{IoTaskPool, Task, TaskPool, block_on};
 use nvdata_vfs::VPath;
-use nvengine_world::Portion;
+use nvengine_world::{Portion, Taking};
 
 use crate::convert::{ConvertCtx, Converter, EngineAsset};
 use crate::report::{AssetNote, AssetReport};
@@ -38,11 +39,29 @@ struct Loading<A: EngineAsset> {
     task: Task<Result<A, AssetProblem>>,
     /// How many nanoseconds it costs [later](EngineAsset::later), when the task is finished.
     later: Arc<AtomicU64>,
+    /// What was made of it so far, and what is wrong with its file. There is none before the file was read.
+    begun: Option<(A, Option<AssetProblem>)>,
 }
 
 impl<A: EngineAsset> Loading<A> {
     fn later(&self) -> Duration {
         Duration::from_nanos(self.later.load(Ordering::Acquire))
+    }
+
+    fn is_read(&self) -> bool {
+        self.begun.is_some() || self.task.is_finished()
+    }
+
+    /// Makes as much of it as the frame has room for, and says whether it is whole.
+    fn goes_on(&mut self, needs: &mut SystemParamItem<'_, '_, A::Needs>, frame: &Taking) -> bool {
+        let Self {
+            key, task, begun, ..
+        } = self;
+        let (asset, _) = begun.get_or_insert_with(|| match block_on(task) {
+            Ok(asset) => (asset, None),
+            Err(problem) => (A::placeholder(key.1), Some(problem)),
+        });
+        asset.complete_in_parts(needs, frame)
     }
 }
 
@@ -83,7 +102,7 @@ impl<A: EngineAsset> Loads<A> {
     #[must_use]
     pub fn reading(&self) -> usize {
         let loading = self.loading.iter();
-        loading.filter(|one| !one.task.is_finished()).count()
+        loading.filter(|one| !one.is_read()).count()
     }
 }
 
@@ -134,7 +153,12 @@ impl<A: EngineAsset> AssetLoader<'_, A> {
         });
         let known = Known::Loading(handle.clone());
         self.loads.known.insert(key.clone(), known);
-        self.loads.loading.push(Loading { key, task, later });
+        self.loads.loading.push(Loading {
+            key,
+            task,
+            later,
+            begun: None,
+        });
         handle
     }
 }
@@ -181,7 +205,8 @@ fn read<A: EngineAsset>(
 }
 
 /// Puts the assets that are ready in their place, or their placeholders, until the time of this frame is over. One that is too
-/// large for the rest of it waits until it is the first one.
+/// large for the rest of it waits until it is the first one. One that comes [in parts](EngineAsset::complete_in_parts) and is
+/// not whole when the time is over goes on in the next frame, before all others.
 #[expect(
     clippy::needless_pass_by_value,
     reason = "Bevy hands a system its parameters by value"
@@ -200,19 +225,23 @@ fn finish<A: EngineAsset>(
     let files = files.map(Res::into_inner);
     let Loads { loading, known, .. } = &mut *loads;
     let portion = portion.begins();
-    let mut is_first = true;
+    let [mut is_first, mut is_over, mut is_whole] = [true, false, true];
     let ready = loading.extract_if(.., |one| {
-        let fits = || portion.has_room_for(one.later());
-        one.task.is_finished() && (std::mem::take(&mut is_first) || fits())
+        let fits = |one: &Loading<A>| portion.has_room_for(one.later());
+        if is_over || !one.is_read() || !(take(&mut is_first) || fits(one)) {
+            return false;
+        }
+        is_whole = one.goes_on(&mut needs, &portion);
+        is_over = !is_whole || portion.is_over();
+        is_whole
     });
-    for one in ready {
-        portion.costs(one.later());
-        let Loading { key, task, .. } = one;
-        let mut asset = block_on(task).unwrap_or_else(|problem| {
+    for Loading { key, begun, .. } in ready {
+        let Some((asset, problem)) = begun else {
+            continue;
+        };
+        if let Some(problem) = problem {
             report.add(problem);
-            A::placeholder(key.1)
-        });
-        asset.complete(&mut needs);
+        }
         if let Some(gaps) = asset.gaps() {
             report.count(&key.0, gaps);
             if let Some(text) = gaps.note() {
@@ -229,9 +258,10 @@ fn finish<A: EngineAsset>(
             let _ = assets.insert(id, asset);
             known.insert(key, Known::Loaded(id));
         }
-        if portion.is_over() {
-            break;
-        }
+    }
+    if !is_whole && let Some(at) = loading.iter().position(|one| one.begun.is_some()) {
+        // Smaller ones could pass it in every frame otherwise.
+        loading[..=at].rotate_right(1);
     }
 }
 
@@ -276,6 +306,7 @@ mod tests {
     use bevy::image::Image;
     use bevy::mesh::Mesh;
     use bevy::reflect::TypePath;
+    use nvdata_nif::model::ModelPart;
     use nvdata_testkit::TempDir;
     use nvdata_testkit::dds::{Layout, masked_file};
     use nvdata_testkit::modfolder::ModFolder;
@@ -372,8 +403,7 @@ mod tests {
         let are_read = |app: &App| {
             let images = &app.world().resource::<Loads<Image>>().loading;
             let made = &app.world().resource::<Loads<Made>>().loading;
-            images.iter().all(|one| one.task.is_finished())
-                && made.iter().all(|one| one.task.is_finished())
+            images.iter().all(Loading::is_read) && made.iter().all(Loading::is_read)
         };
         while !are_read(&app) {
             thread::yield_now();
@@ -516,21 +546,26 @@ mod tests {
 
     /// The file of a triangle with this texture.
     fn model(texture: &str) -> Vec<u8> {
-        file(nvdata_nif::model::ModelPart {
+        file(ModelPart {
             textures: vec![texture.to_owned()],
             ..Default::default()
         })
     }
 
     /// The file of a triangle that is otherwise like this.
-    fn file(like: nvdata_nif::model::ModelPart) -> Vec<u8> {
-        let part = nvdata_nif::model::ModelPart {
+    fn file(like: ModelPart) -> Vec<u8> {
+        file_of(1, like)
+    }
+
+    /// The file of so many such triangles.
+    fn file_of(count: usize, like: ModelPart) -> Vec<u8> {
+        let part = ModelPart {
             positions: vec![[0.0; 3], [70.0, 0.0, 0.0], [0.0, 70.0, 0.0]],
             triangles: vec![[0, 1, 2]],
             ..like
         };
         let model = nvdata_nif::model::Model {
-            parts: vec![part],
+            parts: vec![part; count],
             left_out: Vec::new(),
         };
         model.to_file().unwrap().write().unwrap()
@@ -564,11 +599,56 @@ mod tests {
         assert_eq!(problems(&app), []);
     }
 
+    /// Waits until every file of this kind is read, and runs no update.
+    fn read_all<A: EngineAsset>(app: &App) {
+        while app.world().resource::<Loads<A>>().reading() > 0 {
+            thread::yield_now();
+        }
+    }
+
+    #[test]
+    fn a_model_of_many_parts_comes_over_many_frames_and_is_there_when_it_is_whole() {
+        let dir = TempDir::new("loader-in-parts");
+        let files: &[(&str, &[u8])] = &[
+            ("meshes/large.nif", &file_of(5, ModelPart::default())),
+            ("meshes/small.nif", &file_of(1, ModelPart::default())),
+        ];
+        let mut app = app(&dir, &[("Game", files)]);
+        // A frame without any time takes one mesh.
+        app.insert_resource(Portion::of(Some(Duration::ZERO)));
+        let large = load::<Model>(&mut app, "meshes/large.nif", ());
+        let small = load::<Model>(&mut app, "meshes/small.nif", ());
+        read_all::<Model>(&app);
+        let mut seen = || {
+            app.update();
+            let models = app.world().resource::<Assets<Model>>();
+            let there = [&large, &small].map(|handle| models.contains(handle));
+            (app.world().resource::<Assets<Mesh>>().len(), there)
+        };
+        for meshes in 1..5 {
+            assert_eq!(seen(), (meshes, [false; 2]));
+        }
+        assert_eq!(seen(), (5, [true, false]));
+        assert_eq!(seen(), (6, [true; 2]));
+        assert_eq!(parts(&app, &large).1, [3; 5]);
+
+        // Nobody waits for it any more when a part of it is there.
+        drop(large);
+        app.update();
+        let again = load::<Model>(&mut app, "meshes/large.nif", ());
+        read_all::<Model>(&app);
+        app.update();
+        drop(again);
+        settle::<Model>(&mut app);
+        (0..3).for_each(|_| app.update());
+        assert_eq!(app.world().resource::<Assets<Mesh>>().len(), 1);
+    }
+
     #[test]
     fn a_model_with_a_broken_corner_is_shown_without_its_triangle_and_the_report_says_so() {
         let dir = TempDir::new("loader-broken");
         let corners = [[0.0; 3], [70.0, 0.0, 0.0], [0.0, 70.0, 0.0]];
-        let part = nvdata_nif::model::ModelPart {
+        let part = ModelPart {
             positions: [corners, [[f32::NAN, 0.0, 0.0]; 3]].concat(),
             triangles: vec![[0, 1, 2], [0, 1, 3], [3, 4, 5]],
             ..Default::default()
@@ -602,7 +682,7 @@ mod tests {
         for flag in [ShaderFlag::PARALLAX, ShaderFlag::ENVIRONMENT] {
             shader.flags = shader.flags.with(flag);
         }
-        file(nvdata_nif::model::ModelPart {
+        file(ModelPart {
             normals: Some(vec![[0.0, 0.0, 1.0]; 3]),
             tangents: Some(nvdata_nif::model::Tangents {
                 across: vec![[1.0, 0.0, 0.0]; 3],
@@ -713,6 +793,76 @@ mod tests {
         told.sort();
         let expected = ["meshes/damaged.nif", "meshes/gone.nif", "textures/gone.dds"];
         assert_eq!(told, expected);
+    }
+
+    /// SYNTHETIC. An asset that is made in steps. Its file has the minutes of a step and how many there are.
+    #[derive(Asset, TypePath)]
+    struct Steps {
+        each: Duration,
+        left: u8,
+    }
+
+    impl EngineAsset for Steps {
+        type Kind = ();
+        type Needs = ();
+        fn placeholder((): ()) -> Self {
+            unreachable!("all files are there")
+        }
+        fn later(&self) -> Duration {
+            self.each
+        }
+        fn complete_in_parts(&mut self, (): &mut (), frame: &Taking) -> bool {
+            while self.left > 0 && !frame.is_over() {
+                frame.costs(self.each);
+                self.left -= 1;
+            }
+            self.left == 0
+        }
+    }
+
+    struct StepsConverter;
+
+    impl Converter for StepsConverter {
+        const EXTENSION: &'static str = "steps";
+        type Out = Steps;
+        fn convert(bytes: &[u8], _: &ConvertCtx<()>) -> Result<Steps, String> {
+            let each = Duration::from_mins(bytes[0].into());
+            Ok(Steps {
+                each,
+                left: bytes[1],
+            })
+        }
+    }
+
+    #[test]
+    fn what_was_begun_goes_on_before_all_others() {
+        let dir = TempDir::new("loader-goes-on");
+        let files: &[(&str, &[u8])] = &[
+            ("quick.steps", &[10, 1]),
+            ("waits.steps", &[55, 1]),
+            ("long.steps", &[30, 4]),
+        ];
+        let mut app = app(&dir, &[("Game", files)]);
+        app.add_plugins(ConverterPlugin::<StepsConverter>::default())
+            .insert_resource(Portion::of(Some(Duration::from_hours(1))));
+        let handles = files.iter().map(|(path, _)| load(&mut app, path, ()));
+        let handles: Vec<Handle<Steps>> = handles.collect();
+        read_all::<Steps>(&app);
+        let mut there = || {
+            app.world_mut()
+                .resource_mut::<Portion>()
+                .renews(Some(Duration::from_hours(1)));
+            app.update();
+            let steps = app.world().resource::<Assets<Steps>>();
+            handles
+                .iter()
+                .map(|one| steps.contains(one))
+                .collect::<Vec<_>>()
+        };
+        // The second does not fit into the rest of the hour, but a step of the third does.
+        assert_eq!(there(), [true, false, false]);
+        assert_eq!(there(), [true, false, true]);
+        assert_eq!(there(), [true, true, true]);
     }
 
     /// SYNTHETIC. An asset of a made-up format that says where it was made, and whose converter

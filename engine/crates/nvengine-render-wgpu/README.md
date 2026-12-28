@@ -23,7 +23,7 @@ Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-s
 Bevy draws entities. The systems of this crate run after the stage `Present` and bring entities of their own up to date with what the backend was given:
 
 1. **What changed** is made, moved or removed. Nothing else is touched, so Bevy sends nothing else to the graphics card.
-2. **A thing whose model is on its way** gets its parts when the model is there. Things with one model share its meshes and materials. New things, their parts and the ground of new cells come in as many frames as they need: each frame takes a `Portion` of them, and `StillToCome` counts the rest. What moves or goes does so at once.
+2. **A thing whose model is on its way** gets its parts when the model is there. Things with one model share its meshes and materials. New things, the materials of a model, their parts and the ground of new cells come in as many frames as they need: each frame takes a `Portion` of them, and `StillToCome` counts the rest. A thing gets all of its parts in one frame, so nobody sees half of it. What moves or goes does so at once.
 3. **What moves or turns** stands between its last two places and turns, as far as `SceneFrame::fraction` says. A thing is as many times as large as its model as the scene says. Things of any size share the meshes of one model.
 4. **People** stand where the frame says, each bone too.
 5. **The camera** goes where the frame is seen from.
