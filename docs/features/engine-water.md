@@ -53,20 +53,21 @@ Measured on a Radeon RX 7900 XTX with the three pictures of the example, 1600x90
 
 | Water quality | Reflections of land and buildings, or of everything | The surface |
 | --- | --- | --- |
-| `low` | 0.24 to 0.26 ms | not measured by itself |
-| `medium` | 0.26 to 0.29 ms | 0.15 to 0.27 ms |
-| `high` | 0.31 to 0.35 ms | 0.17 to 0.36 ms |
-| `ultra` | 0.38 to 0.45 ms | 0.19 to 0.41 ms |
+| `low` | 0.20 to 0.23 ms | not measured by itself |
+| `medium` | 0.25 to 0.27 ms | 0.17 to 0.19 ms |
+| `high` | 0.30 to 0.33 ms | 0.19 to 0.22 ms |
+| `ultra` | 0.32 to 0.41 ms | 0.21 to 0.24 ms |
 
 A card with so little to do works slower than it can, so the times of one step differ. The people of the village cost less than that
 difference. A place with more in it costs more, because the reflections are the place drawn a second time: with `ultra` at 1920x1080
-about 0.6 ms at a wide river before a ruined town, and 1.1 ms in a flooded street of it. `bench=6` after the folder measures all steps
-on your card.
+about 0.5 ms at a wide river before a ruined town, and 0.8 to 1.0 ms in a flooded street of it, as the clock of the card goes.
+`bench=6` after the folder measures all steps on your card.
 
 ## What happens
 
 - **Where you see no water there are no reflections to draw**, so they cost next to nothing. Water behind a house or a hill counts as
-  not seen. The same holds under water, and with `sky-only`.
+  not seen. The same holds under water, and with `sky-only`. After ten seconds without water the reflections need a third of a second
+  to come back, and the water shows the sky until then.
 - **One water at a time** mirrors what stands at it: the one that takes most of the picture. Water at another height shows the sky.
 - **By day the sun falls apart into single waves.** Only near its image is the water white, also when you look down on a lake.
 - **The waves do not repeat**, also when you look over a whole lake from a hill.

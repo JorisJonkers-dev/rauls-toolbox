@@ -18,7 +18,6 @@ use bevy::camera::{
 };
 use bevy::color::Alpha;
 use bevy::core_pipeline::Core3d;
-use bevy::core_pipeline::prepass::DepthPrepass;
 use bevy::core_pipeline::tonemapping::{DebandDither, Tonemapping};
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
@@ -27,49 +26,53 @@ use bevy::ecs::resource::Resource;
 use bevy::ecs::schedule::ScheduleLabel;
 use bevy::ecs::system::{Commands, Query, Res, ResMut};
 use bevy::ecs::world::{FromWorld, World};
-use bevy::image::Image;
+use bevy::image::{Image, ImageSampler};
 use bevy::light::AmbientLight;
 use bevy::light::cluster::ClusterConfig;
 use bevy::math::{Quat, UVec2, Vec2};
 use bevy::mesh::skinning::SkinnedMesh;
 use bevy::pbr::ScreenSpaceTransmission;
-use bevy::render::Extract;
 use bevy::render::camera::CameraRenderGraph;
 use bevy::render::diagnostic::{DiagnosticsRecorder, RecordDiagnostics};
+use bevy::render::extract_component::ExtractComponent;
 use bevy::render::pipelined_rendering::RenderAppChannels;
-use bevy::render::render_resource::{CommandEncoder, CommandEncoderDescriptor, TextureFormat};
+use bevy::render::render_resource::{CommandEncoder, CommandEncoderDescriptor};
 use bevy::render::renderer::{PendingCommandBuffers, RenderDevice};
 use bevy::render::storage::ShaderBuffer;
 use bevy::render::view::Msaa;
+use bevy::render::{Extract, RenderApp};
 use bevy::time::{Real, Time};
 use bevy::transform::components::Transform;
 use nvengine_settings::Settings;
 use nvengine_wgpu_seam::{SceneCamera, SharesShadows};
 
+use crate::arrive::{Arrivals, HasAll};
 use crate::eye::{Eye, chosen, grouped};
 use crate::seen::{Counts, Seen};
 use crate::settings::{Fineness, Reflections, bends};
+use crate::soften::{self, Paper};
 use crate::surface::Sheet;
 
 /// Under this name the time is found that the graphics card needs for the whole mirror image.
 pub const TIMED: &str = "water_mirror";
 
-/// So long the second camera stays ready when no water is seen any more. To set it up anew takes some milliseconds, and somebody who
-/// looks around sees the same water again soon.
-const READY: Duration = Duration::from_secs(3);
+/// So long the second camera stays ready when no water is seen any more. Then its image is there at once for somebody who looks at
+/// the same water again. That costs a little in each frame, and a new camera has [to wait for its things](crate::arrive).
+const READY: Duration = Duration::from_secs(10);
 
 /// So long the image is still drawn, because a few pixels of water at an edge come and go.
 const STAYS: Duration = Duration::from_millis(250);
 
-/// So long the image takes to come where something hid the water before. The card says two or three frames late that it is seen, and
-/// until then the water shows the sky.
+/// So long the image takes to come where the water showed the sky before: something hid it, and the card says two or three frames late
+/// that it is seen, or the second camera had not all things yet.
 const COMES: Duration = Duration::from_millis(100);
 
 /// The mirror image shows a little more than the picture, because waves look over its sides.
 const MORE: f32 = 1.08;
 
 /// The mark of the second camera.
-#[derive(Component)]
+#[derive(Component, ExtractComponent, Clone, Copy)]
+#[extract_app(RenderApp)]
 // state: presentation
 pub struct MirrorCamera;
 
@@ -95,6 +98,10 @@ pub struct Mirror {
     shows: Option<Shows>,
     /// How much the image counts in this frame. It is only drawn when that is not 0.
     share: f32,
+    /// Whether the water shows the sky because the second camera has not all things yet.
+    waits: bool,
+    /// How long the last frame took, when the engine shows its frames to somebody. Otherwise a frame has nothing in it of those before.
+    frame: Option<Duration>,
     /// When water was seen the last time.
     seen: Duration,
 }
@@ -121,6 +128,8 @@ impl FromWorld for Mirror {
             bends: false,
             shows: None,
             share: 0.0,
+            waits: false,
+            frame: None,
             seen: Duration::ZERO,
         }
     }
@@ -128,8 +137,12 @@ impl FromWorld for Mirror {
 
 /// The picture on which the second camera draws. It keeps colours that are brighter than white.
 fn paper(size: UVec2) -> Image {
-    let mut image = Image::new_target_texture(size.x, size.y, TextureFormat::Rgba16Float, None);
+    let mut image = Image::new_target_texture(size.x, size.y, soften::FORMAT, None);
     image.asset_usage = RenderAssetUsages::RENDER_WORLD;
+    // Only the card draws on it.
+    image.data = None;
+    image.texture_descriptor.mip_level_count = soften::sizes(size);
+    image.sampler = ImageSampler::linear();
     image
 }
 
@@ -148,7 +161,6 @@ type First<'a> = (
     &'a Transform,
     &'a Projection,
     Has<Hdr>,
-    Has<DepthPrepass>,
     Option<&'a Exposure>,
     Option<&'a AmbientLight>,
     Option<&'a ClusterConfig>,
@@ -182,7 +194,7 @@ pub fn look(
     settings: Res<'_, Settings>,
     time: Res<'_, Time<Real>>,
     beside: Option<Res<'_, RenderAppChannels>>,
-    seen: Res<'_, Seen>,
+    (seen, has_all): (Res<'_, Seen>, Res<'_, HasAll>),
     mut mirror: ResMut<'_, Mirror>,
     (mut images, mut buffers): (ResMut<'_, Assets<Image>>, ResMut<'_, Assets<ShaderBuffer>>),
 ) {
@@ -190,6 +202,7 @@ pub fn look(
     let is_beside = beside.is_some();
     let is_on = Reflections::chosen(&settings) != Reflections::SkyOnly;
     let first = firsts.iter().find(|first| is_on && first.0.is_active);
+    mirror.frame = is_beside.then(|| time.delta());
     let shows = first.and_then(|(camera, at, lens, ..)| {
         let eye = Eye::of(camera, at, lens)?;
         // From below the surface there is nothing to mirror.
@@ -201,7 +214,6 @@ pub fn look(
         if is_seen {
             mirror.seen = time.elapsed();
         }
-        // A picture for a check has nothing in it of those before it.
         let unseen = time.elapsed().saturating_sub(mirror.seen);
         let is_within = |time: Duration| is_seen || is_beside && unseen < time;
         if !is_within(READY) {
@@ -221,9 +233,17 @@ pub fn look(
     });
     mirror.shows = shows.map(|(shows, ..)| shows);
     let shows = shows.filter(|(.., is_drawn)| *is_drawn);
+    if mirror.shows.is_none() {
+        has_all.set(false);
+    }
+    let waited = mirror.waits;
+    mirror.waits = shows.is_some() && is_beside && !has_all.get();
     let share = shows.map_or(0.0, |(shows, ..)| {
         let was_hidden = seen.known(shows.height).is_some();
-        if is_beside && was_hidden {
+        let has_begun = mirror.share > 0.0 && mirror.share < 1.0;
+        if mirror.waits {
+            0.0
+        } else if is_beside && (was_hidden || waited || has_begun) {
             comes(mirror.share, time.delta())
         } else {
             1.0
@@ -275,7 +295,7 @@ pub fn follow(
         }
         return;
     };
-    let (camera, _, first_lens, is_bright, has_depths, exposure, around, boxes) = first;
+    let (camera, _, first_lens, is_bright, exposure, around, boxes) = first;
     let place = Transform::from_translation(from.place).with_rotation(from.rotation);
     let lens = Projection::Perspective(PerspectiveProjection {
         fov: 2.0 * from.half.y.atan(),
@@ -310,17 +330,13 @@ pub fn follow(
         let second = commands.spawn((marks, how, camera, place, lens, paper, plain));
         second.id()
     };
-    // What it shares with the first one has the same shaders then, and those are there already.
+    // What changes how things look is that of the first one. It has no pass that draws the depths before the colours: few pixels of the
+    // image are drawn twice, and that pass takes longer than it saves.
     let mut second = commands.entity(second);
     if is_bright {
         second.insert(Hdr);
     } else {
         second.remove::<Hdr>();
-    }
-    if has_depths {
-        second.insert(DepthPrepass);
-    } else {
-        second.remove::<DepthPrepass>();
     }
     if let Some(exposure) = exposure {
         second.insert(*exposure);
@@ -335,10 +351,10 @@ pub fn follow(
 }
 
 /// Lets the first camera keep a copy of the picture for the water that bends what lies in it, and count the water. The second one
-/// draws no water, but without the same mark all things would have other shaders there.
+/// draws no water.
 pub fn equip(
     mut commands: Commands<'_, '_>,
-    cameras: Query<'_, '_, Equipped<'_>, AnyCamera>,
+    firsts: Query<'_, '_, Equipped<'_>, With<SceneCamera>>,
     settings: Res<'_, Settings>,
     mut mirror: ResMut<'_, Mirror>,
 ) {
@@ -346,37 +362,28 @@ pub fn equip(
     mirror.bends = bends;
     let has_image = Reflections::chosen(&settings) != Reflections::SkyOnly;
     let counts = (bends || has_image).then_some(Counts { copies: bends });
-    for (camera, is_first, has_it, counted) in cameras {
-        let mut camera = commands.entity(camera);
+    for (first, has_it, counted) in firsts {
+        let mut first = commands.entity(first);
         if bends && !has_it {
             // Bevy would copy the whole picture for each step.
-            camera.insert(ScreenSpaceTransmission {
+            first.insert(ScreenSpaceTransmission {
                 steps: 0,
                 ..ScreenSpaceTransmission::default()
             });
         } else if !bends && has_it {
-            camera.remove::<ScreenSpaceTransmission>();
+            first.remove::<ScreenSpaceTransmission>();
         }
-        let counts = counts.filter(|_| is_first);
         if counts != counted.copied() {
             match counts {
-                Some(counts) => camera.insert(counts),
-                None => camera.remove::<Counts>(),
+                Some(counts) => first.insert(counts),
+                None => first.remove::<Counts>(),
             };
         }
     }
 }
 
 /// What a camera has of it already.
-type Equipped<'a> = (
-    Entity,
-    Has<SceneCamera>,
-    Has<ScreenSpaceTransmission>,
-    Option<&'a Counts>,
-);
-
-/// The first camera or the second.
-type AnyCamera = Or<(With<SceneCamera>, With<MirrorCamera>)>;
+type Equipped<'a> = (Entity, Has<ScreenSpaceTransmission>, Option<&'a Counts>);
 
 /// What may have to be left out: the water, and all that has a skin which bones move, as only people and creatures have.
 type MaybeOut = Or<(With<NotMirrored>, With<SkinnedMesh>)>;
@@ -406,8 +413,15 @@ pub struct MirrorImage;
 // state: presentation
 pub struct Draws(bool);
 
-pub fn hand_over(mirror: Extract<'_, '_, Res<'_, Mirror>>, mut draws: ResMut<'_, Draws>) {
+pub fn hand_over(
+    mirror: Extract<'_, '_, Res<'_, Mirror>>,
+    mut draws: ResMut<'_, Draws>,
+    mut paper: ResMut<'_, Paper>,
+    mut arrivals: ResMut<'_, Arrivals>,
+) {
     draws.0 = mirror.share > 0.0;
+    arrivals.frame = mirror.frame;
+    paper.0 = draws.0.then(|| mirror.picture.id());
 }
 
 /// Draws it, and has the time written down before and after it when somebody measures.
@@ -419,6 +433,8 @@ pub fn draw(world: &mut World) {
         clock.begin_time_span(encoder, TIMED.into());
     });
     world.run_schedule(Core3d);
+    // It is left out while the camera has nothing to draw on.
+    let _is_left_out = world.run_system_cached(soften::soften).is_err();
     note(world, DiagnosticsRecorder::end_time_span);
 }
 

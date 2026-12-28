@@ -93,6 +93,10 @@ const TESTS: &[(&str, fn())] = &[
         mirror::of_a_fence_in_steep_waves,
     ),
     (
+        "drawn::a_fire_on_the_shore_makes_no_white_field_in_the_water",
+        mirror::of_a_fire_in_steep_waves,
+    ),
+    (
         "drawn::a_hill_takes_the_sun_out_of_the_water",
         mirror::of_a_hill_before_the_sun,
     ),
@@ -121,8 +125,8 @@ const TESTS: &[(&str, fn())] = &[
         cameras::in_half_the_size,
     ),
     (
-        "drawn::the_mirror_image_has_no_normals_and_no_movement",
-        cameras::with_the_normals_and_the_movement,
+        "drawn::the_mirror_image_has_no_depths_no_normals_and_no_movement",
+        cameras::with_all_that_a_part_needs,
     ),
     (
         "drawn::without_water_the_picture_is_the_same",

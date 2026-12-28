@@ -26,7 +26,7 @@ struct Mirror {
     height: f32,
     /// How much it counts: 0 when there is none, and 1 when it is all there.
     share: f32,
-    /// In so many places a pixel looks into it.
+    /// In so many places a pixel looks into it at most.
     looks: f32,
     /// In so many steps the light is followed down to the ground.
     steps: f32,
@@ -43,8 +43,8 @@ const FAR: f32 = 40.0;
 const FAR_BEFORE_SUN: f32 = 400.0;
 /// How much of the way is made slower in water than in air.
 const DENSE: f32 = 1.33;
-/// A pixel in which much of the mirror image lies looks into it so many times more often.
-const MOST: f32 = 4.0;
+/// So many times the middle slope of the small waves the looks of a pixel go to both sides.
+const SPREAD: f32 = 1.6;
 /// The mirror image comes in over so many metres of water, because it would have an edge at the shore otherwise.
 const EDGE: f32 = 0.04;
 /// What is over the water, and not more than this over the light in it, belongs to the shore, in metres. A long step goes far under
@@ -201,8 +201,9 @@ struct Shown {
     share: f32,
 }
 
-/// What the mirror image shows in one direction from a place on the water, when that is so far away.
-fn in_image(place: vec3<f32>, to: vec3<f32>, far: f32) -> Shown {
+/// What the mirror image shows in one direction from a place on the water, when that is so far away. The size is that of the image to
+/// look into: 0 is the whole one, and each after it is half as large.
+fn in_image(place: vec3<f32>, to: vec3<f32>, far: f32, size: f32) -> Shown {
     if mirror.share == 0.0 || abs(place.y - mirror.height) > 0.01 {
         return Shown(vec3(0.0), 0.0, 0.0);
     }
@@ -210,7 +211,7 @@ fn in_image(place: vec3<f32>, to: vec3<f32>, far: f32) -> Shown {
     let on_picture = vec2(at.x, -at.y) / max(at.w, 1.0e-3) * 0.5 + 0.5;
     let inside = min(on_picture, 1.0 - on_picture);
     let share = mirror.share * smoothstep(0.0, 0.02, min(inside.x, inside.y));
-    let shown = textureSampleLevel(mirror_image, mirror_sampler, on_picture, 0.0);
+    let shown = textureSampleLevel(mirror_image, mirror_sampler, on_picture, size);
     return Shown(shown.rgb, clamp(shown.a, 0.0, 1.0), share);
 }
 
@@ -258,7 +259,7 @@ fn glitter(place: vec4<f32>, pixel: vec2<f32>, normal: vec3<f32>, to_eye: vec3<f
         if ((*one).flags & DIRECTIONAL_LIGHT_FLAGS_SHADOWS_ENABLED_BIT) != 0u {
             light *= fetch_directional_shadow(i, place, vec3(0.0, 1.0, 0.0), ahead, pixel);
         }
-        let before = in_image(place.xyz, to_light, FAR_BEFORE_SUN);
+        let before = in_image(place.xyz, to_light, FAR_BEFORE_SUN, 0.0);
         light *= 1.0 - before.things * before.share;
         let of_light = of_itself((*one).color.rgb) * most * view.exposure;
         let brightest = max(of_light.r, max(of_light.g, of_light.b));
@@ -270,10 +271,13 @@ fn glitter(place: vec4<f32>, pixel: vec2<f32>, normal: vec3<f32>, to_eye: vec3<f
 }
 
 /// What is seen in one direction from a place on the water: the mirror image, or the sky where there is none.
-fn seen_in(place: vec3<f32>, to: vec3<f32>) -> vec3<f32> {
-    let sky = from_here(colour_of_sky(sky, to), place);
+fn seen_in(place: vec3<f32>, to: vec3<f32>, size: f32) -> vec3<f32> {
     // It has the fog of the whole way in it already.
-    let image = in_image(place, to, FAR);
+    let image = in_image(place, to, FAR, size);
+    if image.share == 1.0 {
+        return image.colour;
+    }
+    let sky = from_here(colour_of_sky(sky, to), place);
     return mix(sky, image.colour, image.share);
 }
 
@@ -282,7 +286,8 @@ fn seen_in(place: vec3<f32>, to: vec3<f32>) -> vec3<f32> {
 ///
 /// `right` and `down` are how much the slope changes to the next pixels, and `pixel` how far apart their directions are. One step can
 /// turn the light past a whole house. So the looks of a pixel are spread over all of it, and there are more of them the more of the
-/// image lies in it, or the edges there would fall apart into dots.
+/// image lies in it. When even the most do not see all of it, each looks into a smaller image, or the edges there would fall apart
+/// into dots.
 fn mirrored_in(
     place: vec3<f32>,
     to_eye: vec3<f32>,
@@ -291,12 +296,16 @@ fn mirrored_in(
     down: vec2<f32>,
     pixel: f32,
 ) -> vec3<f32> {
-    // A slope turns the light by twice as much. One look sees two pixels of the image, because it mixes those around it.
-    let many = (length(right) + length(down)) / max(pixel, 1.0e-6);
-    let most = select(1.0, MOST, mirror.share > 0.0);
-    let looks = clamp(ceil(many), mirror.looks, most * mirror.looks);
     let along = to_eye.xz / max(length(to_eye.xz), 1.0e-3);
     let steep = sqrt(0.5 * surface.unseen);
+    // How many pixels of the picture are mirrored in this one, to both sides. A slope turns the light by twice as much.
+    let sides = 2.0 * vec2(length(right), length(down)) / max(pixel, 1.0e-6);
+    let long = max(sides.x, sides.y) + 4.0 * SPREAD * steep / max(pixel, 1.0e-6);
+    // One look sees two pixels of the image, because it mixes those around it.
+    let looks = clamp(ceil(0.5 * long), 1.0, mirror.looks);
+    let one = max(long / looks, min(sides.x, sides.y));
+    let smaller = f32(textureDimensions(mirror_image).y) / view.main_pass_viewport.w;
+    let size = log2(max(0.5 * one * smaller, 1.0));
     var sum = vec4(0.0);
     for (var i = 0.5; i < looks; i += 1.0) {
         // Slopes of the same number each, when they are spread as those of water are.
@@ -311,7 +320,7 @@ fn mirrored_in(
         to_sky.y = abs(to_sky.y);
         // The more a wave turns to the eye, the more one sees of it.
         let seen = max(dot(normal, to_eye), 1.0e-3);
-        sum += vec4(seen_in(place, to_sky), 1.0) * seen;
+        sum += vec4(seen_in(place, to_sky, size), 1.0) * seen;
     }
     return sum.rgb / sum.a;
 }

@@ -18,6 +18,7 @@ use bevy::shape::Cuboid;
 use bevy::transform::components::Transform;
 use nvengine_looks::{Cost, Costs};
 use nvengine_render::place::{DomeState, WaterFog, WaterLook, WaterSurface, WaveState};
+use nvengine_wgpu_seam::CameraNeeds;
 use nvengine_wgpu_seam::alone::SIDE;
 
 use crate::lake::{Lake, QUALITIES, QUALITY, at, id, level, still};
@@ -314,6 +315,39 @@ pub fn of_a_fence_in_steep_waves() {
     // It is 25 of 255, and 43 when a pixel looks into the image only as often as in still water.
     let step = steps / count;
     assert!(step < 33, "from pixel to pixel it changes by {step}");
+}
+
+/// A small light stands on the other shore, and steep waves show it over much of the water. The flames of a fire add up to hundreds
+/// of times white. That counts no more than ten times white, or there would be a white field in the water.
+pub fn of_a_fire_in_steep_waves() {
+    let picture = |whites: f32| {
+        let steep = WaveState {
+            direction: Vec2::Y,
+            speed: 0.0,
+            scale: 1.5,
+            height: 0.05,
+        };
+        let look = WaterLook {
+            waves: [steep; 3],
+            ..mirror()
+        };
+        let mut lake = Lake::new().with(level(0.0, look));
+        let mut needs = lake.0.world_mut().resource_mut::<CameraNeeds>();
+        needs.brighter_than_white = true;
+        lake.set(REFLECTIONS, "everything");
+        lake.set(QUALITY, "ultra");
+        let at = Transform::from_xyz(0.0, 1.0, -8.0);
+        lake.block(Vec3::new(0.2, 0.2, 0.01), at, [whites; 3]);
+        let picture = lake.picture(Vec3::Y * 2.0, down());
+        // The light itself is seen over the water.
+        let water = picture.into_iter().skip((48 * SIDE) as usize);
+        water.map(|[red, ..]| u32::from(red)).collect::<Vec<_>>()
+    };
+    let [one, ten, thousand] = [1.0, 10.0, 1000.0].map(picture);
+    assert_eq!(ten, thousand);
+    let [one, ten] = [one, ten].map(|water| water.iter().sum::<u32>());
+    println!("the light in the water: {one} and {ten}");
+    assert!(one > 0 && ten > one, "{one} {ten}");
 }
 
 /// The sun is as high as the eye looks down, so the water is white in the middle of the picture. A hill that is far behind the lake
