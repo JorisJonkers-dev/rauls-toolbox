@@ -53,8 +53,8 @@ What was counted in the plugins is in the observation [furniture-marks](../obser
 
 - claim: The animations of a group stand in the order in which each names the one before it. Of several that name the same one, those of the plugin that comes later in the load order come first, each with all that follow it.
 - tag: hypothesis
-- source: https://tes5edit.github.io/fopdoc/FalloutNV/Records/IDLE.html has the field and says nothing of an order, nor of several with the same one
-- method: not measured. In the plugins of [furniture-marks](../observations/furniture-marks.md) 15 places are named by more than one
+- source: none
+- method: https://tes5edit.github.io/fopdoc/FalloutNV/Records/IDLE.html has the field and says nothing of an order, nor of several with the same one. Not measured. In the plugins of [furniture-marks](../observations/furniture-marks.md) 15 places are named by more than one
 - tried: rung 1, 2
 - date: 2026-12-28
 - by: JorisJonkers-dev
@@ -77,8 +77,8 @@ What was counted in the plugins is in the observation [furniture-marks](../obser
 
 - claim: `GetSitting` and `GetSleeping` give how far somebody is with a piece of furniture: 0 for who is on his feet, 1 for the pose in which he rests, 2 while he sits or lies down, 3 while he is there, and 4 while he gets up. The first is for a piece to sit or lean on and the second for one to lie on, and the other one gives 0.
 - tag: hypothesis
-- source: https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html names the two functions and says nothing of what they give
-- method: the numbers with which the animations compare, by their files, in [furniture-marks](../observations/furniture-marks.md): with 1 stand the poses that repeat, with 2 those that move the root towards the seat, with 4 those that move it away. Nearly all other records, such as tasks and lines, compare with 3
+- source: none
+- method: https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html names the two functions and says nothing of what they give. The numbers with which the animations compare, by their files, in [furniture-marks](../observations/furniture-marks.md): with 1 stand the poses that repeat, with 2 those that move the root towards the seat, with 4 those that move it away. Nearly all other records, such as tasks and lines, compare with 3
 - tried: rung 1, 2
 - date: 2026-12-28
 - by: JorisJonkers-dev
@@ -89,8 +89,8 @@ What was counted in the plugins is in the observation [furniture-marks](../obser
 
 - claim: `GetFurnitureMarkerID` gives the kind of the mark, `IsCurrentFurnitureRef` and `IsCurrentFurnitureObj` whether somebody is on this placed piece or on one of this record, `IsCurrentFurnitureObj` also for a list of records (`FLST`) when one of them is meant, `IsChild` whether his race has the mark for children, and `GetIsSex` whether he is a man for the parameter 0 and a woman for 1.
 - tag: hypothesis
-- source: https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html has the names and the numbers
-- method: from the names. The poses for women are behind `GetIsSex` with 1. Of the 52 animations of New Vegas that ask `IsCurrentFurnitureObj` 30 name a piece of furniture and 22 another record; 16 of those were looked up, and each is a list of furniture
+- source: none
+- method: https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html has the names and the numbers. From the names. The poses for women are behind `GetIsSex` with 1. Of the 52 animations of New Vegas that ask `IsCurrentFurnitureObj` 30 name a piece of furniture and 22 another record; 16 of those were looked up, and each is a list of furniture
 - tried: rung 1, 2
 - date: 2026-12-28
 - by: JorisJonkers-dev
@@ -113,8 +113,8 @@ What was counted in the plugins is in the observation [furniture-marks](../obser
 
 - claim: `GetIsID` gives whether somebody is of this record, `GetEquipped` whether he wears this thing or one of this list, `GetRandomPercent` a whole number from 0 to 99, `IsWeaponOut` whether he has a weapon in his hands, and `GetSandman` whether somebody is about to kill him in his sleep.
 - tag: hypothesis
-- source: https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html has the names and the numbers
-- method: from the names. The conditions of the animations compare `GetRandomPercent` with whole numbers, and the others with 0 and 1
+- source: none
+- method: https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html has the names and the numbers. From the names. The conditions of the animations compare `GetRandomPercent` with whole numbers, and the others with 0 and 1
 - tried: rung 1, 2
 - date: 2026-12-28
 - by: JorisJonkers-dev
