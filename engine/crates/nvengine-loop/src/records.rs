@@ -1,0 +1,147 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! What the plugins say about things, people and places for the player.
+//!
+//! The simulation has no names, because nothing in it depends on one. So they are read beside it, out of the same table of
+//! records, when a game starts. Nothing of it is state: it never gets into a save and never to another machine.
+
+use std::collections::BTreeMap;
+
+use nvdata_records::table::LoadedTable;
+use nvdata_records::{Schema, Value};
+use nvdata_resolve::FormId;
+use nvsim_core::{Form, FormError, FormKind, FormKinds, FormRecord, FormTable};
+
+use crate::PluginFiles;
+
+/// The most bytes of a name, and of what a record says about something. A mod can make them as long as it likes.
+const LONGEST: [usize; 2] = [256, 4096];
+
+/// What the record of something says for the player. What it does not say is nothing.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Described {
+    /// The type of its record, such as `WEAP`.
+    pub kind: [u8; 4],
+    /// The name in the editor, for a value of a person: it says which one that is.
+    pub id: Option<Box<str>>,
+    /// Its name. It can be empty.
+    pub name: Box<str>,
+    /// What it is worth.
+    pub value: Option<i64>,
+    /// How heavy one of it is.
+    pub weight: Option<f32>,
+    /// Its picture for a menu, as the record has it: below the folder of textures.
+    pub picture: Option<Box<str>>,
+    /// What the record says about it.
+    pub about: Option<Box<str>>,
+}
+
+/// What the plugins say for the player, by the object.
+pub type Records = BTreeMap<FormId, Described>;
+
+/// A record of the type with this number, which are its four letters.
+struct Of<const KIND: u32>(Described);
+
+const fn number(kind: [u8; 4]) -> u32 {
+    u32::from_be_bytes(kind)
+}
+
+impl<const KIND: u32> Form for Of<KIND> {
+    const KIND: FormKind = FormKind::new(KIND.to_be_bytes());
+
+    /// It refuses nothing: a mod with one broken value still has the others.
+    fn from_record(record: &FormRecord<'_>) -> Result<Self, FormError> {
+        let value = |name: &[u8; 4]| record.value(*name).ok().flatten();
+        let text = |name: &[u8; 4], most: usize| {
+            let Some(Value::Text(text)) = value(name) else {
+                return None;
+            };
+            let text = text.trim();
+            let text = &text[..text.floor_char_boundary(most)];
+            (!text.is_empty()).then(|| Box::from(text))
+        };
+        let data = value(b"DATA");
+        let kind = KIND.to_be_bytes();
+        let data = |name: &str| data.as_ref().and_then(|data| data.field(name));
+        let (worth, weight) = match &kind {
+            // Something to eat or to take has what it is worth beside its marks, and its weight is all of the other one.
+            b"ALCH" => {
+                let marks = value(b"ENIT");
+                let worth = marks.as_ref().and_then(|marks| marks.field("value"));
+                (
+                    worth.and_then(whole),
+                    value(b"DATA").as_ref().and_then(part),
+                )
+            }
+            b"CMNY" => (value(b"DATA").as_ref().and_then(whole), None),
+            _ => (data("value").and_then(whole), data("weight").and_then(part)),
+        };
+        Ok(Self(Described {
+            kind,
+            id: (kind == *b"AVIF")
+                .then(|| text(b"EDID", LONGEST[0]))
+                .flatten(),
+            name: text(b"FULL", LONGEST[0]).unwrap_or_default(),
+            value: worth,
+            weight,
+            picture: text(b"ICON", LONGEST[0]),
+            about: text(b"DESC", LONGEST[1]),
+        }))
+    }
+}
+
+fn whole(value: &Value) -> Option<i64> {
+    match value {
+        Value::Signed(number) => Some(*number),
+        Value::Unsigned(number) => i64::try_from(*number).ok(),
+        _ => None,
+    }
+}
+
+fn part(value: &Value) -> Option<f32> {
+    let Value::Float32(number) = value else {
+        return None;
+    };
+    number.is_finite().then_some(*number)
+}
+
+/// Calls something with the type of each record that says something for the player: what can be carried, what can be used,
+/// people, places, and the values of a person.
+macro_rules! each {
+    ($does:ident, $with:expr) => {
+        each!(@ $does, $with, b"WEAP" b"ARMO" b"AMMO" b"ALCH" b"MISC" b"KEYM" b"BOOK" b"NOTE" b"IMOD" b"CHIP" b"CMNY" b"CCRD"
+            b"ACTI" b"TACT" b"TERM" b"DOOR" b"CONT" b"LIGH" b"FURN" b"NPC_" b"CREA" b"CELL" b"WRLD" b"AVIF")
+    };
+    (@ $does:ident, $with:expr, $($kind:literal)+) => {
+        $($does::<{ number(*$kind) }>($with);)+
+    };
+}
+
+impl PluginFiles {
+    /// Reads what these records say for the player. A record that cannot be read is left out: whoever starts the simulation
+    /// hears of it already.
+    pub(crate) fn describe(&self, records: &LoadedTable, schema: &Schema) -> Records {
+        fn add<const KIND: u32>(kinds: &mut FormKinds) {
+            kinds.add::<Of<KIND>>();
+        }
+        fn take<const KIND: u32>((table, all): &mut (FormTable, Records)) {
+            let forms = table.ids_of::<Of<KIND>>().filter_map(|id| {
+                let Of(described) = table.get::<Of<KIND>>(id)?;
+                Some((id, described.clone()))
+            });
+            let says = |described: &Described| {
+                !described.name.is_empty() || described.id.is_some() || described.weight.is_some()
+            };
+            all.extend(forms.filter(|(_, described)| says(described)));
+        }
+        let mut kinds = FormKinds::new();
+        each!(add, &mut kinds);
+        let open = |plugin: &_| self.open(plugin);
+        let Ok((table, _)) = FormTable::build(&kinds, &self.order, records, schema, open) else {
+            return Records::new();
+        };
+        let mut all = (table, Records::new());
+        each!(take, &mut all);
+        all.1
+    }
+}
