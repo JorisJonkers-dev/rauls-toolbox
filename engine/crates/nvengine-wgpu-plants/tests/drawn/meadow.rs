@@ -13,6 +13,9 @@ use bevy::ecs::world::Mut;
 use bevy::image::Image;
 use bevy::light::PointLight;
 use bevy::math::{Quat, Rect, Vec2, Vec3};
+use bevy::render::RenderApp;
+use bevy::render::render_resource::PollType;
+use bevy::render::renderer::RenderDevice;
 use bevy::transform::components::Transform;
 use nvdata_nif::model::{Alpha, Model as ModelFile, ModelPart};
 use nvdata_resolve::FormId;
@@ -237,7 +240,7 @@ impl Meadow {
     pub fn picture(&mut self, from: Vec3) -> Vec<[u8; 4]> {
         self.app.world_mut().resource_mut::<CameraState>().place = from;
         loop {
-            self.app.update();
+            self.frame();
             let world = self.app.world();
             let files = world.resource::<Loads<Model>>().pending()
                 + world.resource::<Loads<Image>>().pending();
@@ -247,8 +250,20 @@ impl Meadow {
             std::thread::yield_now();
         }
         // What was laid in the last frame is seen from the next one on.
-        self.app.update();
+        self.frame();
         alone::picture(&mut self.app)
+    }
+
+    /// One frame, and the graphics card is done with it when this returns. The card works out how far away the lamps are, and Bevy sets
+    /// up their light with that two frames later. With a driver that is behind, a new lamp has no light in the picture.
+    fn frame(&mut self) {
+        self.app.update();
+        let device = self
+            .app
+            .sub_app(RenderApp)
+            .world()
+            .resource::<RenderDevice>();
+        device.poll(PollType::wait_indefinitely()).unwrap();
     }
 }
 
