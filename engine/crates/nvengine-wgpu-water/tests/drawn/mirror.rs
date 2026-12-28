@@ -206,7 +206,7 @@ pub fn of_people() {
 }
 
 /// A white wall stands behind the lake, and the sun throws the shadow of a red post on it. The post stands so far to the left that
-/// the shadow is ahead. It is in the mirror image only when the water is fine enough.
+/// the shadow is ahead, and in the mirror image too.
 pub fn of_a_shadow() {
     let mut lake = Lake::new().with(level(0.0, mirror()));
     lake.set(REFLECTIONS, "land-and-buildings");
@@ -244,8 +244,7 @@ pub fn of_a_shadow() {
     for quality in QUALITIES {
         let (shadow, image) = dark(quality);
         assert_eq!(shadow, 30, "{quality}: the shadow itself");
-        let is_there = quality == "high" || quality == "ultra";
-        assert_eq!(image, if is_there { 70 } else { 0 }, "{quality}");
+        assert_eq!(image, 70, "{quality}");
     }
 }
 
@@ -365,6 +364,32 @@ fn newest(lake: &Lake) -> Option<Instant> {
     let path = DiagnosticPath::from_components(["render", "water_mirror", "elapsed_gpu"]);
     let time = times.get(&path).and_then(Diagnostic::measurement);
     time.map(|time| time.time)
+}
+
+/// Water behind a wall costs nothing. As soon as it is seen again it has its image.
+pub fn behind_a_wall() {
+    let mut lake = Lake::measured().with(level(0.0, mirror()));
+    lake.set(REFLECTIONS, "everything");
+    lake.set(QUALITY, "ultra");
+    lake.post(0.5, 0.0, 2.0, RED);
+    // The lowest place in the picture is 2.2 m ahead.
+    lake.wall(1.5, BLUE);
+    // The card says some frames later what it has seen.
+    let after_some_frames = |lake: &mut Lake, from: f32| {
+        let from = Vec3::new(0.0, 2.0, from);
+        (0..10).fold(Vec::new(), |_, _| lake.picture(from, down()))
+    };
+    let picture = after_some_frames(&mut lake, 0.0);
+    assert!(picture.iter().all(|pixel| pixel[..3] == [0, 0, 255]));
+    assert_eq!(cameras(&mut lake.0), 1, "behind the wall");
+    let last = newest(&lake);
+    after_some_frames(&mut lake, 0.0);
+    assert_eq!(newest(&lake), last, "it takes no time");
+
+    let picture = after_some_frames(&mut lake, -2.0);
+    assert_eq!(cameras(&mut lake.0), 2, "before the wall");
+    let red = picture.iter().filter(|[r, g, b, _]| is(RED)([*r, *g, *b]));
+    assert!(red.count() > 500, "the post and its image");
 }
 
 /// The mirror image has its time beside its setting, and takes none when the setting is off or no water is there.

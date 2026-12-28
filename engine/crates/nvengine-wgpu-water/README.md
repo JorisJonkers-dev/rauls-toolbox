@@ -18,12 +18,12 @@ Role: `adapter`. The design is in [original-places.md](../../../docs/design/orig
 
 The quality goes with the step of quality of the whole picture, in both looks. The original look mirrors the sky alone. The other one mirrors land and buildings with the lowest step, and everything with the others.
 
-| Quality | Mirror image, beside the picture | Places in it for each pixel | Steps down to the ground | Bends what lies in the water | Shadows in the mirror image |
-| --- | --- | --- | --- | --- | --- |
-| `low` | 3/8 as high and wide | 1 | 4 | no | no |
-| `medium` | 1/2 | 4 | 6 | yes | no |
-| `high` | 3/4 | 8 | 8 | yes | yes |
-| `ultra` | the same size | 12 | 12 | yes | yes |
+| Quality | Mirror image, beside the picture | Places in it for each pixel | Steps down to the ground | Bends what lies in the water |
+| --- | --- | --- | --- | --- |
+| `low` | 3/8 as high and wide | 1 | 4 | no |
+| `medium` | 1/2 | 4 | 6 | yes |
+| `high` | 3/4 | 8 | 8 | yes |
+| `ultra` | the same size | 12 | 12 | yes |
 
 While the scene is drawn smaller than the window (`graphics.render-scale` below 100), no quality bends what lies in the water: Bevy draws what needs a copy of the picture only in the full size.
 
@@ -46,7 +46,7 @@ Each level water is one flat sheet, and everything on it is worked out for each 
 
 **The far water** can show the mirror image like any other water, but it is never the reason for which one is chosen: a river far below the horizon is mostly hidden by land, and would take the image from the pond before the camera. Far water that is higher than the camera is not drawn, because there is always land before it. As long as no far land is drawn, far water of another height than all near water is left out too: a lake goes on behind the near cells, and a pond in the hills would hang in the air.
 
-**What lies in the water** is taken from where the light comes from, so the ground seems higher than it is and moves with the waves. For that the water is drawn after all things that one cannot see through, with one copy of the picture. Only a pixel that shows something below the surface is taken, so nobody who stands before a lake is seen in it. Near the sides of the picture the light is bent less, because past them there is nothing to see. With `low` the water lies over what is straight behind it, and no copy is made.
+**What lies in the water** is taken from where the light comes from, so the ground seems higher than it is and moves with the waves. For that the water is drawn after all things that one cannot see through, with a copy of the picture where [water is seen](#which-water-is-seen). Only a pixel that shows something below the surface is taken, so nobody who stands before a lake is seen in it. Near the sides of the picture the light is bent less, because past them there is nothing to see. With `low` the water lies over what is straight behind it, and no copy is made.
 
 **The waves** are three layers of a picture that lies on the water. Each goes its way with its direction, speed, size and height, by the time of the scene and nothing else, so the same time has the same waves. The size is that of one picture in metres, the speed is in metres for each second, and the height is how far it lifts the surface up and down in metres. That is what a reader of the player's files has to give; how the numbers of a record become these is a `[hypothesis]` of that reader. Water stays flat: the waves turn the light and move nothing.
 
@@ -61,14 +61,22 @@ Each level water is one flat sheet, and everything on it is worked out for each 
 - The second camera only stands and turns otherwise. It is no mirrored one, so nothing that draws has to know of it: no side of a triangle changes, and the sky, the light and the shadows are right by themselves. Its picture has left and right changed, and the shader looks a direction up in it and no place on the screen, so for the water it makes no difference.
 - Its near side is the surface, so nothing that is below the water is in the image.
 - The water itself is not in it, and with `land-and-buildings` nobody with a skin that bones move. A person whose skin is still being loaded can be seen in the water for a moment.
-- It is drawn without Bevy's steps in which the graphics card finds out what there is to draw (`NoIndirectDrawing`). They took more than a millisecond here for the second camera, however little it had to draw.
+- The graphics card finds out what is in the image, and draws equal things together, as it does for the picture. The processor cannot do the first: it does not know what is seen of a place that stands still. So a second camera with `NoIndirectDrawing` draws the whole place, one thing after the other: 10,823 drawings in a frame where the picture has 157.
 - It sees as far as the first camera, and has the same light, the same fog and the same lamps.
 - It shows a little more than the picture at the sides, because waves look over them. Past its sides the water shows the sky.
-- Shadows are worked out for each camera alone, so they cost once more for the image. With `low` and `medium` it has none, and everything in it is in the sun.
-- **It costs nothing when it is of no use**: the second camera rests when no water is seen, when the first camera is in the water, and when only the sky is mirrored. That water is seen is worked out from its corners. Water that a hill hides counts as seen.
+- The shadows in it are those of the picture. The second camera has the mark `SharesShadows` of the seam and draws no maps of them. It comes before the first one, so it finds those that were drawn for the last frame.
+- **It costs next to nothing when it is of no use**: the image is not drawn when [no water is seen](#which-water-is-seen), when the first camera is in the water, and when only the sky is mirrored. The second camera rests then, and after three seconds it goes to sleep.
 - Water of another height shows the sky. Which one has the image changes only when another water takes clearly more of the picture.
 - The image is taken from the first camera before anything on the screen is changed, so an effect on the screen, such as a glow, is there once.
 - `WaterLook::mirrors_things` is not asked: with this setting every lake mirrors what stands there.
+
+### Which water is seen
+
+By its corners a lake can be in the picture and still stand behind a house or a hill. So the graphics card counts. When all things are drawn that one cannot see through, it lays the sheets of the water over them, and each pixel where nothing is before the water counts for the water of that height. The numbers come back two or three frames later, and with no pixel the mirror image is not drawn. Water that was not in the picture when they were asked for counts as seen, so somebody who turns to a lake has its image in the first frame. Somebody who steps out from behind a wall has it two or three frames later, and until then the water mirrors the sky.
+
+Where the water bends what lies in it, the same pixels are copied for it. The rest of the picture is not. The time for that is in `render/water_seen/elapsed_gpu`: 0.02 to 0.17 ms at 1920x1080, by how much of the picture is water.
+
+### Times
 
 The time for all of it is in the diagnostics of Bevy as `render/water_mirror/elapsed_gpu`, and beside the setting on the page. That of the surface is `render/main_transmissive_pass_3d/elapsed_gpu`. With `low` the surface is drawn together with everything else that one can see through, so it has no time of its own.
 

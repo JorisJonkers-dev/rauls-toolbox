@@ -21,6 +21,7 @@ mod eye;
 mod mirror;
 mod noise;
 mod numbers;
+mod seen;
 mod settings;
 mod sky;
 mod surface;
@@ -33,9 +34,8 @@ use bevy::asset::embedded_asset;
 use bevy::camera::CameraUpdateSystems;
 use bevy::camera::visibility::VisibilitySystems;
 use bevy::ecs::schedule::IntoScheduleConfigs;
-use bevy::light::SimulationLightSystems;
 use bevy::pbr::MaterialPlugin;
-use bevy::render::RenderApp;
+use bevy::render::{ExtractSchedule, RenderApp};
 use bevy::shader::load_shader_library;
 use bevy::transform::TransformSystems;
 use nvengine_assets::ConverterPlugin;
@@ -48,6 +48,7 @@ pub struct WaterPlugin;
 impl Plugin for WaterPlugin {
     fn build(&self, app: &mut App) {
         settings::add(app);
+        seen::add(app);
         load_shader_library!(app, "sky.wesl");
         load_shader_library!(app, "water.wesl");
         embedded_asset!(app, "below.wesl");
@@ -68,7 +69,7 @@ impl Plugin for WaterPlugin {
                 (
                     // The first camera is where it stays in this frame, and the second one is seen by all that comes after.
                     (
-                        (mirror::equip, mirror::look),
+                        (mirror::equip, (mirror::ask, mirror::look).chain()),
                         (mirror::follow, surface::hold),
                     )
                         .chain()
@@ -76,13 +77,12 @@ impl Plugin for WaterPlugin {
                         .before(TransformSystems::Propagate),
                     below::follow.before(VisibilitySystems::VisibilityPropagate),
                     mirror::leave_out.after(VisibilitySystems::CheckVisibility),
-                    mirror::without_shadows
-                        .after(SimulationLightSystems::UpdateDirectionalLightCascades)
-                        .before(SimulationLightSystems::UpdateLightFrusta),
                 ),
             );
         if let Some(app) = app.get_sub_app_mut(RenderApp) {
-            app.add_systems(mirror::MirrorImage, mirror::draw);
+            app.init_resource::<mirror::Draws>()
+                .add_systems(ExtractSchedule, mirror::hand_over)
+                .add_systems(mirror::MirrorImage, mirror::draw);
         }
     }
 }
