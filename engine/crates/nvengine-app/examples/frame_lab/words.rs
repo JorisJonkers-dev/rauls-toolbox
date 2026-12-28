@@ -15,6 +15,10 @@ const MINUTES: f32 = 10.0;
 
 /// What the words on the command line say.
 #[derive(Debug, Clone, PartialEq)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is a word on the command line"
+)]
 pub struct Words {
     pub suite: String,
     pub folder: PathBuf,
@@ -30,6 +34,8 @@ pub struct Words {
     /// Others are compared with this run from now on.
     pub is_baseline: bool,
     pub is_in_turn: bool,
+    /// Many threads go through the steps of the game, as Bevy does it by itself.
+    pub has_many_threads: bool,
     pub size: [u32; 2],
     pub quality: Quality,
     pub style: Look,
@@ -64,6 +70,7 @@ impl Words {
             results: None,
             is_baseline: false,
             is_in_turn: false,
+            has_many_threads: false,
             size: [1920, 1080],
             quality: Quality::VeryHigh,
             style: Look::Beautiful,
@@ -72,6 +79,7 @@ impl Words {
         while let Some(word) = words.next() {
             let is_alone = match word.as_str() {
                 "--in-turn" => Some(&mut all.is_in_turn),
+                "--many-threads" => Some(&mut all.has_many_threads),
                 "--baseline" => Some(&mut all.is_baseline),
                 _ => None,
             };
@@ -200,6 +208,11 @@ mod tests {
     fn two_runs_have_one_name_when_they_can_be_compared() {
         let name = |words: &str| of(words).unwrap().scenario("a card").unwrap();
         assert_eq!(name("quick --town a"), name("quick --town b --baseline"));
+        // So that the two can be compared.
+        assert_eq!(
+            name("quick --town a"),
+            name("quick --town a --many-threads")
+        );
         assert_ne!(name("quick --game a"), name("quick --game b"));
         assert!(!name("quick --game somewhere").contains("somewhere"));
         for other in ["--in-turn", "--seconds 2", "--only turn", "--size 640x360"] {

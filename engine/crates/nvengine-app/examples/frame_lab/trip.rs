@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 
 use bevy::ecs::change_detection::Mut;
 use bevy::ecs::entity::Entity;
+use bevy::ecs::schedule::{MultiThreadedExecutor, Schedules};
 use bevy::input::ButtonState;
 use bevy::input::keyboard::{Key, KeyCode, KeyboardInput, NativeKey};
 use bevy::math::{Quat, Vec3};
@@ -196,6 +197,12 @@ impl Trip {
         let world = shown.app.world_mut();
         for (name, value) in &words.set {
             shown::set(world, name, value)?;
+        }
+        if words.has_many_threads {
+            let mut schedules = shown.app.world_mut().resource_mut::<Schedules>();
+            for (_, schedule) in schedules.iter_mut() {
+                schedule.set_executor(MultiThreadedExecutor::new());
+            }
         }
         let (clock, watch) = found.ok_or("the engine did not start")?;
         Ok(Self {

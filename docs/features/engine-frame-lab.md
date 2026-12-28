@@ -49,6 +49,7 @@ Words after that change the run:
 | `--only <word>` | Only the places with this word in their name. |
 | `--seconds <number>` | So long at each place. |
 | `--in-turn` | The render world draws after the main world. Without it both work beside each other, as in a window, and a frame takes as long as the slower one. |
+| `--many-threads` | Many threads go through the steps of the game, and not one. To compare the two, run the lab with it and `--baseline`, and then without. |
 | `--size`, `--quality`, `--style`, `--set <name>=<value>` | As in [the walk through a town](engine-town-walk.md). Without them it is 1920x1080, `ultra` and `enhanced`. |
 | `--baseline` | Later runs are compared with this one, unless it was not quiet. |
 | `--results <folder>` | Where the reports of all runs stay. Without it that is `raul-lab/frames` in the folder for the state of programs (`$XDG_STATE_HOME`, or `~/.local/state`). |
