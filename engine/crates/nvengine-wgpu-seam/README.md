@@ -16,6 +16,7 @@ Role: `adapter`. The design is in [original-places.md](../../../docs/design/orig
 | `nvengine_wgpu_seam::light` | The piece for a material that is lit: `lit`, for the light of the sun and of the lamps |
 | `nvengine_wgpu_seam::gloss` | The piece for a material whose files have gloss: `reflectance_of` or `reflectance_by_colour`, and `roughness_of`, give Bevy's `PbrInput` its numbers |
 | `mixture::draw`, `nvengine_wgpu_seam::mixture` | What a material that one can see through calls in its `specialize`, and `mixed`, through which its shader gives its colour: see [what one can see through](#what-one-can-see-through). `mixture::IsLightAgain` is the set of the pass after which the picture is light again |
+| `nvengine_wgpu_seam::mixture::soft` | `soft(position, over, values)`: how much is left of a pixel of smoke before a wall, from 0 to 1. It is 1 without `ViewValues::soft` and for a camera without a picture of depths |
 | `own_light::ADDED`, `nvengine_wgpu_seam::own_light` | What a material of fire is mixed with and gives back, `added`, so that a pass after the scene knows how much of a pixel shines by itself: `is_a_light` |
 | `nvengine_wgpu_seam::surface::bumps` | The piece for a material whose files have directions: `way_of` reads one, and `in_world` turns it to where the texture lies |
 | `SceneSun`, `SceneLamp` | The marks of the entities that are the [light from one side and the lamps](#the-marks-of-the-lights) |
@@ -154,7 +155,7 @@ The backend puts `SceneCamera` on its camera, adds `SeamPlugin`, and writes `Vie
 
 The sun and the lamps are not among the values, because Bevy has lights of its own, and every shader finds them with the view. The backend makes one light of Bevy with `SceneSun` and one with `SceneLamp` for each lamp of the scene. The exponent of a lamp stands where Bevy has the size of a lamp.
 
-The light of a sky is worked out by the backend, so `ViewValues::of` has none for it.
+The light of a sky is worked out by the backend, so `ViewValues::of` has none for it. `adds_light` and `soft` belong to settings of other crates, which write them in `PartSystems` of every frame.
 
 ## Tests
 

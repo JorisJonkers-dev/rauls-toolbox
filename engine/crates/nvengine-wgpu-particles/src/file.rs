@@ -107,6 +107,11 @@ impl Kind {
             )
     }
 
+    /// Whether they hide what is behind them by their alpha: smoke, steam and dust.
+    pub const fn is_smoke(self) -> bool {
+        matches!((self.own, self.behind), (Factor::Alpha, Factor::NotAlpha))
+    }
+
     /// Whether white leaves what is behind as it is, as a clear glass does.
     pub const fn multiplies(self) -> bool {
         matches!(

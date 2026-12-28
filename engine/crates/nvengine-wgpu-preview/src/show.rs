@@ -520,7 +520,7 @@ fn stage(mut set: Set<'_, '_>, mut open: Option<ResMut<'_, Open>>, mut built: Lo
         )
     });
     set.put_up(landing, seen, view, eye.place);
-    set.plant_and_burn(landing, grass, time);
+    set.plant_and_burn(landing, view.air, grass, time);
     set.fill_air(dust, view.air);
     let tint = view.tint.map(landing::tint);
     if set.place.screen != tint {
@@ -682,10 +682,11 @@ impl Set<'_, '_> {
         self.place.lamps = lamps.collect();
     }
 
-    /// Lets the grass, the bushes and the fire be there. The time stands still at a moment when the fire has its smoke.
+    /// Lets the grass, the bushes, the fire and the mist be there. The time stands still at a moment when the fire has its smoke.
     fn plant_and_burn(
         &mut self,
         landing: &Landing,
+        air: Air,
         grass: &mut Option<(i64, BTreeMap<GrassId, GrassState>)>,
         time: &mut Option<Duration>,
     ) {
@@ -701,8 +702,10 @@ impl Set<'_, '_> {
         if place.trees != landing.meadow.bushes {
             place.trees.clone_from(&landing.meadow.bushes);
         }
-        if place.emitters != landing.emitters {
-            place.emitters.clone_from(&landing.emitters);
+        let mist = landing.mist.iter().filter(|_| air == Air::Mist);
+        let emitters = landing.emitters.iter().chain(mist);
+        if !place.emitters.iter().eq(emitters.clone()) {
+            place.emitters = emitters.map(|(id, one)| (*id, one.clone())).collect();
         }
         time.get_or_insert(place.time);
         place.time = fire::AGE;
@@ -725,8 +728,10 @@ impl Set<'_, '_> {
             .retain(|id, _| lamps.iter().all(|lamps| !lamps.contains_key(id)));
         let bushes = &landing.meadow.bushes;
         place.trees.retain(|id, _| !bushes.contains_key(id));
-        let emitters = &landing.emitters;
-        place.emitters.retain(|id, _| !emitters.contains_key(id));
+        let emitters = [&landing.emitters, &landing.mist];
+        place
+            .emitters
+            .retain(|id, _| emitters.iter().all(|emitters| !emitters.contains_key(id)));
         if let Some((_, grass)) = built.grass.take() {
             place.grasses.retain(|id, _| !grass.contains_key(id));
         }
@@ -759,7 +764,7 @@ impl Set<'_, '_> {
             self.commands.entity(there).despawn();
         }
         let ((place, size), density) = match air {
-            Air::Clear => return,
+            Air::Clear | Air::Mist => return,
             Air::Dust => (landing::DUST, 0.09),
             Air::DustOutside => (landing::DUST_ON_THE_ROAD, 0.011),
         };

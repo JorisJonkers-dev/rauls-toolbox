@@ -30,6 +30,8 @@ pub enum Air {
     Dust,
     /// Dust that the wind lifts over the road.
     DustOutside,
+    /// Mist on the ground, around the crates by the house.
+    Mist,
 }
 
 /// The colours of the place, as a game gives them. The made-up place has none of its own.
@@ -318,6 +320,14 @@ pub const VIEWS: &[View] = &[
     )
     .in_a(Weather::Grey)
     .needs(REAL_SKY),
+    // Where the mist lies on the ground and around the crates.
+    View::of(
+        "graphics.soft-particles",
+        [-3.9, -8.4],
+        place(-6.7, 0.3, -11.2),
+        MORNING,
+    )
+    .air(Air::Mist),
     // Over the road up to the glazed tiles, with the sun behind the roof.
     View::of(
         "graphics.specular",

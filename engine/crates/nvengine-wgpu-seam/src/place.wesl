@@ -24,8 +24,8 @@ struct ViewValues {
     wind: vec4<f32>,
     /// The square of near cells: its west, north, east and south side. It has no size when there is none.
     near: vec4<f32>,
-    /// What moved things in the last picture: its time, and where the wind blew to, east and south. The last one is free.
-    /// `movement::corners` has what a material does with it.
+    /// What moved things in the last picture: its time, and where the wind blew to, east and south. `movement::corners` has
+    /// what a material does with them. The last one is 1 when smoke gets thinner where it touches something: `mixture/soft.wesl`.
     before: vec4<f32>,
 }
 
