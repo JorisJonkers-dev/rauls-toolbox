@@ -72,6 +72,12 @@ Which kind of key gives which curve is in the claims C22 to C37 of the spec. The
 
 How a sequence repeats, how fast it runs and how several are mixed is the business of whoever plays it. `Sequence` only says what the file asks for.
 
+## Where people sit
+
+`furniture::Furniture::read` gives the marks of a model on which people sit, lie and lean: the place of each, the way that somebody looks there, and its number, which the animations ask for. `Mark::node` is where the node stands that the marks hang from. A model without marks has none, and that is no error.
+
+What it reads rests on the claims C1 to C4 of [the spec](../../specs/nif/furniture.md). Which marks a record switches on, and where somebody is who has sat down, is the business of whoever plays the game.
+
 ## Fire, smoke and dust
 
 `particles::Particles::read` gives the systems of particles of a model: `NiParticleSystem`, `NiMeshParticleSystem` and `BSStripParticleSystem`, each with its surface and its textures (as a shape has them), its data, its modifiers in the order of its list, and its controllers with their curves. A modifier is one of the 33 kinds that the description of the format gives to these games: what makes the particles, what ages, turns, colours, pushes and stops them, and what they bump into. Every field has the value that the file has. Where a file has one of a few numbers, the number stays and a list says what each means (`Emission::ALL`, `Decay::ALL` and others).
