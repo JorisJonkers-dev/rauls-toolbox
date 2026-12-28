@@ -108,8 +108,9 @@ In a program of the engine there are six [settings](engine-settings.md):
 - **At night a fire stays orange in the enhanced look** (`graphics.lights-keep-colour`), and so do lamps and signs that glow. What the
   files say for a night of the Capital Wasteland leaves a flame a fifth of its colour under a green tint, so in the original look it is
   grey `[hypothesis]`. The light of a fire on a wall is no fire and has the colours of the place in both looks.
-  The option only gives colour back. Where a place leaves a flame as much as it has of its own, as on a warm day, it looks the same
-  with the option and without it, and the signs of a casino have a little more colour with it.
+  With the option fire also adds its light to what is behind it, so it stays orange before a bright sky. Without it fire adds its
+  number, as in the games `[hypothesis]`. Where many flames are behind each other a fire has a yellow heart in both looks. The signs
+  of a casino have a little more colour with the option.
 - **Houses, posts and all else throw shadows** away from the sun or the moon. They are long when it is low and turn with the hours. The
   light of the one goes out before that of the other comes. Without either there is none. Far from the camera a shadow has not all of
   a low thing, such as a foot: it loses some centimetres of the height.
