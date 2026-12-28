@@ -63,6 +63,10 @@ const TESTS: &[(&str, fn())] = &[
         waves::from_a_file,
     ),
     (
+        "drawn::waves_far_away_do_not_repeat",
+        waves::that_do_not_repeat_far_away,
+    ),
+    (
         "drawn::a_post_is_mirrored_where_it_has_to_be",
         mirror::of_a_post,
     ),
