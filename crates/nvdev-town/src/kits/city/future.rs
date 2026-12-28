@@ -4,12 +4,12 @@
 //! wanted a coin, cars that nobody drove for long, and signs. What stands still becomes a part of the blocks of the streets, and
 //! what one can use or what gives light is a thing of its own.
 
-use std::f32::consts::PI;
+use std::f32::consts::{FRAC_PI_4, PI};
 
 use super::plan::{Plan, place};
 use super::streets::half;
-use crate::kit::State;
 use crate::kit::State::{Broken, Kept, Ruined, Worn};
+use crate::kit::{Frame, State};
 
 /// A piece with its state, its place in modules and its turn.
 type Stands = (&'static str, State, [f32; 2], f32);
@@ -22,6 +22,9 @@ const STILL: &[Stands] = &[
     ("stop_4", Broken, [43.0, -5.30], PI), ("stop_post", Broken, [40.2, -4.95], PI + 0.4),
     ("stop_4", Ruined, [60.6, 5.30], 0.0), ("stop_post", Ruined, [57.4, 5.0], -0.5),
     ("stop_2", Worn, [8.8, 6.3], 0.0), ("stop_2", Broken, [-27.4, -18.0], 0.6),
+    // Telephones at the corners.
+    ("booth_1", Worn, [-28.5, 5.9], -FRAC_PI_4), ("booth_1_leans", Broken, [29.4, 6.3], 0.5), ("booth_1", Ruined, [-28.4, -5.9], PI + FRAC_PI_4),
+    ("videophone_1", Worn, [-13.3, -6.3], PI), ("videophone_1", Broken, [35.6, 6.5], 0.0),
 ];
 
 /// What one can sit on, open or light the way with, and how high it is.
@@ -30,6 +33,8 @@ const USED: &[(Stands, f32)] = &[
     (("stop_bench_2", Worn, [-50.3, 6.10], 0.0), 0.12), (("stop_bench_2", Kept, [-6.2, -6.10], PI), 0.12),
     (("stop_bench_2", Broken, [42.8, -6.10], PI), 0.12), (("stop_bench_2", Broken, [59.4, 6.10], 0.1), 0.12),
     (("stop_light", Kept, [-6.0, -5.94], PI), 2.34), (("stop_light", Broken, [-50.5, 5.94], 0.0), 2.34),
+    (("booth_light", Worn, [-28.5, 5.9], -FRAC_PI_4), 2.15),
+    (("videophone_light", Worn, [-13.3, -6.84], PI), 1.44),
     // What people had with them.
     (("suitcase", Worn, [-49.3, 6.3], 0.3), 0.12), (("suitcase", Worn, [-7.3, -6.2], 2.9), 0.12), (("paper", Worn, [-46.2, 5.8], 0.4), 0.0),
     (("paper", Broken, [-28.0, 6.8], 1.4), 0.0), (("toy_wagon", Worn, [39.9, 7.0], 1.2), 0.0), (("suitcase", Broken, [30.2, 5.7], 0.8), 0.0),
@@ -40,6 +45,14 @@ pub(super) fn everything(p: &mut Plan) {
         p.block(half(at[0]), |p| {
             p.other("retro", piece, state, place(at, 0.0, yaw));
         });
+    }
+    // The apparatus of a booth is a box that one can open, on the wall across from the door.
+    for (piece, state, booth, yaw) in [
+        ("telephone", Worn, [-28.5, 5.9], -FRAC_PI_4),
+        ("telephone_hangs", Ruined, [-28.4, -5.9], PI + FRAC_PI_4),
+    ] {
+        let at = place(booth, 0.0, yaw).on(Frame::at(0.0, 1.10, 0.38));
+        p.other("retro", piece, state, at);
     }
     for ((piece, state, at, yaw), high) in USED.iter().copied() {
         let kit = if matches!(piece, "suitcase" | "paper" | "toy_wagon") {

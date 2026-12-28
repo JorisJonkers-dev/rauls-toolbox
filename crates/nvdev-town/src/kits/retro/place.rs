@@ -5,7 +5,7 @@
 
 use std::f32::consts::{FRAC_PI_2, PI};
 
-use super::{coach, sand};
+use super::{booths, coach, sand};
 
 use crate::kit::{Frame, Map, Name, Space, State, Town, turned};
 
@@ -58,6 +58,7 @@ impl Set<'_> {
 
 pub(super) fn everything(_map: &Map, town: &mut Town) {
     the_coach(town);
+    the_call(town);
     the_fallen_bus(town);
     stops(town);
 }
@@ -116,6 +117,20 @@ fn the_coach(town: &mut Town) {
 /// Whether this kit is one of the town.
 fn there(kit: &str) -> bool {
     crate::kits::all().iter().any(|(name, _)| *name == kit)
+}
+
+/// A telephone beside the coach, which leans as the ground let go of it. Somebody was still speaking when the line went dead.
+fn the_call(town: &mut Town) {
+    let at = Frame::at(27.4, 0.0, -9.3).yaw(WEST + 0.35);
+    let mut set = Set { town, on: at };
+    set.put("booth_1_leans", State::Worn, Frame::default());
+    let lean = booths::LEANS;
+    let hang = crate::tools::turn(lean[0], lean[1], lean[2]).of(booths::APPARATUS.at);
+    let to = at.on(Frame::at(hang[0], hang[1], hang[2]));
+    let name = Name::new("retro", "telephone_hangs", State::Worn);
+    let ground = town.map().height(to.at[0], to.at[2]);
+    let place = [to.at[0], ground + to.at[1], to.at[2]];
+    town.put_free(&name, place, [lean[0], at.yaw, lean[2]], 1.0, Space::Open);
 }
 
 /// The bus that did not get out of the city: it lies on its left side, and those who were in it climbed out of the doors.

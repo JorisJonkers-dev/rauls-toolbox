@@ -12,6 +12,7 @@
     reason = "corners are a, b and c at x, y and z, and a piece is one list of its parts"
 )]
 
+mod booths;
 mod bus;
 mod coach;
 mod gear;
@@ -49,6 +50,7 @@ impl Kit for Retro {
                 gear::pieces(state),
                 vec![sand::drift(state)],
                 stops::pieces(state),
+                booths::pieces(state),
             ]
             .concat()
         };
