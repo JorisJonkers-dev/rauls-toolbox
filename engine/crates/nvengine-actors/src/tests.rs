@@ -298,6 +298,7 @@ fn a_person_needs_no_reference_and_stands_beside_the_one_that_is_there() {
         people,
         references: vec![delta(vec![(id(0, ANNA), reference)], Vec::new())],
         fraction: 0.0,
+        ..Next::default()
     });
     app.update();
     is_at(&mut app, BEN, [METRE; 3]);
@@ -433,6 +434,7 @@ fn who_asks_where_the_camera_is_knows_it_in_the_frame_of_a_door() {
             people: vec![come(mine(0.0))],
             references: vec![delta(vec![(id(0, ANNA), reference(street))], Vec::new())],
             fraction: 0.0,
+            ..Next::default()
         });
         app.update();
         let asked = |app: &App| {
@@ -444,6 +446,7 @@ fn who_asks_where_the_camera_is_knows_it_in_the_frame_of_a_door() {
             people: vec![go_on(mine(50.0))],
             references: vec![delta(Vec::new(), vec![(id(0, ANNA), reference(room))])],
             fraction: 0.5,
+            ..Next::default()
         });
         app.update();
         assert_eq!(asked(&app), (Some(room), 50.0), "first: {actors_first}");
