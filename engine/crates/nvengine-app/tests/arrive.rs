@@ -193,11 +193,15 @@ fn the_loading_screen_goes_on_while_a_game_is_made() {
     while has_begun.try_recv().is_err() {
         hands.waits(1);
     }
+    let since = Instant::now();
     for _ in 0..30 {
         hands.waits(1);
         assert!(hands.game().is_none());
         assert!(hands.app.world().resource::<LoadingScreen>().covers());
     }
+    // As many frames as there can be would only take time from the thread that makes the game.
+    let shown = since.elapsed();
+    assert!(shown >= Duration::from_millis(240), "{shown:?}");
     goes_on.send(()).unwrap();
     while hands.game().is_none() {
         hands.waits(1);

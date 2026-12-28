@@ -39,6 +39,8 @@ It comes and goes by itself. To see it, start [the first walk](engine-first-walk
   screen stays until the last piece is there.
 - **The spinner goes as fast as the files come**, and gets slower when the bar is full. The ball of the wheel then falls into a pocket,
   and the reels stop one after the other.
+- **It turns while a game is made or a save is read**, with at most 120 pictures in a second, or as many as your screen shows. So the
+  computer has more time for the game, and you wait less.
 - **It turns evenly while the computer is busy.** After a picture that took long the spinner goes on from where you saw it, and does
   not jump.
 - **A hint is about what you play**: none of Fallout 3 in New Vegas, one about the open land only before you go outside, one about a

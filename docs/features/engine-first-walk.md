@@ -83,8 +83,6 @@ You can find the clapper first and bring it later. In the evening two people at 
 - The people of the village stand. They do not walk, and doors that lead into another room come with #568 too.
 - A thing behind a wall can be meant when it is near enough.
 - There is one save and no list of saves, no journal and no list of what you carry.
-- While a game begins or is loaded the picture stands still for a moment on [the loading screen](loading-screens.md): what makes the
-  game does not let the window draw in between.
 - An original game cannot be started yet. The launch plan gives its plugins, its files, its settings and
   [how people look](engine-people.md), but nothing reads the names of people from it, and nobody chooses where a new game begins.
 - The hours are not those of the plugin that has a script for them, and nobody goes to bed.

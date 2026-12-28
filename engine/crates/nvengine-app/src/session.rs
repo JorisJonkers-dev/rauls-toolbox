@@ -10,10 +10,11 @@
 )]
 
 mod making;
+mod pace;
 
 use std::time::Duration;
 
-use bevy::app::{App, Plugin, Update};
+use bevy::app::{App, Last, Plugin, Update};
 use bevy::ecs::resource::Resource;
 use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::system::{Commands, Res, ResMut};
@@ -54,7 +55,8 @@ pub struct SessionPlugin;
 
 impl Plugin for SessionPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<Session>().add_systems(
+        app.init_resource::<Session>().add_systems(Last, pace::keep);
+        app.add_systems(
             Update,
             (follow, take_up, hear_of_the_save, tell)
                 .chain()
