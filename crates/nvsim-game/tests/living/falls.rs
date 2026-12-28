@@ -151,7 +151,7 @@ fn a_creature_falls_with_its_own_bones_in_its_own_size() {
         let hit = Hit::default();
         game.lab(PhysicsCommand::from(fall::Command { body, hit }));
     }
-    game.ticks(1);
+    game.ticks(2);
     let hip = |local| {
         let falls = fallen(&game, local).unwrap();
         assert_eq!(falls.parts.len(), limbs(&UPRIGHT).bones.len());
