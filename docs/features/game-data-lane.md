@@ -55,8 +55,8 @@ its folder. The same text is in the window.
   game: the report counts the files that it puts in by the folder in which they were, those that nobody has, the steps that read
   a tile that is not there, the traits that depend on themselves, and the words of the game whose number nobody knows. A piece
   that only other menus put in counts once with each of them and not as a menu. In which folders a file that is put in is looked
-  for is a guess that these counts test. The first screen, the pause and the settings have a row of their own: they are filled with
-  the entries of the engine, as in play, and the report counts the pieces, pictures and fonts that no file has, the entries
+  for is a guess that these counts test. The first screen, the pause, the settings, the display while playing and the three
+  sections of the wrist computer have a row of their own: they are filled with the entries of the engine, as in play, and the report counts the pieces, pictures and fonts that no file has, the entries
   without a tile, outside of the screen or over each other, and the models that no menu shows yet.
 - **The far land** of each worldspace that has files of it: how many blocks of land, things and trees are read, and what they
   take in memory. The worldspaces have numbers, because their names are words of the game.
