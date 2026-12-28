@@ -321,7 +321,7 @@ fn nobody_of_the_old_game_is_looked_up_in_the_next_one() {
     let mut app = app(game_with(vec![stands(0x60, 1000.0)], Vec::new()));
     let files = AssetSource::mount(&Layers::default());
     app.insert_resource(GameFiles(Arc::new(files)));
-    for milliseconds in [0, 17, 17] {
+    for milliseconds in [0, 17, 17, 17] {
         pass(&mut app, milliseconds);
     }
     let is_known = |app: &App| {

@@ -202,9 +202,9 @@ fn nobody_of_the_old_game_is_there_in_the_next_one_that_begins_while_its_things_
         stands(GUARD, SOMEBODY, 1200.0, 1500.0),
     ];
     let mut app = app(game_with(near, stones.collect()));
-    // So many things come in parts. The player has a body too, which gets its number in play.
+    // So many things come in parts. The player is a person too, which gets its number in play, and no thing.
     let mut frames = 0;
-    while (things(&mut app), found(&mut app).len()) != (9_003, 3) {
+    while (things(&mut app), found(&mut app).len()) != (9_002, 3) {
         assert!(frames < 100, "{} things", things(&mut app));
         pass(&mut app, 17);
         frames += 1;
@@ -228,10 +228,10 @@ fn nobody_of_the_old_game_is_there_in_the_next_one_that_begins_while_its_things_
         vec![stands(SMITH, SOMEBODY, 9000.0, 1500.0)],
     ));
     let mut frames = 0;
-    while things(&mut app) != 4 {
+    while things(&mut app) != 3 {
         let waits = things(&mut app);
         pass(&mut app, 17);
-        assert!(things(&mut app) < waits + 4, "the old things do not go");
+        assert!(things(&mut app) < waits + 3, "the old things do not go");
         let now = found(&mut app);
         let is_new = |person: &FormId| [guard, somebody, player].contains(person);
         assert!(now.iter().all(is_new), "{now:?} in frame {frames}");
