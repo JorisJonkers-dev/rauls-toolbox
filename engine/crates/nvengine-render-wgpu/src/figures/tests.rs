@@ -420,12 +420,54 @@ fn nothing_is_kept_of_who_left() {
     // goes a frame after the new one came, so for that frame there are more.
     assert!(most[1..4].iter().all(|most| *most <= 10), "{most:?}");
     assert!(most[6] > empty[6], "somebody had a texture: {most:?}");
-    // Three frames, because Bevy lets go of an asset in the frame after nobody holds it.
-    (0..3).for_each(|_| drawing.frame(&[]));
+    // Some go in each frame. Three more, because Bevy lets go of an asset in the frame after nobody holds it.
+    (0..40 / GO_IN_A_FRAME + 3).for_each(|_| drawing.frame(&[]));
     assert_eq!(drawing.everything(), empty);
     let crowd = drawing.app.world().resource::<Crowd>();
     assert!(crowd.figures.is_empty() && crowd.fits.0.is_empty() && crowd.shapes.0.is_empty());
     assert!(crowd.ready.len() <= 4);
+}
+
+#[test]
+fn a_crowd_that_leaves_is_not_seen_from_then_on_and_goes_before_somebody_new_comes() {
+    let mut drawing = Drawing::new();
+    drawing.frame(&[]);
+    let empty = drawing.everything();
+    let state = dressed(1.0, &[BODY]);
+    let count = 2 * u32::try_from(GO_IN_A_FRAME).unwrap() + 1;
+    let all: Vec<_> = (1..=count).map(|local| (local, &state)).collect();
+    drawing.load(&all);
+    drawing.seen(0);
+    drawing.frame(&all);
+    let entity = |drawing: &Drawing| {
+        let crowd = drawing.app.world().resource::<Crowd>();
+        crowd.figures.get(&id(count)).map(|figure| figure.entity)
+    };
+    let last = entity(&drawing).unwrap();
+
+    // The figures that still have an entity, and how many of them can be seen.
+    let figures = |drawing: &mut Drawing| {
+        let mut parts = drawing.app.world_mut().query::<(&ChildOf, &Mesh3d)>();
+        let world = drawing.app.world();
+        let figures: HashSet<_> = parts.iter(world).map(|(of, _)| of.parent()).collect();
+        let seen = |figure: &&Entity| world.get(**figure) != Some(&Visibility::Hidden);
+        [figures.len(), figures.iter().filter(seen).count()]
+    };
+    assert_eq!(figures(&mut drawing), [2 * GO_IN_A_FRAME + 1; 2]);
+    drawing.frame(&[]);
+    assert_eq!(figures(&mut drawing), [GO_IN_A_FRAME + 1, 0]);
+    drawing.frame(&[]);
+    assert_eq!(figures(&mut drawing), [1, 0]);
+
+    // They leave again, and one of them comes back at once, with another body. None of the old ones is there then.
+    drawing.frame(&all);
+    drawing.frame(&[]);
+    assert_eq!(figures(&mut drawing), [GO_IN_A_FRAME + 1, 0]);
+    drawing.frame(&[(count, &state)]);
+    assert_ne!(entity(&drawing), Some(last));
+    assert_eq!(figures(&mut drawing), [1, 1]);
+    (0..4).for_each(|_| drawing.frame(&[]));
+    assert_eq!(drawing.everything(), empty);
 }
 
 #[test]

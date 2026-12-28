@@ -14,7 +14,7 @@
 )]
 
 use std::any::TypeId;
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::hash::Hash;
 use std::mem::{Discriminant, discriminant};
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -63,12 +63,19 @@ use self::own::{Face, Faces, Files, Loaders, Work};
 /// The colour of a plain figure. It is a choice of this engine.
 const PLAIN: Color = Color::srgb(0.68, 0.62, 0.54);
 
+/// The bodies of so many people are taken away in one frame, as long as nobody new comes. Everybody has some dozens of entities, for
+/// the parts and the bones, and a game that ends leaves a crowd behind.
+const GO_IN_A_FRAME: usize = 4;
+
 /// Everybody who is drawn.
 #[derive(Resource)]
 // state: presentation
 struct Crowd {
     inbox: Inbox,
     figures: HashMap<InstanceId, Figure>,
+    /// The bodies of those who are gone. Nobody sees them, and the people themselves are not in the world any more. The first who left
+    /// is the next one.
+    going: VecDeque<Figure>,
     /// By where the shape is in memory. What is kept here holds the shape, so no other one can be there.
     shapes: Shared<usize, DrawnShape>,
     fits: Shared<FitKey, Fitted>,
@@ -231,6 +238,7 @@ pub fn add(app: &mut App, backend: &WgpuBackend) {
         .insert_resource(Crowd {
             inbox: backend.inbox(),
             figures: HashMap::new(),
+            going: VecDeque::new(),
             shapes: Shared(HashMap::new()),
             fits: Shared(HashMap::new()),
             shades: Shared(HashMap::new()),
@@ -292,25 +300,31 @@ impl Fitted {
     }
 }
 
-/// Takes in who came, who is another one than before, and who is gone.
+/// Takes in who came, who is another one than before, and who is gone. Who is gone is not seen from this frame on, also when the
+/// body goes later. All of them have gone before somebody new comes, so nothing of a game is there in the next one.
 fn take(mut commands: Commands<'_, '_>, mut crowd: ResMut<'_, Crowd>, mut loaders: Loaders<'_>) {
     let (changes, off) = crowd
         .inbox
         .with(|news| (std::mem::take(&mut news.figures), news.off));
     let crowd = &mut *crowd;
     if off {
-        for (_, figure) in crowd.figures.drain() {
+        let there = crowd.figures.drain().map(|(_, figure)| figure);
+        for figure in there.chain(crowd.going.drain(..)) {
             figure.leave(&mut commands);
         }
     }
-    if changes.is_empty() && !off {
+    if changes.is_empty() && crowd.going.is_empty() && !off {
         return;
     }
+    let is_new =
+        |(id, state): (&InstanceId, &Option<_>)| state.is_some() && !crowd.figures.contains_key(id);
+    let somebody_comes = changes.iter().any(is_new);
     for (id, state) in changes.into_iter().filter(|_| !off) {
         let known = crowd.figures.remove(&id);
         let Some(state) = state else {
             if let Some(figure) = known {
-                figure.leave(&mut commands);
+                commands.entity(figure.entity).insert(Visibility::Hidden);
+                crowd.going.push_back(figure);
             }
             continue;
         };
@@ -338,6 +352,15 @@ fn take(mut commands: Commands<'_, '_>, mut crowd: ResMut<'_, Crowd>, mut loader
             });
         }
         crowd.figures.insert(id, figure);
+    }
+    let going = crowd.going.len();
+    let count = if somebody_comes {
+        going
+    } else {
+        going.min(GO_IN_A_FRAME)
+    };
+    for figure in crowd.going.drain(..count) {
+        figure.leave(&mut commands);
     }
     crowd.shapes.tidy();
     crowd.fits.tidy();
