@@ -31,6 +31,7 @@ mod rules;
 mod save;
 mod settings;
 mod simulation;
+mod skeletons;
 #[cfg(test)]
 mod testing;
 

@@ -9,7 +9,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 
 use nvdata_nif::NifFile;
-use nvdata_nif::model::{LeftOut, Model, Why};
+use nvdata_nif::figure::Figure;
+use nvdata_nif::joints::JointedBones;
+use nvdata_nif::model::{LeftOut, Model, ModelError, Why};
 use nvdata_nif::solid::{Filter, SolidModel};
 use nvsim_physics::Shapes;
 
@@ -141,6 +143,20 @@ impl Models {
         self.held().left_out.insert(ModelLeftOut { path, what });
     }
 
+    /// The bodies on the bones of a skeleton, by the path in small letters, or one for all of it when its file has none. It is
+    /// not kept here.
+    pub(crate) fn bones(&self, path: &str) -> Option<JointedBones> {
+        let bones = self.bytes(path)?.map_err(|error| error.to_string());
+        let bones = bones.and_then(|bytes| fallible(&bytes).map_err(|error| error.to_string()));
+        match bones {
+            Ok(bones) => Some(bones).filter(|bones| !bones.bones.is_empty()),
+            Err(error) => {
+                self.leave_out(path, format!("nobody with this skeleton can fall down: {error}"));
+                None
+            }
+        }
+    }
+
     fn get(&self, path: &str, is_late: bool) -> Option<Solid> {
         let read = self.read.get()?;
         let path = path.to_ascii_lowercase();
@@ -173,6 +189,17 @@ impl Models {
     fn held(&self) -> MutexGuard<'_, Held> {
         self.held.lock().unwrap_or_else(PoisonError::into_inner)
     }
+}
+
+/// The bodies of a skeleton with these bytes. The picture has the same ones: `SkeletonConverter` of `nvengine-assets`.
+fn fallible(bytes: &[u8]) -> Result<JointedBones, ModelError> {
+    let file = NifFile::read_ignoring_trailing_bytes(bytes)?;
+    let bones = JointedBones::of(&file)?;
+    Ok(if bones.bones.is_empty() {
+        bones.or_one_for_all(&Figure::of(&file)?)
+    } else {
+        bones
+    })
 }
 
 /// What is solid of the file with these bytes.

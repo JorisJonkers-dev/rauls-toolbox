@@ -139,6 +139,8 @@ fn the_systems_run_in_the_order_of_the_design() {
         "ai.decide",
         "script.game_mode",
         "physics.move",
+        "physics.fall",
+        "game.dies",
         "quests.results",
         "dialogue.talks",
         "items.refill",

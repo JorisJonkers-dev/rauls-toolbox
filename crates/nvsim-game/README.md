@@ -135,6 +135,8 @@ Each file is read once. `files_of_places` names all that these places can ask fo
 - Nobody here can see that a player is about to go far away. Whoever sends him says it before, with `NeededSoon::expect`: that place then comes before all else, and `is_ready` says when all of it is made.
 - The first ticks after a start or a load come before anybody could make something, so they read it themselves. So do those after a jump that nobody expected.
 
+The bones of a skeleton hold nobody. `src/skeletons.rs` finds the skeleton of somebody by their record, and `Models::bones` reads its bodies once, for the fall of whoever has it. The system `game.dies` lets somebody fall in the tick in which the last of their health is gone. It leaves out players, because what a dead player sees and does is not decided, and whoever has no health in their record.
+
 Which thing is in which cell is worked out from the stores when the game starts and after a load, and then kept up with what they say has changed. It is no state, so a save does not have it.
 
 - **No tick works all of it out.** In a game with hundreds of thousands of placed things that takes more than half a second.

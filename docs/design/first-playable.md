@@ -242,6 +242,7 @@ provisional until a bench has run.
 | 4 | `ai.decide`: tasks and routes become wishes; a set number of routes per tick, the rest waits | `nvsim-ai` | 0.5 ms |
 | 5 | `script.game-mode`, alone, in attended cells | #436 | bounded there |
 | 6 | `physics.move`: after everything that sets a wish or moves a thing | `nvsim-physics` | 0.8 ms for 50 bodies; a body at rest costs nothing |
+| | `physics.fall`, then `game.dies`: whoever has fallen limp moves on, and who has no health left falls from the next tick on ([bodies-that-fall](bodies-that-fall.md)) | `nvsim-physics`, `nvsim-game` | 0.06 ms for one who falls, 0.6 ms for ten at once; a body at rest costs nothing |
 | 7 | Quests, conversations, the refill of containers | #464, #440 | |
 | | Solids of a new cell: beside the tick, in it only when late | `nvsim-physics` | 20 ms on another thread |
 | | The whole tick, 99 of 100 | | 6 ms, of it 2 ms for `nvsim-physics` |

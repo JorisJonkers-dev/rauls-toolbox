@@ -16,6 +16,10 @@ use crate::stores::players::{PLAYERS, body_of, no_body};
 /// Both ends are the places of the references, so a large thing is as far away as its middle or its foot.
 pub const REACH: f32 = 200.0;
 
+/// How near a player has to come, in units of a plugin file along the ground, so that somebody who only stands there looks at
+/// them: 5 metres. It is a choice of ours. The picture turns people by it, and whoever falls down falls as they stood in it.
+pub const NOTICES: f32 = 350.0;
+
 /// Something in the world that a player wants to use and can reach.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Used {

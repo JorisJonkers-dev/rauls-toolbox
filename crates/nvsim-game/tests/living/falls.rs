@@ -1,0 +1,139 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! Whoever dies falls down limp, with the skeleton that their record has.
+
+use std::f32::consts::FRAC_PI_2;
+
+use nvdata_testkit::plugin_file::RecordSpec;
+use nvsim_actors::commands::change_value;
+use nvsim_actors::stores::values::ValueChange;
+use nvsim_actors::{ActorCommand, ActorValue};
+use nvsim_physics::limp::Fallen;
+use nvsim_physics::stores::fallen::FALLEN;
+use nvsim_testkit::records::healthy;
+use nvsim_testkit::{UPRIGHT, limbs};
+
+use crate::place::{Played, of};
+use crate::street::{comes, stands, street};
+
+const BEN: u32 = 0x40;
+const PERSON: u32 = 0x5a;
+/// Somebody of whom no record says a health.
+const STATUE: u32 = 0x41;
+const SHAPE: u32 = 0x5b;
+/// Somebody whose skeleton has no bodies, and somebody whose skeleton is no file.
+const STIFF: [u32; 2] = [0x43, 0x5c];
+const LOST: [u32; 2] = [0x44, 0x5d];
+/// As far from the player as nothing is that is near.
+const FAR: u32 = 0x42;
+
+fn game() -> Played {
+    let put = |local, base, at| {
+        let mut put = stands(local, base, at, FRAC_PI_2);
+        put.sig = *b"ACHR";
+        put
+    };
+    let people = vec![
+        put(BEN, PERSON, [1200.0, 1000.0, 0.0]),
+        put(STATUE, SHAPE, [1000.0, 1300.0, 0.0]),
+        put(FAR, PERSON, [100_000.0, 1000.0, 0.0]),
+        put(STIFF[0], STIFF[1], [1200.0, 1300.0, 0.0]),
+        put(LOST[0], LOST[1], [1200.0, 700.0, 0.0]),
+    ];
+    let with = |local, skeleton: &[u8]| {
+        healthy(RecordSpec::new(b"NPC_", local), 100).sub(b"MODL", skeleton)
+    };
+    let objects = [
+        healthy(RecordSpec::new(b"NPC_", PERSON), 100),
+        RecordSpec::new(b"NPC_", SHAPE),
+        with(STIFF[1], b"bare.nif\0"),
+        with(LOST[1], b"lost.nif\0"),
+    ];
+    let mut game = street(people, Vec::new(), &objects);
+    game.lab(comes(0, [1000.0, 1000.0, 0.0]));
+    game
+}
+
+fn hurts(game: &mut Played, person: nvdata_resolve::FormId, by: f32) {
+    game.lab(ActorCommand::from(change_value::Command {
+        person,
+        value: ActorValue::HEALTH.code(),
+        what: ValueChange::Damage(by),
+        by: None,
+    }));
+}
+
+fn fallen(game: &Played, local: u32) -> Option<&Fallen> {
+    game.stores().get(FALLEN).get(of(local))
+}
+
+#[test]
+fn who_loses_the_last_health_falls_once() {
+    let mut game = game();
+    hurts(&mut game, of(BEN), 40.0);
+    game.ticks(30);
+    assert_eq!(fallen(&game, BEN), None, "they are only hurt");
+    hurts(&mut game, of(BEN), 1000.0);
+    game.ticks(2);
+    let falls = fallen(&game, BEN).unwrap();
+    assert_eq!(falls.parts.len(), limbs(&UPRIGHT).bones.len());
+    // The hip of the skeleton is in the middle, so it is right above the feet, and the body lies on the ground later.
+    let [x, y, z] = [0, 1, 2].map(|axis| falls.origin[axis] + falls.parts[0].at[axis]);
+    assert!((x - 1200.0).abs() < 2.0 && (y - 1000.0).abs() < 2.0 && z > 50.0);
+    // The plugin has them look east. The player in the west is near, so they look there, and their left arm is in the south.
+    let left = limbs(&UPRIGHT)
+        .bones
+        .iter()
+        .position(|body| body.bone == "Made Left Arm");
+    let left = falls.origin[1] + falls.parts[left.unwrap()].at[1];
+    assert!((left - 985.6).abs() < 2.0, "{left}");
+    // The save is made in the middle of the fall.
+    game.ticks(20);
+    let mut loaded = game.loaded(self::game());
+    for game in [&mut game, &mut loaded] {
+        game.ticks(420);
+        let lies = fallen(game, BEN).unwrap();
+        assert!(lies.rests);
+        let highest = lies.parts.iter().map(|part| lies.origin[2] + part.at[2]);
+        assert!(highest.fold(0.0, f32::max) < 40.0);
+    }
+    assert_eq!(game.digests(), loaded.digests());
+
+    let before = fallen(&game, BEN).cloned();
+    hurts(&mut game, of(BEN), 5.0);
+    game.ticks(90);
+    assert_eq!(fallen(&game, BEN).cloned(), before, "nobody dies twice");
+}
+
+#[test]
+fn whose_skeleton_has_no_bodies_falls_over_in_one_piece() {
+    let mut game = game();
+    for [person, _] in [STIFF, LOST] {
+        hurts(&mut game, of(person), 1000.0);
+    }
+    game.ticks(2);
+    assert_eq!(fallen(&game, STIFF[0]).unwrap().parts.len(), 1);
+    game.ticks(400);
+    let lies = fallen(&game, STIFF[0]).unwrap();
+    let middle = lies.origin[2] + lies.parts[0].at[2];
+    assert!(lies.rests && middle < 20.0, "{lies:?}");
+    // Nothing is known of the other one, who stays as they stand, and nobody asks again.
+    let stays = fallen(&game, LOST[0]).unwrap();
+    assert!(stays.rests && stays.parts.is_empty(), "{stays:?}");
+}
+
+#[test]
+fn neither_a_player_nor_somebody_without_health_falls() {
+    let mut game = game();
+    let player = game.body(0).unwrap();
+    for person in [player, of(STATUE)] {
+        hurts(&mut game, person, 1000.0);
+        game.ticks(5);
+        assert_eq!(game.stores().get(FALLEN).get(person), None);
+    }
+    // Whoever dies far from every player is noted, and falls when somebody comes near.
+    hurts(&mut game, of(FAR), 1000.0);
+    game.ticks(60);
+    let waits = fallen(&game, FAR).unwrap();
+    assert!(waits.parts.is_empty(), "{waits:?}");
+}

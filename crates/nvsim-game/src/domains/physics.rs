@@ -1,23 +1,27 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! What holds a body in the world.
+//! What holds a body in the world, and how it falls when nothing in it does.
 
 pub use nvsim_physics::{PhysicsCommand as Command, PhysicsEvent as Event};
 
 use std::sync::Arc;
 
 use nvdata_resolve::FormId;
-use nvsim_actors::Wish as Wants;
 use nvsim_actors::stores::players::PLAYERS;
+use nvsim_actors::stores::values::VALUES;
 use nvsim_actors::stores::wishes::{self, WISHES};
+use nvsim_actors::{ActorValue, NOTICES, People, Wish as Wants};
 use nvsim_ai::stores::seats::SEATS;
-use nvsim_core::{Access, Change};
+use nvsim_core::{Access, Change, SimSystem, SystemId, Tick};
+use nvsim_physics::limp::{Fall, FallenSection, Hit, Limp, Stands};
+use nvsim_physics::stores::fallen::{FALLEN, fall};
 use nvsim_physics::stores::motion::MOTION;
 use nvsim_physics::{Around, CellKey, Contents, Move, Moving, PhysicsSection, Wish};
 use nvsim_time::stores::rate::{RATE, rate};
 use nvsim_world::forms::reference::{ReferenceForm, find};
 use nvsim_world::stores::attended::{CENTRES, Near, SIDE};
 use nvsim_world::stores::positions::{POSITIONS, move_reference};
+use nvsim_world::stores::turns::{TURNS, turn_of};
 use nvsim_world::{Position, Space};
 
 use crate::ground::{Ground, moves_at, room_of};
@@ -59,9 +63,59 @@ impl Around<Any> for World {
         rate(change).seconds_per_tick()
     }
 
+    fn limp(&self, change: &Change<'_, Any>, body: FormId) -> Option<Limp> {
+        let near = Near::of(change.read(CENTRES), change.read(SIDE));
+        let (space, at) = moves_at(change, &near, body)?;
+        let stands = stands(change, &near, body, (space, at));
+        let (space, room) = room_of(space);
+        Some(Limp {
+            space,
+            room,
+            stands,
+            limbs: self.0.limbs(change.forms(), body),
+        })
+    }
+
     fn moved(&self, change: &mut Change<'_, Any>, body: FormId, to: [f32; 3]) {
         // It is there, because it was in the list, and what the mover gives is a place.
         let _ = move_reference(change, body, to);
+    }
+}
+
+/// How somebody stands who begins to fall. The picture has them like that as well, so the fall does not turn them round.
+///
+/// Whoever walks looks where they go. Everybody else looks at the nearest player who is so near that they notice them. When
+/// there is none, they look where they wanted to, or as the plugin has put them.
+fn stands(
+    change: &Change<'_, Any>,
+    near: &Near,
+    body: FormId,
+    (space, at): (Space, Position),
+) -> Stands {
+    let wish = change
+        .read(WISHES)
+        .get(body)
+        .map(|wish| wish.in_tick(change.tick()));
+    let from = at.xyz();
+    let far = |to: [f32; 3]| (to[0] - from[0]).powi(2) + (to[1] - from[1]).powi(2);
+    let players = change.read(PLAYERS).iter().filter(|(id, _)| *id != body);
+    let there = players.filter_map(|(id, _)| moves_at(change, near, id));
+    let there = there
+        .filter(|(other, _)| *other == space)
+        .map(|(_, at)| at.xyz());
+    let nearest = there.min_by(|one, other| far(*one).total_cmp(&far(*other)));
+    let noticed = nearest.filter(|to| (1.0..NOTICES * NOTICES).contains(&far(*to)));
+    let walks = wish.is_some_and(|wish| wish.walk.share > 0);
+    match (noticed, wish) {
+        (Some(player), _) if !walks => Stands::looking(from, player),
+        (_, Some(wish)) => {
+            let around = f32::from(wish.look.around());
+            Stands::turned(from, around * (std::f32::consts::TAU / 65_536.0))
+        }
+        (_, None) => {
+            let turn = turn_of(change.forms(), change.read(TURNS), body);
+            Stands::turned(from, turn.radians()[2])
+        }
     }
 }
 
@@ -94,6 +148,48 @@ fn rests_where_it_was_put(
     stands && !is_played() && find(change.forms(), id).is_some_and(put)
 }
 
+/// Lets everybody fall down who has no health left.
+///
+/// Nobody knows yet what a death in the game does besides, so this looks at what changed and not at a death. A player does not
+/// fall: that needs a picture for them first.
+struct Dies;
+
+impl SimSystem<Any> for Dies {
+    fn id(&self) -> SystemId {
+        SystemId("game.dies")
+    }
+
+    fn access(&self) -> Access {
+        let access = People::reads(Access::new()).reads(PLAYERS).reads(MOTION);
+        // Both write to one store. So whoever dies in this tick begins to fall in the next one.
+        access.writes(FALLEN).after(Fall::<World>::ID)
+    }
+
+    fn run(&self, change: &mut Change<'_, Any>) {
+        let before = Tick(change.tick().0.saturating_sub(1));
+        let new = change.read(VALUES).changed_since(before);
+        let is_dead = |id: &FormId| {
+            let people = People::during(change);
+            // Of whom no record says a health, nobody knows whether they have any.
+            let whole = people.whole(*id, ActorValue::HEALTH);
+            let now = people.now(*id, ActorValue::HEALTH);
+            let is_dead = whole.is_ok_and(|whole| whole > 0.0) && now.is_ok_and(|now| now <= 0.0);
+            let is_played = change.read(PLAYERS).get(*id).is_some();
+            is_dead && !is_played && change.read(FALLEN).get(*id).is_none()
+        };
+        let dead: Vec<_> = new
+            .added
+            .into_iter()
+            .chain(new.changed)
+            .filter(is_dead)
+            .collect();
+        for id in dead {
+            // The push of a hit comes from whoever hits. There is nothing to refuse in none.
+            let _ = fall(change, id, Hit::default());
+        }
+    }
+}
+
 /// Hands the parts of this domain over. The build calls it.
 pub fn register(parts: &mut Parts) {
     parts.stores.push(nvsim_physics::stores::register);
@@ -102,5 +198,14 @@ pub fn register(parts: &mut Parts) {
         let (rules, cache) = (*given.ground.rules(), Arc::clone(given.ground.cache()));
         Some(Box::new(Move::new(world, rules, cache)))
     }));
+    parts
+        .systems_from
+        .push((Phase::Moves, |_| Some(Box::new(Dies))));
+    parts.systems_from.push((Phase::Moves, |given| {
+        let world = World(Arc::clone(given.ground));
+        let (rules, cache) = (*given.ground.rules(), Arc::clone(given.ground.cache()));
+        Some(Box::new(Fall::new(world, rules, cache)))
+    }));
     parts.sections.push(Kept::of::<PhysicsSection>());
+    parts.sections.push(Kept::of::<FallenSection>());
 }

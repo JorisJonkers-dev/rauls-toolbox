@@ -9,6 +9,7 @@ use nvdata_resolve::FormId;
 use nvsim_ai::forms::placed;
 use nvsim_core::{Access, Change, FormKind, Forms, Projection as _, SimSystem, SystemId, Tick};
 use nvsim_items::CARRIED;
+use nvsim_physics::limp::Limbs;
 use nvsim_physics::{CellKey, Contents, Rules, Solids, SolidsCache, Thing};
 use nvsim_script::runs_in_a_tick;
 use nvsim_world::forms::cell::CellForm;
@@ -27,6 +28,7 @@ use crate::Event;
 use crate::domains::script::References;
 use crate::models::Models;
 use crate::reads::Reads;
+use crate::skeletons::Skeletons;
 
 /// What is solid in the cells of a game, for everybody who moves a body: the mover, and whoever works out beforehand how a
 /// body will move. All of them share one, so they have the same solids.
@@ -38,6 +40,7 @@ pub struct Ground {
     lands: BTreeMap<CellKey, Contents>,
     models: Arc<Models>,
     cache: Arc<SolidsCache>,
+    skeletons: Skeletons,
     rules: Rules,
     index: Mutex<Index>,
 }
@@ -110,6 +113,7 @@ impl Ground {
             lands: lands(forms),
             models: Arc::default(),
             cache: Arc::default(),
+            skeletons: Skeletons::default(),
             rules: Rules::default(),
             index: Mutex::default(),
         }
@@ -123,6 +127,11 @@ impl Ground {
     /// The solids that were made already.
     pub const fn cache(&self) -> &Arc<SolidsCache> {
         &self.cache
+    }
+
+    /// What the body of somebody consists of when they fall down.
+    pub fn limbs(&self, forms: Forms<'_>, id: FormId) -> Option<Arc<Limbs>> {
+        self.skeletons.of(&self.models, forms, id)
     }
 
     /// How a body moves.
