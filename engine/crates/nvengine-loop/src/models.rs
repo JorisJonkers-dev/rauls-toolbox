@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! [`ModelFiles`]: the model files of a game, for what holds a body in the simulation.
+//! [`ModelFiles`]: the model files of a game, for what holds a body in the simulation, and its animations, for the way
+//! that a body goes in one.
 
 use std::collections::BTreeMap;
 use std::fs::File;
@@ -72,7 +73,7 @@ enum Place {
     Packed(usize, String),
 }
 
-/// Where every model of a game is.
+/// Where every model and every animation of a game is.
 ///
 /// It exists because the simulation reads a file of the game by its path, and the crate with the files for the picture,
 /// `nvengine-assets`, builds on this one. Which copy wins says `nvdata-vfs` for both.
@@ -83,11 +84,12 @@ pub struct ModelFiles {
 }
 
 impl ModelFiles {
-    /// The models among all files of the game. `archives` are those that `files` was made with.
+    /// The models and the animations among all files of the game. `archives` are those that `files` was made with.
     pub fn of(files: Vfs, archives: Vec<Opened>) -> Self {
         let is_model = |path: &VPath| {
             let path = Path::new(path.as_str());
-            path.extension().is_some_and(|extension| extension == "nif")
+            path.extension()
+                .is_some_and(|extension| extension == "nif" || extension == "kf")
         };
         let models = files.into_paths().filter(|(path, _)| is_model(path));
         let places = models.filter_map(|(path, mut copies)| {
@@ -109,7 +111,7 @@ impl ModelFiles {
         }
     }
 
-    /// The bytes of the model with this path, in any case and with either separator.
+    /// The bytes of the model or the animation with this path, in any case and with either separator.
     ///
     /// # Errors
     ///
@@ -135,5 +137,28 @@ impl ModelFiles {
                 })
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use nvdata_testkit::TempDir;
+    use nvdata_testkit::tempdir::write_file;
+    use nvdata_vfs::VfsBuilder;
+
+    use super::*;
+
+    #[test]
+    fn the_simulation_gets_the_models_and_the_animations_and_nothing_else() {
+        let root = TempDir::new("engine-model-files");
+        for name in ["Sits.KF", "Chair.nif", "Chair.dds"] {
+            write_file(root.path(), &format!("Meshes/Made/{name}"), name.as_bytes());
+        }
+        let files = VfsBuilder::new().loose_folder("game", root.path()).build();
+        let models = ModelFiles::of(files, Vec::new());
+        let read = |name: &str| models.read(&format!("meshes\\made\\{name}")).ok();
+        assert_eq!(read("sits.kf"), Some(b"Sits.KF".to_vec()));
+        assert_eq!(read("chair.nif"), Some(b"Chair.nif".to_vec()));
+        assert_eq!(read("chair.dds"), None);
     }
 }
