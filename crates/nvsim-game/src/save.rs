@@ -87,7 +87,7 @@ impl Simulation {
         without: &[SectionId],
     ) -> Result<LoadReport, SaveError> {
         let loaded = self.loader.load_without(save, without)?;
-        Ok(self.take_up(loaded))
+        Ok(self.take_up(loaded).0)
     }
 
     /// Takes the place of another machine that made this save and plays on, with the same plugins. In every later tick
@@ -126,7 +126,10 @@ impl Simulation {
 
     /// Goes on from the state of a save that the [`loader`](Self::loader) of this game worked out. Everything of the present
     /// game is gone, and every reader starts again.
-    pub fn take_up(&mut self, loaded: Loaded) -> LoadReport {
+    ///
+    /// The state of the present game comes back with the report. In a game with a million references dropping it takes longer
+    /// than ten frames, so another thread can do that.
+    pub fn take_up(&mut self, loaded: Loaded) -> (LoadReport, impl Send + use<>) {
         let Loaded {
             mut save,
             core,
@@ -137,9 +140,9 @@ impl Simulation {
         } = loaded;
         save.header = self.asleep.header.clone();
         self.asleep = save;
-        self.go_on_from(core, stores, index);
+        let before = self.go_on_from(core, stores, index);
         self.sim.set_rate_from_next_load(chosen);
-        report
+        (report, before)
     }
 
     /// Whether a load can go on without this section when it is damaged: its part can start from what the plugins say,
@@ -316,7 +319,8 @@ mod tests {
         let (loader, file) = (Arc::clone(beside.loader()), save.clone());
         let thread = std::thread::spawn(move || loader.load_without(file, &[]).unwrap());
         goes_on(&mut beside);
-        let report = beside.take_up(thread.join().unwrap());
+        let (report, before) = beside.take_up(thread.join().unwrap());
+        std::thread::spawn(move || drop(before)).join().unwrap();
 
         goes_on(&mut at_once);
         assert_eq!(at_once.load(save).unwrap(), report);

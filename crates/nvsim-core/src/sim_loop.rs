@@ -95,16 +95,19 @@ impl<C, E> SimLoop<C, E> {
     ///
     /// Everything of the present game is gone after it: its state, the commands that wait and the numbers that were
     /// taken from each source. The mods, the systems and the gate stay. Every reader starts again with a full delivery.
+    /// The state comes back, because dropping that of a large game takes long and can be done elsewhere.
     ///
     /// # Panics
     ///
     /// Panics when `stores` does not have the stores of this world, which is a fault in the code that made them.
-    pub fn load(&mut self, core: CoreSection<C>, stores: Stores) {
-        self.world
+    pub fn load(&mut self, core: CoreSection<C>, stores: Stores) -> Stores {
+        let before = self
+            .world
             .load(core.tick(), stores, core.numbers, core.next_event);
         self.clock = self.clock.with_rate(core.per_second);
         self.rate_of_saves = core.per_second;
         self.inbox = core.inbox;
+        before
     }
 
     /// Puts some shards of another machine, as they were there at the end of the last tick that was made here, in the

@@ -17,6 +17,7 @@ use bevy::app::{App, Plugin, Update};
 use bevy::ecs::resource::Resource;
 use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::system::{Commands, Res, ResMut};
+use bevy::ecs::world::World;
 use bevy::math::Vec3;
 use nvengine_input::{grant_here, send};
 use nvengine_loop::{Frame, RunningGame, SaveReader, Saves};
@@ -168,7 +169,11 @@ pub(crate) fn follow(
                 },
                 pause::Wish::Load => session.making.wants(Begins::Again(game.loader())),
                 pause::Wish::Leave(Leaving::ToFirstScreen) => {
-                    commands.remove_resource::<RunningGame>();
+                    commands.queue(|world: &mut World| {
+                        if let Some(game) = world.remove_resource::<RunningGame>() {
+                            game.ends();
+                        }
+                    });
                     notes.forget();
                     session.since_save = None;
                     talk::close(&mut menus);
