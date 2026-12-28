@@ -32,6 +32,7 @@ with other conditions.
 - **The pose** is the first one of the plugins whose conditions hold. A condition that the engine cannot answer counts as "no".
 - **Without a pose** he stands at the mark. So does everybody who should lean on a wall: the files ask for the step of his task there,
   and no page that can be read says what its numbers mean.
+- **Nobody waits for it**: the models of all furniture and the animations for it are read while the game is made.
 - **A save has it**: whoever sits when a game is saved sits there after it is loaded.
 - **When his next task is elsewhere** he stands beside the piece again and walks there.
 
