@@ -164,6 +164,7 @@ The log names all of them in one line, once for each set of files. People with t
   - Who is seen only in water counts with the size that they have themselves.
   - A picture that is looked at by itself, as in a check, has every pose of its frame. `RunningPictures` of nvengine-render says which of the two it is.
 - The player whose picture this is has neither.
+- `Bystanders` write where somebody stands only when that is another place than before, because many steps look at everybody who was moved.
 
 **What it costs:** for 40 people of 100 bones with 30 keys each, one frame takes 0.9 ms when everybody plays one animation, and 1.7 ms when everybody goes over from one to another. That is with the rows of a tick, the turn of the head and the places of all bones, on one thread of a Ryzen 7 5800X3D and in a release build. The test `the_poses_of_forty_people_fit_into_a_frame` measures it. Loading, and three or four animations at once, cost more and are not in it.
 

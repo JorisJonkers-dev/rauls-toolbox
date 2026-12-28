@@ -58,6 +58,8 @@ struct Bystander {
     position: Position,
     /// How they were turned before the last tick, and after it.
     around: [u16; 2],
+    /// Where the entity stands, as soon as it has been told.
+    feet: Option<Transform>,
 }
 
 impl Bystander {
@@ -189,6 +191,7 @@ pub fn stand(
                 notices,
                 position: row.position,
                 around: [to(notices); 2],
+                feet: None,
             }
         });
         bystander.position = row.position;
@@ -199,7 +202,11 @@ pub fn stand(
         let [before, now] = bystander.around.map(Look::level);
         let turned = View::between(before, now, frame.fraction).rotation();
         let feet = Transform::from_translation(to_bevy(at)).with_rotation(turned);
-        commands.entity(bystander.entity).insert(feet);
+        // Many steps look at everybody who was moved, so whoever stands still is not told again where that is.
+        if bystander.feet != Some(feet) {
+            bystander.feet = Some(feet);
+            commands.entity(bystander.entity).insert(feet);
+        }
     }
 }
 
