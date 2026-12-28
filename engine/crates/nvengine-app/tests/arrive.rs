@@ -31,6 +31,7 @@ use bevy::ecs::resource::Resource;
 use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::system::{Res, ResMut};
 use bevy::image::Image;
+use bevy::input::keyboard::KeyCode;
 use bevy::math::Vec3;
 use bevy::time::TimeUpdateStrategy;
 use nvdata_testkit::TempDir;
@@ -286,6 +287,7 @@ fn a_load_keeps_the_land_that_is_there() {
     let tick = |hands: &Hands| hands.app.world().resource::<RunningGame>().world().tick();
     let before = land(&hands);
     saves(&mut hands);
+    hands.presses(KeyCode::Escape);
     hands.waits(300);
     let played = tick(&hands);
     walk::pauses_and(&mut hands, "load");
