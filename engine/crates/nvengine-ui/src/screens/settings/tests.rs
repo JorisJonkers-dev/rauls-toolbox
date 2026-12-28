@@ -117,8 +117,8 @@ fn an_option_that_the_engine_does_not_have_says_what_it_is_in_the_game() {
 fn our_settings_come_after_those_of_the_original_on_the_page_of_their_first_word() {
     let ours = [
         "ui.size",
-        "view.field-of-view",
         "sky.stars",
+        "view.field-of-view",
         "audio.interface-volume",
         "input.bind.jump",
         "input.dead-zone",

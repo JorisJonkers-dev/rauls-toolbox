@@ -27,8 +27,7 @@
 //!
 //! [[put]]
 //! template = "a frame"             # what the program of the game makes in a tile that the file leaves empty
-//! into = "corner"                  # that tile
-//! name = "frame"                   # what it is called from then on, in the paths of this file
+//! into = "corner"                  # that tile. The piece keeps its name; the third one of the same name is `name:2`
 //! gives = { visible = 1 }          # what it gets
 //! takes = { filename = "user1" }   # what it gets from another trait of its own
 //!
@@ -234,8 +233,6 @@ pub struct Put {
     pub template: String,
     /// The tile in which it goes. One that was put in before it can be that too.
     pub into: String,
-    /// What it is called in the paths of the binding.
-    pub name: String,
     /// What it gets, by the path from it.
     #[serde(default)]
     pub gives: BTreeMap<String, Plain>,
@@ -610,6 +607,16 @@ impl Bindings {
     pub fn get(&self, menu: &MenuId) -> Option<&Arc<Binding>> {
         let mut all = self.all.iter();
         all.find(|(one, _)| one == menu).map(|(_, binding)| binding)
+    }
+
+    /// The menus with their bindings.
+    pub fn iter(&self) -> impl Iterator<Item = (&MenuId, &Arc<Binding>)> {
+        self.all.iter().map(|(menu, binding)| (menu, binding))
+    }
+
+    /// The menu files that they are for.
+    pub fn files(&self) -> impl Iterator<Item = &str> {
+        self.all.iter().map(|(_, binding)| binding.file.as_str())
     }
 
     /// The menus that have one.

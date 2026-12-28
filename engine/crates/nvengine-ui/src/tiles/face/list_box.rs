@@ -132,6 +132,11 @@ pub fn follow(
     let (top, high) = frame.map_or((-1.0, 0.0), |(top, high)| (top - down, *high));
     tree.set(list, "_highlight_y", top.into());
     tree.set(list, "_selected_height", high.into());
+    // Without a number in the file it is as many as have room. When there are more, the file shows its arrows.
+    let have_room = places
+        .iter()
+        .filter(|(top, high)| top + high <= window + SLACK);
+    let seen = seen.min(have_room.count());
     if let Some(bar) = find::tile(tree, list, BAR) {
         tree.set(bar, "_number_of_items", count(rows));
         tree.set(bar, "_number_of_visible_items", count(seen));

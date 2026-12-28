@@ -6,7 +6,10 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::sync::Arc;
 
-use nvdata_menu::{Includes, Limits, MenuDoc, MenuProblem};
+use nvdata_menu::{Includes, Limits, MenuDoc, MenuProblem, More, Place};
+use nvsim_menu::join::{Joined, Joining, path_in};
+
+use super::joined::{self, OfMods};
 
 /// Why a file of the player gives no bytes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -33,6 +36,34 @@ pub trait MenuFiles: fmt::Debug + Send + Sync {
         false
     }
 
+    /// Whether the player has this file.
+    fn is_there(&self, path: &str) -> bool {
+        !matches!(self.open(path), Err(NoFile::Missing))
+    }
+
+    /// Whether a file lies in this folder or deeper in it. Its path is in lower case, with a slash at its end.
+    fn has_folder(&self, path: &str) -> bool {
+        let _ = path;
+        false
+    }
+
+    /// Whether the game runs with this plugin, whose name is in lower case.
+    fn has_plugin(&self, name: &str) -> bool {
+        let _ = name;
+        false
+    }
+
+    /// The text files in which mods name pieces for menus, each with its mod, in the order of the list of mods.
+    fn lists(&self) -> Vec<(String, String)> {
+        Vec::new()
+    }
+
+    /// The mods that bring this file, in the order in which they count: that of the last one is what [`open`](Self::open) gives.
+    fn mods_with(&self, path: &str) -> Vec<String> {
+        let _ = path;
+        Vec::new()
+    }
+
     /// How wide and how high a texture is, when somebody can say it. A file can ask for the size of its picture.
     fn picture_size(&self, path: &str) -> Option<[u32; 2]> {
         let _ = path;
@@ -51,19 +82,35 @@ struct Pieces<'a> {
     folders: BTreeMap<String, String>,
     /// Whether a mod brings one of them.
     is_of_a_mod: bool,
+    /// What mods add to the menu. Nothing: no mod adds anything to any menu.
+    joining: Option<Joining<'a>>,
+    /// The files that were opened, by their paths. A menu puts the same small file, a line or a frame, in up to a hundred times,
+    /// and opens it once.
+    opened: BTreeMap<String, Vec<u8>>,
+}
+
+impl Pieces<'_> {
+    fn bytes(&mut self, path: &str) -> Result<Vec<u8>, NoFile> {
+        if let Some(bytes) = self.opened.get(path) {
+            return Ok(bytes.clone());
+        }
+        let bytes = self.files.open(path)?;
+        // To ask it can take a second look at the disk.
+        self.is_of_a_mod = self.is_of_a_mod || self.files.is_of_a_mod(path);
+        self.opened.insert(path.to_owned(), bytes.clone());
+        Ok(bytes)
+    }
 }
 
 impl Includes for Pieces<'_> {
     fn open(&mut self, name: &str, from: &str, most: usize) -> Option<Vec<u8>> {
         let beside = self.folders.get(from).cloned().unwrap_or_default();
-        let name_here = spelled(name);
         let folders = FROM.into_iter().chain([beside.as_str()]);
         for folder in folders {
-            let path = format!("{folder}{name_here}");
-            match self.files.open(&path) {
+            let path = path_in(folder, name);
+            match self.bytes(&path) {
                 Ok(mut bytes) => {
                     self.folders.insert(name.to_owned(), folder_of(&path));
-                    self.is_of_a_mod |= self.files.is_of_a_mod(&path);
                     // The reader says itself that a file is too large, and only needs to see that it is.
                     bytes.truncate(most.saturating_add(1));
                     return Some(bytes);
@@ -74,6 +121,11 @@ impl Includes for Pieces<'_> {
             }
         }
         None
+    }
+
+    fn more(&mut self, place: &Place<'_>) -> Vec<More> {
+        let joining = self.joining.as_mut();
+        joining.map_or_else(Vec::new, |joining| joining.more(place))
     }
 }
 
@@ -117,35 +169,57 @@ pub struct Read {
     pub doc: Result<Arc<MenuDoc>, Refused>,
     /// Whether a mod brings it, or a file that it puts in: so a mod adds something to a menu without replacing it.
     pub is_of_a_mod: bool,
+    /// What mods bring to the menu and is not there as its author meant it.
+    pub of_mods: Vec<OfMods>,
 }
 
-/// Reads the menu file at this path.
-pub fn menu(files: &dyn MenuFiles, path: &str) -> Read {
-    of(files, path, MenuDoc::read)
+/// Reads the menu file at this path, with what mods add to it.
+pub fn menu(files: &dyn MenuFiles, path: &str, joined: &Joined) -> Read {
+    of(files, path, joined, MenuDoc::read)
 }
 
 /// Reads the values that all menus share. Their file holds no menu.
-pub fn shared(files: &dyn MenuFiles) -> Read {
-    of(files, SHARED, MenuDoc::read_piece)
+pub fn shared(files: &dyn MenuFiles, joined: &Joined) -> Read {
+    of(files, SHARED, joined, MenuDoc::read_piece)
 }
 
 /// How a file is read.
 type Reads = fn(&str, &[u8], &mut dyn Includes, &Limits) -> Result<MenuDoc, MenuProblem>;
 
-fn of(files: &dyn MenuFiles, path: &str, reads: Reads) -> Read {
+fn of(files: &dyn MenuFiles, path: &str, joined: &Joined, reads: Reads) -> Read {
     let mut pieces = Pieces {
         files,
         folders: BTreeMap::from([(path.to_owned(), folder_of(path))]),
         is_of_a_mod: files.is_of_a_mod(path),
+        joining: (!joined.is_empty()).then(|| joined.joining()),
+        opened: BTreeMap::new(),
     };
     let bytes = files.open(path).map_err(Refused::NoFile);
     let doc = bytes.and_then(|bytes| {
+        pieces.opened.insert(path.to_owned(), bytes.clone());
         reads(path, &bytes, &mut pieces, &Limits::default())
             .map_err(|problem| Refused::Damaged(problem.why.kind(), problem.line))
     });
+    let mut of_mods = Vec::new();
+    // Without a file of a mod there is nothing to say.
+    if pieces.is_of_a_mod {
+        of_mods = joined::same_files(files, pieces.opened.keys());
+        if let Ok(doc) = &doc {
+            let folders = &pieces.folders;
+            let path = |name: &str| match folders.get(name) {
+                Some(_) if name == path => Some(path.to_owned()),
+                folder => folder.map(|folder| path_in(folder, name)),
+            };
+            of_mods.extend(joined::lacks(files, doc, path));
+        }
+    }
+    if let (Some(joining), Ok(doc)) = (&pieces.joining, &doc) {
+        of_mods.extend(joined::of_a_menu(joined, joining, doc));
+    }
     Read {
         doc: doc.map(Arc::new),
         is_of_a_mod: pieces.is_of_a_mod,
+        of_mods,
     }
 }
 
