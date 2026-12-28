@@ -150,6 +150,10 @@ fn all_steps() {
     of_movement(&mut step);
     step("a place with 8,000 things is a few draws", many::few_draws);
     step(
+        "nobody sees 6,000 things that were left behind",
+        many::left_behind,
+    );
+    step(
         "many things that are mixed are a few draws in their order",
         mixed::few_calls,
     );
