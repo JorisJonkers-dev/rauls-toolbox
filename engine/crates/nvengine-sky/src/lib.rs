@@ -41,8 +41,8 @@ pub use crate::of_files::WeatherDome;
 use crate::of_files::{Times, minute};
 use crate::of_game::GameSky;
 pub use crate::weather::clouds::{CloudPictures, WeatherClouds};
-use crate::weather::{Colours, GameWeather, TheSun};
-pub use crate::weather::{WeatherFog, WeatherNow};
+use crate::weather::{Colours, GameWeather};
+pub use crate::weather::{TheSun, WeatherFog, WeatherNow};
 
 /// NASA's map of the moon, byte for byte as NASA publishes it: a JPEG file of 2048 by 1024 pixels.
 ///

@@ -21,13 +21,13 @@ import bevy_pbr::render::{
 };
 import nvengine_wgpu_seam::{
     gloss::{reflectance_by_colour, roughness_of}, light::lit, mixture::mixture::mixed, numbers::{by_power, to_light, to_number},
-    own_light::{added, mark}, place::{ViewValues, added_behind_fog, before_fog, behind_fog, multiplied_behind_fog}, surface::bumps::{along_corners, along_pixels, in_world, way_of},
+    own_light::{added, mark}, place::{ViewValues, added_behind_fog, before_fog, behind_fog, fog_before, multiplied_behind_fog}, surface::bumps::{along_corners, along_pixels, in_world, way_of},
 };
 @if(BINDLESS)
 import bevy_pbr::render::pbr_bindings::material_indices;
-@if(BINDLESS && (CUT_AND_MIXED || FADES || PREPASS_PIPELINE))
+@if(BINDLESS && (CUT_AND_MIXED || FADES || PREPASS_PIPELINE || (FROM_OUTSIDE && SHEET)))
 import bevy_pbr::render::pbr_bindings::material_array;
-@if(!BINDLESS && (CUT_AND_MIXED || FADES || PREPASS_PIPELINE))
+@if(!BINDLESS && (CUT_AND_MIXED || FADES || PREPASS_PIPELINE || (FROM_OUTSIDE && SHEET)))
 import bevy_pbr::render::pbr_bindings::material;
 @if(!BINDLESS)
 import bevy_pbr::render::pbr_bindings::{base_color_sampler, emissive_sampler, normal_map_sampler};
@@ -39,6 +39,10 @@ import nvengine_wgpu_seam::normals::stored::to_picture;
 import nvengine_wgpu_seam::movement::corners::moved;
 @if(SMOKE)
 import nvengine_wgpu_seam::mixture::soft::soft;
+@if(FROM_OUTSIDE)
+import bevy_pbr::render::rgb9e5::rgb9e5_to_vec3_;
+@if(FROM_OUTSIDE && SHEET)
+import nvengine_wgpu_seam::beams::before_the_eye;
 
 /// What is known of the textures of a material: 1 when the directions have a gloss, and the layer of each on its page.
 struct Found {
@@ -194,7 +198,7 @@ fn polish(surface: ptr<function, PbrInput>, gloss: f32) {
     }
 }
 
-@if(CUT_AND_MIXED || FADES || PREPASS_PIPELINE)
+@if(CUT_AND_MIXED || FADES || PREPASS_PIPELINE || (FROM_OUTSIDE && SHEET))
 /// The numbers of Bevy's material as the backend set them.
 fn stored_material(in: VertexOutput) -> StandardMaterial {
     @if(BINDLESS)
@@ -205,7 +209,7 @@ fn stored_material(in: VertexOutput) -> StandardMaterial {
 
 @if(FADES)
 /// What the alpha is multiplied with at this angle. The colour of the light that goes through a material has the two cosines
-/// here, and what the alpha is multiplied with at each of them: claim C8 of `specs/nif/surfaces.md`. The back of a sheet
+/// here, and what the alpha is multiplied with at each of them: claim C9 of `specs/nif/surfaces.md`. The back of a sheet
 /// is like its front, a `[hypothesis]`.
 fn by_angle(in: VertexOutput) -> f32 {
     let ends = stored_material(in).attenuation_color;
@@ -278,7 +282,62 @@ fn fragment(in: VertexOutput) {
     leave_out(in);
 }
 
-@if(!PREPASS_PIPELINE)
+@if(!PREPASS_PIPELINE && FROM_OUTSIDE && SHEET)
+/// A sheet with the light of its place: of a beam, of the glow around a lamp, or of a window that one sees through. It has a colour and
+/// an alpha and nothing else of a surface, and one looks through many of them at once. So it goes without all that the others need.
+@fragment
+fn fragment(in: VertexOutput) -> FragmentOutput {
+    var colour = stored_material(in).base_color;
+    @if(VERTEX_UVS_A)
+    colour *= read_colours(in);
+    @if(VERTEX_COLORS)
+    colour *= in.color;
+    @if(FADES)
+    colour.a *= by_angle(in);
+    @if(CUT_AND_MIXED)
+    if colour.a < stored_material(in).thickness {
+        discard;
+    }
+    @if(BINDLESS)
+    var now = values[numbers[material_of(in)].values];
+    @else
+    var now = values;
+    // The light of the place, which is another one for each thing: `surface/outside.rs`.
+    var seen = colour.rgb * rgb9e5_to_vec3_(mesh[in.instance_index].tag);
+    let place = in.world_position.xyz;
+    var out: FragmentOutput;
+    @if(SHINES) {
+        // Light in the air is none of the things that shine: it adds its number in each look, and keeps no colour of its own.
+        now.wind.w = 0.0;
+        var share = before_the_eye(in.position, now);
+        @if(BY_ALPHA)
+        share *= colour.a;
+        // A lamp can be brighter than white. A picture without room for more than white takes no more of one sheet either, before its
+        // alpha counts. That the games have such a picture here is a `[hypothesis]`: claim C39 of `specs/light/rooms-and-lamps.md`.
+        seen = min(seen, vec3(1.0));
+        @if(BY_NUMBERS) {
+            // The same as below with one way from light to its number, and that is most of the work here.
+            let hidden = select(0.0, fog_before(place, view.world_position, now), now.fog_range.w != 0.0);
+            out.color = vec4(to_number(seen) * ((1.0 - hidden) * share), 0.0);
+        }
+        @else
+        out.color = added(added_behind_fog(seen, place, view.world_position, now), share, now);
+    }
+    @else {
+        @if(ADDS)
+        seen = added_behind_fog(seen, place, view.world_position, now);
+        @elif(MULTIPLIES)
+        seen = multiplied_behind_fog(seen, place, view.world_position, now);
+        @else
+        seen = behind_fog(seen, place, view.world_position, now);
+        @if(SMOKE)
+        colour.a *= soft(in.position, SOFT, now);
+        out.color = vec4(mixed(seen), colour.a);
+    }
+    return out;
+}
+
+@if(!PREPASS_PIPELINE && !(FROM_OUTSIDE && SHEET))
 @fragment
 fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     var surface = pbr_input_from_standard_material(in, is_front);
@@ -294,6 +353,14 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         surface.world_normal = side * in.world_normal;
         surface.N = side * turned(stored, in);
         polish(&surface, stored.a);
+    }
+    // The light of the place, which is another one for each thing: `surface/outside.rs`.
+    @if(FROM_OUTSIDE) {
+        let outside = rgb9e5_to_vec3_(mesh[in.instance_index].tag);
+        surface.material.emissive = vec4(surface.material.emissive.rgb * outside, surface.material.emissive.a);
+        if (surface.material.flags & STANDARD_MATERIAL_FLAGS_UNLIT_BIT) != 0u {
+            surface.material.base_color = vec4(surface.material.base_color.rgb * outside, surface.material.base_color.a);
+        }
     }
     surface.material.emissive = vec4(at_most(surface.material.emissive.rgb), surface.material.emissive.a);
     let flags = surface.material.flags;

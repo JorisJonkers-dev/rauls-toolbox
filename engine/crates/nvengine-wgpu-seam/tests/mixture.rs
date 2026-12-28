@@ -391,11 +391,8 @@ fn numbers_are_mixed() {
     let mut shown = Shown::new();
     let whole = SIDE as usize;
     let _ = alone::picture(&mut shown.app);
-    shown.is("without Hdr", Mixes::Light, whole);
-
-    shown.app.world_mut().entity_mut(shown.camera).insert(Hdr);
     let walls = alone::picture(&mut shown.app);
-    shown.is("with Hdr", Mixes::Numbers, whole);
+    shown.is("the camera of the scene", Mixes::Numbers, whole);
     shown.is("flames add light", Mixes::NumbersAndLight, whole);
     shown.has_yellow_hearts();
     assert_eq!(alone::picture(&mut shown.app), walls, "without a card");
@@ -409,6 +406,9 @@ fn numbers_are_mixed() {
     let mut camera = shown.app.world_mut().entity_mut(camera);
     camera.insert(Msaa::Sample4);
     shown.is("with four samples", Mixes::Light, whole);
+    let mut camera = shown.app.world_mut().entity_mut(shown.camera);
+    camera.insert(Msaa::Off).remove::<Hdr>();
+    shown.is("without Hdr", Mixes::Light, whole);
 }
 
 fn main() -> ExitCode {

@@ -11,6 +11,7 @@ Each kind has a folder of its own, so that several can be built side by side wit
 | [`clouds`](src/clouds/mod.rs) | `clouds` of the place: those of the weather, which [nvengine-sky](../nvengine-sky#the-clouds-of-the-weather) works out. It also reads how thick their pictures are, on another thread, and tells that crate |
 | [`emitters`](#fire-and-smoke) | `emitters` of the place |
 | [`far`](#the-far-land) | `far_land`, `far_things`, `far_trees` and `near` of the place |
+| [`glow`](#light-from-the-place) | `glows` of the place |
 | [`light`](#the-light) | `light`, `fog` and `lamps` of the place |
 | [`screen`](#the-look-of-the-screen) | `screen` of the place |
 | [`plants`](#grass-and-trees) | `grasses` and `trees` of the place |
@@ -64,6 +65,16 @@ All of them count while playing. The numbers, and that the finer land is the nea
 | A worldspace that takes the far land of its parent has the same positions as the parent | `[hypothesis]` |
 | The blocks for very far are seen further than the others, and what is in one is in the other block of its square too | `[documented]`, rows `fnv-lod-object-block-names` and `fnv-lod-folders` of the [provenance records](../../../notices/lodwright-rs/README.md). How much further is a choice of this engine |
 | The picture of far trees, by the name of the worldspace | `[documented]`, row `xedit-tree-lod-files` |
+
+## Light from the place
+
+`src/glow/` gives a thing the light that its place says it has: a window by day, a beam of the sun, the glow around a lamp. A placed thing can name a lamp or a region, and then what asks for a light from outside in its model shows that one: [claim C23](../../../specs/light/rooms-and-lamps.md).
+
+**A lamp** gives its colour and its strength, also when it is switched off. Whether that is so in the game is not known. It can be brighter than white, as a third of those are that a beam names. What is seen of that is for whoever draws.
+
+**A region** gives the light of the sun in its weather at this hour, also in a room: claim C38 there. So a beam through a window is orange in the evening, and at night it has the light of the moon. Of several weathers the likeliest one of the region counts. That is a choice of this engine, and nearly all regions that are named have a single one.
+
+A thing that names nothing is not in the list. Whoever draws knows what its model asks for.
 
 ## The light
 

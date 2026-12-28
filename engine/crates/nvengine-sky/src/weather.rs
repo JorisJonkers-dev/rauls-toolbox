@@ -31,6 +31,7 @@ use nvengine_world::CameraSpace;
 use nvengine_world::axes::UNITS_PER_METRE;
 use nvsim_core::{Forms, ProjectionDelta};
 use nvsim_weather::forms::climate::Climate;
+use nvsim_weather::forms::region::Region;
 use nvsim_weather::forms::weather::{Color, ColorKind, Fog, KINDS, TIMES, TimeOfDay, Weather};
 use nvsim_weather::rows::weather::WeatherRow;
 use nvsim_world::Space;
@@ -447,7 +448,24 @@ pub fn tell(
 /// set.
 #[derive(Resource, Debug, Default)]
 // state: presentation
-pub struct TheSun(pub Option<SunPlace>);
+pub struct TheSun(pub(crate) Option<SunPlace>);
+
+impl TheSun {
+    /// The light of the sun over a region now, by the number of its colour with 1 for 255. At night it is that of the moon. Without
+    /// a sun it is day. Nothing for a region without a weather.
+    ///
+    /// Of several weathers the likeliest one counts, and of two of those the first in the list. That is a choice of this engine,
+    /// and it is rarely needed: of 31 regions with a weather that light something in a Tale of Two Wastelands installation 29
+    /// have a single one `[observed]`.
+    #[must_use]
+    pub fn over(&self, region: FormId, forms: Forms<'_>) -> Option<Vec3> {
+        let list = &forms.get::<Region>(region)?.weathers.as_ref()?.all;
+        let likeliest = list.iter().rev().max_by_key(|one| one.chance)?;
+        let colours = Colours::of(forms.get(likeliest.weather)?);
+        let sun = self.0.unwrap_or(SunPlace::NOON);
+        Some(colours.number(ColorKind::Sunlight, sun.times_with_the_night()))
+    }
+}
 
 /// Follows the weather of the game in the space of the camera.
 #[allow(

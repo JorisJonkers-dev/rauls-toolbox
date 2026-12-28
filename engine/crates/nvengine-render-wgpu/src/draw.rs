@@ -40,7 +40,7 @@ use nvengine_wgpu_seam::{SceneCamera, ViewBuffer};
 use nvengine_world::Portion;
 
 use crate::backend::{Inbox, News, WgpuBackend};
-use crate::surface::SurfaceMaterial;
+use crate::surface::{FromOutside, SurfaceMaterial};
 use crate::{light, surface};
 
 /// What is seen where nothing is drawn, under a plain sky.
@@ -67,6 +67,8 @@ struct Drawn {
     placed: Vec<Entity>,
     /// The graphics card finds out by itself what is in the picture, so the processor does not look at each part for that.
     card_looks: bool,
+    /// The light that the place gives to a thing whose model asks for it.
+    glows: HashMap<InstanceId, Vec3>,
 }
 
 /// The things that are new and have no entity yet.
@@ -110,6 +112,7 @@ struct DrawnPart {
     throws_a_shadow: bool,
     /// It is mixed with what is behind it, so it is drawn after everything else, the farthest first.
     is_mixed: bool,
+    from_outside: Option<FromOutside>,
 }
 
 struct Thing {
@@ -141,7 +144,7 @@ struct Stands(Transform);
 /// The model of a thing. This keeps it loaded.
 #[derive(Component)]
 // state: presentation
-struct Shows(Handle<Model>);
+struct Shows(Handle<Model>, InstanceId);
 
 /// The parts of the thing are still to be made, because its model is on its way.
 #[derive(Component)]
@@ -164,12 +167,15 @@ pub fn add(app: &mut App, backend: &WgpuBackend) {
         models: HashMap::new(),
         placed: Vec::new(),
         card_looks: false,
+        glows: HashMap::new(),
     })
     .init_resource::<Portion>()
     .init_resource::<StillToCome>()
     .add_systems(
         Update,
-        (take, dress, glide, look).chain().after(Stage::Present),
+        (take, shine, dress, glide, look)
+            .chain()
+            .after(Stage::Present),
     );
 }
 
@@ -233,6 +239,7 @@ fn take(
             commands.entity(entity).despawn();
         }
         drawn.coming = Coming::default();
+        drawn.glows.clear();
         return;
     }
     let mut places = |drawn: &mut Drawn, id: InstanceId, states: [MeshState; 2]| {
@@ -244,7 +251,7 @@ fn take(
                 if let Some(thing) = other {
                     commands.entity(thing.entity).despawn();
                 }
-                let shows = Shows(loader.load(&current.model, ()));
+                let shows = Shows(loader.load(&current.model, ()), id);
                 let entity = commands.spawn((shows, Waits)).id();
                 let model = Arc::clone(&current.model);
                 Thing { entity, model }
@@ -313,11 +320,12 @@ fn dress(
         models: known,
         card_looks,
         coming,
+        glows,
         ..
     } = &mut *drawn;
     let mut left = coming.states.len() + waiting.iter().len();
     let portion = portion.begins();
-    for (entity, Shows(handle), Stands(place)) in &waiting {
+    for (entity, Shows(handle, id), Stands(place)) in &waiting {
         let Some(model) = models.get(handle) else {
             continue;
         };
@@ -329,6 +337,7 @@ fn dress(
                     is_mixed: surface::is_mixed(&material),
                     material: materials.add(material),
                     throws_a_shadow: surface::throws_a_shadow(part),
+                    from_outside: FromOutside::of(part),
                 }
             };
             let seen = model.parts.iter().filter(|part| surface::is_seen(part));
@@ -344,6 +353,9 @@ fn dress(
             let mut drawn = commands.spawn((PartOf(entity), looks, place));
             // Bevy gives one to everything with a mesh.
             drawn.remove::<Transform>();
+            if let Some(one) = part.from_outside {
+                drawn.insert(one.in_light(glows.get(id).copied()));
+            }
             if !part.throws_a_shadow {
                 drawn.insert(NotShadowCaster);
             }
@@ -360,6 +372,28 @@ fn dress(
     }
     if still_to_come.things != left {
         still_to_come.things = left;
+    }
+}
+
+/// Gives the parts of a thing the light that comes from its place now.
+fn shine(
+    mut drawn: ResMut<'_, Drawn>,
+    things: Query<'_, '_, &Parts>,
+    mut lit: Query<'_, '_, &mut FromOutside>,
+) {
+    let news = drawn.inbox.with(|news| std::mem::take(&mut news.glows));
+    for (id, light) in news {
+        match light {
+            Some(light) => drawn.glows.insert(id, light),
+            None => drawn.glows.remove(&id),
+        };
+        let thing = drawn.things.get(&id);
+        let parts = thing.and_then(|thing| things.get(thing.entity).ok());
+        for part in parts.into_iter().flat_map(|parts| &parts.0) {
+            if let Ok(mut one) = lit.get_mut(*part) {
+                *one = one.in_light(light);
+            }
+        }
     }
 }
 

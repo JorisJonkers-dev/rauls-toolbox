@@ -256,6 +256,11 @@ fn of_surfaces(step: Step) {
         surfaces::in_a_weather,
     );
     step("a thing glows in the dark", surfaces::glowing);
+    step(
+        "a thing has the light that its place says",
+        surfaces::from_outside,
+    );
+    step("light in the air adds its number", surfaces::beams);
     step("a thing is mixed with what is behind it", surfaces::mixing);
     step("textures come in portions", pages::portions);
     step(

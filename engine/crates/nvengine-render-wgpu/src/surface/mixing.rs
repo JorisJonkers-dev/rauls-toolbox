@@ -37,6 +37,8 @@ pub struct Mixing {
     shines: bool,
     /// It is smoke or mist, which can end softly.
     is_smoke: bool,
+    /// No light falls on it, so it shows its colour and nothing else.
+    is_sheet: bool,
 }
 
 impl Mixing {
@@ -47,15 +49,12 @@ impl Mixing {
         };
         let is_cut = matches!(part.look.alpha, AlphaUse::Cut(_));
         // Nothing in a file says so. Of all parts of a Tale of Two Wastelands installation 1,780 are mixed as usual, have no light on
-        // them, lie on nothing and hide nothing. 486 of them have angles of their own at which they fade, and those are mist, smoke,
-        // dust and light in the air. The others are signs, stains and beams `[observed]`: a count of all models.
+        // them, lie on nothing and hide nothing. 410 of them fade by the angle, and those are mist, smoke, dust and light in the air.
+        // The others are signs, stains and beams `[observed]`: a count of all models.
         let is_smoke = part.look.unlit
             && mixture == Mixture::USUAL
             && !(is_cut || material.depth.hides || material.decal.is_some())
-            && material.fade.is_some_and(|fade| {
-                let [start, stop] = fade.cosines;
-                (start - 1.0).abs().max(stop.abs()) > 0.001
-            });
+            && material.fade.is_some();
         Self {
             factors: (mixture != Mixture::USUAL).then_some([mixture.own, mixture.behind]),
             is_cut,
@@ -68,7 +67,13 @@ impl Mixing {
                     (Factor::Alpha | Factor::One, Factor::One)
                 ),
             is_smoke,
+            is_sheet: part.look.unlit,
         }
+    }
+
+    /// Whether it only adds light of its own to what is behind it.
+    pub const fn shines(self) -> bool {
+        self.shines
     }
 
     /// The words for `surface.wesl`.
@@ -82,6 +87,7 @@ impl Mixing {
             (self.shines, "SHINES"),
             (self.shines && factors[0] == Factor::Alpha, "BY_ALPHA"),
             (self.is_smoke, "SMOKE"),
+            (self.is_sheet, "SHEET"),
         ]
         .into_iter()
         .filter_map(|(is_on, word)| is_on.then_some(word))
@@ -174,8 +180,6 @@ pub fn mix(base: &mut StandardMaterial, part: &Part) {
 
 /// Whether anything of a part is seen. These are left out, and the report on the files names them:
 ///
-/// - Something without light whose colour comes from the place in the world, which is not known here. Drawn in white it hides a
-///   town: the dome of light over a city is one.
 /// - Something without light, a texture or colours. It has nothing to show.
 /// - Something that moves the view of what is behind it (claim C47 of `specs/nif/surfaces.md`). Nothing moves it yet. All such
 ///   shapes of both games are hot air, waves and the like, whose texture is plain white, a dot of light or one of directions
@@ -186,7 +190,7 @@ pub fn is_seen(part: &Part) -> bool {
         return false;
     }
     let has_colours = part.colour.is_some() || material.vertices.is_some();
-    !part.look.unlit || (has_colours && !material.glow.from_outside)
+    !part.look.unlit || has_colours
 }
 
 /// Whether something is mixed with what is behind it. Bevy draws that after everything else, the farthest first.

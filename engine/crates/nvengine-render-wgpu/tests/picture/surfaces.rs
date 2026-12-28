@@ -29,10 +29,10 @@ use nvdata_nif::surface::{
 };
 use nvdata_testkit::dds::{Layout, masked_file};
 use nvdata_testkit::plugin_file::{GroupSpec, PluginFile, RecordSpec};
-use nvengine_render::place::{FogState, LampState};
-use nvengine_render::{CameraState, Sky};
+use nvengine_render::place::{FogState, GlowState, LampState};
+use nvengine_render::{CameraState, InstanceId, Sky};
 use nvengine_settings::SettingValue;
-use nvengine_wgpu_seam::{PartSystems, ViewValues};
+use nvengine_wgpu_seam::{Beams, PartSystems, ViewValues};
 use nvengine_world::axes::to_plugin;
 use nvsim_testkit::{CellSpec, id, inner_cells, object};
 use nvsim_world::Space;
@@ -140,9 +140,9 @@ impl Lies {
     }
 }
 
-/// The tiles whose material differs: their textures, one for each slot, whether they have the flag for a spot of light, and
-/// their numbers.
-fn different() -> [Vec<([&'static str; 3], bool, Material)>; 2] {
+/// The tiles whose material differs: their textures, one for each slot, their flag for a spot of light or for a
+/// glow from outside, and their numbers.
+fn different() -> [Vec<([&'static str; 3], Option<ShaderFlag>, Material)>; 2] {
     let spot = |glossiness, specular| Material {
         glossiness,
         specular,
@@ -158,25 +158,28 @@ fn different() -> [Vec<([&'static str; 3], bool, Material)>; 2] {
         ..glow(1.0, 8.0)
     };
     let white = [1.0; 3];
+    const SPOT: Option<ShaderFlag> = Some(ShaderFlag::SPECULAR);
+    const OUTSIDE: Option<ShaderFlag> = Some(ShaderFlag::OUTSIDE_GLOW);
     [
         vec![
-            (["black", "shiny", ""], true, spot(200.0, white)),
-            (["black", "shiny", ""], true, spot(20.0, white)),
-            (["black", "shiny", ""], true, spot(200.0, [1.0, 0.0, 0.0])),
-            (["black", "shiny", ""], false, spot(200.0, white)),
-            (["black", "up", ""], true, spot(200.0, white)),
-            (["black", "", ""], true, spot(200.0, white)),
-            (["black", "shiny", ""], true, spot(200.0, [0.0; 3])),
-            (["black", "blocks", ""], true, spot(200.0, white)),
-            (["grey", "shiny", ""], true, spot(20.0, white)),
+            (["black", "shiny", ""], SPOT, spot(200.0, white)),
+            (["black", "shiny", ""], SPOT, spot(20.0, white)),
+            (["black", "shiny", ""], SPOT, spot(200.0, [1.0, 0.0, 0.0])),
+            (["black", "shiny", ""], None, spot(200.0, white)),
+            (["black", "up", ""], SPOT, spot(200.0, white)),
+            (["black", "", ""], SPOT, spot(200.0, white)),
+            (["black", "shiny", ""], SPOT, spot(200.0, [0.0; 3])),
+            (["black", "blocks", ""], SPOT, spot(200.0, white)),
+            (["grey", "shiny", ""], SPOT, spot(20.0, white)),
         ],
         vec![
-            (["bright", "up", "red"], false, glow(1.0, 1.0)),
-            (["black", "up", "red"], false, glow(1.0, 0.5)),
-            (["bright", "up", "red"], false, glow(0.0, 1.0)),
-            (["bright", "", ""], false, glow(0.5, 1.0)),
-            (["black", "", ""], false, glow(1.0, 1.0)),
-            (["black", "up", "bright"], false, too_bright),
+            (["bright", "up", "red"], None, glow(1.0, 1.0)),
+            (["black", "up", "red"], None, glow(1.0, 0.5)),
+            (["bright", "up", "red"], None, glow(0.0, 1.0)),
+            (["bright", "", ""], None, glow(0.5, 1.0)),
+            (["black", "", ""], None, glow(1.0, 1.0)),
+            (["black", "up", "bright"], None, too_bright),
+            (["black", "up", "red"], OUTSIDE, glow(0.5, 1.0)),
         ],
     ]
 }
@@ -185,7 +188,12 @@ const SHINE: usize = 0;
 const GLOW: usize = 1;
 const MIXED: usize = 2;
 
-/// What the tiles of the last row have in their colours and in their alpha, and the grey of those under them.
+/// The middle of a tile that is mixed. They lie in rows of eight, as more than ten beside each other are not in the picture.
+fn mixed_at(number: usize) -> Vec3 {
+    middle(MIXED + number / 8, number % 8)
+}
+
+/// What the tiles of the last rows have in their colours and in their alpha, and the grey of those under them.
 const COLOUR: Vec3 = Vec3::new(1.0, HALF_STORED, 0.0);
 const ALPHA: f32 = 128.0 / 255.0;
 const GREY: Vec3 = Vec3::splat(HALF_STORED);
@@ -203,9 +211,13 @@ struct Mixed {
     corners: bool,
     alpha: f32,
     fade: Fade,
+    /// Whether the numbers of its fade count.
+    falls: bool,
     outside: bool,
     /// How far it is over the grey one, in metres.
     over: f32,
+    /// There is no grey one under it.
+    alone: bool,
 }
 
 const ALIKE: Fade = Fade {
@@ -223,11 +235,21 @@ const USUAL: Mixed = Mixed {
     corners: false,
     alpha: 1.0,
     fade: ALIKE,
+    falls: false,
     outside: false,
     over: 0.1,
+    alone: false,
 };
 
-const MIXTURES: [Mixed; 10] = [
+/// Seen from right above it has three quarters less.
+const FALLS: Fade = Fade {
+    start: 0.0,
+    stop: 1.0,
+    start_alpha: 1.0,
+    stop_alpha: 0.25,
+};
+
+const MIXTURES: [Mixed; 12] = [
     USUAL,
     Mixed {
         factors: [6, 0],
@@ -256,15 +278,11 @@ const MIXTURES: [Mixed; 10] = [
         alpha: 0.5,
         ..USUAL
     },
-    // Seen from right above it has three quarters less. Smoke is soft over 0.3 metres, and this is half of that.
+    // Smoke is soft over 0.3 metres, and this is half of that.
     Mixed {
         over: 0.15,
-        fade: Fade {
-            start: 0.0,
-            stop: 1.0,
-            start_alpha: 1.0,
-            stop_alpha: 0.25,
-        },
+        fade: FALLS,
+        falls: true,
         ..USUAL
     },
     Mixed {
@@ -275,6 +293,19 @@ const MIXTURES: [Mixed; 10] = [
         outside: true,
         ..USUAL
     },
+    // A sign: its file has the numbers of a fade, and no flag that says that they count.
+    Mixed {
+        over: 0.15,
+        fade: FALLS,
+        ..USUAL
+    },
+    // A sheet of a beam. The grey one shines by itself, and where that is before a flame it is not exact what comes on top of it.
+    Mixed {
+        factors: [6, 0],
+        outside: true,
+        alone: true,
+        ..USUAL
+    },
 ];
 
 impl Mixed {
@@ -283,9 +314,10 @@ impl Mixed {
         let test = self.cut.map_or(0, |_| 1 << 9 | 4 << 10);
         let shader = Shader::default();
         let mut flags = shader.flags;
-        if self.fade != ALIKE {
+        if self.falls {
             // As mist in the games, it leaves no depth. All that the second number has here is the flag for that.
             flags.second = 0;
+            flags = flags.with(ShaderFlag::FADES_BY_ANGLE);
         }
         let shader = Shader {
             kind: ShaderKind::NoLighting(Edges(3), self.fade),
@@ -389,15 +421,11 @@ pub fn files() -> Vec<(String, Vec<u8>)> {
     let different = different().into_iter().enumerate();
     let different = different.flat_map(|(row, tiles)| {
         let tiles = tiles.into_iter().enumerate();
-        tiles.map(move |(column, (textures, has_spot, material))| {
+        tiles.map(move |(column, (textures, flag, material))| {
             let shader = Shader::default();
             let flags = shader.flags;
             let shader = Shader {
-                flags: if has_spot {
-                    flags.with(ShaderFlag::SPECULAR)
-                } else {
-                    flags
-                },
+                flags: flag.map_or(flags, |flag| flags.with(flag)),
                 ..shader
             };
             ModelPart {
@@ -411,8 +439,9 @@ pub fn files() -> Vec<(String, Vec<u8>)> {
         })
     });
     let mixed = MIXTURES.iter().enumerate().flat_map(|(column, mixed)| {
-        let at = middle(MIXED, column);
-        [mixed.under(at), mixed.part(at)]
+        let at = mixed_at(column);
+        let under = (!mixed.alone).then(|| mixed.under(at));
+        under.into_iter().chain([mixed.part(at)])
     });
     let texture = |name: &str, pixel: u32| {
         let file = masked_file(4, 4, 1, &Layout::ARGB8888, |_, _, _| pixel);
@@ -604,6 +633,100 @@ pub fn glowing(shown: &mut Shown) {
     });
 }
 
+/// What asks for the light of its place has the one that the place says: something without a light on it in its colours, and a glow
+/// in those of its texture. Until one is there, the first is white and the second glows as its file says.
+pub fn from_outside(shown: &mut Shown) {
+    let thing = InstanceId(id(SLOT, 0x102));
+    // A material stores its colour as a texture does.
+    let own = LinearRgba::from(Srgba::rgb(0.5, 0.5, 0.5)).red;
+    let red = Vec3::X;
+    let light = Vec3::new(0.5, 0.25, 1.0);
+    above(shown, DIFFERENT, |shown, camera| {
+        for (light, unlit, glows) in [
+            (None, Vec3::ONE, own * red),
+            (Some(light), light, light * red),
+            (Some(light * 0.5), light * 0.5, light * 0.5 * red),
+            (None, Vec3::ONE, own * red),
+        ] {
+            let glows_of = light.map(|colour| (thing, GlowState { colour }));
+            place(shown).glows = glows_of.into_iter().collect();
+            let picture = shown.picture();
+            let mixed = number(GREY).lerp(number(COLOUR * unlit), ALPHA);
+            for (at, expected) in [(mixed_at(9), mixed), (middle(GLOW, 6), number(glows))] {
+                let seen = number(light_at(&picture, camera, DIFFERENT + at));
+                assert!(
+                    seen.abs_diff_eq(expected, 0.012),
+                    "{light:?} at {at}: {seen} for {expected}"
+                );
+            }
+        }
+    });
+}
+
+/// The numbers of a screen for a light.
+fn number(light: Vec3) -> Vec3 {
+    Srgba::from(LinearRgba::from_vec3(light)).to_vec3()
+}
+
+/// Whether what shines adds its light, as in the enhanced look.
+#[derive(Resource)]
+struct AddsLight(bool);
+
+fn add_light(adds: Res<'_, AddsLight>, mut values: ResMut<'_, ViewValues>) {
+    values.adds_light = adds.0;
+}
+
+/// The light in the air is that of its place too. One sheet of it adds no more than white, and its number also where a flame adds its
+/// light. Weaker ones have their part of the number, and there is none right before the eye.
+pub fn beams(shown: &mut Shown) {
+    let thing = InstanceId(id(SLOT, 0x102));
+    let at = DIFFERENT + mixed_at(11);
+    shown
+        .app
+        .insert_resource(AddsLight(true))
+        .add_systems(Update, add_light.in_set(PartSystems));
+    above(shown, DIFFERENT, |shown, camera| {
+        shown.app.insert_resource(Beams::Weaker(0.0));
+        let ground = number(light_at(&shown.picture(), camera, at));
+        shown.app.insert_resource(Beams::OfTheFiles);
+        let adds = |shown: &mut Shown, camera: &CameraState, light: Vec3, part: f32| {
+            place(shown).glows = [(thing, GlowState { colour: light })].into();
+            let sheet = (COLOUR * light).min(Vec3::ONE);
+            let expected = ground + number(sheet) * ALPHA * part;
+            let seen = number(light_at(&shown.picture(), camera, at));
+            assert!(
+                seen.abs_diff_eq(expected.min(Vec3::ONE), 0.012),
+                "{light} {part}: {seen} for {expected}"
+            );
+        };
+        let light = Vec3::new(0.5, 1.0, 0.0);
+        adds(shown, camera, light, 1.0);
+        adds(shown, camera, light * 4.0, 1.0);
+        shown.app.insert_resource(Beams::Weaker(0.4));
+        adds(shown, camera, light, 0.4);
+        // Brighter than white is white.
+        let [bright, white] = [light * 4.0, light].map(|light| {
+            place(shown).glows = [(thing, GlowState { colour: light })].into();
+            light_at(&shown.picture(), camera, at)
+        });
+        assert!(bright.abs_diff_eq(white, 0.012), "{bright} for {white}");
+        shown.app.insert_resource(Beams::Weaker(0.0));
+        adds(shown, camera, light, 0.0);
+        // From near by: a sheet at half of the way between where there is none of it and where it is whole.
+        shown.app.insert_resource(Beams::Weaker(1.0));
+        for (away, part) in [(0.25, 0.0), (1.15, 0.5), (2.5, 1.0)] {
+            let near = CameraState {
+                place: at + Vec3::Y * away,
+                ..*camera
+            };
+            shown.app.insert_resource(near);
+            adds(shown, &near, light, part);
+        }
+        shown.app.insert_resource(Beams::default());
+    });
+    shown.app.insert_resource(AddsLight(false));
+}
+
 /// Whether smoke ends softly, for a step that has no setting for it.
 #[derive(Resource)]
 struct Soft(bool);
@@ -620,18 +743,14 @@ fn change_eye(shown: &mut Shown, change: impl FnOnce(&mut EntityWorldMut<'_>)) {
     change(&mut world.entity_mut(eye));
 }
 
-/// Looks at each tile of the last row over its grey one, from right above. The numbers of a screen are mixed when the camera keeps
-/// what is brighter than white, as in every place of a game, and light with another one. So much is left of the tile that has an
-/// angle of its own at which it fades, because that is what mist has.
+/// Looks at each tile of the last rows over its grey one, from right above. The numbers of a screen are mixed when the camera keeps
+/// what is brighter than white, as the camera of the scene does, and light with another one. So much is left of the tile that fades by
+/// the angle, because that is what mist does.
 fn mixes(shown: &mut Shown, camera: &CameraState, by_numbers: bool, left: f32) {
-    let at = |column| DIFFERENT + middle(MIXED, column);
+    let at = |column| DIFFERENT + mixed_at(column);
     let angle = (camera.place - at(7)).normalize().y;
     let counts = |light: Vec3| {
-        if by_numbers {
-            Srgba::from(LinearRgba::from_vec3(light)).to_vec3()
-        } else {
-            light
-        }
+        if by_numbers { number(light) } else { light }
     };
     let [grey, colour] = [GREY, COLOUR].map(counts);
     let over = |alpha: f32| grey.lerp(colour, alpha);
@@ -645,7 +764,9 @@ fn mixes(shown: &mut Shown, camera: &CameraState, by_numbers: bool, left: f32) {
         over(ALPHA * 0.5),
         over(ALPHA * (1.0 - 0.75 * angle) * left),
         grey,
-        grey,
+        // Nothing says a light for this one, so it is white.
+        over(ALPHA),
+        over(ALPHA),
     ];
     let picture = shown.picture();
     for (column, expected) in expected.into_iter().enumerate() {
@@ -667,19 +788,19 @@ pub fn mixing(shown: &mut Shown) {
         .add_systems(Update, soften.in_set(PartSystems))
         .insert_resource(Soft(false));
     above(shown, DIFFERENT, |shown, camera| {
-        mixes(shown, camera, false, 1.0);
-        change_eye(shown, |eye| {
-            eye.insert((Hdr, DepthPrepass));
-        });
         mixes(shown, camera, true, 1.0);
+        change_eye(shown, |eye| {
+            eye.insert(DepthPrepass);
+        });
         shown.app.insert_resource(Soft(true));
         mixes(shown, camera, true, 0.5);
         shown.app.insert_resource(Soft(false));
         change_eye(shown, |eye| {
             eye.remove::<(Hdr, DepthPrepass)>();
         });
+        mixes(shown, camera, false, 1.0);
 
-        let at = |column| DIFFERENT + middle(MIXED, column);
+        let at = |column| DIFFERENT + mixed_at(column);
         // Half of the way through this fog.
         let colour = Vec3::new(0.0, 0.0, 0.5);
         place(shown).fog = Some(FogState {
@@ -709,5 +830,8 @@ pub fn mixing(shown: &mut Shown) {
             );
         }
         place(shown).fog = None;
+        change_eye(shown, |eye| {
+            eye.insert(Hdr);
+        });
     });
 }

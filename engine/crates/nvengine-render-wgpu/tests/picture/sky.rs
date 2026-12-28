@@ -292,7 +292,7 @@ pub fn brighter_than_white(shown: &mut Shown) {
         let direction = DVec3::from_array(refracted(direction)).as_vec3();
         let camera = beside(direction, 9.0 * radius);
         shown.app.insert_resource(camera);
-        let cut = shown.picture();
+        let cut = kept(shown, None);
         let [same, darker] = [0.0, stops].map(|stops| kept(shown, Some(stops)));
         assert_eq!(kept(shown, None), cut, "{time:?}");
 
@@ -318,6 +318,10 @@ pub fn brighter_than_white(shown: &mut Shown) {
         let moon = of_the_disc / on_a_screen;
         assert!(is_sun || (moon > 1.05 && moon < 1.15), "{moon}");
     }
+    let world = shown.app.world_mut();
+    let mut eyes = world.query_filtered::<Entity, With<Camera3d>>();
+    let eye = eyes.single(world).unwrap();
+    world.entity_mut(eye).insert(Hdr);
     shown.app.insert_resource(before);
     shown.real_sky(false);
 }

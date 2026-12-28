@@ -13,6 +13,8 @@ use bevy::render::storage::ShaderBuffer;
 use nvengine_render::SceneFrame;
 use nvengine_render::place::{FogState, WindState};
 
+use crate::Beams;
+
 /// How a surface adds the light of the sun and of lamps to that around. The numbers are those of `light.wesl`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[repr(u8)]
@@ -92,7 +94,7 @@ impl ViewValues {
 
     /// The numbers of `ViewValues` in `place.wesl`, in the same order. The last ones are what [moved](Self::moves) things in the
     /// picture before.
-    fn numbers(&self, before: [f32; 4]) -> [[f32; 4]; 6] {
+    fn numbers(&self, beams: Beams, before: [f32; 4]) -> [[f32; 4]; 7] {
         let [time, east, south, _] = self.moves();
         let Self {
             around,
@@ -110,6 +112,7 @@ impl ViewValues {
             (fog.colour, fog.power, [fog.near, fog.far, end, 1.0])
         });
         let near = near.unwrap_or_default();
+        let [appears, whole] = beams.begin();
         [
             around.extend(time).into(),
             colour.extend(power).into(),
@@ -122,6 +125,7 @@ impl ViewValues {
             ],
             [near.min.x, near.min.y, near.max.x, near.max.y],
             [was, blew_east, blew_south, f32::from(u8::from(soft))],
+            [appears, whole, 0.0, 0.0],
         ]
     }
 }
@@ -137,19 +141,19 @@ pub struct ViewBuffer(pub Handle<ShaderBuffer>);
 impl FromWorld for ViewBuffer {
     fn from_world(world: &mut World) -> Self {
         let values = ViewValues::default();
-        let values = buffer(values.numbers(values.moves()));
+        let values = buffer(values.numbers(Beams::default(), values.moves()));
         Self(world.resource_mut::<Assets<ShaderBuffer>>().add(values))
     }
 }
 
-fn buffer(numbers: [[f32; 4]; 6]) -> ShaderBuffer {
+fn buffer(numbers: [[f32; 4]; 7]) -> ShaderBuffer {
     ShaderBuffer::new(numbers.to_vec(), RenderAssetUsages::default())
 }
 
 /// What went to the graphics card for the last picture.
 #[derive(Default)]
 pub struct Sent {
-    numbers: [[f32; 4]; 6],
+    numbers: [[f32; 4]; 7],
     /// What moved things in it.
     moves: Option<[f32; 4]>,
 }
@@ -162,13 +166,14 @@ pub struct Sent {
 )]
 pub fn send(
     values: Res<'_, ViewValues>,
+    beams: Res<'_, Beams>,
     to: Res<'_, ViewBuffer>,
     mut buffers: ResMut<'_, Assets<ShaderBuffer>>,
     mut sent: Local<'_, Sent>,
 ) {
     let moves = values.moves();
     // Before the first picture nothing moved.
-    let numbers = values.numbers(sent.moves.replace(moves).unwrap_or(moves));
+    let numbers = values.numbers(*beams, sent.moves.replace(moves).unwrap_or(moves));
     if numbers == sent.numbers {
         return;
     }
@@ -234,8 +239,13 @@ mod tests {
             [0.0, 0.5, 1.0, 0.0],
             [-1.0, -2.0, 3.0, 4.0],
             [1.25, 0.25, 0.0, 0.0],
+            [0.0; 4],
         ];
-        assert_eq!(values.numbers([1.25, 0.25, 0.0, 0.0]), numbers);
+        let before = [1.25, 0.25, 0.0, 0.0];
+        assert_eq!(values.numbers(Beams::OfTheFiles, before), numbers);
+        let weaker = values.numbers(Beams::Weaker(0.4), before);
+        assert_eq!(weaker[6], [0.3, 2.0, 0.0, 0.0]);
+        assert_eq!(weaker[..6], numbers[..6]);
     }
 
     #[test]
@@ -246,9 +256,15 @@ mod tests {
         );
         let mut open = frame();
         open.place.fog = Some(FogState { end: None, ..FOG });
-        assert_eq!(ViewValues::of(&open).numbers([0.0; 4])[2][2], f32::MAX);
+        assert_eq!(
+            ViewValues::of(&open).numbers(Beams::default(), [0.0; 4])[2][2],
+            f32::MAX
+        );
         open.place.fog = None;
-        assert_eq!(ViewValues::of(&open).numbers([0.0; 4])[2], [0.0; 4]);
+        assert_eq!(
+            ViewValues::of(&open).numbers(Beams::default(), [0.0; 4])[2],
+            [0.0; 4]
+        );
     }
 
     /// The time and the wind of the picture before, as the graphics card has them after each frame.
@@ -256,6 +272,7 @@ mod tests {
     fn the_graphics_card_knows_what_moved_things_in_the_picture_before() {
         let mut app = App::new();
         app.init_resource::<Assets<ShaderBuffer>>()
+            .init_resource::<Beams>()
             .init_resource::<ViewValues>()
             .init_resource::<ViewBuffer>()
             .add_systems(Update, send);
@@ -293,15 +310,18 @@ mod tests {
         let mut frame = frame();
         frame.sky = Some(Arc::new(sky));
         assert_eq!(
-            ViewValues::of(&frame).numbers([0.0; 4])[3],
+            ViewValues::of(&frame).numbers(Beams::default(), [0.0; 4])[3],
             [0.0, 0.5, 1.0, 0.0]
         );
         frame.place.light = None;
         assert_eq!(
-            ViewValues::of(&frame).numbers([0.0; 4])[3],
+            ViewValues::of(&frame).numbers(Beams::default(), [0.0; 4])[3],
             [0.0, 0.5, 1.0, 0.0]
         );
         frame.sky = Some(Arc::new(made_up_sky()));
-        assert_eq!(ViewValues::of(&frame).numbers([0.0; 4])[3][2], 0.0);
+        assert_eq!(
+            ViewValues::of(&frame).numbers(Beams::default(), [0.0; 4])[3][2],
+            0.0
+        );
     }
 }

@@ -148,20 +148,35 @@ A cell comes and goes as four entities, four meshes, four materials and at most 
 | Bumps | The texture of directions turns the pixel. The corners of the file say where the texture goes; without them the shader works it out from the neighbours of the pixel. | Always |
 | Shine | The alpha of that texture is the gloss. The colour and the exponent of the spot are those of the material. | With `graphics.specular`, which is off, and on in the style Enhanced |
 | Glow | The glow texture, or else the colours of the part, times the colour and the strength of the material. How much light there is makes no difference to it. | Always |
+| Light from the place | A part with the flag for it, such as a window by day or a beam of light, has the colour and the strength of the light that `Place::glows` has for its thing. Without one a part without light on it is white, and another one glows in the colour of its file. | Always |
 | Mixtures | What the part and what is behind it are multiplied with is given to the graphics card as the file has it, so a beam of light is added and a painted shadow makes darker. The numbers of a screen are mixed and not light, as [the seam](../nvengine-wgpu-seam#what-one-can-see-through) says | Always |
-| Alpha | That of the whole part, of the corner, of the texture and of the angle from which it is seen, multiplied | Always |
+| Alpha | That of the whole part, of the corner, of the texture and, where the file has the flag for it, of the angle from which it is seen, multiplied | Always |
 | Cut and mixed | Left out where the alpha is too small, and mixed elsewhere | Always |
 | Mist, smoke and dust | Thinner over the last 0.3 metres before what is behind them | With `graphics.soft-particles`, which is off, and on in the style Enhanced |
 
 What is behind a part has its fog already. So a beam that is added gets weaker in the fog and brings none, and a painted shadow fades to nothing.
 
-Two kinds are not drawn, because there they would stand as solid white: a part without light whose colour comes from the region or a lamp (#722), and one without light, a texture or colours. `AssetReport` counts both. Light that is added and shadows that are painted throw no shadow.
+A part without light, a texture or colours is not drawn, because it would stand there as solid white, and `AssetReport` counts it. Light that is added and shadows that are painted throw no shadow.
+
+The light from the place is a number of the mesh and not of the material, so windows with different lights still share their material and are drawn at once.
+
+**Light in the air** is what of that is only added to what is behind it: the light that falls through a window, the cone below a lamp, the glow around one. In a file it is a stack of up to some dozen sheets with an alpha of a tenth or so. `Beams` of [the seam](../nvengine-wgpu-seam) says how much of it is seen.
+
+- **By the files**, as in the original look, a sheet adds the number of the lamp or the sun, times its texture and its alpha. A lamp that is brighter than white is cut off at white for each colour.
+- **Weaker**, as in the enhanced look, it adds a part of that, and a lamp above white counts as white with its hue. Right before the eye there is none: it begins at 0.3 metres and is whole from 2 metres on. Otherwise somebody who stands in the glow of a lamp looks through all of its sheets at once and sees a grey room.
+- It adds its number in both looks, also where a fire adds its light, and it is no fire for the colours of the place.
+- Without a strength, or without light, such as that of a window at night, it is not drawn at all.
+- **It is drawn last and side by side.** Light that adds up needs no order, so the sheets that are drawn alike are one draw call, however many things they belong to. What is lost: smoke or glass before a beam takes nothing from it. That is a choice of this engine.
+- Whatever has the light of its place and is mixed has a short shader of its own, because one looks through many of these at once.
 
 | What | Tag |
 | --- | --- |
 | The first list of directions in a file goes where the second number of a place in the texture grows, and the second list where the first grows | `[observed]`, claim C20 of [surfaces](../../../specs/nif/surfaces.md) |
 | The colours of the corners count without a flag. No part of New Vegas has the flag, and without them most painted shadows would be white | `[hypothesis]`, claim C13 |
-| The alpha changes evenly with the cosine of the angle, and the back is like the front | `[hypothesis]`, claim C8 |
+| The alpha changes evenly with the cosine of the angle, and the back is like the front | `[hypothesis]`, claim C9 of [surfaces](../../../specs/nif/surfaces.md) |
+| It does so only with a flag that the description of the format calls not used. So a sign stays as it is when it is seen from the side | `[hypothesis]`, claim C53 there, with a count of the files: hardly a sign has the flag, and most of what has angles of its own does |
+| A sheet of light in the air is at most as bright as white | `[hypothesis]`, claim C39 of [rooms and lamps](../../../specs/light/rooms-and-lamps.md) |
+| A part that has its light from the place is white without a source | `[documented]` for a part without light on it, claim C37 of [rooms and lamps](../../../specs/light/rooms-and-lamps.md). For another one the colour of the file is a guess, `[hypothesis]` |
 | A black colour of the spot counts as white, because nine of ten glossy parts have it | `[hypothesis]`, claim C27 |
 | A texture of directions without an alpha, as in DXT1, has no gloss. A card reads a full alpha there, and then pavements would be as wet as glass | `[hypothesis]`, claim C51 |
 | A part whose alpha a special idle keeps the same has that alpha, so the lit windows of New Vegas are lit. What switches them off by day is not known | `[hypothesis]`, claim C52 |
@@ -172,7 +187,7 @@ What this engine chose, because nothing is known about the game:
 - **A glow is at most twice as bright as white.** The files go up to more than ten times, and what is brighter than white makes a halo.
 - A part with gloss and no texture of directions is dull, because nothing says where it shines.
 - A texture of directions without blocks and without an alpha, which no part of the games has, shines everywhere: its format does not say that the alpha is missing.
-- **What is mist**: a part without light that is mixed as usual, neither lies on something nor hides something, and has angles of its own at which it fades. Nothing in a file says it in a word. `[observed]` by a count of all models of a Tale of Two Wastelands installation: of 1,780 such parts 486 have angles of their own, and those are mist, smoke, dust and light in the air. The others are signs, stains and beams.
+- **What is mist**: a part without light that is mixed as usual, neither lies on something nor hides something, and fades by the angle. Nothing in a file says it in a word. `[observed]` by a count of all models of a Tale of Two Wastelands installation: of 1,780 such parts 410 fade by the angle, and those are mist, smoke, dust and light in the air. The others are signs, stains and beams.
 - A part that is mixed hides nothing, unless it is cut too.
 - The shadow of a part that is cut and mixed goes as far as its alpha is above 0.05, by Bevy, so it can be a little wider than the part.
 
@@ -291,7 +306,7 @@ Its steps with the ground are in `tests/picture/ground.rs`. A ray for each of 3,
 
 Its steps with bumps and gloss are in `tests/picture/shapes.rs`, on a flat cell under one lamp. Eight strips have directions that lean to eight sides, and each is as bright as its angle to the lamp says. On black ground only the shine is seen. There is none until the setting is on, and then a high exponent makes it brighter in its middle and smaller, and with the mark of the set or with an alpha of 0 there is none.
 
-Its steps with the surfaces of things are in `tests/picture/surfaces.rs`. Tiles lie, stand and hang in rows, some in a mirror and some without the directions of their corners, and each of eight leaning textures makes them as bright as the angle to the lamp says. In the dark each tile glows in the colours that are worked out by hand. Ten tiles without light lie over a grey one, each mixed in another way, and are compared with numbers too, some of them in a fog.
+Its steps with the surfaces of things are in `tests/picture/surfaces.rs`. Tiles lie, stand and hang in rows, some in a mirror and some without the directions of their corners, and each of eight leaning textures makes them as bright as the angle to the lamp says. In the dark each tile glows in the colours that are worked out by hand. Twelve tiles without light lie over a grey one, each mixed in another way, and are compared with numbers too, some of them in a fog. One of them is a sheet of light in the air, and it has the number of its light by the files, weaker, brighter than white, and right before the eye.
 
 Its step with many things is in `tests/picture/many.rs`: 8,000 things of 100 models with five kinds of surfaces, on 16 cells of land. It holds two counts and no time, because a time says something about one machine at one moment: how often the graphics card is told to draw (`Work`), and how many places are written while the camera moves. Neither may follow the number of things.
 

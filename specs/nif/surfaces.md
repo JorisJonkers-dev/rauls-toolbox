@@ -171,7 +171,7 @@ The page [Normal Maps](https://cs.uesp.net/wiki/Normal_map) of the makers' wiki 
 
 ### C11
 
-- claim: The first 32 flags are, from bit 0: specular light, skinned, low detail, alpha of the vertices, not known, single pass, not used, environment map (with the scale of C4), alpha of the texture (needs a `NiAlphaProperty`), not known, face, parallax, not known, no projected shadows, not known, refraction (with its strength), refraction as of fire (with its strength and period), environment map of an eye (without the scale and without fading by light), hair, dynamic alpha, hides a secret on the local map, environment map of a window, billboard of a tree, shadow by a frustum, several textures, textures that change, decal, dynamic decal, parallax with occlusion, glow from outside, shadow map, and test of the depth.
+- claim: The first 32 flags are, from bit 0: specular light, skinned, low detail, alpha of the vertices, not known, single pass, not used (but see C53), environment map (with the scale of C4), alpha of the texture (needs a `NiAlphaProperty`), not known, face, parallax, not known, no projected shadows, not known, refraction (with its strength), refraction as of fire (with its strength and period), environment map of an eye (without the scale and without fading by light), hair, dynamic alpha, hides a secret on the local map, environment map of a window, billboard of a tree, shadow by a frustum, several textures, textures that change, decal, dynamic decal, parallax with occlusion, glow from outside, shadow map, and test of the depth.
 - tag: documented
 - source: https://github.com/niftools/nifxml/blob/292bb9403cbf4052c58d66e80906b6bde1700779/nif.xml
 - method: read, 2026-12-26
@@ -431,8 +431,8 @@ The page [Normal Maps](https://cs.uesp.net/wiki/Normal_map) of the makers' wiki 
 - tag: hypothesis
 - source: none
 - method: none: no source states it
-- tried: rung 1: the flag has a name only. The records of a region and of a room name a light for it
-- date: 2026-12-26
+- tried: rung 1: the flag has a name only. The records of a region and of a room name a light for it. A tutorial of the editor says what a placed effect gets, claims C37 and C38 of [rooms and lamps](../light/rooms-and-lamps.md), and names no flag. Counted in a Tale of Two Wastelands installation: of 14,250 placed beams of light whose model has the flag 13,241 name a lamp or a region
+- date: 2026-12-28
 - by: JorisJonkers-dev
 - confidence: low
 - falsified-by: A shape with the flag that glows alike in two places with different lights.
@@ -615,6 +615,18 @@ The page [Normal Maps](https://cs.uesp.net/wiki/Normal_map) of the makers' wiki 
 - confidence: low
 - falsified-by: The window in the game, where nothing has played a sequence, that is dark.
 
+### C53
+
+- claim: The angle at which a shape without light is seen counts for its alpha only with bit 6 of the first flags. Without it the four numbers of C7 say nothing.
+- tag: hypothesis
+- source: none
+- method: rung 2, 2026-12-28: counted in every mesh of a Tale of Two Wastelands installation, 32,537 files with the ones of the archives. Of 2,054 shapes without light that have angles of their own 1,531 have the bit. Of 8,478 with the usual angles 1 and 0 it is 271, although their alpha at the second angle is less than at the first one. By the words in the paths, 323 of 326 signs and 1,033 of 1,035 screens are without it, and 277 of 546 kinds of smoke, mist and dust have it `[observed]`
+- tried: rung 1: the description of the format calls the bit not used. For the effects of a later game it has a bit with the same number whose name says that the fade counts, which is no proof for these games. The result of a search says of another engine that it reads this bit so. Its code was not opened, and it would be no proof either. Request: nif-angle-flag
+- date: 2026-12-28
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A shape without the bit whose alpha changes in the game when one walks around it, or one with it whose alpha stays.
+
 ## What turns to the camera
 
 ### C44
@@ -707,7 +719,6 @@ The page [Normal Maps](https://cs.uesp.net/wiki/Normal_map) of the makers' wiki 
 
 ## Open questions
 
-- Whether the fade of C7 always counts. With its usual numbers a shape would be gone when it is seen from the side, and no flag has a name that fits.
 - Whether bit 5 of `NiZBufferProperty` belongs to the comparison: the description says both three and four bits.
 - What the number of a `BSValueNode` is for. The reader passes over it.
 - What the unknown bits of C11 and C12 do, and shader 15.

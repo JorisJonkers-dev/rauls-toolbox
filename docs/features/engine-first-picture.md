@@ -118,6 +118,12 @@ This draws it into memory and compares where each thing is with where it has to 
 - Things and people have the bumps and the glow of their textures, and shine with the setting `graphics.specular`. Glass, beams
   of light and painted shadows are mixed with what is behind them as their files say. [The backend that
   draws](../../engine/crates/nvengine-render-wgpu/README.md#surfaces) says how, and what is left out.
+- A window, a beam of light and the glow around a lamp have the light that their place says: that of a lamp, or that of the sun
+  over a region. So by day the sun comes through a window, orange in the evening, and at night the moon does. In the style
+  Original beams and glows are as strong as the files say. In the style Enhanced they are much weaker, so that one sees the room
+  first, and nothing of them is right before the eye. `graphics.god-rays` sets how strong, and 0 takes them away.
+- A sign that shines by itself is as bright from the side as from the front. Mist and glows get thinner towards their edges where
+  their files ask for it. That this follows a certain flag of the file is a `[hypothesis]`.
 - A model that is missing or damaged is seen as a magenta cube, and a texture as magenta and black squares.
 - A person is a plain figure of two parts until the files of their body are read, and then the body with its clothes, which 18
   bones move. Nobody is missing from a frame in between. Only while the window opens can all that is drawn take a moment.

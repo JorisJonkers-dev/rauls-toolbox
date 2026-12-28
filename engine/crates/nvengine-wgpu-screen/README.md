@@ -10,6 +10,7 @@ Several packages can be built side by side without a file that two of them chang
 | --- | --- |
 | `sharp` | Anisotropic filtering, anti-aliasing, sharpening and the render scale |
 | `image_space` | The colours of a place as the game says them, and the setting `graphics.colour-filter`. It is no addition, so it is on in both looks. With `graphics.lights-keep-colour`, which is one, fire and lamps keep their own colour |
+| `air` | God rays around the sun and the moon, and light in dust and fog. The strength of the first, `graphics.god-rays`, says in the enhanced look also how much is seen of the beams at windows and lamps, which are things of the game: 60 is four tenths of what the files say |
 
 | Item | Is |
 | --- | --- |

@@ -491,8 +491,45 @@ Not in the archive, and asked for: the pages Light, Lighting Template, External 
 - confidence: low
 - falsified-by: A lamp whose model has such a node two metres over its foot, and that lights a wall the most beside its foot.
 
+### C37
+
+- claim: An effect that is placed without a source for its glow, such as a beam of light, is white.
+- tag: documented
+- source: https://geckwiki.com/index.php?title=Bethsoft_Tutorial_Lighting
+- method: read; page saved 2026-11-21
+- tried: rung 1
+- date: 2026-12-28
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A beam of light without a source that has the colour of its texture alone in a room with coloured light.
+
+### C38
+
+- claim: With a region as the source of a glow it is the colour of the sunlight in the weather of that region that counts, also in a room. The weather changes the glow with the hour.
+- tag: documented
+- source: https://geckwiki.com/index.php?title=Interior_Emittance
+- method: read; page saved 2026-11-21
+- tried: rung 1: the page says which of the colours of a weather to change for a glow in a room, and not which weather of a region with several counts.
+- date: 2026-12-28
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A window in a room that keeps its colour when the sunlight of the weather of its region is changed.
+
+### C39
+
+- claim: A sheet of light in the air whose lamp is brighter than white adds no more to the picture than white would, times its alpha. What is above white is cut off for each colour alone, so a bright orange gets yellower.
+- tag: hypothesis
+- source: none
+- method: not requested yet: a request needs a sheet with a lamp of twice the white before a black wall, once in each of the two kinds of picture that the settings of the game offer
+- tried: rung 1: a picture with 8 bits for each colour takes no number above 1, neither from a shader nor for its mixture, by the rules of every graphics interface (Vulkan specification, chapter Framebuffer, Blending). Which kind of picture the game has while it draws such a sheet is said by no page that was read. Counted in a Tale of Two Wastelands installation: about 2,445 of 7,560 placed beams with a lamp name one whose colour times its fade is above white `[observed]`
+- date: 2026-12-28
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A sheet with an alpha of a tenth and a lamp of four times the white that adds more than 26 of 255 to a black wall.
+
 ## Open questions
 
+- Which weather counts for the glow of a region that has several while no player is there.
 - Which way a spot points, seen from the reference that is placed, and whether its angle is the whole width of the cone. The request `lamp-falloff` records both.
 - What the time of a lamp and the mark "dynamic" do. The page of the record gives the names.
 - What a room looks like that states no light and names no template. This project then says nothing of its light, and whoever draws takes a light of its own.

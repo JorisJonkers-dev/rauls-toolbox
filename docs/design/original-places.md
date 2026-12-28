@@ -250,8 +250,8 @@ number for its radius `[documented]` (fopdoc, REFR), which is added to that of t
 - A spot lights its cone. A spot with the mark for a shadow throws one, by Bevy's shadow maps.
 - **Light from outside.** A model can say that its glow comes from outside, and a placed thing can
   name a lamp or a region as the source `[documented]` (surfaces, C30; fopdoc, REFR). With a
-  region, the weather of that region gives the colour `[documented]` (wiki, Interior Emittance, a
-  short tutorial). So a window and a beam of light follow the hour. A cell that is marked to
+  region, the weather of that region gives the colour, that of its sunlight `[documented]` (wiki,
+  Interior Emittance, a short tutorial). So a window and a beam of light follow the hour. A cell that is marked to
   behave like the outside `[documented]` (fopdoc, CELL) has a sky and a weather of its own
   climate `[hypothesis]` (`room-like-outside`).
 

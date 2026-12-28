@@ -5,10 +5,24 @@
 //! Joins this crate with the passes of Bevy and a graphics driver. The numbers to expect are worked out by hand from claim C13
 //! of `specs/weather/image-spaces.md`.
 
+use bevy::asset::{Asset, Assets, Handle, uuid_handle};
+use bevy::material::AlphaMode;
+use bevy::math::Vec2;
+use bevy::mesh::{Mesh, Mesh3d, MeshVertexBufferLayoutRef};
+use bevy::pbr::{Material, MaterialPipeline, MaterialPipelineKey, MaterialPlugin, MeshMaterial3d};
+use bevy::reflect::TypePath;
+use bevy::render::render_resource::{
+    AsBindGroup, RenderPipelineDescriptor, SpecializedMeshPipelineError,
+};
+use bevy::shader::{Shader, ShaderRef};
+use bevy::shape::Rectangle;
+use bevy::transform::components::Transform;
+use nvengine_looks::LOOK;
 use nvengine_render::place::{CoverState, Place, ScreenState};
 use nvengine_settings::SettingValue;
-use nvengine_wgpu_screen::eye::{AUTO_EXPOSURE, SATURATION};
+use nvengine_wgpu_screen::eye::{AUTO_EXPOSURE, BLOOM, SATURATION};
 use nvengine_wgpu_screen::image_space::COLOUR_FILTER;
+use nvengine_wgpu_seam::mixture;
 
 use super::eye::{Shown, differ, light, of_a_place};
 
@@ -63,7 +77,9 @@ fn is(shown: Numbers, expected: Numbers, what: &str) {
 }
 
 pub fn drawn() {
-    let mut shown = Shown::new();
+    let mut shown = Shown::beside(|app| {
+        app.add_plugins(MaterialPlugin::<Glass>::default());
+    });
     // The pass asks for its shader while it draws, so its first picture is without it.
     shown.looks(Some(ScreenState {
         brightness: 0.5,
@@ -81,6 +97,7 @@ pub fn drawn() {
         ("what is brighter than white can come back", bright),
         ("the player has as much of the tint as he wants", filter),
         ("the eye does not see the colours of a place", eye),
+        ("glass is mixed alike with a look and without one", glass),
     ] {
         println!("{name}");
         step(&mut shown);
@@ -274,4 +291,75 @@ fn eye(shown: &mut Shown) {
     println!("  {plain} and {brighter} for a look that is {expected} times as bright");
     assert!((brighter / plain / expected - 1.0).abs() < 0.05);
     assert!(light(255) > brighter);
+}
+
+const GLASS: Handle<Shader> = uuid_handle!("2f0f7b0a-6e0b-4b57-9f0e-0c3b7a4a9d11");
+
+/// So much of the number of a card is that of the white glass before it.
+const SHARE: f32 = 0.1;
+
+/// White glass. It is mixed as everything of this engine that is seen through.
+#[derive(Asset, TypePath, AsBindGroup, Debug, Clone)]
+struct Glass {}
+
+impl Material for Glass {
+    fn fragment_shader() -> ShaderRef {
+        GLASS.into()
+    }
+
+    fn alpha_mode(&self) -> AlphaMode {
+        AlphaMode::Blend
+    }
+
+    fn enable_prepass() -> bool {
+        false
+    }
+
+    fn specialize(
+        _: &MaterialPipeline,
+        descriptor: &mut RenderPipelineDescriptor,
+        _: &MeshVertexBufferLayoutRef,
+        key: MaterialPipelineKey<Self>,
+    ) -> Result<(), SpecializedMeshPipelineError> {
+        mixture::draw(descriptor, key.mesh_key);
+        Ok(())
+    }
+}
+
+/// Glass, smoke and beams of light are mixed the same way in each style, whether the place has a look of the screen or none. They were
+/// far too thick in a room without one.
+fn glass(shown: &mut Shown) {
+    let shader = format!(
+        "import nvengine_wgpu_seam::mixture::mixture::mixed;\n\
+         @fragment fn fragment() -> @location(0) vec4<f32> {{ return vec4(mixed(vec3(1.0)), {SHARE:?}); }}"
+    );
+    let world = shown.0.world_mut();
+    let shader = Shader::from_wesl(shader, "embedded://glass.wesl");
+    let mut shaders = world.resource_mut::<Assets<Shader>>();
+    shaders.insert(&GLASS, shader).unwrap();
+    let mesh = Mesh::from(Rectangle::from_size(Vec2::splat(4.0)));
+    let mesh = world.resource_mut::<Assets<Mesh>>().add(mesh);
+    let material = world.resource_mut::<Assets<Glass>>().add(Glass {});
+    let before_the_cards = Transform::from_xyz(0.0, 0.0, -0.5);
+    let glass = world.spawn((Mesh3d(mesh), MeshMaterial3d(material), before_the_cards));
+    let glass = glass.id();
+    for number in [0.0, 0.2, 0.7] {
+        let card = [number; 3];
+        for style in ["original", "enhanced"] {
+            shown.set(LOOK.name(), SettingValue::Text(style.to_owned()));
+            // Both ask the look of the place how much of them there is.
+            shown.set(AUTO_EXPOSURE.name(), SettingValue::Bool(false));
+            shown.set(BLOOM.name(), SettingValue::Text("off".to_owned()));
+            let with = shown.card(card, neutral());
+            shown.looks(None);
+            let [red, green, blue, _] = shown.picture()[0];
+            let without = [red, green, blue].map(|step| f32::from(step) / 255.0);
+            is(without, with, &format!("{number} in the style {style}"));
+            if style == "original" {
+                let mixed = number * (1.0 - SHARE) + SHARE;
+                is(without, [mixed; 3], "by its number");
+            }
+        }
+    }
+    shown.0.world_mut().despawn(glass);
 }

@@ -16,8 +16,9 @@ evidence = ["engine/crates/nvengine-wgpu-particles/tests/drawn.rs#fn particles_a
 [[item]]
 id = "glowing_shapes"
 title = "Draws unlit, glowing shapes such as light beams and halos"
-status = "missing"
-notes = "Original: a shader kind without lighting fades by the angle of view [documented] NifTools nif.xml. Needs: rendering.materials.transparency."
+status = "partial"
+notes = "Original: a shader kind without lighting fades by the angle of view [documented] NifTools nif.xml; which flag asks for it is [hypothesis] specs/nif/surfaces.md C53. Built: the beams at windows and lamps and the glow around a lamp add their number, by the files in the original look and much weaker in the enhanced one. Missing: a comparison with the original. Needs: rendering.materials.transparency."
+evidence = ["engine/crates/nvengine-render-wgpu/tests/picture/surfaces.rs#pub fn beams"]
 
 [[item]]
 id = "shots"
