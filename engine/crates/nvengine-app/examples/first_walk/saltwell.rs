@@ -48,6 +48,7 @@ pub fn saltwell(size: Size, hour: f32, home: &Path) -> Saltwell {
         },
         people: people(),
         names: Names(Village::names()),
+        plugins: None,
         settings: None,
         chosen: std::collections::BTreeMap::new(),
         saves: home.join("saves"),

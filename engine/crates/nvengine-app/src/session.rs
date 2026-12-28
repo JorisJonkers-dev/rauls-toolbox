@@ -44,6 +44,7 @@ use nvsim_world::stores::spaces::{SPACES, space_of};
 use crate::arrive::Answers;
 use crate::beside::Notes;
 use crate::menu::close;
+use crate::names::{Said, learn};
 use crate::play::Enters;
 use crate::rest::is_paused;
 use crate::{Names, Play, talk};
@@ -70,6 +71,9 @@ impl Plugin for SessionPlugin {
         declare_actions(app, keys::actions());
         app.init_resource::<Session>()
             .init_resource::<Acts>()
+            .init_resource::<Names>()
+            .init_resource::<Said>()
+            .add_systems(Update, learn.before(MenuSystems::Follow))
             .add_systems(Startup, |mut saves: ResMut<'_, Saves>| saves.look())
             .add_systems(
                 Update,

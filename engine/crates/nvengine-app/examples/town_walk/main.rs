@@ -60,6 +60,7 @@ Without words: a window that begins with the first screen.
 --size <1920x1080>   the size of each picture, or the one at which the numbers are made
 --quality <step>     low, medium, high or ultra, instead of ultra for a picture
 --style <name>       original or enhanced, instead of enhanced
+--display            the display while playing is in the pictures of places too, as whoever plays sees it
 --set <name>=<value> changes one setting after that, such as graphics.auto-exposure=false. The word can come again
 With --game:
 --mods <folder>      puts the folder of a mod over the game. The word can come again, and the last one wins
@@ -72,6 +73,10 @@ With --game:
 
 /// What the words on the command line say.
 #[derive(Debug, Clone, PartialEq)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is a word of its own on the command line"
+)]
 struct Words {
     folder: PathBuf,
     /// The folder has a game, and these are the folders of the mods over it.
@@ -82,6 +87,8 @@ struct Words {
     what: Vec<[u32; 2]>,
     kinds: bool,
     menus: bool,
+    /// Whether the display while playing is in the pictures.
+    display: bool,
     view: Option<String>,
     around: Option<String>,
     picture: Option<PathBuf>,
@@ -113,6 +120,9 @@ impl Words {
         let quality = self.quality.unwrap_or(quality);
         let mut shown = Shown::new(play, size, look, quality)?;
         self.sets(shown.app.world_mut())?;
+        if self.display {
+            hands::shows_the_menus(&mut shown.app);
+        }
         Ok(shown)
     }
 
@@ -131,6 +141,7 @@ impl Words {
             what: Vec::new(),
             kinds: false,
             menus: false,
+            display: false,
             view: None,
             around: None,
             picture: None,
@@ -146,6 +157,7 @@ impl Words {
             let switch = match word.as_str() {
                 "--numbers" => Some(&mut all.numbers),
                 "--menus" => Some(&mut all.menus),
+                "--display" => Some(&mut all.display),
                 "--kinds" => Some(&mut all.kinds),
                 _ => None,
             };

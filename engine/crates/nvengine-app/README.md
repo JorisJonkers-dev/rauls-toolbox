@@ -17,7 +17,8 @@ Each engine crate exports one plugin group. `EnginePlugins` lists the groups, so
 | `src/rest.rs` | Lets the world rest while whoever plays alone is in a menu, by the command of the simulation for it. A conversation rests the world by itself. |
 | `src/pointer.rs` | Holds the pointer of the mouse in the window while somebody plays, and lets it go in a menu and when they go to another window. |
 | `src/talk.rs` | Shows a conversation, and hands on what the player says. |
-| `src/beside.rs` | What is on the screen beside the world without a menu: the point in the middle, the name of what is in front of the player, and the notes. The menu files of the original game will take its place. |
+| `src/beside.rs` | What there is to say on the display while somebody plays: how he is, where he looks, what is in front of him, and the notes. `nvengine-ui-bevy` draws it, out of the menu file of the game or in our own look |
+| `src/names.rs` | What things and people are called: what whoever starts the game says, and for the rest what the plugins say |
 
 A save waits up to 30 frames for its picture, which `Shots` of `nvengine-render-wgpu` makes, and goes on without it when nothing is drawn. The time of a save is shown by the clock of the player, for which the crate `jiff` reads the time zone of the system.
 
