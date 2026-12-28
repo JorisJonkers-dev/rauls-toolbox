@@ -16,6 +16,7 @@
     reason = "Bevy hands a system its parameters by value"
 )]
 
+mod arrive;
 mod below;
 mod eye;
 mod mirror;
@@ -24,6 +25,7 @@ mod numbers;
 mod seen;
 mod settings;
 mod sky;
+mod soften;
 mod surface;
 mod waves;
 
@@ -34,8 +36,8 @@ use bevy::asset::embedded_asset;
 use bevy::camera::CameraUpdateSystems;
 use bevy::camera::visibility::VisibilitySystems;
 use bevy::ecs::schedule::IntoScheduleConfigs;
-use bevy::pbr::MaterialPlugin;
-use bevy::render::{ExtractSchedule, RenderApp};
+use bevy::pbr::{MaterialPlugin, collect_gpu_culled_meshes};
+use bevy::render::{ExtractSchedule, Render, RenderApp, RenderSystems};
 use bevy::shader::load_shader_library;
 use bevy::transform::TransformSystems;
 use nvengine_assets::ConverterPlugin;
@@ -49,6 +51,7 @@ impl Plugin for WaterPlugin {
     fn build(&self, app: &mut App) {
         settings::add(app);
         seen::add(app);
+        soften::add(app);
         load_shader_library!(app, "sky.wesl");
         load_shader_library!(app, "water.wesl");
         embedded_asset!(app, "below.wesl");
@@ -59,6 +62,7 @@ impl Plugin for WaterPlugin {
             .add_plugins(MaterialPlugin::<below::BelowMaterial>::default())
             .init_resource::<sky::SkyBuffer>()
             .init_resource::<mirror::Mirror>()
+            .init_resource::<arrive::HasAll>()
             .init_resource::<surface::Waters>()
             .add_systems(
                 Update,
@@ -79,9 +83,20 @@ impl Plugin for WaterPlugin {
                     mirror::leave_out.after(VisibilitySystems::CheckVisibility),
                 ),
             );
+        let has_all = app.world().resource::<arrive::HasAll>().clone();
         if let Some(app) = app.get_sub_app_mut(RenderApp) {
             app.init_resource::<mirror::Draws>()
+                .init_resource::<arrive::Arrivals>()
+                .insert_resource(has_all)
                 .add_systems(ExtractSchedule, mirror::hand_over)
+                .add_systems(
+                    Render,
+                    (
+                        arrive::begin.before(collect_gpu_culled_meshes),
+                        arrive::arrive.after(collect_gpu_culled_meshes),
+                    )
+                        .in_set(RenderSystems::PrepareMeshes),
+                )
                 .add_systems(mirror::MirrorImage, mirror::draw);
         }
     }
