@@ -17,6 +17,7 @@
 
 mod adapter;
 mod backend;
+mod blocks;
 mod draw;
 mod figures;
 mod flow;
@@ -39,7 +40,6 @@ use bevy::core_pipeline::CorePipelinePlugin;
 use bevy::diagnostic::FrameCountPlugin;
 use bevy::light::LightPlugin;
 use bevy::pbr::PbrPlugin;
-use bevy::render::RenderPlugin;
 use bevy::render::pipelined_rendering::PipelinedRenderingPlugin;
 use bevy::tasks::available_parallelism;
 use bevy::transform::TransformPlugin;
@@ -107,7 +107,7 @@ impl PluginGroup for WgpuPlugins {
                 exit_condition,
                 ..WindowPlugin::default()
             })
-            .add(RenderPlugin::default())
+            .add(blocks::renderer())
             // Takes the drawing out of the app at the very end, so every other plugin finds it.
             .add(PipelinedRenderingPlugin)
             .add(CameraPlugin)
