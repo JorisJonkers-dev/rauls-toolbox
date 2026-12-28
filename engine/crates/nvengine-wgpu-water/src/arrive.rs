@@ -55,13 +55,20 @@ pub struct Arrivals {
     waiting: Vec<MainEntity>,
     /// How many there were at first.
     count: usize,
+    /// The first frame has enough to do with the camera itself, so nothing comes in it.
+    is_first: bool,
 }
 
 impl Arrivals {
     /// How many come in this frame.
-    fn next(&self) -> usize {
+    fn next(&mut self) -> usize {
+        let is_first = std::mem::take(&mut self.is_first);
         let part = |frame: Duration| (self.count * micros(frame)).div_ceil(micros(ARRIVE));
-        self.frame.map_or(self.count, |frame| part(frame).min(MOST))
+        match self.frame {
+            None => self.count,
+            Some(_) if is_first => 0,
+            Some(frame) => part(frame).min(MOST),
+        }
     }
 
     /// Writes down all things for a camera that is new and sees these layers.
@@ -71,6 +78,7 @@ impl Arrivals {
         self.waiting.clear();
         self.waiting.extend(all.map(|(thing, _)| *thing));
         self.count = self.waiting.len();
+        self.is_first = true;
     }
 
     /// Gives it the next ones, but none that is gone meanwhile.
@@ -182,7 +190,8 @@ mod tests {
             frames += 1;
             things.prepare_for_new_frame();
         }
-        assert_eq!(frames, 5);
+        // Nothing comes in the first one.
+        assert_eq!(frames, 6);
         // Nothing counts as new twice: the person does once, and the one that came back does not.
         assert_eq!(added, 999);
         assert_eq!(things.entities_gpu_culling.len(), 999);
@@ -203,6 +212,8 @@ mod tests {
         };
         arrivals.begins(&all, &RenderLayers::default());
         let mut things = RenderVisibleEntitiesClass::default();
+        arrivals.go_on(&mut things, &all);
+        assert!(things.added_entities.is_empty());
         arrivals.go_on(&mut things, &all);
         assert_eq!(things.added_entities.len(), MOST);
 
