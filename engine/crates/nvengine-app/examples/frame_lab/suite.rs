@@ -31,6 +31,9 @@ come  street   --view junction
 turn  corner   --view junction --seconds 8
 walk  north    --view alder-north --seconds 30
 come  back     --view back-yard
+begin anew-begin       --view junction
+load  anew-load        --view junction --seconds 3
+continue anew-continue --view junction
 ";
 
 /// What the player does at a place.
@@ -48,6 +51,8 @@ pub enum Does {
     Loads,
     /// Leaves the game for the first screen, and begins a new one there a moment later.
     Begins,
+    /// Saves the game, leaves it for the first screen, and continues it there a moment later.
+    Continues,
     /// Opens and closes a menu.
     Opens,
     /// Stands while so many hours go by in a second.
@@ -59,8 +64,8 @@ impl Does {
     pub const fn seconds(self) -> f32 {
         match self {
             Self::Stands | Self::Comes => 2.0,
-            // A new game takes as long as it needs.
-            Self::Opens | Self::Begins => 3.0,
+            // A game takes as long as it needs.
+            Self::Opens | Self::Begins | Self::Continues => 3.0,
             // In a large game most of it is behind the loading screen.
             Self::Loads => 9.0,
             // Twice round.
@@ -69,6 +74,16 @@ impl Does {
             // It has to pass the border of a cell.
             Self::Walks(_) => 7.0,
         }
+    }
+
+    /// Whether a game begins or is loaded there, which takes the place of the one before it.
+    pub const fn is_anew(self) -> bool {
+        matches!(self, Self::Begins | Self::Loads | Self::Continues)
+    }
+
+    /// Whether the player leaves the game for the first screen and chooses one there.
+    pub const fn is_from_the_first_screen(self) -> bool {
+        matches!(self, Self::Begins | Self::Continues)
     }
 }
 
@@ -100,6 +115,7 @@ impl Line {
             "come" => Does::Comes,
             "load" => Does::Loads,
             "begin" => Does::Begins,
+            "continue" => Does::Continues,
             "menu" => Does::Opens,
             "hours" => Does::Sees(6.0),
             _ => return None,
@@ -170,12 +186,13 @@ mod tests {
         let quick = read(QUICK).unwrap();
         let long: f32 = quick.iter().map(|line| line.seconds).sum();
         assert!(quick.len() == 10 && long < 32.0, "{long}");
-        assert!(
-            read(SOAK)
-                .unwrap()
-                .iter()
-                .any(|line| line.does == Does::Comes)
-        );
+        let soak = read(SOAK).unwrap();
+        assert!(soak.iter().any(|line| line.does == Does::Comes));
+        // Every way to a game is there, so that one that keeps the game before it is seen.
+        let anew = soak.iter().filter(|line| line.name.starts_with("anew-"));
+        let anew: Vec<_> = anew.map(|line| line.does).collect();
+        assert_eq!(anew, [Does::Begins, Does::Loads, Does::Continues]);
+        assert!(anew.iter().all(|does| does.is_anew()));
         for wrong in [
             "sit there --view well",
             "stand",

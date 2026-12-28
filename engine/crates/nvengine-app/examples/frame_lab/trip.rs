@@ -66,7 +66,7 @@ const FOUND: usize = 3;
 const FAR: usize = 12;
 /// So long a player is in the first screen before he chooses a new game, in seconds.
 const CHOOSES: f32 = 0.5;
-/// So long a new game may take until all of it is there, in seconds.
+/// So long a game that begins or is loaded may take until all of it is there, in seconds.
 const BEGINS: f32 = 60.0;
 /// After so many seconds the menu opens and closes as before.
 const MENUS: f32 = 3.0;
@@ -78,9 +78,9 @@ fn is_menu_open(seconds: f32) -> bool {
     seconds < 0.5 || (1.0..2.25).contains(&seconds)
 }
 
-/// Whether the time of a place is over. A new game takes seconds or half a minute, and the place lasts until it is there.
+/// Whether the time of a place is over. A game takes seconds or half a minute, and the place lasts until it is there.
 fn is_over(step: &Step, seconds: f32, is_there: bool) -> bool {
-    let is_coming = step.does == Does::Begins && !is_there && seconds < BEGINS;
+    let is_coming = step.does.is_anew() && !is_there && seconds < BEGINS;
     seconds >= step.seconds && !is_coming
 }
 
@@ -259,6 +259,11 @@ impl Trip {
                     add("menu", Does::Opens);
                     add("hours", Does::Sees(6.0));
                     add("walk", Does::Walks(12.0));
+                    if words.is_soak() {
+                        add("anew-begin", Does::Begins);
+                        add("anew-load", Does::Loads);
+                        add("anew-continue", Does::Continues);
+                    }
                 }
             }
         } else {
@@ -318,7 +323,7 @@ impl Trip {
         self.is_at(&format!("on the way to {}", step.name), GOES);
         let first = step.from.filter(|_| step.does == Does::Comes);
         self.shown.goes_to(first.unwrap_or(step.stop))?;
-        let comes = matches!(step.does, Does::Comes | Does::Loads | Does::Begins);
+        let comes = step.does == Does::Comes || step.does.is_anew();
         self.shown.draws(true);
         self.shown
             .app
@@ -352,7 +357,7 @@ impl Trip {
             }
             self.moves(step, seconds, &mut hand);
             self.shown.app.update();
-            let is_begun = step.does != Does::Begins || self.is_in_a_new_game(&hand);
+            let is_begun = !step.does.is_from_the_first_screen() || self.is_in_a_new_game(&hand);
             if comes && is_begun && there.is_none() {
                 quiet = if self.is_all_there() { quiet + 1 } else { 0 };
                 let from = hand.begun.unwrap_or(begins);
@@ -360,7 +365,7 @@ impl Trip {
             }
         }
         let last = self.clock.number();
-        if step.does == Does::Begins && !self.is_in_a_new_game(&hand) {
+        if step.does.is_from_the_first_screen() && !self.is_in_a_new_game(&hand) {
             return Err(format!("no game began in the time of {}", step.name));
         }
         let others = worked_before.zip(worked()).map(|(before, now)| {
@@ -420,21 +425,26 @@ impl Trip {
         self.keeps.is_at(place);
     }
 
-    /// Saves the game and loads it at once, as a player does who chooses that in the pause. Both count for the next frame.
-    fn saves_and_loads(&mut self) -> Result<(), String> {
+    /// Saves the game, as a player does who chooses that in the pause.
+    fn saves(&mut self) -> Result<(), String> {
         let world = self.shown.app.world_mut();
         world.resource_scope(|world, mut saves: Mut<'_, Saves>| {
             let saved = saves.save(world.resource::<RunningGame>(), newest());
             saved.map_err(|why| why.to_string())
-        })?;
-        self.chooses(pause::id(), "load", "pause.load");
-        Ok(())
+        })
     }
 
     /// What the player does first at a place, in the first frame that counts.
     fn starts(&mut self, step: &Step) -> Result<(), String> {
         match step.does {
-            Does::Loads => self.saves_and_loads()?,
+            Does::Loads => {
+                self.saves()?;
+                self.chooses(pause::id(), "load", "pause.load");
+            }
+            Does::Continues => {
+                self.saves()?;
+                self.chooses(pause::id(), "first-screen", "pause.first-screen");
+            }
             Does::Comes => self.guide().goes_to(step.stop),
             Does::Begins => {
                 // Where the new game begins, its player looks for himself.
@@ -482,7 +492,7 @@ impl Trip {
         world.write_message(Answered(answer));
     }
 
-    /// Whether the player chose a new game and it is there.
+    /// Whether the player chose a game in the first screen and it is there.
     fn is_in_a_new_game(&self, hand: &Hand) -> bool {
         hand.begun.is_some() && self.shown.app.world().contains_resource::<RunningGame>()
     }
@@ -517,14 +527,23 @@ impl Trip {
             hand.is_open = !hand.is_open;
             self.presses(KeyCode::Escape);
         }
-        if step.does == Does::Begins && hand.begun.is_none() && seconds >= CHOOSES {
+        if step.does.is_from_the_first_screen() && hand.begun.is_none() && seconds >= CHOOSES {
             hand.begun = Some(Instant::now());
-            self.chooses(start::id(), "new-game", "start.new-game");
+            if step.does == Does::Begins {
+                self.chooses(start::id(), "new-game", "start.new-game");
+            } else {
+                self.chooses(start::id(), "go-on", "start.go-on");
+            }
         }
         let world = self.shown.app.world_mut();
         let mut camera = step.stop.camera(world.resource::<Settings>());
         match step.does {
-            Does::Stands | Does::Comes | Does::Loads | Does::Begins | Does::Opens => return,
+            Does::Stands
+            | Does::Comes
+            | Does::Loads
+            | Does::Begins
+            | Does::Continues
+            | Does::Opens => return,
             Does::Sees(speed) => {
                 let mut game = world.resource_mut::<RunningGame>();
                 let next = game.next_tick();
@@ -564,7 +583,7 @@ struct Hand {
     sent: Tick,
     /// Whether the menu is open.
     is_open: bool,
-    /// When the player chose a new game.
+    /// When the player chose a game in the first screen.
     begun: Option<Instant>,
 }
 

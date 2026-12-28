@@ -37,7 +37,7 @@ a game is only read. The two suites are:
 | Suite | Does |
 | --- | --- |
 | `quick` | Each place once, in less than a minute with everything. |
-| `soak` | Far ways one after another and a walk, again and again for ten minutes or for `--minutes <number>`. It also says whether the engine needs more and more memory, its own and that of the card. |
+| `soak` | Far ways one after another and a walk, again and again for ten minutes or for `--minutes <number>`. In each round a new game begins, one is loaded in the pause, and one continues from the first screen. It also says whether the engine needs more and more memory, its own and that of the card. It refuses to begin when the shell has settings for the allocator of the system. |
 
 Words after that change the run:
 
@@ -78,8 +78,9 @@ direction in degrees and `--hour` the hour of the day.
 | `menu` | Opens and closes the pause: once for half a second and once for more than a second, because the game has more to do after a longer rest. |
 | `hours` | Stands while 6 hours go by in a second, or `--speed`. |
 | `come` | Is at the place of the line before, and comes to this one at once, as through a door. What is loaded then is in the frames. |
-| `load` | Stands there, saves the game and loads it again, as from the pause. |
+| `load` | Stands there, saves the game and loads it again, as from the pause. The place lasts until all is there, a minute at most. |
 | `begin` | Leaves the game for the first screen, and half a second later begins a new one there. The time until all is there counts from then. The place lasts until then, a minute at most. |
+| `continue` | Saves the game and leaves it for the first screen, and half a second later continues it there. The rest is as with `begin`. |
 
 ## What it says
 
@@ -157,6 +158,21 @@ The last line is the verdict. It has the slowest place, the worst frame, and wha
 
 ```text
 TOO SLOW: 143 frames in a second at street, half within 7.01 ms (2), 99 of 100 within 9.80 (3), the worst 41.0 at door (8); ...
+```
+
+`MORE AND MORE` stands before a memory that does not stay. That is so when it grew by more than a tenth and 200 MB since the second
+round, or by more than 200 MB since the third game that began or was loaded at a place. Ten of each take some five minutes in a
+large game:
+
+```sh
+frame_lab soak --only anew --minutes 5 --game <folder>
+```
+
+It says `THE ALLOCATOR IS SET` when the shell has a variable such as `MALLOC_ARENA_MAX`. A player has none. It changes how much memory
+the engine takes, and it can change the frames. Take it away for a run that counts:
+
+```sh
+env -u MALLOC_ARENA_MAX -u MALLOC_TRIM_THRESHOLD_ <the lab>
 ```
 
 It begins with `NOT QUIET` when other programs had more than two threads of the processor at a place, and then the numbers say
