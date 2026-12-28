@@ -5,6 +5,9 @@
 use std::f32::consts::FRAC_PI_2;
 use std::time::Duration;
 
+use bevy::app::Last;
+use bevy::ecs::query::Changed;
+use bevy::ecs::system::Query;
 use bevy::math::Vec3;
 use bevy::time::TimeUpdateStrategy;
 use nvdata_testkit::plugin_file::{GroupSpec, PluginFile, RecordSpec};
@@ -54,6 +57,7 @@ fn a_turn_takes_the_shorter_way_and_its_time() {
         entity: Entity::PLACEHOLDER,
         position: Position::new([0.0; 3]).unwrap(),
         around: [0; 2],
+        feet: None,
     };
     let mut turned = |to| {
         bystander.turn(to);
@@ -66,13 +70,18 @@ fn a_turn_takes_the_shorter_way_and_its_time() {
 
 /// A game in which a plugin has put two people and a stone, and the player comes to the south of one of them.
 fn game() -> RunningGame {
+    game_with(Vec::new())
+}
+
+/// The same with more things near the player.
+fn game_with(more: Vec<RecordSpec>) -> RunningGame {
     let stands = |local, base, x: f32, y: f32| placed(local, base, [x, y, ground([x, y, 0.0])]);
     // Too far away to look at anybody, and turned to the east.
     let place = [2500.0, 1500.0, 0.0, 0.0, 0.0, FRAC_PI_2].map(f32::to_le_bytes);
     let guard = RecordSpec::new(b"ACHR", GUARD)
         .sub(b"NAME", &SOMEBODY.to_le_bytes())
         .sub(b"DATA", &place.concat());
-    let near = vec![
+    let mut near = vec![
         stands(SMITH, SOMEBODY, 1000.0, 1500.0),
         stands(STONE, 7, 1100.0, 1500.0),
         RecordSpec {
@@ -82,6 +91,7 @@ fn game() -> RunningGame {
         },
         guard,
     ];
+    near.extend(more);
     let others = [object(7), RecordSpec::new(b"NPC_", SOMEBODY)];
     let others = others.into_iter();
     let others = others.fold(GroupSpec::top(b"MISC"), GroupSpec::record);
@@ -128,6 +138,47 @@ fn drawn(app: &App) -> Vec<InstanceId> {
     let figures = &app.world().resource::<Figures>().0;
     assert!(figures.keys().eq(&drawn));
     drawn
+}
+
+/// How many people were told where they stand in the last frame.
+#[derive(Resource, Default)]
+// state: presentation
+struct Told(usize);
+
+#[test]
+fn whoever_stands_still_is_told_only_once_where_that_is() {
+    let row = |number: u16| {
+        [
+            100.0 + 200.0 * f32::from(number % 19),
+            2500.0 + 200.0 * f32::from(number / 19),
+        ]
+    };
+    let stands = |number: u16| {
+        let [x, y] = row(number);
+        placed(
+            0x100 + u32::from(number),
+            SOMEBODY,
+            [x, y, ground([x, y, 0.0])],
+        )
+    };
+    let mut app = App::new();
+    app.add_plugins((LoopPlugins, InputPlugins, MirrorPlugins, AssetPlugins))
+        .add_plugins((WorldPlugins, RenderPlugins, ActorPlugins))
+        .insert_resource(game_with((0..114).map(stands).collect()))
+        .init_resource::<Told>()
+        .add_systems(
+            Last,
+            |told: Query<'_, '_, &PlayedBy, Changed<Transform>>, mut number: ResMut<'_, Told>| {
+                number.0 = told.iter().filter(|player| player.0.is_none()).count();
+            },
+        );
+    let mut told = Vec::new();
+    for milliseconds in [0, 17, 17, 17, 5, 17, 17, 5] {
+        pass(&mut app, milliseconds);
+        told.push(app.world().resource::<Told>().0);
+    }
+    // The three of the plugin are there too.
+    assert_eq!(told, [0, 0, 117, 0, 0, 0, 0, 0]);
 }
 
 #[test]
