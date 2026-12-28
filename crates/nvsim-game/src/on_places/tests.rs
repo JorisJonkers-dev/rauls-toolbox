@@ -7,7 +7,7 @@ use std::io;
 
 use nvdata_nif::furniture::Mark as Made;
 use nvdata_nif::model::Transform;
-use nvdata_nif::motion::{Channel, Rotation, Target, Track, TransformTrack};
+use nvdata_nif::motion::{Channel, Curve, Key, Rotation, Target, Track, TransformTrack};
 use nvdata_testkit::plugin_file::{GroupSpec, PluginFile, RecordSpec};
 use nvsim_actors::commands::join;
 use nvsim_actors::rows::person::PersonRow;
@@ -50,17 +50,18 @@ fn upright(radians: f32) -> [f32; 4] {
 }
 
 /// First the one, then the other.
-fn after([a, b, c, d]: [f32; 4], [w, x, y, z]: [f32; 4]) -> [f32; 4] {
+fn after(one: [f32; 4], other: [f32; 4]) -> [f32; 4] {
+    let part = |of: usize, by: usize| one[of] * other[by];
     [
-        a * w - b * x - c * y - d * z,
-        a * x + b * w + c * z - d * y,
-        a * y - b * z + c * w + d * x,
-        a * z + b * y - c * x + d * w,
+        part(0, 0) - part(1, 1) - part(2, 2) - part(3, 3),
+        part(0, 1) + part(1, 0) + part(2, 3) - part(3, 2),
+        part(0, 2) - part(1, 3) + part(2, 0) + part(3, 1),
+        part(0, 3) + part(1, 2) - part(2, 1) + part(3, 0),
     ]
 }
 
-/// An animation of a second that has its root here, and the node below it turned so.
-fn motion(root: Option<[f32; 3]>, turn: [f32; 4]) -> Motion {
+/// An animation of a second that brings its root from here to there, and has the node below it turned so.
+fn motion(root: Option<[[f32; 3]; 2]>, turn: [f32; 4]) -> Motion {
     let track = |node: &str, movement| Track {
         target: Target {
             node: node.to_owned(),
@@ -76,10 +77,19 @@ fn motion(root: Option<[f32; 3]>, turn: [f32; 4]) -> Motion {
         },
         ..TransformTrack::default()
     };
-    let moved = root.map(|root| TransformTrack {
+    let moved = root.map(|[from, to]| TransformTrack {
         translation: Channel {
-            rest: Some(root),
-            curve: None,
+            rest: None,
+            curve: Some(Curve::Linear(vec![
+                Key {
+                    time: 0.0,
+                    value: from,
+                },
+                Key {
+                    time: 1.0,
+                    value: to,
+                },
+            ])),
         },
         ..TransformTrack::default()
     });
@@ -105,7 +115,10 @@ const LEANS: [f32; 4] = [0.8, 0.6, 0.0, 0.0];
 
 /// Whoever sits down goes 50 units ahead and 10 to the right, and turns by a quarter against the clock while he does.
 fn comes() -> Motion {
-    motion(Some([10.0, 50.0, 0.0]), after(upright(FRAC_PI_2), LEANS))
+    motion(
+        Some([[0.0; 3], [10.0, 50.0, 0.0]]),
+        after(upright(FRAC_PI_2), LEANS),
+    )
 }
 
 /// A chair with one place to its south, at which one looks north, and one that nobody can use. Its node is turned by half a
@@ -353,6 +366,9 @@ fn a_way_is_read_from_the_two_animations_and_only_from_whole_ones() {
     assert_eq!(found.to, [10.0, 50.0]);
     let [east, north] = found.ahead;
     assert!((east + 1.0).abs() < 1e-6 && north.abs() < 1e-6, "{found:?}");
+    // One that begins elsewhere goes from there, as that of a stool does.
+    let stool = motion(Some([[20.0, -40.0, 0.0], [2.0, 7.0, 0.0]]), LEANS);
+    assert_eq!(way(&stool, &rests).unwrap().to, [-18.0, 47.0]);
     // The same four numbers with the other sign are the same turn.
     let other = motion(None, LEANS.map(|part| -part));
     assert_eq!(way(&comes(), &other).unwrap().ahead, found.ahead);

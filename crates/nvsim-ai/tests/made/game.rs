@@ -626,8 +626,8 @@ pub fn town(people: &[(u32, u32, Spot)], records: &[RecordSpec], mut fixed: Fixe
     ];
     let chairs = fixed.chairs.iter();
     in_the_hall.extend(chairs.map(|chair| {
-        let [x, y] = chair.at;
-        let made = placed(chair.id, chair.base, [x, y, 0.0]);
+        let [east, north] = chair.at;
+        let made = placed(chair.id, chair.base, [east, north, 0.0]);
         match chair.patrol {
             Some((next, seconds)) => linked(waits(made, seconds), next),
             None => made,

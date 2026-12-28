@@ -25,7 +25,7 @@ Do the marks in the models, the bits in the records and the conditions of the an
 
 ## Hypothesis
 
-The claims C1 to C7 of the spec, and C1 to C7 of [idles-of-a-person](../actors/idles-of-a-person.md).
+The claims C1 to C7 of the spec, and C1 to C8 of [idles-of-a-person](../actors/idles-of-a-person.md).
 
 ## Tried above
 
@@ -62,7 +62,7 @@ Supported in most parts.
 - **Records**: 198 of 369 have bit 30, 87 bit 31, and 84 neither. Of the 353 whose model was found none has all marks off, 191 leave some marks of the model off, and 21 have a bit beyond the last mark.
 - **Animations**: 2,352 records, of which 1,819 name a file and 533 a folder. 828 are at the top, and 8 of those ask whether somebody sits or lies. 15 places are named by more than one record as the one before.
 - **Conditions**: outside of these records 183 of 191 conditions with `GetSitting` compare with 3.
-- **Poses**: of the 33,132 marks of placed furniture that a record switches on, 32,312 have a pose for a grown man by the rules of the spec, and all of these have a way to sit down as well. The others are of the kinds 10 (29 marks), 19 (609) and 22 (182 of 833): their records ask for functions that this script could not answer.
-- **Movements**: the way to sit down on a chair moves the root by about 50 units, that into a bed by 69, and the poses move it nowhere.
+- **Poses**: of the 33,132 marks of placed furniture that a record switches on, 32,312 have a pose for a grown man by the rules of the spec, and all of these have a way to sit down as well. The others are of the kinds 10 (29 marks), 19 (609) and 22 (182 of 833): their records ask for functions that this script could not answer, and those of kind 10 for a list of records, which it did not know either.
+- **Movements**: the way to sit down on a chair moves the root by about 50 units, that into a bed by 69, and the poses move it nowhere. Most of them begin at the origin. The two for a stool begin 41 and 38 units behind it, and the ways to get up from a chair, a bed and the floor begin where the ways to sit down end.
 
 What the original does with these numbers was not looked at. Requests to the running game: [actor-task-unloaded](actor-task-unloaded.md) for where somebody is when his cell is loaded, and the open questions of the spec.

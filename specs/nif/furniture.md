@@ -97,7 +97,7 @@ What was counted in the files is in the observation [furniture-marks](../observa
 
 ### C7
 
-- claim: Somebody rests where the animation of sitting down ends. That animation moves the root of the skeleton over the ground, some fifty units for a chair, and turns the node below the root, whose name ends in ` NonAccum`. The pose in which he rests after it moves the root nowhere and begins with that node turned otherwise. The difference of the two turns, about the upright, is how far his body has turned; for a chair that one comes to from the side it is a quarter.
+- claim: Somebody rests where the animation of sitting down ends. That animation moves the root of the skeleton over the ground, some fifty units for a chair, and turns the node below the root, whose name ends in ` NonAccum`. The pose in which he rests after it moves the root nowhere and begins with that node turned otherwise. The difference of the two turns, about the upright, is how far his body has turned; for a chair that one comes to from the side it is a quarter. The way of the root is the difference of its places at the end and at the start: the animations for a chair begin at the origin, the one for a stool begins 41 units behind it, and the animations of getting up begin where those of sitting down end.
 - tag: hypothesis
 - source: none
 - method: that the files hold these movements is counted in [furniture-marks](../observations/furniture-marks.md). That the game puts the body there is seen from pictures of this engine, in which everybody whom it was looked at for sits on the seat and looks where the chair does

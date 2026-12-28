@@ -51,7 +51,7 @@ struct Held {
 /// How an animation begins and ends, as far as the body as a whole goes.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Ends {
-    /// Where the root of the skeleton is at the end, to the right and ahead. Nothing when the animation does not move it.
+    /// How far the root of the skeleton goes, to the right and ahead. Nothing when the animation does not move it.
     to: Option<[f32; 2]>,
     /// The turn of the node below the root at the start and at the end, when the animation turns it.
     turns: Option<[[f32; 4]; 2]>,
@@ -190,12 +190,14 @@ fn ends_of(sequence: &Sequence) -> Ends {
         }
     };
     let root = &sequence.accumulation_root;
-    let to = pose(root, sequence.stop).and_then(|pose| pose.translation);
-    let below = format!("{root}{NOT_THE_ROOT}");
+    // Not every animation begins at the origin: that of a stool begins 41 units behind it.
+    let root = |time| pose(root, time)?.translation;
+    let to = root(sequence.start).zip(root(sequence.stop));
+    let below = format!("{}{NOT_THE_ROOT}", sequence.accumulation_root);
     let turn = |time| pose(&below, time)?.rotation;
     let turns = turn(sequence.start).zip(turn(sequence.stop));
     Ends {
-        to: to.map(|[right, ahead, _]| [right, ahead]),
+        to: to.map(|(from, to)| [0, 1].map(|axis| to[axis] - from[axis])),
         turns: turns.map(<[_; 2]>::from),
     }
 }
@@ -206,11 +208,11 @@ fn way_of(comes: &Ends, rests: &Ends) -> Option<Way> {
     // What the node has more at the end than at the start of the pose. Whatever leans in it leans in both.
     let more = comes.turns.zip(rests.turns);
     let ahead = more.map_or([0.0, 1.0], |([_, end], [start, _])| {
-        let [w, x, y, z] = end.map(f64::from);
-        let [a, b, c, d] = start.map(f64::from);
-        let upright = [w * a + x * b + y * c + z * d, z * a - w * d + y * b - x * c];
-        // That is the cosine and the sine of half the angle, against the clock.
-        let [cosine, sine] = upright;
+        let (end, start) = (end.map(f64::from), start.map(f64::from));
+        let part = |of: usize, by: usize| end[of] * start[by];
+        // The cosine and the sine of half the angle, against the clock.
+        let cosine = part(0, 0) + part(1, 1) + part(2, 2) + part(3, 3);
+        let sine = part(3, 0) - part(0, 3) + part(2, 1) - part(1, 2);
         [-2.0 * cosine * sine, cosine * cosine - sine * sine]
     });
     let is_sound = to.iter().all(|along| along.is_finite());

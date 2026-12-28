@@ -114,7 +114,7 @@ Somebody whom no player plays and who has not walked yet stands where the plugin
 [`nvsim-ai`](../nvsim-ai/README.md#furniture) decides who goes to which piece of furniture and which pose he has there. `src/on_places.rs` gives it what lies in files:
 
 - **The marks of a piece** come from its model, with the place, the turn and the size of the piece as it stands now.
-- **Where somebody rests** is the end of the animation with which one sits down there: its way over the ground, and how far the body turns in it. That is claim C7 of [the spec](../../specs/nif/furniture.md), a hypothesis.
+- **Where somebody rests** is the end of the animation with which one sits down there: its way over the ground from where it begins, and how far the body turns in it. That is claim C7 of [the spec](../../specs/nif/furniture.md), a hypothesis.
 - **Twelve functions of the conditions** are answered here: `GetSitting`, `GetSleeping`, `GetFurnitureMarkerID`, `IsCurrentFurnitureRef`, `IsCurrentFurnitureObj`, `GetIsSex`, `IsChild`, `GetIsID`, `GetEquipped`, `GetRandomPercent`, `IsWeaponOut` and `GetSandman`. The last two are always 0, because nobody can draw a weapon or kill a sleeper yet. `GetInFaction` and `GetCurrentAIProcedure`, which some poses ask, have no answer: the simulation has no factions, and no page says what the numbers of the procedures mean. What has no answer counts as "no".
 
 Each file is read once, in the tick in which somebody first goes to such a piece or first sits down with such an animation. A file that cannot be read is in `Simulation::models` with its reason. `ai::Seat` is what somebody does there, and the row `SeatRow` has it for the picture, with the path of the animation.

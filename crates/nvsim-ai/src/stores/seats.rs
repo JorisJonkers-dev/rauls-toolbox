@@ -16,6 +16,7 @@ pub fn register(start: &mut Start<'_>) {
 }
 
 /// The marks of this piece of furniture on which somebody is, besides this person.
+#[must_use]
 pub fn taken<E>(change: &Change<'_, E>, furniture: FormId, person: FormId) -> Vec<u8> {
     let seats = change.read(SEATS).iter();
     let others = seats.filter(|(id, seat)| *id != person && seat.furniture == furniture);
