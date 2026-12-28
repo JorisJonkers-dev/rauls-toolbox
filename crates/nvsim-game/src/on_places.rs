@@ -4,17 +4,18 @@
 
 use std::collections::BTreeMap;
 use std::f32::consts::TAU;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::Arc;
 
 use nvdata_nif::furniture::{self, Furniture};
 use nvdata_nif::motion::{Motion, Movement, Pose, Sequence};
 use nvdata_resolve::FormId;
 use nvsim_actors::forms::looks::{Look, RaceLook, worn};
+use nvsim_ai::forms::furniture::Furniture as Piece;
 use nvsim_ai::forms::list::means;
 use nvsim_ai::stores::seats::SEATS;
-use nvsim_ai::{Luck, Mark, Seat, Spot, heading};
+use nvsim_ai::{Idles, Luck, Mark, Seat, Spot, heading};
 use nvsim_conditions::{Question, Unanswered};
-use nvsim_core::{Change, Projection as _, Tick};
+use nvsim_core::{Change, Forms, Projection as _, Tick};
 use nvsim_world::forms::reference::find;
 use nvsim_world::forms::size::size_of;
 use nvsim_world::rows::reference::ReferenceRow;
@@ -30,18 +31,18 @@ use crate::parts::Parts;
 /// What the node is called whose movement is not that of the body over the ground, behind the name of the root.
 const NOT_THE_ROOT: &str = " NonAccum";
 
-/// The places on the furniture of a game, each file read once, however many people sit there.
-///
-/// It is no state, for the reasons that [`Models`] gives. A piece of furniture is read when somebody has to go there first,
-/// and an animation when somebody sits down with it first.
+/// The places on the furniture of a game.
 #[derive(Debug)]
 pub struct Places {
     models: Arc<Models>,
-    held: Mutex<Held>,
 }
 
+/// What the files say about these places, each file read once, however many people sit there.
+///
+/// It is no state, for the reasons that [`Models`] gives, which keeps it. A piece of furniture is read when somebody has to
+/// go there first, and an animation when somebody sits down with it first, when nobody has read them beforehand.
 #[derive(Debug, Default)]
-struct Held {
+pub struct OfFiles {
     /// The marks of the models, by the path in small letters.
     marks: BTreeMap<String, Arc<[furniture::Mark]>>,
     /// What the animations do with the body, by the path in small letters. Nothing for one that cannot be read.
@@ -68,9 +69,8 @@ struct Way {
 
 impl Places {
     /// The places in the files that these models come from.
-    pub fn new(models: Arc<Models>) -> Self {
-        let held = Mutex::default();
-        Self { models, held }
+    pub const fn new(models: Arc<Models>) -> Self {
+        Self { models }
     }
 
     /// The marks of a piece of furniture as it stands now, in the order of its model.
@@ -87,7 +87,7 @@ impl Places {
         };
         let axes = turn_of(forms, change.read(TURNS), furniture).axes();
         let size = size_of(forms, furniture).times();
-        let marks = self.of_model(&model);
+        let marks = marks_of(&self.models, &model, true);
         let mark = |mark: &furniture::Mark| {
             let place = mark.node.point(mark.at).map(|along| along * size);
             let ahead = turned(axes, mark.node.direction(ahead_of(mark.turn)));
@@ -102,16 +102,6 @@ impl Places {
             }
         };
         marks.iter().map(mark).collect()
-    }
-
-    fn of_model(&self, path: &str) -> Arc<[furniture::Mark]> {
-        let path = path.to_ascii_lowercase();
-        if let Some(known) = self.held().marks.get(&path) {
-            return Arc::clone(known);
-        }
-        let read = self.read(&path, "its marks", |bytes| Furniture::read(bytes));
-        let marks = read.map_or_else(Arc::default, |it| it.marks.into());
-        Arc::clone(self.held().marks.entry(path).or_insert(marks))
     }
 
     /// Where somebody is after the animation `comes`, who begins it at a mark and rests in the pose `rests` then.
@@ -130,41 +120,74 @@ impl Places {
     }
 
     fn way(&self, comes: &str, rests: &str) -> Option<Way> {
-        way_of(&self.ends(comes)?, &self.ends(rests)?)
+        let ends = |path| ends_in(&self.models, path, true);
+        way_of(&ends(comes)?, &ends(rests)?)
     }
+}
 
-    fn ends(&self, path: &str) -> Option<Ends> {
-        let path = path.to_ascii_lowercase();
-        if let Some(known) = self.held().ends.get(&path) {
-            return *known;
-        }
-        let read = |bytes: &[u8]| Motion::read(bytes);
-        let motion = self.read(&path, "the way of its body", read);
-        let ends = motion.and_then(|motion| motion.sequences.first().map(ends_of));
-        *self.held().ends.entry(path).or_insert(ends)
-    }
+/// The files that the places on furniture can ask for: the models of all furniture, and the animations of everybody who sits
+/// or lies. Whoever reads each of them beforehand with [`Models::warm_place`] leaves none for a tick.
+#[must_use]
+pub fn files_of_places(forms: Forms<'_>) -> Vec<Arc<str>> {
+    let mut files = Idles::of(forms).files(forms);
+    let pieces = forms
+        .ids_of::<Piece>()
+        .filter_map(|id| forms.get::<Piece>(id));
+    files.extend(pieces.filter_map(|piece| piece.model.clone()));
+    files.into_iter().collect()
+}
 
-    /// Reads a file, or says what is left out of it.
-    fn read<T, E: std::fmt::Display>(
-        &self,
-        path: &str,
-        what: &str,
-        of: impl FnOnce(&[u8]) -> Result<T, E>,
-    ) -> Option<T> {
-        let bytes = self.models.bytes(path)?;
-        let bytes = bytes.map_err(|error| error.to_string());
-        let read = bytes.and_then(|bytes| of(&bytes).map_err(|error| error.to_string()));
-        let left_out = |error| {
-            self.models
-                .leave_out(path, format!("{what} cannot be read: {error}"));
-        };
-        read.map_err(left_out).ok()
+/// Reads one of these files. One that is there already costs nothing.
+pub fn warm(models: &Models, path: &str) {
+    if path.to_ascii_lowercase().ends_with(".kf") {
+        ends_in(models, path, false);
+    } else {
+        marks_of(models, path, false);
     }
+}
 
-    /// Whoever panicked with it in his hands left whole entries behind, so it goes on.
-    fn held(&self) -> MutexGuard<'_, Held> {
-        self.held.lock().unwrap_or_else(PoisonError::into_inner)
+/// The marks of the model with this path.
+fn marks_of(models: &Models, path: &str, is_late: bool) -> Arc<[furniture::Mark]> {
+    let path = path.to_ascii_lowercase();
+    if let Some(known) = models.places().marks.get(&path) {
+        return Arc::clone(known);
     }
+    let read = read(models, &path, is_late, "its marks", |bytes| {
+        Furniture::read(bytes)
+    });
+    let marks = read.map_or_else(Arc::default, |it| it.marks.into());
+    Arc::clone(models.places().marks.entry(path).or_insert(marks))
+}
+
+/// What the animation with this path does with the body.
+fn ends_in(models: &Models, path: &str, is_late: bool) -> Option<Ends> {
+    let path = path.to_ascii_lowercase();
+    if let Some(known) = models.places().ends.get(&path) {
+        return *known;
+    }
+    let motion = read(models, &path, is_late, "the way of its body", |bytes| {
+        Motion::read(bytes)
+    });
+    let ends = motion.and_then(|motion| motion.sequences.first().map(ends_of));
+    *models.places().ends.entry(path).or_insert(ends)
+}
+
+/// Reads a file, or says what is left out of it.
+fn read<T, E: std::fmt::Display>(
+    models: &Models,
+    path: &str,
+    is_late: bool,
+    what: &str,
+    of: impl FnOnce(&[u8]) -> Result<T, E>,
+) -> Option<T> {
+    let bytes = models.bytes(path)?;
+    if is_late {
+        models.is_late();
+    }
+    let bytes = bytes.map_err(|error| error.to_string());
+    let read = bytes.and_then(|bytes| of(&bytes).map_err(|error| error.to_string()));
+    let left_out = |error| models.leave_out(path, format!("{what} cannot be read: {error}"));
+    read.map_err(left_out).ok()
 }
 
 /// Where +Y points after a turn about Z by so many radians, clockwise as seen from above.

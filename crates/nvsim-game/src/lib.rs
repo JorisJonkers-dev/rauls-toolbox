@@ -41,6 +41,7 @@ pub use nvsim_actors::{ValueNames, ValueRules};
 pub use nvsim_ai::{Act, Seat, SeatRow};
 use nvsim_core::{CommandSource, Grants};
 pub use nvsim_time::stores::rules::TimeRules;
+pub use on_places::files_of_places;
 use parts::Parts;
 pub use report::LoadReport;
 pub use rules::{GameRules, GameTable, used_settings};

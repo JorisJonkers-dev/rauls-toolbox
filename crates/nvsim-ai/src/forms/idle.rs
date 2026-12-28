@@ -13,7 +13,7 @@ const PLACE: [u8; 4] = *b"ANAM";
 const MODEL: [u8; 4] = *b"MODL";
 
 /// The folder that the path in a record counts from. `[hypothesis]`: no page that was read says it.
-const FOLDER: &str = "meshes";
+pub(super) const FOLDER: &str = "meshes";
 
 /// How the path of an animation ends. A record without such a file is a group: claim C2 of
 /// `specs/actors/idles-of-a-person.md`.
