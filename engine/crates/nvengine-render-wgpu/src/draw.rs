@@ -59,6 +59,7 @@ struct Drawn {
     inbox: Inbox,
     things: HashMap<InstanceId, Thing>,
     coming: Coming,
+    going: Going,
     /// What the parts of each model are drawn with. Everything with one model shares it, so Bevy can
     /// draw many of them at once.
     models: HashMap<AssetId<Model>, Vec<DrawnPart>>,
@@ -84,6 +85,21 @@ impl Coming {
                 return Some((id, states));
             }
         }
+    }
+}
+
+/// So many things are taken away in one frame. Whoever loads a game leaves thousands behind, and to take all of them away at once
+/// is a frame of its own.
+const GO_IN_A_FRAME: usize = 500;
+
+/// The things that are no longer in the world and still have an entity. The first that left is the next one.
+#[derive(Default)]
+struct Going(VecDeque<Entity>);
+
+impl Going {
+    /// Those whose turn it is in this frame.
+    fn next(&mut self) -> impl Iterator<Item = Entity> + '_ {
+        self.0.drain(..self.0.len().min(GO_IN_A_FRAME))
     }
 }
 
@@ -144,6 +160,7 @@ pub fn add(app: &mut App, backend: &WgpuBackend) {
         inbox: backend.inbox(),
         things: HashMap::new(),
         coming: Coming::default(),
+        going: Going::default(),
         models: HashMap::new(),
         placed: Vec::new(),
         card_looks: false,
@@ -210,8 +227,10 @@ fn take(
         .inbox
         .with(|news| (std::mem::take(&mut news.changes), news.off));
     if off {
-        for (_, thing) in drawn.things.drain() {
-            commands.entity(thing.entity).despawn();
+        let Drawn { things, going, .. } = &mut *drawn;
+        let there = things.drain().map(|(_, thing)| thing.entity);
+        for entity in there.chain(going.0.drain(..)) {
+            commands.entity(entity).despawn();
         }
         drawn.coming = Coming::default();
         return;
@@ -242,7 +261,6 @@ fn take(
         drawn.placed.push(thing.entity);
         drawn.things.insert(id, thing);
     };
-    let mut gone = Vec::new();
     for (id, states) in changes {
         match states {
             Some(states) if drawn.things.contains_key(&id) => places(&mut drawn, id, states),
@@ -253,7 +271,8 @@ fn take(
             }
             None => {
                 drawn.coming.states.remove(&id);
-                gone.extend(drawn.things.remove(&id));
+                let gone = drawn.things.remove(&id);
+                drawn.going.0.extend(gone.map(|thing| thing.entity));
             }
         }
     }
@@ -264,8 +283,8 @@ fn take(
             break;
         }
     }
-    for thing in gone {
-        commands.entity(thing.entity).despawn();
+    for entity in drawn.going.next() {
+        commands.entity(entity).despawn();
     }
 }
 
@@ -511,6 +530,16 @@ mod tests {
             rotation: Quat::IDENTITY,
             size: 1.0,
         }
+    }
+
+    #[test]
+    fn a_few_things_go_at_once_and_thousands_in_parts() {
+        let all = |count| (0..count).map(|_| Entity::PLACEHOLDER);
+        let mut going = Going(all(3).collect());
+        assert_eq!(going.next().count(), 3);
+        going.0.extend(all(2 * GO_IN_A_FRAME + 1));
+        let frames = [0; 4].map(|_| going.next().count());
+        assert_eq!(frames, [GO_IN_A_FRAME, GO_IN_A_FRAME, 1, 0]);
     }
 
     #[test]
