@@ -1,0 +1,318 @@
+# SPDX-License-Identifier: GPL-3.0-only
+
+# The section of the wrist computer with the figures of the player, of both games (specs/menus/wrist-computer.md, C10 to C17, C43).
+# Which tile is for what follows from its name and from what is beside it in the file.
+file = "menus/main/stats_menu.xml"
+around = "everything"
+veil = true
+about = "#26/stats_description"
+only = true
+
+# Everything is in this tile, whose size is that of the screen of the device: 1024 by 768 (C43). Here it is in the middle of the
+# screen of the player, a little higher, so that there is room below it.
+[[stand]]
+tile = "GLOW_BRANCH"
+across = { from = "middle", by = -512 }
+down = { from = "start", by = 72 }
+
+[[given]]
+tile = "GLOW_BRANCH"
+sets = { locus = 1 }
+
+[[part]]
+part = "title"
+tile = "#39"
+needed = false
+sets = { text = "string" }
+
+[[part]]
+part = "health"
+tile = "#41"
+needed = false
+sets = { text = "_title", value = "/user5" }
+
+[[part]]
+part = "action-points"
+tile = "#42"
+needed = false
+sets = { text = "_title", value = "/user6" }
+
+# The file has a tile for the name of each page, and one number that says which is shown.
+[[number]]
+pages = "pages"
+into = "user0"
+
+[[part]]
+part = "page status"
+tile = "#0"
+sets = { text = "string" }
+
+[[part]]
+part = "page attributes"
+tile = "#1"
+sets = { text = "string" }
+
+[[part]]
+part = "page skills"
+tile = "#2"
+sets = { text = "string" }
+
+[[part]]
+part = "page perks"
+tile = "#3"
+sets = { text = "string" }
+
+[[part]]
+part = "page general"
+tile = "#4"
+sets = { text = "string" }
+
+# The state of the body: three parts, and the first of them is a figure with six bars.
+[[number]]
+pages = "body"
+into = "#5/user0"
+
+[[part]]
+part = "page condition"
+tile = "#28"
+sets = { text = "string" }
+
+[[part]]
+part = "page radiation"
+tile = "#29"
+sets = { text = "string" }
+
+[[part]]
+part = "page effects"
+tile = "#30"
+sets = { text = "string" }
+
+[[given]]
+tile = ""
+sets = { user2 = 1000, user9 = "Crippled" }
+
+[[given]]
+tile = "#24"
+sets = { filename = "Interface\\Stats\\face_00.dds", target = 0 }
+
+[[part]]
+part = "limb head"
+tile = "#13"
+needed = false
+sets = { amount = "_value", pictures = { into = "/#12/filename", some = "Interface\\Stats\\head.dds", none = "Interface\\Stats\\head_broken.dds" } }
+
+[[part]]
+part = "limb torso"
+tile = "#15"
+needed = false
+sets = { amount = "_value", pictures = { into = "/#14/filename", some = "Interface\\Stats\\torso.dds", none = "Interface\\Stats\\torso_broken.dds" } }
+
+[[part]]
+part = "limb left-arm"
+tile = "#17"
+needed = false
+sets = { amount = "_value", pictures = { into = "/#16/filename", some = "Interface\\Stats\\left_arm.dds", none = "Interface\\Stats\\left_arm_broken.dds" } }
+
+[[part]]
+part = "limb right-arm"
+tile = "#19"
+needed = false
+sets = { amount = "_value", pictures = { into = "/#18/filename", some = "Interface\\Stats\\right_arm.dds", none = "Interface\\Stats\\right_arm_broken.dds" } }
+
+[[part]]
+part = "limb left-leg"
+tile = "#21"
+needed = false
+sets = { amount = "_value", pictures = { into = "/#20/filename", some = "Interface\\Stats\\left_leg.dds", none = "Interface\\Stats\\left_leg_broken.dds" } }
+
+[[part]]
+part = "limb right-leg"
+tile = "#23"
+needed = false
+sets = { amount = "_value", pictures = { into = "/#22/filename", some = "Interface\\Stats\\right_leg.dds", none = "Interface\\Stats\\right_leg_broken.dds" } }
+
+# A limb that is hurt can be clicked to heal it, which nothing here does yet.
+[[given]]
+tile = "#12"
+sets = { target = 0 }
+
+[[given]]
+tile = "#14"
+sets = { target = 0 }
+
+[[given]]
+tile = "#16"
+sets = { target = 0 }
+
+[[given]]
+tile = "#18"
+sets = { target = 0 }
+
+[[given]]
+tile = "#20"
+sets = { target = 0 }
+
+[[given]]
+tile = "#22"
+sets = { target = 0 }
+
+[[part]]
+part = "name"
+tile = "#27"
+needed = false
+sets = { text = "string" }
+
+[[part]]
+part = "radiation"
+tile = "#5/stats_radiation_container/stats_rad_meter"
+needed = false
+sets = { text = "/_rads", amount = "/user1", most = 1000 }
+
+[[part]]
+part = "resists"
+tile = "#5/stats_radiation_container/stats_rad_resist"
+needed = false
+sets = { text = "stats_rad_resist_label/string", value = "stats_rad_resist_level/string" }
+
+[[part]]
+part = "none effects"
+tile = "#45"
+needed = false
+sets = { text = "string" }
+
+# The other pages: a list at the left, and beside it the picture and the text of the row with the focus.
+[[list]]
+part = "list attributes"
+into = "#6"
+box = "some"
+rows.any = { template = "stats_list_template", sets = { text = "string", value = "user1" } }
+
+[[list]]
+part = "list skills"
+into = "#7"
+box = "some"
+rows.any = { template = "stats_list_template", sets = { text = "string", value = "user1" } }
+
+[[list]]
+part = "list perks"
+into = "#34"
+box = "some"
+rows.any = { template = "stats_list_template", sets = { text = "string" } }
+
+[[given]]
+tile = "#50"
+sets = { user0 = 0 }
+
+[[list]]
+part = "list general"
+into = "#8"
+box = "some"
+rows.any = { template = "stats_list_template", sets = { text = "string" } }
+
+# The line below the picture and the place for the text go by the picture being seen.
+[[part]]
+part = "picture"
+tile = "#25"
+needed = false
+sets = { picture = "filename", there = "visible" }
+
+# All of the text is in its place, so there is nothing to scroll.
+[[given]]
+tile = "#26/stats_description_scrollbar"
+sets = { _number_of_items = 1 }
+
+# A page that has nothing to show yet says so at the same place as in the section with the maps.
+[[ours]]
+part = "none perks"
+like = "GLOW_BRANCH"
+font = 2
+across = { from = "middle", by = -430 }
+down = { from = "start", by = 210 }
+width = 700
+
+[[ours]]
+part = "none general"
+like = "GLOW_BRANCH"
+font = 2
+across = { from = "middle", by = -430 }
+down = { from = "start", by = 210 }
+width = 700
+
+# The words that lead to the other sections, below the names of the pages. The games have three buttons of the device for them,
+# which are no tiles of the file.
+[[ours]]
+part = "section stats"
+like = "GLOW_BRANCH"
+across = { from = "middle", by = -462 }
+down = { from = "start", by = 767 }
+width = 120
+set = "middle"
+
+[[ours]]
+part = "section items"
+like = "GLOW_BRANCH"
+across = { from = "middle", by = -322 }
+down = { from = "start", by = 767 }
+width = 120
+set = "middle"
+
+[[ours]]
+part = "section data"
+like = "GLOW_BRANCH"
+across = { from = "middle", by = -182 }
+down = { from = "start", by = 767 }
+width = 120
+set = "middle"
+
+# What the file has a place for and the simulation of this engine cannot say yet.
+[[absent]]
+name = "level"
+tile = "#40"
+
+[[absent]]
+name = "experience"
+tile = "#43"
+
+[[absent]]
+name = "hunger, thirst and sleep"
+tile = "#53"
+
+[[absent]]
+name = "hunger"
+tile = "#55"
+
+[[absent]]
+name = "sleep"
+tile = "#57"
+
+[[absent]]
+name = "healing with a button on the screen"
+tile = "#10"
+
+[[absent]]
+name = "what is healed"
+tile = "#9"
+
+[[absent]]
+name = "taking radiation away with a button on the screen"
+tile = "#11"
+
+[[absent]]
+name = "resisting radiation with a button on the screen"
+tile = "#31"
+
+[[absent]]
+name = "healing all limbs with a button on the screen"
+tile = "#59"
+
+[[absent]]
+name = "effects"
+tile = "#33"
+
+[[absent]]
+name = "the badge of a perk"
+tile = "#52"
+
+[[absent]]
+name = "the standing with groups"
+tile = "#49"

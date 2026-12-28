@@ -276,6 +276,17 @@ impl UiHost {
         self.open.last().map(|open| (&open.owner, &open.model.id))
     }
 
+    /// The page that is shown in the menu on top, when it has pages. Where a page has pages again, it is the outer one.
+    #[must_use]
+    pub fn page(&self) -> Option<&NodeId> {
+        let parts = self.open.last()?.tree.parts();
+        let page = parts.iter().find_map(|part| match part.kind {
+            Kind::Tabs { shown, .. } => part.children.get(shown),
+            _ => None,
+        })?;
+        Some(&parts[*page].id)
+    }
+
     /// The part that has the focus in what is on top.
     #[must_use]
     pub fn focus(&self) -> Option<&NodeId> {
@@ -470,19 +481,33 @@ impl UiHost {
         self.touch();
     }
 
+    /// The name of the page that is shown, for somebody who comes to its row of names from elsewhere: the way there turns no page.
+    fn shown_beside(&self, from: usize, name: usize) -> Option<usize> {
+        let parts = self.front()?.tree.parts();
+        let tabs = parts[name]
+            .parent
+            .filter(|_| parts[name].parent != parts[from].parent)?;
+        let Kind::Tabs { shown, .. } = parts[tabs].kind else {
+            return None;
+        };
+        let page = *parts[tabs].children.get(shown)?;
+        parts[page].is_used().then_some(page)
+    }
+
     /// The part to which a direction leads from this one.
     fn next(&self, from: usize, direction: Direction) -> Option<usize> {
         let tree = &self.front()?.tree;
         let places = &self.places;
         let page_of = |part: usize| tree.parts()[part].parent;
         let is_page = |part: usize| matches!(tree.parts()[part].kind, Kind::Page { .. });
-        // The way down from the name of a page leads into it.
+        // The way down from the name of a page leads into it, unless the page is above its name.
         let inside = usable(tree)
             .find(|&part| tree.around(part).any(|one| one == from))
             .filter(|_| is_page(from) && direction == Direction::Down);
-        let inside = inside.filter(|_| {
+        let inside = inside.filter(|&inside| {
             let tabs = page_of(from);
             !tabs.is_some_and(|tabs| places.is_column(tree, tabs))
+                && !places.is_above(tree, inside, from)
         });
         let next = inside.or_else(|| places.next(tree, from, direction));
         // To the sides these change their value, so the way out of a row is up and down.
@@ -500,6 +525,7 @@ impl UiHost {
             // The way out of it leads to its own name, also when that of another one is nearer.
             let mut own = tree.around(from).filter(|_| is_page(part));
             own.find(|&page| page_of(page) == page_of(part))
+                .or_else(|| self.shown_beside(from, part))
                 .unwrap_or(part)
         })
     }

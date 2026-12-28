@@ -11,13 +11,15 @@ use nvsim_menu::{TileId, TileTree, What};
 use super::{Binding, Bindings};
 use crate::arrange::Asked;
 use crate::looks::GameLook;
-use crate::model::{MenuId, Owner, UiAction, UiModel};
+use crate::model::{MenuId, NodeId, Owner, UiAction, UiModel};
+use crate::moment::When;
 use crate::outfit::Outfit;
 use crate::places::Rect;
 use crate::screens::display::{self, Display};
 use crate::screens::pause::May;
+use crate::screens::wrist::{self, Figure, Known, List, Section, Sort, Thing};
 use crate::screens::{pause, settings, start};
-use crate::texts::ENGLISH;
+use crate::texts::{ENGLISH, Texts};
 use crate::tiles::{self, Art, FaceOfMenu, MenuFiles, Placing, Refused, Why};
 use crate::tree::{Limits, UiTree};
 
@@ -173,7 +175,24 @@ pub(super) fn as_at_first(game: Game, menu: &MenuId) -> Option<UiModel> {
         }),
         messages: vec![texts.all_is_saved.to_owned()],
     };
+    let known = somebody(texts);
+    let focus = NodeId::from("thing 1");
+    let wrist = |section| {
+        let focus = (section == Section::Items).then_some(&focus);
+        let wrist = wrist::Wrist {
+            section,
+            page: None,
+            focus,
+            sort: Sort::Name,
+            said: Some(texts.wrist.cannot_use),
+            known: &known,
+        };
+        wrist::menu(texts, &wrist)
+    };
     let all = [
+        wrist(Section::Stats),
+        wrist(Section::Items),
+        wrist(Section::Data),
         display::menu(texts, &display),
         start::menu(texts, &start),
         pause::menu(texts, &pause),
@@ -185,6 +204,54 @@ pub(super) fn as_at_first(game: Game, menu: &MenuId) -> Option<UiModel> {
         ),
     ];
     all.into_iter().find(|model| model.id == *menu)
+}
+
+/// Somebody of whom everything is known that the wrist computer can show, except for a map, which is a picture of a game.
+fn somebody(texts: &Texts) -> Known {
+    let name = || texts.somebody.to_owned();
+    let figure = |key: &str| Figure {
+        key: key.to_owned(),
+        name: name(),
+        value: 1,
+        about: name(),
+        picture: None,
+    };
+    let thing = Thing {
+        key: "1".to_owned(),
+        list: List::Weapons,
+        name: name(),
+        many: 1,
+        weight: Some(1.0),
+        value: Some(1),
+        condition: Some(100),
+        picture: None,
+    };
+    Known {
+        name: Some(name()),
+        place: Some(name()),
+        when: Some(When {
+            year: 2000,
+            month: 1,
+            day: 1,
+            weekday: None,
+            hour: 8,
+            minute: 0,
+        }),
+        health: Some([1, 1]),
+        action_points: Some([1, 1]),
+        weight: Some([1, 1]),
+        caps: Some(1),
+        resistance: Some(1),
+        threshold: Some(1),
+        limbs: Some([100; 6]),
+        radiation: Some(1),
+        radiation_resistance: Some(1),
+        // Two figures never have one key, also when one is an attribute and the other a skill.
+        attributes: vec![figure("1")],
+        skills: vec![figure("2")],
+        things: vec![thing],
+        map: None,
+    }
 }
 
 /// What the file of this menu has, by this binding.

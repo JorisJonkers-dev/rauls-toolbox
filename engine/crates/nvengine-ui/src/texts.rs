@@ -6,6 +6,10 @@
 
 use std::time::Duration;
 
+mod wrist;
+
+pub use wrist::WristTexts;
+
 /// Every text that the engine itself puts on the screen. A language is one more table, and the compiler
 /// says when a text is missing in it. The texts of a mod are in the mod.
 ///
@@ -222,6 +226,8 @@ pub struct Texts {
     pub erase: &'static str,
     pub done: &'static str,
     pub cancel: &'static str,
+    /// The wrist computer.
+    pub wrist: WristTexts,
     // What a part is and how it stands. The plain text says it, and the screen too where it is not drawn.
     pub on: &'static str,
     pub off: &'static str,
@@ -487,6 +493,7 @@ pub const ENGLISH: Texts = Texts {
     cancel: "Cancel",
     on: "On",
     off: "Off",
+    wrist: wrist::ENGLISH,
     button: "button",
     switch: "switch",
     slider: "slider",

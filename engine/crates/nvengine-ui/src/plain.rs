@@ -137,7 +137,7 @@ fn line(shown: &Shown<'_>, part: &Part, at: usize) -> String {
             format!("[{title}{mark}]")
         }
         Kind::Unknown { text } if part.action.is_none() => text.clone(),
-        Kind::Moon { text, .. } => text.clone(),
+        Kind::Moon { text, .. } | Kind::Spot { text, .. } => text.clone(),
         Kind::Picture { .. } | Kind::Spinner { .. } => String::new(),
         Kind::Goal { text, done } => format!("[{}] {text}", if *done { "x" } else { " " }),
         Kind::Button { text } | Kind::Unknown { text } => format!("[{text}]"),

@@ -134,6 +134,9 @@ pub struct Placed {
     /// It is only as high as what is in it, never higher than its place, and stands at this end of it. Nothing: it is as
     /// high as its place.
     pub snug: Option<Side>,
+    /// It is one of the buttons that stand beside each other, each as high as a row. A text among them is the one where the player
+    /// is, and gets a frame.
+    pub in_a_row: bool,
     /// What lies outside of this is not seen.
     pub clip: Option<Rect>,
     /// Nothing of it is drawn, because the decoration at its place is all there is to see of it, as in a menu file. The

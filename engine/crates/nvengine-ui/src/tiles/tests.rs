@@ -13,6 +13,7 @@ mod grounds;
 mod lists;
 mod outfits;
 mod previews;
+mod wrist;
 
 use super::*;
 use crate::arrange::{Cut, Drawn, Source};
