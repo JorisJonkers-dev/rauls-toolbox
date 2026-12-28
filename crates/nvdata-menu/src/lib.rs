@@ -21,9 +21,15 @@ mod scan;
 mod source;
 
 pub use count::{Inventory, NameUse, NamedFile, Role, SourceForm};
-pub use doc::{Content, Element, FileOfMenu, Kind, MenuDoc, number};
+pub use doc::{Added, Content, Element, FileOfMenu, Kind, MenuDoc, number};
 pub use limits::Limits;
 pub use names::{Object, Operator, TRAITS, WORDS};
 pub use problem::{Fault, MenuProblem, Note, Why};
-pub use read::{Includes, NoIncludes};
+pub use read::{Includes, More, NoIncludes, Place};
 pub use source::Source;
+
+/// The text of a file that was written by hand: UTF-8, or the letters of the game's time.
+#[must_use]
+pub fn text_of(bytes: &[u8]) -> String {
+    nvdata_text::decode(bytes)
+}
