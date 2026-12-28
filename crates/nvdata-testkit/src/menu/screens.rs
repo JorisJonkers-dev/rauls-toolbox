@@ -371,6 +371,189 @@ pub fn screens(hand: Hand) -> [MadeUpMenu; 3] {
     [start(hand), pause(hand), settings(hand)]
 }
 
+/// A piece for the display while playing, which is there only when a program puts it in.
+fn spare(name: &str, part: Part) -> Part {
+    Part::called("template", name).put(part)
+}
+
+/// What is on the screen while somebody plays: two groups without a place, pieces for what is in them, and a line for what can
+/// be used. The file says of the group with the wind where it is, and of the others it does not.
+#[must_use]
+pub fn display(hand: Hand) -> MadeUpMenu {
+    MadeUpMenu {
+        menu: "display",
+        file: "menus/made up/display.xml",
+        part: tiles_of_the_display(hand),
+        binding: binding_of_the_display(hand),
+    }
+}
+
+fn tiles_of_the_display(hand: Hand) -> Part {
+    let words = |name: &str| {
+        Part::called("text", name)
+            .with("string", "made up")
+            .with("font", 3)
+            .with("systemcolor", "&hudmain;")
+            .with("visible", 0)
+    };
+    let picture = |name: &str| {
+        Part::called("image", name)
+            .with("texatlas", "interface\\made up\\plates.tai")
+            .with("zoom", -1)
+            .with("systemcolor", "&hudmain;")
+    };
+    let group = |name: &str| {
+        let group = Part::called("rect", name);
+        let group = group.with("locus", "&true;");
+        group.with("width", 340).with("height", 90)
+    };
+    let below = |by: i32| {
+        let below = Part::from("copy", "screen()", "height");
+        [below, Part::step("sub", by)]
+    };
+    let wind = group("wind").with("x", 600).works("y", below(120));
+    let eye = Part::called("rect", "eye")
+        .with("locus", "&true;")
+        .with("width", 64)
+        .with("height", 32)
+        .with("systemcolor", "&hudmain;");
+    menu("MadeUpDisplay", 9004)
+        .with("visible", 0)
+        .put(group("well").with("height", if hand == Hand::Right { 90 } else { 120 }))
+        .put(wind)
+        .put(eye)
+        .put(group("rope"))
+        .put(group("bell tower").with("visible", 0))
+        .put(spare(
+            "water",
+            picture("water")
+                .with("filename", "made up\\rope.dds")
+                .with("height", 20),
+        ))
+        .put(spare("word", words("word")))
+        .put(spare(
+            "ring",
+            picture("ring").with("width", 256).with("height", 32),
+        ))
+        .put(spare(
+            "look",
+            picture("look")
+                .with("user0", "made up\\rope.dds")
+                .with("user1", "made up\\plate.dds")
+                .with("width", 64)
+                .with("height", 32)
+                .works(
+                    "systemcolor",
+                    [Part::from("copy", "parent()", "systemcolor")],
+                ),
+        ))
+        .put(Part::include("made up\\mods.xml"))
+}
+
+fn binding_of_the_display(hand: Hand) -> String {
+    let (side, by) = match hand {
+        Hand::Right => ("end", -380),
+        Hand::Left => ("start", 40),
+    };
+    let fills = match hand {
+        Hand::Right => ", back = { begins = \"water/x\", ends = 330 }",
+        Hand::Left => "",
+    };
+    format!(
+        r#"file = "menus/made up/display.xml"
+around = "nothing"
+only = true
+
+[[given]]
+tile = ""
+sets = {{ visible = 1 }}
+
+[[stand]]
+tile = "well"
+across = {{ from = "{side}", by = {by} }}
+down = {{ from = "end", by = -130 }}
+
+[[stand]]
+tile = "wind"
+across = {{ from = "start", by = 5 }}
+down = {{ from = "start", by = 5 }}
+
+[[stand]]
+tile = "eye"
+across = {{ from = "middle", by = -32 }}
+down = {{ from = "middle", by = -16 }}
+
+[[put]]
+template = "water"
+into = "well"
+name = "water"
+gives = {{ x = 10, y = 40, width = 0 }}
+
+[[put]]
+template = "word"
+into = "well"
+name = "name"
+gives = {{ visible = 1 }}
+
+[[put]]
+template = "ring"
+into = "wind"
+name = "ring"
+gives = {{ filename = "made up\rope.dds" }}
+
+[[put]]
+template = "look"
+into = "eye"
+name = "shut"
+takes = {{ filename = "user0" }}
+
+[[put]]
+template = "look"
+into = "eye"
+name = "open"
+takes = {{ filename = "user1" }}
+
+[[put]]
+template = "word"
+into = "rope"
+name = "does"
+gives = {{ visible = 1 }}
+
+[[part]]
+part = "health"
+tile = "well"
+needed = false
+sets = {{ text = "name/string", amount = "water/width", most = 320, step = 8{fills} }}
+
+[[part]]
+part = "compass"
+tile = "wind/ring"
+needed = false
+sets = {{ turns = {{ whole = 256, ahead = 20 }} }}
+
+[[part]]
+part = "crosshair"
+tile = "eye"
+needed = false
+sets = {{ off = "shut/visible", usable = "open/visible", tint = "systemcolor" }}
+
+[[part]]
+part = "use"
+tile = "rope/does"
+needed = false
+sets = {{ text = "string", tint = "systemcolor" }}
+
+[[absent]]
+name = "how loud the bell is"
+tile = "bell tower"
+
+[[absent]]
+name = "a part that no file has"
+tile = "nowhere"
+"#
+    )
+}
+
 /// The first screen with as many elements as this, for measuring: below its entries the screen is full of pictures and words, side
 /// by side.
 #[must_use]
