@@ -10,6 +10,7 @@ use nvdata_dds::{BlockKind, DdsError, Layout, Sides, Texture, mip_count};
 use nvdata_esm::Plugin;
 use nvdata_esm::container::visit_records;
 use nvdata_nif::figure::Figure;
+use nvdata_nif::joints::JointedBones;
 use nvdata_nif::model::{LeftOut, Model, ModelError, ModelPart, Why};
 use nvdata_nif::motion::Motion;
 use nvdata_nif::particles::{Particles, SystemKind};
@@ -19,7 +20,7 @@ use nvdata_records::{Game, Schema};
 use nvdata_testkit::game_data::RootKind;
 
 use super::kinds::{self, Kind};
-use super::{blocks, menus_faces_trees as others, moving, particles};
+use super::{blocks, bones, menus_faces_trees as others, moving, particles};
 
 pub const EMPTY: &str = "it has no bytes";
 pub const UNREADABLE: &str = "it cannot be read from the disk";
@@ -273,9 +274,9 @@ fn is_of_particles(kind: &str) -> bool {
     kind == "BSMasterParticleSystem" || systems.any(|one| one.block() == kind)
 }
 
-/// Reads what is drawn of a model, its skins, its solid shapes, its animations and its particles, and counts how its parts
-/// look, what its particles are and what moves in the wind. A model is refused when nothing of it can be drawn; the others only make it one that is
-/// read in part.
+/// Reads what is drawn of a model, its skins, its solid shapes, the bodies on its bones, its animations and its particles, and
+/// counts how its parts look, what its particles are, what moves in the wind and how the bones of a skeleton hold together. A
+/// model is refused when nothing of it can be drawn; the others only make it one that is read in part.
 fn model(bytes: &[u8], name: &str) -> Result<(Left, Parts), &'static str> {
     let file = NifFile::read_ignoring_trailing_bytes(bytes).map_err(|error| nif_class(&error))?;
     let drawn = Model::of(&file).map_err(|error| model_class(&error))?;
@@ -313,9 +314,26 @@ fn model(bytes: &[u8], name: &str) -> Result<(Left, Parts), &'static str> {
         }
         Err(error) => left.without("the animations of a model", error),
     }
+    let jointed = JointedBones::of(&file);
+    // The bodies of bones have a reader of their own.
+    let bones: &[Why] = if jointed.is_ok() {
+        &[Why::Ragdoll]
+    } else {
+        &[]
+    };
     match &solid {
-        Ok(solid) => left.take(&solid.left_out, &[]),
+        Ok(solid) => left.take(&solid.left_out, bones),
         Err(error) => left.without("the solid shapes of a model", error),
+    }
+    match &jointed {
+        Ok(jointed) => {
+            left.take(&jointed.left_out, &[]);
+            let kinds = jointed.joints.iter().map(|joint| joint.kind.block());
+            for kind in kinds.chain(["bhkBlendCollisionObject"]) {
+                left.know(kind);
+            }
+        }
+        Err(error) => left.without("the bodies on the bones of a model", error),
     }
     left.take(&drawn.left_out, another);
     // What turns with the camera is read by the other reader. This one looks at parts that are hidden too, so what is
@@ -336,6 +354,9 @@ fn model(bytes: &[u8], name: &str) -> Result<(Left, Parts), &'static str> {
     particles::rows(parts, &read, &mut all);
     let (solid, motion) = (solid.as_ref().ok(), motion.as_ref().ok());
     moving::count(name, &file, solid, motion, &mut all);
+    if let (Ok(jointed), Ok(bones)) = (&jointed, Figure::of(&file)) {
+        bones::count(name, jointed, &bones, &mut all);
+    }
     Ok((left.finish(), all))
 }
 
