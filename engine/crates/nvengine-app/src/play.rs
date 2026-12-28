@@ -40,6 +40,7 @@ use nvsim_world::Space;
 
 use crate::arrive::ArrivePlugin;
 use crate::beside::BesidePlugins;
+use crate::frames::tell_of_seen_memory;
 use crate::pointer::PointerPlugin;
 use crate::rest::RestPlugin;
 use crate::session::SessionPlugin;
@@ -163,6 +164,9 @@ pub fn play(play: Play, target: Option<Target>) -> App {
             PlantsPlugins,
             WaterPlugins,
         ));
+    }
+    if is_drawn {
+        app.add_systems(Startup, tell_of_seen_memory);
     }
     app.add_plugins(GamePlugins { is_drawn });
     if let Some(draws) = app.get_sub_app_mut(RenderApp) {

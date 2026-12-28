@@ -15,6 +15,7 @@ mod clock;
 mod kernel;
 mod notes;
 mod pace;
+mod seen;
 mod stutter;
 mod watch;
 
@@ -31,6 +32,8 @@ use nvengine_loop::Stage;
 pub use clock::{Clock, Frame, Happens, Of, Part};
 pub use kernel::{card_memory, memory, own_time, worked};
 pub use pace::CardPace;
+pub use seen::SeenMemory;
+pub(crate) use seen::tell as tell_of_seen_memory;
 pub use stutter::{Cause, Stutter};
 pub use watch::{Hang, Watch};
 
