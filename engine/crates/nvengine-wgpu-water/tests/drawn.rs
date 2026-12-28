@@ -81,6 +81,10 @@ const TESTS: &[(&str, fn())] = &[
         mirror::behind_a_wall,
     ),
     (
+        "drawn::after_a_quick_turn_the_mirror_image_is_there_at_once",
+        mirror::after_a_quick_turn,
+    ),
+    (
         "drawn::many_things_in_one_pixel_of_the_mirror_image_are_mixed",
         mirror::of_a_fence_in_steep_waves,
     ),

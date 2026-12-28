@@ -392,6 +392,34 @@ pub fn behind_a_wall() {
     assert!(red.count() > 500, "the post and its image");
 }
 
+/// Somebody looks away for a while and turns around in a few frames. Each of them has the image as if they had looked there for long.
+pub fn after_a_quick_turn() {
+    let mut lake = Lake::new().with(level(0.0, mirror()));
+    lake.set(REFLECTIONS, "everything");
+    lake.set(QUALITY, "ultra");
+    for (number, colour) in [(-2.0, GREEN), (0.0, RED), (2.0, BLUE)] {
+        lake.post(3.0 * number, 0.0, 2.0, colour);
+    }
+    let from = Vec3::Y * 2.0;
+    let turned = |degrees: f32| Quat::from_rotation_y(degrees.to_radians()) * down();
+    let ways = [60.0, 40.0, 20.0, 0.0, -20.0];
+    let wanted = ways.map(|way| (0..10).fold(Vec::new(), |_, _| lake.picture(from, turned(way))));
+    for _ in 0..10 {
+        lake.picture(from, Quat::from_rotation_x(1.2));
+    }
+    assert_eq!(cameras(&mut lake.0), 1, "no water is seen");
+    for (way, wanted) in ways.into_iter().zip(wanted) {
+        let picture = lake.picture(from, turned(way));
+        let posts = [RED, GREEN, BLUE].map(is);
+        let posts = picture.iter().filter(|[r, g, b, _]| {
+            let mut posts = posts.iter();
+            posts.any(|post| post([*r, *g, *b]))
+        });
+        println!("{} pixels of posts at {way} degrees", posts.count());
+        assert!(picture == wanted, "turned by {way} degrees");
+    }
+}
+
 /// The mirror image has its time beside its setting, and takes none when the setting is off or no water is there.
 pub fn timed() {
     let mut lake = Lake::measured().with(level(0.0, mirror()));

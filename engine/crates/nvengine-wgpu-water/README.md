@@ -65,14 +65,14 @@ Each level water is one flat sheet, and everything on it is worked out for each 
 - It sees as far as the first camera, and has the same light, the same fog and the same lamps.
 - It shows a little more than the picture at the sides, because waves look over them. Past its sides the water shows the sky.
 - The shadows in it are those of the picture. The second camera has the mark `SharesShadows` of the seam and draws no maps of them. It comes before the first one, so it finds those that were drawn for the last frame.
-- **It costs next to nothing when it is of no use**: the image is not drawn when [no water is seen](#which-water-is-seen), when the first camera is in the water, and when only the sky is mirrored. The second camera rests then, and after three seconds it goes to sleep.
+- **It costs next to nothing when it is of no use**: the image is not drawn when [no water is seen](#which-water-is-seen), when the first camera is in the water, and when only the sky is mirrored. A few pixels that come and go change nothing, because the image is drawn for a quarter of a second longer. After three seconds the second camera is switched off.
 - Water of another height shows the sky. Which one has the image changes only when another water takes clearly more of the picture.
 - The image is taken from the first camera before anything on the screen is changed, so an effect on the screen, such as a glow, is there once.
 - `WaterLook::mirrors_things` is not asked: with this setting every lake mirrors what stands there.
 
 ### Which water is seen
 
-By its corners a lake can be in the picture and still stand behind a house or a hill. So the graphics card counts. When all things are drawn that one cannot see through, it lays the sheets of the water over them, and each pixel where nothing is before the water counts for the water of that height. The numbers come back two or three frames later, and with no pixel the mirror image is not drawn. Water that was not in the picture when they were asked for counts as seen, so somebody who turns to a lake has its image in the first frame. Somebody who steps out from behind a wall has it two or three frames later, and until then the water mirrors the sky.
+By its corners a lake can be in the picture and still stand behind a house or a hill. So the graphics card counts. When all things are drawn that one cannot see through, it lays the sheets of the water over them, and each pixel where nothing is before the water counts for the water of that height. The numbers come back two or three frames later, and with no pixel the mirror image is not drawn. An answer that is so old holds for somebody who stands still, and is of no use for somebody who turns. So water that was not in the picture when it was asked for counts as seen, and so does all water in the picture while the camera has turned by more than a degree since then: whoever turns to a lake has its image in the first frame. Whoever steps out from behind a wall has it two or three frames later. The first pixels of the water mirror the sky then, and the image comes in over a tenth of a second.
 
 Where the water bends what lies in it, the same pixels are copied for it. The rest of the picture is not. The time for that is in `render/water_seen/elapsed_gpu`: 0.02 to 0.17 ms at 1920x1080, by how much of the picture is water.
 

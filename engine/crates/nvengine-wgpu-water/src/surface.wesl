@@ -25,8 +25,8 @@ struct Mirror {
     picture_from_world: mat4x4<f32>,
     /// How high the water is that has it.
     height: f32,
-    /// 1 when there is one, and 0 otherwise.
-    is_there: f32,
+    /// How much it counts: 0 when there is none, and 1 when it is all there.
+    share: f32,
     /// In so many places a pixel looks into it.
     looks: f32,
     /// In so many steps the light is followed down to the ground.
@@ -204,13 +204,13 @@ struct Shown {
 
 /// What the mirror image shows in one direction from a place on the water, when that is so far away.
 fn in_image(place: vec3<f32>, to: vec3<f32>, far: f32) -> Shown {
-    if mirror.is_there == 0.0 || abs(place.y - mirror.height) > 0.01 {
+    if mirror.share == 0.0 || abs(place.y - mirror.height) > 0.01 {
         return Shown(vec3(0.0), 0.0, 0.0);
     }
     let at = mirror.picture_from_world * vec4(place + to * far, 1.0);
     let on_picture = vec2(at.x, -at.y) / max(at.w, 1.0e-3) * 0.5 + 0.5;
     let inside = min(on_picture, 1.0 - on_picture);
-    let share = smoothstep(0.0, 0.02, min(inside.x, inside.y));
+    let share = mirror.share * smoothstep(0.0, 0.02, min(inside.x, inside.y));
     let shown = textureSampleLevel(mirror_image, mirror_sampler, on_picture, 0.0);
     return Shown(shown.rgb, clamp(shown.a, 0.0, 1.0), share);
 }
@@ -294,7 +294,7 @@ fn mirrored_in(
 ) -> vec3<f32> {
     // A slope turns the light by twice as much. One look sees two pixels of the image, because it mixes those around it.
     let many = (length(right) + length(down)) / max(pixel, 1.0e-6);
-    let most = select(1.0, MOST, mirror.is_there > 0.0);
+    let most = select(1.0, MOST, mirror.share > 0.0);
     let looks = clamp(ceil(many), mirror.looks, most * mirror.looks);
     let along = to_eye.xz / max(length(to_eye.xz), 1.0e-3);
     let steep = sqrt(0.5 * surface.unseen);

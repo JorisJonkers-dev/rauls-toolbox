@@ -25,7 +25,7 @@ use bevy::ecs::resource::Resource;
 use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::system::{Commands, Query, Res, ResMut};
 use bevy::image::ToExtents;
-use bevy::math::Rect;
+use bevy::math::{Quat, Rect};
 use bevy::pbr::{ViewTransmissionTexture, main_transmissive_pass_3d};
 use bevy::render::camera::ExtractedCamera;
 use bevy::render::diagnostic::RecordDiagnostics;
@@ -80,16 +80,35 @@ pub struct Counts {
 // state: presentation
 pub struct Seen {
     waters: Vec<Water>,
+    /// How the camera is turned.
+    turned: Quat,
     sheets: Vec<u8>,
     said: Said,
 }
 
-/// The newest answer: the waters that were asked for, and how much of the picture was seen of each.
-type Said = Arc<Mutex<Vec<(Water, f32)>>>;
+/// The newest answer.
+type Said = Arc<Mutex<Known>>;
+
+/// What was seen when the camera was turned so.
+#[derive(Default)]
+struct Known {
+    turned: Quat,
+    /// The waters that were asked for, and how much of the picture was seen of each.
+    waters: Vec<(Water, f32)>,
+}
+
+/// An answer counts until the camera has turned by so much, in radians: one degree. It is two or three frames old, and somebody who
+/// turns quickly has other water before them by then.
+const TURNED: f32 = 0.0175;
 
 impl Seen {
     /// Says which water there is in this frame, with how much of the picture it covers when nothing hides it.
-    pub fn ask(&mut self, waters: Vec<Water>, sheets: impl Iterator<Item = (f32, Rect)>) {
+    pub fn ask(
+        &mut self,
+        waters: Vec<Water>,
+        turned: Quat,
+        sheets: impl Iterator<Item = (f32, Rect)>,
+    ) {
         self.sheets.clear();
         for (height, area) in sheets {
             let of = waters.iter().take(WATERS);
@@ -106,6 +125,7 @@ impl Seen {
             self.sheets.extend([0; 8]);
         }
         self.waters = waters;
+        self.turned = turned;
     }
 
     /// The waters of this frame, each with how much of the picture it covers as far as is known.
@@ -117,14 +137,19 @@ impl Seen {
         })
     }
 
-    /// The answer is two or three frames old. For water that was not in the picture then, it says nothing.
     fn share(&self, water: Water) -> f32 {
+        let known = self.known(water.height);
+        known.map_or(water.share, |seen| seen.min(water.share))
+    }
+
+    /// What the card has said of the water of this height. There is no answer for water that was not in the picture then, and none
+    /// for somebody who turns quickly.
+    pub fn known(&self, height: f32) -> Option<f32> {
         let said = self.said.lock().unwrap_or_else(PoisonError::into_inner);
-        let known = said.iter().find(|(then, _)| then.is_as_high(water.height));
-        match known {
-            Some((then, seen)) if then.share > 0.0 => seen.min(water.share),
-            _ => water.share,
-        }
+        let asked = |(then, _): &&(Water, f32)| then.is_as_high(height) && then.share > 0.0;
+        let is_old = said.turned.angle_between(self.turned) > TURNED;
+        let known = said.waters.iter().filter(|_| !is_old).find(asked);
+        known.map(|(_, seen)| *seen)
     }
 }
 
@@ -156,6 +181,7 @@ pub fn add(app: &mut App) {
 // state: presentation
 struct Asked {
     waters: Vec<Water>,
+    turned: Quat,
     sheets: Vec<u8>,
     said: Said,
     /// Where the card finds the sheets, and where it counts.
@@ -169,6 +195,7 @@ struct Asked {
 /// One answer on its way.
 struct Answer {
     waters: Vec<Water>,
+    turned: Quat,
     pixels: f32,
     read: Buffer,
     is_there: Arc<AtomicBool>,
@@ -176,6 +203,7 @@ struct Answer {
 
 fn hand_over(seen: Extract<'_, '_, Res<'_, Seen>>, mut asked: ResMut<'_, Asked>) {
     asked.waters.clone_from(&seen.waters);
+    asked.turned = seen.turned;
     asked.sheets.clone_from(&seen.sheets);
     if !Arc::ptr_eq(&asked.said, &seen.said) {
         asked.said = Arc::clone(&seen.said);
@@ -462,6 +490,7 @@ fn draw(
     let size = size.or(camera.physical_viewport_size).unwrap_or_default();
     asked.now = Some(Answer {
         waters: asked.waters.clone(),
+        turned: asked.turned,
         pixels: size.as_vec2().element_product().max(1.0),
         read,
         is_there: Arc::default(),
@@ -492,8 +521,10 @@ fn reads(mut asked: ResMut<'_, Asked>) {
         #[expect(clippy::cast_precision_loss, reason = "a picture has fewer pixels")]
         let shares = counts.map(|count| (count as f32 / answer.pixels).min(1.0));
         let mut said = asked.said.lock().unwrap_or_else(PoisonError::into_inner);
-        said.clear();
-        said.extend(answer.waters.iter().copied().zip(shares));
+        said.turned = answer.turned;
+        said.waters.clear();
+        let waters = answer.waters.iter().copied();
+        said.waters.extend(waters.zip(shares));
         drop((said, bytes));
         answer.read.unmap();
         asked.free.push(answer.read);
@@ -515,7 +546,7 @@ mod tests {
     fn said(share: f32, seen: f32) -> Seen {
         let all = Seen::default();
         let then = Water { share, ..LAKE };
-        *all.said.lock().unwrap() = vec![(then, seen)];
+        all.said.lock().unwrap().waters = vec![(then, seen)];
         all
     }
 
@@ -538,6 +569,17 @@ mod tests {
     }
 
     #[test]
+    fn somebody_who_turns_quickly_sees_all_water() {
+        let mut seen = said(0.3, 0.0);
+        let turns_by = |degrees: f32| {
+            let turned = Quat::from_rotation_y(degrees.to_radians());
+            seen.ask(vec![LAKE], turned, std::iter::empty());
+            seen.waters().next().unwrap().share
+        };
+        assert_eq!([0.0, 0.5, 2.0, 90.0].map(turns_by), [0.0, 0.0, 0.4, 0.4]);
+    }
+
+    #[test]
     fn a_sheet_has_the_number_of_its_water() {
         let mut seen = Seen::default();
         let waters = vec![
@@ -550,6 +592,7 @@ mod tests {
         let area = Rect::from_corners(Vec2::new(1.0, 2.0), Vec2::new(3.0, 4.0));
         seen.ask(
             waters,
+            Quat::IDENTITY,
             [(5.001, area), (7.0, area), (9.0, area)].into_iter(),
         );
         let sheets = seen.sheets.as_chunks::<SHEET>().0;

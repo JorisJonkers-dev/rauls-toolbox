@@ -7,6 +7,7 @@
 //! draws nothing when no water is seen, or when the first camera is in it.
 
 use std::collections::BTreeSet;
+use std::mem::replace;
 use std::time::Duration;
 
 use bevy::asset::{Assets, Handle, RenderAssetUsages};
@@ -29,7 +30,7 @@ use bevy::ecs::world::{FromWorld, World};
 use bevy::image::Image;
 use bevy::light::AmbientLight;
 use bevy::light::cluster::ClusterConfig;
-use bevy::math::{UVec2, Vec2};
+use bevy::math::{Quat, UVec2, Vec2};
 use bevy::mesh::skinning::SkinnedMesh;
 use bevy::pbr::ScreenSpaceTransmission;
 use bevy::render::Extract;
@@ -56,6 +57,13 @@ pub const TIMED: &str = "water_mirror";
 /// So long the second camera stays ready when no water is seen any more. To set it up anew takes some milliseconds, and somebody who
 /// looks around sees the same water again soon.
 const READY: Duration = Duration::from_secs(3);
+
+/// So long the image is still drawn, because a few pixels of water at an edge come and go.
+const STAYS: Duration = Duration::from_millis(250);
+
+/// So long the image takes to come where something hid the water before. The card says two or three frames late that it is seen, and
+/// until then the water shows the sky.
+const COMES: Duration = Duration::from_millis(100);
 
 /// The mirror image shows a little more than the picture, because waves look over its sides.
 const MORE: f32 = 1.08;
@@ -85,8 +93,8 @@ pub struct Mirror {
     pub bends: bool,
     /// What the second camera sees in this frame, or nothing when there is no water below the first one.
     shows: Option<Shows>,
-    /// Whether any of that water is seen, so that the image is drawn in this frame.
-    is_drawn: bool,
+    /// How much the image counts in this frame. It is only drawn when that is not 0.
+    share: f32,
     /// When water was seen the last time.
     seen: Duration,
 }
@@ -112,7 +120,7 @@ impl FromWorld for Mirror {
             fineness: None,
             bends: false,
             shows: None,
-            is_drawn: false,
+            share: 0.0,
             seen: Duration::ZERO,
         }
     }
@@ -125,13 +133,12 @@ fn paper(size: UVec2) -> Image {
     image
 }
 
-fn buffer(shows: Option<Shows>, fineness: Fineness) -> ShaderBuffer {
+fn buffer(shows: Option<Shows>, share: f32, fineness: Fineness) -> ShaderBuffer {
     let from = shows.map(|shows| shows.from.picture_from_world());
     let [a, b, c, d] = from.unwrap_or_default().to_cols_array_2d();
-    let is_there = if shows.is_some() { 1.0 } else { 0.0 };
     let height = shows.map_or(0.0, |shows| shows.height);
     let (looks, steps) = (f32::from(fineness.looks), f32::from(fineness.steps));
-    let numbers = vec![a, b, c, d, [height, is_there, looks, steps]];
+    let numbers = vec![a, b, c, d, [height, share, looks, steps]];
     ShaderBuffer::new(numbers, RenderAssetUsages::default())
 }
 
@@ -165,7 +172,8 @@ pub fn ask(
         let shares = sheets.clone();
         grouped(shares.map(|(height, area)| (height, eye.share(height, area))))
     });
-    seen.ask(waters.unwrap_or_default(), sheets);
+    let turned = eye.map_or_else(Quat::default, |eye| eye.rotation);
+    seen.ask(waters.unwrap_or_default(), turned, sheets);
 }
 
 /// Finds out which water gets the image and from where it is seen, and tells the shader.
@@ -179,6 +187,7 @@ pub fn look(
     (mut images, mut buffers): (ResMut<'_, Assets<Image>>, ResMut<'_, Assets<ShaderBuffer>>),
 ) {
     let fineness = Fineness::chosen(&settings);
+    let is_beside = beside.is_some();
     let is_on = Reflections::chosen(&settings) != Reflections::SkyOnly;
     let first = firsts.iter().find(|first| is_on && first.0.is_active);
     let shows = first.and_then(|(camera, at, lens, ..)| {
@@ -193,8 +202,9 @@ pub fn look(
             mirror.seen = time.elapsed();
         }
         // A picture for a check has nothing in it of those before it.
-        let is_ready = beside.is_some() && time.elapsed().saturating_sub(mirror.seen) < READY;
-        if !is_seen && !is_ready {
+        let unseen = time.elapsed().saturating_sub(mirror.seen);
+        let is_within = |time: Duration| is_seen || is_beside && unseen < time;
+        if !is_within(READY) {
             return None;
         }
         // It keeps the water that it had, or takes any other.
@@ -207,25 +217,37 @@ pub fn look(
             half: Vec2::new(small.x / small.y, 1.0) * eye.half.y * MORE,
             ..eye.mirrored(height)
         };
-        Some((Shows { from, height }, small.as_uvec2(), is_seen))
+        Some((Shows { from, height }, small.as_uvec2(), is_within(STAYS)))
     });
-    let was_drawn = mirror.is_drawn;
     mirror.shows = shows.map(|(shows, ..)| shows);
-    let shows = shows.filter(|(.., is_seen)| *is_seen);
-    mirror.is_drawn = shows.is_some();
+    let shows = shows.filter(|(.., is_drawn)| *is_drawn);
+    let share = shows.map_or(0.0, |(shows, ..)| {
+        let was_hidden = seen.known(shows.height).is_some();
+        if is_beside && was_hidden {
+            comes(mirror.share, time.delta())
+        } else {
+            1.0
+        }
+    });
+    let before = replace(&mut mirror.share, share);
     if let Some((_, size, _)) = shows
         && size != mirror.size
     {
         mirror.size = size;
         mirror.picture = images.add(paper(size));
     }
-    if mirror.is_drawn || was_drawn || mirror.fineness != Some(fineness) {
+    if share > 0.0 || before > 0.0 || mirror.fineness != Some(fineness) {
         let shows = shows.map(|(shows, ..)| shows);
         buffers
-            .insert(&mirror.buffer, buffer(shows, fineness))
+            .insert(&mirror.buffer, buffer(shows, share, fineness))
             .expect("the buffer is there for as long as the water");
     }
     mirror.fineness = Some(fineness);
+}
+
+/// How much the image counts after a frame that took so long, when it counted so much before.
+fn comes(before: f32, frame: Duration) -> f32 {
+    (before + frame.as_secs_f32() / COMES.as_secs_f32()).min(1.0)
 }
 
 /// The second camera.
@@ -385,7 +407,7 @@ pub struct MirrorImage;
 pub struct Draws(bool);
 
 pub fn hand_over(mirror: Extract<'_, '_, Res<'_, Mirror>>, mut draws: ResMut<'_, Draws>) {
-    draws.0 = mirror.is_drawn;
+    draws.0 = mirror.share > 0.0;
 }
 
 /// Draws it, and has the time written down before and after it when somebody measures.
@@ -410,4 +432,20 @@ fn note(world: &mut World, write: impl Fn(&DiagnosticsRecorder, &mut CommandEnco
     write(clock, &mut encoder);
     let mut waiting = world.resource_mut::<PendingCommandBuffers>();
     waiting.push_encoder(encoder, TIMED);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// At 60 frames in a second it takes six or seven of them, and at 500 there are fifty.
+    #[test]
+    fn the_image_comes_slowly_where_something_hid_the_water() {
+        for (frame, least, most) in [(16_667, 6, 7), (2_000, 50, 51)] {
+            let frame = Duration::from_micros(frame);
+            let shares = std::iter::successors(Some(0.0), |share| Some(comes(*share, frame)));
+            let count = shares.take_while(|share| *share < 1.0).count();
+            assert!((least..=most).contains(&count), "{count}");
+        }
+    }
 }
