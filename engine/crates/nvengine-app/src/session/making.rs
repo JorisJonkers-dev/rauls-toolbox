@@ -8,6 +8,7 @@ use std::io;
 use std::thread::{Builder, JoinHandle};
 
 use nvengine_loop::{GameLoader, RunningGame, SaveReader, Saves};
+use nvengine_world::Cells;
 use nvsim_game::Loaded;
 
 use super::{newest, not_loaded};
@@ -27,10 +28,10 @@ pub enum Begins {
 /// What came of it.
 #[derive(Debug)]
 pub enum Made {
-    /// A game before its first tick.
-    New(RunningGame),
-    /// A game that goes on from the save.
-    Saved(RunningGame),
+    /// A game before its first tick, and its cells.
+    New(RunningGame, Cells),
+    /// A game that goes on from the save, and its cells.
+    Saved(RunningGame, Cells),
     /// The state of the save, for the game that runs.
     Again(Loaded),
 }
@@ -94,8 +95,14 @@ impl Making {
 fn start(play: &Play, begins: Begins, reader: SaveReader) -> io::Result<JoinHandle<Done>> {
     let play = play.clone();
     let makes = move || match begins {
-        Begins::New => super::begin(&play, None).map(Made::New),
-        Begins::Saved => super::begin(&play, Some(&reader)).map(Made::Saved),
+        Begins::New => super::begin(&play, None).map(|game| {
+            let cells = Cells::of(&game);
+            Made::New(game, cells)
+        }),
+        Begins::Saved => super::begin(&play, Some(&reader)).map(|game| {
+            let cells = Cells::of(&game);
+            Made::Saved(game, cells)
+        }),
         Begins::Again(game) => {
             let loaded = reader.read(&game, &newest(), &[]);
             loaded.map(Made::Again).map_err(|why| not_loaded(&why))

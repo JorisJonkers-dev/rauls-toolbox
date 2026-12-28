@@ -26,6 +26,7 @@ use std::time::{Duration, Instant};
 
 use bevy::app::{App, Update};
 use bevy::asset::Handle;
+use bevy::ecs::change_detection::DetectChanges as _;
 use bevy::ecs::resource::Resource;
 use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::system::{Res, ResMut};
@@ -36,7 +37,7 @@ use nvdata_testkit::TempDir;
 use nvengine_app::{Journey, Names, Notes, Play};
 use nvengine_assets::{AssetLoader, Loads, TextureKind};
 use nvengine_input::ActionId;
-use nvengine_loop::Stage;
+use nvengine_loop::{RunningGame, Stage};
 use nvengine_settings::{SettingValue, Settings};
 use nvengine_testkit::places::village::Village;
 use nvengine_testkit::places::{Place as _, Size};
@@ -44,7 +45,7 @@ use nvengine_ui::screens::loading::hints::{HINTS, actions};
 use nvengine_ui::screens::{loading, start};
 use nvengine_ui::{PlainText, Theme};
 use nvengine_ui_bevy::{LoadingScreen, Menus};
-use nvengine_world::{CameraSpace, CameraSystems};
+use nvengine_world::{CameraSpace, CameraSystems, Cells};
 use nvsim_testkit::id;
 use nvsim_world::Space;
 
@@ -267,17 +268,40 @@ fn whoever_goes_far_waits_behind_the_loading_screen_until_the_place_is_ready() {
     until_it_is_gone(&mut hands);
 }
 
+fn saves(hands: &mut Hands) {
+    walk::pauses_and(hands, "save");
+    hands.waits_until("the game is saved", |app| {
+        let notes = app.world().resource::<Notes>();
+        notes.texts().any(|text| text.contains("Game saved"))
+    });
+}
+
+#[test]
+fn a_load_keeps_the_land_that_is_there() {
+    let home = TempDir::new("arrive-loaded");
+    let (mut hands, _village) = begin(&home);
+    begins(&mut hands, "new-game");
+    until_it_is_gone(&mut hands);
+    let land = |hands: &Hands| hands.app.world().resource_ref::<Cells>().last_changed();
+    let tick = |hands: &Hands| hands.app.world().resource::<RunningGame>().world().tick();
+    let before = land(&hands);
+    saves(&mut hands);
+    hands.waits(300);
+    let played = tick(&hands);
+    walk::pauses_and(&mut hands, "load");
+    until_it_is_gone(&mut hands);
+    // It is the game of the save again.
+    assert!(tick(&hands) < played);
+    assert_eq!(land(&hands), before);
+}
+
 #[test]
 fn a_save_that_cannot_be_read_leads_back_to_the_first_screen() {
     let home = TempDir::new("arrive-broken");
     let (mut hands, _village) = begin(&home);
     begins(&mut hands, "new-game");
     until_it_is_gone(&mut hands);
-    walk::pauses_and(&mut hands, "save");
-    hands.waits_until("the game is saved", |app| {
-        let notes = app.world().resource::<Notes>();
-        notes.texts().any(|text| text.contains("Game saved"))
-    });
+    saves(&mut hands);
     drop(hands);
     for file in std::fs::read_dir(home.path().join("saves")).unwrap() {
         std::fs::write(file.unwrap().path(), "no save").unwrap();

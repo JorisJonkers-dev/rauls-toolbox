@@ -214,10 +214,11 @@ fn take_up(
             return;
         }
     };
-    session.since_save = (!matches!(made, Made::New(_))).then_some(Duration::ZERO);
+    session.since_save = (!matches!(made, Made::New(..))).then_some(Duration::ZERO);
     notes.forget();
     match made {
-        Made::New(new) | Made::Saved(new) => {
+        Made::New(new, cells) | Made::Saved(new, cells) => {
+            commands.insert_resource(cells);
             commands.insert_resource(new);
             close(&mut menus, start::id());
         }

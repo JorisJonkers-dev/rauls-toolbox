@@ -36,7 +36,7 @@ use nvsim_game::{Command, Event};
 
 pub use deltas::{Deltas, Followed, follow};
 pub use frame::Frame;
-pub use game::{GameLoader, LOG_LIMIT, NoNumberLeft, RunningGame};
+pub use game::{GameLoader, LOG_LIMIT, NoNumberLeft, RunningGame, drop_beside};
 pub use plugins::{PluginFiles, PluginFilesError, PluginProblem};
 pub use saves::{NotSaved, SaveFolder, SaveReader, Saved, Saves};
 pub use settings::{MOST_TICKS_PER_FRAME, TICKS_PER_SECOND};

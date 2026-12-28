@@ -98,8 +98,10 @@ impl Stores {
         }
     }
 
-    /// The forms of the plugins, as the plugins have them.
-    pub(crate) fn table(&self) -> &FormTable {
+    /// The forms of the plugins, as the plugins have them. A game and one that was loaded in it share them, so whoever made
+    /// something of them alone can keep it as long as it is the same table.
+    #[must_use]
+    pub const fn table(&self) -> &Arc<FormTable> {
         &self.table
     }
 

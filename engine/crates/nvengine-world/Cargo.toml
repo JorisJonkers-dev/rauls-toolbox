@@ -16,10 +16,8 @@ nvdata-resolve = { path = "../../../crates/nvdata-resolve" }
 nvengine-loop = { path = "../nvengine-loop" }
 nvengine-mirror = { path = "../nvengine-mirror" }
 nvengine-settings = { path = "../nvengine-settings" }
-nvsim-world = { path = "../../../crates/nvsim-world" }
-
-[dev-dependencies]
 nvsim-core = { path = "../../../crates/nvsim-core" }
+nvsim-world = { path = "../../../crates/nvsim-world" }
 
 [lints]
 workspace = true

@@ -13,6 +13,7 @@ Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-s
 | `RunningGame` | Resource: the simulation in the hands of the engine. Put it in to start a game, take it out to end one, and let `ends` drop it on another thread. It sends commands, saves and loads. What a load did not find as it was left is in its `LoadReport` and in the run log. `loader` works out the state of a save on another thread, and `take_up` goes on from it. `load_without` goes on without damaged sections. `played` says which game it is, and `plugin_of` which plugin first had a form. |
 | `TICKS_PER_SECOND`, `MOST_TICKS_PER_FRAME` | The two settings of the clock |
 | `Saves`, `SaveReader`, `SaveFolder` | `Saves` is the resource that writes the game to the disk and loads it. `Saves::reader` loads one on another thread, for a game that is not in the app yet, and for the one that runs with its `RunningGame::loader`. `SaveFolder` is the seam `SaveStore` of `nvsim-save` over `nvbase-files` |
+| `drop_beside` | Drops something on a thread of its own, such as a list of everything that is placed |
 | `follow`, `Deltas` | `follow` asks for one kind of row, and from then on the resource `Deltas` of that kind has what this frame changed |
 | `Frame` | Resource: how many ticks the frame made, how far it is between two ticks, the events, and the answers to commands |
 
