@@ -172,7 +172,8 @@ It says `STOPPED` when the system had stopped the whole program for more than a 
 longer then, and leaves out the frame in which that was. A program that gets no processor at all for a second looks the same.
 
 It says `THE ALLOCATOR IS SET` when the shell has a variable such as `MALLOC_ARENA_MAX`. A player has none. It changes how much memory
-the engine takes, and it can change the frames. Take it away for a run that counts:
+the engine takes, and how long a game takes to begin, to load and to leave. The usual ways take the same time with it. Take it away for
+a run that counts:
 
 ```sh
 env -u MALLOC_ARENA_MAX -u MALLOC_TRIM_THRESHOLD_ <the lab>

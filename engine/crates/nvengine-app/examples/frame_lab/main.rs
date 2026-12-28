@@ -35,6 +35,7 @@ mod views;
 
 mod allocator;
 mod compare;
+mod drawing;
 mod keeps;
 mod memory;
 mod passes;
@@ -150,7 +151,9 @@ fn plays(
     println!("{}", load().unwrap_or_default());
     let allocator = Allocator::of(std::env::vars_os()).map(|set| set.says());
     if let Some(allocator) = &allocator {
-        println!("{allocator}, which a player does not have.");
+        println!(
+            "{allocator}, which a player does not have. It changes how long a game takes to begin, to load and to leave."
+        );
     }
     let (all, grows) = measures(&mut trip, &steps, words)?;
     println!("\n{}", table::of_frames(&all));

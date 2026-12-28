@@ -22,7 +22,7 @@ use nvengine_app::{Play, newest};
 use nvengine_assets::GameFiles;
 use nvengine_input::send;
 use nvengine_loop::{RunningGame, Saves};
-use nvengine_render_wgpu::{Work, draw_after_the_game, draw_beside_the_game};
+use nvengine_render_wgpu::{Work, draw_beside_the_game};
 use nvengine_settings::Settings;
 use nvengine_ui::screens::{pause, start};
 use nvengine_ui::{Did, MenuId, Owner, UiAction, UiAnswer};
@@ -35,6 +35,7 @@ use nvsim_world::Space;
 use nvsim_world::WorldCommand;
 use nvsim_world::commands::move_;
 
+use crate::drawing;
 use crate::folder::{Town, around};
 use crate::guide::{Guide, Stop};
 use crate::keeps::Keeps;
@@ -157,6 +158,8 @@ pub struct Trip {
     watch: Watch,
     keeps: Keeps,
     is_in_turn: bool,
+    /// The suite begins again when it is through.
+    goes_round: bool,
 }
 
 /// Writes the report of a run that hangs.
@@ -218,6 +221,7 @@ impl Trip {
             watch,
             keeps: keeps.clone(),
             is_in_turn: words.is_in_turn,
+            goes_round: words.minutes.is_some(),
         })
     }
 
@@ -393,9 +397,7 @@ impl Trip {
         for _ in 0..8 {
             self.shown.app.update();
         }
-        // Nobody can look at the render world before that.
-        draw_after_the_game(&mut self.shown.app);
-        let work = Some(Work::of(&self.shown.app));
+        let work = drawing::work(&mut self.shown.app, self.goes_round);
         let passes = passes::since(self.shown.app.world(), since);
         // It looks each millisecond.
         std::thread::sleep(Duration::from_millis(10));
