@@ -18,6 +18,7 @@ Role: `adapter`. The design is in [original-places.md](../../../docs/design/orig
 | `own_light::ADDED`, `nvengine_wgpu_seam::own_light` | What a material of fire is mixed with and gives back, `added`, so that a pass after the scene knows how much of a pixel shines by itself: `is_a_light` |
 | `nvengine_wgpu_seam::surface::bumps` | The piece for a material whose files have directions: `way_of` reads one, and `in_world` turns it to where the texture lies |
 | `SceneSun`, `SceneLamp` | The marks of the entities that are the [light from one side and the lamps](#the-marks-of-the-lights) |
+| `SharesShadows` | The mark of a second camera that looks into the shadow maps of the scene and draws none of its own |
 | `CameraNeeds` | What the parts need of the camera: pictures of the depths, the [normals and the movement](#the-normals-and-the-movement), and colours brighter than white |
 | `nvengine_wgpu_seam::normals::stored`, `normals` | The piece that reads and writes a stored normal, and what a material says so that its normals are right |
 | `nvengine_wgpu_seam::movement::corners` | The piece for a material that moves its corners by itself |
