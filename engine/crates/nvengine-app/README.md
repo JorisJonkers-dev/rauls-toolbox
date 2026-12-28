@@ -27,6 +27,8 @@ A save waits up to 30 frames for its picture, which `Shots` of `nvengine-render-
 
 What is in front of the player is found by his look and a rough size for everything of one kind, up to three metres away. A wall does not stop the look yet. The size, the distance, the six seconds of a note and the key are choices of this engine.
 
+`LetFallPlugin` is for programs that show something and for no game: with the key K the person or creature in the middle of the picture falls down limp, up to 40 metres away, with a push away from the player. The two walks of `examples/` have it. It gives the player at this machine the permission `physics.write`, which `GamePlugins` does not.
+
 ### The order of a frame
 
 A frame has the stages of [nvengine-loop](../nvengine-loop). In the last one, `Present`, whoever has to do with the game has a fixed turn:

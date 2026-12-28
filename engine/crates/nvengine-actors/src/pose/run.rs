@@ -9,6 +9,7 @@ use std::sync::Arc;
 use bevy::app::{App, Plugin, Update};
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
+use bevy::ecs::query::Has;
 use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::system::{Commands, Local, Query, Res, SystemParam};
 use bevy::transform::components::Transform;
@@ -33,6 +34,7 @@ use super::rests::{Rests, sit};
 use super::rig::Rig;
 use crate::bystander::Bystanders;
 use crate::eyes::leaps;
+use crate::limp::Limp;
 use crate::own::{Me, see};
 use crate::person::{Person, PersonMirror, PlayedBy};
 use crate::settings::seconds_of_a_tick;
@@ -231,6 +233,7 @@ type One<'a> = (
     &'a Transform,
     Option<&'a mut Moving>,
     Option<&'a mut Posed>,
+    Has<Limp>,
 );
 
 /// Takes everybody through the ticks of this frame, in their order, and works out how they stand between the last two.
@@ -254,7 +257,7 @@ pub fn go_on(
     let mut turns = Turns::of(frame);
     // Later rows of a game that begins are no tick. Whoever comes with them begins with the row that they have now.
     let ticks: Vec<_> = deltas.start.iter().chain(&deltas.ticks).map(said).collect();
-    for (entity, person, player, feet, moving, posed) in &mut people {
+    for (entity, person, player, feet, moving, posed, is_limp) in &mut people {
         if player.0 == Some(picture.me.0) {
             if moving.is_some() {
                 commands.entity(entity).remove::<(Moving, Posed)>();
@@ -286,7 +289,9 @@ pub fn go_on(
                 let stays = posed.as_deref().is_some_and(same);
                 let every = seen.every(feet.translation, rig.tall() * files.size);
                 let late = now - moving.posed;
-                if every.is_some_and(|every| turns.next(every, late)) || !stays {
+                // Whoever fell down limp has their pose from there.
+                let is_due = !is_limp && every.is_some_and(|every| turns.next(every, late));
+                if is_due || !stays {
                     moving.posed = now;
                     let now = Posed {
                         files: Arc::clone(files),

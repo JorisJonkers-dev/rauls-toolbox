@@ -37,7 +37,7 @@ use nvengine_sky::SkyPlugins;
 use nvengine_world::WorldPlugins;
 
 pub use arrive::Journey;
-pub use beside::{BesidePlugins, Front, InFront, Notes, USE};
+pub use beside::{BesidePlugins, Front, InFront, LetFallPlugin, Notes, USE};
 pub use names::Names;
 pub use one_thread::OneThreadPlugin;
 pub use play::{Enters, GamePlugins, Play, Starts, play};

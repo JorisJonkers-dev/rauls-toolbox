@@ -16,7 +16,7 @@ use bevy::ecs::system::{Commands, Query, Res};
 use bevy::ecs::world::World;
 use bevy::image::Image as Texture;
 use bevy::time::TimeUpdateStrategy;
-use nvengine_app::{Play, play};
+use nvengine_app::{LetFallPlugin, Play, play};
 use nvengine_assets::{
     Animation, EngineAsset, FaceColours, FaceShapes, Loads, Model, Skeleton, SkinnedModel,
 };
@@ -57,7 +57,7 @@ pub fn program(game: Play, target: Target) -> App {
     let mut app = play(game, Some(target));
     // The engine does not list these two yet (#649).
     app.add_plugins((LooksPlugins, ScreenPlugins))
-        .add_plugins((GuidePlugin, TourPlugin))
+        .add_plugins((GuidePlugin, TourPlugin, LetFallPlugin))
         .insert_resource(Guide::new(base));
     app
 }

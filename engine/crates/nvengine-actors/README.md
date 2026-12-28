@@ -13,6 +13,7 @@ Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-s
 | `LooksPlugin` | Reads from the records of everybody who is near which files they consist of |
 | `FilesOfPeople`, `PersonFiles`, `MoveFiles` | Resource: which skeleton, animations and models everybody has, and how large they are |
 | `Posed`, `Rig` | The pose of a person in this frame, with their files and their skeleton, for whoever draws them |
+| `LimpPlugin` | Puts the bones of whoever has fallen down where the simulation has their parts, see [below](#who-falls-down-limp) |
 | `Figure`, `FigureShapes` | A plain figure for everybody whose skin is not there: the shapes of its two parts as points and triangles, and where they are in this frame |
 | `Bystanders` | Resource: the people of the plugins who are near, as long as the simulation moves nobody but the players |
 | `Me` | Resource: the number of the player whose picture this is |
@@ -193,6 +194,12 @@ All numbers of the movements are choices of this engine, at the top of the files
 - Nobody is seen sitting down or getting up: somebody is on his feet in one picture and on the chair in the next.
 - No upper body of its own: nobody holds or aims. No feet that reach for a slope or a stair.
 - A `Rig` stays loaded when nobody needs it any more.
+
+## Who falls down limp
+
+`nvsim-physics` says where each part of a limp body is after a tick ([the design](../../../docs/design/bodies-that-fall.md)), and `src/limp/` makes the `Posed` of that body from it, after the systems of `PosePlugin`. A part gives the place of the bone with its name. A bone without a part goes with the bone above it, as the last pose of the animation had it. Between two ticks the places are mixed.
+
+A fall begins with the last pose that was seen. How far each bone was from its part then is kept, and goes to nothing in 0.3 seconds. Whoever was limp already when they came into view, or in a game that was loaded, lies there at once. When the skeleton of the picture has other bodies than that of the simulation, they stay on their feet in the picture. Whoever lies still is worked out once and costs a frame nothing.
 
 ## The own eyes
 

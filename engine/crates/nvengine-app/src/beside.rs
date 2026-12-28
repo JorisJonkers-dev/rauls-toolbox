@@ -8,6 +8,7 @@
 
 mod draw;
 mod front;
+mod let_fall;
 mod notes;
 
 use bevy::app::{App, Plugin, PluginGroup, PluginGroupBuilder, Update};
@@ -22,6 +23,7 @@ use nvsim_world::rows::reference::ReferenceRow;
 use crate::rest::rest;
 
 pub use front::{Front, InFront, USE};
+pub use let_fall::LetFallPlugin;
 pub use notes::Notes;
 
 /// Finds what is in front of the player, lets him use it, and keeps the notes. It draws nothing.

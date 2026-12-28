@@ -42,6 +42,7 @@ use nvsim_core::{
 };
 use nvsim_game::{Command, Setup, Simulation};
 use nvsim_physics::Rules;
+use nvsim_physics::limp::FallenRow;
 use nvsim_testkit::{Plugins, id, object, placed, schema};
 use nvsim_world::commands::move_;
 use nvsim_world::rows::reference::ReferenceRow;
@@ -72,7 +73,7 @@ pub fn played(player: PeerId, (id, row): (FormId, PersonRow)) -> (FormId, Person
     (id, row)
 }
 
-fn delta<R>(added: Vec<(FormId, R)>, changed: Vec<(FormId, R)>) -> ProjectionDelta<R> {
+pub fn delta<R>(added: Vec<(FormId, R)>, changed: Vec<(FormId, R)>) -> ProjectionDelta<R> {
     ProjectionDelta {
         tick: Tick(0),
         events: EventSeq(0),
@@ -113,6 +114,7 @@ pub fn load(rows: Rows) -> Delta {
 struct Next {
     more: Option<Delta>,
     people: Vec<Delta>,
+    fallen: Vec<ProjectionDelta<FallenRow>>,
     references: Vec<ProjectionDelta<ReferenceRow>>,
     fraction: f32,
 }
@@ -121,11 +123,13 @@ fn hand_in(
     mut next: ResMut<'_, Next>,
     mut people: ResMut<'_, Deltas<PersonRow>>,
     mut references: ResMut<'_, Deltas<ReferenceRow>>,
+    mut fallen: ResMut<'_, Deltas<FallenRow>>,
     mut frame: ResMut<'_, Frame>,
 ) {
     people.more = next.more.take();
     people.ticks = std::mem::take(&mut next.people);
     references.ticks = std::mem::take(&mut next.references);
+    fallen.ticks = std::mem::take(&mut next.fallen);
     frame.fraction = next.fraction;
 }
 
@@ -164,6 +168,17 @@ pub fn frame(app: &mut App, people: Vec<Delta>, fraction: f32) {
 pub fn frame_with_more(app: &mut App, more: Delta) {
     app.insert_resource(Next {
         more: Some(more),
+        ..Next::default()
+    });
+    app.update();
+}
+
+/// Shows a frame after a tick in which nobody walked and this is where the bodies are.
+pub fn frame_with_fallen(app: &mut App, fallen: ProjectionDelta<FallenRow>, fraction: f32) {
+    app.insert_resource(Next {
+        people: vec![go_on(Vec::new())],
+        fallen: vec![fallen],
+        fraction,
         ..Next::default()
     });
     app.update();

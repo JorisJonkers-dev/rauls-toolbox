@@ -4418,6 +4418,7 @@ dependencies = [
  "nvsim-dialogue",
  "nvsim-game",
  "nvsim-items",
+ "nvsim-physics",
  "nvsim-quests",
  "nvsim-save",
  "nvsim-testkit",

@@ -2,8 +2,11 @@
 
 //! The bones of a figure, and where they are at one moment.
 
+use std::sync::Arc;
+
 use bevy::asset::Asset;
 use bevy::reflect::TypePath;
+use nvdata_nif::joints::JointedBones;
 
 use super::names::{Found, Names};
 use super::{MAX_BONES, MAX_NAME, Moves, Place};
@@ -15,6 +18,7 @@ pub struct Skeleton {
     bones: Vec<Bone>,
     names: Names,
     stands_in: bool,
+    bodies: Option<Arc<JointedBones>>,
 }
 
 /// A bone of a [`Skeleton`].
@@ -67,6 +71,7 @@ impl Skeleton {
             names: Names::new(names),
             bones,
             stands_in: false,
+            bodies: None,
         })
     }
 
@@ -80,6 +85,16 @@ impl Skeleton {
     #[must_use]
     pub const fn stands_in(&self) -> bool {
         self.stands_in
+    }
+
+    /// The bodies of the bones and the joints between them, with which somebody falls down. Nothing for a file without any.
+    #[must_use]
+    pub const fn bodies(&self) -> Option<&Arc<JointedBones>> {
+        self.bodies.as_ref()
+    }
+
+    pub(crate) fn has_bodies(&mut self, bodies: JointedBones) {
+        self.bodies = Some(Arc::new(bodies));
     }
 
     /// The bone with this name. This is the one rule by which files find each other's bones: the name as
@@ -147,6 +162,7 @@ impl EngineAsset for Skeleton {
             bones: vec![Bone::default()],
             names: Names::default(),
             stands_in: true,
+            bodies: None,
         }
     }
 }

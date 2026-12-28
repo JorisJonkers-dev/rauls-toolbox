@@ -16,7 +16,7 @@ use bevy::input::mouse::MouseMotion;
 use bevy::math::{Vec2, Vec3};
 use bevy::time::TimeUpdateStrategy;
 use bevy::ui::IsDefaultUiCamera;
-use nvengine_app::{InFront, Play, play};
+use nvengine_app::{InFront, LetFallPlugin, Play, play};
 use nvengine_assets::{
     Animation, EngineAsset, FaceColours, FaceShapes, Loads, Model, Skeleton, SkinnedModel,
 };
@@ -47,6 +47,7 @@ impl Hands {
     /// Starts the game, up to its first screen.
     pub fn on(game: Play, target: Option<Target>) -> Self {
         let mut app = play(game, target);
+        app.add_plugins(LetFallPlugin);
         app.insert_resource(TimeUpdateStrategy::ManualDuration(FRAME));
         app.finish();
         app.cleanup();
