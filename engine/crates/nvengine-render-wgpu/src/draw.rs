@@ -13,14 +13,14 @@ use std::time::Duration;
 
 use bevy::app::{App, Startup, Update};
 use bevy::asset::{AssetEvent, AssetId, Assets, Handle};
-use bevy::camera::visibility::NoCpuCulling;
+use bevy::camera::visibility::{NoCpuCulling, Visibility};
 use bevy::camera::{Camera, Camera3d, ClearColorConfig, PerspectiveProjection, Projection};
 use bevy::color::{Color, ColorToComponents, LinearRgba};
 use bevy::core_pipeline::tonemapping::{DebandDither, Tonemapping};
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::message::MessageReader;
-use bevy::ecs::query::With;
+use bevy::ecs::query::{Has, With};
 use bevy::ecs::resource::Resource;
 use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::system::{Commands, Query, Res, ResMut};
@@ -96,12 +96,24 @@ const GO_IN_A_FRAME: usize = 500;
 
 /// The things that are no longer in the world and still have an entity. The first that left is the next one.
 #[derive(Default)]
-struct Going(VecDeque<Entity>);
+struct Going {
+    order: VecDeque<Entity>,
+    /// So many of the first ones are hidden.
+    hidden: usize,
+}
 
 impl Going {
     /// Those whose turn it is in this frame.
     fn next(&mut self) -> impl Iterator<Item = Entity> + '_ {
-        self.0.drain(..self.0.len().min(GO_IN_A_FRAME))
+        let count = self.order.len().min(GO_IN_A_FRAME);
+        self.hidden = self.hidden.saturating_sub(count);
+        self.order.drain(..count)
+    }
+
+    /// Those that have to wait and are still seen. The next frame hides them no more.
+    fn still_seen(&mut self) -> impl Iterator<Item = Entity> + '_ {
+        let hidden = std::mem::replace(&mut self.hidden, self.order.len());
+        self.order.range(hidden..).copied()
     }
 }
 
@@ -222,12 +234,14 @@ fn stands(state: &MeshState) -> Transform {
 }
 
 /// Moves and removes the things that a frame names, and touches no other. Of those that are new it makes as many as the portion
-/// of this frame allows.
+/// of this frame allows. What left is not seen any more, also when it is taken away later.
 fn take(
     mut commands: Commands<'_, '_>,
     mut drawn: ResMut<'_, Drawn>,
     mut loader: AssetLoader<'_, Model>,
     portion: Res<'_, Portion>,
+    things: Query<'_, '_, (Option<&Parts>, Has<Waits>)>,
+    mut parts: Query<'_, '_, &mut Visibility, With<PartOf>>,
 ) {
     let (changes, off) = drawn
         .inbox
@@ -235,7 +249,7 @@ fn take(
     if off {
         let Drawn { things, going, .. } = &mut *drawn;
         let there = things.drain().map(|(_, thing)| thing.entity);
-        for entity in there.chain(going.0.drain(..)) {
+        for entity in there.chain(std::mem::take(going).order) {
             commands.entity(entity).despawn();
         }
         drawn.coming = Coming::default();
@@ -279,7 +293,7 @@ fn take(
             None => {
                 drawn.coming.states.remove(&id);
                 let gone = drawn.things.remove(&id);
-                drawn.going.0.extend(gone.map(|thing| thing.entity));
+                drawn.going.order.extend(gone.map(|thing| thing.entity));
             }
         }
     }
@@ -292,6 +306,20 @@ fn take(
     }
     for entity in drawn.going.next() {
         commands.entity(entity).despawn();
+    }
+    for entity in drawn.going.still_seen() {
+        let Ok((all, waits)) = things.get(entity) else {
+            continue;
+        };
+        for part in all.map_or(&[][..], |Parts(all)| all) {
+            if let Ok(mut visibility) = parts.get_mut(*part) {
+                *visibility = Visibility::Hidden;
+            }
+        }
+        if waits {
+            // Or it would get its parts when its model comes.
+            commands.entity(entity).remove::<Waits>();
+        }
     }
 }
 
@@ -350,7 +378,7 @@ fn dress(
                 MeshMaterial3d(part.material.clone()),
             );
             let place = GlobalTransform::from(*place);
-            let mut drawn = commands.spawn((PartOf(entity), looks, place));
+            let mut drawn = commands.spawn((PartOf(entity), looks, place, Visibility::default()));
             // Bevy gives one to everything with a mesh.
             drawn.remove::<Transform>();
             if let Some(one) = part.from_outside {
@@ -569,11 +597,59 @@ mod tests {
     #[test]
     fn a_few_things_go_at_once_and_thousands_in_parts() {
         let all = |count| (0..count).map(|_| Entity::PLACEHOLDER);
-        let mut going = Going(all(3).collect());
-        assert_eq!(going.next().count(), 3);
-        going.0.extend(all(2 * GO_IN_A_FRAME + 1));
-        let frames = [0; 4].map(|_| going.next().count());
-        assert_eq!(frames, [GO_IN_A_FRAME, GO_IN_A_FRAME, 1, 0]);
+        let mut going = Going::default();
+        let mut frame = |new: usize| {
+            going.order.extend(all(new));
+            [going.next().count(), going.still_seen().count()]
+        };
+        assert_eq!(frame(3), [3, 0]);
+        assert_eq!(
+            frame(2 * GO_IN_A_FRAME + 1),
+            [GO_IN_A_FRAME, GO_IN_A_FRAME + 1]
+        );
+        // Only those that left now are still seen.
+        assert_eq!(frame(5), [GO_IN_A_FRAME, 5]);
+        assert_eq!([frame(0), frame(0)], [[6, 0], [0, 0]]);
+    }
+
+    #[test]
+    fn nobody_sees_what_left_though_thousands_go_in_parts() {
+        let count = 2 * u32::try_from(GO_IN_A_FRAME).unwrap() + 1;
+        let seen = |drawing: &mut Drawing| {
+            let world = drawing.app.world_mut();
+            let mut parts = world.query_filtered::<&Visibility, With<PartOf>>();
+            parts
+                .iter(world)
+                .filter(|one| **one != Visibility::Hidden)
+                .count()
+        };
+        // They leave before their model comes, or after that.
+        for is_loaded in [false, true] {
+            let mut drawing = Drawing::new();
+            drawing.frame(0.0, |_| {});
+            let empty = drawing.entities();
+            drawing.frame(0.0, |frame| {
+                for one in 1..=count {
+                    frame.meshes.set(id(one), at(1.0), at(1.0));
+                }
+            });
+            if is_loaded {
+                drawing.load();
+                assert_eq!(seen(&mut drawing), count as usize);
+            }
+            drawing.frame(0.0, |frame| {
+                for one in 1..=count {
+                    frame.meshes.remove(id(one));
+                }
+            });
+            assert!(drawing.entities() > empty, "they went at once");
+            assert_eq!(seen(&mut drawing), 0);
+            for _ in 0..3 {
+                drawing.frame(0.0, |_| {});
+                assert_eq!(seen(&mut drawing), 0);
+            }
+            assert_eq!(drawing.entities(), empty);
+        }
     }
 
     #[test]
