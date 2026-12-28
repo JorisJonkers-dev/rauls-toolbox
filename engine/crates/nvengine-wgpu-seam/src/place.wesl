@@ -27,6 +27,9 @@ struct ViewValues {
     /// What moved things in the last picture: its time, and where the wind blew to, east and south. The last one is free.
     /// `movement::corners` has what a material does with it.
     before: vec4<f32>,
+    /// What the clouds spread over the sky of the light of the sun: what a level white surface gives back of it under the open sky.
+    /// `clouds.wesl` says how much of it comes to a place. The last one is free.
+    above: vec4<f32>,
 }
 
 /// What a material knows of a pixel.

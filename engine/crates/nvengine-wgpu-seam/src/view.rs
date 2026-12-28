@@ -40,6 +40,9 @@ pub struct ViewValues {
     pub time: Duration,
     /// The light from all sides, by colour, in candela per square metre, with that of a lightning.
     pub around: Vec3,
+    /// What the clouds spread over the sky of the light of the sun: what a level white surface gives back of it under the open sky, by
+    /// colour, in the same unit.
+    pub above: Vec3,
     /// How a surface adds the light of the sun and of lamps to that.
     pub sunlight: Sunlight,
     /// The place is a room, with a light of its own and nothing above it.
@@ -63,6 +66,7 @@ impl ViewValues {
         Self {
             time: place.time,
             around: light.map_or(Vec3::ZERO, |light| light.around) + flash.unwrap_or_default(),
+            above: Vec3::ZERO,
             sunlight: if place.light.is_some()
                 || frame.sky.as_ref().is_some_and(|sky| sky.is_of_weather)
             {
@@ -86,10 +90,11 @@ impl ViewValues {
 
     /// The numbers of `ViewValues` in `place.wesl`, in the same order. The last ones are what [moved](Self::moves) things in the
     /// picture before.
-    fn numbers(&self, before: [f32; 4]) -> [[f32; 4]; 6] {
+    fn numbers(&self, before: [f32; 4]) -> [[f32; 4]; 7] {
         let [time, east, south, _] = self.moves();
         let Self {
             around,
+            above,
             sunlight,
             fog,
             near,
@@ -108,6 +113,7 @@ impl ViewValues {
             [east, south, f32::from(sunlight as u8), 0.0],
             [near.min.x, near.min.y, near.max.x, near.max.y],
             before,
+            above.extend(0.0).into(),
         ]
     }
 }
@@ -128,14 +134,14 @@ impl FromWorld for ViewBuffer {
     }
 }
 
-fn buffer(numbers: [[f32; 4]; 6]) -> ShaderBuffer {
+fn buffer(numbers: [[f32; 4]; 7]) -> ShaderBuffer {
     ShaderBuffer::new(numbers.to_vec(), RenderAssetUsages::default())
 }
 
 /// What went to the graphics card for the last picture.
 #[derive(Default)]
 pub struct Sent {
-    numbers: [[f32; 4]; 6],
+    numbers: [[f32; 4]; 7],
     /// What moved things in it.
     moves: Option<[f32; 4]>,
 }
@@ -211,7 +217,7 @@ mod tests {
 
     #[test]
     fn every_value_of_a_frame_has_its_number() {
-        let values = ViewValues::of(&frame());
+        let mut values = ViewValues::of(&frame());
         assert_eq!(values.around, Vec3::new(21.0, 20.0, 20.0));
         let numbers = [
             [21.0, 20.0, 20.0, 1.5],
@@ -220,7 +226,10 @@ mod tests {
             [0.0, 0.5, 1.0, 0.0],
             [-1.0, -2.0, 3.0, 4.0],
             [1.25, 0.25, 0.0, 0.0],
+            [7.0, 8.0, 9.0, 0.0],
         ];
+        assert_eq!(values.above, Vec3::ZERO, "who draws says what comes of it");
+        values.above = Vec3::new(7.0, 8.0, 9.0);
         assert_eq!(values.numbers([1.25, 0.25, 0.0, 0.0]), numbers);
     }
 
@@ -259,7 +268,7 @@ mod tests {
             let ShaderBufferData::Initialized { data: bytes, .. } = &buffer.unwrap().data else {
                 panic!("the numbers are there");
             };
-            // The time is the fourth number, and the last four are from before.
+            // The time is the fourth number, and those of before are the sixth four.
             let number = |at: usize| f32::from_le_bytes(bytes[4 * at..][..4].try_into().unwrap());
             [number(3), number(12), number(20), number(21)]
         };

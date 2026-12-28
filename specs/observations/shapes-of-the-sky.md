@@ -62,7 +62,7 @@ The model of the clouds has four parts in both games, and they are the same. The
 
 Of 109 weathers, 57 have in the first field a picture of 32 by 32 points that is all but clear, 80 in the second one, 83 in the third one and 21 in the last one. All others of the second field, and all but one of the third, are twice as wide as high and have two rows of clouds with a clear line between them, as the cards need it. All others of the first and of the last field are square and have no rows. One picture is in no archive.
 
-How much of the sky the two domes hide is the mean alpha of their two pictures, one behind the other. By that the weathers are in two groups with a gap between them: 48 hide at most 0.42 of the sky, and the other 61 from 0.72 to all of it. The weathers of the class for rain are all in the second group.
+How much of the sky the two domes hide is the mean alpha of their two pictures, one behind the other. By that the weathers are in two groups with a gap between them: 57 hide at most 0.42 of the sky, and the other 52 from 0.72 to all of it. The weathers of the class for rain are all in the second group.
 
 Of the layers with a picture 98 of the first, 7 of the second, 6 of the third and 94 of the last one move. The speeds are from 0.0004 to 0.1 with the middle at 0.02, when the byte is divided by 2550.
 

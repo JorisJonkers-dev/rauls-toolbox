@@ -47,6 +47,7 @@ pub struct SeamPlugin;
 
 impl Plugin for SeamPlugin {
     fn build(&self, app: &mut App) {
+        load_shader_library!(app, "clouds.wesl");
         load_shader_library!(app, "falloff.wesl");
         load_shader_library!(app, "fog.wesl");
         load_shader_library!(app, "gloss.wesl");

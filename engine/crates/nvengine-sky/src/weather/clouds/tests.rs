@@ -125,3 +125,31 @@ fn the_sky_is_hidden_by_the_two_domes_and_not_by_what_stands_at_the_horizon() {
     assert_eq!(tell("high.dds", 0.75), 0.875);
     assert_eq!(cover(&Weather::default(), &pictures), 0.0);
 }
+
+#[test]
+fn a_fine_weather_keeps_its_sun_under_clouds_and_a_grey_one_does_not() {
+    let of = |classes: &[Class], cover: f32| {
+        let weather = Weather {
+            class: classes.iter().fold(0, |bits, class| bits | *class as u8),
+            ..Weather::default()
+        };
+        spread(&weather, cover)
+    };
+    for class in [Class::Cloudy, Class::Rainy, Class::Snow] {
+        assert_eq!(
+            [0.0, 0.42, 0.82, 1.0].map(|cover| of(&[class], cover)),
+            [0.0, 0.0, 1.0, 1.0]
+        );
+        assert_eq!(of(&[Class::Pleasant, class], 0.9), 1.0);
+    }
+    // Some weathers have no class.
+    for fine in [&[Class::Pleasant][..], &[]] {
+        assert_eq!(
+            [0.0, 0.42, 0.82, 0.9].map(|cover| of(fine, cover)),
+            [0.0, 0.0, FINE, FINE]
+        );
+        assert_eq!(of(fine, 1.0), 1.0, "nothing is seen of the sun");
+    }
+    let row = (0..=100_u8).map(|cover| of(&[Class::Pleasant], f32::from(cover) / 100.0));
+    assert!(row.is_sorted());
+}

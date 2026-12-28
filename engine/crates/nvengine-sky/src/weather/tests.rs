@@ -35,6 +35,7 @@ fn grey(numbers: impl Fn(TimeOfDay) -> [f32; 2]) -> Colours {
         kinds: [[Vec3::ZERO; TIMES]; KINDS],
         fog: [None; 2],
         cover: 0.0,
+        spread: 0.0,
     };
     for time in [Sunrise, Day, Sunset, Night, Noon, Midnight] {
         let [around, sun] = numbers(time).map(Vec3::splat);
@@ -280,11 +281,16 @@ fn thick_clouds_make_the_air_that_of_the_weather_and_hide_the_sun() {
         let middle = clear.air.overhead.midpoint(grey.air.overhead);
         assert!(half.air.overhead.distance(middle) < 1e-3, "{half:?}");
     }
-    // A weather that comes brings its clouds slowly.
+    // A weather that comes brings its clouds slowly, and they spread the light more and more.
     let thick = Colours {
         cover: 1.0,
+        spread: 1.0,
         ..weather
     };
+    let half = weather.toward(&thick, 0.5);
+    let sky = without_stars(civil(13 * 60), Some(&half));
+    assert_eq!((half.spread(), sky.spread), (0.5, 0.5));
+    assert_eq!(without_stars(civil(13 * 60), None).spread, 0.0);
     let shares = [0.0, 0.25, 0.5, 0.75, 1.0].map(|share| weather.toward(&thick, share).clear());
     assert_eq!([shares[0], shares[4]], [1.0, 0.0]);
     assert!(shares.is_sorted_by(|one, next| one >= next), "{shares:?}");

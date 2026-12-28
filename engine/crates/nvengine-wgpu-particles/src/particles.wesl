@@ -8,7 +8,7 @@ import bevy_pbr::render::{mesh_functions::get_tag, mesh_view_bindings::view};
 @if(LIT)
 import bevy_pbr::render::{mesh_types::MESH_FLAGS_SHADOW_RECEIVER_BIT, pbr_types::pbr_input_new};
 @if(LIT)
-import nvengine_wgpu_seam::{light::lit, numbers::by_power, place::before_fog};
+import nvengine_wgpu_seam::{light::lit_with, numbers::by_power, place::before_fog};
 import nvengine_wgpu_seam::place::{ViewValues, added_behind_fog, behind_fog, multiplied_behind_fog};
 @if(SHINES)
 import nvengine_wgpu_seam::own_light::added;
@@ -125,7 +125,8 @@ fn with_light(colour: vec3<f32>, in: Seen) -> vec3<f32> {
     surface.N = normalize(surface.V + vec3(0.0, 1.0, 0.0));
     surface.world_normal = surface.N;
     surface.flags = MESH_FLAGS_SHADOW_RECEIVER_BIT;
-    return before_fog(lit(surface, values), values);
+    // Many of them lie over each other, and smoke has no edge on which one sees where a shadow ends.
+    return before_fog(lit_with(surface, values, 3u), values);
 }
 
 @fragment

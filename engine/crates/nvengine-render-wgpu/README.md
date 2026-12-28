@@ -163,7 +163,7 @@ By day the light outside is that of the weather of the game, when there is one (
 
 **The fog** outside is mixed in the numbers of a screen too, as in a room: claim C40 of [the spec](../../../specs/weather/weather-climate-and-day.md), a `[hypothesis]`. That counts for land, things, people, plants, water, smoke and the sky alike, so none of them stands out of it.
 
-Under clouds `SkyState::clear` says how much of the light of the sun comes through as it is. With `graphics.soft-light-under-clouds` up to four fifths of the rest comes from all sides, so shadows are weak. Level ground gets as much light as before, because what is lost counts there with the height of the sun. The four fifths are a choice of this engine.
+Under clouds `SkyState::spread` says how much they spread the light of the sun. With `graphics.soft-light-under-clouds` they take up to half of it, and two thirds of what they take come down from the whole sky. `ViewValues::above` has what level ground gets of that, worked out in the same way as the light of the sun there, so under the thickest clouds open ground has a sixth less of the sun. How much of it comes to a surface says `clouds.wesl` of the [seam](../nvengine-wgpu-seam). The half and the two thirds are a choice of this engine.
 
 What this engine chose, because nothing is known about the game: how a cone gets darker, and the colour behind a room.
 

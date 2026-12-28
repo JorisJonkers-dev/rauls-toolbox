@@ -81,6 +81,7 @@ impl GameWeather {
             let cover = clouds::cover(weather, pictures);
             Some(Colours {
                 cover,
+                spread: clouds::spread(weather, cover),
                 ..Colours::of(weather)
             })
         };
@@ -162,6 +163,8 @@ pub struct Colours {
     fog: [Option<Thickness>; 2],
     /// How much of the sky the clouds hide, from 0 to 1.
     cover: f32,
+    /// How much they spread the light of the sun over it, from 0 to 1.
+    spread: f32,
 }
 
 impl Colours {
@@ -177,6 +180,7 @@ impl Colours {
             kinds: colours,
             fog: [&weather.fog_by_day, &weather.fog_by_night].map(Thickness::of),
             cover: 0.0,
+            spread: 0.0,
         }
     }
 
@@ -191,6 +195,7 @@ impl Colours {
             *fog = Thickness::between(*fog, to, share);
         }
         mixed.cover = mixed.cover.lerp(other.cover, share);
+        mixed.spread = mixed.spread.lerp(other.spread, share);
         mixed
     }
 
@@ -214,6 +219,11 @@ impl Colours {
     /// How much of the light of the sun comes through the clouds as it is.
     pub fn clear(&self) -> f32 {
         clouds::clear(self.cover)
+    }
+
+    /// How much of that light the clouds spread over the whole sky, as [`SkyState`](nvengine_render::SkyState::spread) has it.
+    pub const fn spread(&self) -> f32 {
+        self.spread
     }
 
     /// The light with the sun here. That of the sun and of the moon is as strong as if nothing stood in its way, also while

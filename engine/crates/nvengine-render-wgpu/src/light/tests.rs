@@ -233,14 +233,8 @@ fn the_light_of_a_room_takes_the_place_of_the_other_one_and_throws_no_shadow() {
     assert_eq!(around(&lighting), Vec3::splat(SKY * LightState::OF_A_SKY));
 }
 
-/// What level ground and a wall that faces the sun get from both lights, in the red part.
-fn on_ground_and_wall(strength: f32, from: Vec3, around: Vec3) -> [f32; 2] {
-    let across = from.x.hypot(from.z);
-    [from.y, across].map(|part| strength * part / PI + around.x)
-}
-
 #[test]
-fn under_thick_clouds_the_light_is_soft_and_level_ground_is_as_light_as_before() {
+fn thick_clouds_take_up_to_half_of_the_sun_and_two_thirds_of_that_come_from_above() {
     let mut lighting = Lighting::new();
     let from = Vec3::new(0.8, 0.6, 0.0);
     let light = LightState {
@@ -248,7 +242,8 @@ fn under_thick_clouds_the_light_is_soft_and_level_ground_is_as_light_as_before()
         direct: Vec3::splat(1000.0),
         around: Vec3::splat(50.0),
     };
-    let mut under = |clear: f32, is_soft: bool, in_a_room: bool| {
+    // The strength of the sun, and what the clouds and the sun without them give to level ground.
+    let mut under = |spread: f32, is_soft: bool, is_of_weather: bool, in_a_room: bool| {
         let mut settings = lighting.app.world_mut().resource_mut::<Settings>();
         settings
             .set(SOFT_UNDER_CLOUDS.name(), SettingValue::Bool(is_soft))
@@ -256,33 +251,39 @@ fn under_thick_clouds_the_light_is_soft_and_level_ground_is_as_light_as_before()
         lighting.frame(|frame| {
             let sky = SkyState {
                 light,
-                clear,
+                clear: 0.0,
+                spread,
+                is_of_weather,
                 ..made_up_sky()
             };
             frame.sky = Some(Arc::new(sky));
             frame.place.light = in_a_room.then_some(light);
         });
-        let around = lighting.app.world().resource::<ViewValues>().around;
+        let view = *lighting.app.world().resource::<ViewValues>();
         let (strength, seen_from, _) = lighting.sun();
         assert!(seen_from.distance(from) < 1e-5);
-        (strength, on_ground_and_wall(strength, from, around))
+        (strength, view.above, on_level(light, &view).x)
     };
-    let (_, [ground, wall]) = under(1.0, true, false);
-    // The option is off, or no cloud is there.
-    for (clear, is_soft) in [(0.0, false), (0.5, false), (1.0, true)] {
-        assert_eq!(under(clear, is_soft, false), (1000.0, [ground, wall]));
+    // The option is off, or no cloud spreads anything, whatever hides the sun.
+    for (spread, is_soft) in [(1.0, false), (0.5, false), (0.0, true)] {
+        let (strength, above, _) = under(spread, is_soft, true, false);
+        assert_eq!((strength, above), (1000.0, Vec3::ZERO));
     }
-    for (clear, strength) in [(0.5, 600.0), (0.0, 200.0)] {
-        let (left, [soft_ground, soft_wall]) = under(clear, true, false);
-        assert!((left - strength).abs() < 0.01, "{left} of {strength}");
-        assert!(
-            (soft_ground - ground).abs() < 0.01,
-            "{soft_ground} {ground}"
-        );
-        assert!(soft_wall < wall, "{soft_wall} {wall}");
+    for is_of_weather in [false, true] {
+        for (spread, strength) in [(0.2, 900.0), (1.0, 500.0)] {
+            let (left, above, level) = under(spread, true, is_of_weather, false);
+            assert!((left - strength).abs() < 0.01, "{left} of {strength}");
+            let expected = level * (1000.0 - strength) / 1000.0 * 2.0 / 3.0;
+            assert!((above - expected).abs().max_element() < 0.01, "{above}");
+        }
     }
+    // The number of the sun gets less with the angle, so level ground has less of its light than by the angle alone.
+    let [light, number] = [false, true].map(|of_weather| under(1.0, true, of_weather, false).2);
+    assert!((light - 1000.0 * from.y / PI).abs() < 0.01, "{light}");
+    assert!(number < 0.9 * light, "{number} of {light}");
     // The clouds of the sky are nothing to a room.
-    assert_eq!(under(0.0, true, true).0, 1000.0);
+    let (strength, above, _) = under(1.0, true, true, true);
+    assert_eq!((strength, above), (1000.0, Vec3::ZERO));
 }
 
 #[test]

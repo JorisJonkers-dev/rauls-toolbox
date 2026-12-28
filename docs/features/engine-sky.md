@@ -94,11 +94,16 @@ In a program of the engine there are six [settings](engine-settings.md):
   the one go over into those of the next. Which layer is where, how fast it moves and to which side is a guess `[hypothesis]`. Nothing is
   drawn in place of a picture that your files do not have. A made-up world without a weather has no clouds.
 - **Under thick clouds the sky is grey, and the sun and the moon are not seen.** Then the air has the colours of the weather and not the
-  blue of the real sky, and no beam of light stands in it. How thick they are comes from the pictures of the weather. A good half of the
+  blue of the real sky, and no beam of light stands in it. How thick they are comes from the pictures of the weather. Nearly half of the
   weathers of both games are that thick, and under all others the sky stays as it was. Where the change begins is a choice of this
   engine.
-- **With the enhanced look the light is soft under thick clouds** (`graphics.soft-light-under-clouds`): shadows are weak, and the ground
-  is as light as before. With the original look they are as hard as under a blue sky.
+- **With the enhanced look the light is soft under a grey sky** (`graphics.soft-light-under-clouds`). In a rainy, snowy or cloudy weather
+  with thick clouds half of the sunlight is taken. Two thirds of that come down from the whole sky, so the shadow of a post is weak and
+  the ground is about a sixth darker. A wall in the sun gets half of it, an underside nothing, and a room under a roof gets no lighter by
+  clouds. Nor does a side that is turned away from the sun, because only the shadows of the sun tell the engine where something is over a
+  place.
+  The usual fine weather of both games has clouds too and keeps its hard shadows: there it is at most a tenth. That it has them in the
+  games is a guess `[hypothesis]`. With the original look shadows are as hard under every sky.
 - **Each place colours the picture as the game says.** A desert is warm and sandy, a room has a tint of its own, and the weather
   changes it from the morning over noon to the night. That is so in both looks, and the sky gets the same colours as the land.
   How the game works out the colours is a guess `[hypothesis]`, chosen by its picture. With **Colour filter**

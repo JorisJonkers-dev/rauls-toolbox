@@ -45,7 +45,7 @@ pub struct News {
     pub clouds: Option<CloudsState>,
     /// The light from one side in the last frame, and whether it throws shadows. Nothing under the plain sky.
     pub sun: Option<(LightState, bool)>,
-    /// How much of that light the clouds spread over the whole sky, from 0 to 1.
+    /// How much the clouds spread that light over the whole sky, from 0 to 1.
     pub spread: f32,
     /// The states of the lamps that are new or other, and nothing for those that are gone.
     pub lamps: BTreeMap<SourceId, Option<LampState>>,
@@ -65,7 +65,7 @@ impl News {
         // The light of a room throws no shadow: claim C7 of `specs/light/rooms-and-lamps.md`, a `[hypothesis]`.
         self.sun = light.map(|light| (light, !self.view.is_a_room));
         self.spread = match &frame.sky {
-            Some(sky) if place.light.is_none() => 1.0 - sky.clear,
+            Some(sky) if place.light.is_none() => sky.spread,
             _ => 0.0,
         };
         if place.light.is_none() {

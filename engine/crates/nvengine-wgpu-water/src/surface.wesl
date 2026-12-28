@@ -327,7 +327,7 @@ fn from_below(place: vec3<f32>, to_eye: vec3<f32>, surface: Ruffle) -> vec4<f32>
     let in_air = sqrt(max(1.0 - aslant, 0.0));
     let share = share_of_mirror(in_air);
     let mirrored = select(share, 1.0, aslant >= 1.0);
-    let colour = around_in_water(water, reflect(-to_eye, normal), values.around.rgb);
+    let colour = around_in_water(water, reflect(-to_eye, normal), values.around.rgb + values.above.rgb);
     return vec4(colour * mirrored, mirrored);
 }
 
@@ -348,7 +348,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let ground = ground_below(place, in.position, refract(-to_eye, normal, 1.0 / DENSE));
     let hidden = hides(water.shallow.a, water.above, ground.way);
     let colour = mix(water.shallow.rgb, water.deep.rgb, depth_of(water.above, ground.way));
-    let light = light_on_level(values.around.rgb);
+    let light = light_on_level(values.around.rgb + values.above.rgb);
     let lit = from_here(shown(by_power(colour) * light), place);
 
     // From far away one looks at the sides of waves that turn to the eye, and not along the water.

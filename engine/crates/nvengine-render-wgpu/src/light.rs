@@ -31,8 +31,8 @@ use bevy::math::{EulerRot, Quat, Vec3};
 use bevy::transform::components::Transform;
 use nvengine_looks::{Line, add_line};
 use nvengine_loop::Stage;
-use nvengine_render::LightState;
 use nvengine_render::place::{LampState, SourceId};
+use nvengine_render::{LightState, light_of_number};
 use nvengine_settings::{SettingDef, SettingKey, Settings, declare};
 use nvengine_wgpu_seam::{PartSystems, SceneLamp, SceneSun, Sunlight, ViewValues};
 
@@ -44,9 +44,12 @@ pub const NATURAL_SHADING: SettingKey<bool> = SettingKey::new("graphics.natural-
 
 /// Whether the light of the sun is soft under thick clouds.
 pub const SOFT_UNDER_CLOUDS: SettingKey<bool> = SettingKey::new("graphics.soft-light-under-clouds");
-/// So much of the light of the sun comes from the whole sky under the thickest clouds. With all of it nothing would have a shadow, and
-/// no wall would look solid.
-const SPREAD: f32 = 0.8;
+/// So much of the light of the sun the thickest clouds take from it. The colours of a weather are those of its light under its clouds
+/// already, so this is only about where the light comes from.
+const TAKEN: f32 = 0.5;
+/// So much of what they take comes down from the whole sky, and the rest is lost: a covered day is darker. Under the thickest clouds
+/// level ground has a sixth less light of the sun.
+const COMES_DOWN: f32 = 2.0 / 3.0;
 
 /// The sun in lux and the light of the sky in candela per square metre. They are a choice of this
 /// engine and say nothing about the game. Together they show a white surface that faces the sun as
@@ -111,8 +114,8 @@ fn def() -> SettingDef {
 }
 
 fn soft_def() -> SettingDef {
-    let about = "Under thick clouds most of the sunlight comes from the whole sky, so shadows are soft and weak. The ground is as \
-                 light as before. Without it things throw the same hard shadow under a grey sky as under a blue one, as in the game.";
+    let about = "Under a grey sky up to half of the sunlight is taken, and most of that comes from the whole sky. So small shadows are \
+                 soft and weak, and what is under a roof gets no lighter. Without it things throw the same hard shadow under every sky.";
     SettingDef::switch(SOFT_UNDER_CLOUDS, "Soft light under clouds", about, false)
         .graphics_addition()
 }
@@ -169,24 +172,25 @@ fn shadows() -> CascadeShadowConfig {
     shadows.build()
 }
 
-/// The light from one side that is left when clouds spread this much of it, and what comes from all sides instead, in candela per
-/// square metre. Level ground gets as much from both as it had from the one.
-fn spread(light: LightState, by: f32) -> (LightState, Vec3) {
-    let lost = light.direct * by;
-    let left = LightState {
-        direct: light.direct - lost,
-        ..light
-    };
-    (left, lost * light.from.y.max(0.0) / PI)
-}
-
-/// How much the clouds of this frame spread, when the player wants to see that.
-fn spreads(news: &News, settings: &Settings) -> f32 {
+/// How much of the light from one side the clouds of this frame take, when the player wants to see that.
+fn taken(news: &News, settings: &Settings) -> f32 {
     if news.spread > 0.0 && settings.get(SOFT_UNDER_CLOUDS) {
-        news.spread * SPREAD
+        news.spread * TAKEN
     } else {
         0.0
     }
+}
+
+/// What a level white surface gives back of the light from one side when no cloud takes any, in candela per square metre. The surfaces
+/// add that light to the one around in the same way: `light.wesl` of the seam.
+fn on_level(light: LightState, view: &ViewValues) -> Vec3 {
+    let height = light.from.y.max(0.0);
+    let full = light.direct / PI;
+    if view.sunlight != Sunlight::ByNumbers {
+        return full * height;
+    }
+    let [shade, both] = [view.around, view.around + full].map(|light| light.powf(1.0 / 2.2));
+    light_of_number(shade.lerp(both, height)) - view.around
 }
 
 /// Turns the one light to where it comes from, when it is another one than before.
@@ -197,8 +201,9 @@ fn shine(
 ) {
     let now = lights.inbox.with(|news| {
         let (light, has_shadows) = news.sun?;
-        let (light, _) = spread(light, spreads(news, &settings));
-        Some((light, has_shadows))
+        let left = 1.0 - taken(news, &settings);
+        let direct = light.direct * left;
+        Some((LightState { direct, ..light }, has_shadows))
     });
     if lights.sun == now {
         return;
@@ -316,16 +321,17 @@ fn spot(lamp: &LampState, before: SpotLight) -> Option<(SpotLight, Transform)> {
 
 /// Writes what every surface shares, before a part reads it.
 fn share(lights: Res<'_, Lights>, settings: Res<'_, Settings>, mut values: ResMut<'_, ViewValues>) {
-    let mut now = lights.inbox.with(|news| {
+    let now = lights.inbox.with(|news| {
         let mut view = news.view;
-        if let Some((light, _)) = news.sun {
-            view.around += spread(light, spreads(news, &settings)).1;
+        if view.sunlight == Sunlight::ByNumbers && settings.get(NATURAL_SHADING) {
+            view.sunlight = Sunlight::AsLight;
+        }
+        let taken = taken(news, &settings);
+        if let Some((light, _)) = news.sun.filter(|_| taken > 0.0) {
+            view.above = on_level(light, &view) * taken * COMES_DOWN;
         }
         view
     });
-    if now.sunlight == Sunlight::ByNumbers && settings.get(NATURAL_SHADING) {
-        now.sunlight = Sunlight::AsLight;
-    }
     if *values != now {
         *values = now;
     }

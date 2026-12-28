@@ -27,11 +27,21 @@ import bevy_pbr::render::{
     view_transformations::position_world_to_view,
 };
 import bevy_render::maths::PI;
-import nvengine_wgpu_seam::{falloff::lamp_falloff, numbers::{POWER, by_power}, place::{Pixel, ViewValues}};
+import nvengine_wgpu_seam::{
+    clouds::{Under, from_above}, falloff::lamp_falloff, numbers::{POWER, by_power}, place::{Pixel, ViewValues},
+};
 
 /// The pixel with the light of the sun and of every lamp that reaches it, and with the part of the light around that it
 /// gives back. The colour of the surface has to be a power already: `numbers.wesl`. That of its glow is as a texture gives it.
 fn lit(surface: PbrInput, values: ViewValues) -> Pixel {
+    return lit_with(surface, values, LOOKS);
+}
+
+/// In so many spots around a pixel it is looked for the sun under clouds: `clouds.wesl`.
+const LOOKS: u32 = 12u;
+
+/// The same with another number of them.
+fn lit_with(surface: PbrInput, values: ViewValues, looks: u32) -> Pixel {
     let material = surface.material;
     let colour = material.base_color.rgb;
     let facing = max(dot(surface.N, surface.V), 0.0001);
@@ -55,7 +65,12 @@ fn lit(surface: PbrInput, values: ViewValues) -> Pixel {
     // The lamps come first. The other way round the software driver of Mesa (llvmpipe) crashes in a surface with holes.
     let lamps = of_lamps(surface, &input, view_z, has_shadows, values);
     let suns = of_suns(surface, &input, view_z, has_shadows, values);
-    let light = on_white(suns.white, lamps.white, values) * input.diffuse_color + suns.back + lamps.back;
+    var white = on_white(suns.white, lamps.white, values);
+    if any(values.above.rgb > vec3(0.0)) {
+        let under = Under(surface.world_position.xyz, surface.world_normal, view_z, has_shadows, looks);
+        white += values.above.rgb * from_above(under, surface.N) * surface.diffuse_occlusion;
+    }
+    let light = white * input.diffuse_color + suns.back + lamps.back;
 
     // A rough surface gives back the light around by its colour. A glossy one mirrors it too, as Bevy's own material does.
     let mirrored = calculate_F0(colour, material.metallic, material.reflectance);

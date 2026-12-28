@@ -38,6 +38,8 @@ mod sky;
 mod surfaces;
 #[path = "picture/turned.rs"]
 mod turned;
+#[path = "picture/under_clouds.rs"]
+mod under_clouds;
 #[path = "../examples/first_picture/world.rs"]
 mod world;
 
@@ -145,6 +147,10 @@ fn all_steps() {
     step(
         "the light of a weather is added in the numbers of a file",
         light::of_a_weather,
+    );
+    step(
+        "the light of a covered sky comes from above and not under a roof",
+        light::under_a_covered_sky,
     );
     step(
         "what a colour shows is its number multiplied with that of the light",

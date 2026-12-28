@@ -14,6 +14,7 @@ import bevy_pbr::render::{
     shadows::{get_cascade_index, world_to_directional_light_local},
     view_transformations::{position_world_to_clip, position_world_to_view},
 };
+import bevy_render::maths::PI;
 import nvengine_wgpu_plants::stand::{Corner, kind, leaf, standing, values};
 import nvengine_wgpu_seam::{light::of_lamps_alone, numbers::by_power, place::{Pixel, in_place}};
 
@@ -106,6 +107,8 @@ fn of_sun(surface: PbrInput, view_z: f32, crown_reach: f32) -> vec3<f32> {
     // The green and the yellow of a leaf come through, and the blue stays in it.
     let deep = colour * mix(vec3(1.0), colour / brightest, 0.7);
     let has_shadows = (surface.flags & MESH_FLAGS_SHADOW_RECEIVER_BIT) != 0u;
+    // Plants have one look into the map of the sun for the light of clouds too.
+    let of_clouds = colour * values.above.rgb * (0.5 + 0.5 * surface.N.y) * PI;
     var sum = vec3(0.0);
     for (var id = 0u; id < lights.n_directional_lights; id++) {
         let sun = &lights.directional_lights[id];
@@ -116,6 +119,7 @@ fn of_sun(surface: PbrInput, view_z: f32, crown_reach: f32) -> vec3<f32> {
             let against = saturate(dot(-surface.V, to_sun));
             light += deep * kind.look.y * (0.12 + 0.5 * against * against + 0.9 * pow(against, 12.0));
         }
+        light = light * (*sun).color.rgb + of_clouds;
         if all(light <= vec3(0.0)) {
             continue;
         }
@@ -124,10 +128,10 @@ fn of_sun(surface: PbrInput, view_z: f32, crown_reach: f32) -> vec3<f32> {
             // the crown where the sun is.
             light *= sunlit(id, surface.world_position.xyz + to_sun * crown_reach * 1.3, surface.world_normal, view_z);
         }
-        sum += light * (*sun).color.rgb;
+        sum += light;
     }
     // What a surface gives back goes to all sides.
-    return sum * 0.3183099;
+    return sum / PI;
 }
 
 /// How much of the sun reaches this place, from 0 to 1.

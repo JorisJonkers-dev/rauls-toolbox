@@ -349,6 +349,7 @@ fn add_sky(hash: &mut StateHash, sky: &SkyState) {
         milky_way,
         light,
         clear,
+        spread,
         is_of_weather,
     } = sky;
     let AirState {
@@ -421,6 +422,7 @@ fn add_sky(hash: &mut StateHash, sky: &SkyState) {
     vector(hash, direct, LIGHT);
     vector(hash, around, LIGHT);
     hash.rounded(*clear, LIGHT);
+    hash.rounded(*spread, LIGHT);
     hash.put(is_of_weather);
 }
 
@@ -495,6 +497,7 @@ pub fn made_up_sky() -> SkyState {
             around: Vec3::splat(300.0),
         },
         clear: 0.75,
+        spread: 0.25,
         is_of_weather: false,
     }
 }
@@ -590,7 +593,7 @@ mod tests {
         real.sky = Some(Arc::new(made_up_sky()));
         assert_eq!(
             of(&real).to_hex(),
-            "636d728fa1f5804f94e963e8e39625a229eb73d770f09895ab0e9d088ddbe4a4"
+            "dbd89b146414d58b8a906bc0c5257f59fa673d0b51940565351357ecf3eec81e"
         );
     }
 
@@ -665,7 +668,7 @@ mod tests {
     #[test]
     fn every_part_of_the_sky_counts() {
         // One for each number, colour and picture in it. A star and a planet have the same parts.
-        let changes: [fn(&mut SkyState); 37] = [
+        let changes: [fn(&mut SkyState); 38] = [
             |sky| sky.air.overhead.z = 0.625,
             |sky| sky.air.horizon.z = 0.625,
             |sky| sky.air.glow.z = 0.625,
@@ -702,6 +705,7 @@ mod tests {
             |sky| sky.light.direct.z = 1000.0,
             |sky| sky.light.around.z = 200.0,
             |sky| sky.clear = 0.5,
+            |sky| sky.spread = 0.5,
             |sky| sky.is_of_weather = true,
         ];
         let real = |sky| SceneFrame {

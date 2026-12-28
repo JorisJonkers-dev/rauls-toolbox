@@ -175,7 +175,7 @@ as values with a type and a range (D40, package E10 of existing-mods.md).
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Sun, moon, the light of a room | `lighting.sunlight`, `moonlight`, `room_light`, `ambient_light` | the light at night came from where the sun is | sun and moon under the real sky, in the light of the weather by day | #577, #592, #748, V3 | in the frame | none | as the files say | records |
 | Shading as in the real world | `lighting.sunlight` | numbers of the screen are added, so a side that the sun grazes is dark | #748 | #748 | in the frame | `graphics.natural-shading` | off | nothing |
-| Soft light under a grey sky | `sky.clouds` | the same hard shadows under every sky `[hypothesis]` | #755 | V3 | in the frame | `graphics.soft-light-under-clouds` | off | nothing |
+| Soft light under a grey sky | `sky.clouds` | the same hard shadows under every sky `[hypothesis]` | #755 | V3 | twelve looks into the map of the sun for each pixel, under clouds only | `graphics.soft-light-under-clouds` | off | nothing |
 | Lamps as true sources: colour, radius, fade, flicker | `lighting.lamps`, `spotlights`, `flicker_and_pulse`, `negative_lamps` | as the record says | no | #577, #592 | in the frame | `graphics.light-distance` | all | records |
 | Many lamps on one surface | `lighting.many_lamps` | the land took 3 | no | #592 | in the frame | none | all of them, as a correction | nothing |
 | Shadows of the sun and the moon | `shadows.sun_shadows`, `shadow_steps` | none of the world | 3 steps to 150 m | G7 for the steps | 1.1 ms in the frame | `graphics.shadow-quality`: off, low, medium, high, for 2, 3 and 4 steps | on with the real sky | nothing |

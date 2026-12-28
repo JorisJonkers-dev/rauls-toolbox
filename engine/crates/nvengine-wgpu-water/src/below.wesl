@@ -43,6 +43,6 @@ fn fragment(in: Corner) -> @location(0) vec4<f32> {
     }
     let through = max(far - near, 0.0) * length(way);
     let hidden = water.below.z * depth_of(water.below, through);
-    let colour = around_in_water(water, normalize(way), values.around.rgb);
+    let colour = around_in_water(water, normalize(way), values.around.rgb + values.above.rgb);
     return vec4(colour * hidden, hidden);
 }

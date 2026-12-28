@@ -586,6 +586,7 @@ fn shine(
     };
     if wanted == Weather::Grey {
         ours.clear = 0.0;
+        ours.spread = 1.0;
         ours.air = AirState {
             overhead: GREY,
             horizon: GREY,

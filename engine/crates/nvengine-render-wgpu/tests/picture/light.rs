@@ -30,7 +30,7 @@ use nvsim_world::Space;
 use nvsim_world::commands::enable;
 
 use super::world::thing;
-use super::{Shown, lit, seen};
+use super::{Shown, lit, seen, under_clouds};
 
 /// The slot of the plugin, and what is in it.
 const SLOT: u32 = 4;
@@ -38,6 +38,7 @@ const ROOM: u32 = 1;
 const BOARD: u32 = 0x10;
 const BLOCK: u32 = 0x11;
 const GREYS: u32 = 0x12;
+const SHED: u32 = 0x13;
 
 /// How far the board goes to each side, in metres. It stands in the middle and faces south.
 const HALF: f32 = 6.0;
@@ -54,7 +55,7 @@ const ROUNDS: f32 = 3.0;
 
 /// The plugin with the board and the cube.
 pub fn plugin() -> PluginFile {
-    let base = [BOARD, BLOCK, GREYS].map(|number| {
+    let base = [BOARD, BLOCK, GREYS, SHED].map(|number| {
         let path = format!("made\\light{number}.nif\0");
         object(number).sub(b"MODL", path.as_bytes())
     });
@@ -62,6 +63,7 @@ pub fn plugin() -> PluginFile {
         thing(0x100, BOARD, Vec3::ZERO, [0.0; 3], 1.0),
         thing(0x101, BLOCK, BESIDE, [0.0; 3], 1.0),
         thing(0x102, GREYS, BELOW, [0.0; 3], 1.0),
+        thing(0x103, SHED, under_clouds::SHED, [0.0; 3], 1.0),
     ];
     let room = RecordSpec::new(b"CELL", ROOM).sub(b"DATA", &[1]);
     PluginFile::new()
@@ -86,6 +88,7 @@ pub fn files() -> Vec<(String, Vec<u8>)> {
         (GREYS, greys.collect()),
         (BOARD, vec![square(Vec3::Z, Vec3::ZERO, HALF, [1.0; 3])]),
         (BLOCK, block.to_vec()),
+        (SHED, under_clouds::parts()),
     ];
     let file = |(number, parts)| {
         let left_out = Vec::new();
@@ -102,7 +105,7 @@ fn grey_at(column: u8) -> Vec3 {
 }
 
 /// An upright square of one colour that faces this way. The numbers are metres of the scene.
-fn square(way: Vec3, middle: Vec3, half: f32, [r, g, b]: [f32; 3]) -> ModelPart {
+pub fn square(way: Vec3, middle: Vec3, half: f32, [r, g, b]: [f32; 3]) -> ModelPart {
     let right = Vec3::Y.cross(way) * half;
     let up = Vec3::Y * half;
     let corners = [-right - up, right - up, right + up, -right + up];
@@ -545,6 +548,10 @@ pub fn of_a_weather(shown: &mut Shown) {
         shown.set(NATURAL_SHADING.name(), SettingValue::Bool(false));
         shown.app.insert_resource(Sky(None));
     });
+}
+
+pub fn under_a_covered_sky(shown: &mut Shown) {
+    under_clouds::from_above(shown, Space::Inside(id(SLOT, ROOM)));
 }
 
 /// The middle of the board is five metres from the camera.

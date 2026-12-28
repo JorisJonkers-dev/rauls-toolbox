@@ -92,6 +92,7 @@ pub fn sky(
             around: look.around,
         },
         clear,
+        spread: weather.map_or(0.0, Colours::spread),
         is_of_weather: weather.is_some(),
     }
 }

@@ -2,10 +2,16 @@
 
 //! The camera in the water, and on its way into it.
 
+use std::f32::consts::FRAC_PI_2;
+
+use bevy::app::Update;
+use bevy::ecs::schedule::IntoScheduleConfigs;
+use bevy::ecs::system::ResMut;
 use bevy::math::{Quat, Rect, Vec3};
 use nvdata_resolve::FormId;
 use nvengine_render::place::{WaterId, WaterLook, WaterSurface};
 use nvengine_wgpu_seam::alone::SIDE;
+use nvengine_wgpu_seam::{PartSystems, ViewValues};
 
 use crate::lake::{Lake, at, id, level, still};
 
@@ -82,11 +88,10 @@ pub fn from_below() {
     let mut lake = lake();
     let ceiling = bevy::transform::components::Transform::from_xyz(0.0, 3.0, 0.0);
     lake.block(Vec3::new(90.0, 0.1, 90.0), ceiling, [0.7, 0.0, 0.0]);
-    let up = std::f32::consts::FRAC_PI_2;
     let look = |lake: &mut Lake, side: f32| {
         let picture = lake.picture(
             Vec3::Y * -2.0,
-            Quat::from_rotation_x(up - side.to_radians()),
+            Quat::from_rotation_x(FRAC_PI_2 - side.to_radians()),
         );
         at(&picture, SIDE / 2, SIDE / 2)
     };
@@ -103,6 +108,36 @@ pub fn from_below() {
         outside[0] < 5 && outside[2] > 100,
         "one sees water: {outside:?}"
     );
+}
+
+/// Light that clouds send down is light around for water: with half of the light around in its place the picture stays the same, seen
+/// from the air, in the water and at the surface from below.
+pub fn under_clouds() {
+    let pictures = |are_clouds: bool| {
+        let mut lake = lake();
+        if are_clouds {
+            let send_down = |mut values: ResMut<'_, ViewValues>| {
+                values.around *= 0.5;
+                values.above = values.around;
+            };
+            lake.0.add_systems(Update, send_down.after(PartSystems));
+        }
+        [(10.0, -FRAC_PI_2), (-2.0, 0.0), (-2.0, FRAC_PI_2 - 0.93)]
+            .map(|(height, up)| lake.picture(Vec3::Y * height, Quat::from_rotation_x(up)))
+    };
+    let [clear, cloudy] = [false, true].map(pictures);
+    for (from, (clear, cloudy)) in ["the air", "in it", "below"]
+        .into_iter()
+        .zip(clear.iter().zip(&cloudy))
+    {
+        assert!(
+            at(clear, SIDE / 2, SIDE / 2)[2] > 60,
+            "water is seen from {from}"
+        );
+        let most = clear.iter().flatten().zip(cloudy.iter().flatten());
+        let most = most.map(|(a, b)| a.abs_diff(*b)).max();
+        assert!(most <= Some(1), "{most:?} from {from}");
+    }
 }
 
 /// Far water is seen where a lake goes on behind the near cells. A water in the hills is over the eye, and far away there is always

@@ -14,12 +14,12 @@ use std::sync::Arc;
 use bevy::ecs::change_detection::DetectChangesMut;
 use bevy::ecs::resource::Resource;
 use bevy::ecs::system::{Res, ResMut};
-use bevy::math::{Vec2, Vec3};
+use bevy::math::{FloatExt, Vec2, Vec3};
 use nvdata_resolve::FormId;
 use nvengine_loop::RunningGame;
 use nvengine_render::light_of_number;
 use nvengine_render::place::{CloudState, CloudsState};
-use nvsim_weather::forms::weather::Weather;
+use nvsim_weather::forms::weather::{Class, Weather};
 
 use super::{WeatherNow, by_number, filled};
 use crate::look::smooth;
@@ -35,9 +35,15 @@ const SPEED: f32 = 2550.0;
 /// The layers that reach over the whole sky. The other two stand along the horizon: claim C41.
 const DOMES: [usize; 2] = [0, 3];
 /// Clouds that hide less of the sky than this change nothing under them, and with more than this one sees no sun. Between the
-/// weathers of both games is a gap there: 48 of the 109 hide at most 0.42 of it, and all others at least 0.72 `[observed]`, by the
+/// weathers of both games is a gap there: 57 of the 109 hide at most 0.42 of it, and all others at least 0.72 `[observed]`, by the
 /// pictures and C41.
 const THICK: [f32; 2] = [0.45, 0.8];
+/// The clouds of a fine weather spread only this part of the light that those of a rain do, also when no sun is seen through them. That
+/// the usual weather of both games has clouds and still hard shadows is a `[hypothesis]`.
+const FINE: f32 = 0.2;
+/// Clouds that hide more of the sky than the first hide the sun in a fine weather too, and with the second they do it wholly. No fine
+/// weather of both games is between 0.9 and 1 `[observed]`.
+const CLOSED: [f32; 2] = [0.92, 1.0];
 
 /// How thick each picture of clouds is on the whole, from 0 to 1, by its path in the game. Whoever reads the files writes it, and
 /// until then a picture counts as clear.
@@ -62,6 +68,18 @@ pub fn cover(weather: &Weather, pictures: &CloudPictures) -> f32 {
 /// How much of the light of the sun comes through as it is when the clouds hide this much of the sky.
 pub fn clear(cover: f32) -> f32 {
     1.0 - smooth(THICK[0], THICK[1], cover)
+}
+
+/// How much the clouds of a weather spread the light of the sun over the whole sky when they hide this much of it: from 0 to 1, where 1
+/// is as much as any clouds do. The class of the record says whether it is fine: claim C3.
+pub fn spread(weather: &Weather, cover: f32) -> f32 {
+    let is_grey = [Class::Cloudy, Class::Rainy, Class::Snow].map(|class| weather.is(class));
+    let most = if is_grey.contains(&true) {
+        1.0
+    } else {
+        FINE.lerp(1.0, smooth(CLOSED[0], CLOSED[1], cover))
+    };
+    most * (1.0 - clear(cover))
 }
 
 /// Where a picture of the record is among the files.

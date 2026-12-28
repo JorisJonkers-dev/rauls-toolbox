@@ -100,6 +100,10 @@ const TESTS: &[(&str, fn())] = &[
         below::from_below,
     ),
     (
+        "drawn::light_from_clouds_is_light_around_for_water",
+        below::under_clouds,
+    ),
+    (
         "drawn::far_water_is_seen_only_where_a_near_one_goes_on",
         below::far_away,
     ),
