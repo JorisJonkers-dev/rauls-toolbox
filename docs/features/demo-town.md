@@ -12,7 +12,7 @@ It is written as the files that a game has, a plugin and an archive, so the engi
 ## State
 
 Partly built. The plan of the town, the desert around it, the weathers, the files, the houses, the streets, the poles with their wires and
-lamps, the road stop, the cars, yards and furniture, and the city are there. The people come as a kit of their own; until it is there,
+lamps, the road stop, the cars, yards and furniture, the city, and the street of tomorrow are there. The people come as a kit of their own; until it is there,
 nobody is in the town and nothing else changes.
 
 ## How to use it
@@ -124,6 +124,23 @@ From the west to the east the houses are worn, kept, worn and broken. One lost i
 rooms; in another the floors hang from their steel. A fire went through some windows of the tower. At night a few windows, three street
 lamps and two signs have light.
 
+### The street of tomorrow
+
+What people of about 1950 thought every street would soon have, long broken. It stands in the town and in the city, where a place tells
+what happened:
+
+- a **coach** of fluted steel stopped between the diner and the road. Its door is open and one can walk through it. The bags of those who
+  waited stand in a row, a ball and books were left inside, and by the kettle and the lamp at its last bench someone lives there now. A
+  **telephone booth** beside it leans, and its receiver hangs on the cord;
+- the **bus** of the city lies on its side in the desert before the first houses, with sand against its roof;
+- **stops** with a wing for a roof along Meridian Avenue: one still has light, one hangs, and one has its tip on the ground;
+- booths at the corners, and two **telephones with a picture**, eggs of steel with a stool. On the glass of one rings of light still move;
+- **cars of tomorrow**: one with tall fins below a bubble of glass, one whose hood is open over a machine that nobody can explain and that still
+  glows, and one that floated and lies on its belly;
+- **machines**: cold Sunup, a box for *The Meridian Call*, parking meters, a street clock that stopped, a robot that swept Alder Street until its
+  cells were empty, robot policemen at two crossings, a rocket for children before the grocery, and lamps with rings;
+- **signs**: a comet and an atom of glass tubes of which about half still burn, posters, and before the hole a board that shows the city as it was to be.
+
 ### A new kit
 
 A kit is a folder below `crates/nvdev-town/src/kits/` with a `mod.rs` that has `pub fn kit() -> &'static dyn Kit`. The build finds
@@ -133,9 +150,10 @@ it, and no list names it. The words that it is written in are in `crates/nvdev-t
 
 - A house costs more than the plan of the town gives it: from 38,000 to 54,000 triangles and not 18,000. The engine does not
   draw far models yet, so it draws all that is loaded as if one stood before it, also what is behind a house. Thirteen of the nineteen
-  views have more than the 1,000,000 triangles of the plan, and ten more than its 2,000 things. The most are 3.35 million and 9,744.
+  views have more than the 1,000,000 triangles of the plan, and ten more than its 2,000 things. The most are 3.51 million and 9,827.
 - From farther away than about 240 metres the city is not drawn at all.
 - The rooms do not know the hour: the light in them, and the day behind the panes, are the same at night.
+- A lamp cannot say that it burns only in the dark: those that burn at night burn by day too.
 - The road stop has up to a fifth more things to draw in a view than the plan gives it, and a car up to 16,000 triangles and not 12,000.
 - The weathers are in the files, and [the sky of the engine](engine-sky.md) does not read them yet: each view has a clear sky, also
   those in dust and in rain.
