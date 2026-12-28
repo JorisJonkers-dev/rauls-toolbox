@@ -3,13 +3,15 @@
 //! Where the kit puts its pieces in the town and between the town and the city. What stands in the streets of the city is put
 //! there by its own kit, which joins it with the cars and the lamps.
 
-use std::f32::consts::FRAC_PI_2;
+use std::f32::consts::{FRAC_PI_2, PI};
 
 use super::{coach, sand};
 
 use crate::kit::{Frame, Map, Name, Space, State, Town, turned};
 
+const NORTH: f32 = 0.0;
 const WEST: f32 = FRAC_PI_2;
+const SOUTH: f32 = PI;
 
 /// Where the last coach stopped: on its way from the diner to the road, with its door to the evening sun.
 const COACH: Frame = Frame {
@@ -57,6 +59,7 @@ impl Set<'_> {
 pub(super) fn everything(_map: &Map, town: &mut Town) {
     the_coach(town);
     the_fallen_bus(town);
+    stops(town);
 }
 
 /// The coach. Who waited put the bags in a row, and one of them was opened in a hurry. In it lies what somebody meant to come
@@ -78,6 +81,7 @@ fn the_coach(town: &mut Town) {
         &retro("coach_cells_1", Worn),
         Frame::at(-0.44, cushion, 4.52),
     );
+    set.put("stop_post", Worn, Frame::at(3.1, 0.0, -5.4).yaw(-WEST));
     for (piece, state, x, z, yaw) in [
         ("suitcase", Worn, 2.35, -3.3, 1.5),
         ("suitcase", Worn, 2.40, -2.7, 1.7),
@@ -147,4 +151,17 @@ fn the_fallen_bus(town: &mut Town) {
         at.at[1] = (sand::over([out, along]) - 0.02).max(0.0);
         set.thing(piece, state, at);
     }
+}
+
+/// Stops outside the city: one like a plate at the county road, and the posts along the way of the bus.
+fn stops(town: &mut Town) {
+    use State::{Broken, Ruined, Worn};
+    let mut set = Set {
+        town,
+        on: Frame::default(),
+    };
+    set.put("stop_2", Broken, Frame::at(-13.5, 0.0, 9.4).yaw(NORTH));
+    set.put("stop_post", Broken, Frame::at(-10.6, 0.0, 7.3).yaw(0.3));
+    set.put("stop_post", Ruined, Frame::at(6.2, 0.0, -92.0).yaw(SOUTH));
+    set.put("stop_post", Worn, Frame::at(-6.2, 0.0, -36.0));
 }

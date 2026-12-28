@@ -19,6 +19,7 @@ mod hull;
 mod look;
 mod place;
 mod sand;
+mod stops;
 #[cfg(test)]
 mod tests;
 
@@ -47,6 +48,7 @@ impl Kit for Retro {
                 vec![coach::coach("coach_9", state), bus::bus("bus_8", state)],
                 gear::pieces(state),
                 vec![sand::drift(state)],
+                stops::pieces(state),
             ]
             .concat()
         };

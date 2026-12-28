@@ -32,7 +32,7 @@ pub(super) const WEST_HALF: &str = "street_west";
 pub(super) const EAST_HALF: &str = "street_east";
 
 /// The block of the half of the city in which this is.
-const fn half(x: f32) -> &'static str {
+pub(super) const fn half(x: f32) -> &'static str {
     if x < 0.0 { WEST_HALF } else { EAST_HALF }
 }
 
@@ -389,6 +389,7 @@ pub(super) fn things(p: &mut Plan) {
             p.block(half(at[0]), |p| p.other("things", piece, state, here));
         }
     }
+    super::future::everything(p);
     strewn(p);
 }
 
