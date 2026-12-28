@@ -3,16 +3,13 @@
 // The stars of the original game. The names are those of `NightNumbers` in `dome.rs`.
 
 import bevy_pbr::render::mesh_view_bindings::view;
-import nvengine_wgpu_seam::{numbers::{to_light, to_number}, place::{ViewValues, added_to_sky}};
+import nvengine_wgpu_seam::{mixture::mixture::mixed, numbers::{to_light, to_number}, place::{ViewValues, hidden_sky}};
 
 struct Night {
     /// The number by which the picture is multiplied.
     stars: vec4<f32>,
     /// The direction of the moon, and the cosine of half of its width.
     moon: vec4<f32>,
-    /// The numbers of the sky behind the stars, high up and at the horizon.
-    overhead: vec4<f32>,
-    horizon: vec4<f32>,
 }
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var<uniform> night: Night;
@@ -42,8 +39,7 @@ fn fragment(in: Corner) -> @location(0) vec4<f32> {
     // The earth and the moon are in front of them.
     let is_seen = to.y > 0.0 && dot(to, night.moon.xyz) < night.moon.w;
     let star = to_number(seen.rgb) * seen.a * night.stars.rgb * select(0.0, 1.0, is_seen);
-    // The games add numbers, so this adds as much light as makes the sum of the two on a screen.
-    let sky = mix(night.overhead.rgb, night.horizon.rgb, pow(1.0 - saturate(to.y), 4.5));
-    let light = to_light(sky + star) - to_light(sky);
-    return vec4(added_to_sky(light, to.y, values), 0.0);
+    // The games add numbers, and so does the pass that this is drawn in. The fog hides a part of the number.
+    let left = 1.0 - hidden_sky(to.y, values);
+    return vec4(mixed(to_light(star * left)), 0.0);
 }

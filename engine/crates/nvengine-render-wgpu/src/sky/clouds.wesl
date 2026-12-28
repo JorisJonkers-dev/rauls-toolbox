@@ -3,7 +3,7 @@
 // One layer of clouds. The names are those of `CloudNumbers` in `clouds.rs`.
 
 import bevy_pbr::render::mesh_view_bindings::view;
-import nvengine_wgpu_seam::{numbers::{to_light, to_number}, place::{TO_AN_EYE, ViewValues, sky_in_fog}};
+import nvengine_wgpu_seam::{mixture::mixture::mixed, numbers::{to_light, to_number}, place::{ViewValues, sky_in_fog}};
 
 /// Two pictures, because one weather goes over into another.
 struct Clouds {
@@ -11,9 +11,6 @@ struct Clouds {
     colours: array<vec4<f32>, 2>,
     /// How far each picture moves in a second, as a part of its width and of its height.
     speeds: vec4<f32>,
-    /// The colours of the sky behind the clouds, straight up and at the horizon.
-    overhead: vec4<f32>,
-    horizon: vec4<f32>,
 }
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var<uniform> clouds: Clouds;
@@ -30,8 +27,6 @@ struct Corner {
     @location(1) place: vec2<f32>,
     /// The edges of a layer are thinner than its middle.
     @location(2) thick: f32,
-    /// The root of how bright the sky behind it is.
-    @location(3) behind: f32,
 }
 
 @vertex
@@ -50,10 +45,6 @@ fn vertex(
     out.thick = 1.0;
     @if(VERTEX_COLORS)
     out.thick = colour.a;
-    // As in `sky.wesl`, without what is around the sun and the moon.
-    let up = normalize(to).y;
-    let air = mix(clouds.overhead.rgb, clouds.horizon.rgb, pow(1.0 - saturate(up), 4.5));
-    out.behind = sqrt(dot(sky_in_fog(up, air, air, values), TO_AN_EYE));
     return out;
 }
 
@@ -61,16 +52,6 @@ fn vertex(
 fn picture(seen: vec4<f32>, colour: vec4<f32>) -> vec4<f32> {
     let thick = seen.a * colour.a;
     return vec4(to_number(seen.rgb) * colour.rgb * thick, thick);
-}
-
-/// How much of a cloud is mixed with the light of the sky, so that the screen shows the mixture of their two numbers.
-///
-/// The games mix numbers `[hypothesis]`, and here light is mixed, which makes a thin bright cloud look thicker. The number of a
-/// light is nearly its root, and with that nothing else has to be known than how bright the two are. A cloud that is thick, or as
-/// bright as the sky, stays as it is.
-fn by_numbers(thick: f32, colour: vec3<f32>, behind: f32) -> f32 {
-    let own = sqrt(dot(colour, TO_AN_EYE));
-    return thick * ((2.0 - thick) * behind + thick * own) / max(own + behind, 1.0e-6);
 }
 
 @fragment
@@ -83,5 +64,5 @@ fn fragment(in: Corner) -> @location(0) vec4<f32> {
     let above = saturate(up / max(fwidth(up), 1.0e-6) + 0.5);
     let light = to_light(both.rgb / max(both.a, 1.0e-6));
     let colour = sky_in_fog(up, light, light, values);
-    return vec4(colour, by_numbers(both.a * in.thick, colour, in.behind) * above);
+    return vec4(mixed(colour), both.a * in.thick * above);
 }
