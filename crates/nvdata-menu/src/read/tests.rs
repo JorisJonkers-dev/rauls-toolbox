@@ -418,6 +418,15 @@ fn files_are_put_in_as_deep_and_as_often_as_the_limits_say() {
     assert_eq!(shape(&large), "menu(a a)");
 }
 
+/// The menus of the games put a line or a frame in more than a hundred places, and what is at their end counts too.
+#[test]
+fn a_small_file_can_be_put_in_a_few_hundred_times() {
+    let menu = format!("<menu>{}<b/></menu>", "<include src='1'/>".repeat(300));
+    let doc = with(&menu, &[("1", "<a/>")]);
+    assert_eq!(faults(&doc), []);
+    assert_eq!(shape(&doc), format!("menu({}b)", "a ".repeat(300)));
+}
+
 #[test]
 fn the_elements_and_the_depth_count_through_the_files() {
     let limits = Limits {

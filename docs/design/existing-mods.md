@@ -224,7 +224,7 @@ What our readers do with them `today`. The last column is the package, or none.
 | Marks in animations that only kNVSE knows ([text-keys](../../specs/knvse/text-keys.md)) | `nvdata-nif` | Read as text, nobody acts on them | E8 |
 | Pictures for menus, several in one file | `nvengine-ui-bevy` | With #555 | none |
 | Operators in menu files that UIO adds `[hypothesis]` LIST | `nvdata-menu`, `nvsim-menu` | Read, and skipped when worked out | E4 |
-| Menu files | `nvdata-menu` | Up to 2 MiB, 20,000 parts and 64 files in one | E12 counts whether a real mod is larger |
+| Menu files | `nvdata-menu` | Up to 2 MiB, 20,000 parts and 1,000 files in one | E12 counts whether a real mod is larger |
 | Fonts | none | No | M5, E6 |
 | Files of trees and faces | `nvdata-tree`, `nvdata-face` | In part | V13, #504 |
 | Archives of the older or newer version (103, 105) | `nvdata-bsa` | Refused, and named | none: the original does not read them `[hypothesis]` |
