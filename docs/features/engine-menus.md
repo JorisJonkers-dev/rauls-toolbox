@@ -38,6 +38,8 @@ the settings were drawn out of the files of New Vegas and of Fallout 3, without 
 calls with which a mod asks for a menu, the model behind the pause menu of the two games, sharp letters of the games on a high screen,
 and every other menu of theirs.
 
+[The display while you play](engine-display.md) is out of the same files, and has a page of its own.
+
 [The loading screen](loading-screens.md) opens in every game that the engine plays. What the simulation does not have is left out and never made up:
 in a game that the engine runs, the pause menu shows the day, the clock, the moon, health and action points, and no level and no quest.
 The card of the last save in the main menu has no moon and no level. The example shows all of it, for a world that has it.
@@ -97,7 +99,8 @@ They are on the page **Interface**, but for the last one, which is under **Contr
 | **High contrast** (`ui.clear-colours`): white letters on black, and a frame around the line that you are on | on or off | off | at once |
 | **Menu style** (`ui.look`): how the menus look | `auto`, the modern one in the colours of the game that you play; `original`, closer to the menus of that game, with its own arrangement of the settings; `new-vegas`; `fallout-3`; `plain` | `auto` | at once |
 | **HUD colour** (`ui.colour.display`): the one colour of the menus, and that of what you see while you play | `auto`, that of the game; `amber`; `green`; `blue`; `white` | `auto` | at once |
-| **Menus** (`ui.menu-files`): whether the main menu, the pause menu and the settings are those of the game or ours | `game`, those of the game that you play, or of a mod that changes them; `mods`, ours except where a mod brings a menu; `ours`, always our own | `game` | at once |
+| **HUD opacity** (`ui.display-solid`) and **Crosshair** (`ui.crosshair`): how strong the display is while you play, and whether it has a crosshair | see [the display](engine-display.md#how-to-use-it) | 80, on | at once |
+| **Menus** (`ui.menu-files`): whether the main menu, the pause menu, the settings and the display while you play are those of the game or ours | `game`, those of the game that you play, or of a mod that changes them; `mods`, ours except where a mod brings a menu; `ours`, always our own | `game` | at once |
 | **Reduce motion** (`ui.less-motion`): nothing fades, and nothing moves by itself | on or off | off | at once |
 | **Loading spinner** (`ui.loading-spinner`) and **Loading screen hints** (`ui.loading-hints`): what turns while a place loads, and whether hints are shown | see [the loading screen](loading-screens.md#the-settings) | `auto`, on | with the next one |
 | `input.bind.ui.menu`: opens the pause menu while you play | keys and buttons | Escape; Start on a controller | at once |
