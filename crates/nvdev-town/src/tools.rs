@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! What this kit needs beside the tools of [`Part`]: sheets that bend, holes with a lip, what a lathe makes, planks with
+//! What cars, buses and things need beside the tools of [`Part`]: sheets that bend, holes with a lip, what a lathe makes, planks with
 //! their grain, and dice.
 
 use std::collections::HashMap;
@@ -9,32 +9,32 @@ use crate::kit::{Part, Surface, sine_and_cosine};
 use crate::map::noise::{chance, noise};
 use crate::write::Turn;
 
-pub(super) type Point = [f32; 3];
+pub(crate) type Point = [f32; 3];
 
 /// A count as a number. All counts here are small.
 #[allow(clippy::cast_precision_loss, reason = "a count of a few thousand")]
-pub(super) const fn real(count: usize) -> f32 {
+pub(crate) const fn real(count: usize) -> f32 {
     count as f32
 }
 
-pub(super) fn dot(a: Point, b: Point) -> f32 {
+pub(crate) fn dot(a: Point, b: Point) -> f32 {
     a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 }
 
-pub(super) fn less(a: Point, b: Point) -> Point {
+pub(crate) fn less(a: Point, b: Point) -> Point {
     [0, 1, 2].map(|n| a[n] - b[n])
 }
 
 /// The first and so many times the second.
-pub(super) fn plus(a: Point, b: Point, times: f32) -> Point {
+pub(crate) fn plus(a: Point, b: Point, times: f32) -> Point {
     [0, 1, 2].map(|n| a[n] + b[n] * times)
 }
 
-pub(super) fn mix(a: Point, b: Point, part: f32) -> Point {
+pub(crate) fn mix(a: Point, b: Point, part: f32) -> Point {
     [0, 1, 2].map(|n| a[n] + (b[n] - a[n]) * part)
 }
 
-pub(super) fn cross(a: Point, b: Point) -> Point {
+pub(crate) fn cross(a: Point, b: Point) -> Point {
     [
         a[1] * b[2] - a[2] * b[1],
         a[2] * b[0] - a[0] * b[2],
@@ -42,12 +42,12 @@ pub(super) fn cross(a: Point, b: Point) -> Point {
     ]
 }
 
-pub(super) fn long(a: Point) -> f32 {
+pub(crate) fn long(a: Point) -> f32 {
     dot(a, a).sqrt()
 }
 
 /// The same direction, one long. A direction without a length points up.
-pub(super) fn unit(a: Point) -> Point {
+pub(crate) fn unit(a: Point) -> Point {
     let far = long(a);
     if far < 1e-9 {
         [0.0, 1.0, 0.0]
@@ -57,7 +57,7 @@ pub(super) fn unit(a: Point) -> Point {
 }
 
 /// How far a point is outside a shape with straight sides whose corners go round either way. In it the number is below 0.
-pub(super) fn outside(corners: &[[f32; 2]], [x, y]: [f32; 2]) -> f32 {
+pub(crate) fn outside(corners: &[[f32; 2]], [x, y]: [f32; 2]) -> f32 {
     let (mut near, mut inner) = (f32::MAX, false);
     for (number, [ax, ay]) in corners.iter().enumerate() {
         let [bx, by] = corners[(number + 1) % corners.len()];
@@ -75,33 +75,33 @@ pub(super) fn outside(corners: &[[f32; 2]], [x, y]: [f32; 2]) -> f32 {
 
 /// Numbers by chance, which are the same for the same seed.
 #[derive(Debug, Clone)]
-pub(super) struct Dice {
+pub(crate) struct Dice {
     seed: u32,
     thrown: i32,
 }
 
 impl Dice {
-    pub(super) const fn new(seed: u32) -> Self {
+    pub(crate) const fn new(seed: u32) -> Self {
         Self { seed, thrown: 0 }
     }
 
     /// From 0 to 1.
-    pub(super) fn part(&mut self) -> f32 {
+    pub(crate) fn part(&mut self) -> f32 {
         self.thrown += 1;
         chance(self.thrown, 77, self.seed)
     }
 
-    pub(super) fn between(&mut self, low: f32, high: f32) -> f32 {
+    pub(crate) fn between(&mut self, low: f32, high: f32) -> f32 {
         low + (high - low) * self.part()
     }
 
     /// Up to this much to either side.
-    pub(super) fn about(&mut self, most: f32) -> f32 {
+    pub(crate) fn about(&mut self, most: f32) -> f32 {
         self.between(-most, most)
     }
 
     /// Whether something happens that does so in this part of all cases.
-    pub(super) fn is(&mut self, part: f32) -> bool {
+    pub(crate) fn is(&mut self, part: f32) -> bool {
         self.part() < part
     }
 
@@ -111,7 +111,7 @@ impl Dice {
         clippy::cast_sign_loss,
         reason = "a number from 0 up to a small count"
     )]
-    pub(super) fn one_of(&mut self, count: usize) -> usize {
+    pub(crate) fn one_of(&mut self, count: usize) -> usize {
         ((self.part() * real(count)) as usize).min(count - 1)
     }
 }
@@ -119,15 +119,15 @@ impl Dice {
 /// A smooth surface that a net of points pulls into its form: a cubic B-spline both ways. It goes through the edges of the
 /// net. The rows go along the first way and the columns along the second.
 #[derive(Debug, Clone)]
-pub(super) struct Net {
-    pub(super) rows: Vec<Vec<Point>>,
+pub(crate) struct Net {
+    pub(crate) rows: Vec<Vec<Point>>,
     /// Whether the first and the last column lie on the plane X 0, behind which the mirror image goes on.
-    pub(super) mirrored: [bool; 2],
+    pub(crate) mirrored: [bool; 2],
 }
 
 impl Net {
     /// The point at these parts of the two ways, from 0 to 1.
-    pub(super) fn at(&self, along: f32, around: f32) -> Point {
+    pub(crate) fn at(&self, along: f32, around: f32) -> Point {
         let [rows, columns] = [self.rows.len(), self.rows[0].len()];
         let (row, down) = span(along, rows);
         let (column, across) = span(around, columns);
@@ -181,7 +181,7 @@ fn ends(number: isize, count: usize, at: impl Fn(usize) -> Point) -> Point {
 }
 
 /// An edge that a cut left: its two ends, and where the surface faces there.
-pub(super) type Edge = [(Point, Point); 2];
+pub(crate) type Edge = [(Point, Point); 2];
 
 /// A point, where the surface faces there, and its place in the picture, each as whole numbers.
 type Same = ([i32; 3], [i32; 3], [i32; 2]);
@@ -193,7 +193,7 @@ fn key(at: Point) -> [i32; 3] {
 }
 
 /// More tools for a [`Part`].
-pub(super) trait Tools {
+pub(crate) trait Tools {
     fn sheet(&mut self, cells: [usize; 2], shape: impl Fn(f32, f32) -> Point);
     fn net(&mut self, rows: &[Vec<Point>], soft: f32);
     fn soften(&mut self, first: usize, soft: f32);
@@ -765,7 +765,7 @@ fn between(
 }
 
 /// Dust on what looks up, dirt near the ground, and a little light and dark by chance: what a thing in the desert gets.
-pub(super) fn weather(seed: u32, foot: f32) -> impl Fn(Point, Point) -> [f32; 3] {
+pub(crate) fn weather(seed: u32, foot: f32) -> impl Fn(Point, Point) -> [f32; 3] {
     move |[x, y, z], [_, up, _]| {
         let patch = noise([x * 2.3 + z * 1.7, y * 2.9 - z * 1.1], seed);
         let low = (1.0 - y / foot.max(0.01)).clamp(0.0, 1.0);
@@ -782,17 +782,17 @@ pub(super) fn weather(seed: u32, foot: f32) -> impl Fn(Point, Point) -> [f32; 3]
 }
 
 /// A part without anything yet.
-pub(super) const fn part(surface: Surface) -> Part {
+pub(crate) const fn part(surface: Surface) -> Part {
     Part::new(surface)
 }
 
 /// A turn about Z first, then about X, then about Y.
-pub(super) fn turn(x: f32, y: f32, z: f32) -> Turn {
+pub(crate) fn turn(x: f32, y: f32, z: f32) -> Turn {
     Turn::new([x, y, z])
 }
 
 /// Points on a smooth line that these pull at. It begins at the first and ends at the last.
-pub(super) fn curve(points: &[Point], steps: usize) -> Vec<Point> {
+pub(crate) fn curve(points: &[Point], steps: usize) -> Vec<Point> {
     let net = Net {
         rows: vec![points.to_vec(); 2],
         mirrored: [false; 2],
@@ -803,13 +803,13 @@ pub(super) fn curve(points: &[Point], steps: usize) -> Vec<Point> {
 }
 
 /// Adds a tube of one width.
-pub(super) fn pipe(part: &mut Part, path: &[Point], wide: f32, sides: u32) {
+pub(crate) fn pipe(part: &mut Part, path: &[Point], wide: f32, sides: u32) {
     let path: Vec<(Point, f32)> = path.iter().map(|at| (*at, wide)).collect();
     part.tube(&path, sides);
 }
 
 /// Adds a chain between two points: links that lie across each other in turn.
-pub(super) fn link(part: &mut Part, from: Point, to: Point, dice: &mut Dice) {
+pub(crate) fn link(part: &mut Part, from: Point, to: Point, dice: &mut Dice) {
     let way = less(to, from);
     let far = long(way);
     let count = (0..200_u8)
@@ -829,7 +829,7 @@ pub(super) fn link(part: &mut Part, from: Point, to: Point, dice: &mut Dice) {
 }
 
 /// Adds a low heap of earth around the foot of something.
-pub(super) fn mound(part: &mut Part, at: Point, wide: f32, high: f32, dice: &mut Dice) {
+pub(crate) fn mound(part: &mut Part, at: Point, wide: f32, high: f32, dice: &mut Dice) {
     let shift = dice.between(0.0, 90.0);
     let rows: Vec<Vec<Point>> = [(1.0, 0.0), (0.72, 0.35), (0.40, 0.85), (0.0, 1.0)]
         .into_iter()
@@ -852,7 +852,7 @@ pub(super) fn mound(part: &mut Part, at: Point, wide: f32, high: f32, dice: &mut
 }
 
 /// Adds a board with this outline, whose grain goes up. It shows a place of its own of the picture, and one board of it.
-pub(super) fn board(
+pub(crate) fn board(
     part: &mut Part,
     outline: &[[f32; 2]],
     thick: f32,
@@ -879,4 +879,45 @@ pub(super) fn board(
     let down = row * (real(dice.one_of(8)) + 0.5) - middle + dice.about(spare);
     part.shifted(first, [dice.between(0.0, 2.0), down]);
     part.moved(first, at, by);
+}
+
+/// Lays a bright frame around a window, along the edges that a cut left.
+pub(crate) fn trim(all: &mut Part, edges: &[Edge], wide: f32) {
+    let start = all.triangles.len();
+    for [(a, up_a), (b, up_b)] in edges {
+        let way = plus(*b, *a, -1.0);
+        // From the hole to the steel.
+        let back = |up: &Point| unit(cross(*up, way));
+        let place = |at: Point, up: &Point, over: f32, high: f32| {
+            plus(plus(at, back(up), over * wide), *up, high)
+        };
+        let rows: Vec<Vec<Point>> = [(-0.35, -0.010), (-0.05, 0.010), (1.0, 0.001)]
+            .map(|(over, high)| vec![place(*b, up_b, over, high), place(*a, up_a, over, high)])
+            .into();
+        all.net(&rows, 0.3);
+    }
+    all.soften(start, 0.3);
+}
+
+/// How far a point is outside a hole with teeth. The hole has one tooth for each part, which says how deep it is.
+pub(crate) fn star([x, y]: [f32; 2], teeth: &[f32], size: f32) -> f32 {
+    let far = (x * x + y * y).sqrt();
+    // A number that goes once around without an angle: 0 to 4.
+    let sum = x.abs() + y.abs() + 1e-6;
+    let quarter = y / sum;
+    let around = if x >= 0.0 {
+        1.0 + quarter
+    } else {
+        3.0 - quarter
+    };
+    let place = around / 4.0 * real(teeth.len());
+    let whole = place.floor();
+    #[allow(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "a small number above 0"
+    )]
+    let number = whole as usize;
+    let [a, b] = [number, number + 1].map(|n| teeth[n % teeth.len()]);
+    far - size * (a + (b - a) * (place - whole))
 }

@@ -17,7 +17,6 @@ mod plants;
 mod rubble;
 #[cfg(test)]
 mod tests;
-mod tools;
 mod yard;
 
 use crate::kit::{Budget, Kind, Kit, MODULE, Map, Piece, Plant, State, Sway, Town, With};
@@ -73,7 +72,7 @@ fn made(list: &[(&str, Maker, &[State])], seed: u32, stands: bool) -> Vec<Piece>
         let states = states.iter().zip(0..);
         let pieces = states.map(|(state, n)| {
             let seed = seed + number * 8 + n;
-            let mut all = maker(*state, &mut tools::Dice::new(seed));
+            let mut all = maker(*state, &mut crate::tools::Dice::new(seed));
             let hangs = name.starts_with("wash_") || *name == "swing_seat";
             if stands && !hangs && *name != "path_3" {
                 all.settle();

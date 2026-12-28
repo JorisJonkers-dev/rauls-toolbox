@@ -7,8 +7,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::kit;
 use super::place::{house, is_loose, turned_by};
-use super::tools::{Point, dot, plus, real};
 use crate::kit::{Holds, Kind, Map, Name, Piece, Space, State, Town, With, turned};
+use crate::tools::{Point, dot, plus, real};
 use crate::write::{Put, Turn, problems};
 
 fn pieces() -> BTreeMap<Name, Piece> {
