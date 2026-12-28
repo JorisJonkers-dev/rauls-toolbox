@@ -34,6 +34,7 @@ into the village.
 | Talk to somebody, or take a thing | E | left button |
 | Go on in a conversation, use a part of a menu | Enter, or the left mouse button | lower button |
 | Go to another answer or part | arrows, or the mouse | directions or left stick |
+| Let whoever you look at fall down (see [falling bodies](engine-falling-bodies.md)) | K | |
 | Leave a conversation, open or leave the pause | Escape | right button; Start for the pause |
 
 The mouse stays in the window while you play, and is free in every menu and when you go to another window.
@@ -51,6 +52,7 @@ Words after `--` change the run:
 | `--look new-vegas`, `--look fallout-3`, `--look plain` | The menus have this look. In such a run no setting is kept. |
 | `--hour 19` | A new game begins at this hour, from 0 to 24, and not at nine in the morning. |
 | `--pictures <folder>` | Writes pictures of a walk through the village into a folder, without a window. |
+| `--falls <folder>` | Writes how a person and a hound fall down into a folder, each as a row of pictures, without a window. |
 | `--measure` | Says how long a frame takes at 1920x1080, without a window: about 11 ms on a Radeon RX 7900 XTX, of which 4 ms wait for the graphics card. |
 
 ### The way through the quest
