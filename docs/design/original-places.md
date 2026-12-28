@@ -335,12 +335,15 @@ saturation, tint, brightness, contrast and fade. The claims are in
   flame adds to the picture: its light with it, and its number without it, as the games do `[hypothesis]`.
   Numbers that are added go over white at once, which gives a yellow heart in the original look and a pink one
   in the enhanced look by day. So with the option the hue of a bright fire is moved from red to yellow, and no
-  farther. A material says in the alpha of the picture, which nobody sees, how bright its own light is, and
-  the pass reads it. A wall in the light of a fire has no such mark, however bright it is. A beam of light in
-  the dust has one, because nothing in the files tells it from a flame `[observed]`: of the unlit surfaces
-  that add their light, nearly all have the same block, the same mixture and a fade, whether the name of their
-  picture says fire, beam or haze. So only what is bright enough counts, and a strong beam keeps some of its
-  colour.
+  farther. A material says in the alpha of the picture, which nobody sees, how bright its own light is,
+  and the pass reads it. A wall in the light of a fire takes a little from the alpha instead, by how
+  much of the hue of its light is that of lamps: how far apart the largest and the smallest of the three
+  numbers of the lamps are, as a part of the largest number of all light. So a white lamp gives nothing,
+  a fire by day little, and a wall beside a fire at night most of its hue. Smoke before it gives back by
+  its alpha what it hides. A beam of light in the dust has a mark, because nothing in the files tells it
+  from a flame `[observed]`: of the unlit surfaces that add their light, nearly all have the same block,
+  the same mixture and a fade, whether the name of their picture says fire, beam or haze. So only what
+  is bright enough counts, and a strong beam keeps some of its colour.
 - **Not built:** a modifier that a script or an effect switches on. Its record is read with its curves,
   and nothing of the simulation says yet which ones are on. Blur, double sight and the depth of field
   are not read.

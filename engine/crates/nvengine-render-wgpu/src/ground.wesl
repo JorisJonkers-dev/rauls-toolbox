@@ -18,8 +18,9 @@ import bevy_pbr::render::{
     pbr_functions::main_pass_post_lighting_processing,
 };
 import nvengine_wgpu_seam::{
-    gloss::{reflectance_of, roughness_of}, light::lit, numbers::by_power, place::{ViewValues, in_place},
-    roofs::{Roofs, around, open_sky}, surface::bumps::way_of, wet::{ABOVE, mirrors_the_sky, wetted},
+    gloss::{reflectance_of, roughness_of}, light::lit, numbers::by_power, own_light::mark_of_lamps,
+    place::{ViewValues, in_place}, roofs::{Roofs, around, open_sky}, surface::bumps::way_of,
+    wet::{ABOVE, mirrors_the_sky, wetted},
 };
 @if(PREPASS_PIPELINE)
 import nvengine_wgpu_seam::normals::stored::to_picture;
@@ -209,6 +210,6 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     var out: FragmentOutput;
     let pixel = mirrors_the_sky(lit(pbr_input, values), pbr_input, water, values);
     let seen = in_place(pixel, view.world_position, values);
-    out.color = main_pass_post_lighting_processing(pbr_input, vec4(seen, 1.0));
+    out.color = main_pass_post_lighting_processing(pbr_input, vec4(seen, 1.0 - mark_of_lamps(pixel, view.world_position, values)));
     return out;
 }

@@ -18,6 +18,6 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         && all(values.near == vec4(11.0, 12.0, 13.0, 14.0));
     let own = select(vec3(0.0), colour, expected);
     let gives_back = select(vec3(1.0), vec3(0.0), expected);
-    let pixel = Pixel(own, gives_back, in.world_position.xyz);
+    let pixel = Pixel(own, gives_back, in.world_position.xyz, 0.0);
     return vec4(in_place(pixel, view.world_position, values), 1.0);
 }

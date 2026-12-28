@@ -5,8 +5,10 @@
 // The picture of the scene has an alpha of 1 everywhere, which nobody sees. What shines by itself adds to it how bright that is. So
 // a pass after it knows how much of a pixel is the flame, and how much is a wall in the light of the flame. Only a camera that keeps
 // what is brighter than white has room for a number above 1.
+//
+// The wall takes a little from the alpha for that, by how much of its hue it has from the flame. The same pass gives the alpha back.
 
-import nvengine_wgpu_seam::{mixture::mixture::mixed, numbers::to_number, place::ViewValues};
+import nvengine_wgpu_seam::{mixture::mixture::mixed, numbers::to_number, place::{Pixel, ViewValues, fog_before}};
 
 /// How bright the brightest of the three colours is.
 fn brightest(colour: vec3<f32>) -> f32 {
@@ -17,6 +19,34 @@ fn brightest(colour: vec3<f32>) -> f32 {
 /// asks for it.
 fn mark(light: vec3<f32>, values: ViewValues) -> f32 {
     return select(0.0, brightest(light), values.wind.w != 0.0);
+}
+
+/// So much a surface takes from the alpha at most. A flame before it loses as much of its mark, so it is little. The alpha still has 32
+/// steps for it.
+const OF_LAMPS: f32 = 0.015625;
+
+/// How much of the hue of `all` is that of `lamps`. Both are numbers of the light on white, and `all` has that of the lamps in it.
+fn hue_in(lamps: vec3<f32>, all: vec3<f32>) -> f32 {
+    let least = min(lamps.r, min(lamps.g, lamps.b));
+    return saturate((brightest(lamps) - least) / max(brightest(all), 1e-6));
+}
+
+/// What a surface that does not shine takes from the alpha of the picture for the lamps on it, as it is seen from the camera. What is
+/// drawn over it with an alpha of its own, such as smoke, gives that part back by itself.
+fn mark_of_lamps(pixel: Pixel, camera: vec3<f32>, values: ViewValues) -> f32 {
+    if pixel.hue <= 0.0 {
+        return 0.0;
+    }
+    var seen = pixel.hue;
+    if values.fog_range.w != 0.0 {
+        seen *= 1.0 - fog_before(pixel.place, camera, values);
+    }
+    return seen * OF_LAMPS;
+}
+
+/// How much of the hue of a pixel of the finished scene is that of the lamps on it, from 0 to 1.
+fn is_of_lamps(seen: vec4<f32>) -> f32 {
+    return saturate((1.0 - seen.a) / OF_LAMPS);
 }
 
 /// What a material gives back that only adds light of its own to what is behind it, with the mixture `own_light::ADDED`.

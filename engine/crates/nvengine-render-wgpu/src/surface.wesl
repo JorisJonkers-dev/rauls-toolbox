@@ -18,7 +18,7 @@ import bevy_pbr::render::{
 };
 import nvengine_wgpu_seam::{
     gloss::{reflectance_by_colour, roughness_of}, light::lit, mixture::mixture::mixed, numbers::{by_power, to_light, to_number},
-    own_light::{added, mark}, place::{ViewValues, added_behind_fog, before_fog, behind_fog, multiplied_behind_fog},
+    own_light::{added, mark, mark_of_lamps}, place::{ViewValues, added_behind_fog, before_fog, behind_fog, multiplied_behind_fog},
     roofs::{Roofs, around, open_sky}, wet::{ABOVE, mirrors_the_sky, wetted}, surface::bumps::{along_corners, along_pixels, in_world, way_of},
 };
 @if(BINDLESS && (BUMPS || CUT_AND_MIXED || FADES))
@@ -242,13 +242,16 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     var seen = colour.rgb;
     // What it shows without a light on it: all of it, or its glow.
     var own = colour.rgb;
+    var of_lamps = 0.0;
     if (flags & STANDARD_MATERIAL_FLAGS_UNLIT_BIT) == 0u {
         surface.material.base_color = vec4(by_power(colour.rgb), colour.a);
         var water = 0.0;
         if now.weather.x > 0.0 {
             water = wetted(&surface, now.weather.x * open_above(in));
         }
-        seen = before_fog(mirrors_the_sky(lit(surface, now), surface, water, now), now);
+        let pixel = mirrors_the_sky(lit(surface, now), surface, water, now);
+        seen = before_fog(pixel, now);
+        of_lamps = mark_of_lamps(pixel, view.world_position, now);
         own = surface.material.emissive.rgb * mix(1.0, view.exposure, surface.material.emissive.a);
     }
     // What is behind has its fog already. So a part that is added to it or multiplied with it brings none.
@@ -273,7 +276,8 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     // In a mixture the alpha says how much of the part is seen.
     @if(!SHINES)
     if (flags & STANDARD_MATERIAL_FLAGS_ALPHA_MODE_RESERVED_BITS) != STANDARD_MATERIAL_FLAGS_ALPHA_MODE_BLEND && colour.a >= 1.0 {
-        out.color.a += mark(added_behind_fog(own, place, view.world_position, now), now);
+        let shines = mark(added_behind_fog(own, place, view.world_position, now), now);
+        out.color.a += select(-of_lamps, shines, shines > 0.0);
     }
     return out;
 }
