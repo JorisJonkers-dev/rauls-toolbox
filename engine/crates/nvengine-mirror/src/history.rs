@@ -15,6 +15,8 @@ use crate::{Mirror, MirrorIndices, MirrorWriter, Row};
 
 /// So many entities of a game that is gone go in one frame.
 const GO_IN_A_FRAME: usize = 20_000;
+/// And this part of them in the frame in which the next one begins, which has enough to do.
+const FIRST: usize = 10;
 
 /// The row of every form after the last tick and after the one before it, so that drawing can stand
 /// between the two without asking the simulation.
@@ -167,7 +169,11 @@ impl<M: Mirror> RowHistory<M> {
     /// Takes away the next entities of what there was before a full delivery.
     fn clear_away(&mut self, world: &mut World) {
         let mut out = MirrorWriter::new(world);
-        let mut left = GO_IN_A_FRAME;
+        let mut left = if self.is_new {
+            GO_IN_A_FRAME / FIRST
+        } else {
+            GO_IN_A_FRAME
+        };
         while let Some(rows) = self.before.first_mut() {
             for (_, kept) in rows.by_ref().take(left) {
                 M::remove(kept.entity, &mut out);
