@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! A file from solid shapes that were made in code, for tests and examples.
 
+use super::read::Numbers;
 use super::{Filter, Form, Joint, Material, SolidBody, SolidModel, SolidShape, UNITS};
 use crate::block::{Body, NiNode, NiTriStripsData, names};
 use crate::error::{NifError, Result};
@@ -61,7 +62,8 @@ impl SolidModel {
         for (body, own) in self.bodies.iter().zip(&made) {
             let joints = body.joints.iter().map(|joint| out.joint(joint, &made));
             let joints = joints.collect::<Result<Vec<i32>>>()?;
-            out.list[own.at].body = Body::Opaque(fields(body, own.shape, &joints)?);
+            let block = fields(body, &Numbers::default(), own.shape, &joints)?;
+            out.list[own.at].body = Body::Opaque(block);
         }
         if let Body::Node(root) = &mut out.list[0].body {
             root.children = children;
@@ -85,7 +87,12 @@ fn put_filter(out: &mut Vec<u8>, filter: Filter) {
 }
 
 /// The fields of a body (claim C3). What the reader does not take is 0.
-fn fields(body: &SolidBody, shape: i32, joints: &[i32]) -> Result<Vec<u8>> {
+pub(crate) fn fields(
+    body: &SolidBody,
+    numbers: &Numbers,
+    shape: i32,
+    joints: &[i32],
+) -> Result<Vec<u8>> {
     let mut out = Vec::new();
     put_i32(&mut out, shape);
     put_filter(&mut out, body.filter);
@@ -93,9 +100,12 @@ fn fields(body: &SolidBody, shape: i32, joints: &[i32]) -> Result<Vec<u8>> {
     put_filter(&mut out, body.filter);
     out.resize(out.len() + 12, 0);
     put_f32s(&mut out, &[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0]); // no move and no turn
-    out.resize(out.len() + 96, 0);
-    put_f32s(&mut out, &[body.mass]);
-    out.resize(out.len() + 28, 0);
+    out.resize(out.len() + 80, 0);
+    put_f32s(&mut out, &numbers.middle);
+    put_f32s(&mut out, &[0.0, body.mass]);
+    put_f32s(&mut out, &numbers.slows);
+    put_f32s(&mut out, &[numbers.friction, numbers.bounce]);
+    out.resize(out.len() + 12, 0);
     out.extend_from_slice(&[body.motion, 0, 0, body.quality]);
     out.resize(out.len() + 12, 0);
     put_i32s_counted(&mut out, joints, "joints")?;
@@ -104,7 +114,7 @@ fn fields(body: &SolidBody, shape: i32, joints: &[i32]) -> Result<Vec<u8>> {
 }
 
 /// A place or a way in the unit of the physics.
-fn small(length: [f32; 3]) -> [f32; 3] {
+pub(crate) fn small(length: [f32; 3]) -> [f32; 3] {
     length.map(|n| n / UNITS)
 }
 
@@ -161,7 +171,7 @@ impl Blocks {
         self.add(joint.kind.block().as_bytes(), Body::Opaque(out))
     }
 
-    fn shapes(&mut self, shapes: &[SolidShape], scale: f32) -> Result<i32> {
+    pub(crate) fn shapes(&mut self, shapes: &[SolidShape], scale: f32) -> Result<i32> {
         let mut links = Vec::new();
         for shape in shapes {
             if shape.place.scale.to_bits() != scale.to_bits() {

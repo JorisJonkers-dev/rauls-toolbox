@@ -119,6 +119,20 @@ notes = "A tree that contains itself, a bone, vertex or corner that is not there
 evidence = ["crates/nvdata-nif/src/links.rs"]
 
 [[item]]
+id = "nif_jointed_bones"
+title = "Read the bodies on the bones of a skeleton and the joints between them"
+status = "implemented"
+notes = "A skeleton gives the body of each bone with its shapes, its weight, the middle of it and how it slides and slows down, and each joint with the two bones, the point, the line, the direction across it and how far it turns. A made-up skeleton is written and read back equal. The two readings of one limit and the unit of the friction are hypotheses with open observation requests (specs/nif/joints.md)."
+evidence = ["crates/nvdata-nif/src/joints/mod.rs"]
+
+[[item]]
+id = "nif_jointed_bones_hostile_input"
+title = "Refuse damaged bodies of bones and leave out damaged joints"
+status = "implemented"
+notes = "A body with a number that is none is a typed error, never a panic. A joint that is damaged, that names a body which is not there or whose angles are in the wrong order costs only itself and is named."
+evidence = ["crates/nvdata-nif/src/joints/mod.rs"]
+
+[[item]]
 id = "nif_solid_shapes"
 title = "Read what a mesh is made of for a body that bumps into it"
 status = "implemented"

@@ -25,6 +25,7 @@ pub mod figure;
 mod file;
 pub mod furniture;
 mod io;
+pub mod joints;
 mod links;
 pub mod model;
 pub mod motion;

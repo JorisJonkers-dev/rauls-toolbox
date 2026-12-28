@@ -50,6 +50,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "joints"
+path = "fuzz_targets/joints.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "particles"
 path = "fuzz_targets/particles.rs"
 test = false

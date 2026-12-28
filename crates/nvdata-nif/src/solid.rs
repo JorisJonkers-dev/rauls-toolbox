@@ -6,17 +6,18 @@
 //! shapes are given as they are: nothing is united, a hull stays a set of points, and what a body does with them is not
 //! decided here.
 
-mod joints;
-mod read;
-mod write;
+pub(crate) mod joints;
+pub(crate) mod read;
+pub(crate) mod write;
 
 use crate::block::AvObject;
 use crate::file::NifFile;
-use crate::links::{Result, wrong};
+use crate::links::{Links, Result, wrong};
 use crate::model::{HIDDEN, LeftOut, Transform, Walk, Why};
 use crate::motion::LARGEST;
 use joints::Joints;
 pub use joints::{Joint, JointEnd, JointKind};
+use read::Found;
 
 /// How many units of a plugin file one unit of the physics is (claim C11, `[hypothesis]`).
 pub const UNITS: f32 = 7.0;
@@ -232,35 +233,57 @@ impl SolidModel {
     /// number is none or is above [`LARGEST`], a size is below 0, and when the shapes of the file are larger than
     /// [`MAX_BYTES`](crate::MAX_BYTES).
     pub fn of(file: &NifFile) -> Result<Self> {
-        let mut walk = Walk::new(file)?;
         let mut bodies: Vec<SolidBody> = Vec::new();
-        let mut joints = Joints::default();
-        // The next one is at the end.
-        let mut waiting = Vec::new();
-        for root in file.roots.iter().rev() {
-            if let Some(block) = walk.links.link(0, *root)? {
-                waiting.push(Next {
-                    block,
-                    outer: Transform::default(),
-                    hidden: false,
-                });
-            }
-        }
-        while let Some(next) = waiting.pop() {
-            let number = bodies.len();
-            bodies.extend(visit(
-                &mut walk,
-                &next,
-                &mut waiting,
-                (number, &mut joints),
-            )?);
-        }
-        joints.finish(&mut walk.links, &mut bodies);
+        let (mut links, joints) = each_body(file, Whose::Things, |_, found| {
+            bodies.push(found.body);
+            Ok(())
+        })?;
+        joints.finish(&mut links, &mut bodies);
         Ok(Self {
             bodies,
-            left_out: walk.links.left_out,
+            left_out: links.left_out,
         })
     }
+}
+
+/// Which bodies somebody reads.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Whose {
+    /// Those of things. The bodies of bones are named and left out.
+    Things,
+    /// Those of bones as well.
+    Bones,
+}
+
+/// Goes through the nodes of a file and hands over each body that is read, in the order of the tree. Its number is how many
+/// came before it. The joints wait for the places of all of them.
+pub(crate) fn each_body(
+    file: &NifFile,
+    whose: Whose,
+    mut take: impl FnMut(&mut Links<'_>, Found) -> Result<()>,
+) -> Result<(Links<'_>, Joints)> {
+    let mut walk = Walk::new(file)?;
+    let mut joints = Joints::default();
+    let mut number = 0;
+    // The next one is at the end.
+    let mut waiting = Vec::new();
+    for root in file.roots.iter().rev() {
+        if let Some(block) = walk.links.link(0, *root)? {
+            waiting.push(Next {
+                block,
+                outer: Transform::default(),
+                hidden: false,
+            });
+        }
+    }
+    while let Some(next) = waiting.pop() {
+        if let Some(found) = visit(&mut walk, &next, &mut waiting, whose)? {
+            joints.of_body(&mut walk.links, number, &found)?;
+            take(&mut walk.links, found)?;
+            number += 1;
+        }
+    }
+    Ok((walk.links, joints))
 }
 
 /// A block that waits for its turn.
@@ -275,8 +298,8 @@ fn visit(
     walk: &mut Walk<'_>,
     next: &Next,
     waiting: &mut Vec<Next>,
-    joints: (usize, &mut Joints),
-) -> Result<Option<SolidBody>> {
+    whose: Whose,
+) -> Result<Option<Found>> {
     let block = next.block;
     walk.enter(block)?;
     if let Some(node) = walk.node(block)? {
@@ -290,10 +313,10 @@ fn visit(
                 });
             }
         }
-        read::body(&mut walk.links, joints, block, &node.av, &outer, hidden)
+        read::body(&mut walk.links, whose, block, &node.av, &outer, hidden)
     } else if let Some(shape) = walk.shape(block)? {
         let (outer, hidden) = place(walk, next, &shape.av)?;
-        read::body(&mut walk.links, joints, block, &shape.av, &outer, hidden)
+        read::body(&mut walk.links, whose, block, &shape.av, &outer, hidden)
     } else {
         walk.links.leave_out(block, Why::Unknown);
         Ok(None)
