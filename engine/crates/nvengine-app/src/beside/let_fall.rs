@@ -26,7 +26,7 @@ use nvsim_physics::PhysicsCommand;
 use nvsim_physics::commands::fall;
 use nvsim_physics::limp::Hit;
 
-use super::front::Around;
+use super::front::{Around, use_it};
 use crate::Play;
 
 /// The name of the action.
@@ -59,7 +59,9 @@ impl Plugin for LetFallPlugin {
                 }))
             });
         }
-        app.add_systems(Update, let_fall.after(Stage::Input).before(Stage::Step));
+        // Whoever moves or uses something changes the game before.
+        let turn = let_fall.after(Stage::Input).after(use_it);
+        app.add_systems(Update, turn.before(Stage::Step));
     }
 }
 
