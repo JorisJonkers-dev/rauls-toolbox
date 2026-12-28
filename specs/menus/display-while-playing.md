@@ -483,6 +483,92 @@ What the screen shows on top of the world while the game is played in Fallout 3 
 - confidence: low
 - falsified-by: Using a companion in the unchanged Fallout 3 opens a wheel.
 
+**The file, and what the program adds**
+
+### C38
+
+- claim: The menu file of the display (menus/main/hud_main_menu.xml) has a group for each part of the screen, with a size and without a place: health, action points, sneaking, the crosshair, the health of the enemy, reminders of quests, messages, subtitles, the line for what can be used, hotkeys and the name of a region. Nearly nothing is in the groups. Beside them the file has templates: for a frame at the left and one at the right, for the marks of a bar, for a line of text at each side and in the middle, for the picture of the directions, for the frame of a message, for the crosshair and for the bars of radiation, breath and experience. So the program makes the rows and says where the groups stand. What is the same in the files of both games is written in the same way; New Vegas has in addition the kind of ammunition, hunger, thirst and sleep, signs for armour, a crippled limb and the name of a region.
+- tag: observed
+- source: observation:menu-folder-inventory
+- method: read as data in the unchanged archives of both games: the names of the tiles, their kinds and their numbers
+- tried: rung 1: no page describes this file. rung 2: this reading.
+- date: 2026-12-28
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A group of the file has a place of its own.
+
+### C39
+
+- claim: The upright line of the left frame is 55 units from the left edge of the screen, and that of the right frame 56 from the right edge. The marks of the bars are 848 to 866 units from the upper edge, the double line below them is at 871 to 874, and the line below the compass at 899. The marks for health begin at 60 from the left. The short words for health and for action points stand above the bars, with capitals from 813 to 836, the one for health at the left end of its bar and the one for action points at the right end of its own.
+- tag: documented
+- source: https://store.steampowered.com/manual/22380
+- method: measured in the pictures of the manual of the PC version of New Vegas, which the store serves to everybody; the pictures have a shape of 16:10, and the numbers are for a screen that is 960 units high
+- tried: rung 1: these pictures. They do not show how full a bar is when it is full, nor other shapes of the screen.
+- date: 2026-12-28
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A part stands more than 10 units away from there in a picture of the running game at 16:10.
+
+### C40
+
+- claim: On a screen of another shape the groups stay as far from the edge that they stand at, and the crosshair and the line for what can be used stay in the middle.
+- tag: hypothesis
+- source: none
+- method: none; a guess: C39 has pictures of one shape only
+- tried: rung 1: the manual has no other shape. rung 3: request menu-layout-display-while-playing, not run.
+- date: 2026-12-28
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: The left frame stands elsewhere on a screen of 16:9 than 55 units from its edge.
+
+### C41
+
+- claim: The picture of the directions is drawn in its own size, and a quarter of the way around is 256 units of it. So 1024 units are the whole way. A person that was noticed is a short upright line above the strip, and a known place is a small triangle below it.
+- tag: documented
+- source: https://store.steampowered.com/manual/22380
+- method: measured in the pictures of the manual of the PC version of New Vegas, which the store serves to everybody; the pictures have a shape of 16:10, and the numbers are for a screen that is 960 units high; the distance between two directions in four of the pictures
+- tried: rung 1: these pictures. The file gives the picture a size of 1024 (C38).
+- date: 2026-12-28
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: East and south are not 256 units apart in a picture of the running game.
+
+### C42
+
+- claim: The direction in which the player looks is below the small triangle in the frame of health, 145 units from the left end of the window of the directions.
+- tag: hypothesis
+- source: none
+- method: none; a guess from the picture of the frame, which has a triangle there and no other mark
+- tried: rung 1: the manual does not say it, and no picture in it says where the player looks. rung 3: request menu-layout-display-while-playing, not run.
+- date: 2026-12-28
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: Somebody who looks straight to the north sees the letter for it more than 10 units beside the triangle.
+
+### C43
+
+- claim: The crosshair is exactly in the middle of the screen. When something there can be used, the picture with a frame around the middle is shown in place of the other one. The line for it is two lines set in the middle: the key and what it does, with a base line at 808 units from the upper edge, and the name of the thing 41 below. The words of the first line are in the middle, and the key stands to the left of them, with a bracket after it.
+- tag: documented
+- source: https://store.steampowered.com/manual/22380
+- method: measured in the pictures of the manual of the PC version of New Vegas, which the store serves to everybody; the pictures have a shape of 16:10, and the numbers are for a screen that is 960 units high
+- tried: rung 1: these pictures. The file has both pictures of the crosshair as properties of one tile, and the crosshair as a template.
+- date: 2026-12-28
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: The name of a thing that can be used stands above what the key does.
+
+### C44
+
+- claim: A mark of a bar is 8 units wide with the space after it, so a bar has 37 of them, and as long as any health is left there is one.
+- tag: hypothesis
+- source: none
+- method: none; the width is that in the picture of the marks, whose tile goes on to the end of its place (C57 of [menu-files](menu-files.md)). How many there are at the most is a guess from the inner width of the frame
+- tried: rung 1: no picture in the manual says that the player is in full health. rung 3: request menu-layout-display-while-playing, not run.
+- date: 2026-12-28
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A player with full health has another number of marks in the running game.
+
 ## Open questions
 
 - The places of every part: request menu-layout-display-while-playing.
