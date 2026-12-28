@@ -141,9 +141,10 @@ impl Ground {
         self.index().look(now);
     }
 
-    /// Goes on with who is where in stores that are others now. It is called between two ticks.
-    pub fn begin_again(&self, index: Index) {
-        *self.index() = index;
+    /// Goes on with who is where in stores that are others now, and gives back what it knew of those before. It is called
+    /// between two ticks.
+    pub fn begin_again(&self, index: Index) -> Index {
+        std::mem::replace(&mut *self.index(), index)
     }
 
     /// The people and the creatures in a cell who are switched on, players too, in the order of the ids.

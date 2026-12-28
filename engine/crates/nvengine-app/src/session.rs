@@ -22,6 +22,7 @@ use bevy::app::{App, Plugin, Startup, Update};
 use bevy::ecs::resource::Resource;
 use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::system::{Commands, Local, Res, ResMut};
+use bevy::ecs::world::World;
 use bevy::math::Vec3;
 use nvengine_input::{Acts, declare_actions, grant_here, send};
 use nvengine_loop::{Frame, RunningGame, Saves};
@@ -342,7 +343,11 @@ pub(crate) fn follow(
                 Ok(())
             }
             Wish::Leave => {
-                commands.remove_resource::<RunningGame>();
+                commands.queue(|world: &mut World| {
+                    if let Some(game) = world.remove_resource::<RunningGame>() {
+                        game.ends();
+                    }
+                });
                 notes.forget();
                 *session = Session::default();
                 talk::close(&mut menus);

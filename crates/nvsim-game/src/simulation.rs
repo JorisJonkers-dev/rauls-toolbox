@@ -253,10 +253,15 @@ impl Simulation {
 
     /// Goes on from other stores. Every way in which the stores of a game are replaced comes here: a save, and the state
     /// that a machine gets when it joins. A repair of a session changes values in the stores that are there, which marks
-    /// them like any other change.
-    pub(crate) fn go_on_from(&mut self, core: CoreSection<Command>, stores: Stores, index: Index) {
-        self.sim.load(core, stores);
-        self.ground.begin_again(index);
+    /// them like any other change. What was there before comes back.
+    pub(crate) fn go_on_from(
+        &mut self,
+        core: CoreSection<Command>,
+        stores: Stores,
+        index: Index,
+    ) -> (Stores, Index) {
+        let before = self.sim.load(core, stores);
+        (before, self.ground.begin_again(index))
     }
 
     /// The loop, to read the world and to see what is due.

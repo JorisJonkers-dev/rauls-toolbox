@@ -182,14 +182,14 @@ impl<C, E> SimWorld<C, E> {
 
     /// Puts the state of a save in the place of this one. `next_event` is the number of the next event in that game.
     ///
-    /// For every reader this is another world.
+    /// For every reader this is another world. The state that was here comes back.
     pub(crate) fn load(
         &mut self,
         tick: Tick,
         mut stores: Stores,
         numbers: Numbers,
         next_event: EventSeq,
-    ) {
+    ) -> Stores {
         assert!(
             stores.ids().eq(self.stores.ids()),
             "a world that has {:?} was given {stores:?}",
@@ -208,8 +208,8 @@ impl<C, E> SimWorld<C, E> {
         };
         self.id = WORLDS.fetch_add(1, Ordering::Relaxed);
         self.tick = tick;
-        self.stores = stores;
         self.events = EventLog::new(self.keep, next);
+        std::mem::replace(&mut self.stores, stores)
     }
 
     /// Puts the shards of another machine in the place of these, as they were there at the end of the same tick. It
