@@ -11,9 +11,9 @@ Role: `adapter`. The design is in [original-places.md](../../../docs/design/orig
 | `ParticlesPlugins` | The one plugin group of this crate. It comes after the plugins that draw, which bring the seam with them |
 | `Drawn` | How many particles there were in the last frame, and how many emitters wait for their file |
 | `Effects` | The systems of a model, made ready. `Effects::of` makes them out of what code made, and `AssetLoader::put` gives them a path, so an emitter without a file has them |
-| `PARTICLE_DENSITY` | The setting |
+| `PARTICLE_DENSITY`, `SOFT_PARTICLES` | The settings |
 
-## The setting
+## The settings
 
 `graphics.particle-density`, on the page "Particle density", goes with the step of quality of the whole picture, in both looks: the original game has particles too.
 
@@ -31,6 +31,8 @@ There are three limits, and each one takes particles away evenly, so a fire has 
 - the whole picture has at most as many as the step allows. When all that is seen asks for more, each gets the same share.
 
 A smaller share has some of the particles of a larger one, each at the same place. So a change of the step takes some away and moves none.
+
+`graphics.soft-particles`, "Soft particles", is an addition: on in the enhanced look at every step of quality, and off in the original one, because smoke in the games ends in a hard line where something goes through it. With it what hides behind it by its alpha gets thinner, the nearer the wall or the ground is: over half its width, and over half a metre at most. What is behind a pixel says the picture of depths, which the camera has while the option is on. The same option counts for the mist, the smoke and the dust of models that are no particles: [the backend that draws](../nvengine-render-wgpu#surfaces) knows them.
 
 ## What it costs
 
@@ -75,7 +77,8 @@ What the numbers mean is `[documented]` in [particles.md](../../../specs/nif/par
 
 - Particles that are models of their own are read and not drawn.
 - A texture that moves is read and not used for particles.
-- Particles have a hard edge where they touch a wall or the ground. Rain, snow and explosions are other tickets.
+- Rain, snow and explosions are other tickets.
+- Water leaves no depth, so smoke has a hard edge there also with soft particles.
 - A particle goes along with the thing that made it.
 - Only the sequence that a model plays by itself has particles: the dust of a door comes when doors move.
 

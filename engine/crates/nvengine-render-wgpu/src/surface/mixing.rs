@@ -33,6 +33,8 @@ pub struct Mixing {
     fades: bool,
     /// It only adds light of its own to what is behind it, as a flame does.
     shines: bool,
+    /// It is smoke or mist, which can end softly.
+    is_smoke: bool,
 }
 
 impl Mixing {
@@ -42,6 +44,16 @@ impl Mixing {
             return Self::default();
         };
         let is_cut = matches!(part.look.alpha, AlphaUse::Cut(_));
+        // Nothing in a file says so. Of all parts of a Tale of Two Wastelands installation 1,780 are mixed as usual, have no light on
+        // them, lie on nothing and hide nothing. 486 of them have angles of their own at which they fade, and those are mist, smoke,
+        // dust and light in the air. The others are signs, stains and beams `[observed]`: a count of all models.
+        let is_smoke = part.look.unlit
+            && mixture == Mixture::USUAL
+            && !(is_cut || material.depth.hides || material.decal.is_some())
+            && material.fade.is_some_and(|fade| {
+                let [start, stop] = fade.cosines;
+                (start - 1.0).abs().max(stop.abs()) > 0.001
+            });
         Self {
             factors: (mixture != Mixture::USUAL).then_some([mixture.own, mixture.behind]),
             is_cut,
@@ -53,6 +65,7 @@ impl Mixing {
                     (mixture.own, mixture.behind),
                     (Factor::Alpha | Factor::One, Factor::One)
                 ),
+            is_smoke,
         }
     }
 
@@ -66,6 +79,7 @@ impl Mixing {
             (self.fades, "FADES"),
             (self.shines, "SHINES"),
             (self.shines && factors[0] == Factor::Alpha, "BY_ALPHA"),
+            (self.is_smoke, "SMOKE"),
         ]
         .into_iter()
         .filter_map(|(is_on, word)| is_on.then_some(word))

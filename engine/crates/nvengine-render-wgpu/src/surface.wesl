@@ -34,6 +34,8 @@ import bevy_render::bindless::{bindless_samplers_filtering, bindless_textures_2d
 import nvengine_wgpu_seam::normals::stored::to_picture;
 @if(MOTION_VECTOR_PREPASS)
 import nvengine_wgpu_seam::movement::corners::moved;
+@if(SMOKE)
+import nvengine_wgpu_seam::mixture::soft::soft;
 
 /// What is known of the textures of a material.
 struct Found {
@@ -153,6 +155,11 @@ fn by_angle(in: VertexOutput) -> f32 {
     return mix(ends.z, ends.w, saturate((facing - ends.x) / (ends.y - ends.x)));
 }
 
+/// Mist gets thinner over so many metres before what it goes into. The mist of the games lies low over the floor, and with much more
+/// than this there would be none of it left.
+@if(SMOKE)
+const SOFT: f32 = 0.3;
+
 /// The brightest that a glow gets, where 1 is white. The strength in the files of the games goes up to more than 10, and what is
 /// brighter than white makes a halo. This is a choice of this engine.
 const BRIGHTEST: f32 = 2.0;
@@ -222,8 +229,11 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     @else
     seen = behind_fog(seen, place, view.world_position, now);
 
+    var alpha = colour.a;
+    @if(SMOKE)
+    alpha *= soft(in.position, SOFT, now);
     var out: FragmentOutput;
-    out.color = main_pass_post_lighting_processing(surface, vec4(seen, colour.a));
+    out.color = main_pass_post_lighting_processing(surface, vec4(seen, alpha));
     @if(SHINES && BY_ALPHA)
     out.color = added(out.color.rgb, colour.a, now);
     @if(SHINES && !BY_ALPHA)

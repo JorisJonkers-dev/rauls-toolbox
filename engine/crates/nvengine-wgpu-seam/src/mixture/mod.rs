@@ -66,6 +66,7 @@ pub struct IsLightAgain;
 /// Adds the two passes and the shader for the materials.
 pub fn add(app: &mut App) {
     load_shader_library!(app, "mixture.wesl");
+    load_shader_library!(app, "soft.wesl");
     embedded_asset!(app, "turn.wesl");
     let Some(render) = app.get_sub_app_mut(RenderApp) else {
         return;

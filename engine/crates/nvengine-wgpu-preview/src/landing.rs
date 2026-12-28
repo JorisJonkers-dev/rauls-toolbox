@@ -108,6 +108,8 @@ pub struct Landing {
     pub lamps_inside: BTreeMap<SourceId, LampState>,
     pub waters: BTreeMap<WaterId, WaterState>,
     pub emitters: BTreeMap<SourceId, EmitterState>,
+    /// The mist on the ground. It is there for an option that says how mist ends.
+    pub mist: BTreeMap<SourceId, EmitterState>,
     pub meadow: Meadow,
     /// They keep what was made here, because the loader forgets what nobody holds.
     kept: Kept,
@@ -308,19 +310,25 @@ impl Landing {
         let porch = on(-7.9, -17.0) + Vec3::Y * 2.35;
         landing.lamps = lamps(&posts, porch, fire::lamp(burns));
         landing.lamps_inside = lamps_inside(on(-14.0, 16.0));
-        let fire = SourceId {
+        let source = |number| SourceId {
             form: id(0x1001),
-            number: 0,
+            number,
         };
-        landing.emitters = BTreeMap::from([(fire, fire::emitter(burns))]);
+        let burning = fire::emitter(fire::NAME, burns);
+        landing.emitters = BTreeMap::from([(source(0), burning)]);
+        let [x, z] = fire::MIST_AT;
+        let mist = fire::emitter(fire::MIST, on(x, z));
+        landing.mist = BTreeMap::from([(source(1), mist)]);
         landing.meadow = Meadow::new();
         landing.ground = ground();
         let pond = WaterId::Placed(InstanceId(id(number + 1)));
         landing.waters = BTreeMap::from([(pond, water::pond())]);
         landing.kept.images = known.into_values().collect();
-        let burning = Effects::of(&fire::burns(), images);
-        let burning = effects.put(&model(fire::NAME), (), burning);
-        landing.kept.effects = vec![burning];
+        for (name, particles) in [(fire::NAME, fire::burns()), (fire::MIST, fire::mist())] {
+            let made = Effects::of(&particles, images);
+            let made = effects.put(&model(name), (), made);
+            landing.kept.effects.push(made);
+        }
         landing
     }
 }

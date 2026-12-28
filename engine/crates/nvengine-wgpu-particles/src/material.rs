@@ -99,6 +99,7 @@ impl Material for ParticleMaterial {
             ("LIT", kind.is_lit),
             ("SHINES", kind.shines()),
             ("BY_ALPHA", kind.shines() && kind.own == Factor::Alpha),
+            ("SOFT", kind.is_smoke()),
         ];
         if let Some(fragment) = &mut descriptor.fragment {
             let names = names.into_iter().filter(|(_, is_on)| *is_on);
