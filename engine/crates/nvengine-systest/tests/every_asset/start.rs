@@ -12,7 +12,7 @@ use nvdata_testkit::TempDir;
 use nvdata_testkit::game_data::{RootKind, Table, par_map, peak_resident_kib};
 use nvdata_vfs::VPath;
 use nvengine_loop::{PluginFiles, PluginProblem};
-use nvengine_render::GroundState;
+use nvengine_render::{DefaultGround, GroundState};
 use nvplay_contract::plan::LaunchPlan;
 use nvsim_core::{FormError, FormFault, Forms, Grants};
 use nvsim_world::rows::cell::{CellRow, LandRow, cells};
@@ -172,8 +172,11 @@ fn ground(numbers: &mut Numbers<'_>, part: &Part, rows: Vec<(impl Sized, CellRow
         .into_iter()
         .filter_map(|(_, row)| Some((row.grid?, row.land?)))
         .collect();
-    let missing = par_map(&lands, |(grid, land)| {
-        let state = GroundState::new(*grid, land);
+    let found = par_map(&lands, |(grid, land)| {
+        // Which texture the settings file of the game names is not looked at, so it can be counted what needs it.
+        let state = GroundState::new(*grid, land, &DefaultGround::default());
+        let plain = state.quarters.iter().filter(|one| one.base.is_none());
+        let plain = plain.count();
         let quarters = state.quarters.iter();
         let textures = quarters.flat_map(|quarter| {
             let layers = quarter.layers.iter().map(|layer| &layer.texture);
@@ -184,16 +187,21 @@ fn ground(numbers: &mut Numbers<'_>, part: &Part, rows: Vec<(impl Sized, CellRow
             std::iter::once(&texture.colours).chain(directions.map(|directions| &directions.file))
         });
         let missing = files.filter(|path| part.source.provider(path).is_none());
-        missing.count() as u64
+        (plain, missing.count() as u64)
     });
     numbers.is("cells whose ground the engine makes", lands.len());
+    let plain = found.iter().map(|(plain, _)| plain).sum();
+    numbers.is(
+        "quarters of the ground without a texture of their own",
+        plain,
+    );
     let row = [
         UNUSED_ROWS,
         "a texture of the ground",
         "no file of the game has it",
         "the ground of a cell",
     ];
-    for times in missing.into_iter().filter(|times| *times > 0) {
+    for (_, times) in found.into_iter().filter(|(_, times)| *times > 0) {
         numbers.table.add(numbers.root, row, "files", 1);
         numbers.table.add(numbers.root, row, "times", times);
     }

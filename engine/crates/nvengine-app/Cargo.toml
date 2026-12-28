@@ -20,6 +20,7 @@ sound = ["nvengine-audio/device"]
 [dependencies]
 bevy = { workspace = true, features = ["bevy_ui_render", "bevy_winit", "x11"] }
 jiff = "1.1"
+nvdata-ini = { path = "../../../crates/nvdata-ini" }
 nvdata-resolve = { path = "../../../crates/nvdata-resolve" }
 nvdiag-log = { path = "../../../crates/nvdiag-log" }
 nvengine-actors = { path = "../nvengine-actors" }
@@ -57,7 +58,6 @@ bevy = { workspace = true, features = ["bevy_post_process", "gamepad", "keyboard
 # Packs the pictures that the example `town_walk` writes.
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 nvdata-esm = { path = "../../../crates/nvdata-esm" }
-nvdata-ini = { path = "../../../crates/nvdata-ini" }
 nvdata-nif = { path = "../../../crates/nvdata-nif" }
 nvdata-testkit = { path = "../../../crates/nvdata-testkit" }
 nvdiag-contract = { path = "../../../crates/nvdiag-contract" }

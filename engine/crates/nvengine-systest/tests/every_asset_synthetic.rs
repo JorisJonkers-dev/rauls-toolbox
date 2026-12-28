@@ -559,6 +559,8 @@ fn the_start_says_what_became_of_the_records_and_what_stands_in_the_world() {
     assert_eq!(start("things placed whose model the engine makes"), 2);
     assert_eq!(start("things placed whose model the engine refuses"), 1);
     assert_eq!(start("cells whose ground the engine makes"), 1);
+    let plain = "quarters of the ground without a texture of their own";
+    assert_eq!(start(plain), 3);
 
     let record = |kind| {
         let row = [RECORD_ROWS, kind, "", ""];

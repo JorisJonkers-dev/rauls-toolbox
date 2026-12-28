@@ -18,11 +18,13 @@ use bevy::ecs::system::{Res, ResMut};
 use bevy::render::RenderApp;
 use bevy::ui_render::ui_pass;
 use bevy::winit::WinitPlugin;
+use nvdata_ini::DefaultLand;
 use nvdata_resolve::FormId;
 use nvengine_actors::{ActorPlugins, FilesOfPeople};
 use nvengine_assets::{AssetPlugins, AssetSource, GameFiles, Layers};
 use nvengine_audio::AudioPlugins;
 use nvengine_loop::Saves;
+use nvengine_render::{DefaultGround, LandDirections, LandTexture};
 use nvengine_render_wgpu::{TakesShot, Target, WgpuPlugins};
 use nvengine_settings::{SettingValue, Settings, SettingsFile, use_file};
 use nvengine_ui::tiles::{self, FontFiles};
@@ -185,7 +187,8 @@ fn give(app: &mut App, play: Play) {
         let said: Vec<_> = said.iter().map(String::as_str).collect();
         let colours = tiles::palette(play.game, &said);
         app.insert_resource(ColoursOfTheGame(Some(colours)))
-            .insert_resource(FontsOfTheGame(FontFiles::of(&said)));
+            .insert_resource(FontsOfTheGame(FontFiles::of(&said)))
+            .insert_resource(DefaultGround(default_ground(&said)));
     }
     app.insert_resource(GameFiles(Arc::new(AssetSource::mount(&play.files))))
         .insert_resource(Saves::in_folder(&play.saves))
@@ -199,7 +202,31 @@ fn give(app: &mut App, play: Play) {
         .insert_resource(play);
 }
 
-/// What a settings file says. One that cannot be read leaves the menus as they are without it.
+/// The texture that these settings files name for ground without one, the weakest file first.
+fn default_ground(said: &[&str]) -> Option<LandTexture> {
+    let DefaultLand {
+        colours,
+        directions,
+    } = DefaultLand::of(said);
+    let file = |path| format!("textures\\{path}").into();
+    let Some(colours) = colours else {
+        tracing::warn!(
+            "no settings file of the game names a texture for ground without one, so that has one plain colour"
+        );
+        return None;
+    };
+    // The files say nothing of a shine.
+    let directions = directions.map(|directions| LandDirections {
+        file: file(directions),
+        gloss: None,
+    });
+    Some(LandTexture {
+        colours: file(colours),
+        directions,
+    })
+}
+
+/// What a settings file says. One that cannot be read leaves the menus and the ground as they are without it.
 fn text_of(file: &Path) -> Option<String> {
     match std::fs::read(file) {
         Ok(bytes) => Some(String::from_utf8_lossy(&bytes).into_owned()),

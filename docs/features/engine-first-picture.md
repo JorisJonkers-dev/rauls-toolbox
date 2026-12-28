@@ -93,6 +93,8 @@ This draws it into memory and compares where each thing is with where it has to 
 - The ground comes from the land of each cell: its heights, the direction in which it faces, its colours, and the textures
   with how much each covers at every point. A texture can have bumps, and it shines only with the setting
   `graphics.terrain-specular`. The made-up ground has neither.
+- Ground of which no plugin says with what it is covered has the default texture that the settings files of the game name, those of
+  the player over the one that came with the game. When none names one, it has one plain colour, and the run log says so.
 - Only the cells near the camera are drawn, with what is on them. How many is the setting `world.cells-around` on the page of
   [the settings](engine-settings.md). A cell goes one cell later than it came, so nothing flickers at a border. What is far
   away goes on in the simulation.
