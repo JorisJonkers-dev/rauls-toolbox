@@ -112,6 +112,7 @@ impl<E: From<PhysicsEvent>, A: Around<E>> SimSystem<E> for Fall<A> {
             if is_new {
                 let posture = limp.on.as_ref().and_then(|on| on.posture.as_deref());
                 fallen.begin_in(limbs, &limp.stands, posture);
+                fallen.off = limp.on.as_ref().map(|on| on.thing);
             }
             let Some(cell) = CellKey::at(limp.space, limp.room, fallen.origin) else {
                 continue;

@@ -294,6 +294,16 @@ fn part(game: &Played, local: u32, bone: &str) -> [f32; 3] {
     [0, 1, 2].map(|axis| falls.origin[axis] + falls.parts[number].at[axis])
 }
 
+/// How high the middle of all the weight of somebody is.
+fn middle(game: &Played, local: u32) -> f32 {
+    let bones = limbs(&UPRIGHT).bones;
+    let whole: f32 = bones.iter().map(|body| body.mass).sum();
+    let falls = fallen(game, local);
+    let parts = bones.iter().zip(&falls.parts);
+    let high = parts.map(|(body, part)| body.mass * (falls.origin[2] + part.at[2]));
+    high.sum::<f32>() / whole
+}
+
 /// The game after the first tick of the fall of this one.
 fn begun(mut game: Played, local: u32) -> Played {
     dies(&mut game, local);
@@ -303,9 +313,8 @@ fn begun(mut game: Played, local: u32) -> Played {
 
 #[test]
 fn whoever_dies_on_a_chair_or_in_a_bed_falls_out_of_that_pose() {
-    // The thighs are four units in the seat, and it begins to push them out.
-    let near = |is: f32, wanted: f32| (is - wanted).abs() < 5.0;
-    // The body of the hip has its middle a unit over the bone.
+    let near = |is: f32, wanted: f32| (is - wanted).abs() < 1.0;
+    // The body of the hip has its middle a unit over the bone, and nobody comes far in a tick.
     let sits = begun(game(), ANN);
     let [x, y, z] = part(&sits, ANN, "Made Hip");
     assert!(
@@ -331,6 +340,28 @@ fn whoever_dies_on_a_chair_or_in_a_bed_falls_out_of_that_pose() {
         near(stands[1], 240.0) && near(stands[2], 67.5),
         "{stands:?}"
     );
+}
+
+#[test]
+fn his_own_chair_never_pushes_him_and_a_save_while_he_falls_changes_nothing() {
+    let mut game = begun(game(), ANN);
+    let begins = middle(&game, ANN);
+    let mut loaded = None;
+    for tick in 2..300 {
+        game.ticks(1);
+        // The hip alone rises when the shins and the trunk go down on both sides of the seat. All of the weight cannot, but for
+        // the little that the joints bring it up when they are put right. A push out of the seat is more than three units.
+        let now = middle(&game, ANN);
+        assert!(now < begins + 0.5, "tick {tick}: {now} over {begins}");
+        if tick == 10 {
+            loaded = Some(game.loaded(game_with(true)));
+        }
+        if let Some(loaded) = loaded.as_mut().filter(|_| tick > 10) {
+            loaded.ticks(1);
+            assert_eq!(game.digests(), loaded.digests(), "tick {tick}");
+        }
+    }
+    assert!(fallen(&game, ANN).rests);
 }
 
 #[test]

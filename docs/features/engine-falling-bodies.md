@@ -41,6 +41,7 @@ Pictures of a game are for you alone and never go into this repository.
 - **The fall begins with what is seen.** The bones go from the pose of the animation into the fall within a third of a second, with
   the speed that the body had.
 - **Whoever sits or lies falls out of that pose**, from the height of the chair or the bed, and does not stand up first.
+  Thighs are a little in a seat then. The chair holds them there and never pushes them out.
 - **A push** moves the part that was hit most, and all of the body a little. A second push wakes somebody who lies.
 - **It comes to rest by itself**, a person after about three seconds, on a slope too. Nothing stops it in the middle of a movement.
   The longer it has something under it, the more counts as lying, so a hand that trembles comes to an end.

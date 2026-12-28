@@ -21,11 +21,11 @@ use crate::testing::{WORLD, id, stores};
 use crate::{CellKey, Contents, PhysicsEvent, SolidsCache};
 
 /// Somebody stands in a world.
-struct Told {
+pub struct Told {
     cells: Mutex<BTreeMap<CellKey, Contents>>,
     at: [f32; 3],
     limbs: Option<Arc<Limbs>>,
-    on: Option<On>,
+    pub on: Option<On>,
     moved: Mutex<Vec<[f32; 3]>>,
 }
 
@@ -62,17 +62,17 @@ impl Around<PhysicsEvent> for &Told {
     }
 }
 
-struct Game<'a> {
+pub struct Game<'a> {
     told: &'a Told,
     system: Fall<&'a Told>,
-    stores: Stores,
+    pub stores: Stores,
     events: EventLog<PhysicsEvent>,
-    tick: u64,
+    pub tick: u64,
 }
 
 const RULE: Origin = Origin::System(SystemId("test"));
 
-fn told(world: World, at: [f32; 3]) -> Told {
+pub fn told(world: World, at: [f32; 3]) -> Told {
     Told {
         cells: Mutex::new(world.cells),
         at,
@@ -83,7 +83,7 @@ fn told(world: World, at: [f32; 3]) -> Told {
 }
 
 impl<'a> Game<'a> {
-    fn new(told: &'a Told) -> Self {
+    pub fn new(told: &'a Told) -> Self {
         Self {
             told,
             system: Fall::new(told, Rules::default(), Arc::new(SolidsCache::new())),
@@ -93,12 +93,12 @@ impl<'a> Game<'a> {
         }
     }
 
-    fn change<T>(&mut self, make: impl FnOnce(&mut Change<'_, PhysicsEvent>) -> T) -> T {
+    pub fn change<T>(&mut self, make: impl FnOnce(&mut Change<'_, PhysicsEvent>) -> T) -> T {
         let (stores, events) = (&mut self.stores, &mut self.events);
         make(&mut Change::new(stores, events, Tick(self.tick), RULE))
     }
 
-    fn go(&mut self, ticks: u64) {
+    pub fn go(&mut self, ticks: u64) {
         for _ in 0..ticks {
             self.tick += 1;
             let mut change = Change::new(&mut self.stores, &mut self.events, Tick(self.tick), RULE);
@@ -106,7 +106,7 @@ impl<'a> Game<'a> {
         }
     }
 
-    fn body(&self) -> &Fallen {
+    pub fn body(&self) -> &Fallen {
         self.stores.get(FALLEN).get(id(1)).unwrap()
     }
 

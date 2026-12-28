@@ -2,8 +2,9 @@
 
 //! [`Fallen`]: where every part of a limp body is.
 
+use nvdata_resolve::FormId;
 use nvsim_core::{HashState, StateHash};
-use nvsim_save::{SaveError, SectionReader, SectionWriter};
+use nvsim_save::{SaveError, SectionReader, SectionWriter, SessionKeys};
 use parry3d::math::{Pose, Rotation, Vector};
 
 use super::limbs::{Limb, Limbs};
@@ -41,6 +42,10 @@ pub struct Fallen {
     /// Whether it lies still. Then no tick changes it, its speeds are zero, its places are in steps of 1/64 of a unit, and the
     /// four numbers of a turn in steps of 1/32,768.
     pub rests: bool,
+    /// The thing on which they sat or lay who fell, when there was one. The body begins in it: thighs are flat on a seat, and a
+    /// back is in its rest. So this thing lets a part go no deeper than it is, and never pushes it out. For a part that comes
+    /// from outside that is the same as every other thing does.
+    pub off: Option<FormId>,
 }
 
 /// A part of a limp body.
@@ -145,7 +150,8 @@ impl Fallen {
         self.begin_in(limbs, stands, None);
     }
 
-    /// The same for somebody who does not stand, when a posture is given.
+    /// The same for somebody who does not stand, when a posture is given. What they [fall off](Self::off) is for the caller to
+    /// say.
     pub fn begin_in(&mut self, limbs: &Limbs, stands: &Stands, posture: Option<&Posture>) {
         let speed = self.begins.unwrap_or_default().speed;
         self.origin = stands.at.map(f32::round);
@@ -245,11 +251,19 @@ impl HashState for Fallen {
         hash.put(&self.begins.is_some());
         hash.put(&self.held);
         hash.put(&self.calm);
+        hash.put(&self.off.is_some());
+        if let Some(thing) = &self.off {
+            hash.put(thing);
+        }
     }
 }
 
 impl Fallen {
-    pub(crate) fn write(&self, out: &mut SectionWriter) -> Result<(), SaveError> {
+    pub(crate) fn write(
+        &self,
+        keys: SessionKeys<'_>,
+        out: &mut SectionWriter,
+    ) -> Result<(), SaveError> {
         let three = |out: &mut SectionWriter, all: [f32; 3]| all.iter().for_each(|n| out.f32(*n));
         three(out, self.origin);
         out.bool(self.rests);
@@ -270,10 +284,27 @@ impl Fallen {
         }
         out.u16(self.held);
         out.u8(self.calm);
+        out.bool(self.off.is_some());
+        if let Some(thing) = self.off {
+            out.form(&keys.to_stable(thing)?)?;
+        }
         Ok(())
     }
 
-    pub(crate) fn read(input: &mut SectionReader<'_>) -> Result<Self, SaveError> {
+    pub(crate) fn read(
+        input: &mut SectionReader<'_>,
+        keys: SessionKeys<'_>,
+    ) -> Result<Self, SaveError> {
+        let mut fallen = Self::read_first(input)?;
+        if input.bool()? {
+            // Without the plugin of that thing, the thing is gone too.
+            fallen.off = keys.from_stable(&input.form()?);
+        }
+        Ok(fallen)
+    }
+
+    /// What version 1 of the section had, and what every later one begins with.
+    pub(super) fn read_first(input: &mut SectionReader<'_>) -> Result<Self, SaveError> {
         let mut fallen = Self {
             origin: three(input)?,
             rests: input.bool()?,

@@ -69,7 +69,7 @@ Whoever dies, or is let go by a key or a mod, is no post any more but the parts 
 | --- | --- |
 | The skeleton has no body at all | One box around all bones falls over in one piece (`JointedBones::or_one_for_all` of `nvdata-nif`). It gets the start of a turn, because it would stand like a chair |
 | No body of the skeleton has a weight | Nothing can move it, so nobody falls: the event `stays` says so |
-| The body does not stand but sits or lies | Whoever answers `Around::limp` says in `Limp::on` on what, and with a `Posture` where the bones are. The parts begin there |
+| The body does not stand but sits or lies | Whoever answers `Around::limp` says in `Limp::on` on what, and with a `Posture` where the bones are. The parts begin there. That thing lets them go no deeper and never pushes them out (`Fallen::off`) |
 | Nobody can read the skeleton | The person stays as they stand. They are looked at once and cost nothing from then on |
 | The skeleton is another one than when the body fell, because a mod has changed | The body stays where it is |
 | No joint holds a body to the others, or the reader has left one out | The parts that hang together fall, and the bone of the other one goes with the bone above it |
