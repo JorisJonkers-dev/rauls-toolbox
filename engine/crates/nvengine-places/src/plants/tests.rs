@@ -53,7 +53,8 @@ fn cell_id(grid: [i32; 2]) -> u32 {
     FIRST_CELL + y * 7 + x
 }
 
-fn records() -> Vec<GroupSpec> {
+/// With these things in the cell in the middle, too.
+fn records(more: &[RecordSpec]) -> Vec<GroupSpec> {
     let mut grass = vec![100, 0, 90, 0, 0, 0, 0, 0];
     grass.extend(7_u32.to_le_bytes());
     // The ranges of the place, of the height and of the colour, and the period.
@@ -99,6 +100,7 @@ fn records() -> Vec<GroupSpec> {
                 placed(0x34, MODEL, [600.0, 500.0, 700.0]),
                 placed(0x35, PALM, [700.0, 600.0, 700.0]),
             ]);
+            held.extend(more.iter().cloned());
         }
         CellSpec::new(cell(number, Some(grid)), held)
     });
@@ -116,7 +118,10 @@ fn records() -> Vec<GroupSpec> {
     ]
 }
 
-/// The far trees of the worldspace: the first tree is there, and another one with its id at another place.
+/// A fern that is not placed, unless a test does.
+const FAR_FERN: u32 = 0x9000;
+
+/// The far trees of the worldspace: the first tree is there, and another one with its id at another place, and the fern.
 fn files(at: &Path) -> AssetSource {
     let path = |file: FarFile| file.path(NAME).unwrap();
     let kind = |index, left| TreeType {
@@ -134,7 +139,13 @@ fn files(at: &Path) -> AssetSource {
     // The ids were made in a load order in which the plugin was the fourth.
     let block = TreeBlock {
         groups: vec![
-            (3, vec![tree(9000.0, 0x0300_0031)]),
+            (
+                3,
+                vec![
+                    tree(9000.0, 0x0300_0031),
+                    tree(1500.0, 0x0300_0000 | FAR_FERN),
+                ],
+            ),
             (5, vec![tree(1000.0, 0x0300_0031)]),
         ],
     };
@@ -170,6 +181,11 @@ struct Made {
 impl Made {
     /// The game, with grass that is seen so many metres away.
     fn new(distance: i64) -> Self {
+        Self::with(distance, &[])
+    }
+
+    /// The same with more things in the cell in the middle.
+    fn with(distance: i64, more: &[RecordSpec]) -> Self {
         let folder = TempDir::new("plants");
         let mut app = App::new();
         app.add_plugins((
@@ -180,7 +196,7 @@ impl Made {
             PlacesPlugins,
         ))
         .insert_resource(GameFiles(Arc::new(files(folder.path()))))
-        .insert_resource(RunningGame::new(simulation()));
+        .insert_resource(RunningGame::new(simulation(more)));
         let number = |name, default| {
             SettingDef::number(
                 SettingKey::<i64>::new(name),
@@ -239,8 +255,8 @@ impl Made {
     }
 }
 
-fn simulation() -> Simulation {
-    let file = records()
+fn simulation(more: &[RecordSpec]) -> Simulation {
+    let file = records(more)
         .into_iter()
         .fold(PluginFile::new(), PluginFile::group);
     let plugins = Plugins::from_files(&[("Base.esm", file)]);
@@ -350,7 +366,7 @@ fn without_somebody_who_draws_grass_none_grows() {
         RenderPlugins,
         PlacesPlugins,
     ))
-    .insert_resource(RunningGame::new(simulation()));
+    .insert_resource(RunningGame::new(simulation(&[])));
     app.insert_resource(CameraSpace(Some(Space::World(id(0, WORLD)))));
     for _ in 0..3 {
         app.update();
@@ -409,6 +425,31 @@ fn a_tree_has_the_picture_of_its_kind_and_the_size_of_its_record() {
         .resource::<Plants>()
         .trees_without_picture();
     assert_eq!(left_out.iter().collect::<Vec<_>>(), [&id(0, FERN)]);
+}
+
+#[test]
+fn a_kind_is_known_by_a_tree_that_comes_in_a_later_frame() {
+    // There is so much in this game that its first two frames have not all of it, and the fern among the far trees is the last.
+    let many = (0..22_100).map(|at| placed(0x1000 + at, MODEL, [600.0, 500.0, 700.0]));
+    let fern = placed(FAR_FERN, FERN, [1500.0, 2000.0, 700.0]);
+    let mut made = Made::with(0, &many.chain([fern]).collect::<Vec<_>>());
+    let left = |made: &Made| made.app.world().resource::<Deltas<ReferenceRow>>().left();
+    made.app.update();
+    // The pictures are there before all trees are.
+    while !made.app.world().resource::<Plants>().trees.has_read() {
+        std::thread::yield_now();
+    }
+    made.app.update();
+    assert!(left(&made) > 0);
+    made.app.update();
+    assert_eq!(left(&made), 0);
+    let ferns = TreesId {
+        cell: CellId(id(0, cell_id([0, 0]))),
+        kind: id(0, FERN),
+    };
+    assert_eq!(made.settle().trees[&ferns].trees.len(), 2);
+    let plants = made.app.world().resource::<Plants>();
+    assert!(plants.trees_without_picture().is_empty());
 }
 
 #[test]

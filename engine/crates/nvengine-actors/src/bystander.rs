@@ -14,7 +14,7 @@ use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::system::{Commands, Res, ResMut, SystemParam};
 use bevy::transform::components::Transform;
 use nvdata_resolve::FormId;
-use nvengine_loop::{Deltas, Frame, RunningGame, Stage, follow};
+use nvengine_loop::{Deltas, Frame, RunningGame, Stage, drop_beside, follow};
 use nvengine_mirror::RowHistory;
 use nvengine_render::CameraState;
 use nvengine_world::axes::{to_bevy, to_plugin};
@@ -105,7 +105,7 @@ impl Said<'_> {
     /// Finds out who is new or somewhere else, and who is gone.
     fn hear(&self, everybody: &mut Things) {
         if self.deltas.start.is_some() {
-            *everybody = Things::default();
+            drop_beside(std::mem::take(everybody));
         }
         let forms = self.game.as_ref().map(|game| game.world().stores().forms());
         let is_person = |id| forms.is_some_and(|forms| forms.get::<PersonForm>(id).is_some());
