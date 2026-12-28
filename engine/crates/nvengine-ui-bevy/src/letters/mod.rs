@@ -75,6 +75,12 @@ pub struct Written {
 }
 
 impl Written {
+    /// The colours of its letters.
+    pub fn colours(&mut self) -> impl Iterator<Item = &mut Color> {
+        let lacking = self.lacking.iter_mut();
+        std::iter::once(&mut self.colour).chain(lacking.map(|(_, words)| &mut words.colour))
+    }
+
     /// Whether its letters are much larger than those in the picture.
     fn is_large(&self) -> bool {
         self.unit >= LARGE

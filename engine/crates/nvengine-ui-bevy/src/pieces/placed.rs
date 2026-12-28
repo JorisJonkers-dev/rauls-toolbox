@@ -10,12 +10,13 @@ use bevy::ui::{
 };
 use nvengine_assets::solid_in_light;
 use nvengine_ui::{
-    Arrangement, Colour, Decor, Drawn, Font, Kind, Letters, Picture, Placed, Rect, Shown, Side,
-    Theme,
+    Arrangement, Band, Colour, Decor, Drawn, Font, Kind, Letters, Picture, Placed, Rect, Shown,
+    Side, Theme,
 };
 
 use super::{Build, LINE, LINE_OF_TEXT, Spot, colour};
 use crate::art::{Shows, Turn, What};
+use crate::display::Turning;
 use crate::letters::{Setting, Written};
 use crate::spinner::Spins;
 
@@ -408,11 +409,46 @@ impl<'a> Build<'a> {
                     self.picture(within, rect, picture, unit, Some(turn));
                 }
             }
+            Drawn::Band(band) => self.band(within, rect, band, unit),
             Drawn::Words(text, letters) => {
                 let theme = self.lettered(Some(letters), unit.size);
                 let paint = palette.paint(letters.paint);
                 self.line_of_text(within, rect, text, self.theme.plain, paint);
                 self.theme = theme;
+            }
+        }
+    }
+
+    /// A window, and in it a band that has everything twice. What turns it moves only the band.
+    fn band(&mut self, within: usize, rect: Rect, band: &Band, unit: Unit) {
+        let window = Node {
+            overflow: Overflow::clip(),
+            ..at(rect)
+        };
+        let window = self.put(Some(within), window);
+        let whole = band.whole * unit.size;
+        let long = Rect {
+            left: 0.0,
+            top: 0.0,
+            width: 2.0 * whole,
+            height: rect.height,
+        };
+        let holder = self.put(Some(window), at(long));
+        self.pieces[holder].turns = Some(Turning {
+            whole,
+            ahead: band.ahead * unit.size,
+        });
+        let unit = Unit {
+            start: [0.0; 2],
+            ..unit
+        };
+        for from in [0.0, band.whole] {
+            for (place, what) in &band.things {
+                let place = Rect {
+                    left: from + place.left,
+                    ..*place
+                };
+                self.decor(holder, &Decor::among(place, what.clone()), unit);
             }
         }
     }

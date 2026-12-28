@@ -8,7 +8,7 @@ mod modern;
 mod placed;
 mod worn;
 
-use bevy::color::Color;
+use bevy::color::{Alpha, Color};
 use bevy::text::FontWeight;
 use bevy::ui::{
     AlignItems, BorderRadius, FlexDirection, JustifyContent, Node, Overflow, PositionType, UiRect,
@@ -20,6 +20,7 @@ use nvengine_ui::{
 };
 
 use crate::art::Shows;
+use crate::display::Turning;
 use crate::letters::Written;
 use crate::measure;
 use crate::spinner::Spins;
@@ -46,6 +47,8 @@ pub struct Piece {
     pub shows: Option<Shows>,
     /// What turns in it.
     pub spins: Option<Spins>,
+    /// It is a band that goes past as the player turns.
+    pub turns: Option<Turning>,
     /// The text in it. Such a box holds no other.
     pub words: Option<Words>,
     /// The text in it in letters of the game. Such a box holds no other either.
@@ -94,10 +97,37 @@ impl Piece {
             soft: None,
             shows: None,
             spins: None,
+            turns: None,
             words: None,
             written: None,
             down: 0.0,
             spot: None,
+        }
+    }
+}
+
+/// Makes everything in these boxes less solid. `solid` goes from 0 to 1.
+pub fn lighter(pieces: &mut [Piece], solid: f32) {
+    let less = |colour: &mut Color| *colour = colour.with_alpha(colour.alpha() * solid);
+    for piece in pieces {
+        less(&mut piece.ground);
+        less(&mut piece.border);
+        if let Some((fade, _)) = &mut piece.fade {
+            for (_, colour) in fade {
+                less(colour);
+            }
+        }
+        if let Some((colour, _)) = &mut piece.soft {
+            less(colour);
+        }
+        if let Some(shows) = &mut piece.shows {
+            shows.solid *= solid;
+        }
+        if let Some(words) = &mut piece.words {
+            less(&mut words.colour);
+        }
+        if let Some(written) = &mut piece.written {
+            written.colours().for_each(less);
         }
     }
 }

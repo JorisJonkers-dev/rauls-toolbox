@@ -20,7 +20,8 @@ Role: `adapter`, because it binds Bevy. The design is in [engine-side.md](../../
 | `BindingsOfMenus` | Which part of a menu is which tile, for a game that is made up |
 | `Pictures` | The pictures of our own, each by its role, such as `first screen new-vegas`. A role without one shows what lies behind it. `put_saves` gives it the pictures beside the saves; it reads one when it is seen, and keeps the last 16. |
 | `OptionPreview` | The preview beside an option of the picture: which option has the focus, where the line is, and what each picture costs. The page that was drawn last says in `place` how large it is, in our own look or in that of a file. Whoever draws it, such as [nvengine-wgpu-preview](../nvengine-wgpu-preview), sets `is_drawn` while there is such a place. Then an option of the picture is only tried until the player applies it; without a preview it counts at once |
-| `SIZE`, `CLEAR_COLOURS`, `LOOK`, `COLOUR`, `MENU_FILES`, `LESS_MOTION`, `SPINNER`, `HINTS` | The settings of the menus |
+| `OnDisplay`, `Heading` | What is on the display while somebody plays, and where he looks. Whoever has the simulation says both |
+| `SIZE`, `CLEAR_COLOURS`, `LOOK`, `COLOUR`, `CROSSHAIR`, `MENU_FILES`, `LESS_MOTION`, `SPINNER`, `HINTS` | The settings of the menus and of the display |
 
 ## A frame
 
@@ -58,6 +59,10 @@ The settings are made from the declarations in `Settings`: the kind of a setting
 So a text can need six lines on a small screen, and `lines` in `screens/loading.rs` of nvengine-ui makes that room. A picture is twice as wide as high, and is cut at its sides on a screen of 16:9. Each game has one model in the folder `interface/loading`; what it shows was not looked at.
 
 **To add a spinner**: a line in `Spinner::ALL` of `nvengine-ui`, how it moves in `motion.rs`, and a `.wesl` file with a function that `spinner.wesl` calls. `cargo run -p nvengine-ui-bevy --example spinners` draws them into files, at any size and any moment.
+
+## The display while playing
+
+`display.rs` draws it beside the menus: its boxes are its own, below those of every menu, and no part of it can have the focus. It is worked out anew only when `OnDisplay`, the files, the screen or a setting is another one, and then only the boxes that are other than before go to Bevy. Turning changes none of them: the band of the compass is one picture, and `Heading` moves the part of it that is seen.
 
 ## The files of a game
 
