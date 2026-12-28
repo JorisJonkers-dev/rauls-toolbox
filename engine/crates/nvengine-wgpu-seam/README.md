@@ -18,6 +18,7 @@ Role: `adapter`. The design is in [original-places.md](../../../docs/design/orig
 | `own_light::ADDED`, `nvengine_wgpu_seam::own_light` | What a material of fire is mixed with and gives back, `added`, so that a pass after the scene knows how much of a pixel shines by itself: `is_a_light` |
 | `nvengine_wgpu_seam::surface::bumps` | The piece for a material whose files have directions: `way_of` reads one, and `in_world` turns it to where the texture lies |
 | `SceneSun`, `SceneLamp` | The marks of the entities that are the [light from one side and the lamps](#the-marks-of-the-lights) |
+| `sun::SunSeen`, `sun::SunBuffer`, `nvengine_wgpu_seam::sun::seen` | [How much of the sun is seen](#how-much-of-the-sun-is-seen), for everything that the sun does to an eye |
 | `CameraNeeds` | What the parts need of the camera: pictures of the depths, the [normals and the movement](#the-normals-and-the-movement), and colours brighter than white |
 | `nvengine_wgpu_seam::normals::stored`, `normals` | The piece that reads and writes a stored normal, and what a material says so that its normals are right |
 | `nvengine_wgpu_seam::movement::corners` | The piece for a material that moves its corners by itself |
@@ -113,6 +114,7 @@ A lamp that becomes a spot is a new light.
 | `normals/stored.wesl` | `to_picture` and `from_picture`: a normal as the picture has it, and back | Ours |
 | `movement/corners.wesl` | `as_before`: the values of the view with the time and the wind of the last picture. `moved`: how far a pixel came, from its place in the world now and before | Ours |
 | `movement/sky.wesl` | The movement of the sky, for a pass of Bevy whose own shader is wrong while the camera turns | Ours |
+| `sun/count.wesl`, `sun/seen.wesl` | How much of the sun is seen, and how much of its glare is left | Ours, a `[hypothesis]`: the request [`sun-glare-and-stars`](../../../specs/observations/sun-glare-and-stars.md) |
 | `light.wesl` | `lit`: the sun and every lamp that reaches the pixel. Which lamps those are, the shadows, the cone of a spot, the light of the sun and the gloss come from functions of Bevy. That a lamp follows `lamp_falloff`, that it can take light away, and that a white wall close to a white lamp is white are ours. So is what a surface makes of the lights in a weather and in a room of the game: they follow the angle alone, the gloss comes on top, and the light is added by numbers, a `[hypothesis]`: claim C36 of [the spec of the weather](../../../specs/weather/weather-climate-and-day.md) and C33 of [that of rooms](../../../specs/light/rooms-and-lamps.md). `of_lamps_alone` is for a part that adds its light by itself, as the grass does. | Both |
 
 An answer to one of the three requests changes one file.
@@ -127,9 +129,20 @@ Now a number is a power everywhere where light is multiplied: `light_of_number` 
 - **What has no light on it** does not need it: fire, a beam of light, the sky, the fog, the menus.
 - **The colours of the corners of a thing** are multiplied with its texture before that, by Bevy, with the curve of a screen. So a dark corner is still a little darker than in the games: at most by 7 of 255, where both are dark and the light is white. The ground has its corners right.
 
+## How much of the sun is seen
+
+The backend says in `SunSeen` where the sun is and how wide, or the moon while that one gives the light. Before the scene has a colour, 16 places of that disc are looked up in the depths. From them come two numbers, which stay on the graphics card in `SunBuffer`: the share of the disc that nothing hides, and how much of the glare is left. A leaf hides what it covers. The sky, the glare of the original and the rays around the sun all read the second one.
+
+- **The glare** is 0 when nothing of the disc is seen. Else it goes from `SunSeen::least` to 1 with the share. In the original look the least is 0.25, the number of a setting of both games, and what that does there is a `[hypothesis]`: claim C53 of [the spec](../../../specs/weather/weather-climate-and-day.md). In the enhanced look it is 0.
+- **It never jumps.** A number changes by 6 in a second at the most, so a pole that goes past the sun changes the glare by a tenth from one frame to the next at 60 frames in a second. A sun that is new, or somewhere else after hours of waiting, is right at once.
+- **At the edges.** What of the disc is below the horizon is hidden. What is outside of the picture is looked up at its edge. With the sun behind the camera both numbers stay as they were.
+- **The places** come in pairs on both sides of the middle, so a straight edge through the middle hides half of them whichever way it goes.
+
+It needs the depths of the camera. Clouds have none: those of the original lie over the glare, and the real sky is told by its weather how much comes through.
+
 ## Who fills it
 
-The backend puts `SceneCamera` on its camera, adds `SeamPlugin`, and writes `ViewValues` before `PartSystems`. `ViewValues::of` works them out from a frame. In `alone` the app does it.
+The backend puts `SceneCamera` on its camera, adds `SeamPlugin`, and writes `ViewValues` before `PartSystems`, and `SunSeen` in every frame. `ViewValues::of` works them out from a frame. In `alone` the app does it.
 
 The sun and the lamps are not among the values, because Bevy has lights of its own, and every shader finds them with the view. The backend makes one light of Bevy with `SceneSun` and one with `SceneLamp` for each lamp of the scene. The exponent of a lamp stands where Bevy has the size of a lamp.
 

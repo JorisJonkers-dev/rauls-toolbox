@@ -11,7 +11,7 @@
 //!   of shader that every material calls: `nvengine_wgpu_seam::place`;
 //! - [`CameraNeeds`], in which it says what it needs of the camera, such as a picture of the [`normals`] or of the [`movement`].
 //!
-//! It finds the lights by their marks, [`SceneSun`] and [`SceneLamp`].
+//! It finds the lights by their marks, [`SceneSun`] and [`SceneLamp`]. How much of the sun is seen is in [`sun`].
 //!
 //! [`alone`] is an app in which a part draws without the backend, for its tests.
 //!
@@ -26,6 +26,7 @@ pub mod movement;
 pub mod normals;
 pub mod own_light;
 pub mod pane;
+pub mod sun;
 mod view;
 
 use bevy::app::{App, Plugin, PluginGroup, PluginGroupBuilder, PostUpdate, Update};
@@ -62,6 +63,7 @@ impl Plugin for SeamPlugin {
             .add_systems(PostUpdate, (camera::equip, view::send));
         movement::add(app);
         normals::add(app);
+        sun::add(app);
     }
 }
 
