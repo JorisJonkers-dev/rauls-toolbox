@@ -2,8 +2,8 @@
 
 //! The systems of particles that are in the scene, and what the graphics card gets of them in each frame.
 //!
-//! Only those in the picture are worked out. Of one that is out of sight a few particles are looked at now and then, because the
-//! box around them says when it is seen again. As its particles are a function of its age, nothing is missed.
+//! Only those in the picture are worked out. Where the particles of a system can be is known from its file, so whether it is seen
+//! does not hang on what was seen before. As its particles are a function of its age, nothing is missed while it is out of sight.
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -15,11 +15,11 @@ use bevy::ecs::change_detection::DetectChangesMut;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::query::With;
 use bevy::ecs::resource::Resource;
-use bevy::ecs::system::{Commands, Local, Query, Res, ResMut, SystemParam};
+use bevy::ecs::system::{Commands, Query, Res, ResMut, SystemParam};
 use bevy::ecs::world::{FromWorld, World};
 use bevy::image::Image;
 use bevy::light::NotShadowCaster;
-use bevy::math::{Quat, Vec3};
+use bevy::math::Vec3;
 use bevy::mesh::{Mesh, Mesh3d, MeshTag};
 use bevy::pbr::MeshMaterial3d;
 use bevy::render::storage::ShaderBuffer;
@@ -32,7 +32,7 @@ use nvengine_settings::Settings;
 use nvengine_wgpu_seam::{SceneCamera, ViewBuffer};
 
 use crate::batch::{BYTES, Batch, Now};
-use crate::file::{Cut, Effects, Kind};
+use crate::file::{Cut, Effect, Effects, Kind};
 use crate::material::{ParticleMaterial, squares};
 use crate::settings::Density;
 
@@ -53,6 +53,61 @@ impl Drawn {
     #[must_use]
     pub const fn particles(&self) -> usize {
         self.particles
+    }
+
+    /// Every system with what counts for it in this frame.
+    ///
+    /// That follows from the emitters that are there, the camera and the time, and in no way from who came first or what was seen
+    /// before. So one place at one time has the same picture whenever its files arrive.
+    fn in_frame(
+        &mut self,
+        sight: Sight,
+        is_shown: impl Fn(Entity) -> bool,
+        density: Density,
+        now: Now,
+    ) -> Vec<InFrame<'_>> {
+        #[allow(
+            clippy::cast_precision_loss,
+            reason = "a file has at most 65,535 in each system"
+        )]
+        let count = |most: u32| most as f32;
+        // How many particles all that are in the picture ask for.
+        let mut asked = 0.0;
+        let mut all = Vec::new();
+        for Emitter { state, systems, .. } in self.emitters.values_mut() {
+            let systems = systems.as_mut().map_or(&mut [][..], Vec::as_mut_slice);
+            let most: f32 = systems.iter().map(|system| count(system.most)).sum();
+            // The limit of a record is for all systems of the model together.
+            let limit = state
+                .limit
+                .map_or(1.0, |limit| (count(limit) / most.max(1.0)).min(1.0));
+            let share = state.share.clamp(0.0, 1.0) * limit * density.share;
+            for system in systems {
+                let around = system.batch.around(state, now.wind);
+                let largest = system.batch.largest(state);
+                // Who has no box can be everywhere. The only other camera is that of the water's mirror, and it is never nearer to
+                // a thing than that of the scene.
+                let is_seen = around.is_none_or(|around| {
+                    (sight.has(around) || is_shown(system.entity))
+                        && !sight.is_too_far(around, largest)
+                });
+                if is_seen {
+                    asked += count(system.most) * share;
+                }
+                all.push(InFrame {
+                    state,
+                    system,
+                    around,
+                    is_seen,
+                    share,
+                });
+            }
+        }
+        let fits = density.share_of(asked);
+        for one in &mut all {
+            one.share *= fits;
+        }
+        all
     }
 
     /// How many emitters wait for their file.
@@ -83,23 +138,37 @@ struct System {
     /// The most particles that it can have.
     most: u32,
     material: Key,
-    /// It was in the picture of the last frame, or nobody knows yet where it is.
-    is_seen: bool,
 }
 
 impl System {
-    /// Works out its particles, or its box alone when it is out of sight.
-    fn go(&mut self, state: &EmitterState, share: f32, now: Now) {
-        if self.is_seen {
-            self.batch.go(state, share, now);
-            return;
+    fn new(
+        effect: &Effect,
+        state: &EmitterState,
+        entity: Entity,
+        slot: u32,
+        material: Key,
+    ) -> Self {
+        Self {
+            batch: Batch::new(effect, state),
+            entity,
+            slot,
+            squares: 0,
+            most: effect.rule.most(),
+            material,
         }
-        let before = self.batch.around;
-        self.batch.go(state, share * FEW, now);
-        let around = self.batch.around;
-        let around = around.map(|[middle, half]| [middle, half * LARGER]);
-        self.batch.around = around.or(before);
     }
+}
+
+/// A system in a frame.
+struct InFrame<'a> {
+    state: &'a EmitterState,
+    system: &'a mut System,
+    /// The middle and half of the size of the box in which its particles are.
+    around: Option<[Vec3; 2]>,
+    /// It is in the picture. Only then its particles are worked out.
+    is_seen: bool,
+    /// How many of its particles there are, from 0 to 1.
+    share: f32,
 }
 
 /// The last one is its place among the systems of its file.
@@ -127,13 +196,10 @@ const PARTICLES: usize = 1024 * BYTES;
 const GROUPS: usize = 64 * 8;
 /// The fewest and the most squares of a mesh.
 const SQUARES: [u16; 2] = [16, 1 << 14];
+/// Half of the size of the box around a system of which nobody knows where its particles are, in metres.
+const UNKNOWN: f32 = 100.0;
 /// So many particles are worked out in one go.
 const TOGETHER: u32 = 512;
-/// In so many frames a system out of sight is looked at once, with this part of its particles, and the box around them is made so
-/// much larger for the others.
-const NOW_AND_THEN: u32 = 256;
-const FEW: f32 = 0.125;
-const LARGER: f32 = 1.3;
 
 impl FromWorld for Shared {
     fn from_world(world: &mut World) -> Self {
@@ -310,15 +376,7 @@ pub fn equip(
                 NoAutoAabb,
                 NotShadowCaster,
             ));
-            System {
-                batch: Batch::new(&effect.rule, state, effect.kind.is_sorted()),
-                entity: entity.id(),
-                slot,
-                squares: 0,
-                most: effect.rule.most(),
-                material: key,
-                is_seen: true,
-            }
+            System::new(effect, state, entity.id(), slot, key)
         });
         emitter.systems = Some(systems.collect());
     }
@@ -349,7 +407,6 @@ pub fn draw(
     mut entities: Query<'_, '_, Shown>,
     cameras: Query<'_, '_, &Projection, With<SceneCamera>>,
     stores: Stores<'_, '_>,
-    mut frames: Local<'_, u32>,
 ) {
     let Stores {
         mut commands,
@@ -360,7 +417,6 @@ pub fn draw(
     } = stores;
     let frame = scene.frame();
     let density = Density::chosen(&settings);
-    *frames = frames.wrapping_add(1);
     let now = Now {
         seconds: frame.place.time.as_secs_f64(),
         camera: frame.camera.place,
@@ -372,52 +428,17 @@ pub fn draw(
         return;
     }
     let sight = Sight::of(&frame.camera, cameras.iter().next());
-    // Who is in the picture, and how many particles they all ask for.
-    let mut asked = 0.0;
-    let mut all = Vec::new();
-    for Emitter { state, systems, .. } in drawn.emitters.values_mut() {
-        let systems = systems.as_mut().map_or(&mut [][..], Vec::as_mut_slice);
-        #[allow(
-            clippy::cast_precision_loss,
-            reason = "a file has at most 65,535 in each system"
-        )]
-        let count = |most: u32| most as f32;
-        let most: f32 = systems.iter().map(|system| count(system.most)).sum();
-        // The limit of a record is for all systems of the model together.
-        let limit = state
-            .limit
-            .map_or(1.0, |limit| (count(limit) / most.max(1.0)).min(1.0));
-        let share = state.share.clamp(0.0, 1.0) * limit * density.share;
-        for system in systems {
-            // Nobody knows yet where a new one is. What the camera of the scene sees is known now, and what others see, such
-            // as that of a mirror, was found out in the last frame.
-            let is_new = system.squares == 0;
-            let around = system.batch.around;
-            let is_before_a_camera = around.is_some_and(|around| sight.has(around))
-                || entities.get(system.entity).is_ok_and(|one| one.0.get());
-            let largest = system.batch.largest(state);
-            // The only other camera is that of the water's mirror, and it is never nearer to a thing than that of the scene.
-            let is_too_far = around.is_some_and(|around| sight.is_too_far(around, largest));
-            system.is_seen = is_new || (is_before_a_camera && !is_too_far);
-            if system.is_seen {
-                asked += count(system.most) * share;
-            }
-            all.push((&*state, system, share));
-        }
-    }
-    let fits = density.share_of(asked);
-    let due = all.iter_mut().filter(|(_, system, _)| {
-        system.is_seen || (*frames).wrapping_add(system.slot) % NOW_AND_THEN == 0
-    });
-    work_out(due.collect(), fits, now);
+    // What the camera of the scene sees is known now, and what others see, such as that of a mirror, was found out in the last frame.
+    let is_shown = |entity| entities.get(entity).is_ok_and(|one| one.0.get());
+    let slots = drawn.slots as usize;
+    let mut all = drawn.in_frame(sight, is_shown, density, now);
+    work_out(&mut all, now);
 
-    let mut groups = vec![[0_u32; 2]; drawn.slots as usize];
+    let mut groups = vec![[0_u32; 2]; slots];
     let mut bytes = Vec::with_capacity(shared.particles.size);
-    for (state, system, _) in all {
-        let [middle, half] = system
-            .batch
-            .around
-            .unwrap_or([state.place, Vec3::splat(0.1)]);
+    for one in all {
+        let InFrame { state, system, .. } = one;
+        let [middle, half] = one.around.unwrap_or([state.place, Vec3::splat(UNKNOWN)]);
         // All systems of a model are sorted by its place and then by their order in the file, so that the smoke of a fire is not
         // before the flames in one frame and behind them in the next. What is seen of them says the box alone.
         let around = Aabb {
@@ -434,7 +455,7 @@ pub fn draw(
                 }
             }
         }
-        let count = if system.is_seen {
+        let count = if one.is_seen {
             system.batch.count().min(SQUARES[1].into())
         } else {
             0
@@ -458,20 +479,21 @@ pub fn draw(
     shared.write(bytes, groups, &mut buffers, &mut materials);
 }
 
-/// Works out all of these on every core, each with its share of the particles times what fits.
-fn work_out(mut due: Vec<&mut (&EmitterState, &mut System, f32)>, fits: f32, now: Now) {
+/// Works out all that are seen, on every core.
+fn work_out(all: &mut [InFrame<'_>], now: Now) {
+    let mut due: Vec<_> = all.iter_mut().filter(|one| one.is_seen).collect();
     // Few of them are done sooner than somebody else hears of them.
     let (mut heap, mut size) = (Vec::new(), 0);
     ComputeTaskPool::get_or_init(TaskPool::default).scope(|scope| {
         while let Some(one) = due.pop() {
-            size += one.1.most;
+            size += one.system.most;
             heap.push(one);
             if size >= TOGETHER || due.is_empty() {
                 let heap = std::mem::take(&mut heap);
                 size = 0;
                 scope.spawn(async move {
-                    for (state, system, share) in heap {
-                        system.go(state, *share * fits, now);
+                    for one in heap {
+                        one.system.batch.go(one.state, one.share, now);
                     }
                 });
             }
@@ -483,10 +505,8 @@ fn work_out(mut due: Vec<&mut (&EmitterState, &mut System, f32)>, fits: f32, now
 #[derive(Debug, Clone, Copy)]
 struct Sight {
     from: Vec3,
-    /// Turns the world so that the camera looks along -z.
-    turn: Quat,
-    /// The sine and the cosine of half of the picture, across and up.
-    halves: [(f32, f32); 2],
+    /// The directions out of the picture: to the right, to the left, up, down, and back past the camera.
+    out: [Vec3; 5],
     /// How large half of a pixel is a metre away.
     pixel: f32,
 }
@@ -502,36 +522,43 @@ impl Sight {
             _ => 1.0,
         };
         let up = (camera.field_of_view / 2.0).tan();
+        let [(right, back), (above, behind)] = [up * ratio, up]
+            .map(|half| half.atan().sin_cos())
+            .map(|(sin, cos)| (cos, sin));
+        let out = [
+            Vec3::new(right, 0.0, back),
+            Vec3::new(-right, 0.0, back),
+            Vec3::new(0.0, above, behind),
+            Vec3::new(0.0, -above, behind),
+            Vec3::Z,
+        ];
         Self {
             from: camera.place,
-            turn: camera.rotation.inverse(),
-            halves: [up * ratio, up].map(|half| half.atan().sin_cos()),
+            out: out.map(|out| camera.rotation * out),
             pixel: up / LINES,
         }
     }
 
     /// Whether particles that reach so many metres from their middle are smaller than a pixel wherever they are in a box.
     fn is_too_far(self, [middle, half]: [Vec3; 2], largest: f32) -> bool {
-        let ahead = -(self.turn * (middle - self.from)).z;
+        let ahead = -self.out[4].dot(middle - self.from);
         let nearest = ahead - half.length() - 1.0;
         largest < nearest * self.pixel
     }
 
-    /// Whether something of a box can be in the picture. It has a metre more to each side, because the particles went on since
-    /// the box was made.
+    /// Whether something of a box can be in the picture. It has a metre more to each side, because a particle can be a
+    /// little outside of the box of its system.
     fn has(self, [middle, half]: [Vec3; 2]) -> bool {
-        let reach = half.length() + 1.0;
-        let at = self.turn * (middle - self.from);
-        [at.x, at.y]
-            .iter()
-            .zip(self.halves)
-            .all(|(aside, (sin, cos))| aside.abs() * cos + at.z * sin <= reach)
-            && at.z <= reach
+        let to = middle - self.from;
+        let is_out = |out: &Vec3| out.dot(to) > out.abs().dot(half) + 1.0;
+        !self.out.iter().any(is_out)
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use bevy::math::Quat;
+
     use super::*;
 
     #[test]
@@ -545,11 +572,82 @@ mod tests {
         let sight = Sight::of(&camera, None);
         let has = |x, z| sight.has([Vec3::new(x, 0.0, z), Vec3::X * 0.5]);
         // Before it, beside it on the edge of the picture, and too far aside, and behind it.
-        let seen = [(15.0, 0.0), (15.0, 12.0), (15.0, -13.0), (2.0, 0.0)];
+        let seen = [(15.0, 0.0), (15.0, 11.5), (15.0, -13.0), (2.0, 0.0)];
         let seen = seen.map(|(x, z)| has(x, z));
         assert_eq!(seen, [true, true, false, false]);
         // A large one reaches into the picture from everywhere.
         assert!(sight.has([Vec3::new(-10.0, 0.0, 0.0), Vec3::splat(20.0)]));
+    }
+
+    /// Three heaps of a few flakes, of which the picture has only a part. Their files come one after the other, in every order. After
+    /// that all is as if they had been there from the beginning.
+    #[test]
+    fn who_comes_first_changes_nothing() {
+        const LATER: usize = 40;
+        let file = crate::effects::file(&[(crate::effects::dust([400.0; 3], 3.0), 0.0)]);
+        let Effects(effects) = Effects::without_textures(&file);
+        let form = nvdata_resolve::FormId::from_parts(0, 1).unwrap();
+        let sight = Sight::of(&CameraState::default(), None);
+        // Fewer than they ask for, so each has its share.
+        let density = Density {
+            share: 1.0,
+            most: effects[0].rule.most(),
+        };
+        let come = |order: [u16; 3]| {
+            let mut drawn = Drawn::default();
+            let mut seen = Vec::new();
+            for frame in 0..=4 * LATER {
+                if frame % LATER == 0
+                    && let Some(number) = order.get(frame / LATER)
+                {
+                    let state = EmitterState {
+                        model: "meshes\\made\\dust.nif".into(),
+                        place: Vec3::new(f32::from(*number) * 4.5 - 4.5, 0.0, -6.0),
+                        rotation: Quat::IDENTITY,
+                        size: 1.0,
+                        seed: (*number).into(),
+                        born: std::time::Duration::ZERO,
+                        limit: None,
+                        share: 1.0,
+                    };
+                    let key = (effects[0].kind, effects[0].cut, None, 0);
+                    let slot = drawn.slots;
+                    drawn.slots += 1;
+                    let system = System::new(&effects[0], &state, Entity::PLACEHOLDER, slot, key);
+                    let emitter = Emitter {
+                        state,
+                        file: Handle::default(),
+                        systems: Some(vec![system]),
+                    };
+                    let number = *number;
+                    drawn.emitters.insert(SourceId { form, number }, emitter);
+                }
+                #[allow(clippy::cast_precision_loss, reason = "there are few of them")]
+                let now = Now {
+                    seconds: frame as f64 / 60.0,
+                    camera: Vec3::ZERO,
+                    wind: None,
+                };
+                let mut all = drawn.in_frame(sight, |_| false, density, now);
+                work_out(&mut all, now);
+                let all = all.into_iter().map(|one| {
+                    let bytes = one.system.batch.bytes.clone();
+                    (one.is_seen, one.share.to_bits(), bytes)
+                });
+                if frame >= 2 * LATER {
+                    seen.push(all.collect::<Vec<_>>());
+                }
+            }
+            seen
+        };
+        let expected = come([0, 1, 2]);
+        let last = expected.last().unwrap();
+        assert!(last.iter().all(|(is_seen, share, bytes)| {
+            *is_seen && f32::from_bits(*share) < 0.5 && !bytes.is_empty()
+        }));
+        for order in [[0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]] {
+            assert!(come(order) == expected, "{order:?}");
+        }
     }
 
     #[test]

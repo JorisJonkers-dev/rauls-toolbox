@@ -17,6 +17,7 @@
 //! | `forces.rs` | What moves it: gravity, drag, fields, bombs, and what it bumps into |
 //! | `look.rs` | Its size, its colour, its turn and its picture at an age |
 //! | `run.rs` | Who is there now |
+//! | `reach.rs` | The box that all of them stay in, at every age |
 //! | `clock.rs`, `chance.rs`, `maths.rs` | Numbers that controllers change, chance, and functions that are the same on every machine |
 
 #![forbid(unsafe_code)]
@@ -28,6 +29,7 @@ mod forces;
 mod idle;
 mod look;
 mod maths;
+mod reach;
 mod rule;
 mod run;
 mod shape;
