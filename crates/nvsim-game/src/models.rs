@@ -106,6 +106,18 @@ impl Models {
         self.get(path, true)
     }
 
+    /// The bytes of a file by its path, for a part of the game that needs something else of it. Nothing before somebody says
+    /// where the files are. Whoever asks keeps what he finds: this reads the file again every time.
+    pub(crate) fn bytes(&self, path: &str) -> Option<io::Result<Vec<u8>>> {
+        self.read.get().map(|read| read(path))
+    }
+
+    /// Adds something to [`Models::left_out`].
+    pub(crate) fn leave_out(&self, path: &str, what: String) {
+        let path = path.to_ascii_lowercase();
+        self.held().left_out.insert(ModelLeftOut { path, what });
+    }
+
     fn get(&self, path: &str, is_late: bool) -> Option<Solid> {
         let read = self.read.get()?;
         let path = path.to_ascii_lowercase();

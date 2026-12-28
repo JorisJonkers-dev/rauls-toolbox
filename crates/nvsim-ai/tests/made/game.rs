@@ -13,9 +13,13 @@ use nvdata_testkit::plugin_file::RecordSpec;
 use nvsim_actors::stores::wishes::{Asked, WISHES};
 use nvsim_actors::{Look, Wish};
 use nvsim_ai::stores::routes::ROUTES;
+use nvsim_ai::stores::seats::SEATS;
 use nvsim_ai::stores::tasks::{TASKS, forget};
-use nvsim_ai::{AiEvent, AiSection, Around, Decide, Doing, Grounds, Person, Route, Spot};
-use nvsim_conditions::{Condition, Doubt, Unanswered};
+use nvsim_ai::{
+    AiEvent, AiSection, Around, Decide, Doing, Grounds, Mark, Person, Route, Seat, SeatsSection,
+    Spot,
+};
+use nvsim_conditions::{Condition, Doubt, Operand, Unanswered};
 use nvsim_core::{
     Access, Change, CommandEnvelope, CommandSource, CoreSection, DomainSection, FormTable, Forms,
     Grants, Guarded, HashState, Level, Permission, Precision, Refusal, SaveCommand, Schedule,
@@ -113,18 +117,53 @@ impl From<PhysicsEvent> for Event {
     }
 }
 
-/// What never changes: the boxes of every room, and the doors that hold.
+/// What never changes: the boxes of every room, the doors that hold, and the furniture.
 #[derive(Debug, Clone, Default)]
 pub struct Fixed {
     pub things: BTreeMap<u32, Vec<Thing>>,
     pub shut: BTreeSet<u32>,
+    pub chairs: Vec<Chair>,
+    /// How far an animation goes to the east and to the north, and by how much it turns, by its file.
+    pub ways: BTreeMap<String, ([f32; 2], u16)>,
 }
 
-/// The function that a condition of the tests asks holds for the numbers below 100, and nobody knows the others.
-fn holds(conditions: &[Condition]) -> Result<bool, Doubt> {
+/// A piece of furniture in the hall.
+#[derive(Debug, Clone, Default)]
+pub struct Chair {
+    /// The reference and its record.
+    pub id: u32,
+    pub base: u32,
+    /// The marker behind it in a patrol, and for how many seconds one waits here.
+    pub patrol: Option<(u32, f32)>,
+    /// Where it stands.
+    pub at: [f32; 2],
+    /// The marks of its model: the kind, where in the hall, and which way one looks there.
+    pub marks: Vec<(u8, [f32; 2], u16)>,
+}
+
+/// The function that a condition of the tests asks holds for the numbers below 100, and nobody knows the others but those
+/// about furniture.
+fn holds(seat: Option<&Seat>, conditions: &[Condition]) -> Result<bool, Doubt> {
     for (place, condition) in (1..).zip(conditions) {
         let function = condition.function;
         let why = Unanswered::UnknownFunction;
+        let act = |lies| seat.filter(|seat| seat.lies == lies);
+        let act = |lies| act(lies).map_or(0, |seat| seat.act.number());
+        let number = match function {
+            SLEEPING => Some(act(true)),
+            SITTING => Some(act(false)),
+            KIND_OF_MARK => Some(seat.map_or(0, |seat| seat.kind)),
+            _ => None,
+        };
+        if let Some(number) = number {
+            let Operand::Number(wanted) = condition.value else {
+                unreachable!("no test has a global");
+            };
+            if condition.comparison.holds(number.into(), wanted) {
+                continue;
+            }
+            return Ok(false);
+        }
         match function {
             0..50 => {}
             50..100 => return Ok(false),
@@ -139,6 +178,13 @@ fn holds(conditions: &[Condition]) -> Result<bool, Doubt> {
     }
     Ok(true)
 }
+
+/// `GetSleeping`, `GetSitting` and `GetFurnitureMarkerID`.
+pub const SLEEPING: u16 = 49;
+/// See [`SLEEPING`].
+pub const SITTING: u16 = 159;
+/// See [`SLEEPING`].
+pub const KIND_OF_MARK: u16 = 160;
 
 #[derive(Debug, Clone)]
 struct Answers(Arc<Fixed>);
@@ -182,11 +228,11 @@ impl Around<Event> for Answers {
 
     fn holds(
         &self,
-        _: &Change<'_, Event>,
-        _: FormId,
+        change: &Change<'_, Event>,
+        person: FormId,
         conditions: &[Condition],
     ) -> Result<bool, Doubt> {
-        holds(conditions)
+        holds(change.read(SEATS).get(person), conditions)
     }
 
     fn through(
@@ -204,12 +250,38 @@ impl Around<Event> for Answers {
         }
         true
     }
+
+    fn marks(&self, _: &Change<'_, Event>, furniture: FormId) -> Vec<Mark> {
+        let mut chairs = self.0.chairs.iter();
+        let chair = chairs.find(|chair| id(0, chair.id) == furniture);
+        let marks = chair.iter().flat_map(|chair| &chair.marks);
+        let mark = |&(kind, [x, y], look): &(u8, [f32; 2], u16)| Mark {
+            kind,
+            spot: place(HALL, x, y),
+            look,
+        };
+        marks.map(mark).collect()
+    }
+
+    fn after(&self, mark: &Mark, comes: &str, _: &str) -> Option<(Spot, u16)> {
+        let ([east, north], turn) = *self.0.ways.get(comes)?;
+        let [x, y, z] = mark.spot.at;
+        let at = [x + east, y + north, z];
+        Some((Spot { at, ..mark.spot }, mark.look.wrapping_add(turn)))
+    }
+
+    fn put(&self, change: &mut Change<'_, Event>, person: FormId, to: Spot, _: u16) -> bool {
+        let mut bodies = change.write(BODIES);
+        let body = bodies.get_mut(person);
+        body.map(|body| body.spot = to).is_some()
+    }
 }
 
 impl nvsim_physics::Around<Event> for Answers {
     /// It writes where everybody is, and so does the system of this domain, so one of them has to come first.
     fn access(&self, access: Access) -> Access {
         let access = access.writes(BODIES).reads(WISHES).reads(QUIET);
+        let access = access.reads(SEATS);
         access.after(Decide::<Self>::ID)
     }
 
@@ -228,7 +300,9 @@ impl nvsim_physics::Around<Event> for Answers {
                 },
             }
         };
-        let bodies = change.read(BODIES).iter().map(moving);
+        // Nothing holds whoever sits.
+        let is_up = |(id, _): &(FormId, _)| change.read(SEATS).get(*id).is_none();
+        let bodies = change.read(BODIES).iter().filter(is_up).map(moving);
         (!is_quiet(change, FormId::MAX)).then(|| bodies.collect())
     }
 
@@ -403,6 +477,10 @@ impl Game {
         self.stores().get(ROUTES).get(id(0, person))
     }
 
+    pub fn seat(&self, person: u32) -> Option<Seat> {
+        self.stores().get(SEATS).get(id(0, person)).copied()
+    }
+
     /// What somebody wants in the tick that was made last.
     pub fn wish(&self, person: u32) -> Wish {
         let asked = self.stores().get(WISHES).get(id(0, person));
@@ -438,6 +516,7 @@ impl Game {
         self.put::<TimeSection>(&mut save);
         self.put::<PhysicsSection>(&mut save);
         self.put::<AiSection>(&mut save);
+        self.put::<SeatsSection>(&mut save);
         save.to_bytes().unwrap()
     }
 
@@ -463,6 +542,7 @@ impl Game {
         take::<TimeSection>(&mut save, &mut stores, keys);
         take::<PhysicsSection>(&mut save, &mut stores, keys);
         take::<AiSection>(&mut save, &mut stores, keys);
+        take::<SeatsSection>(&mut save, &mut stores, keys);
         let (plugins, table) = (Arc::clone(&self.plugins), Arc::clone(&self.table));
         let first = self::stores(&table, Vec::new());
         let mut game = Self::with(plugins, table, self.fixed.clone(), first);
@@ -535,7 +615,7 @@ pub fn town(people: &[(u32, u32, Spot)], records: &[RecordSpec], mut fixed: Fixe
     };
     let [a, b, c, d] = RING;
     let far = 7.5 * SIDE;
-    let in_the_hall = vec![
+    let mut in_the_hall = vec![
         hall.record(0x100, HALL),
         door(DOOR, DOOR + 1, [1000.0, 40.0], [80.0, 80.0]),
         linked(marker(a, 64.0, 64.0), b),
@@ -544,6 +624,15 @@ pub fn town(people: &[(u32, u32, Spot)], records: &[RecordSpec], mut fixed: Fixe
         linked(marker(d, 64.0, far), a),
         marker(BEHIND, 900.0, 512.0),
     ];
+    let chairs = fixed.chairs.iter();
+    in_the_hall.extend(chairs.map(|chair| {
+        let [x, y] = chair.at;
+        let made = placed(chair.id, chair.base, [x, y, 0.0]);
+        match chair.patrol {
+            Some((next, seconds)) => linked(waits(made, seconds), next),
+            None => made,
+        }
+    }));
     let in_the_room = vec![
         room.record(0x101, ROOM),
         door(DOOR + 1, DOOR, [20.0, 40.0], [940.0, 80.0]),
