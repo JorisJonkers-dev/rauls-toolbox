@@ -382,9 +382,11 @@ a climate does, and how the direction of the wind is chosen are each a `[hypothe
   it as numbers: a drop below the roof of its point is not drawn. A picture of the depths from above would show each leaf, and drawing
   all things once more would make a frame stutter. `rain-shelter` still asks what the original does.
 - **The ground gets wet** in the shaders of the ground and of things, by how long it has rained and where no roof is. What is rough keeps
-  55 in 100 of its number and what is smooth 80. On what is level is a film of water, all of it in patches some metres wide where the
-  bumps are flat, and a third elsewhere. It mirrors as water does, 2 in 100 from straight above and nearly all along it, and what it
-  mirrors is the sky at the horizon, but never more than the mean of the sky. It has a setting of its own, `graphics.wet-surfaces`.
+  55 in 100 of its number and what is smooth 80. On what is level water stands, in patches some metres wide where the bumps are flat,
+  and elsewhere is a film that counts a third. It mirrors as water does, 2 in 100 from straight above and more the flatter one looks,
+  but a film at most 30 and standing water at most 60, so the ground and its shadows are seen through it. What it mirrors is the sky from
+  above, never brighter than the mean of the sky, and something as dark as houses along the ground. So a road gets darker by the rain.
+  It has a setting of its own, `graphics.wet-surfaces`.
 - **Lightning** is a flash of the light around and of the clouds in the colour of the weather,
   at moments that hang on the time of the place alone. The sound for thunder is to come. It never flashes more than twice in a second.
   Its switch is beside the other ones for comfort in the settings, and Reduce motion switches it off too.

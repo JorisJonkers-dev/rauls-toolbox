@@ -337,13 +337,13 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let now = all_values[numbers[material][14]];
     @else
     let now = values;
-    var film = 0.0;
+    var water = 0.0;
     if now.weather.x > 0.0 {
-        film = wetted(&pbr_input, now.weather.x * open_above(material, in.world_position.xyz));
+        water = wetted(&pbr_input, now.weather.x * open_above(material, in.world_position.xyz));
     }
 
     var out: FragmentOutput;
-    let pixel = mirrors_the_sky(lit(pbr_input, now), pbr_input, film, now);
+    let pixel = mirrors_the_sky(lit(pbr_input, now), pbr_input, water, now);
     let seen = in_place(pixel, view.world_position, now);
     out.color = main_pass_post_lighting_processing(pbr_input, vec4(seen, 1.0));
     return out;

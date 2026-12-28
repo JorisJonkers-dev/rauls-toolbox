@@ -6,7 +6,7 @@ use std::f32::consts::PI;
 use std::time::Duration;
 
 use bevy::color::{ColorToComponents, LinearRgba, Srgba};
-use bevy::math::{Vec2, Vec3};
+use bevy::math::{Quat, Vec2, Vec3};
 use nvengine_render::place::{FallsState, FogState, LampState, RoofsState, Shared, WindState};
 use nvengine_render::{CameraState, LightState, light_of_number};
 use nvengine_render_wgpu::{Picture, RAIN_AND_SNOW, WET_SURFACES};
@@ -210,11 +210,73 @@ pub fn wet(shown: &mut Shown) {
             assert_eq!(seen(shown, 1.0, 0.2), wet);
             assert_eq!(seen(shown, 1.0, 3.0), dry);
             mirrors_as_water(shown, space, tiles);
+            if space == shapes::space() {
+                gets_darker(shown);
+            }
             // A room has no weather.
             place(shown).dome = None;
             assert_eq!(seen(shown, 1.0, open), dry);
             shown.set(WET_SURFACES.name(), SettingValue::Bool(false));
         });
+    }
+}
+
+/// The light of a screen that shows a grey of this number.
+fn light_of_screen(number: f32) -> Vec3 {
+    LinearRgba::from(Srgba::from_vec3(Vec3::splat(number))).to_vec3()
+}
+
+/// A road of the number 0.4 in a light of 0.6 is as bright as this white ground in the product of the two. One stands on it and looks
+/// along it, up to where it is 5 degrees below the eye. Most of it gets darker by the rain, under a dark sky, under a bright one, and in a
+/// fog that is brighter than the sky.
+fn gets_darker(shown: &mut Shown) {
+    let light = place(shown).light;
+    let around = light_of_number(Vec3::splat(0.24)) * LampState::WHITE;
+    place(shown).light = light.map(|light| LightState { around, ..light });
+    let camera = CameraState {
+        place: on_strip(0, 4, false) * Vec3::X + Vec3::Y * 1.7,
+        rotation: Quat::from_rotation_x(-0.2),
+        field_of_view: 0.7,
+    };
+    shown.go(shapes::space(), camera);
+    for [sky, fog] in [[0.3; 2], [0.6; 2], [0.6, 0.9]] {
+        let [dry, wet] = [0.0, 1.0].map(|wet| {
+            let mut place = place(shown);
+            (place.dome, place.fog) = (Some(super::dome::grey(sky)), Some(far_fog(fog)));
+            place.falls = Some(FallsState {
+                wet,
+                ..FallsState::default()
+            });
+            let picture = shown.picture();
+            let colours = picture.pixels().map(|(_, [r, g, b, _])| [r, g, b]);
+            colours.collect::<Vec<_>>()
+        });
+        // The ground is all that has this one grey. Beside it are the sky and what has other colours.
+        let is_ground = |colour: &[u8; 3]| colour.iter().all(|part| part.abs_diff(61) <= 2);
+        let ground = dry.iter().zip(&wet).filter(|(dry, _)| is_ground(dry));
+        let mut ground: Vec<_> = ground.map(|(_, wet)| wet[1]).collect();
+        assert!(ground.len() > dry.len() / 8, "{} pixels", ground.len());
+        ground.sort_unstable();
+        let median = ground[ground.len() / 2];
+        println!(
+            "of 61 are {median} left, sky {sky}, fog {fog}, {} pixels",
+            ground.len()
+        );
+        assert!(median < 58, "{median}, sky {sky}, fog {fog}");
+    }
+    let mut place = place(shown);
+    (place.light, place.fog) = (light, None);
+    place.dome = Some(super::dome::black());
+}
+
+/// A fog that is only before the sky.
+fn far_fog(number: f32) -> FogState {
+    FogState {
+        colour: light_of_screen(number),
+        near: 1000.0,
+        far: 2000.0,
+        power: 1.0,
+        end: None,
     }
 }
 
@@ -228,13 +290,7 @@ fn mirrors_as_water(shown: &mut Shown, space: Space, [white, black]: [Vec3; 2]) 
     let mut seen = |at: Vec3, degrees: f32, wet: f32, [sky, fog]: [f32; 2]| {
         let mut place = place(shown);
         place.dome = Some(super::dome::grey(sky));
-        place.fog = Some(FogState {
-            colour: LinearRgba::from(Srgba::from_vec3(Vec3::splat(fog))).to_vec3(),
-            near: 1000.0,
-            far: 2000.0,
-            power: 1.0,
-            end: None,
-        });
+        place.fog = Some(far_fog(fog));
         place.falls = Some(FallsState {
             wet,
             ..FallsState::default()
@@ -261,14 +317,21 @@ fn mirrors_as_water(shown: &mut Shown, space: Space, [white, black]: [Vec3; 2]) 
             assert!(dark <= 0.205, "{dark} at {degrees} degrees, fog {fog}");
         }
     }
-    // How much of a film is there: all of it in a hollow, and a third on a ridge.
-    let films = [72.0_f32, 80.0].map(|degrees| {
-        let mirrored = 0.02 + 0.98 * (1.0 - degrees.to_radians().cos()).powi(5);
-        (seen(black, degrees, 1.0, [0.6; 2]) / 0.6).powf(2.2) / mirrored
+    let power = |number: f32| number.powf(2.2);
+    let [steep, flat] = [72.0_f32, 80.0].map(|degrees| {
+        let up = degrees.to_radians().cos();
+        let mirrored = 0.02 + 0.98 * (1.0 - up).powi(5);
+        // Straight up is this sky, and at the horizon are things of the number 0.45 in the light around.
+        let there = power(0.45 * AROUND) * (1.0 - up) + power(0.6) * up;
+        let seen = power(seen(black, degrees, 1.0, [0.6; 2])) / there;
+        // What a ridge would hide of it, and what a hollow would.
+        (seen, 0.3 * mirrored.min(0.3), mirrored.min(0.6))
     });
-    let [flat, flatter] = films;
-    assert!(flat > 0.27 && flat < 1.05, "{films:?}");
-    assert!((flatter / flat - 1.0).abs() < 0.1, "{films:?}");
+    // How much of a hollow is there follows from the one angle, and so does what is seen at the other.
+    let hollow = (steep.0 - steep.1) / (steep.2 - steep.1);
+    assert!((-0.05..1.05).contains(&hollow), "{steep:?}");
+    let expected = flat.1 + (flat.2 - flat.1) * hollow;
+    assert!((flat.0 / expected - 1.0).abs() < 0.1, "{flat:?}, {hollow}");
     let mut place = place(shown);
     (place.light, place.fog) = (light, None);
     place.dome = Some(super::dome::black());

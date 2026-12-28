@@ -9,9 +9,9 @@ import nvengine_wgpu_seam::place::ViewValues;
 
 /// How much is seen of a pixel of such a sheet, from 0 to 1.
 fn before_the_eye(position: vec4<f32>, values: ViewValues) -> f32 {
-    if values.beams.y == 0.0 {
+    if values.weather.w == 0.0 {
         return 1.0;
     }
     // A depth is the distance at which the picture begins, divided by that of the pixel.
-    return smoothstep(values.beams.x, values.beams.y, view.clip_from_view[3][2] / position.z);
+    return smoothstep(values.weather.z, values.weather.w, view.clip_from_view[3][2] / position.z);
 }
