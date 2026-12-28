@@ -307,12 +307,12 @@ pub fn every_stutter(all: &[Measured]) -> String {
         for stutter in place.stutters.iter().chain(&place.still) {
             let _ = write!(text, "{}: {stutter}; of it", place.name);
             for part in Part::ALL {
-                let took = stutter.frame.part(part);
+                let took = stutter.part(part);
                 if took >= 0.1 {
                     let _ = write!(text, " {} {took:.1},", part.says());
                 }
             }
-            let card = stutter.frame.card.unwrap_or_default();
+            let card = stutter.drawn.card.unwrap_or_default();
             let _ = writeln!(text, " the card {card:.1}{}", systems(place, stutter));
         }
     }
