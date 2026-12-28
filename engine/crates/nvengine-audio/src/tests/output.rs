@@ -2,6 +2,8 @@
 
 //! What comes out of kira, on a device that is made up.
 
+use std::time::Instant;
+
 use bevy::math::Quat;
 use kira::backend::{Backend, Renderer};
 
@@ -83,9 +85,13 @@ impl Player {
     }
 }
 
-fn close([left, right]: [f32; 2], [to_left, to_right]: [f32; 2]) {
+fn is_close([left, right]: [f32; 2], [to_left, to_right]: [f32; 2]) -> bool {
     let near = |one: f32, other: f32| (one - other).abs() < 0.01;
-    let both = near(left, to_left) && near(right, to_right);
+    near(left, to_left) && near(right, to_right)
+}
+
+fn close(now @ [left, right]: [f32; 2], to @ [to_left, to_right]: [f32; 2]) {
+    let both = is_close(now, to);
     assert!(both, "{left}, {right} and not {to_left}, {to_right}");
 }
 
@@ -197,7 +203,16 @@ fn a_live_sound_waits_for_its_samples_and_its_position_is_that_of_what_was_heard
         player.play();
         std::thread::yield_now();
     }
-    close(player.play(), [0.5, 0.25]);
+    // It brings them in portions, so the next one can be late.
+    let begun = Instant::now();
+    while !is_close(player.play(), [0.5, 0.25]) {
+        let waited = begun.elapsed();
+        assert!(
+            waited < Duration::from_secs(10),
+            "the samples are never heard"
+        );
+        std::thread::yield_now();
+    }
     for _ in 0..20 {
         player.play();
         std::thread::yield_now();
