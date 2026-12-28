@@ -36,7 +36,7 @@ use bevy::shader::ShaderRef;
 use bevy::transform::components::Transform;
 use nvengine_assets::{AssetLoader, GameFiles, Model, TextureKind};
 use nvengine_render::place::{DISCS, DiscState, DomeState, NightState};
-use nvengine_wgpu_seam::ViewBuffer;
+use nvengine_wgpu_seam::{ViewBuffer, mixture};
 
 use super::Overhead;
 use crate::backend::{Inbox, WgpuBackend};
@@ -135,14 +135,10 @@ struct NightNumbers {
     stars: Vec4,
     /// Where the moon is, and how near a direction has to be to be behind it. Without one the last number is 2.
     moon: Vec4,
-    /// The numbers of the sky behind the stars, high up and at the horizon.
-    overhead: Vec4,
-    horizon: Vec4,
 }
 
 impl NightNumbers {
-    fn of(state: &NightState, dome: &DomeState) -> Self {
-        let [overhead, horizon] = dome.plain().map(|colour| number(colour).extend(0.0));
+    fn of(state: &NightState) -> Self {
         let moon = state.moon.map(|moon| {
             let near = moon.radius.cos();
             moon.direction.extend(near)
@@ -150,8 +146,6 @@ impl NightNumbers {
         Self {
             stars: number(state.colour).extend(0.0),
             moon: moon.unwrap_or(Vec4::new(0.0, 1.0, 0.0, 2.0)),
-            overhead,
-            horizon,
         }
     }
 }
@@ -199,9 +193,11 @@ impl Material for NightMaterial {
         _: &MaterialPipeline,
         descriptor: &mut RenderPipelineDescriptor,
         layout: &MeshVertexBufferLayoutRef,
-        _: MaterialPipelineKey<Self>,
+        key: MaterialPipelineKey<Self>,
     ) -> Result<(), SpecializedMeshPipelineError> {
-        far_away(descriptor, layout, Mesh::ATTRIBUTE_UV_0)
+        far_away(descriptor, layout, Mesh::ATTRIBUTE_UV_0)?;
+        mixture::draw(descriptor, key.mesh_key);
+        Ok(())
     }
 }
 
@@ -376,8 +372,8 @@ fn gather(
         .flat_map(|material| air.iter().map(|part| (&part.mesh, material.clone())));
     keep(&mut commands, &mut airs, &mut drawn.air, parts);
 
-    let state = dome.and_then(|dome| Some((dome.night.as_ref()?, dome)));
-    let numbers = state.map(|(night, dome)| NightNumbers::of(night, dome));
+    let state = dome.and_then(|dome| dome.night.as_ref());
+    let numbers = state.map(NightNumbers::of);
     let parts = numbers.iter().flat_map(|numbers| {
         night.iter().filter_map(|part| {
             let material = NightMaterial {

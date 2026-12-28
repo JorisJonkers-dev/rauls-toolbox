@@ -223,6 +223,8 @@ fn stars(shown: &mut Shown, up: &CameraState) {
             ..dome()
         }
     };
+    // The pass that mixes numbers is there for a camera that keeps what is brighter than white.
+    shown.keeps_what_is_bright(true);
     let without = with(
         shown,
         up,
@@ -235,10 +237,10 @@ fn stars(shown: &mut Shown, up: &CameraState) {
     let number = |light: Vec3| Srgba::from(LinearRgba::from_vec3(light)).to_vec3();
     let of_a_star = f32::from(NUMBER) / 255.0 * 0.25;
     let more = number(with(shown, up, night(None))) - number(without);
-    // It counts on the sky that the numbers of the air give without the model, which is a little lighter here.
-    assert!((more - of_a_star).abs().max_element() < 0.02, "{more}");
+    assert!((more - of_a_star).abs().max_element() < 0.008, "{more}");
     let above = up.rotation * Vec3::NEG_Z;
     is(with(shown, up, night(Some(above))), without);
     let beside = with(shown, up, night(Some(Vec3::new(0.1, 1.0, 0.0).normalize())));
     assert!(number(beside).x > number(without).x + 0.1);
+    shown.keeps_what_is_bright(false);
 }

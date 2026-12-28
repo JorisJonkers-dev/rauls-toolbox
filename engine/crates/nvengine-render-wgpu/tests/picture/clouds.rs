@@ -96,13 +96,13 @@ fn grey(number: f32) -> Vec3 {
     LinearRgba::from(Srgba::from_vec3(Vec3::splat(number))).to_vec3()
 }
 
-/// This cloud shows the mixture of its number with that of the sky behind it, where it is so thick. One share for all three colours
-/// makes the blue of the sky behind a dark cloud 8 of 255 too bright, and mixing their light would make it 30 so.
+/// This cloud shows the mixture of its number with that of the sky behind it, where it is so thick. Mixing their light would make the
+/// blue of the sky behind a dark cloud 30 of 255 too bright.
 fn is_mixed(seen: Vec3, behind: Vec3, cloud: f32, thick: f32) {
     let number = |light| Srgba::from(LinearRgba::from_vec3(light)).to_vec3();
     let expected = number(behind).lerp(Vec3::splat(cloud), thick);
     let differs = (number(seen) - expected).abs().max_element();
-    assert!(differs < 0.035, "{} and {expected}", number(seen));
+    assert!(differs < 0.008, "{} and {expected}", number(seen));
 }
 
 /// What is straight ahead with these clouds.
@@ -120,6 +120,8 @@ pub fn over_the_sky(shown: &mut Shown) {
     let time = place(shown).time;
     let up = looks(Vec3::new(0.0, 1.0, -1.0e-3).normalize(), 0.5);
     shown.app.insert_resource(up);
+    // As every place of a game. Without it the light of a cloud is mixed.
+    shown.keeps_what_is_bright(true);
     let behind = ahead(&shown.picture(), &up);
     let of_the_picture = f32::from(NUMBER) / 255.0;
 
@@ -161,6 +163,7 @@ pub fn over_the_sky(shown: &mut Shown) {
     place(shown).clouds = None;
     place(shown).time = time;
     is(ahead(&shown.picture(), &up), behind);
+    shown.keeps_what_is_bright(false);
     shown.app.insert_resource(before);
 }
 

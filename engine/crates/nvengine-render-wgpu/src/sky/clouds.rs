@@ -17,14 +17,13 @@ use std::sync::Arc;
 use bevy::app::{App, Update};
 use bevy::asset::{Asset, Assets, Handle, embedded_asset};
 use bevy::camera::visibility::{NoFrustumCulling, Visibility};
-use bevy::color::{ColorToComponents, LinearRgba};
 use bevy::ecs::entity::Entity;
 use bevy::ecs::resource::Resource;
 use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::system::{Commands, Res, ResMut};
 use bevy::image::Image;
 use bevy::material::AlphaMode;
-use bevy::math::{Vec2, Vec3, Vec4};
+use bevy::math::{Vec2, Vec4};
 use bevy::mesh::{Mesh, Mesh3d, MeshVertexBufferLayoutRef};
 use bevy::pbr::{Material, MaterialPipeline, MaterialPipelineKey, MaterialPlugin, MeshMaterial3d};
 use bevy::reflect::TypePath;
@@ -36,11 +35,10 @@ use bevy::shader::ShaderRef;
 use bevy::transform::components::Transform;
 use nvengine_assets::{AssetLoader, GameFiles, Model, TextureKind};
 use nvengine_render::place::{CloudState, CloudsState};
-use nvengine_wgpu_seam::ViewBuffer;
+use nvengine_wgpu_seam::{ViewBuffer, mixture};
 
 use super::Overhead;
-use crate::backend::{Inbox, News, WgpuBackend};
-use crate::draw::BACKGROUND;
+use crate::backend::{Inbox, WgpuBackend};
 
 /// After the stars and before everything else that is mixed with what is behind it. The layers follow each other by the second one.
 const AFTER_THE_STARS: f32 = -0.9e9;
@@ -51,21 +49,17 @@ const NEXT: f32 = 1.0e7;
 struct CloudNumbers {
     colours: [Vec4; 2],
     speeds: Vec4,
-    overhead: Vec4,
-    horizon: Vec4,
 }
 
 impl CloudNumbers {
-    /// A layer with two pictures at most, before a sky with these colours straight up and at the horizon.
-    fn of(states: [Option<&CloudState>; 2], sky: [Vec3; 2]) -> Self {
+    /// A layer with two pictures at most.
+    fn of(states: [Option<&CloudState>; 2]) -> Self {
         // The colour comes as light, and the picture is multiplied with its number.
         let colour = |state: &CloudState| state.colour.powf(1.0 / 2.2).extend(state.share);
         let [first, second] = states.map(|state| state.map_or(Vec2::ZERO, |state| state.speed));
         Self {
             colours: states.map(|state| state.map_or(Vec4::ZERO, colour)),
             speeds: Vec4::new(first.x, first.y, second.x, second.y),
-            overhead: sky[0].extend(0.0),
-            horizon: sky[1].extend(0.0),
         }
     }
 }
@@ -116,7 +110,7 @@ impl Material for CloudMaterial {
         _: &MaterialPipeline,
         descriptor: &mut RenderPipelineDescriptor,
         layout: &MeshVertexBufferLayoutRef,
-        _: MaterialPipelineKey<Self>,
+        key: MaterialPipelineKey<Self>,
     ) -> Result<(), SpecializedMeshPipelineError> {
         let mut attributes = vec![
             Mesh::ATTRIBUTE_POSITION.at_shader_location(0),
@@ -132,6 +126,7 @@ impl Material for CloudMaterial {
                 target.write_mask = ColorWrites::COLOR;
             }
         }
+        mixture::draw(descriptor, key.mesh_key);
         Ok(())
     }
 }
@@ -142,8 +137,6 @@ impl Material for CloudMaterial {
 struct Drawn {
     inbox: Inbox,
     clouds: Option<CloudsState>,
-    /// The colours of the sky behind them, straight up and at the horizon.
-    sky: [Vec3; 2],
     /// The layers are not as `clouds` says yet, because it changed or because a file of it is still loaded.
     is_due: bool,
     /// The model with the layers. A game can lack a file, and then nothing stands in for it.
@@ -159,7 +152,6 @@ pub fn add(app: &mut App, backend: &WgpuBackend) {
         .insert_resource(Drawn {
             inbox: backend.inbox(),
             clouds: None,
-            sky: [Vec3::ZERO; 2],
             is_due: false,
             model: None,
             pictures: BTreeMap::new(),
@@ -174,18 +166,6 @@ pub fn add(app: &mut App, backend: &WgpuBackend) {
         );
 }
 
-/// The colours of the sky straight up and at the horizon. A plain one is as `draw::look` fills the picture before anything is drawn.
-fn colours_of(news: &News) -> [Vec3; 2] {
-    if let Some(sky) = &news.sky {
-        return [sky.air.overhead, sky.air.horizon];
-    }
-    if let Some(dome) = &news.dome {
-        return dome.plain();
-    }
-    let plain = || LinearRgba::from(BACKGROUND).to_vec3();
-    [news.view.fog.map_or_else(plain, |fog| fog.colour); 2]
-}
-
 /// Asks for the files of the clouds when they are others than before.
 fn ask(
     mut drawn: ResMut<'_, Drawn>,
@@ -196,18 +176,12 @@ fn ask(
     let Drawn {
         inbox,
         clouds,
-        sky,
         is_due,
         model,
         pictures,
         ..
     } = &mut *drawn;
     let is_other = inbox.with(|news| {
-        let behind = colours_of(news);
-        if behind != *sky {
-            *sky = behind;
-            *is_due |= news.clouds.is_some();
-        }
         let is_other = news.clouds != *clouds;
         if is_other {
             clouds.clone_from(&news.clouds);
@@ -278,7 +252,7 @@ fn gather(
         };
         let [first, second] = both.map(picture);
         let material = CloudMaterial {
-            numbers: CloudNumbers::of(both.map(|shown| shown.map(|(state, _)| state)), drawn.sky),
+            numbers: CloudNumbers::of(both.map(|shown| shown.map(|(state, _)| state))),
             first,
             second,
             values: values.0.clone(),
