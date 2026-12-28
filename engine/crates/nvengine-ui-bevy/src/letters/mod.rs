@@ -128,7 +128,7 @@ impl Written {
                 Side::Middle => free / 2.0,
                 Side::End => free,
             };
-            let stands = all.height + table.baseline() * unit;
+            let stands = all.height + font.stands() * unit;
             for one in table.set(&text[line.text], &lacking) {
                 match one {
                     Set::Letter { left, letter } => {

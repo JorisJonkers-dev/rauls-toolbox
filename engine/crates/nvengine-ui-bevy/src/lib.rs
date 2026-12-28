@@ -35,6 +35,7 @@ mod settings;
 pub mod settings_page;
 mod spinner;
 mod tones;
+mod wrist;
 
 use bevy::app::{App, Plugin, PluginGroup, PluginGroupBuilder};
 use bevy::sprite::SpritePlugin;
@@ -53,6 +54,8 @@ pub use load_menus::{close_load, open_load};
 pub use loading::{Coming, DarkSystems, LoadingScreen, OwnScreen};
 pub use menus::{Answered, MenuSystems, Menus, MenusPlugin, ThemeOfMenus, open};
 pub use preview::OptionPreview;
+
+pub use wrist::{Does, WithThing, Wrist};
 
 pub use settings::{
     CLEAR_COLOURS, COLOUR, CROSSHAIR, HINTS, LESS_MOTION, LOOK, MENU_FILES, SIZE, SPINNER,

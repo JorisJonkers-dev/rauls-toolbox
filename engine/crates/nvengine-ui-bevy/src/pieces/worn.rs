@@ -134,7 +134,7 @@ impl<'a> Build<'a> {
         let node = Node {
             width: px(widest),
             height: px(written.height),
-            top: px((table.height() - table.baseline()) / 2.0 * measured.unit),
+            top: px(measured.font.to_the_middle() * measured.unit),
             flex_shrink: 0.0,
             ..Node::DEFAULT
         };

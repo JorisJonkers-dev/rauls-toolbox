@@ -462,8 +462,11 @@ impl<'a> Build<'a> {
             }
             Kind::Tabs { shown: page, .. } => self.tabs(within, at, *page),
             // The tabs draw their pages, and a menu that has one of the others says where it is.
-            Kind::Page { .. } | Kind::Moon { .. } | Kind::Picture { .. } | Kind::Spinner { .. } => {
-            }
+            Kind::Page { .. }
+            | Kind::Moon { .. }
+            | Kind::Picture { .. }
+            | Kind::Spinner { .. }
+            | Kind::Spot { .. } => {}
             Kind::Text { text, look } if theme.modern => {
                 self.text_in_a_box(within, at, text, *look);
             }
@@ -741,7 +744,7 @@ impl<'a> Build<'a> {
         let names = &parts[at].children;
         let page = names[page];
         if self.is_placed(at) && theme.modern {
-            self.row_of_tabs(within, names, page);
+            self.row_of_tabs(within, at, page);
             return;
         }
         // Names that have a place stand below each other in it, and what is on the page has a place too.
@@ -765,7 +768,7 @@ impl<'a> Build<'a> {
         let tabs = self.put(Some(within), self.shrinks(at, node));
         if theme.modern {
             self.pieces[tabs].border = colour(theme.line);
-            self.row_of_tabs(tabs, names, page);
+            self.row_of_tabs(tabs, at, page);
         } else {
             self.pieces[tabs].border = colour(theme.quiet_letters.at(70));
             let row = self.put(Some(tabs), beside(theme.gap));

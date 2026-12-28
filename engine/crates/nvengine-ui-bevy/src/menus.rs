@@ -26,7 +26,7 @@ use crate::engine_menus::{self, Playing};
 use crate::files::{self, BindingsOfMenus, ColoursOfTheGame, FontsOfTheGame};
 use crate::keys::{apply_action, preview_action, put_back_action};
 use crate::loading::{self, LoadingScreen};
-use crate::{OptionPreview, hear, load_menus, settings};
+use crate::{OptionPreview, hear, load_menus, settings, wrist};
 
 /// The menus of the player at this machine. Whoever has one gives it a [`UiRequest`], and hears in an
 /// [`Answered`] what the player did.
@@ -78,6 +78,8 @@ impl Plugin for MenusPlugin {
             .init_resource::<FontsOfTheGame>()
             .init_resource::<ColoursOfTheGame>()
             .init_resource::<LoadingScreen>()
+            .init_resource::<wrist::Wrist>()
+            .add_message::<wrist::WithThing>()
             // What draws has it too. Without that the menus work all the same.
             .init_resource::<UiScale>()
             .add_message::<Answered>()
@@ -88,12 +90,13 @@ impl Plugin for MenusPlugin {
                     (
                         files::follow_the_files,
                         hear::hear,
+                        wrist::hear,
                         hear::name_the_keys,
                         answer,
                     )
                         .chain()
                         .in_set(MenuSystems::Hear),
-                    (engine_menus::follow, load_menus::follow)
+                    (engine_menus::follow, load_menus::follow, wrist::follow)
                         .chain()
                         .in_set(MenuSystems::Follow),
                     (
@@ -113,6 +116,7 @@ impl Plugin for MenusPlugin {
             apply_action(),
         ];
         declare_actions(app, actions);
+        declare_actions(app, wrist::actions());
     }
 }
 

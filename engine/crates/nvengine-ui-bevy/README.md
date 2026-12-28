@@ -20,6 +20,7 @@ Role: `adapter`, because it binds Bevy. The design is in [engine-side.md](../../
 | `BindingsOfMenus` | Which part of a menu is which tile, for a game that is made up |
 | `Pictures` | The pictures of our own, each by its role, such as `first screen new-vegas`. A role without one shows what lies behind it. `put_saves` gives it the pictures beside the saves; it reads one when it is seen, and keeps the last 16. |
 | `OptionPreview` | The preview beside an option of the picture: which option has the focus, where the line is, and what each picture costs. The page that was drawn last says in `place` how large it is, in our own look or in that of a file. Whoever draws it, such as [nvengine-wgpu-preview](../nvengine-wgpu-preview), sets `is_drawn` while there is such a place. Then an option of the picture is only tried until the player applies it; without a preview it counts at once |
+| `Wrist`, `WithThing`, `Does` | The wrist computer: whether it is open, what it has to show, whether its light is on, and what the player wants with a thing. Whoever has the simulation fills it while it is open |
 | `OnDisplay`, `Heading` | What is on the display while somebody plays, and where he looks. Whoever has the simulation says both |
 | `SIZE`, `CLEAR_COLOURS`, `LOOK`, `COLOUR`, `CROSSHAIR`, `MENU_FILES`, `LESS_MOTION`, `SPINNER`, `HINTS` | The settings of the menus and of the display |
 
@@ -63,6 +64,10 @@ So a text can need six lines on a small screen, and `lines` in `screens/loading.
 ## The display while playing
 
 `display.rs` draws it beside the menus: its boxes are its own, below those of every menu, and no part of it can have the focus. It is worked out anew only when `OnDisplay`, the files, the screen or a setting is another one, and then only the boxes that are other than before go to Bevy. Turning changes none of them: the band of the compass is one picture, and `Heading` moves the part of it that is seen. The soft shade behind it (`ui.display-shade`) is a part of its textures: the loader makes it beside the frame (`TextureKind::Shaded`), so there is no box and no draw call more for it. A menu that shows the same picture has the one without.
+
+## The wrist computer
+
+`wrist.rs` opens a section of it as a menu of the engine and keeps it as it is known. The key for it opens it when it is let go, and switches the light when it is held for 0.35 seconds. While it is closed its systems look at two flags in a frame and at nothing else, no box of it is there, and it keeps nothing that somebody carries.
 
 ## The files of a game
 
