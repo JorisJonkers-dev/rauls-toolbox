@@ -24,8 +24,8 @@ use nvengine_input::send;
 use nvengine_loop::{RunningGame, Saves};
 use nvengine_render_wgpu::{Work, draw_after_the_game, draw_beside_the_game};
 use nvengine_settings::Settings;
-use nvengine_ui::screens::pause;
-use nvengine_ui::{Did, Owner, UiAction, UiAnswer};
+use nvengine_ui::screens::{pause, start};
+use nvengine_ui::{Did, MenuId, Owner, UiAction, UiAnswer};
 use nvengine_ui_bevy::{Answered, LoadingScreen, Menus};
 use nvengine_world::axes::{to_bevy, to_plugin};
 use nvsim_core::Tick;
@@ -64,6 +64,8 @@ const QUIET: usize = 8;
 const FOUND: usize = 3;
 /// And how many for somebody who goes far again and again.
 const FAR: usize = 12;
+/// So long a player is in the first screen before he chooses a new game, in seconds.
+const CHOOSES: f32 = 0.5;
 /// After so many seconds the menu opens and closes as before.
 const MENUS: f32 = 3.0;
 
@@ -306,10 +308,9 @@ impl Trip {
     /// Goes there, and takes the time of all frames for as long as the step says.
     pub fn measures(&mut self, step: &Step) -> Result<Measured, String> {
         self.is_at(&format!("on the way to {}", step.name), GOES);
-        let (loads, comes) = (step.does == Does::Loads, step.does == Does::Comes);
-        let first = step.from.filter(|_| comes).unwrap_or(step.stop);
-        self.shown.goes_to(first)?;
-        let comes = comes || loads;
+        let first = step.from.filter(|_| step.does == Does::Comes);
+        self.shown.goes_to(first.unwrap_or(step.stop))?;
+        let comes = matches!(step.does, Does::Comes | Does::Loads | Does::Begins);
         self.shown.draws(true);
         self.shown
             .app
@@ -332,12 +333,9 @@ impl Trip {
         let mut hand = Hand {
             sent: tick,
             is_open: false,
+            begun: None,
         };
-        if loads {
-            self.saves_and_loads()?;
-        } else if comes {
-            self.guide().goes_to(step.stop);
-        }
+        self.starts(step)?;
         let (mut there, mut quiet) = (None, 0);
         loop {
             let seconds = begins.elapsed().as_secs_f32();
@@ -346,20 +344,23 @@ impl Trip {
             }
             self.moves(step, seconds, &mut hand);
             self.shown.app.update();
-            if comes && there.is_none() {
-                let screen = self.shown.app.world().get_resource::<LoadingScreen>();
-                let is_seen = screen.is_none_or(|screen| !screen.is_there());
-                let is_there = is_seen && self.guide().is_there() && self.shown.has_all_files();
-                quiet = if is_there { quiet + 1 } else { 0 };
-                there = (quiet == QUIET).then(|| begins.elapsed().as_secs_f64() * 1000.0);
+            let is_begun = step.does != Does::Begins || self.is_in_a_new_game(&hand);
+            if comes && is_begun && there.is_none() {
+                quiet = if self.is_all_there() { quiet + 1 } else { 0 };
+                let from = hand.begun.unwrap_or(begins);
+                there = (quiet == QUIET).then(|| from.elapsed().as_secs_f64() * 1000.0);
             }
         }
         let last = self.clock.number();
+        if step.does == Does::Begins && !self.is_in_a_new_game(&hand) {
+            return Err(format!("no game began in the time of {}", step.name));
+        }
         let others = worked_before.zip(worked()).map(|(before, now)| {
             let [all, own] = [0, 1].map(|of| now[of] - before[of]);
             (all - own).max(0.0) / begins.elapsed().as_secs_f64()
         });
-        let ticks = self.tick().0.saturating_sub(tick.0);
+        let before = if hand.begun.is_some() { Tick(0) } else { tick };
+        let ticks = self.tick().0.saturating_sub(before.0);
         if hand.is_open {
             self.presses(KeyCode::Escape);
         }
@@ -418,18 +419,52 @@ impl Trip {
             let saved = saves.save(world.resource::<RunningGame>(), newest());
             saved.map_err(|why| why.to_string())
         })?;
+        self.chooses(pause::id(), "load", "pause.load");
+        Ok(())
+    }
+
+    /// What the player does first at a place, in the first frame that counts.
+    fn starts(&mut self, step: &Step) -> Result<(), String> {
+        match step.does {
+            Does::Loads => self.saves_and_loads()?,
+            Does::Comes => self.guide().goes_to(step.stop),
+            Does::Begins => {
+                // Where the new game begins, its player looks for himself.
+                self.shown.app.insert_resource(FreeCamera(None));
+                self.chooses(pause::id(), "first-screen", "pause.first-screen");
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    /// Whether the player is where he goes and sees it, and no file of it is on its way.
+    fn is_all_there(&self) -> bool {
+        let world = self.shown.app.world();
+        let screen = world.get_resource::<LoadingScreen>();
+        let is_seen = screen.is_none_or(|screen| !screen.is_there());
+        is_seen && world.resource::<Guide>().is_there() && self.shown.has_all_files()
+    }
+
+    /// The player chooses this in a menu, and it counts for the next frame.
+    fn chooses(&mut self, menu: MenuId, node: &str, action: &str) {
+        let world = self.shown.app.world_mut();
         let answer = UiAnswer {
             owner: Owner::Engine,
             player: world.resource::<Menus>().0.player(),
-            menu: pause::id(),
+            menu,
             did: Did::Used {
-                node: "load".into(),
-                action: UiAction::new("pause.load"),
+                node: node.into(),
+                action: UiAction::new(action),
                 value: None,
             },
         };
         world.write_message(Answered(answer));
-        Ok(())
+    }
+
+    /// Whether the player chose a new game and it is there.
+    fn is_in_a_new_game(&self, hand: &Hand) -> bool {
+        hand.begun.is_some() && self.shown.app.world().contains_resource::<RunningGame>()
     }
 
     fn tick(&self) -> Tick {
@@ -462,10 +497,14 @@ impl Trip {
             hand.is_open = !hand.is_open;
             self.presses(KeyCode::Escape);
         }
+        if step.does == Does::Begins && hand.begun.is_none() && seconds >= CHOOSES {
+            hand.begun = Some(Instant::now());
+            self.chooses(start::id(), "new-game", "start.new-game");
+        }
         let world = self.shown.app.world_mut();
         let mut camera = step.stop.camera(world.resource::<Settings>());
         match step.does {
-            Does::Stands | Does::Comes | Does::Loads | Does::Opens => return,
+            Does::Stands | Does::Comes | Does::Loads | Does::Begins | Does::Opens => return,
             Does::Sees(speed) => {
                 let mut game = world.resource_mut::<RunningGame>();
                 let next = game.next_tick();
@@ -505,6 +544,8 @@ struct Hand {
     sent: Tick,
     /// Whether the menu is open.
     is_open: bool,
+    /// When the player chose a new game.
+    begun: Option<Instant>,
 }
 
 /// The way straight ahead from a place, on the ground, a point for every metre.

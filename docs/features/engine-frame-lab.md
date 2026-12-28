@@ -79,6 +79,7 @@ direction in degrees and `--hour` the hour of the day.
 | `hours` | Stands while 6 hours go by in a second, or `--speed`. |
 | `come` | Is at the place of the line before, and comes to this one at once, as through a door. What is loaded then is in the frames. |
 | `load` | Stands there, saves the game and loads it again, as from the pause. |
+| `begin` | Leaves the game for the first screen, and half a second later begins a new one there. The time until all is there counts from then. In a large game the place needs 20 seconds. |
 
 ## What it says
 
@@ -178,7 +179,7 @@ The folder of a run has these files:
 ## Limits and known faults
 
 - The picture goes to memory and not to a window, so the time to show it is not measured, and neither is what the desktop does.
-- A place of `quick` is seen after everything there is loaded. Only `come`, `walk` and `load` have loading in their frames.
+- A place of `quick` is seen after everything there is loaded. Only `come`, `walk`, `load` and `begin` have loading in their frames.
 - The recorder has the time of each pass only of the last frames of a place, and not for every stutter.
 - A stutter is one by reading files when the main thread read them. When a system on another thread did and the main thread waited
   for it, the stutter is one of the ticks or of the main world.

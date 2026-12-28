@@ -5,7 +5,7 @@
 use crate::places::At;
 use crate::words::amount;
 
-/// The places of the made-up town that `nvdev-town` writes, for each suite. All of `quick` takes less than half a minute, and
+/// The places of the made-up town that `nvdev-town` writes, for each suite. All of `quick` takes about half a minute, and
 /// loading comes to that.
 pub const QUICK: &str = "\
 stand street  --view junction
@@ -17,6 +17,7 @@ come  door    --view house-inside
 stand room    --view house-inside
 come  outside --view junction
 load  game    --view junction --seconds 3
+begin anew    --view junction --seconds 3
 ";
 pub const SOAK: &str = "\
 come  ruins    --view ruins-dust
@@ -45,6 +46,8 @@ pub enum Does {
     Comes,
     /// Saves the game and loads it again, as from the pause.
     Loads,
+    /// Leaves the game for the first screen, and begins a new one there a moment later.
+    Begins,
     /// Opens and closes a menu.
     Opens,
     /// Stands while so many hours go by in a second.
@@ -59,6 +62,8 @@ impl Does {
             Self::Opens => 3.0,
             // In a large game most of it is behind the loading screen.
             Self::Loads => 9.0,
+            // There the game is made, too.
+            Self::Begins => 20.0,
             // Twice round.
             Self::Turns => 3.2,
             Self::Sees(_) => 4.0,
@@ -95,6 +100,7 @@ impl Line {
             "walk" => Does::Walks(12.0),
             "come" => Does::Comes,
             "load" => Does::Loads,
+            "begin" => Does::Begins,
             "menu" => Does::Opens,
             "hours" => Does::Sees(6.0),
             _ => return None,
@@ -164,7 +170,7 @@ mod tests {
         );
         let quick = read(QUICK).unwrap();
         let long: f32 = quick.iter().map(|line| line.seconds).sum();
-        assert!(quick.len() == 9 && long < 30.0, "{long}");
+        assert!(quick.len() == 10 && long < 32.0, "{long}");
         assert!(
             read(SOAK)
                 .unwrap()
