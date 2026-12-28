@@ -318,18 +318,21 @@ saturation, tint, brightness, contrast and fade. The claims are in
 - **`graphics.colour-filter`** is how much of the tint is seen, 100 in both looks. The original has no
   such setting; many players take the orange of New Vegas away with a mod.
 - **`graphics.lights-keep-colour`** is an addition, on in the enhanced look. At night the numbers of the
-  Capital Wasteland, 0.55 of the saturation and 0.63 of a green tint, leave a flame a fifth of its colour,
-  and it is grey. The modifier of a weather replaces the numbers of the worldspace, so nothing counts
-  twice there. So the original look keeps the grey fire until the original game was seen
-  (`image-space-curve`). In the enhanced look what shines by itself keeps its own hue where the place leaves
-  it less colour than it has. A warm day leaves it more: the tint takes the blue of the sky behind a flame
-  out of it, and with its own hue such a flame would be pink. So no pixel ever gets less colour by the
-  option. A material says in the alpha of the picture, which nobody sees, how bright its own light is, and
-  the pass reads it. A wall in the light of a fire has no such mark, however bright it is. A beam of light
-  in the dust has one, because nothing in the files tells it from a flame `[observed]`: of the unlit
-  surfaces that add their light, nearly all have the same block, the same mixture and a fade, whether the
-  name of their picture says fire, beam or haze. So only what is bright enough counts, and a strong beam
-  keeps some of its colour.
+  Capital Wasteland, 0.55 of the saturation and 0.63 of a green tint, leave a flame a fifth of its colour, and
+  it is grey. The modifier of a weather replaces the numbers of the worldspace, so nothing counts twice there.
+  So the original look keeps the grey fire until the original game was seen (`image-space-curve`). In the
+  enhanced look what shines by itself keeps its own hue where the place leaves it less colour than it has. A
+  warm day leaves it more: the tint takes the blue of the sky behind a flame out of it, and with its own hue
+  such a flame would be pink. So this pass never gives a pixel less colour. The option also decides what a
+  flame adds to the picture: its light with it, and its number without it, as the games do `[hypothesis]`.
+  Numbers that are added go over white at once, which gives a yellow heart in the original look and a pink one
+  in the enhanced look by day. So with the option the hue of a bright fire is moved from red to yellow, and no
+  farther. A material says in the alpha of the picture, which nobody sees, how bright its own light is, and
+  the pass reads it. A wall in the light of a fire has no such mark, however bright it is. A beam of light in
+  the dust has one, because nothing in the files tells it from a flame `[observed]`: of the unlit surfaces
+  that add their light, nearly all have the same block, the same mixture and a fade, whether the name of their
+  picture says fire, beam or haze. So only what is bright enough counts, and a strong beam keeps some of its
+  colour.
 - **Not built:** a modifier that a script or an effect switches on. Its record is read with its curves,
   and nothing of the simulation says yet which ones are on. Blur, double sight and the depth of field
   are not read.
