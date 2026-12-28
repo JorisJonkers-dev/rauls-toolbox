@@ -141,6 +141,7 @@ fn all_steps() {
     step("a lamp can take light away", light::takes_light_away);
     step("a lamp throws a shadow when it is marked", light::spots);
     step("the light of a lamp ends on walls", light::walls);
+    step("a shelf throws an even shadow", light::shelves);
     step(
         "the light of a room is as bright as it says",
         light::of_a_room,

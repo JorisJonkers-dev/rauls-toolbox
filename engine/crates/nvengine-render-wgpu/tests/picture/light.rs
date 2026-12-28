@@ -464,38 +464,6 @@ pub fn walls(shown: &mut Shown) {
             lit > 1150 && dark > 80 && differs < 430,
             "{lit}, {dark}, {differs}"
         );
-        // Shelves half a metre before the board, thinner than one direction of the map is wide. The shadow of each is as dark along
-        // all of its length, and as high as it has to be: it goes from the front edge of the shelf to its back edge.
-        let front = LampState {
-            place: Vec3::new(0.2, 0.1, 3.0),
-            ..behind.clone()
-        };
-        let lit = with(&front, None, false);
-        for (high, half) in [(0.4, 0.02), (0.7, 0.015), (-0.3, 0.02)] {
-            let shelf = (Vec3::new(0.2, 0.1 + high, 0.5), Vec3::new(1.5, half, 0.15));
-            let walls = walls_around(&front, &[shelf, board(0.0)], 1.0);
-            let ends = with(&front, Some(walls), false);
-            let taken = |step: i8| {
-                let line = (-150..=150_i16).map(|up| f32::from(up) / 100.0);
-                let east = f32::from(step) / 20.0;
-                let taken = line.map(|up| {
-                    let [lit, ends] = [&lit, &ends].map(|it| number(it, east, up));
-                    1.0 - ends / lit
-                });
-                taken.sum::<f32>() / 100.0
-            };
-            // On the board as the lamp sees it, 3 metres away: from 2.65 metres before the lamp to 2.35.
-            let height = 3.0 * ((high.abs() + half) / 2.35 - (high.abs() - half) / 2.65);
-            let along = (-20..=20).map(taken);
-            let (least, most) = along.fold((f32::MAX, 0.0_f32), |(least, most), taken| {
-                (least.min(taken), most.max(taken))
-            });
-            println!("a shadow of {height} metres takes {least} to {most}");
-            assert!(
-                least > 0.75 * height && most < 1.25 * height,
-                "{high} metres over the lamp: {least} to {most} and not {height}"
-            );
-        }
         // Half of the shadow takes half of the number.
         let half = with(
             &behind,
@@ -532,6 +500,54 @@ pub fn walls(shown: &mut Shown) {
                     "from {away} metres, {before} before the board"
                 );
             }
+        }
+    });
+}
+
+/// Shelves half a metre before the board are thinner than one direction of the map is wide. Along all of its length the shadow of each
+/// takes as much light as it should: that between its front edge and its back edge.
+pub fn shelves(shown: &mut Shown) {
+    before_the_board(shown, |shown| {
+        let mut with = |lamp: LampState| {
+            hang(shown, [lamp]);
+            shown.picture()
+        };
+        let number = |picture: &Picture, east: f32, north: f32| {
+            let light = light_at(picture, &south(5.0), Vec3::new(east, north, 0.0));
+            numbers(light).x
+        };
+        let front = LampState {
+            place: Vec3::new(0.2, 0.1, 3.0),
+            ..behind_the_cube(false, None)
+        };
+        let lit = with(front.clone());
+        for (high, half) in [(0.4, 0.02), (0.7, 0.015), (-0.3, 0.02)] {
+            let shelf = (Vec3::new(0.2, 0.1 + high, 0.5), Vec3::new(1.5, half, 0.15));
+            let walls = walls_around(&front, &[shelf, board(0.0)], 1.0);
+            let ends = with(LampState {
+                walls: Some(walls),
+                ..front.clone()
+            });
+            let taken = |step: i8| {
+                let line = (-150..=150_i16).map(|up| f32::from(up) / 100.0);
+                let east = f32::from(step) / 20.0;
+                let taken = line.map(|up| {
+                    let [lit, ends] = [&lit, &ends].map(|it| number(it, east, up));
+                    1.0 - ends / lit
+                });
+                taken.sum::<f32>() / 100.0
+            };
+            // On the board as the lamp sees it, 3 metres away: from 2.65 metres before the lamp to 2.35.
+            let height = 3.0 * ((high.abs() + half) / 2.35 - (high.abs() - half) / 2.65);
+            let along = (-20..=20).map(taken);
+            let (least, most) = along.fold((f32::MAX, 0.0_f32), |(least, most), taken| {
+                (least.min(taken), most.max(taken))
+            });
+            println!("a shadow of {height} metres takes {least} to {most}");
+            assert!(
+                least > 0.75 * height && most < 1.25 * height,
+                "{high} metres over the lamp: {least} to {most} and not {height}"
+            );
         }
     });
 }

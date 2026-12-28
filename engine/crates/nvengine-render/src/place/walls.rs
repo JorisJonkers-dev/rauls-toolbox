@@ -252,7 +252,7 @@ impl<F: FnMut(Vec3) -> f32> Looks<F> {
             .any(|sides| {
                 let [one, other] = sides.map(find);
                 // On a flat surface one by the distance goes up or down evenly, however slant it is seen. So most need no other look.
-                let bend = (one.near + other.near) / 2.0 - here.near;
+                let bend = one.near.midpoint(other.near) - here.near;
                 bend.abs() > APART * here.near.powi(2) && (are_two(one) || are_two(other))
             })
     }
