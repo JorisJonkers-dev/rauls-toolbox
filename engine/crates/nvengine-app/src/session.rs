@@ -13,12 +13,13 @@
 mod card;
 mod keys;
 mod making;
+mod pace;
 mod shelf;
 
 use std::hash::{BuildHasher, RandomState};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use bevy::app::{App, Plugin, Startup, Update};
+use bevy::app::{App, Last, Plugin, Startup, Update};
 use bevy::ecs::resource::Resource;
 use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::system::{Commands, Local, Res, ResMut};
@@ -75,6 +76,7 @@ impl Plugin for SessionPlugin {
         app.init_resource::<Session>()
             .init_resource::<Acts>()
             .add_systems(Startup, |mut saves: ResMut<'_, Saves>| saves.look())
+            .add_systems(Last, pace::keep)
             .add_systems(
                 Update,
                 (
