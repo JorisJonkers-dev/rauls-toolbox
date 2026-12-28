@@ -411,8 +411,9 @@ name = "Vanilla Plus Particles"
 nexus = { newvegas = 94073 }
 
 [mod.nvengine]
-verdict = "only-original"
-reason = "it softens smoke where it touches a wall or the ground, with a shader of the original program"
+verdict = "built-in"
+reason = "it softens smoke where it touches a wall or the ground, and the engine does that itself with the option Soft particles"
+settings = ["graphics.soft-particles"]
 rows = ["rendering.effects.soft_particles"]
 source = "https://vivanewvegas.moddinglinked.com/visuals.html"
 tag = "documented"
