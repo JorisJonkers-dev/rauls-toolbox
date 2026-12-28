@@ -20,10 +20,11 @@ use std::mem::{Discriminant, discriminant};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Weak};
 
-use bevy::app::{App, Update};
+use bevy::app::{App, PostUpdate, Update};
 use bevy::asset::{Assets, Handle, RenderAssetUsages};
+use bevy::camera::primitives::Aabb;
 use bevy::camera::visibility::{
-    DynamicSkinnedMeshBounds, NoFrustumCulling, Visibility, VisibleEntities,
+    NoAutoAabb, NoFrustumCulling, Visibility, VisibilitySystems, VisibleEntities,
 };
 use bevy::color::Color;
 use bevy::diagnostic::FrameCount;
@@ -177,7 +178,7 @@ impl Kind {
 struct Figure {
     entity: Entity,
     state: FigureState,
-    /// The state is another one than in the last frame.
+    /// The state is another one than in the last frame. [`boxes::put`] is the last who has to do something about that.
     changed: bool,
     /// The parts of the plain figure, as long as it is seen.
     plain: Vec<(Entity, Arc<DrawnShape>, PlainPart)>,
@@ -239,6 +240,11 @@ pub fn add(app: &mut App, backend: &WgpuBackend) {
         .add_systems(
             Update,
             (was_seen, take, dress, stand).chain().after(Stage::Present),
+        )
+        // The places of the parts are known only then.
+        .add_systems(
+            PostUpdate,
+            boxes::put.in_set(VisibilitySystems::CalculateBounds),
         );
 }
 
@@ -550,7 +556,8 @@ impl Worn {
             let looks = (mesh, MeshMaterial3d(part.material.clone()));
             // The place of the part does not move its corners. It is there for the box around them.
             let place = (Transform::IDENTITY, ChildOf(figure));
-            let mut entity = commands.spawn((looks, skin, DynamicSkinnedMeshBounds, place));
+            let around = (Aabb::default(), NoAutoAabb);
+            let mut entity = commands.spawn((looks, skin, around, place));
             if !part.throws_a_shadow {
                 entity.insert(NotShadowCaster);
             }
@@ -698,7 +705,7 @@ fn stand(
     mut bones: Query<'_, '_, &mut GlobalTransform, (With<Bone>, Without<Transform>)>,
 ) {
     for figure in crowd.figures.values_mut() {
-        if !std::mem::take(&mut figure.changed) {
+        if !figure.changed {
             continue;
         }
         let FigureState {
@@ -727,6 +734,7 @@ fn stand(
     }
 }
 
+mod boxes;
 mod own;
 #[cfg(test)]
 mod tests;

@@ -5,9 +5,11 @@
 use std::fs;
 use std::time::{Duration, Instant};
 
+use bevy::app::Last;
 use bevy::asset::AssetApp;
 use bevy::diagnostic::FrameCountPlugin;
 use bevy::ecs::hierarchy::Children;
+use bevy::ecs::query::Changed;
 use bevy::math::Vec3;
 use nvdata_resolve::FormId;
 use nvdata_testkit::TempDir;
@@ -79,6 +81,10 @@ impl Drawing {
             .insert_resource(ViewBuffer(Handle::default()))
             .insert_resource(GameFiles(Arc::new(AssetSource::mount(&layers))));
         add(&mut app, &backend);
+        let count = |boxes: Query<'_, '_, (), Changed<Aabb>>, mut boxed: ResMut<'_, Boxed>| {
+            boxed.0 = boxes.iter().count();
+        };
+        app.init_resource::<Boxed>().add_systems(Last, count);
         let eye = app
             .world_mut()
             .spawn((SceneCamera, VisibleEntities::default()))
@@ -184,6 +190,11 @@ impl Drawing {
         ]
     }
 }
+
+/// How many boxes were written in the last frame.
+#[derive(Resource, Default)]
+// state: presentation
+struct Boxed(usize);
 
 fn id(local: u32) -> InstanceId {
     InstanceId(FormId::from_parts(0, local).unwrap())
@@ -339,6 +350,42 @@ fn a_bone_is_where_the_pose_of_this_frame_has_it() {
         drawing.frame(&[(1, &state)]);
         assert!(drawing.bone(1, hand).distance(rest) < 1e-5);
     }
+}
+
+#[test]
+fn a_box_is_written_only_when_somebody_has_another_pose_or_place() {
+    let mut drawing = Drawing::new();
+    let there: Vec<_> = (0..3_u8)
+        .map(|metres| dressed(f32::from(metres), &[BODY, COAT]))
+        .collect();
+    let mut people: Vec<_> = (1..).zip(&there).collect();
+    drawing.load(&people);
+    drawing.frame(&people);
+    let boxed = |drawing: &Drawing| drawing.app.world().resource::<Boxed>().0;
+    assert_eq!(boxed(&drawing), 0);
+    let around = |drawing: &mut Drawing, local: u32| {
+        let world = drawing.app.world();
+        let worn = world.resource::<Crowd>().figures[&id(local)].worn.as_ref();
+        let part = worn.unwrap().parts().next().unwrap();
+        *world.get::<Aabb>(part).unwrap()
+    };
+    let before = around(&mut drawing, 2);
+    // The body of the testkit is as high as a person, and the box has all of it.
+    assert!(before.half_extents.y > 0.8, "{before:?}");
+    // Somebody lifts an arm to the side: two parts, and the others only stand there.
+    let turn = bevy::math::Quat::from_rotation_z(1.5);
+    let stance = Stance::default().with(ARMS[1], turn);
+    let lifted = person(Vec3::X, 0.0, &[BODY, COAT], &stance);
+    people[1].1 = &lifted;
+    drawing.frame(&people);
+    assert_eq!(boxed(&drawing), 2);
+    let after = around(&mut drawing, 2);
+    assert!(
+        after.half_extents.x > before.half_extents.x + 0.1,
+        "{after:?}"
+    );
+    drawing.frame(&people);
+    assert_eq!(boxed(&drawing), 0);
 }
 
 #[test]
