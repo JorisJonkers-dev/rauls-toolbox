@@ -44,9 +44,14 @@ fn picture(lake: &mut Lake) -> Vec<[u8; 4]> {
     lake.picture(Vec3::Y * 2.0, Quat::from_rotation_x(-0.4))
 }
 
-/// With several samples for each pixel, only the edges of things change.
+/// With several samples for each pixel, only the edges of things change. A picture with several of them never has numbers, so the
+/// lowest quality is compared with a camera that has light too.
 pub fn with_samples() {
     let mut lake = lake();
+    lake.0
+        .world_mut()
+        .resource_mut::<CameraNeeds>()
+        .brighter_than_white = false;
     // The camera comes with the first picture.
     let _ = picture(&mut lake);
     let camera = camera(&mut lake);

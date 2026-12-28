@@ -303,7 +303,9 @@ fn where_a_wall_is(app: &mut App) {
                 f32::from(u8::from(gap > 0.0))
             };
             let seen = pixel(&picture, x, MIDDLE);
-            assert!(is(seen, [left; 3]), "{is_soft}, {x}: {seen:?} for {left}");
+            // The puff is white and the wall black, and their numbers are mixed.
+            let light = LinearRgba::from(Srgba::rgb(left, left, left)).red;
+            assert!(is(seen, [light; 3]), "{is_soft}, {x}: {seen:?} for {left}");
         }
     }
     let world = app.world_mut();

@@ -652,9 +652,9 @@ pub fn from_outside(shown: &mut Shown) {
             let glows_of = light.map(|colour| (thing, GlowState { colour }));
             place(shown).glows = glows_of.into_iter().collect();
             let picture = shown.picture();
-            let mixed = GREY.lerp(COLOUR * unlit, ALPHA);
-            for (at, expected) in [(mixed_at(9), mixed), (middle(GLOW, 6), glows)] {
-                let seen = light_at(&picture, camera, DIFFERENT + at);
+            let mixed = number(GREY).lerp(number(COLOUR * unlit), ALPHA);
+            for (at, expected) in [(mixed_at(9), mixed), (middle(GLOW, 6), number(glows))] {
+                let seen = number(light_at(&picture, camera, DIFFERENT + at));
                 assert!(
                     seen.abs_diff_eq(expected, 0.012),
                     "{light:?} at {at}: {seen} for {expected}"
@@ -664,24 +664,33 @@ pub fn from_outside(shown: &mut Shown) {
     });
 }
 
+/// The numbers of a screen for a light.
+fn number(light: Vec3) -> Vec3 {
+    Srgba::from(LinearRgba::from_vec3(light)).to_vec3()
+}
+
 /// Whether what shines adds its light, as in the enhanced look.
-fn adds_light(mut values: ResMut<'_, ViewValues>) {
-    values.adds_light = true;
+#[derive(Resource)]
+struct AddsLight(bool);
+
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "Bevy hands a system its parameters by value"
+)]
+fn add_light(adds: Res<'_, AddsLight>, mut values: ResMut<'_, ViewValues>) {
+    values.adds_light = adds.0;
 }
 
 /// The light in the air is that of its place too. One sheet of it adds no more than white, and its number also where a flame adds its
 /// light. Weaker ones have their part of the number, and there is none right before the eye.
 pub fn beams(shown: &mut Shown) {
     let thing = InstanceId(id(SLOT, 0x102));
-    let number = |light: Vec3| Srgba::from(LinearRgba::from_vec3(light)).to_vec3();
     let at = DIFFERENT + mixed_at(11);
     shown
         .app
-        .add_systems(Update, adds_light.in_set(PartSystems));
+        .insert_resource(AddsLight(true))
+        .add_systems(Update, add_light.in_set(PartSystems));
     above(shown, DIFFERENT, |shown, camera| {
-        change_eye(shown, |eye| {
-            eye.insert(Hdr);
-        });
         shown.app.insert_resource(Beams::Weaker(0.0));
         let ground = number(light_at(&shown.picture(), camera, at));
         shown.app.insert_resource(Beams::OfTheFiles);
@@ -719,10 +728,8 @@ pub fn beams(shown: &mut Shown) {
             adds(shown, &near, light, part);
         }
         shown.app.insert_resource(Beams::default());
-        change_eye(shown, |eye| {
-            eye.remove::<Hdr>();
-        });
     });
+    shown.app.insert_resource(AddsLight(false));
 }
 
 /// Whether smoke ends softly, for a step that has no setting for it.
@@ -742,17 +749,13 @@ fn change_eye(shown: &mut Shown, change: impl FnOnce(&mut EntityWorldMut<'_>)) {
 }
 
 /// Looks at each tile of the last rows over its grey one, from right above. The numbers of a screen are mixed when the camera keeps
-/// what is brighter than white, as in every place of a game, and light with another one. So much is left of the tile that fades by
+/// what is brighter than white, as the camera of the scene does, and light with another one. So much is left of the tile that fades by
 /// the angle, because that is what mist does.
 fn mixes(shown: &mut Shown, camera: &CameraState, by_numbers: bool, left: f32) {
     let at = |column| DIFFERENT + mixed_at(column);
     let angle = (camera.place - at(7)).normalize().y;
     let counts = |light: Vec3| {
-        if by_numbers {
-            Srgba::from(LinearRgba::from_vec3(light)).to_vec3()
-        } else {
-            light
-        }
+        if by_numbers { number(light) } else { light }
     };
     let [grey, colour] = [GREY, COLOUR].map(counts);
     let over = |alpha: f32| grey.lerp(colour, alpha);
@@ -790,17 +793,17 @@ pub fn mixing(shown: &mut Shown) {
         .add_systems(Update, soften.in_set(PartSystems))
         .insert_resource(Soft(false));
     above(shown, DIFFERENT, |shown, camera| {
-        mixes(shown, camera, false, 1.0);
-        change_eye(shown, |eye| {
-            eye.insert((Hdr, DepthPrepass));
-        });
         mixes(shown, camera, true, 1.0);
+        change_eye(shown, |eye| {
+            eye.insert(DepthPrepass);
+        });
         shown.app.insert_resource(Soft(true));
         mixes(shown, camera, true, 0.5);
         shown.app.insert_resource(Soft(false));
         change_eye(shown, |eye| {
             eye.remove::<(Hdr, DepthPrepass)>();
         });
+        mixes(shown, camera, false, 1.0);
 
         let at = |column| DIFFERENT + mixed_at(column);
         // Half of the way through this fog.
@@ -832,5 +835,8 @@ pub fn mixing(shown: &mut Shown) {
             );
         }
         place(shown).fog = None;
+        change_eye(shown, |eye| {
+            eye.insert(Hdr);
+        });
     });
 }

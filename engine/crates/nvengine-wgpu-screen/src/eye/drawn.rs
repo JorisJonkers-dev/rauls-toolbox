@@ -41,7 +41,13 @@ pub(super) struct Shown(pub(super) App);
 
 impl Shown {
     pub(super) fn new() -> Self {
+        Self::beside(|_| ())
+    }
+
+    /// The same with these parts, because none can come later.
+    pub(super) fn beside(parts: impl FnOnce(&mut App)) -> Self {
         let mut app = alone::app();
+        parts(&mut app);
         app.add_plugins((LooksPlugins, ScreenPlugins))
             .insert_resource(TimeUpdateStrategy::ManualDuration(FRAME))
             .insert_resource(CameraState {

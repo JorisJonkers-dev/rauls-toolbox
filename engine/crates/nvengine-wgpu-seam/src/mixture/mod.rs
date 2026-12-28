@@ -9,8 +9,9 @@
 //! So the picture has numbers while such things are drawn: one pass turns it before them and one after. That is right for any number
 //! of layers, and nothing has to be known of what is behind. A picture in which nothing is seen through has neither pass.
 //!
-//! **Which cameras.** Those with [`Hdr`](bevy::camera::Hdr), which every place of a game has for its colours, and without several
-//! samples for a pixel. With the others light is mixed as before.
+//! **Which cameras.** Those with [`Hdr`](bevy::camera::Hdr) and without several samples for a pixel. With the others light is mixed as
+//! before. The camera of the scene has it in every place, because [`add`] asks for it: a place without colours of its own needs nothing
+//! else that is brighter than white, and smoke and beams of light were far too strong there.
 //!
 //! **What a material does.** It calls [`draw`] in its `specialize`, and its shader gives its colour through `mixed` or `added`. What
 //! is drawn before the first pass, such as water that bends what is behind it, does neither.
@@ -49,6 +50,7 @@ use bevy::render::{Render, RenderApp, RenderStartup, RenderSystems};
 use bevy::shader::load_shader_library;
 use std::collections::HashMap;
 
+use crate::CameraNeeds;
 use crate::own_light::reads_the_mark;
 
 /// The names under which the two passes are timed, in their order.
@@ -63,8 +65,11 @@ const FORMAT_BEFORE: TextureFormat = TextureFormat::Rgba8Unorm;
 #[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct IsLightAgain;
 
-/// Adds the two passes and the shader for the materials.
+/// Adds the two passes and the shader for the materials, and asks for the camera that they need.
 pub fn add(app: &mut App) {
+    app.world_mut()
+        .get_resource_or_init::<CameraNeeds>()
+        .brighter_than_white = true;
     load_shader_library!(app, "mixture.wesl");
     load_shader_library!(app, "soft.wesl");
     embedded_asset!(app, "turn.wesl");

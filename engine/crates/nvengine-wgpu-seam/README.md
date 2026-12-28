@@ -22,7 +22,7 @@ Role: `adapter`. The design is in [original-places.md](../../../docs/design/orig
 | `own_light::mixture`, `own_light::word` | How a thing is mixed by the two factors of its file, and what its shader has to know for `hiding`: see [what becomes of the mark](#what-becomes-of-the-mark) |
 | `nvengine_wgpu_seam::surface::bumps` | The piece for a material whose files have directions: `way_of` reads one, and `in_world` turns it to where the texture lies |
 | `SceneSun`, `SceneLamp` | The marks of the entities that are the [light from one side and the lamps](#the-marks-of-the-lights) |
-| `CameraNeeds` | What the parts need of the camera: pictures of the depths, the [normals and the movement](#the-normals-and-the-movement), and colours brighter than white |
+| `CameraNeeds` | What the parts need of the camera: pictures of the depths, the [normals and the movement](#the-normals-and-the-movement), and colours brighter than white. The camera of the scene always has the last ones: what is seen through is mixed by its numbers, and that takes them |
 | `nvengine_wgpu_seam::normals::stored`, `normals` | The piece that reads and writes a stored normal, and what a material says so that its normals are right |
 | `nvengine_wgpu_seam::movement::corners` | The piece for a material that moves its corners by itself |
 | `alone` | An app in which a part draws into memory without the backend, for its tests |
