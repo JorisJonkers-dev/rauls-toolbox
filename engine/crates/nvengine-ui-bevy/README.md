@@ -10,7 +10,7 @@ Role: `adapter`, because it binds Bevy. The design is in [engine-side.md](../../
 | `MenusPlugin`, `DrawMenusPlugin` | The two halves of it. The first one works without anything that draws. |
 | `Menus` | The `UiHost` of the player at this machine. Whoever has a menu asks here and says who owns it. What hands on the menus of mods has to state the mod that asks, and it hands a mod only the answers for its own menus. |
 | `Answered` | A message: the player did something with a menu |
-| `MenuSystems` | The order in `Stage::Present`: hear the player, let the owners follow, draw |
+| `MenuSystems` | The order in `Stage::Present`: hear the player, let the engine's own menus and then the other owners follow, settle which menu is open, draw |
 | `LoadingScreen`, `Coming` | [The loading screen](#the-loading-screen). Whoever loads says there what is loaded and how much of it is there. `OwnScreen` is one that comes from elsewhere, with its own picture, text and colour of the letters. |
 | `DarkSystems` | The dark over everything while the loading screen comes and goes. Whoever opens it at the end of a frame runs before this set. |
 | `show_loading`, `close_loading` | They show the menu of the loading screen as it is given, and take it away: for who draws one without a game, such as the example. |
@@ -25,7 +25,7 @@ Role: `adapter`, because it binds Bevy. The design is in [engine-side.md](../../
 ## A frame
 
 1. The steps of `nvengine-input`, the letters and the mouse go to the menu on top. A step back with no menu open opens the pause menu while a game runs, and that is what the action `ui.menu` is.
-2. What the player did is an `Answered`. The systems in `MenuSystems::Follow` read it.
+2. What the player did is an `Answered`. The systems in `MenuSystems::Engine` and `MenuSystems::Follow` read it.
 3. The menu becomes a list of boxes as plain data: `pieces.rs`, and `pieces/placed.rs` for what has a place in its arrangement. Only the boxes that are other than before go to Bevy, and all of them when the menu has another shape. Those of the menu that was closed last stay out of sight for ten seconds, so it is there at once when it opens again.
 4. Bevy lays them out at the end of the frame. In the next one the host hears where the parts are.
 5. The input hears whether the player plays, goes through a menu or writes.

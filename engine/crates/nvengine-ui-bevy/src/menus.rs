@@ -46,14 +46,18 @@ pub struct Answered(pub UiAnswer);
 // state: presentation
 pub struct ThemeOfMenus(pub Theme);
 
-/// What happens with the menus in [`Stage::Present`], in this order. An owner that is a system comes
-/// between the first and the last.
+/// What happens with the menus in [`Stage::Present`], in this order. An owner that is a system is one of those that follow. Whoever
+/// asks which menu is open, as the pause of the game does, comes after [`MenuSystems::Settle`].
 #[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum MenuSystems {
     /// The menu on top gets what the player did, and the [`Answered`] are written.
     Hear,
-    /// The owners follow.
+    /// The engine follows with its own menus: the first screen, the pause and the settings.
+    Engine,
+    /// The other owners follow.
     Follow,
+    /// The loading screen comes or goes. From here on the menu that is open stays the same in this frame.
+    Settle,
     /// The menu on top is drawn.
     Draw,
 }
@@ -67,7 +71,13 @@ pub struct MenusPlugin {
 
 impl Plugin for MenusPlugin {
     fn build(&self, app: &mut App) {
-        let order = (MenuSystems::Hear, MenuSystems::Follow, MenuSystems::Draw);
+        let order = (
+            MenuSystems::Hear,
+            MenuSystems::Engine,
+            MenuSystems::Follow,
+            MenuSystems::Settle,
+            MenuSystems::Draw,
+        );
         let mut menus = UiHost::new(self.player);
         menus.use_faces(Arc::new(StandIns::default()));
         app.insert_resource(Menus(menus, None))
@@ -92,14 +102,15 @@ impl Plugin for MenusPlugin {
                     )
                         .chain()
                         .in_set(MenuSystems::Hear),
-                    engine_menus::follow.in_set(MenuSystems::Follow),
+                    engine_menus::follow.in_set(MenuSystems::Engine),
                     (
-                        (choose_theme, files::follow_the_tiles).before(MenuSystems::Draw),
-                        loading::follow.before(MenuSystems::Draw).before(enter),
+                        choose_theme,
+                        files::follow_the_tiles,
+                        loading::follow,
                         enter,
                     )
-                        .after(MenuSystems::Follow)
-                        .in_set(Stage::Present),
+                        .chain()
+                        .in_set(MenuSystems::Settle),
                 ),
             );
         declare(app, settings::defs());

@@ -18,7 +18,7 @@ use bevy::ecs::system::{Commands, Res, ResMut};
 use bevy::math::Vec3;
 use nvengine_input::{grant_here, send};
 use nvengine_loop::{Frame, RunningGame, Saves};
-use nvengine_render::Sky;
+use nvengine_render::{SceneSystems, Sky};
 use nvengine_ui::screens::pause::{self, Here, Leaving, May, Saved};
 use nvengine_ui::screens::start;
 use nvengine_ui::{Moon, When};
@@ -53,7 +53,8 @@ impl Plugin for SessionPlugin {
             Update,
             (follow, hear_of_the_save, tell)
                 .chain()
-                .in_set(MenuSystems::Follow),
+                .in_set(MenuSystems::Follow)
+                .before(SceneSystems),
         );
     }
 }
@@ -299,7 +300,7 @@ fn moon(sky: &Sky) -> Option<Moon> {
 }
 
 /// Keeps what the menus say about the game as it is.
-fn tell(
+pub(crate) fn tell(
     saves: Res<'_, Saves>,
     frame: Res<'_, Frame>,
     game: Option<Res<'_, RunningGame>>,

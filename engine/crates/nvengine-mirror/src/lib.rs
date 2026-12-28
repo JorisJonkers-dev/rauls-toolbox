@@ -25,7 +25,7 @@ use std::marker::PhantomData;
 use bevy::app::{App, Plugin, PluginGroup, PluginGroupBuilder, Update};
 use bevy::ecs::entity::Entity;
 use bevy::ecs::resource::Resource;
-use bevy::ecs::schedule::IntoScheduleConfigs;
+use bevy::ecs::schedule::{IntoScheduleConfigs, SystemSet};
 use nvdata_resolve::FormId;
 use nvengine_loop::{Followed, Stage, follow};
 use nvsim_core::Projection;
@@ -161,6 +161,11 @@ impl<M: Mirror> Plugin for MirrorPlugin<M> {
     }
 }
 
+/// Applies the rows, in [`Stage::Mirror`]. It takes the whole world, so whoever else has to do with the game in that stage says
+/// whether they come before it or after.
+#[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct ApplySystems;
+
 /// Applies the rows of a frame through every mirror, in [`Stage::Mirror`].
 #[derive(Debug, Clone, Copy, Default)]
 pub struct ApplyPlugin;
@@ -169,7 +174,8 @@ impl Plugin for ApplyPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<MirrorIndices>()
             .init_resource::<Mirrors>()
-            .add_systems(Update, run::apply.in_set(Stage::Mirror));
+            .configure_sets(Update, ApplySystems.in_set(Stage::Mirror))
+            .add_systems(Update, run::apply.in_set(ApplySystems));
     }
 }
 
