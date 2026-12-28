@@ -58,6 +58,10 @@ pub struct Texts {
     pub moon: &'static str,
     pub health: &'static str,
     pub action_points: &'static str,
+    /// The two in the few letters that the display has room for.
+    pub health_short: &'static str,
+    pub action_points_short: &'static str,
+    pub compass: &'static str,
     /// With the word `time`, as in `saved_until`.
     pub last_saved: &'static str,
     pub not_saved_yet: &'static str,
@@ -327,6 +331,9 @@ pub const ENGLISH: Texts = Texts {
     moon: "Moon: {number}% lit",
     health: "Health",
     action_points: "Action points",
+    health_short: "HP",
+    action_points_short: "AP",
+    compass: "Compass",
     last_saved: "Last saved {time} ago",
     not_saved_yet: "Not saved yet",
     what_you_do: "Current quest",

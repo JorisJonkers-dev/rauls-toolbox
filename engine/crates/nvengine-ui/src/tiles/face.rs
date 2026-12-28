@@ -16,10 +16,10 @@ use nvsim_menu::{Settled, Setup, TileId, TileTree, TreeProblem, Value, What, Wor
 
 use super::art::Art;
 use super::{find, letters};
-use crate::arrange::Asked;
-use crate::bindings::{Binding, Bound, ListBox, Plain, Row, Rows, Sets, word_of};
+use crate::arrange::{Asked, Side};
+use crate::bindings::{Binding, Bound, Hangs, ListBox, Plain, Put, Row, Rows, Sets, word_of};
 use crate::model::NodeId;
-use crate::parts::Kind;
+use crate::parts::{Kind, Look};
 use crate::texts::Texts;
 use crate::tree::Part;
 
@@ -65,6 +65,11 @@ const BUTTONS: [&str; 13] = [
 const FIRST_BUTTON: &str = "default_accept";
 /// What all menus share says with this whether the player has a controller `[observed]` (C56).
 const HAS_A_PAD: &str = "_Has360Controller";
+/// The words for the colour of the display and for its second one, in which it warns: `[observed]` in the files of both games
+/// (C51), and `[documented]` for the text about something that belongs to somebody else (C14 of
+/// `specs/menus/display-while-playing.md`).
+const SHOWS: &str = "hudmain";
+const WARNS: &str = "hudalt";
 /// How often a menu is worked out until nothing in it changes any more: the size of a text follows the text, and other
 /// tiles follow the size.
 const ROUNDS: usize = 8;
@@ -169,6 +174,9 @@ pub struct Face {
     clicked: Clicked,
     /// Whether the player has a controller in the hand, once the file knows it.
     pad: Option<bool>,
+    /// The tiles whose place this engine gives, each with the trait for it, and for which screen they have it.
+    stands: Vec<(TileId, &'static str, Hangs)>,
+    stood_on: Option<[f32; 2]>,
 }
 
 /// The screen in the units of a menu file, and how many of them one of the theme is.
@@ -210,6 +218,9 @@ impl Face {
             tree.share(globals)?;
         }
         let (mut given, mut in_vain) = (Vec::new(), 0);
+        for put in &binding.puts {
+            in_vain += usize::from(put_in(&mut tree, put).is_none());
+        }
         for to in &binding.given {
             let tile = find::tile(&tree, tree.menu(), &to.tile);
             for (path, value) in &to.sets {
@@ -224,6 +235,25 @@ impl Face {
         }
         for (tile, name, value) in &given {
             tree.set(*tile, name, value.clone());
+        }
+        // What nobody can say yet is not seen, whatever the file shows of it until the program fills it in.
+        for absent in &binding.absent {
+            if let Some(tile) = find::tile(&tree, tree.menu(), &absent.tile) {
+                tree.set(tile, "visible", false.into());
+            }
+        }
+        let mut stands = Vec::new();
+        for stand in &binding.stands {
+            let Some(tile) = find::tile(&tree, tree.menu(), &stand.tile) else {
+                in_vain += 1;
+                continue;
+            };
+            for (name, hangs) in [("x", stand.across), ("y", stand.down)] {
+                // Whoever made the file knows better where it is to stand.
+                if tree.value(tile, name).is_none() {
+                    stands.push((tile, name, hangs));
+                }
+            }
         }
         Ok(Self {
             tree,
@@ -240,6 +270,8 @@ impl Face {
             tiles: BTreeMap::new(),
             clicked: Clicked::No,
             pad: None,
+            stands,
+            stood_on: None,
         })
     }
 
@@ -271,6 +303,7 @@ impl Face {
     ) -> Filled<'b> {
         let (screen, unit) = units(asked.screen);
         self.tree.set_screen(screen[0], screen[1]);
+        self.stand(screen);
         if self.pad.replace(asked.keys.pad) != Some(asked.keys.pad) {
             let is = f32::from(u8::from(asked.keys.pad));
             self.tree.set_shared(HAS_A_PAD, is.into());
@@ -321,6 +354,22 @@ impl Face {
         self.settle(art);
         self.point(asked, &filled, art);
         filled
+    }
+
+    /// Gives the tiles that have no place of their own the one that the binding says, when the screen is another one than before.
+    fn stand(&mut self, screen: [f32; 2]) {
+        if self.stood_on.replace(screen) == Some(screen) {
+            return;
+        }
+        for (tile, name, hangs) in &self.stands {
+            let length = screen[usize::from(*name == "y")];
+            let from = match hangs.from {
+                Side::Start => 0.0,
+                Side::Middle => length / 2.0,
+                Side::End => length,
+            };
+            self.tree.set(*tile, name, (from + hangs.by).into());
+        }
     }
 
     fn bind<'b>(&mut self, bound: &'b Bound, asked: &Asked<'_>, filled: &mut Filled<'b>) {
@@ -463,7 +512,14 @@ impl Face {
             said(part, asked.texts, writing).as_str().into(),
         );
         let amount = amount(&part.kind) * sets.most.unwrap_or(1.0);
+        let amount = match sets.step {
+            Some(step) if step > 0.0 => (amount / step).ceil() * step,
+            _ => amount,
+        };
         set(&sets.amount, amount.into());
+        if let Some(back) = &sets.back {
+            set(&Some(back.begins.clone()), (back.ends - amount).into());
+        }
         set(&sets.ways, ways(&part.kind).into());
         set(&sets.usable, yes(!part.off && !part.locked));
         set(
@@ -475,6 +531,15 @@ impl Face {
             .parent
             .is_some_and(|tabs| asked.tree.is_shown_in(tabs, at));
         set(&sets.chosen, yes(chosen));
+        let warns = matches!(
+            part.kind,
+            Kind::Text {
+                look: Look::Warning,
+                ..
+            }
+        );
+        let tint = if warns { WARNS } else { SHOWS };
+        set(&sets.tint, tint.into());
     }
 
     /// Works everything out until it comes to rest, and gives the tiles that changed. The letters and the pictures say how
@@ -711,6 +776,20 @@ impl Face {
             }
         }
     }
+}
+
+/// Makes a tile from a template, as the program of the game does. Nothing when the file has not what that needs.
+fn put_in(tree: &mut TileTree, put: &Put) -> Option<TileId> {
+    let into = find::tile(tree, tree.menu(), &put.into)?;
+    let made = tree.row(&put.template, into, Some(&put.name)).ok()?;
+    for (to, from) in &put.takes {
+        let (tile, name) = find::of_trait(tree, made, from)?;
+        if let Some(value) = tree.value(tile, name) {
+            find::set(tree, made, to, value);
+        }
+    }
+    gives(tree, made, &put.gives);
+    Some(made)
 }
 
 /// Gives a tile what is the same for as long as the menu is open.

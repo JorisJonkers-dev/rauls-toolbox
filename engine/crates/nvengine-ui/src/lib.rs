@@ -48,8 +48,8 @@ mod tree;
 mod value;
 
 pub use arrange::{
-    AboutBox, Around, Arrangement, Asked, Cut, Decor, Drawn, Dress, Faces, Font, Hint, Letters,
-    Paint, Picture, Placed, Side, Source, Tint, Within,
+    AboutBox, Around, Arrangement, Asked, Band, Cut, Decor, Drawn, Dress, Faces, Font, Hint,
+    Letters, Paint, Picture, Placed, Side, Source, Tint, Within,
 };
 pub use host::{Device, Did, UiAnswer, UiHost};
 pub use keys::Keys;

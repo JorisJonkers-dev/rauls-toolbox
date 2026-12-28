@@ -11,10 +11,10 @@ use super::{
     units,
 };
 use crate::arrange::{
-    Arrangement, Asked, Cut, Decor, Drawn, Font, Letters, Paint, Picture, Placed, Side, Source,
-    Tint, Within,
+    Arrangement, Asked, Band, Cut, Decor, Drawn, Font, Letters, Paint, Picture, Placed, Side,
+    Source, Tint, Within,
 };
-use crate::bindings::Sets;
+use crate::bindings::{Sets, Turns};
 use crate::looks::REST;
 use crate::model::NodeId;
 use crate::parts::Kind;
@@ -209,7 +209,8 @@ pub fn drawn(seen: &Seen, solid: u8, art: &mut Art<'_>) -> Option<(Drawn, Rect, 
                 (_, Zoom::Percent(percent), _) if percent <= 0.0 => return None,
                 (Some(part), Zoom::Fit, _) => Cut::Share(part, Within::Whole),
                 (Some(part), Zoom::Percent(percent), _) => {
-                    Cut::Share(part, Within::Part(picture.from, percent))
+                    let from = picture.from.map(|from| from / texture.times);
+                    Cut::Share(part, Within::Part(from, percent * texture.times))
                 }
                 (None, _, true) => Cut::Repeat,
                 (None, Zoom::Fit, false) => Cut::Whole,
@@ -232,6 +233,35 @@ pub fn drawn(seen: &Seen, solid: u8, art: &mut Art<'_>) -> Option<(Drawn, Rect, 
             Some((picture, there, there))
         }
     }
+}
+
+/// The picture of a tile as a band that goes past, with all of it in its own size.
+fn band(seen: &Seen, what: &Drawn, turns: Turns, art: &mut Art<'_>) -> Drawn {
+    let (What::Picture(tile), Drawn::Picture(shown)) = (&seen.what, what) else {
+        return what.clone();
+    };
+    #[expect(clippy::cast_precision_loss, reason = "no picture is so high")]
+    let high = match (tile.zoom, art.size(tile)) {
+        (Zoom::Percent(percent), Some([_, high])) => high as f32 * percent / 100.0,
+        _ => seen.rect.height,
+    };
+    let whole = Rect {
+        width: turns.whole,
+        height: high,
+        ..Rect::default()
+    };
+    let picture = Picture {
+        cut: match shown.cut {
+            Cut::Share(part, _) => Cut::Share(part, Within::Whole),
+            _ => Cut::Whole,
+        },
+        ..shown.clone()
+    };
+    Drawn::Band(Band {
+        things: vec![(whole, Drawn::Picture(picture))],
+        whole: turns.whole,
+        ahead: turns.ahead,
+    })
 }
 
 /// What is seen beyond the end of a picture that is smaller than its place: its last dots go on. The files of both games make
@@ -443,7 +473,8 @@ impl Face {
         }
         let preview = Self::show_preview(asked, &drawings.reach, &mut all, art);
         let of_ours = our_letters(unit, art);
-        let is_whole = put_aside(asked, &self.binding.parts, unit, of_ours, &mut all);
+        let is_whole =
+            self.binding.only || put_aside(asked, &self.binding.parts, unit, of_ours, &mut all);
         // The directions lead into a list only when it is somewhere.
         for (list, place) in self::lists(asked, &all) {
             all.placed.insert(list, Placed::shown_by_decor(place));
@@ -565,6 +596,9 @@ impl Face {
             let Some((what, rect, there)) = drawn(seen, solid, art) else {
                 continue;
             };
+            let turns = held.filter(|held| held.tile == *tile);
+            let turns = turns.and_then(|held| held.sets.turns);
+            let what = turns.map_or_else(|| what.clone(), |turns| band(seen, &what, turns, art));
             let drawing = match of.held {
                 Some(held) => Some(&mut drawings.parts[held]),
                 None => drawings.free.get_mut(tile),

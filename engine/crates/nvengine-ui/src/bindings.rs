@@ -14,6 +14,7 @@
 //! file = "menus/made/up.xml"       # the menu file, in the data folder
 //! around = "everything"            # what is seen of the menus below: "nothing", "backdrop" or "everything"
 //! ground = true                    # a dark ground with soft edges lies behind everything that is read
+//! only = true                      # a part without a tile is left out, because whoever made the file wanted it so
 //! about = "help/line"              # the tile in whose place the sentence about the part with the focus stands
 //! behind = ["interface/made/up.dds"] # the picture behind everything: the first of these that is there
 //!
@@ -22,6 +23,22 @@
 //! [[given]]
 //! tile = "#3"                      # a tile that the program of the game shows
 //! sets = { alpha = 255 }           # what that program gives it, and this engine in its place
+//!
+//! [[put]]
+//! template = "a frame"             # what the program of the game makes in a tile that the file leaves empty
+//! into = "corner"                  # that tile
+//! name = "frame"                   # what it is called from then on, in the paths of this file
+//! gives = { visible = 1 }          # what it gets
+//! takes = { filename = "user1" }   # what it gets from another trait of its own
+//!
+//! [[stand]]
+//! tile = "corner"                  # a tile for which the file has no place, because the program gives it one
+//! across = { from = "end", by = -400 } # from the "start", the "middle" or the "end" of the screen
+//! down = { from = "start", by = 30 }
+//!
+//! [[absent]]
+//! name = "ammunition"              # what the file shows and this engine cannot say yet, in a word of ours
+//! tile = "corner/label"
 //!
 //! [[part]]
 //! part = "go-on"                   # a part of ours
@@ -52,7 +69,7 @@ use std::sync::Arc;
 use nvplay_contract::game::Game;
 use serde::Deserialize;
 
-use crate::arrange::Around;
+use crate::arrange::{Around, Side};
 use crate::looks::binding_files;
 use crate::model::MenuId;
 use crate::outfit::Numbers;
@@ -81,6 +98,10 @@ pub struct Sets {
     /// How wide the place at the right end of a row is in which this engine writes the number of a slider, because the games
     /// have only a line for it.
     pub number: Option<f32>,
+    /// The amount is a whole number of these, such as the marks of which a bar is made. As long as there is any, one is there.
+    pub step: Option<f32>,
+    /// It fills from the right to the left: the trait for where it begins, and where its right end stays.
+    pub back: Option<Back>,
     /// Which ways a value can still go: 0 for only down, 1 for both, 2 for only up.
     pub ways: Option<String>,
     /// Whether it is on.
@@ -93,6 +114,30 @@ pub struct Sets {
     pub chosen: Option<String>,
     /// Whether it has the focus, for a file that does not go by `mouseover`.
     pub focus: Option<String>,
+    /// The word for its colour: that of something wrong where it warns of something, and otherwise that of the display.
+    pub tint: Option<String>,
+    /// Its picture is a band that goes past as the player turns.
+    pub turns: Option<Turns>,
+}
+
+/// Where an amount is that fills from the right to the left.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Back {
+    /// The trait that says where it begins.
+    pub begins: String,
+    /// Where its right end is.
+    pub ends: f32,
+}
+
+/// How a picture goes past as the player turns, in the units of a menu file.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Turns {
+    /// How wide all of it is, which is once around.
+    pub whole: f32,
+    /// How far from the left end of its tile the direction is in which he looks.
+    pub ahead: f32,
 }
 
 /// A part that is a tile of the file.
@@ -130,6 +175,57 @@ pub struct Given {
     pub tile: String,
     /// The value of each trait, by its path from the tile.
     pub sets: BTreeMap<String, Plain>,
+}
+
+/// What the program of the game makes from a template in a tile that the file leaves empty.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Put {
+    /// The template of the file.
+    pub template: String,
+    /// The tile in which it goes. One that was put in before it can be that too.
+    pub into: String,
+    /// What it is called in the paths of the binding.
+    pub name: String,
+    /// What it gets, by the path from it.
+    #[serde(default)]
+    pub gives: BTreeMap<String, Plain>,
+    /// What it gets from another trait of its own, so that a mod that changes that one is followed.
+    #[serde(default)]
+    pub takes: BTreeMap<String, String>,
+}
+
+/// From where on the screen a tile is counted, and how far it is from there.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Hangs {
+    /// The left or upper end of the screen, its middle, or the other end.
+    #[serde(deserialize_with = "side")]
+    pub from: Side,
+    /// How far from there it begins, in the units of a menu file.
+    pub by: f32,
+}
+
+/// A place that the program of the game gives a tile. One that the file says by itself counts more.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Stand {
+    /// The tile.
+    pub tile: String,
+    /// From the left to the right.
+    pub across: Hangs,
+    /// From the top to the bottom.
+    pub down: Hangs,
+}
+
+/// Something that a file shows and that this engine cannot say yet.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Absent {
+    /// What it is, in a word of ours.
+    pub name: String,
+    /// The tile that would show it.
+    pub tile: String,
 }
 
 /// How a list that is made with the list of the games follows its rows. Both games have that list in the file
@@ -223,6 +319,9 @@ pub struct Binding {
     /// for a file whose texts stand on the picture or on the world itself.
     #[serde(default)]
     pub ground: bool,
+    /// Whether a part that the file has no tile for is left out. Otherwise the engine draws its own beside the file.
+    #[serde(default)]
+    pub only: bool,
     /// The tile in whose place the sentence about the part with the focus stands. Nothing: at the lower left end.
     pub about: Option<String>,
     /// The pictures of which the first one that is there fills the screen behind everything, below the folder of textures.
@@ -232,9 +331,18 @@ pub struct Binding {
     /// menus share says it too.
     #[serde(default)]
     pub pad: Vec<String>,
+    /// What the program of the game makes in tiles that the file leaves empty, in this order.
+    #[serde(default, rename = "put")]
+    pub puts: Vec<Put>,
     /// What the program of the game gives tiles that are no part of ours.
     #[serde(default)]
     pub given: Vec<Given>,
+    /// The places of tiles for which the file has none.
+    #[serde(default, rename = "stand")]
+    pub stands: Vec<Stand>,
+    /// What the file shows and this engine cannot say yet.
+    #[serde(default)]
+    pub absent: Vec<Absent>,
     /// What it takes of the look of the file while it keeps our arrangement. Nothing: it has the arrangement of the file.
     pub outfit: Option<Wears>,
     /// Its parts.
@@ -243,6 +351,19 @@ pub struct Binding {
     /// Its lists.
     #[serde(default, rename = "list")]
     pub lists: Vec<Rows>,
+}
+
+fn side<'de, D: serde::Deserializer<'de>>(from: D) -> Result<Side, D::Error> {
+    let word = String::deserialize(from)?;
+    match word.as_str() {
+        "start" => Ok(Side::Start),
+        "middle" => Ok(Side::Middle),
+        "end" => Ok(Side::End),
+        _ => Err(serde::de::Error::unknown_variant(
+            &word,
+            &["start", "middle", "end"],
+        )),
+    }
 }
 
 fn around<'de, D: serde::Deserializer<'de>>(from: D) -> Result<Around, D::Error> {

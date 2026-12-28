@@ -20,7 +20,7 @@ use crate::arrange::{Font, Tint};
 use crate::model::MenuId;
 use crate::screens::loading::hints::Only;
 use crate::screens::loading::spinner::Spinner;
-use crate::screens::{pause, settings, start};
+use crate::screens::{display, pause, settings, start};
 use crate::theme::{Colour, Palette, Theme};
 
 /// The game that counts as long as nobody says which one is played, as in a launch plan that does not say it.
@@ -117,12 +117,13 @@ macro_rules! files {
                 settings::id(),
                 include_str!(concat!("bindings/", $game, "/settings.toml")),
             ),
+            (display::id(), include_str!("bindings/display/display.toml")),
         ]
     };
 }
 
 /// Which part of a menu is which tile of a menu file of this game, as the text of our file about it.
-pub(crate) fn binding_files(game: Game) -> [(MenuId, &'static str); 3] {
+pub(crate) fn binding_files(game: Game) -> [(MenuId, &'static str); 4] {
     match game {
         Game::NewVegas => files!("new-vegas"),
         Game::Fallout3 => files!("fallout-3"),

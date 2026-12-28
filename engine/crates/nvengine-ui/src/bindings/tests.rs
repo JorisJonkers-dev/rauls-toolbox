@@ -3,7 +3,7 @@
 use nvdata_testkit::menu::screens::{self, Hand};
 
 use super::*;
-use crate::screens::{pause, settings, start};
+use crate::screens::{display, pause, settings, start};
 use crate::tiles::tests::{Folder, bindings};
 
 /// Every part of the menus of ours that a player can use has to be named, or nobody asks for its tile.
@@ -11,7 +11,16 @@ use crate::tiles::tests::{Folder, bindings};
 fn every_file_names_the_parts_of_its_menu_and_invents_no_tile() {
     for game in [Game::NewVegas, Game::Fallout3] {
         let all = Bindings::of(game);
-        assert_eq!(all.menus().count(), 3);
+        assert_eq!(all.menus().count(), 4);
+        // Nothing in the display can be used. Every part of it has a tile, and some of what the file shows is not there yet.
+        let binding = all.get(&display::id()).unwrap();
+        assert_eq!(binding.file, "menus/main/hud_main_menu.xml");
+        let model = survey::as_at_first(game, &display::id()).unwrap();
+        for node in model.nodes.iter().skip(1) {
+            let id = node.id.as_str();
+            assert!(binding.parts.iter().any(|bound| bound.part == id), "{id}");
+        }
+        assert!(binding.absent.len() > 10);
         for menu in [start::id(), pause::id(), settings::id()] {
             let binding = all.get(&menu).unwrap();
             assert_eq!(binding.file, "menus/options/start_menu.xml");
@@ -96,6 +105,17 @@ fn the_survey_of_a_made_up_game_counts_what_is_in_its_files() {
             .sum::<usize>(),
         8
     );
+}
+
+#[test]
+fn the_survey_says_what_a_file_has_and_nobody_can_say_yet() {
+    let menu = screens::display(Hand::Right);
+    let folder = Folder::of(std::slice::from_ref(&menu));
+    let model = survey::as_at_first(Game::NewVegas, &display::id()).unwrap();
+    let binding = Binding::read(&menu.binding).unwrap();
+    let survey = survey_of(Game::NewVegas, &model, &binding, folder.as_ref());
+    assert_eq!(survey.absent, ["how loud the bell is"]);
+    assert_eq!((survey.refused, survey.given_in_vain), (None, 0));
 }
 
 #[test]

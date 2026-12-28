@@ -50,7 +50,8 @@ impl StandIns {
 
 impl Faces for StandIns {
     fn arrange(&self, menu: &Asked<'_>) -> Option<Arrangement> {
-        if menu.theme.look == GameLook::Plain {
+        // The display has places in every look, because it is no box in the middle of the screen.
+        if menu.theme.look == GameLook::Plain && *menu.menu != screens::display::id() {
             return None;
         }
         let mut own = self.own.iter();

@@ -384,6 +384,20 @@ pub enum Drawn {
     Turns(Vec<Picture>, Duration, Duration),
     /// Words that belong to no part.
     Words(String, Letters),
+    /// Things that go past as the player turns, such as the letters of a compass.
+    Band(Band),
+}
+
+/// A band that goes around the player, seen through its place as through a window. What draws moves it by itself when he turns,
+/// so that nothing is laid out anew for that.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Band {
+    /// What is on it. Each place is counted from where the band begins, in the north, and from the upper end of the window.
+    pub things: Vec<(Rect, Drawn)>,
+    /// How long it is once around. The window is never wider.
+    pub whole: f32,
+    /// How far from the left end of the window the direction is in which he looks.
+    pub ahead: f32,
 }
 
 /// Where each part of a menu stands, how it looks, and what else is drawn.

@@ -14,6 +14,7 @@ use crate::looks::GameLook;
 use crate::model::{MenuId, Owner, UiAction, UiModel};
 use crate::outfit::Outfit;
 use crate::places::Rect;
+use crate::screens::display::{self, Display};
 use crate::screens::pause::May;
 use crate::screens::{pause, settings, start};
 use crate::texts::ENGLISH;
@@ -77,6 +78,8 @@ pub struct Survey {
     pub circles: usize,
     /// The fonts, the pictures of bars and arrows, and the lines that our arrangement wears and that are not there.
     pub outfit_missing: usize,
+    /// What the file shows and this engine cannot say yet, in the words of the binding.
+    pub absent: Vec<String>,
     /// Why the menu cannot be shown out of the file, or nothing when it can.
     pub refused: Option<&'static str>,
 }
@@ -157,7 +160,21 @@ pub(super) fn as_at_first(game: Game, menu: &MenuId) -> Option<UiModel> {
         },
         ..pause::Pause::default()
     };
+    let display = Display {
+        health: Some([1, 1]),
+        action_points: Some([1, 1]),
+        has_compass: true,
+        has_crosshair: true,
+        line: Some(display::Line {
+            key: "E".to_owned(),
+            does: texts.use_it.to_owned(),
+            name: texts.somebody.to_owned(),
+            is_owned: false,
+        }),
+        messages: vec![texts.all_is_saved.to_owned()],
+    };
     let all = [
+        display::menu(texts, &display),
         start::menu(texts, &start),
         pause::menu(texts, &pause),
         settings::menu(
@@ -223,6 +240,10 @@ fn look(
     let face = FaceOfMenu::new(&doc, shared, Arc::new(binding.clone()));
     let mut face = face.map_err(|problem| Why::Tiles(tiles::tree_problem(problem)))?;
     survey.given_in_vain = face.in_vain();
+    let menu = face.tree().menu();
+    let absent = binding.absent.iter();
+    let absent = absent.filter(|absent| tiles::has_tile(face.tree(), menu, &absent.tile));
+    survey.absent = absent.map(|absent| absent.name.clone()).collect();
     let mut own = face.tree().clone();
     survey.circles = own.settle().circles.len();
     let all = all_tiles(&own);
