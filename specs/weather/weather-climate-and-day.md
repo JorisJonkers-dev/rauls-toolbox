@@ -622,11 +622,24 @@ What the records of weathers, climates and regions say, which weather is on at a
 - confidence: low
 - falsified-by: Stars at noon, or a sunrise whose colours are strongest at its beginning or its end.
 
+### C53
+
+- claim: The less is seen of the sun, the weaker is its glare. Its share (C47) is multiplied with 0.25 and three quarters of the part of the sun that nothing hides. A sun that is hidden as a whole, behind a hill or below the horizon, has no glare.
+- tag: hypothesis
+- source: none
+- method: the request sun-glare-and-stars. Both games have the setting `fSunMinimumGlareScale` with the value 0.25, and what it scales is taken from its name.
+- tried: rung 1: no page that can be read says what the setting does.
+- date: 2026-12-28
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A glare around a wall that hides the whole sun, or one that gets smaller and not weaker.
+
 ## Open questions
 
 - Which weather comes when, and how fast: C12, C15, C16, C17 and C19. Request: [weather-choice](../observations/weather-choice.md).
 - What the game shows at noon and at midnight when a weather has no colours for them (C2). Request: [light-of-a-weather](../observations/light-of-a-weather.md).
 - Where the sun and the moon stand, how large they are and how the three colours of the sky lie on it (C45 and C47 to C49). Request: [sky-of-the-files](../observations/sky-of-the-files.md).
+- What becomes of the glare of a sun that is hidden (C53), and whether the stars turn in the course of a night. Request: [sun-glare-and-stars](../observations/sun-glare-and-stars.md).
 - The unit of the times of a climate (C8). Request: [climate-timing-unit](../observations/climate-timing-unit.md).
 - Where the direction of the wind comes from, and the unit of its speed (C5 and C29). Request: [wind-direction-rule](../observations/wind-direction-rule.md).
 - When the phase of the moon changes, how the record holds it, and when it is night (C9, C31 and C33). Request: [moon-phase-rule](../observations/moon-phase-rule.md).
