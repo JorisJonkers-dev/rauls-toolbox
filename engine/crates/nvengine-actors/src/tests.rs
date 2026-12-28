@@ -111,6 +111,7 @@ pub fn load(rows: Rows) -> Delta {
 #[derive(Resource, Default)]
 // state: presentation
 struct Next {
+    more: Option<Delta>,
     people: Vec<Delta>,
     references: Vec<ProjectionDelta<ReferenceRow>>,
     fraction: f32,
@@ -122,6 +123,7 @@ fn hand_in(
     mut references: ResMut<'_, Deltas<ReferenceRow>>,
     mut frame: ResMut<'_, Frame>,
 ) {
+    people.more = next.more.take();
     people.ticks = std::mem::take(&mut next.people);
     references.ticks = std::mem::take(&mut next.references);
     frame.fraction = next.fraction;
@@ -153,6 +155,15 @@ pub fn frame(app: &mut App, people: Vec<Delta>, fraction: f32) {
     app.insert_resource(Next {
         people,
         fraction,
+        ..Next::default()
+    });
+    app.update();
+}
+
+/// Shows a frame without a tick, in which these later rows of a game that begins come.
+pub fn frame_with_more(app: &mut App, more: Delta) {
+    app.insert_resource(Next {
+        more: Some(more),
         ..Next::default()
     });
     app.update();

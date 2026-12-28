@@ -26,7 +26,8 @@ use super::Does::{self, InAir, Jumps, Lands, Runs, Stands, Walks};
 use super::Way::{Ahead, Back};
 use super::{FilesOfPeople, Moving, PersonFiles, Posed, made};
 use crate::tests::{
-    ANNA, BEN, Delta, METRE, Rows, app, come, entity, frame, go_on, leave, load, person, played,
+    ANNA, BEN, Delta, METRE, Rows, app, come, entity, frame, frame_with_more, go_on, leave, load,
+    person, played,
 };
 use crate::{Me, Person};
 
@@ -98,6 +99,16 @@ fn who_is_put_elsewhere_or_comes_into_view_is_in_the_middle_of_their_movement() 
     ];
     frame(&mut app, ticks, 0.0);
     assert_eq!(does(&mut app, BEN), Some(Runs(Ahead)));
+}
+
+#[test]
+fn who_comes_with_later_rows_of_a_game_stops_nobody_who_is_there() {
+    let mut app = app();
+    frame(&mut app, vec![come(goes(BEN, 0.0, 5.0, 0.0))], 0.0);
+    // No tick comes with them, so nobody has anything new but the one who comes.
+    frame_with_more(&mut app, come(goes(ANNA, 3.0, 2.0, 0.0)));
+    assert_eq!(does(&mut app, BEN), Some(Runs(Ahead)));
+    assert_eq!(does(&mut app, ANNA), Some(Walks(Ahead)));
 }
 
 /// Files that move people, in an app that shows them. Everybody has these.
