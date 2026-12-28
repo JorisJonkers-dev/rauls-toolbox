@@ -357,9 +357,12 @@ impl TileTree {
     fn what(&self, slot: u32) -> What {
         let number = |name| self.worth(slot, name).number();
         let text = |name| self.worth(slot, name).text();
+        let file = text(FILE);
         match self.tile(slot).kind {
-            Object::Image => What::Picture(Picture {
-                file: text(FILE),
+            // The map of the world is a hotrect that names a file, and so are the cursors on the screens of the computers (C65).
+            Object::HotRect if file.is_empty() => What::Nothing,
+            Object::Image | Object::HotRect => What::Picture(Picture {
+                file,
                 atlas: text(ATLAS),
                 zoom: match number(ZOOM) {
                     // Less than nothing can only be meant as the one number below it that has a meaning.
@@ -378,8 +381,8 @@ impl TileTree {
                 lines: Some(whole(number(WRAP_LINES))).filter(|lines| *lines > 0),
             }),
             // Which trait names the file of a model is not published; the one of a picture is [hypothesis].
-            Object::Nif => What::Model(text(FILE)),
-            Object::Menu | Object::Rect | Object::HotRect | Object::Template => What::Nothing,
+            Object::Nif => What::Model(file),
+            Object::Menu | Object::Rect | Object::Template => What::Nothing,
         }
     }
 

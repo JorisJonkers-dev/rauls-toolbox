@@ -140,8 +140,12 @@ impl Value {
     #[must_use]
     pub fn holds(&self) -> bool {
         match self {
-            // True and false without the marks of an entity: a slip of the hand with one meaning [hypothesis].
-            Self::Text(text) if text.eq_ignore_ascii_case("true") => true,
+            // A text that is no number and begins with none is a yes, as the name of a key is in the files of both games
+            // [observed] (C63). True and false without the marks of an entity are a slip of the hand with one meaning
+            // [hypothesis].
+            Self::Text(text) if !text.is_empty() && leading_number(text).is_none() => {
+                !text.eq_ignore_ascii_case("false")
+            }
             _ => !equal(self.number(), 0.0),
         }
     }
@@ -359,6 +363,10 @@ mod tests {
             ("false".into(), false),
             ("0".into(), false),
             ("".into(), false),
+            // The name of a key.
+            ("E".into(), true),
+            ("Left mouse".into(), true),
+            ("0.0 of 5".into(), false),
             (Value::Word(Word::Other("left".into(), None)), false),
         ] {
             assert_eq!(value.holds(), yes, "{value:?}");
