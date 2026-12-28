@@ -354,8 +354,11 @@ fn says_light(text: &mut Text, place: &PlaceFrame, eye: Vec3) {
     let mut lamps: Vec<_> = lamps.filter(|lamp| far(lamp) < NEAR_LAMP).collect();
     lamps.sort_by(|one, other| far(one).total_cmp(&far(other)));
     let one = |lamp: &&LampState| {
-        let (colour, radius) = (lamp.colour, lamp.radius);
-        format!("{colour:.2} up to {radius:.1} m, {:.1} m away", far(lamp))
+        let (colour, radius, exponent) = (lamp.colour, lamp.radius, lamp.exponent);
+        format!(
+            "{colour:.2} up to {radius:.1} m with the exponent {exponent:.2}, {:.1} m away",
+            far(lamp)
+        )
     };
     let named: Vec<_> = lamps.iter().take(LAMPS).map(one).collect();
     text.line(
