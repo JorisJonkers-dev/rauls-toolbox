@@ -33,6 +33,7 @@ mod roofs;
 mod view;
 
 use bevy::app::{App, Plugin, PluginGroup, PluginGroupBuilder, PostUpdate, Update};
+use bevy::asset::AssetEventSystems;
 use bevy::ecs::schedule::{IntoScheduleConfigs, SystemSet};
 use bevy::shader::load_shader_library;
 use nvengine_loop::Stage;
@@ -68,7 +69,11 @@ impl Plugin for SeamPlugin {
             .init_resource::<ViewBuffer>()
             .init_resource::<RoofValues>()
             .configure_sets(Update, PartSystems.after(Stage::Present))
-            .add_systems(PostUpdate, (camera::equip, view::send, roofs::send));
+            // Whoever draws hears of a changed buffer in these events. What comes after them is drawn a frame late.
+            .add_systems(
+                PostUpdate,
+                (camera::equip, view::send, roofs::send).before(AssetEventSystems),
+            );
         mixture::add(app);
         movement::add(app);
         normals::add(app);
