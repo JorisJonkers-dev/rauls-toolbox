@@ -39,8 +39,8 @@ What was counted in the files is in the observation [furniture-marks](../observa
 
 - claim: The three numbers are a place in units, from the node that names the block. In every file that was read this is the root, and most roots have no place of their own; where one has, the place counts for the marks as it does for what is drawn.
 - tag: hypothesis
-- source: https://github.com/niftools/nifxml/blob/292bb9403cbf4052c58d66e80906b6bde1700779/nif.xml calls them an offset and does not say from what
-- method: that the root names the block is counted in [furniture-marks](../observations/furniture-marks.md). That its place counts is seen from how people sit in pictures of this engine, and not measured in the original
+- source: none
+- method: https://github.com/niftools/nifxml/blob/292bb9403cbf4052c58d66e80906b6bde1700779/nif.xml calls them an offset and does not say from what. That the root names the block is counted in [furniture-marks](../observations/furniture-marks.md). That its place counts is seen from how people sit in pictures of this engine, and not measured in the original
 - tried: rung 1, 2
 - date: 2026-12-28
 - by: JorisJonkers-dev
@@ -51,8 +51,8 @@ What was counted in the files is in the observation [furniture-marks](../observa
 
 - claim: The angle counts in thousandths of a radian, clockwise from +Y as seen from above, as the turn of a placed thing does. It is where somebody looks who begins to sit down.
 - tag: hypothesis
-- source: https://github.com/niftools/nifxml/blob/292bb9403cbf4052c58d66e80906b6bde1700779/nif.xml calls it an orientation and names no unit
-- method: the numbers in [furniture-marks](../observations/furniture-marks.md): none is above 6,283, and nearly all are a multiple of a quarter of a turn in this unit. With this sense of the turn, a mark behind a chair looks at the chair
+- source: none
+- method: https://github.com/niftools/nifxml/blob/292bb9403cbf4052c58d66e80906b6bde1700779/nif.xml calls it an orientation and names no unit. The numbers in [furniture-marks](../observations/furniture-marks.md): none is above 6,283, and nearly all are a multiple of a quarter of a turn in this unit. With this sense of the turn, a mark behind a chair looks at the chair
 - tried: rung 1, 2
 - date: 2026-12-28
 - by: JorisJonkers-dev
@@ -63,8 +63,8 @@ What was counted in the files is in the observation [furniture-marks](../observa
 
 - claim: The first of the two small numbers is the kind of the mark. The animations ask for it with `GetFurnitureMarkerID`. The second one is always the same.
 - tag: hypothesis
-- source: https://github.com/niftools/nifxml/blob/292bb9403cbf4052c58d66e80906b6bde1700779/nif.xml says that each stands for one of the files that show a mark in the editor, and that both seem to be the same
-- method: both are the same in every mark of [furniture-marks](../observations/furniture-marks.md), and the conditions of the animations name the same numbers
+- source: none
+- method: https://github.com/niftools/nifxml/blob/292bb9403cbf4052c58d66e80906b6bde1700779/nif.xml says that each stands for one of the files that show a mark in the editor, and that both seem to be the same. Both are the same in every mark of [furniture-marks](../observations/furniture-marks.md), and the conditions of the animations name the same numbers
 - tried: rung 1, 2
 - date: 2026-12-28
 - by: JorisJonkers-dev
@@ -75,8 +75,8 @@ What was counted in the files is in the observation [furniture-marks](../observa
 
 - claim: The first four bytes of the field `MNAM` of a record of furniture are bits. The bit with the number n, counted from the lowest, switches the mark with the number n of the model on, in the order of the file.
 - tag: hypothesis
-- source: https://tes5edit.github.io/fopdoc/FalloutNV/Records/FURN.html calls the field the flags of the marks
-- method: of the records in [furniture-marks](../observations/furniture-marks.md) none has all marks of its model off, and only a few have a bit beyond the last mark
+- source: none
+- method: https://tes5edit.github.io/fopdoc/FalloutNV/Records/FURN.html calls the field the flags of the marks. Of the records in [furniture-marks](../observations/furniture-marks.md) none has all marks of its model off, and only a few have a bit beyond the last mark
 - tried: rung 1, 2
 - date: 2026-12-28
 - by: JorisJonkers-dev
