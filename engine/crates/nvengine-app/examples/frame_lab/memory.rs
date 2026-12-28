@@ -8,13 +8,16 @@ use crate::trip::Measured;
 
 /// The engine keeps what it may need again, so the memory grows in the first rounds. After so many it is all there.
 const WARM: usize = 2;
-/// How much more than after those is still chance: this share, and so many bytes.
+/// How much more than after those is still chance: this share, and so many bytes. The memory of the card is taken in blocks of up
+/// to 268 MB, and one more of them is nothing.
 const SHARE: f64 = 1.1;
-const LEAST: f64 = 200e6;
+const LEAST: f64 = 300e6;
 
-/// A game that begins or is loaded takes the place of the one before it. The first ones still fill what the engine keeps. From this
-/// one on the program may grow by [`LEAST`] and no more, however many follow.
-const FILLED: usize = 3;
+/// A game that begins or is loaded takes the place of the one before it. The first ones still fill what the engine keeps. So from
+/// the third one on the program may grow by so many bytes, and from the tenth on by fewer, however many follow.
+///
+/// With a large game it was 300 MB and 60 MB at most, and this is at least a third more.
+const GAMES: [(usize, f64); 2] = [(3, 400e6), (10, 100e6)];
 
 /// How the memory went, in bytes.
 #[derive(Debug, Default)]
@@ -41,10 +44,23 @@ fn is_too_much([warm, last]: [f64; 2]) -> bool {
     last > (warm * SHARE).max(warm + LEAST)
 }
 
-/// How much more it is after the last game than after the one by which everything was there.
-fn since_filled(games: &[f64]) -> Option<f64> {
-    let filled = games.get(FILLED - 1)?;
-    Some(games.get(FILLED..)?.last()? - filled)
+/// How much more it is after the last game than after one of [`GAMES`].
+struct Since {
+    game: usize,
+    more: f64,
+    is_too_much: bool,
+}
+
+/// The same for each of them that more games followed.
+fn since(games: &[f64]) -> impl Iterator<Item = Since> {
+    GAMES.into_iter().filter_map(|(game, most)| {
+        let more = games.get(game..)?.last()? - games.get(game - 1)?;
+        Some(Since {
+            game,
+            more,
+            is_too_much: more > most,
+        })
+    })
 }
 
 /// What the program has, in bytes. What the lab itself keeps of the frames does not count.
@@ -78,9 +94,8 @@ impl Grows {
     /// Whether one of them does not end.
     pub fn too_much(&self) -> bool {
         let mut ends = self.rounds.iter().filter_map(|rounds| ends(rounds));
-        let games = self.anew.iter().map(|(_, games)| games);
-        let mut anew = games.filter_map(|games| since_filled(games));
-        ends.any(is_too_much) || anew.any(|more| more > LEAST)
+        let mut anew = self.anew.iter().flat_map(|(_, games)| since(games));
+        ends.any(is_too_much) || anew.any(|since| since.is_too_much)
     }
 
     /// What the games at each place did with it, when they came more than once.
@@ -88,14 +103,17 @@ impl Grows {
         let again = self.anew.iter().filter(|(_, games)| games.len() > 1);
         again.map(|(name, games)| {
             let times = games.len();
-            match since_filled(games) {
-                Some(more) => format!(
-                    "{}{name} {times} times and {:+.1} GB since time {FILLED}",
-                    if more > LEAST { "MORE AND MORE: " } else { "" },
-                    gigabytes(more)
-                ),
-                None => format!("{name} {times} times, too few to see whether it grows"),
+            let since: Vec<_> = since(games).collect();
+            if since.is_empty() {
+                return format!("{name} {times} times, too few to see whether it grows");
             }
+            let more = since
+                .iter()
+                .map(|since| format!("{:+.2} GB since time {}", gigabytes(since.more), since.game));
+            let more = more.collect::<Vec<_>>().join(" and ");
+            let too_much = since.iter().any(|since| since.is_too_much);
+            let word = if too_much { "MORE AND MORE: " } else { "" };
+            format!("{word}{name} {times} times and {more}")
         })
     }
 
@@ -144,21 +162,24 @@ mod tests {
             }
             grows
         };
-        let steady = after(&[5000, 6000, 6300, 6250, 6420]);
+        let steady = after(&[5000, 6000, 6300, 6250, 6420, 6690]);
         assert!(!steady.too_much(), "{}", steady.says());
         let says = steady.says();
         assert!(
-            says.ends_with("new 5 times and +0.1 GB since time 3"),
+            says.ends_with("new 6 times and +0.39 GB since time 3"),
             "{says}"
         );
-        // So little more with each game is not much after four, and it is after ten.
+        // Whoever keeps a whole game is seen at the next one.
+        assert!(after(&[5000, 6000, 6300, 7400]).too_much());
+        // So little more with each game is not much after twelve, and it is after thirteen.
         let slowly =
             |games: u64| after(&(0..games).map(|game| 5000 + 40 * game).collect::<Vec<_>>());
-        assert!(!slowly(4).too_much(), "{}", slowly(4).says());
-        let grows = slowly(10);
+        assert!(!slowly(12).too_much(), "{}", slowly(12).says());
+        let grows = slowly(13);
         assert!(grows.too_much(), "{}", grows.says());
         let says = grows.says();
-        let end = "MORE AND MORE: new 10 times and +0.3 GB since time 3";
+        let end =
+            "MORE AND MORE: new 13 times and +0.40 GB since time 3 and +0.12 GB since time 10";
         assert!(says.ends_with(end), "{says}");
         // The first three say nothing yet.
         let few = after(&[1000, 5000, 9000]);

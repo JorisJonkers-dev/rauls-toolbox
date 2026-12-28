@@ -160,12 +160,13 @@ The last line is the verdict. It has the slowest place, the worst frame, and wha
 TOO SLOW: 143 frames in a second at street, half within 7.01 ms (2), 99 of 100 within 9.80 (3), the worst 41.0 at door (8); ...
 ```
 
-`MORE AND MORE` stands before a memory that does not stay. That is so when it grew by more than a tenth and 200 MB since the second
-round, or by more than 200 MB since the third game that began or was loaded at a place. Ten of each take some five minutes in a
+`MORE AND MORE` stands before a memory that does not stay. That is so when it grew by more than a tenth and 300 MB since the second
+round. For games that began or were loaded at a place it is 400 MB since the third one, or 100 MB since the tenth. So an engine that
+keeps a whole game is found at the next one, and one that keeps a little after some more. Thirteen of each take six minutes in a
 large game:
 
 ```sh
-frame_lab soak --only anew --minutes 5 --game <folder>
+frame_lab soak --only anew --minutes 6 --game <folder>
 ```
 
 It says `STOPPED` when the system had stopped the whole program for more than a second, as with `kill -STOP`. The lab waits as much
