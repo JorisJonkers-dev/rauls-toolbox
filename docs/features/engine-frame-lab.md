@@ -177,7 +177,7 @@ The folder of a run has these files:
 ## Limits and known faults
 
 - The picture goes to memory and not to a window, so the time to show it is not measured, and neither is what the desktop does.
-- A place of `quick` is seen after everything there is loaded. Only `come` and `walk` have loading in their frames.
+- A place of `quick` is seen after everything there is loaded. Only `come`, `walk` and `load` have loading in their frames.
 - The recorder has the time of each pass only of the last frames of a place, and not for every stutter.
 - A stutter is one by reading files when the main thread read them. When a system on another thread did and the main thread waited
   for it, the stutter is one of the ticks or of the main world.
