@@ -26,6 +26,7 @@ use nvengine_world::ReferenceMirror;
 use nvsim_core::Forms;
 use nvsim_world::rows::reference::ReferenceRow;
 
+use crate::bystander::stand;
 use crate::person::Person;
 use crate::pose::{FilesOfPeople, MoveFiles, PersonFiles, ask};
 
@@ -125,6 +126,10 @@ impl Plugin for LooksPlugin {
         follow::<ReferenceRow>(app);
         app.init_resource::<Known>()
             .init_resource::<FilesOfPeople>()
-            .add_systems(Update, look_up.after(Stage::Mirror).before(ask));
+            // The bystanders of a game that is gone have left then, so nobody is looked up who is not there.
+            .add_systems(
+                Update,
+                look_up.after(Stage::Mirror).after(stand).before(ask),
+            );
     }
 }
