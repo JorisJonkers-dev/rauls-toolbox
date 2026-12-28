@@ -19,14 +19,12 @@ use nvengine_actors::{FreeCamera, OwnBody};
 use nvengine_app::frames::{
     Clock, Frame, Frames, FramesPlugin, Hang, Happens, Stutter, Watch, card_memory, memory, worked,
 };
-use nvengine_app::newest;
 use nvengine_assets::GameFiles;
 use nvengine_input::send;
 use nvengine_loop::{RunningGame, Saves};
 use nvengine_render_wgpu::{Work, draw_after_the_game, draw_beside_the_game};
 use nvengine_settings::Settings;
-use nvengine_ui::screens::pause;
-use nvengine_ui::{Did, Owner, UiAction, UiAnswer};
+use nvengine_ui::screens::load;
 use nvengine_ui_bevy::{Answered, LoadingScreen, Menus};
 use nvengine_world::axes::{to_bevy, to_plugin};
 use nvsim_core::Tick;
@@ -49,6 +47,8 @@ use crate::suite::{self, Does, Line, Where};
 use crate::table::STILL;
 use crate::words::Words;
 
+/// The save that a trip makes and loads again. It belongs to no character.
+const SAVE: &str = "lab";
 /// So long the engine runs at a place before it counts, in seconds.
 const WARMS: f64 = 0.4;
 /// A turn all round takes so many seconds, as with somebody who looks behind him quickly.
@@ -440,20 +440,13 @@ impl Trip {
     fn saves_and_loads(&mut self) -> Result<(), String> {
         let world = self.shown.app.world_mut();
         world.resource_scope(|world, mut saves: Mut<'_, Saves>| {
-            let saved = saves.save(world.resource::<RunningGame>(), newest());
+            let name = SAVE.parse().map_err(|_| "it is no name for a save")?;
+            let saved = saves.save(world.resource::<RunningGame>(), name);
             saved.map_err(|why| why.to_string())
         })?;
-        let answer = UiAnswer {
-            owner: Owner::Engine,
-            player: world.resource::<Menus>().0.player(),
-            menu: pause::id(),
-            did: Did::Used {
-                node: "load".into(),
-                action: UiAction::new("pause.load"),
-                value: None,
-            },
-        };
-        world.write_message(Answered(answer));
+        let player = world.resource::<Menus>().0.player();
+        let loads = load::Wish::Load(SAVE.to_owned()).answer(player);
+        world.write_message(Answered(loads));
         Ok(())
     }
 
