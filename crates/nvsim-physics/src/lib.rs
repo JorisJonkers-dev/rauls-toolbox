@@ -5,13 +5,14 @@
 //! [`Shapes`] are what is solid of a model, and [`Solids`] what is solid in a cell, made from its [`Contents`].
 //! [`step_body`] says where a [`Body`] is one tick later, and it is a pure function. The system [`Move`] calls it for every
 //! body that [`Around`] names, and keeps how each moves in the store [`stores::motion`](mod@stores::motion). Where a body is
-//! belongs to another domain.
+//! belongs to another domain. Whoever falls down limp is in the hands of [`limp`].
 
 #![forbid(unsafe_code)]
 
 mod around;
 mod cache;
 mod cell;
+pub mod limp;
 mod motion;
 mod mover;
 mod rules;
@@ -34,7 +35,7 @@ pub use section::{Motions, PhysicsSection};
 pub use solids::shapes::{Flaw, Kind, LeftOut, Shapes};
 pub use solids::{Contents, Solids, Thing};
 
-/// The permission to throw a body, `physics.write`.
+/// The permission to throw a body and to let somebody fall down, `physics.write`.
 pub const WRITE: Permission = Permission::new("physics", Level::Write);
 
 /// The state of this domain, with the functions that change it: one module per file of `src/stores/`.

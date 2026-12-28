@@ -24,7 +24,7 @@ const OPENS: u32 = 1100;
 const THROWN: u32 = 400;
 /// The exact bits of the whole state after the last tick, on every system. It changes with every rule of the mover, and
 /// then every session, save and replay needs the new program.
-const STATE: &str = "8967ac8b151a868534f7fbb90b1ff92fbc376a94a1000a7b6af4e9b6682e6aa6";
+const STATE: &str = "ae0d5e4a4e793a87f0eaada90fa6621c8b98fc665b32646996986d1b074ca846";
 
 const PEOPLE: [[f32; 3]; 3] = [
     [300.0, 2000.0, 40.0],

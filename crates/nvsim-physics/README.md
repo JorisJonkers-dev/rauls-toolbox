@@ -16,6 +16,8 @@ Role: `domain`. No file, no clock, no process. The design is in [engine-extensio
 | `src/rules.rs` | `Rules`: the numbers of a body |
 | `src/around.rs` | `Around`: what this domain asks of the others. `Move`: the system `physics.move` |
 | `src/stores/motion.rs` | How every body moves, with `throw`. The command and the event are in `src/commands/` and `src/events/` |
+| `src/limp/` | Bodies that fall down limp. `Limbs`: the parts and the joints, made from the skeleton file. `Fallen`: where the parts are. `fall_on`: where they are one tick later. `Fall`: the system `physics.fall` |
+| `src/stores/fallen.rs` | Who has fallen, with `fall`. The command `fall` and the events `fell` and `rests` are beside those of the other store |
 | `src/section.rs` | The section `physics` of a save, and `Motions` for the repair in a session |
 | `tests/game/mod.rs` | A small game with this domain and no other: the pattern for an `Around` |
 
@@ -54,6 +56,25 @@ Where it ends, each with a test in `src/mover/tests.rs` or `src/mover/among_shap
 | A thing with a number that is none, a box inside out, or a turn without a length | It is not solid |
 | A thing with a size that is none, that is 1/1024 or less, or with which its shapes would reach further than 524,288 units | It is not solid. What a model has beyond that by itself is left out before, whatever the size |
 | Two cells whose heights at their border differ, as when a plugin changes only one | There is a gap without a wall, as in the picture. For who comes from the lower side it is a step, or else a wall up to his own height. When it is higher still he comes under the ground, falls for five seconds and is put on it. On the border itself the higher of the two counts, whichever comes first in a list |
+
+## How a body falls limp
+
+Whoever dies, or is let go by a key or a mod, is no post any more but the parts of the skeleton file. Why all of it is state, which papers the way is from and what the owner can change is in [bodies-that-fall](../../docs/design/bodies-that-fall.md); what stands in the file is in [the spec of the joints](../../specs/nif/joints.md). `limp::fall_on(fallen, limbs, rules, seconds, solids)` is a pure function like `step_body`:
+
+1. A push that waits is given to the parts, half to the nearest one and half to all, and wakes a body that lies.
+2. The tick is cut into 5 to 24 steps, more of them the harder something hits. In each one the parts go on, the joints bring them back from the first one to the last, what is in something comes out of it with friction, and the joints come once more from the last one to the first. While the ends of a joint are still more than a quarter of a unit apart, that is done again, at most eight times. What puts a part right gives it speed only out of the energy that the joints and the ground took from the body in the same step.
+3. A body that has been calm for 20 ticks, after a second on the ground, lies. The longer something holds it, the more counts as calm, so everybody comes to rest and nobody is stopped in the middle of a movement. Its places are rounded, its speeds are zero, and it is not worked out any more. Once in 60 ticks the system asks whether something still holds it.
+
+| Case | What happens |
+| --- | --- |
+| The skeleton has no body at all | One box around all bones falls over in one piece (`JointedBones::or_one_for_all` of `nvdata-nif`). It gets the start of a turn, because it would stand like a chair |
+| Nobody can read the skeleton | The person stays as they stand. They are looked at once and cost nothing from then on |
+| The skeleton is another one than when the body fell, because a mod has changed | The body stays where it is |
+| No joint holds a body to the others, or the reader has left one out | The parts that hang together fall, and the bone of the other one goes with the bone above it |
+| The body begins with its head in a wall, because it is longer than the post that it was | All of it is put back to the side on which it stood. Where there is no room for that, what is in the wall comes out slowly |
+| A body in the file has no shape, or one that nobody can read | It is a small ball |
+| It lies on something that goes away | It falls on within a second |
+| It falls through a hole in the world | At a height of -65,536 it is out of every world, and lies |
 
 ## What is solid
 
@@ -98,7 +119,7 @@ It is open (question B4, claim C7). So every shape of a thing that rests is soli
 
 ## The numbers are guesses
 
-No public page gives them, so each is a choice of ours and a `[hypothesis]`, in one place: `Rules::default`. A length is in units of a plugin file, of which 70 are a metre (`[documented]`, claim C3 of [placed-reference](../../specs/records/placed-reference.md)).
+No public page that was read gives them, so each is a choice of ours and a `[hypothesis]`, in one place: `Rules::default`. A length is in units of a plugin file, of which 70 are a metre (`[documented]`, claim C3 of [placed-reference](../../specs/records/placed-reference.md)).
 
 | Number | Here | Waits for this observation, not requested yet |
 | --- | --- | --- |
@@ -109,6 +130,7 @@ No public page gives them, so each is a choice of ours and a `[hypothesis]`, in 
 | `step` | 28, 40 cm | The highest box onto which he walks |
 | `slope` | 1.2 up for 1 forward, 50 degrees | The steepest ramp on which he comes up, and the one on which he starts to slide |
 | `steering` | 700 in a second | How far a jump goes when he turns round in the air |
+| `pushes` | 1: a limp body gets the push of what hit it and nothing more | How far somebody goes whom a weapon kills. It is requested: [push-of-a-death](../../specs/observations/push-of-a-death.md) |
 
 That a body is a post with round ends, slides down where it is too steep and keeps its speed on a slope is a `[hypothesis]` as well. The same ramps and boxes answer it.
 
@@ -124,6 +146,17 @@ That a body is a post with round ends, slides down where it is too steep and kee
 | Hulls of 110 points | 0.77 to 0.92 ms | 1.33 to 1.49 ms | 0.17 to 0.23 ms |
 
 A tick may take 16.7 ms. The [plan](../../docs/design/first-playable.md) gives this crate 2 ms in 99 of 100 ticks, and among nothing but meshes it needed more in two of the three runs. The slowest tick of these runs took 4.0 ms. In an earlier run, at a load of 11, one took 13.3 ms.
+
+`cargo bench -p nvsim-physics --bench falls` measures who falls limp: a person of 18 parts, over the first two seconds of the fall, 15 rounds, while nothing else was built on the same desktop. The best and the middle round, and the slowest tick of all:
+
+| People who fall at once | Boxes on hills: best, middle | Slowest tick | Stairs: best, middle | Slowest tick |
+| --- | --- | --- | --- | --- |
+| 1 | 0.059 ms, 0.060 ms | 0.19 ms | 0.050 ms, 0.050 ms | 0.16 ms |
+| 5 | 0.30 ms, 0.30 ms | 0.73 ms | 0.24 ms, 0.24 ms | 0.72 ms |
+| 10 | 0.60 ms, 0.61 ms | 1.2 ms | 0.49 ms, 0.49 ms | 1.4 ms |
+| 20 | 1.24 ms, 1.24 ms | 2.3 ms | 0.97 ms, 0.97 ms | 2.9 ms |
+
+A hundred who lie cost 0.003 ms together. The slowest ticks are those of a hard hit, because they are cut into the most steps.
 
 | What is made beside the tick | Time |
 | --- | --- |
@@ -141,7 +174,8 @@ It was not measured on a machine that does nothing else. The things of a cell ar
 
 ## What is missing
 
-- **Bodies do not push or block each other.** They go through one another.
+- **Bodies do not push or block each other.** They go through one another, and so do people and those who lie.
+- A limp body has no hold on things: it pushes nothing away, and a door closes through it.
 - A thing that reaches further than one cell from its own cell is not met there.
 - A body is as large as `Rules` say, whoever it is. A person and a creature have a size too, which nobody hands in.
 - A thing that moves takes its shapes with it, but its cell is made anew in every tick in which it does.

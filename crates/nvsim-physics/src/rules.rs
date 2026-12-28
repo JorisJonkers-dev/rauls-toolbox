@@ -27,6 +27,10 @@ pub struct Rules {
     pub slope: f32,
     /// By how much it can change its speed in a second while nothing is under it.
     pub steering: f32,
+    /// How many times as hard a hit pushes a limp body as its number says. At 1.0 that is physics: whoever is hit gets the
+    /// push of what hit them and nothing more. The original games throw people further, as many say, but no page that was read
+    /// gives a number: the request is `specs/observations/push-of-a-death.md`.
+    pub pushes: f32,
 }
 
 impl Default for Rules {
@@ -48,6 +52,7 @@ impl Default for Rules {
             // 50 degrees.
             slope: 1.2,
             steering: 700.0,
+            pushes: 1.0,
         }
     }
 }
