@@ -35,6 +35,7 @@ fn grey(numbers: impl Fn(TimeOfDay) -> [f32; 2]) -> Colours {
         kinds: [[Vec3::ZERO; TIMES]; KINDS],
         fog: [None; 2],
         cover: 0.0,
+        glare: 0.0,
     };
     for time in [Sunrise, Day, Sunset, Night, Noon, Midnight] {
         let [around, sun] = numbers(time).map(Vec3::splat);

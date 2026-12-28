@@ -23,10 +23,10 @@ use super::sky::{ahead, civil, looks};
 
 const MODEL: &str = "meshes\\made\\clouds.nif";
 /// A picture that is grey and thick everywhere, with this number of 255.
-const GREY: &str = "even-cloud";
-const NUMBER: u8 = 204;
+pub const GREY: &str = "even-cloud";
+pub const NUMBER: u8 = 204;
 /// One that is white and thick in its western half, and has nothing in the other one.
-const HALF: &str = "half-cloud";
+pub const HALF: &str = "half-cloud";
 /// What the block of a sky says of a part with clouds.
 const CLOUDS: u32 = 3;
 /// How thick the second layer is at its corners.

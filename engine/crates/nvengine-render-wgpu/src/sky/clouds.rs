@@ -179,6 +179,9 @@ fn colours_of(news: &News) -> [Vec3; 2] {
     if let Some(sky) = &news.sky {
         return [sky.air.overhead, sky.air.horizon];
     }
+    if let Some(dome) = &news.dome {
+        return dome.plain();
+    }
     let plain = || LinearRgba::from(BACKGROUND).to_vec3();
     [news.view.fog.map_or_else(plain, |fog| fog.colour); 2]
 }

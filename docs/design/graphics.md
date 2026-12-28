@@ -85,9 +85,8 @@ at 8.3 ms by drawing fewer pixels: at 77 % of each side the card fills six tenth
 frees about 2 ms of the rows that grow with the pixels. The smaller picture comes into the two presets with
 G8, which scales it up well; until then they draw all pixels. All of this is an aim (rule 8).
 
-**Shadows of the sun and the moon need the real sky**, which is on from the start (ADR 0059). With the sky
-of the game they come with group V3. Until then light in fog is not available there either, because nothing
-says where a beam ends; god rays on the screen work with both.
+**Shadows of the sun and the moon need a sky with one of the two**: the real one, which is on from the start (ADR 0059), or that of
+the game. The plain sky of a made-up world has none. Light in fog and god rays need the real sky.
 
 ## Where each part joins the frame
 

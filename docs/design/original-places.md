@@ -200,6 +200,9 @@ the place (#549).
 - **Built after that: the clouds**, from the files of the game under both skies. Which picture is on which part of the model
   comes from the shapes and the pictures themselves
   ([C41 and C42](../../specs/weather/weather-climate-and-day.md), `clouds-of-a-weather`).
+- **Built after that: the sky of the original for `sky.real` off**, on the model of the air, with the sun, its glare, the moon and the
+  stars of the files, and all colours in step with the climate. How it mixes and where the sun and the moon stand is a `[hypothesis]`
+  ([C45 to C49](../../specs/weather/weather-climate-and-day.md), `sky-of-the-files`).
 - **Off is no longer the plain sky when a game is played.** ADR 0059 says that the sky of the
   original can come beside the real one. It is the files of the game, so it is used (rule 2). The
   plain sky stays for made-up worlds and for tests. This needs a line in the ADR.

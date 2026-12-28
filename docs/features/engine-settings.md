@@ -47,7 +47,7 @@ The settings that are there now:
 | `far.land`: how many cells away the finest land of the far view is seen. Each coarser one is seen twice as far | 1 to 32 | 8 | at once |
 | `far.things`, `far.trees`: how many cells away far things and far trees are seen. Things that are marked for it are seen three times as far | 0 to 128 | 20 for things, 24 for trees | at once |
 | `far.memory`: the most memory of the graphics card for the far view, in megabytes | 32 to 4096 | 350 | at once |
-| `sky.real`: whether the sky is [the real one](engine-sky.md) | on or off | on | at once |
+| `sky.real`: whether the sky is [the real one](engine-sky.md) or [that of the original game](engine-sky.md#the-sky-of-the-original-game) | on or off | on | at once |
 | `sky.place`: from where the real sky is seen. `game` is where the game is set | `game`, `las-vegas`, `washington` | `game` | at once |
 | `sky.sun-size`, `sky.moon-size`: how many times their real size the sun and the moon are drawn | 1 to 10 | 5 | at once |
 | `sky.stars`, `sky.milky-way`: how strong the stars and the Milky Way are, in percent | 0 to 400, 0 to 300 | 200, 100 | at once |

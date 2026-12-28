@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use bevy::math::Vec3;
-use nvengine_render::place::{CloudsState, LampState, SourceId};
+use nvengine_render::place::{CloudsState, DomeState, LampState, SourceId};
 use nvengine_render::{
     CameraState, CellId, FigureState, GroundState, InstanceId, LightState, MaterialModel,
     MeshState, RenderBackend, RenderCaps, SceneFrame, SkyState,
@@ -41,6 +41,8 @@ pub struct News {
     pub ground: BTreeMap<CellId, Option<Arc<GroundState>>>,
     /// The sky of the last frame.
     pub sky: Option<Arc<SkyState>>,
+    /// The sky of the original in the last frame.
+    pub dome: Option<DomeState>,
     /// The clouds of the last frame.
     pub clouds: Option<CloudsState>,
     /// The light from one side in the last frame, and whether it throws shadows. Nothing under the plain sky.
@@ -64,14 +66,18 @@ impl News {
         let light = place.light.or(sky);
         // The light of a room throws no shadow: claim C7 of `specs/light/rooms-and-lamps.md`, a `[hypothesis]`.
         self.sun = light.map(|light| (light, !self.view.is_a_room));
-        self.spread = match &frame.sky {
-            Some(sky) if place.light.is_none() => 1.0 - sky.clear,
+        self.spread = match (&frame.sky, &place.dome) {
+            (_, Some(dome)) => 1.0 - dome.clear,
+            (Some(sky), None) if place.light.is_none() => 1.0 - sky.clear,
             _ => 0.0,
         };
         if place.light.is_none() {
             let sky = sky.map_or(Vec3::splat(light::SKY), |sky| sky.around);
             let flash = place.clouds.as_ref().map(|clouds| clouds.flash);
             self.view.around = sky * LightState::OF_A_SKY + flash.unwrap_or_default();
+        }
+        if self.dome != place.dome {
+            self.dome.clone_from(&place.dome);
         }
         if self.clouds != place.clouds {
             self.clouds.clone_from(&place.clouds);

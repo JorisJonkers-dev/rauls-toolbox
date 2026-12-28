@@ -137,7 +137,7 @@ const AIR: Vec3 = Vec3::new(0.045, 0.095, 0.21);
 /// The light of a high sun on the ground, in lux.
 const SUN: f32 = 2000.0;
 /// Between these heights the light of the sun comes, when a weather says how strong it is.
-const SUN_COMES: [f32; 2] = [-0.6, 3.0];
+pub const SUN_COMES: [f32; 2] = [-0.6, 3.0];
 /// The light of the full moon on the ground, in lux, by colour. It is bluish, as eyes see it.
 const MOON: Vec3 = Vec3::new(700.0, 860.0, 1150.0);
 /// What the full moon adds to the air when it is high at night, and to the light of the whole sky.
