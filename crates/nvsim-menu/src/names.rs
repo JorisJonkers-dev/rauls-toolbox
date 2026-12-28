@@ -241,7 +241,10 @@ pub(crate) fn standard(name: NameId) -> Value {
         ALPHA | RED | GREEN | BLUE | BRIGHTNESS => Value::Number(255.0),
         ZOOM => Value::Number(100.0),
         JUSTIFY => Value::Word(Word::Other("left".into(), None)),
-        STRING | FILE | ATLAS => "".into(),
+        STRING | FILE | ATLAS => Value::nothing(),
+        // Nobody says whether one of the file's own is a number or a text. The empty text counts as 0 too, and a text that copies
+        // it shows nothing.
+        name if !name.is_of_format() => Value::nothing(),
         _ => Value::ZERO,
     }
 }

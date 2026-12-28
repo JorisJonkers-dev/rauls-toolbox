@@ -96,8 +96,6 @@ const fn menu_class(why: &Why) -> &'static str {
         Why::TooLarge { .. } | Why::TooLargeTogether { .. } => TOO_LARGE,
         Why::TooManyElements { .. } | Why::TooDeep { .. } => TOO_MUCH,
         Why::NotClosed { .. } => "an element is not closed",
-        Why::Crossed { .. } => "an element is closed while another one is open",
-        Why::NeverOpened { .. } => "an element is closed that was never opened",
         Why::NoEnd => "a tag, a comment or a text has no end",
         Why::NoQuote => "a value has no second quotation mark",
         // These are about a file that is put in, or are looked at before.
@@ -126,9 +124,14 @@ const fn fault(what: &Fault) -> Option<(&'static str, &'static str)> {
             "it has no value, or one without quotation marks",
         ),
         // The engine's part of the lane looks at what is put in.
-        Fault::LeftOut(_) | Fault::BareMark | Fault::HyphensInComment | Fault::NoLastMark(_) => {
-            return None;
-        }
+        Fault::LeftOut(_)
+        | Fault::BareMark
+        | Fault::HyphensInComment
+        | Fault::NoLastMark(_)
+        | Fault::NoSlash(_)
+        | Fault::OtherName(_)
+        | Fault::NotClosed(_)
+        | Fault::NothingToClose(_) => return None,
     })
 }
 

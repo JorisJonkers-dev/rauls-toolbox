@@ -5,9 +5,11 @@
 //! It is done again when tiles came or went, for the whole tree: a name can mean another tile then. Only the traits
 //! whose links changed are worked out again.
 
+use nvdata_menu::Object;
+
 use crate::names::{NameId, standard};
 use crate::pattern::{From, Wanted};
-use crate::tree::{IO, MENU, NONE, SCREEN, TileTree};
+use crate::tree::{HEIGHT, IO, MENU, NONE, SCREEN, TileTree, WIDTH};
 
 /// The tiles by their names in lower case.
 struct ByName {
@@ -54,6 +56,8 @@ impl TileTree {
             .map(|slot| u32::try_from(slot).unwrap_or(NONE))
             .collect();
         let names = self.by_name(&linked);
+        // Texts whose size is read from now on, so that one that is hidden is measured as well (C68).
+        let mut sizes = Vec::new();
         for slot in &linked {
             let tile = self.traits[*slot as usize].tile;
             let mut links = std::mem::take(&mut self.traits[*slot as usize].links);
@@ -62,7 +66,10 @@ impl TileTree {
                 let to = self
                     .find_tile(tile, link.wanted, &names)
                     .map_or(NONE, |from| self.trait_to_read(from, link.wanted.of_trait));
-                other |= link.to != to;
+                if link.to != to {
+                    other = true;
+                    sizes.extend(self.text_of_size(to));
+                }
                 link.to = to;
             }
             self.traits[*slot as usize].links = links;
@@ -71,6 +78,16 @@ impl TileTree {
             }
         }
         self.list_users(&linked);
+        for tile in sizes {
+            self.make_stale(tile);
+        }
+    }
+
+    /// The text whose width or height this trait is.
+    fn text_of_size(&self, slot: u32) -> Option<u32> {
+        let size = self.traits.get(slot as usize)?;
+        let is_size = [WIDTH, HEIGHT].contains(&self.names.folded(size.name));
+        (is_size && self.tile(size.tile).kind == Object::Text).then_some(size.tile)
     }
 
     /// Counts the tiles in the order of the file.
@@ -145,6 +162,8 @@ impl TileTree {
                 let before = tile.place.checked_sub(1)?;
                 Some(self.tile(tile.parent).children[before as usize])
             }
+            // The files that write it so have one tile inside, so which of several is meant is a guess [hypothesis] (C66).
+            From::Inside => tile.children.first().copied(),
             From::Sibling(name) => names.beside(name, tile.parent, me),
             // Of several the last one in the file [documented] (C20).
             From::Child(name) => names.last_in(name, tile.order + 1..tile.end),
