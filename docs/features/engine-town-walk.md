@@ -86,6 +86,7 @@ Without `--sheet` or `--picture` a window opens at the first place, and Page Dow
 | `--tour <number>` | So many places, instead of 10. |
 | `--at <id> <x> <y> <z>` | This place, with the eyes there: the number of the worldspace or the room as tools write it, such as `0000003C`, and the place in the units of the game. Eyes inside a person show a slice of that person. |
 | `--look <degrees>` | Where to look from there, clockwise from the north. Without it: where there is most to be seen. |
+| `--up <degrees>` | How far up to look there, such as `60` for the sun at noon. Less than 0 is down. |
 | `--weather <id>` | The weather there, by the number of its record, instead of the one that the game chooses. |
 | `--what <x>,<y>` | Says which things are in this pixel of the first picture, the nearest first, with the part of the model and how far they are. |
 | `--menus` | Writes the menus instead, over the place of `--at` or over one that is found: the main menu, the loading screen, the pause menu, the saved games and every page of the settings. What it saves on the way goes with it. For a written town too. |
