@@ -2,6 +2,7 @@
 # The features of the glow, the eye that adapts, the tones and the own colours that a test shows (docs/testing.md).
 test	covers
 engine/crates/nvengine-wgpu-screen/src/eye/camera.rs::a_camera_has_only_what_is_on	rendering.output.own_colours rendering.output.smooth_gradients rendering.screen.bloom rendering.screen.eye_adaptation rendering.screen.modern_tones
+engine/crates/nvengine-wgpu-screen/src/eye/camera.rs::the_same_sky_is_as_bright_when_it_is_that_of_the_files	rendering.screen.bloom
 engine/crates/nvengine-wgpu-screen/src/eye/mod.rs::a_new_player_has_the_tones_of_the_original	rendering.screen.modern_tones rendering.settings.additions_off
 engine/crates/nvengine-wgpu-screen/src/eye/mod.rs::a_pass_belongs_to_one_setting_whatever_is_on	rendering.settings.effect_cost
 engine/crates/nvengine-wgpu-screen/src/eye/values.rs::a_night_gets_brighter_and_stays_darker_than_a_day	rendering.screen.eye_adaptation

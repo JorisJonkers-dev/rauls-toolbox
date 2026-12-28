@@ -10,20 +10,22 @@ id = "sky_colours"
 title = "Colours the sky by the weather and the time of day"
 aliases = ["rendering.features.sky_weather"]
 status = "partial"
-notes = "Original: a weather gives ten kinds of colour, among them the upper and lower sky and the horizon, each for sunrise, day, sunset, night, noon and midnight [documented] GECK Wiki, GetWeatherRGBColor. RTX: sky and haze follow the clock and the weather, with own settings for the add-ons [documented] New Vegas RTX README and releases. Built: the sky of an example gets darker as the sun goes down. Missing: the weather, its colours from the plugins and a program that plays a game. Needs: Foundations: weather and climate records."
+notes = "Original: a weather gives ten kinds of colour, among them the upper and lower sky and the horizon, each for sunrise, day, sunset, night, noon and midnight [documented] GECK Wiki, GetWeatherRGBColor. RTX: sky and haze follow the clock and the weather, with own settings for the add-ons [documented] New Vegas RTX README and releases. Built: with the real sky off the air has the three colours of the weather by the times of the climate, on the model of the game; with it on, it gets darker as the sun goes down and has the colours of the weather under thick clouds. Missing: how the three colours mix is a [hypothesis] of specs/weather/weather-climate-and-day.md C45. Needs: Foundations: weather and climate records."
+evidence = ["engine/crates/nvengine-render-wgpu/tests/picture/dome.rs#fn of_the_original"]
 
 [[item]]
 id = "sun_and_moon"
 title = "Moves the sun and the moon across the sky by the clock"
 status = "partial"
-notes = "Original: a climate gives the hours of sunrise and sunset, which moons there are and how long a phase lasts [documented] GECK Wiki, GetClimateTraitNumeric. NUMOS: draws moon phases [documented] NUMOS README. Built: the sun and the moon stand where the clock of the game and the place in which it is set put them, and the moon has its phase. Missing: the climate of the plugins and a program that plays a game. Needs: rendering.sky.sky_colours."
-evidence = ["engine/crates/nvengine-render-wgpu/tests/picture/sky.rs#fn bodies"]
+notes = "Original: a climate gives the hours of sunrise and sunset, which moons there are and how long a phase lasts [documented] GECK Wiki, GetClimateTraitNumeric. NUMOS: draws moon phases [documented] NUMOS README. Built: the sun and the moon stand where the clock of the game and the place in which it is set put them, and the moon has its phase; with the real sky off both follow the climate, with the pictures of the game. Missing: where they stand and how wide they are is a [hypothesis] of specs/weather/weather-climate-and-day.md C47 and C48. Needs: rendering.sky.sky_colours."
+evidence = ["engine/crates/nvengine-render-wgpu/tests/picture/sky.rs#fn bodies", "engine/crates/nvengine-sky/src/of_files/tests.rs#fn the_sun_goes_from_the_east_over_the_south_to_the_west"]
 
 [[item]]
 id = "stars"
 title = "Shows the stars at night"
 status = "partial"
-notes = "Original: a weather gives a colour for the stars [documented] GECK Wiki, GetWeatherRGBColor. NUMOS: draws stars and the Milky Way [documented] NUMOS README. Built: in an example, the real stars come out as the sun goes down. Missing: the colour that a weather gives them and a program that plays a game. Needs: rendering.sky.sky_colours."
+notes = "Original: a weather gives a colour for the stars [documented] GECK Wiki, GetWeatherRGBColor. NUMOS: draws stars and the Milky Way [documented] NUMOS README. Built: the real stars come out as the sun goes down; with the real sky off those of the model that the climate names, in the colour of the weather. Missing: when they come out is a [hypothesis] of specs/weather/weather-climate-and-day.md C49. Needs: rendering.sky.sky_colours."
+evidence = ["engine/crates/nvengine-sky/src/of_files/tests.rs#fn at_night_the_moon_has_the_picture_of_its_phase_and_hides_the_stars"]
 
 [[item]]
 id = "clouds"
@@ -67,8 +69,9 @@ evidence = ["engine/crates/nvengine-render-wgpu/tests/picture/sky.rs#fn in_the_f
 [[item]]
 id = "sun_glare"
 title = "Shows glare when the player looks toward the sun"
-status = "missing"
-notes = "Original: a weather sets its strength [documented] GECK Wiki, GetWeatherTraitNumeric; its texture was lost after the player visited a cell [documented] specs/original-faults/engine-bugs-jip-jg-ttw.md C30. Needs: rendering.sky.sun_and_moon, physics.queries.first_hit."
+status = "partial"
+notes = "Original: a weather sets its strength [documented] GECK Wiki, GetWeatherTraitNumeric; its texture was lost after the player visited a cell [documented] specs/original-faults/engine-bugs-jip-jg-ttw.md C30. Built: with the real sky off the picture of the glare is around the sun, as strong as the weather says. Missing: it is behind the land, and it does not get stronger when one looks at the sun. Needs: rendering.sky.sun_and_moon, physics.queries.first_hit."
+evidence = ["engine/crates/nvengine-sky/src/of_files/tests.rs#fn by_day_there_are_the_sun_and_its_glare_and_no_night"]
 
 [[item]]
 id = "lightning"

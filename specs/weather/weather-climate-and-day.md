@@ -8,7 +8,7 @@ status: draft
 
 ## Scope
 
-What the records of weathers, climates and regions say, which weather is on at a place, how one becomes the next, the wind, day and night by the climate, and the phase of the moon. The functions of the script extenders are in [jip-textures-water-weather-worldspace](../script/jip-textures-water-weather-worldspace.md), [jip-challenge-class-climate](../script/jip-challenge-class-climate.md) and [johnnyguitar-sound-and-weather](../script/johnnyguitar-sound-and-weather.md), and are not repeated here. Of how a weather looks its light, its fog and its clouds are here, and not its sky and what falls. The clock is in [time-and-cell-reset](../world/time-and-cell-reset.md).
+What the records of weathers, climates and regions say, which weather is on at a place, how one becomes the next, the wind, day and night by the climate, and the phase of the moon. The functions of the script extenders are in [jip-textures-water-weather-worldspace](../script/jip-textures-water-weather-worldspace.md), [jip-challenge-class-climate](../script/jip-challenge-class-climate.md) and [johnnyguitar-sound-and-weather](../script/johnnyguitar-sound-and-weather.md), and are not repeated here. Of how a weather looks its light, its fog, its clouds and its sky are here, and not what falls. The clock is in [time-and-cell-reset](../world/time-and-cell-reset.md).
 
 ## Claims
 
@@ -562,10 +562,71 @@ What the records of weathers, climates and regions say, which weather is on at a
 - confidence: low
 - falsified-by: A white picture with a grey colour that shows white, a star before a thick cloud, a half thick part whose number is not halfway, or a blue sky for a moment between two grey ones.
 
+### C45
+
+- claim: The sky behind the clouds is one model of the game, a dome around the camera. Its corners are coloured, and the colour of a place is the sum of the three colours that the weather has for the sky, each multiplied with a part of that corner: red counts for the colour at the horizon, green for the low one and blue for the one above. They are added in the numbers that the files and the screen have. At the horizon the sky goes over into the fog.
+- tag: hypothesis
+- source: none
+- method: the request sky-of-the-files. The three parts follow each other from the horizon to the top in the order of the names of the three colours (C46).
+- tried: rung 1: the page of the record names the colours and no place on the sky; rung 2: the model, read as data.
+- date: 2026-12-27
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A made-up weather with red, green and blue as its three colours whose sky does not have them in this order, or in other shares than the corners.
+
+### C46
+
+- claim: In both games every climate but three has the same moon, the one of the higher bit, and a phase of 3 days. For the moon called Masser the archives have eight pictures, one for each phase, and for the other one none with a phase. The moon itself has three tenths of the width of such a picture, and a glow around it the rest. The model of the air has red corners at the horizon, green above them and blue ones towards the top; in Fallout 3 the three parts are 1 together, and in New Vegas they go down to 0.6 at the top.
+- tag: observed
+- source: observation:sky-of-the-files-counted
+- method: counted in the plugins and the archives of both games, read as data
+- tried: rung 1: the page of the record names a byte for the moons and no picture.
+- date: 2026-12-27
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: Another count of the same files.
+
+### C47
+
+- claim: The sun goes in an even circle from the east to the west, from the beginning of its rising to the end of its setting. It begins and ends 7 degrees below the horizon and is 7 degrees to the south of straight up in the middle. Its picture is 750 units wide at a distance of 800, and that of its glare 800. Both are added to the numbers of the sky, multiplied with the colour that the weather has for the sun, and the glare also with its share of 255 in the weather.
+- tag: hypothesis
+- source: none
+- method: the request sky-of-the-files. The numbers are settings of both games that hold 800, -100 and -100 for three axes of the sun, and 750 and 800 for two sizes. What they mean is taken from their names.
+- tried: rung 1: no page that can be read says where the sun stands.
+- date: 2026-12-27
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A shadow at noon that does not point north, or a sun that stands still on the horizon while it rises, or has another width.
+
+### C48
+
+- claim: At night one moon goes the same way as the sun by day, from the end of the setting to the beginning of the rising. It has the picture of its phase (C32), 85 units wide at a distance of 800. It is not there below 20 degrees above the horizon and whole from 35 degrees on, and its dark part hides the stars. The light that comes from one side at night comes from it.
+- tag: hypothesis
+- source: none
+- method: the request sky-of-the-files. The settings of both games hold 85 for the size of the moon Masser and 35 and 20 degrees for where its fading begins and ends. Which moon the bit of a climate means is claim C9.
+- tried: rung 1: search extracts of pages about mods say that the moon of Fallout 3 gets larger with that size and other pictures of that moon change it.
+- date: 2026-12-27
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A moon that is seen just above the horizon, or by day, or whose picture does not change with the phase.
+
+### C49
+
+- claim: The colours of a weather follow the four times of the climate. In the middle of the rising are those of the sunrise and at its end those of the day, in the middle of the day those of noon, in the middle of the setting those of the sunset and at its end those of the night, and in the middle of the night those of midnight. The stars are there as far as it is night, and by day there are none whatever colour the weather has for them.
+- tag: hypothesis
+- source: none
+- method: the request sky-of-the-files. 72 of 109 weathers have white stars by day.
+- tried: rung 1: a search extract of https://cs.uesp.net/wiki/Climates, a page about an older game of the same maker, says that the model of the night sky comes while the sun sets and goes while it rises. The page itself refuses to be read.
+- date: 2026-12-27
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: Stars at noon, or a sunrise whose colours are strongest at its beginning or its end.
+
 ## Open questions
 
 - Which weather comes when, and how fast: C12, C15, C16, C17 and C19. Request: [weather-choice](../observations/weather-choice.md).
 - What the game shows at noon and at midnight when a weather has no colours for them (C2). Request: [light-of-a-weather](../observations/light-of-a-weather.md).
+- Where the sun and the moon stand, how large they are and how the three colours of the sky lie on it (C45 and C47 to C49). Request: [sky-of-the-files](../observations/sky-of-the-files.md).
 - The unit of the times of a climate (C8). Request: [climate-timing-unit](../observations/climate-timing-unit.md).
 - Where the direction of the wind comes from, and the unit of its speed (C5 and C29). Request: [wind-direction-rule](../observations/wind-direction-rule.md).
 - When the phase of the moon changes, how the record holds it, and when it is night (C9, C31 and C33). Request: [moon-phase-rule](../observations/moon-phase-rule.md).

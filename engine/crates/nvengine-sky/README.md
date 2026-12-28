@@ -1,6 +1,6 @@
 # nvengine-sky
 
-The real sky: the sun, the moon, the planets and the stars as they stand at a date, a time and a place on Earth. [nvsim-almanac](../../../crates/nvsim-almanac) works out where everything is. This crate adds how bright it is and in which colours, by day in the light of the weather of the game, and hands all of it to the scene of [nvengine-render](../nvengine-render). A backend draws it.
+The real sky: the sun, the moon, the planets and the stars as they stand at a date, a time and a place on Earth. [nvsim-almanac](../../../crates/nvsim-almanac) works out where everything is. This crate adds how bright it is and in which colours, by day in the light of the weather of the game, and hands all of it to the scene of [nvengine-render](../nvengine-render). A backend draws it. With the real sky off it works out that of the original game from the weather and the climate.
 
 Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-side.md#rendering), and the choice in [ADR 0059](../../../docs/adr/0059-the-sky-is-the-real-one.md).
 
@@ -60,6 +60,18 @@ Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-s
 Four systems run after the mirrors and before the scene is made. Three of them are the ones above, and the last one asks the almanac only when the sky would look different: another weather, another place, another day, or so many seconds that the sky turned by the eight-thousandth part of the height of the picture. That is an eighth of a line on a screen with a thousand lines. Otherwise the scene keeps the same `Arc`, by which a backend knows that nothing changed. The stars are read once for each year.
 
 At the normal height of a picture that is every two seconds of the clock of the game. Working the sky out takes about a seventh of a millisecond.
+
+## The sky of the original
+
+`src/of_files.rs` works out the sky of the original as `WeatherDome`, when `sky.real` is off and a weather is on: a `DomeState` for the picture and a `LightState` for the land. `nvengine-places` puts both into the scene. With the real sky on there is none, and a made-up world without a weather has the plain sky.
+
+| From | Comes |
+| --- | --- |
+| The weather | The three colours of the air, the colours of the sun and of the stars, and the share of the glare |
+| The climate | The four times of the day, the pictures of the sun and its glare, the model of the night sky, whether there is a moon, and its phase |
+| Constants of this file | The way of the sun and the moon and the sizes of their pictures, from settings that both games have with the same numbers. What they mean is a `[hypothesis]`: claims C47 and C48 of [the spec](../../../specs/weather/weather-climate-and-day.md) |
+
+**Everything of a weather goes by the climate then.** `TheSun` is where the light, the fog, the clouds and the look of the screen find the time of the day. With the real sky off it gets the height that the real sun has at the same colours, so none of them has to know which sky is on. A climate whose times do not follow each other counts as one with a day from six to eight.
 
 ## How it looks
 
