@@ -290,7 +290,7 @@ mod tests {
         let mut values = ViewValues::default();
         let mut rule = |adds_light: bool, lamps_have_a_mark: bool| {
             (values.adds_light, values.lamps_have_a_mark) = (adds_light, lamps_have_a_mark);
-            values.numbers([0.0; 4])[3][3]
+            values.numbers(Beams::default(), [0.0; 4])[3][3]
         };
         assert_eq!([rule(false, false), rule(false, true)], [0.0; 2]);
         assert_eq!([rule(true, false), rule(true, true)], [1.0, 2.0]);
