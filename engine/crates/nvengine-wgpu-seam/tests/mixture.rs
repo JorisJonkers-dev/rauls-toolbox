@@ -30,6 +30,7 @@ use bevy::render::view::Msaa;
 use bevy::shader::ShaderRef;
 use bevy::shape::Rectangle;
 use bevy::transform::components::Transform;
+use nvengine_assets::material::Factor;
 use nvengine_render::CameraState;
 use nvengine_wgpu_seam::alone::{self, SIDE};
 use nvengine_wgpu_seam::{PartSystems, SceneCamera, ViewBuffer, ViewValues, mixture, own_light};
@@ -40,8 +41,8 @@ const WALLS: [f32; 3] = [0.0, 0.5, 1.0];
 /// What a card is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 enum Kind {
-    /// It is mixed with what is behind it.
-    Glass,
+    /// It is mixed with what is behind it, by these factors: its own one, and that of what is behind.
+    Mixed(Factor, Factor),
     /// It is added to that.
     Flame,
     /// It hides that, and shines.
@@ -62,21 +63,21 @@ const fn grey(number: f32) -> [f32; 3] {
     [number; 3]
 }
 
+/// Most glass and smoke: it hides as much as its alpha says.
+const GLASS: Kind = Kind::Mixed(Factor::Alpha, Factor::NotAlpha);
+
 /// The cards of each row, from the farthest to the nearest.
 const ROWS: [&[Look]; 9] = [
-    &[(Kind::Glass, grey(1.0), 0.1)],
-    &[(Kind::Glass, grey(1.0), 0.5)],
-    &[(Kind::Glass, grey(1.0), 0.9)],
-    &[
-        (Kind::Glass, [0.8, 0.7, 0.1], 0.3),
-        (Kind::Glass, grey(0.2), 0.3),
-    ],
+    &[(GLASS, grey(1.0), 0.1)],
+    &[(GLASS, grey(1.0), 0.5)],
+    &[(GLASS, grey(1.0), 0.9)],
+    &[(GLASS, [0.8, 0.7, 0.1], 0.3), (GLASS, grey(0.2), 0.3)],
     &[(Kind::Flame, FIRE, 1.0)],
     &[(Kind::Flame, FIRE, 0.5), (Kind::Flame, FIRE, 0.3)],
     &[(Kind::Lamp, LAMP, 1.0)],
     &[(Kind::Lamp, LAMP, 1.0), (Kind::Flame, LAMP, 0.4)],
-    // Black smoke takes from everything alike, so the light behind it keeps its colour.
-    &[(Kind::Lamp, LAMP, 1.0), (Kind::Glass, grey(0.0), 0.5)],
+    // A lamp hides what is behind it as a wall does, and smoke takes as much of its number.
+    &[(Kind::Lamp, LAMP, 1.0), (GLASS, grey(0.0), 0.5)],
 ];
 
 #[derive(Asset, TypePath, AsBindGroup, Debug, Clone)]
@@ -102,7 +103,7 @@ impl Material for Card {
 
     fn alpha_mode(&self) -> AlphaMode {
         match self.kind {
-            Kind::Glass | Kind::Flame => AlphaMode::Blend,
+            Kind::Mixed(..) | Kind::Flame => AlphaMode::Blend,
             Kind::Lamp | Kind::Wall => AlphaMode::Opaque,
         }
     }
@@ -120,15 +121,18 @@ impl Material for Card {
         let kind = key.bind_group_data;
         if let Some(fragment) = &mut descriptor.fragment {
             fragment.shader_defs.extend(match kind {
-                Kind::Glass => None,
+                Kind::Mixed(own, behind) => own_light::word(own, behind).map(Into::into),
                 Kind::Flame => Some("FLAME".into()),
                 Kind::Lamp => Some("LAMP".into()),
                 Kind::Wall => Some("WALL".into()),
             });
+            let blend = match kind {
+                Kind::Mixed(own, behind) => Some(own_light::mixture(own, behind)),
+                Kind::Flame => Some(own_light::ADDED),
+                Kind::Lamp | Kind::Wall => None,
+            };
             for target in fragment.targets.iter_mut().flatten() {
-                if kind == Kind::Flame {
-                    target.blend = Some(own_light::ADDED);
-                }
+                target.blend = blend.or(target.blend);
             }
         }
         mixture::draw(descriptor, key.mesh_key);
@@ -199,14 +203,16 @@ impl Mixes {
             let light = to_light(number);
             let part = if self == Self::Light { light } else { number };
             match (kind, self) {
-                (Kind::Glass, _) => {
-                    below = below * (1.0 - alpha) + part * alpha;
-                    own *= 1.0 - alpha;
+                (Kind::Mixed(first, second), _) => {
+                    let [first, second] = [first, second].map(|factor| times(factor, part, alpha));
+                    // What is behind counts for both factors, when the first one is its colour.
+                    let left = part * first[1] + second[0];
+                    below = below * left + part * first[0];
+                    own *= left;
                 }
                 (Kind::Flame, Self::NumbersAndLight) => own += light * alpha,
                 (Kind::Flame, _) => below += part * alpha,
-                (Kind::Lamp, Self::NumbersAndLight) => (below, own) = (0.0, light),
-                (Kind::Lamp | Kind::Wall, _) => below = part,
+                (Kind::Lamp | Kind::Wall, _) => (below, own) = (part, 0.0),
             }
         }
         let light = if self == Self::Light {
@@ -215,6 +221,20 @@ impl Mixes {
             to_light(below)
         };
         to_number((light + own).min(1.0))
+    }
+}
+
+/// What a colour is multiplied with for a card with this number and this alpha: a number, and so many times the colour behind it.
+fn times(factor: Factor, number: f32, alpha: f32) -> [f32; 2] {
+    match factor {
+        Factor::One | Factor::BehindAlpha => [1.0, 0.0],
+        Factor::Zero | Factor::NotBehindAlpha | Factor::AlphaSaturated => [0.0, 0.0],
+        Factor::Colour => [number, 0.0],
+        Factor::NotColour => [1.0 - number, 0.0],
+        Factor::BehindColour => [0.0, 1.0],
+        Factor::NotBehindColour => [1.0, -1.0],
+        Factor::Alpha => [alpha, 0.0],
+        Factor::NotAlpha => [1.0 - alpha, 0.0],
     }
 }
 
@@ -351,6 +371,75 @@ fn hue([red, green, blue]: [f32; 3]) -> f32 {
 }
 
 impl Shown {
+    /// What a thing leaves of the colour behind it, it leaves of the light of a flame there too, whatever its alpha is and whatever
+    /// smoke is before both. A sign is behind it like a wall.
+    fn has_every_way(&mut self) {
+        use Factor::{Alpha, BehindColour, Colour, NotAlpha, One, Zero};
+        /// All that the files of the games have but one, whose colour needs the alpha and says how much it hides. The last one is
+        /// that of a clear glass with a colour.
+        const WAYS: [(Factor, Factor); 11] = [
+            (Alpha, NotAlpha),
+            (Zero, NotAlpha),
+            (Alpha, One),
+            (One, One),
+            (Colour, One),
+            (Zero, Colour),
+            (Colour, Colour),
+            (One, Zero),
+            (Colour, Zero),
+            (Zero, Zero),
+            (BehindColour, Zero),
+        ];
+        const ALPHAS: [f32; 4] = [0.0, 0.36, 0.64, 1.0];
+        const SMOKE: Look = (GLASS, [0.6; 3], 0.4);
+        const FLAME: Look = (Kind::Flame, [0.5; 3], 1.0);
+        const SIGN: Look = (Kind::Lamp, [0.5; 3], 1.0);
+        self.app.insert_resource(AddsLight(true));
+        let side = SIDE as usize;
+        for (own, behind) in WAYS {
+            let hides_nothing = behind == One;
+            let rows = |alpha| {
+                let glass = (Kind::Mixed(own, behind), grey(0.15), alpha);
+                let mut rows = vec![
+                    vec![FLAME, glass, glass, SMOKE],
+                    vec![SIGN, glass, glass, SMOKE],
+                ];
+                if hides_nothing {
+                    rows.push(vec![SIGN, FLAME, glass, glass]);
+                }
+                rows
+            };
+            let columns: Vec<_> = ALPHAS.map(rows).into();
+            let black = (Kind::Wall, grey(0.0), 1.0);
+            let black = self.put(black, Vec2::ZERO, Vec2::splat(2.0), 9.0);
+            self.cards.push(black);
+            let place = |column, row| [middle(column, 4), middle(row, 3)];
+            for (column, rows) in columns.iter().enumerate() {
+                for (row, cards) in rows.iter().enumerate() {
+                    let [right, down] = place(column, row);
+                    for (away, look) in [8.0, 7.0, 6.0, 5.0].into_iter().zip(cards) {
+                        let at = Vec2::new(right, -down);
+                        let card = self.put(*look, at, Vec2::splat(0.3), away);
+                        self.cards.push(card);
+                    }
+                }
+            }
+            let picture = alone::picture(&mut self.app);
+            for (column, rows) in columns.iter().enumerate() {
+                for (row, cards) in rows.iter().enumerate() {
+                    let at = |number: usize, of: usize| (2 * number + 1) * side / (2 * of);
+                    let seen = f32::from(picture[at(row, 3) * side + at(column, 4)][0]);
+                    let want = 255.0 * Mixes::NumbersAndLight.shows(0.0, cards, 0);
+                    assert!(
+                        (seen - want).abs() <= 2.0,
+                        "{seen} and not {want}: {cards:?}"
+                    );
+                }
+            }
+            self.empty();
+        }
+    }
+
     /// Two flames behind each other are brighter than a single one. Fire gets a yellow heart then, and every other hue stays.
     fn has_yellow_hearts(&mut self) {
         /// Orange, yellow, green and blue.
@@ -397,6 +486,7 @@ fn numbers_are_mixed() {
     let walls = alone::picture(&mut shown.app);
     shown.is("with Hdr", Mixes::Numbers, whole);
     shown.is("flames add light", Mixes::NumbersAndLight, whole);
+    shown.has_every_way();
     shown.has_yellow_hearts();
     assert_eq!(alone::picture(&mut shown.app), walls, "without a card");
 

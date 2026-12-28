@@ -3,7 +3,7 @@
 // A card of one colour for `mixture.rs`: glass, a flame, or a lamp or a wall that nothing is seen through.
 
 import bevy_pbr::render::forward_io::VertexOutput;
-import nvengine_wgpu_seam::{mixture::mixture::mixed, numbers::to_light, own_light::{added, mark}, place::ViewValues};
+import nvengine_wgpu_seam::{numbers::to_light, own_light::{added, hiding, mark}, place::ViewValues};
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var<storage, read> values: ViewValues;
 /// Its number on a screen, and its alpha.
@@ -19,5 +19,5 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     @elif(WALL)
     return vec4(light, 1.0);
     @else
-    return vec4(mixed(light), number.a);
+    return hiding(light, number.a);
 }

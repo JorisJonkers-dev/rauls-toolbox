@@ -9,8 +9,7 @@ use bevy::mesh::{Indices, Mesh, MeshVertexBufferLayoutRef, PrimitiveTopology};
 use bevy::pbr::{Material, MaterialPipeline, MaterialPipelineKey};
 use bevy::reflect::TypePath;
 use bevy::render::render_resource::{
-    AsBindGroup, BlendComponent, BlendFactor, BlendOperation, BlendState, RenderPipelineDescriptor,
-    SpecializedMeshPipelineError,
+    AsBindGroup, RenderPipelineDescriptor, SpecializedMeshPipelineError,
 };
 use bevy::render::storage::ShaderBuffer;
 use bevy::shader::ShaderRef;
@@ -103,39 +102,19 @@ impl Material for ParticleMaterial {
         ];
         if let Some(fragment) = &mut descriptor.fragment {
             let names = names.into_iter().filter(|(_, is_on)| *is_on);
-            let names = names.map(|(name, _)| name.into());
-            fragment.shader_defs.extend(names);
+            let hides = (!kind.shines()).then(|| own_light::word(kind.own, kind.behind));
+            let names = names.map(|(name, _)| name).chain(hides.flatten());
+            fragment.shader_defs.extend(names.map(Into::into));
             for target in fragment.targets.iter_mut().flatten() {
                 target.blend = Some(if kind.shines() {
                     own_light::ADDED
                 } else {
-                    BlendState {
-                        color: BlendComponent {
-                            src_factor: factor(kind.own),
-                            dst_factor: factor(kind.behind),
-                            operation: BlendOperation::Add,
-                        },
-                        alpha: BlendComponent::OVER,
-                    }
+                    own_light::mixture(kind.own, kind.behind)
                 });
             }
         }
         mixture::draw(descriptor, key.mesh_key);
         Ok(())
-    }
-}
-
-/// The picture itself has an alpha of 1. More than that is a mark of [`own_light`] and counts for no mixture.
-const fn factor(factor: Factor) -> BlendFactor {
-    match factor {
-        Factor::One | Factor::BehindAlpha => BlendFactor::One,
-        Factor::Zero | Factor::NotBehindAlpha | Factor::AlphaSaturated => BlendFactor::Zero,
-        Factor::Colour => BlendFactor::Src,
-        Factor::NotColour => BlendFactor::OneMinusSrc,
-        Factor::BehindColour => BlendFactor::Dst,
-        Factor::NotBehindColour => BlendFactor::OneMinusDst,
-        Factor::Alpha => BlendFactor::SrcAlpha,
-        Factor::NotAlpha => BlendFactor::OneMinusSrcAlpha,
     }
 }
 
@@ -158,18 +137,4 @@ pub fn squares(count: u16) -> Mesh {
     .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, vec![[0.0; 3]; numbers.len()])
     .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, numbers)
     .with_inserted_indices(Indices::U32(corners.collect()))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn no_mixture_of_a_file_asks_for_the_alpha_of_the_picture() {
-        for one in Factor::ALL {
-            let mut mixture = own_light::ADDED;
-            mixture.color.src_factor = factor(one);
-            assert!(!own_light::reads_the_mark(&mixture), "{one:?}");
-        }
-    }
 }
