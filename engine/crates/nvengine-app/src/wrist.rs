@@ -36,7 +36,7 @@ use nvsim_world::stores::positions::POSITIONS;
 use nvsim_world::stores::spaces::{SPACES, space_of};
 
 use crate::Names;
-use crate::names::Said;
+use crate::names::{Said, learn};
 use crate::session::Session;
 
 /// The money: the first plugin of both games has a record with this number that its editor calls `Caps001`, `[observed]` in the
@@ -87,8 +87,11 @@ impl Plugin for WristPlugin {
         app.add_systems(
             Update,
             (
-                fill.after(MenuSystems::Hear).before(MenuSystems::Follow),
-                does.after(MenuSystems::Follow).before(MenuSystems::Draw),
+                // The menus of the engine show what this has found, and this has the names from `learn`.
+                fill.after(MenuSystems::Hear)
+                    .after(learn)
+                    .before(MenuSystems::Engine),
+                does.after(MenuSystems::Follow).before(MenuSystems::Settle),
                 shine
                     .after(Stage::Mirror)
                     .after(CameraSystems)

@@ -22,7 +22,7 @@ pub mod place;
 mod sky;
 
 use bevy::app::{App, Plugin, PluginGroup, PluginGroupBuilder, Update};
-use bevy::ecs::schedule::IntoScheduleConfigs;
+use bevy::ecs::schedule::{IntoScheduleConfigs, SystemSet};
 use nvengine_loop::Stage;
 
 pub use backend::{MaterialModel, RenderBackend, RenderCaps, Renderer};
@@ -41,6 +41,11 @@ pub use sky::{
     SunState,
 };
 
+/// Makes the [`Scene`] of a frame out of the game, in [`Stage::Present`]. Whoever begins, ends or stops the game in that stage comes
+/// before it.
+#[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct SceneSystems;
+
 /// Makes the [`Scene`] of every frame and hands it to the [`Renderer`].
 #[derive(Debug, Clone, Copy, Default)]
 pub struct ScenePlugin;
@@ -54,7 +59,8 @@ impl Plugin for ScenePlugin {
             .init_resource::<Scene>()
             .init_resource::<Sky>()
             .init_resource::<Renderer>()
-            .add_systems(Update, present.in_set(Stage::Present));
+            .configure_sets(Update, SceneSystems.in_set(Stage::Present))
+            .add_systems(Update, present.in_set(SceneSystems));
     }
 }
 

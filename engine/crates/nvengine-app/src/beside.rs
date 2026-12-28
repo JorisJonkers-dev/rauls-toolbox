@@ -18,6 +18,8 @@ use nvengine_ui_bevy::MenuSystems;
 
 use nvsim_world::rows::reference::ReferenceRow;
 
+use crate::rest::rest;
+
 pub use front::{Front, InFront, USE};
 pub use notes::Notes;
 
@@ -38,7 +40,7 @@ impl Plugin for FrontPlugin {
                     front::use_it.after(Stage::Input).before(Stage::Step),
                     (front::keep, front::find, notes::hear, notes::pass)
                         .chain()
-                        .after(MenuSystems::Follow)
+                        .after(rest)
                         .before(MenuSystems::Draw)
                         .in_set(Stage::Present),
                 ),
