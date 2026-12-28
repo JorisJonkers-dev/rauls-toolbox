@@ -144,7 +144,18 @@ TOO SLOW: 143 frames in a second at street, half within 7.01 ms (2), 99 of 100 w
 ```
 
 It begins with `NOT QUIET` when other programs had more than two threads of the processor at a place, and then the numbers say
-little. The first table has that for every place. The numbers in brackets are what the engine has to reach at 1920x1080 with `ultra` on the graphics card RX 7900 XTX. The exit code
+little. The first table has that for every place.
+
+It begins with `CARD FULL` when the graphics card had no room for what the processor writes for it. Without resizable BAR the
+processor sees only 256 MiB of the card, all programs together, and when they are full a frame can take six times as long. So the lab
+marks a run that began with more than half of them taken by others, and one that filled them. Close a browser or a game then, and
+measure again. Below the first table stands how much was taken before the engine began, and the most at a place:
+
+```text
+The processor sees 256 MiB of the memory of the card. 87 of them were taken before the engine began, and 118 at most, at people.
+```
+
+The numbers in brackets are what the engine has to reach at 1920x1080 with `ultra` on the graphics card RX 7900 XTX. The exit code
 is 0 when it does, nothing is slower than the baseline and no error was logged, 2 when not, 3 when the engine hung, and 1
 when it could not be measured.
 
@@ -156,7 +167,7 @@ of the slices differ from each other says how much is chance, and only what is m
 two runs of one build, one right after the other, say `as fast as the baseline`, and one that is a tenth slower is `WORSE` with the
 numbers before and now. The
 last line has how many numbers changed and the greatest change of each kind, and above it stands every one. A run that was not
-quiet is never kept as a baseline.
+quiet, or had no room on the card, is never kept as a baseline.
 
 The times of the card are compared only where it ran at the same clock in both runs, within a tenth. At another clock the same work
 takes another time, so the lab says that it does not compare them. An engine that becomes faster gives the card more to do, so
@@ -184,10 +195,10 @@ The folder of a run has these files:
 - The recorder has the time of each pass only of the last frames of a place, and not for every stutter.
 - A stutter is one by reading files when the main thread read them. When a system on another thread did and the main thread waited
   for it, the stutter is one of the ticks or of the main world.
-- The clock of the card is known on Linux only, and only when its driver says it.
+- The clock of the card, and how much of its memory the processor sees, are known on Linux only, and only when its driver says it.
 - What the threads read and how long they waited for the processor is known on Linux only. Elsewhere a stutter by reading files is one
   of the ticks or of the main world.
-- Another program on the same card makes frames longer, and the lab cannot see it.
+- Another program that draws on the same card makes frames longer, and the lab cannot see it. It only sees how much memory is taken.
 - Baselines are for one machine. Nothing compares two machines.
 - A baseline is good for the runs right after it. Two pairs of runs with the same engine, 45 minutes apart, differed by 8 to 16
   in 100 at most places, and the lab had called three of the four quiet. The cause is not known. So do not trust a small difference

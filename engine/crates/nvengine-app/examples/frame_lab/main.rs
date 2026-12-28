@@ -38,6 +38,7 @@ mod keeps;
 mod memory;
 mod pace;
 mod passes;
+mod room;
 mod slow;
 mod suite;
 mod table;
@@ -142,6 +143,9 @@ fn plays(
     println!("{}", load().unwrap_or_default());
     let (all, grows) = measures(&mut trip, &steps, words)?;
     println!("\n{}", table::of_frames(&all));
+    if let Some(room) = trip.room() {
+        println!("{}\n", room.says(&all));
+    }
     println!("{}", table::of_parts(&all));
     println!("{}", table::of_passes(&all));
     println!("{}", table::of_stutters(&all));
@@ -164,20 +168,27 @@ fn plays(
         println!("Since the baseline:\n{}", compare::every(changes));
     }
     let is_slower = before.iter().flatten().any(|change| change.is_worse);
-    let loud = table::is_loud(&all);
-    match (words.is_baseline, &loud) {
-        (true, None) => keeps.is_baseline(&report)?,
-        (true, Some(_)) => {
-            println!("The baseline stays as it was, because this run was not quiet.");
+    let is_loud = table::is_loud(&all);
+    let is_full = trip.room().and_then(|room| room.is_full(&all));
+    let is_quiet = is_loud.is_none() && is_full.is_none();
+    match (words.is_baseline, is_quiet) {
+        (true, true) => keeps.is_baseline(&report)?,
+        (true, false) => {
+            println!(
+                "The baseline stays as it was, because this run was not quiet, or the card had no room."
+            );
         }
         _ => {}
     }
     println!("The reports are in {}", keeps.folder().display());
     let verdict = table::verdict(&all);
+    let loud: Vec<_> = [is_loud, is_full, Some(verdict.text)]
+        .into_iter()
+        .flatten()
+        .collect();
     println!(
-        "{}{}; {}; {}; {} errors; {:.0} s",
-        loud.map_or(String::new(), |loud| format!("{loud}; ")),
-        verdict.text,
+        "{}; {}; {}; {} errors; {:.0} s",
+        loud.join("; "),
         grows.says(),
         before.map_or("no baseline".to_owned(), |all| compare::says(
             &all,
