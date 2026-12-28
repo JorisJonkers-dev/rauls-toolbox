@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use nvdata_nif::joints::JointedBones;
 use nvdata_resolve::FormId;
-use nvsim_actors::forms::looks::{Look, RaceLook};
+use nvsim_actors::forms::looks::{CreatureLook, Look, RaceLook};
 use nvsim_core::Forms;
 use nvsim_physics::limp::Limbs;
 use nvsim_world::forms::reference::find;
@@ -59,14 +59,18 @@ fn lock<T>(held: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 }
 
 /// The skeleton of somebody, and how large they are beside it. The picture has the same ones: `LooksPlugin` of
-/// `nvengine-actors`. Nothing for a creature, of whose record nobody reads the skeleton yet.
+/// `nvengine-actors`. Nothing for a creature without a skeleton.
 fn body_of(forms: Forms<'_>, id: FormId) -> Option<(String, f32)> {
     let base = find(forms, id)?.base;
-    let look = Look::of(forms, base, id.as_u64())?;
     let is_skeleton = |path: &&Arc<str>| {
         let name = path.rsplit(['\\', '/']).next();
         !name.is_some_and(|name| name.eq_ignore_ascii_case(NOBODY))
     };
+    if let Some(look) = CreatureLook::of(forms, base, id.as_u64()) {
+        let path = look.skeleton.as_ref().filter(is_skeleton)?;
+        return Some((path.to_string(), look.size.unwrap_or(1.0)));
+    }
+    let look = Look::of(forms, base, id.as_u64())?;
     let path = look.skeleton.filter(is_skeleton);
     let path = path.map_or(USUAL, |path| path);
     let race = look
