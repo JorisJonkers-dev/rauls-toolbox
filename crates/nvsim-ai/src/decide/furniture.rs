@@ -42,6 +42,7 @@ impl fmt::Display for WhyNoMark {
 }
 
 /// A mark that nobody has.
+#[derive(Clone, Copy)]
 pub(super) struct Free {
     furniture: FormId,
     /// Its number in the list of the model.

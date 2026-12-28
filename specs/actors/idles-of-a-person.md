@@ -123,7 +123,7 @@ What was counted in the plugins is in the observation [furniture-marks](../obser
 
 ## What a first version does
 
-- It has the groups at the top that ask one of the two functions of C5. The others are for people who stand, walk or fight.
+- It has the groups at the top that ask one of the two functions of C5 for something that is so for nobody on his feet. Three groups of the plugins do. Four animations at the top ask that somebody is not on a seat, such as a salute, and one group is for whoever stands.
 - A function that nobody answers yet leaves its record out, and the event about sitting down names it. So a pose that comes later in the order can take its place.
 - Which pose somebody has is found once, when he sits down. In the original small movements come after that, by lots and by time.
 

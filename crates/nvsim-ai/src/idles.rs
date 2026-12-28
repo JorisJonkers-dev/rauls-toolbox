@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use nvdata_resolve::FormId;
-use nvsim_conditions::{Condition, Doubt};
+use nvsim_conditions::{Condition, Doubt, Operand};
 use nvsim_core::Forms;
 
 use crate::forms::idle::Idle;
@@ -14,6 +14,15 @@ use crate::forms::idle::Idle;
 /// The functions `GetSleeping` and `GetSitting`: `[documented]`, the table of the functions on the page about conditions
 /// (`CTDA`) of the fopdoc wiki, <https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html>.
 const ON_FURNITURE: [u16; 2] = [49, 159];
+
+/// Whether this holds for nobody who is on his feet: both functions give 0 for him.
+fn asks_for_furniture(condition: &Condition) -> bool {
+    let is_so_on_foot = match condition.value {
+        Operand::Number(number) => condition.comparison.holds(0.0, number),
+        Operand::Global(_) => true,
+    };
+    ON_FURNITURE.contains(&condition.function) && !is_so_on_foot
+}
 
 /// An animation that somebody could have had, and of which nobody can say whether he has it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -26,7 +35,8 @@ pub struct PoseLeftOut {
 
 /// The tree of the animations that people play by themselves: claims C1 to C5 of `specs/actors/idles-of-a-person.md`.
 ///
-/// It is not the whole one yet: only the groups at the top that ask whether somebody sits or lies.
+/// It is not the whole one yet: only the groups at the top that ask for somebody who sits or lies. Others ask that somebody does
+/// not, such as a salute.
 #[derive(Debug, Default)]
 pub struct Idles {
     /// Those at the top.
@@ -45,10 +55,9 @@ impl Idles {
             let Some(idle) = forms.get::<Idle>(id) else {
                 continue;
             };
-            let asks = |condition: &Condition| ON_FURNITURE.contains(&condition.function);
             match idle.parent {
                 Some(parent) => inside.entry(parent).or_default().push((id, idle.previous)),
-                None if idle.conditions.iter().any(asks) => top.push(id),
+                None if idle.conditions.iter().any(asks_for_furniture) => top.push(id),
                 None => {}
             }
         }
@@ -197,23 +206,30 @@ mod tests {
         let game = game(&[
             asks(idle(0x10, None, None, "made\\dance.kf"), 7),
             idle(0x11, None, None, "made\\wave.kf"),
+            // One for whoever is not on a seat already. The upper three bits of the first byte say how it is compared.
+            idle(0x12, None, None, "made\\salute.kf").sub(b"CTDA", &{
+                let mut is_not = condition(SITS, 3.0);
+                is_not[0] = 1 << 5;
+                is_not
+            }),
         ]);
         assert_eq!(picked(&game, &[SITS, 7]), (None, vec![]));
     }
 
     #[test]
     fn c3_a_group_goes_by_what_comes_before_and_the_last_plugin_first() {
-        let [a, b, c, d, e] = [1, 2, 3, 4, 5].map(|local| id(0, local));
-        // `d` was put to the front later, and `e` names something of another group.
-        let group = [
-            (a, None),
-            (b, Some(c)),
-            (c, Some(a)),
-            (d, None),
-            (e, Some(id(0, 9))),
-        ];
-        assert_eq!(in_order(&group), [d, a, c, b, e]);
+        // The fourth was put to the front later, and the fifth names something of another group.
+        let group = [(1, 0), (2, 3), (3, 1), (4, 0), (5, 9)];
+        let order = |group: &[(u32, u32)]| {
+            let named = |local| (local > 0).then(|| id(0, local));
+            let group = group
+                .iter()
+                .map(|(own, before)| (id(0, *own), named(*before)));
+            let order = in_order(&group.collect::<Vec<_>>());
+            order.iter().map(|it| it.local().get()).collect::<Vec<_>>()
+        };
+        assert_eq!(order(&group), [4, 1, 3, 2, 5]);
         // Two that name each other end it too.
-        assert_eq!(in_order(&[(a, Some(b)), (b, Some(a))]).len(), 2);
+        assert_eq!(order(&[(1, 2), (2, 1)]).len(), 2);
     }
 }
