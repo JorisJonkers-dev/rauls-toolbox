@@ -25,6 +25,8 @@ What is in front of the player is found by his look and a rough size for everyth
 
 `run_log::start` starts the log of a run with `nvdiag-log`, or joins the run of the launcher that started the engine. It is here because one crate has to do it for the program; every other crate of the engine writes with the `tracing` macros. The folders of the launch plan have a name in the log, such as `$GAME` and `$MODS`, and other paths are hidden.
 
+When the processor sees only a small part of the graphics card, a game that is drawn writes one line about it with the setting that lifts that (`src/frames/seen.rs`). It makes frames slow, and nobody else can see it in a report.
+
 ## The example
 
 `cargo run -p nvengine-app --example first_walk` opens a window with a made-up village in which somebody can play: [how to use it](../../../docs/features/engine-first-walk.md). `examples/first_walk/hands.rs` plays with a keyboard and a mouse that nobody holds, for the tests and for the pictures.

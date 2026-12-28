@@ -76,6 +76,17 @@ effect is drawn together with something else, it was switched on a moment ago, o
 to draw now, such as rays of the sun at night. Then it is not known
 what it costs. It is never shown as nothing, and never guessed.
 
+### When the pictures come slowly
+
+Look for `Resizable BAR` in the settings of your computer that come before the system starts (the BIOS). Some call it `Smart Access
+Memory`, and it needs `Above 4G Decoding`. Without it the processor sees only 256 MiB of the memory of the graphics card, and the
+engine shares them with your desktop, a browser and every other program. When they are full, pictures come much slower: on one
+computer the same place had 50 in a second instead of 317. The engine takes some of them itself and cannot say what others take. Until
+you change the setting, closing a browser or another game helps too.
+
+On Linux the engine looks for this when it starts, and writes one line into [the log](run-logs.md) when the memory is small. So it
+is in the logs of a [bug report](bug-report.md) too.
+
 ## What happens
 
 - **The original look is always there.** No addition replaces a part of it, and you can go back to
@@ -96,6 +107,7 @@ what it costs. It is never shown as nothing, and never guessed.
 - The upscalers of the makers of graphics cards are not planned for now. The one of the engine works
   on every card.
 - A screen with HDR is not used yet.
+- Only on Linux, and only with some drivers, the engine knows how much of the graphics card the processor sees.
 - Ray tracing has no date.
 
 ## Where it lives

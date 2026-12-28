@@ -31,6 +31,7 @@ use nvsim_world::Space;
 
 use crate::arrive::ArrivePlugin;
 use crate::beside::BesidePlugins;
+use crate::frames::tell_of_seen_memory;
 use crate::pointer::PointerPlugin;
 use crate::rest::RestPlugin;
 use crate::session::SessionPlugin;
@@ -143,6 +144,9 @@ pub fn play(play: Play, target: Option<Target>) -> App {
     if let Some(target) = target {
         // The backend, and its parts that draw one kind of thing each.
         app.add_plugins((WgpuPlugins(target), ParticlesPlugins, PlantsPlugins));
+    }
+    if is_drawn {
+        app.add_systems(Startup, tell_of_seen_memory);
     }
     app.add_plugins(GamePlugins { is_drawn });
     give(&mut app, play);
