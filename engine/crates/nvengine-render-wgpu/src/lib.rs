@@ -147,7 +147,6 @@ impl Plugin for BackendPlugin {
         ground::add(app, &backend);
         flow::add(app);
         grouped::add(app);
-        joined::add(app);
         turns::add(app);
         shaders::add(app);
         shot::add(app);
@@ -163,6 +162,7 @@ impl Plugin for BackendPlugin {
     fn finish(&self, app: &mut App) {
         light::ask_the_card(app);
         draw::ask_the_card(app);
+        joined::add(app);
         kept::add(app);
         flow::draw_on_one_thread(app);
     }

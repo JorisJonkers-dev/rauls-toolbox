@@ -163,6 +163,10 @@ fn all_steps() {
         mixed::few_calls,
     );
     step(
+        "sheets with one mesh lie over each other in every frame",
+        mixed::one_mesh,
+    );
+    step(
         "smoke behind glass and before it is as it was",
         mixed::smoke_and_glass,
     );

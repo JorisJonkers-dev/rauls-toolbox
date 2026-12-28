@@ -6,7 +6,10 @@
 //! them is on top alternates from spot to spot. So each spot shows whether its two were drawn in their order, and a call for each
 //! tile would be one for every tile.
 //!
-//! In the second one smoke, glass and fire hang behind and before each other. Its picture has to be the one that Bevy makes when it
+//! In the second one sheets with one mesh lie over each other. It has to look as it does when each of them has a mesh of its own, in
+//! every frame.
+//!
+//! In the last one smoke, glass and fire hang behind and before each other. Its picture has to be the one that Bevy makes when it
 //! draws them from the farthest to the nearest.
 
 use std::f32::consts::FRAC_PI_2;
@@ -24,7 +27,7 @@ use bevy::math::{Quat, Vec3};
 use bevy::mesh::{Mesh, Mesh3d};
 use bevy::pbr::{MeshMaterial3d, StandardMaterial};
 use bevy::prelude::{AlphaMode, Rectangle};
-use bevy::render::render_phase::ViewSortedRenderPhases;
+use bevy::render::render_phase::{PhaseItem, PhaseItemExtraIndex, ViewSortedRenderPhases};
 use bevy::render::view::ExtractedView;
 use bevy::render::{Render, RenderApp, RenderSystems};
 use bevy::transform::components::Transform;
@@ -257,6 +260,95 @@ fn hang(shown: &mut Shown) -> Vec<Entity> {
     });
     let things: Vec<_> = things.collect();
     world.spawn_batch(things).collect()
+}
+
+/// So many sheets of one kind lie over each other like the tiles of a roof, and in so many frames they are looked at.
+const TILES: [u16; 2] = [30, 20];
+const FRAMES: usize = 40;
+
+/// Sheets of one size in four colours, each a little nearer than the one before it and partly over it. They have one mesh, or each
+/// has a mesh of its own.
+fn lay(shown: &mut Shown, is_one_mesh: bool) -> Vec<Entity> {
+    let world = shown.app.world_mut();
+    let mut meshes = world.resource_mut::<Assets<Mesh>>();
+    let [columns, rows] = TILES;
+    let count = if is_one_mesh { 1 } else { columns * rows };
+    let shape = |_| meshes.add(Rectangle::new(2.4, 2.4));
+    let shapes: Vec<_> = (0..count).map(shape).collect();
+    let mut materials = world.resource_mut::<Assets<StandardMaterial>>();
+    let colours = [
+        [0.8, 0.1, 0.1],
+        [0.9, 0.6, 0.1],
+        [0.1, 0.4, 0.3],
+        [0.9, 0.9, 0.7],
+    ];
+    let colours = colours.map(|[red, green, blue]| {
+        materials.add(StandardMaterial {
+            base_color: Color::linear_rgba(red, green, blue, 0.8),
+            unlit: true,
+            alpha_mode: AlphaMode::Blend,
+            ..StandardMaterial::default()
+        })
+    });
+    let sheets = (0..columns * rows).map(|number| {
+        let [column, row] = [number % columns, number / columns];
+        let [left, top] = [f32::from(column) * 0.8 - 11.6, 8.6 - f32::from(row) * 0.9];
+        let away = Vec3::new(left, top, f32::from(number) * 0.005 - 20.0);
+        (
+            Mesh3d(shapes[usize::from(number) % shapes.len()].clone()),
+            MeshMaterial3d(colours[usize::from(column + row) % colours.len()].clone()),
+            Transform::from_translation(HERE + away),
+        )
+    });
+    let sheets: Vec<_> = sheets.collect();
+    world.spawn_batch(sheets).collect()
+}
+
+/// How many things each call for what is mixed has, and how many draws the card writes for it.
+fn things_and_draws(shown: &Shown) -> Vec<[usize; 2]> {
+    let drawing = shown.app.sub_app(RenderApp).world();
+    let lists = drawing.resource::<ViewSortedRenderPhases<Transparent3d>>();
+    let items = lists.values().flat_map(|list| list.items.values());
+    let of_call = |item: &Transparent3d| match item.extra_index() {
+        PhaseItemExtraIndex::IndirectParametersIndex { range, .. } => {
+            Some([item.batch_range().len(), range.len()])
+        }
+        _ => None,
+    };
+    items.filter_map(of_call).collect()
+}
+
+/// Of things with one mesh that cover each other, the nearer one is over the farther one in every frame.
+pub fn one_mesh(shown: &mut Shown) {
+    let camera = CameraState {
+        place: HERE,
+        rotation: Quat::IDENTITY,
+        field_of_view: 0.9,
+    };
+    in_the_dark(shown, Space::Inside(id(SLOT, ROOM)), camera, |shown| {
+        let empty = shown.picture();
+        let mut seen = |is_one_mesh| {
+            let sheets = lay(shown, is_one_mesh);
+            let pictures: Vec<_> = (0..FRAMES).map(|_| shown.picture()).collect();
+            let calls = things_and_draws(shown);
+            for sheet in sheets {
+                shown.app.world_mut().despawn(sheet);
+            }
+            (pictures, calls)
+        };
+        let (apart, _) = seen(false);
+        let (alike, calls) = seen(true);
+        println!("{calls:?}");
+        assert_ne!(apart[0], empty, "they are seen");
+        let others = |pictures: &[_]| pictures.iter().filter(|&one| *one != apart[0]).count();
+        assert_eq!(
+            [others(&apart), others(&alike)],
+            [0; 2],
+            "pictures in another order"
+        );
+        // The card writes the copies of one draw in any order, also when they came out well here.
+        assert!(calls.iter().all(|[things, draws]| things == draws));
+    });
 }
 
 /// Smoke behind glass and before it looks as it does in the order of Bevy, and takes fewer calls.
