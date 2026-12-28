@@ -1476,6 +1476,7 @@ dependencies = [
  "nvbase-files",
  "nvdata-bsa",
  "nvdata-dds",
+ "nvdata-ini",
  "nvdata-lod",
  "nvdata-nif",
  "nvdata-vfs",
