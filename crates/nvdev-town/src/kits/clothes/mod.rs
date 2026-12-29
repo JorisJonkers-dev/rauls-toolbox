@@ -86,7 +86,7 @@ fn pictures() -> Vec<(String, Vec<u8>)> {
         })
         .collect();
     // Each picture has a painter of its own. All of them work at the same time, as the tailors do.
-    let out = std::thread::scope(|scope| {
+    std::thread::scope(|scope| {
         let painted: Vec<_> = drawn
             .iter()
             .map(|(path, piece)| scope.spawn(move || (path.clone(), sheet::file(&icon::picture(piece), true))))
@@ -95,9 +95,9 @@ fn pictures() -> Vec<(String, Vec<u8>)> {
             .into_iter()
             .map(|one| one.join().expect("a picture is drawn"))
             .collect()
-    });
-    out
+    })
 }
+
 /// All clothes for these bodies: what the twelve wear, and the same for the other sex. A town asks for them several times, and to
 /// hang cloth takes long, so they are kept.
 fn wardrobe(bodies: &dyn Bodies) -> Arc<Vec<Piece>> {
@@ -116,8 +116,7 @@ fn wardrobe(bodies: &dyn Bodies) -> Arc<Vec<Piece>> {
             .into_iter()
             .flat_map(|other| numbers.clone().map(move |number| cuts(number, other)))
             .collect();
-        let made = Arc::new(dressed(bodies, &all));
-        made
+        Arc::new(dressed(bodies, &all))
     });
     Arc::clone(all)
 }

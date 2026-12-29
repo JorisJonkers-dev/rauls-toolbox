@@ -153,7 +153,7 @@ impl Field {
                     let line = along(1, y, high);
                     for x in 0..wide {
                         let node = [along(0, x, wide), line, plane];
-                        let place = self.node(node);
+                        let index = self.node(node);
                         for n in 0..3 {
                             let behind = if up[n] {
                                 node[n].checked_sub(1)
@@ -162,9 +162,9 @@ impl Field {
                             };
                             let Some(behind) = behind else { continue };
                             let near = self.near[if behind == node[n] + 1 {
-                                place + way[n]
+                                index + way[n]
                             } else {
-                                place - way[n]
+                                index - way[n]
                             }];
                             if near != NONE {
                                 self.offer(node, near as usize);
