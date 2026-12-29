@@ -140,7 +140,7 @@ A number that a file claims never decides how much memory is taken: no list is m
 - tag: observed
 - source: observation:particle-files
 - method: counted in the model files of both games, read as data, 2026-12-27
-- tried: rung 1: the description calls them the parts of the texture and gives no order. rung 2: observation:particle-files. In all 662 systems of New Vegas and all 570 of Fallout 3 with several pictures no number is outside of 0 to 1, and the first two and the last two never go beyond 1 when they are added; the first and the third together, or the second and the fourth, do in 459 and 466. A system with a single one has 0, 1, 0, 1
+- tried: rung 1: the description calls them the parts of the texture and gives no order. rung 2: observation:particle-files. In its first count, where a model in two archives counts twice, all 662 systems of New Vegas and all 570 of Fallout 3 with several pictures have no number outside of 0 to 1, and the first two and the last two never go beyond 1 when they are added; the first and the third together, or the second and the fourth, do in 459 and 466. In its second count, each model once, the systems with several pictures are 662 of New Vegas and 563 of Fallout 3. A system with a single one has 0, 1, 0, 1
 - date: 2026-12-27
 - by: JorisJonkers-dev
 - confidence: high
