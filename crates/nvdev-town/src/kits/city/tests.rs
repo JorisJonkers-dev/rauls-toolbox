@@ -7,9 +7,9 @@ use std::collections::BTreeMap;
 
 use super::upper::{Style, upper};
 use super::wall::{Cell, Hole, Masonry, Way};
-use super::{kit, layout};
+use super::{kit, layout, street};
 use crate::form::{count, dot, plus};
-use crate::kit::{Kind, MODULE, Map, Name, Piece, State, Town, With, problems};
+use crate::kit::{Kind, MODULE, Map, Name, Piece, Solid, State, Town, With, problems};
 use crate::map::city::{AVENUE, HALF, WALK};
 
 /// How far one sees the pieces themselves, and what is seen of them from farther on.
@@ -254,4 +254,37 @@ fn every_block_is_one_model_with_few_materials() {
         blocks.len(),
         most.len()
     );
+}
+
+#[test]
+fn the_wheels_of_the_bus_stand_on_the_road_in_every_state() {
+    // A wheel is 0.62 m to its middle, and the flattest of tyres takes it no more than a hand lower.
+    for (state, flat) in State::ALL.into_iter().zip([0.0, 0.03, 0.10, 0.16]) {
+        let bus = street::bus(Name::new("city", "bus", state));
+        let low = bus
+            .near
+            .iter()
+            .flat_map(|part| &part.at)
+            .map(|at| at[1])
+            .fold(f32::INFINITY, f32::min);
+        assert!(
+            low > -flat - 0.05,
+            "the {state:?} bus sinks {low} m into the road"
+        );
+    }
+}
+
+#[test]
+fn the_glass_of_the_booth_stops_who_walks_into_it() {
+    // The panes stand 0.53 m from the middle on three of its four sides.
+    for state in State::ALL {
+        let booth = street::booth(Name::new("city", "booth", state));
+        let Solid::Box { half, .. } = &booth.solid[0] else {
+            panic!("the booth is a box");
+        };
+        assert!(
+            half[0] > 0.53 && half[2] > 0.53,
+            "the {state:?} booth is solid only as far as {half:?}"
+        );
+    }
 }

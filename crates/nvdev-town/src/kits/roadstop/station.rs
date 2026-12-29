@@ -640,9 +640,10 @@ fn workshop(b: &mut Build, pit: bool) {
         let seed = 40 + n;
         b.on(look::tar(State::Worn), [46, 42, 38], |part| {
             let edge = crate::letters::ring([x, z], [size, size * 0.8], 14);
+            let centre = x;
             let edge = edge.iter().map(|[x, z]| {
                 let part = 0.7 + 0.5 * cloud([*x, 0.0, *z], 0.25, seed);
-                [between(f32::midpoint(*x, *x), *x, part), FLOOR + 0.004, *z]
+                [between(f32::midpoint(centre, *x), *x, part), FLOOR + 0.004, *z]
             });
             crate::form::fill(part, &edge.collect::<Vec<_>>(), UP);
         });

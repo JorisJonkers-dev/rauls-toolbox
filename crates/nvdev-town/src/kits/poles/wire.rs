@@ -102,7 +102,11 @@ impl Wire {
         let path = self.path(steps, origin);
         rod(part, &path, self.sort.radius(), 3, self.sort.tint());
         if self.sort == Sort::Twisted {
-            // The others go around it. A loop is as long as a piece, longer than in truth.
+            let mut way = super::shape::less(self.ends[1], self.ends[0]);
+            way[1] = 0.0;
+            let across = super::shape::unit(super::shape::cross(way, [0.0, 1.0, 0.0]));
+            // The others go around it, on the axes across the wire and up. A loop is as long as a piece, longer than in
+            // truth.
             let path: Vec<Point> = self
                 .path(steps * 2, origin)
                 .into_iter()
@@ -110,7 +114,7 @@ impl Wire {
                 .map(|(at, n)| {
                     let side = [[0.022, 0.0], [0.0, 0.024], [-0.022, 0.0], [0.0, -0.024]]
                         [usize::from(n % 4)];
-                    plus(at, [side[0], side[1], side[0]])
+                    plus(at, [across[0] * side[0], side[1], across[2] * side[0]])
                 })
                 .collect();
             rod(

@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::plan::{FRONT, Plan, corner, wide};
 use super::shape::{Point, dot, less, long, plus, unit};
-use super::wire::{SAG, Wire};
+use super::wire::{self, SAG, Sort, Wire};
 use super::{SEED, kit};
 use crate::kit::{
     Holds, Kind, Lot, MODULE, Map, Name, Part, Piece, STOREY, State, Town, View, With, problems,
@@ -438,5 +438,25 @@ fn the_pictures_of_the_kit_fit_into_its_memory() {
         kib <= kit().budget().texture_mib as usize * 1024,
         "{kib} KiB for {} surfaces",
         orders.len()
+    );
+}
+
+#[test]
+fn the_pair_of_a_twisted_wire_goes_around_it_whichever_way_it_runs() {
+    // A service drop from a pole to a house runs along (1, 0, 1), on which no offset of fixed world axes is
+    // across the wire.
+    let (piece, _) = wire::piece(
+        Name::new("poles", "service_drop_1", State::Worn),
+        &[Wire::new([[0.0, 5.0, 0.0], [10.0, 5.0, 10.0]], Sort::Twisted, 1.0)],
+    );
+    let spread = piece
+        .near
+        .iter()
+        .flat_map(|part| &part.at)
+        .map(|at| (at[0] - at[2]).abs())
+        .fold(0.0_f32, f32::max);
+    assert!(
+        spread > 0.025,
+        "the second wire leaves the first by {spread} m at most"
     );
 }

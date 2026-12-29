@@ -32,7 +32,7 @@ pub(super) fn the_station(town: &mut Town, corner: Frame) {
     set.put("station_office_4", Worn, Frame::default());
     set.put("station_bay_4_pit", Worn, Frame::at(4.0 * m, 0.0, 0.0));
     set.put("station_bay_4", Broken, Frame::at(8.0 * m, 0.0, 0.0));
-    set.put("station_bay_door", Worn, Frame::at(4.914, 0.12, 0.12));
+    set.put("station_bay_door", Worn, Frame::at(4.0 * m + 0.914, 0.12, 0.12));
     set.put(
         "station_bay_door",
         Broken,
