@@ -12,9 +12,8 @@ use nvdata_nif::model::{LeftOut, Why};
 use nvdata_nif::motion::Motion;
 use nvdata_testkit::plugin_file::RecordSpec;
 
-use super::skin::TINTS;
 use super::*;
-use crate::kit::problems;
+use crate::kit::{Face, problems};
 use crate::kits::clothes;
 
 #[test]
@@ -85,7 +84,7 @@ fn is_read_back(cast: &Cast) {
             Some("egt") => {
                 let colours =
                     Colours::read(bytes).unwrap_or_else(|error| panic!("{path}: {error}"));
-                assert_eq!(colours.symmetric.len(), TINTS, "{path}");
+                assert_eq!(colours.symmetric.len(), Face::COLOURS, "{path}");
             }
             Some("kf") => {
                 let motion = Motion::read(bytes).unwrap_or_else(|error| panic!("{path}: {error}"));
@@ -175,6 +174,27 @@ fn every_person_names_what_there_is() {
                 );
             }
         }
+    }
+}
+
+/// The face of a race has its own mark: the numbers of a face lie under NAM2, as the layout of a RACE record has them.
+#[test]
+fn the_face_of_a_race_lies_under_nam2() {
+    for record in records::all().iter().filter(|record| record.sig == *b"RACE") {
+        let marks: Vec<[u8; 4]> = record.subs.iter().map(|sub| sub.sig).collect();
+        let at = marks
+            .iter()
+            .position(|sig| sig == b"NAM2")
+            .unwrap_or_else(|| panic!("the race {:x} has no NAM2", record.form_id));
+        assert!(
+            marks.iter().position(|sig| sig == b"NAM1").is_some_and(|body| body < at),
+            "the NAM2 of the race {:x} comes before its body",
+            record.form_id
+        );
+        let face = [
+            *b"MNAM", *b"FGGS", *b"FGGA", *b"FGTS", *b"FNAM", *b"FGGS", *b"FGGA", *b"FGTS",
+        ];
+        assert_eq!(&marks[at + 1..], &face[..], "the race {:x}", record.form_id);
     }
 }
 

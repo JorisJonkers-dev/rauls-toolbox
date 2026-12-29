@@ -178,6 +178,7 @@ fn race(race: usize) -> RecordSpec {
             record = part(record, number, &model, picture);
         }
     }
+    record = record.sub(b"NAM2", &[]);
     for (_, marker) in sexes {
         record = face(record.sub(marker, &[]), &Face::default());
     }

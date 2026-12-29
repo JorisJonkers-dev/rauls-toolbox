@@ -5,6 +5,7 @@
 
 use std::collections::BTreeSet;
 
+use super::cloth::{Panel, Stuff};
 use super::math::{V, dot, less};
 use super::outfits::Cut;
 use super::*;
@@ -283,6 +284,65 @@ fn clothes_go_with_a_body_that_walks_and_runs() {
     moves_with_its_body(cast, people::kit().bodies().unwrap(), &[3, 5], [0.08, 0.04]);
 }
 
+/// The rows of the cloth of trousers hang below the fork one by one, and a leg panel begins on the cut cloth where its
+/// own upper panel ends: the row of the fork lies in both, and its two heights have to agree.
+#[test]
+fn the_legs_of_trousers_hang_below_their_fork() {
+    let bodies = people::kit().bodies().unwrap();
+    let form = Form::new(bodies.body(false, 0.5));
+    let legs = legs::Legs::new(
+        &form,
+        &legs::Cut {
+            rise: 0.262,
+            seat: 0.075,
+            girths: [0.605, 0.445, 0.385],
+            end: 0.050,
+            long: 1.0,
+            stuff: Stuff {
+                shear: 0.4,
+                bend: 0.1,
+                weight: 0.0008,
+            },
+            folds: 0.005,
+            seed: 5,
+            gap: 0.005,
+        },
+        160,
+    );
+    for panel in &legs.cloth.panels {
+        let high = |panel: &Panel, row: usize| panel.flat[row * panel.wide][1];
+        for row in 0..panel.high - 1 {
+            assert!(
+                high(panel, row + 1) > high(panel, row),
+                "row {} of a panel lies on the one above it",
+                row + 1
+            );
+        }
+    }
+    for side in &legs.sides {
+        for (upper, leg) in side.upper.iter().zip(&side.leg) {
+            let [upper, leg] = [&legs.cloth.panels[*upper], &legs.cloth.panels[*leg]];
+            let last = upper.high - 1;
+            let seam: BTreeMap<u32, f32> = (0..upper.wide)
+                .map(|column| {
+                    let at = last * upper.wide + column;
+                    (upper.ids[at], upper.flat[at][1])
+                })
+                .collect();
+            for column in 0..leg.wide {
+                let at = column;
+                let shared = seam.get(&leg.ids[at]);
+                if let Some(high) = shared {
+                    assert_eq!(
+                        leg.flat[at][1], *high,
+                        "the leg panel does not begin where its upper panel ends"
+                    );
+                }
+            }
+        }
+    }
+}
+
 #[test]
 #[ignore = "needs the model of MakeHuman, which `nvdev-town fetch` brings; no test reaches the net"]
 fn clothes_go_with_the_model_itself() {
@@ -290,3 +350,4 @@ fn clothes_go_with_the_model_itself() {
     let all: Vec<usize> = (0..FOLK.len()).collect();
     moves_with_its_body(&cast, &people::Of(&cast), &all, [0.03, 0.03]);
 }
+

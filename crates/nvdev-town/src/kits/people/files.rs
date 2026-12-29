@@ -360,9 +360,12 @@ fn tones(skin: &Skin) -> Vec<u8> {
 
 fn written(side: usize, plain: &Skin, of: &dyn Fn(&Skin) -> Vec<V3>) -> Vec<u8> {
     let before = of(plain);
-    let modes = (0..TINTS).map(|tint| {
+    // A file of colours has a mode for every number of a face, also for those this kit does not paint: they stay at zero.
+    let modes = (0..Face::COLOURS).map(|tint| {
         let mut skin = *plain;
-        skin.tints[tint] = 1.0;
+        if tint < TINTS {
+            skin.tints[tint] = 1.0;
+        }
         let after = of(&skin);
         let far: Vec<V3> = after
             .iter()
