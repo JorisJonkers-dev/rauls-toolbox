@@ -56,10 +56,10 @@ slow-timeout = { period = "60s", terminate-after = 15 }
 # shaders for every program anew. The Windows runners have no graphics card: 115 s to over 180 s there, 10 s to 75 s on the
 # others. The second is a program of its own, so its shaders are compiled once more, and so is each of those of
 # nvengine-wgpu-screen, one for every folder of effects. The menus are drawn in every look: 160 s on a Windows runner
-# before they had photographs, and there is more to draw since. The spinners have nine shaders, each in two looks. The walk through
-# the demo town draws whole views of it: 115 s to over 180 s on a Windows runner. More periods, not a retry. They begin before all others, because they are the longest and take turns.
+# before they had photographs, and there is more to draw since. The spinners have nine shaders, each in two looks. More periods,
+# not a retry. They begin before all others, because they are the longest and take turns.
 [[profile.default.overrides]]
-filter = "test(=the_made_up_world_is_in_the_picture) | test(=a_made_up_part_draws_through_the_seam) | test(/^drawn::/) | test(=the_menus_are_in_the_picture) | test(=every_spinner_is_drawn_and_turns) | test(=tests::the_eye_has_adapted_to_a_view_whatever_was_seen_before) | test(=tests::a_piece_is_found_by_its_name_and_seen_from_all_sides) | test(=tests::every_view_is_reached_with_its_board_in_front_of_the_camera_and_its_hour_and_weather) | test(=tests::the_picture_of_a_view_is_the_same_twice)"
+filter = "test(=the_made_up_world_is_in_the_picture) | test(=a_made_up_part_draws_through_the_seam) | test(/^drawn::/) | test(=the_menus_are_in_the_picture) | test(=every_spinner_is_drawn_and_turns)"
 test-group = "drawing"
 priority = 100
 slow-timeout = { period = "60s", terminate-after = 8 }
