@@ -108,7 +108,7 @@ fn fill(
     (names, said): (Res<'_, Names>, Res<'_, Said>),
     session: Option<Res<'_, Session>>,
     playing: Res<'_, Playing>,
-    mut last_map: Local<'_, Option<(CharacterId, Map)>>,
+    mut last_map: Local<'_, Option<(Option<CharacterId>, Map)>>,
     mut last: Local<'_, Option<Tick>>,
 ) {
     if !wrist.is_open() {
@@ -252,10 +252,18 @@ fn caps() -> Option<FormId> {
     FormId::from_parts(0, CAPS).ok()
 }
 
-/// The map of the last moment the world of whoever plays had one: in a room there is none, and the wrist keeps the last
-/// one. It is nothing as soon as another session runs, so no save is shown as the map of another.
-fn keeps(last_map: &mut Option<(CharacterId, Map)>, whose: Option<CharacterId>) -> Option<Map> {
-    if last_map.as_ref().map(|(of, _)| *of) != whose {
+/// The map of the last moment the world of whoever plays had one: in a room there is none, and the wrist keeps the last one.
+/// It is kept under whoever plays — which is none in a game begun without the session flow — so it is nothing as soon as
+/// another session runs, and no save is shown as the map of another.
+fn keeps(
+    last_map: &mut Option<(Option<CharacterId>, Map)>,
+    whose: Option<CharacterId>,
+    map: Option<Map>,
+) -> Option<Map> {
+    if let Some(map) = map {
+        *last_map = Some((whose, map));
+    }
+    if !matches!(last_map.as_ref(), Some((of, _)) if *of == whose) {
         *last_map = None;
     }
     last_map.as_ref().map(|(_, map)| map.clone())
@@ -289,7 +297,7 @@ impl<'a> Of<'a> {
         self,
         playing: &Playing,
         whose: Option<CharacterId>,
-        last_map: &mut Option<(CharacterId, Map)>,
+        last_map: &mut Option<(Option<CharacterId>, Map)>,
     ) -> Known {
         let here = &playing.here;
         let held = self.stores().get(HELD).get(self.body);
@@ -311,9 +319,7 @@ impl<'a> Of<'a> {
             ActorValue::RIGHT_MOBILITY_CONDITION,
         ];
         let limbs: Option<Vec<_>> = limbs.into_iter().map(|limb| self.part_of(limb)).collect();
-        if let Some(map) = self.map() {
-            *last_map = whose.map(|whose| (whose, map));
-        }
+        let map = self.map();
         Known {
             name: Some(self.names.of_reference(self.world, self.body))
                 .filter(|name| !name.is_empty())
@@ -333,7 +339,7 @@ impl<'a> Of<'a> {
             attributes: self.figures(ActorValue::STRENGTH, &ATTRIBUTES),
             skills: self.figures(ActorValue::BARTER, &SKILLS),
             things,
-            map: keeps(last_map, whose),
+            map: keeps(last_map, whose, map),
         }
     }
 
@@ -491,16 +497,33 @@ mod tests {
             picture: "made up\\sky.dds".to_owned(),
             at: [0.5, 0.5],
         };
-        let mut last_map = Some((CharacterId(1), map.clone()));
+        let mut last_map = Some((Some(CharacterId(1)), map.clone()));
         // In a room there is no map, so the one from before stays while the same game runs.
         assert_eq!(
-            keeps(&mut last_map, Some(CharacterId(1))),
+            keeps(&mut last_map, Some(CharacterId(1)), None),
             Some(map.clone())
         );
         // Another save begins, or none runs: nothing of it is shown as the map of this one.
-        assert_eq!(keeps(&mut last_map, Some(CharacterId(2))), None);
-        last_map = Some((CharacterId(1), map));
-        assert_eq!(keeps(&mut last_map, None), None);
+        assert_eq!(keeps(&mut last_map, Some(CharacterId(2)), None), None);
+        last_map = Some((Some(CharacterId(1)), map));
+        assert_eq!(keeps(&mut last_map, None, None), None);
+    }
+
+    #[test]
+    fn a_game_without_a_session_still_shows_its_map() {
+        let map = Map {
+            picture: "made up\\sky.dds".to_owned(),
+            at: [0.5, 0.5],
+        };
+        let mut last_map = None;
+        // A game begun without the session flow has no number of whoever plays, and its map is still shown.
+        assert_eq!(
+            keeps(&mut last_map, None, Some(map.clone())),
+            Some(map.clone())
+        );
+        // In a room it stays, and a session that begins shows nothing of it.
+        assert_eq!(keeps(&mut last_map, None, None), Some(map.clone()));
+        assert_eq!(keeps(&mut last_map, Some(CharacterId(1)), None), None);
     }
 
     #[test]
