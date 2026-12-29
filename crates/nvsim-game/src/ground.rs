@@ -143,11 +143,7 @@ impl Ground {
     /// The thing for a body to bump into. Nothing for one that holds nobody.
     fn thing(&self, now: &impl Reads, id: FormId) -> Option<Thing> {
         let forms = now.forms();
-        let position = now.store(POSITIONS).get(id)?;
-        if !is_enabled(now.store(DISABLED), id) || is_way(forms, id) {
-            return None;
-        }
-        let model = ReferenceRow::row(id, position, forms).model?;
+        let (position, model) = modelled(now, id)?;
         let solid = self.models.solid(&model)?;
         Some(Thing {
             id,
@@ -158,6 +154,26 @@ impl Ground {
             high: solid.high,
             shapes: solid.shapes,
         })
+    }
+
+    /// The models that the things of this cell have and nobody has read yet, each once.
+    pub fn unread(&self, now: &impl Reads, cell: CellKey) -> Vec<String> {
+        let index = self.index();
+        // With a list all of them were read.
+        let residents = index.cells.get(&cell).filter(|cell| cell.list.is_none());
+        let things = residents.into_iter().flat_map(|cell| &cell.things);
+        let models = things.filter_map(|id| Some(modelled(now, *id)?.1.to_ascii_lowercase()));
+        let unread: BTreeSet<String> = models.filter(|model| self.models.lacks(model)).collect();
+        unread.into_iter().collect()
+    }
+
+    /// The cells into which the doors of this cell lead.
+    pub fn behind_doors(&self, now: &impl Reads, cell: CellKey) -> Vec<CellKey> {
+        let index = self.index();
+        let things = index.cells.get(&cell).into_iter();
+        let things = things.flat_map(|cell| &cell.things);
+        let doors = things.filter_map(|id| find(now.forms(), *id)?.door.as_ref());
+        doors.filter_map(|door| cell_of(now, door.to)).collect()
     }
 
     fn index(&self) -> MutexGuard<'_, Index> {
@@ -249,6 +265,18 @@ fn cell_of(now: &impl Reads, id: FormId) -> Option<CellKey> {
     let position = now.store(POSITIONS).get(id)?;
     let space = space_of(now.forms(), now.store(SPACES), id)?;
     cell_at(space, *position)
+}
+
+/// Where a thing is that can hold somebody, and its model. Nothing for one that is switched off, is a way through or has no
+/// model.
+fn modelled(now: &impl Reads, id: FormId) -> Option<(Position, Arc<str>)> {
+    let forms = now.forms();
+    let position = now.store(POSITIONS).get(id)?;
+    if !is_enabled(now.store(DISABLED), id) || is_way(forms, id) {
+        return None;
+    }
+    let model = ReferenceRow::row(id, position, forms).model?;
+    Some((*position, model))
 }
 
 /// The cell in which a place is.
