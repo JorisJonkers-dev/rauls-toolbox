@@ -91,10 +91,14 @@ fn middle(town: &Town, piece: &str, size: [f32; 2]) -> Point {
 
 #[test]
 fn the_kit_has_no_problem_of_its_own() {
-    // The lamps below the ceilings are those of another kit.
-    let mut found = problems(&[kit()], &With::plain());
-    found.retain(|line| !line.contains("poles"));
-    assert_eq!(found, Vec::<String>::new());
+    assert_eq!(problems(&[kit()], &With::plain()), Vec::<String>::new());
+}
+
+#[test]
+fn alone_the_kit_puts_no_piece_of_another_kit() {
+    for put in town().puts() {
+        assert_eq!(put.piece.kit, "roadstop", "{:?}", put.piece);
+    }
 }
 
 #[test]

@@ -45,10 +45,14 @@ const VIEWS: [(&str, [f32; 3], [f32; 3]); 6] = [
 
 #[test]
 fn the_kit_has_no_problem_of_its_own() {
-    // The benches, the trees and two lamps are those of other kits.
-    let mut found = problems(&[kit()], &With::plain());
-    found.retain(|line| line.contains(r"\city\") || !line.ends_with("nobody makes it"));
-    assert_eq!(found, Vec::<String>::new());
+    assert_eq!(problems(&[kit()], &With::plain()), Vec::<String>::new());
+}
+
+#[test]
+fn alone_the_kit_puts_no_piece_of_another_kit() {
+    for put in town().puts() {
+        assert_eq!(put.piece.kit, "city", "{:?}", put.piece);
+    }
 }
 
 #[test]

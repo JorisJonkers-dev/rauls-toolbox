@@ -88,17 +88,15 @@ impl Plan {
         });
     }
 
-    /// Puts a piece of another kit there, when that kit is one of the town.
+    /// Puts a piece of another kit there. `build` puts it into the town only when that kit is one of the town.
     pub(super) fn other(&mut self, kit: &'static str, piece: &str, state: State, at: Frame) {
-        if crate::kits::all().iter().any(|(name, _)| *name == kit) {
-            let name = Name::new(kit, piece, state);
-            self.things.push(Thing {
-                name,
-                at,
-                room: self.room,
-                block: self.block,
-            });
-        }
+        let name = Name::new(kit, piece, state);
+        self.things.push(Thing {
+            name,
+            at,
+            room: self.room,
+            block: self.block,
+        });
     }
 
     /// What is put meanwhile is one block. It may be called more than once for the same one.
@@ -206,7 +204,7 @@ impl Plan {
         own.chain(all.into_values()).collect()
     }
 
-    /// Puts everything into the town.
+    /// Puts everything into the town. A piece of another kit stands only when that kit is one of the town.
     pub(super) fn build(&self, town: &mut Town) {
         let mut rooms: BTreeMap<&str, Space> = BTreeMap::new();
         let mut placed = BTreeMap::new();
@@ -219,6 +217,9 @@ impl Plan {
             .enumerate()
             .filter(|(_, thing)| thing.block.is_none())
         {
+            if thing.name.kit != "city" && !town.has_kit(thing.name.kit) {
+                continue;
+            }
             let space = thing.room.map_or(Space::Open, |name| {
                 *rooms.entry(name).or_insert_with(|| town.room(name))
             });
