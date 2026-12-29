@@ -39,7 +39,9 @@ fn fragment(in: Corner) -> @location(0) vec4<f32> {
     // The earth and the moon are in front of them.
     let is_seen = to.y > 0.0 && dot(to, night.moon.xyz) < night.moon.w;
     let star = to_number(seen.rgb) * seen.a * night.stars.rgb * select(0.0, 1.0, is_seen);
-    // The games add numbers, and so does the pass that this is drawn in. The fog hides a part of the number.
+    // The games add numbers, and so does the pass that this is drawn in. Without it, on a camera that keeps no number above 1,
+    // the light of the stars is added to the light of the sky, and their number comes out smaller than the games show. The fog
+    // hides a part of the number.
     let left = 1.0 - hidden_sky(to.y, values);
     return vec4(mixed(to_light(star * left)), 0.0);
 }

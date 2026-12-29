@@ -259,5 +259,22 @@ fn stars(shown: &mut Shown, up: &CameraState) {
     is(with(shown, up, night(Some(above))), without);
     let beside = with(shown, up, night(Some(Vec3::new(0.1, 1.0, 0.0).normalize())));
     assert!(number(beside).x > number(without).x + 0.1);
+
+    // Without Hdr no pass turns the picture, so the light of the stars is added to the light of the sky and their number
+    // comes out smaller, as `night.wesl` says.
     shown.keeps_what_is_bright(false);
+    let plain = with(
+        shown,
+        up,
+        DomeState {
+            night: None,
+            ..night(None)
+        },
+    );
+    let more = number(with(shown, up, night(None))) - number(plain);
+    let want = number(plain + light(Vec3::splat(of_a_star))) - number(plain);
+    assert!(
+        (more - want).abs().max_element() < 0.01,
+        "{more} for {want}"
+    );
 }

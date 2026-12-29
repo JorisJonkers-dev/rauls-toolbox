@@ -133,6 +133,42 @@ pub fn the_sky_and_the_sun() {
     );
 }
 
+/// Water that hides nothing, because its record says that it mirrors no light from above and is clear, still shows the sun that
+/// its waves give back. What the sun adds hides nothing, so it is not lost where the water hides all of nothing.
+pub fn the_sun_on_clear_water() {
+    let mut look = still();
+    look.opacity = 0.0;
+    look.fog_above.amount = 0.0;
+    look.mirrored = 0.0;
+    look.mirrored_from_side = 1.0;
+    look.sun = 5000.0;
+    let mut lake = Lake::new().with(level(0.0, look));
+    let straight_down = Quat::from_rotation_x(-FRAC_PI_2);
+    let middle = |lake: &mut Lake| {
+        at(
+            &lake.picture(Vec3::Y * 2.0, straight_down),
+            SIDE / 2,
+            SIDE / 2,
+        )
+    };
+    let plain = middle(&mut lake);
+    // The sun is barely above the horizon, so a slope that lies flat gives it back to an eye straight above.
+    let up = 10.0_f32.to_radians();
+    let to_sun = Vec3::new(up.cos(), up.sin(), 0.0);
+    let sun = DirectionalLight {
+        illuminance: 100_000.0,
+        ..DirectionalLight::default()
+    };
+    lake.0
+        .world_mut()
+        .spawn((sun, Transform::default().looking_to(-to_sun, Vec3::Y)));
+    let bright = middle(&mut lake);
+    assert!(
+        (0..3).all(|colour| bright[colour] > plain[colour] + 100),
+        "the sun: {bright:?} over {plain:?}"
+    );
+}
+
 /// The same light comes from the moon once and from the sun once. The path of the moon is seen, and it is darker than the moon, whose
 /// disc is white here. That of the sun is as bright as a screen can be.
 pub fn the_path_of_the_moon() {

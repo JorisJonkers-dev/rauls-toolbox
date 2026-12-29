@@ -122,9 +122,12 @@ impl Material for DomeMaterial {
         _: &MaterialPipeline,
         descriptor: &mut RenderPipelineDescriptor,
         layout: &MeshVertexBufferLayoutRef,
-        _: MaterialPipelineKey<Self>,
+        key: MaterialPipelineKey<Self>,
     ) -> Result<(), SpecializedMeshPipelineError> {
-        far_away(descriptor, layout, Mesh::ATTRIBUTE_COLOR)
+        far_away(descriptor, layout, Mesh::ATTRIBUTE_COLOR)?;
+        // Their pass is the one that mixes numbers, and without this word they would add light to the numbers of the picture.
+        mixture::draw(descriptor, key.mesh_key);
+        Ok(())
     }
 }
 

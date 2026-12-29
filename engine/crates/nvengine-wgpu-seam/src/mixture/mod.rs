@@ -56,8 +56,9 @@ pub const PASSES: [&str; 2] = ["to_numbers", "to_light_again"];
 
 /// The picture of a camera with `Hdr`.
 const FORMAT: TextureFormat = TextureFormat::Rgba16Float;
-/// The numbers of the picture before the first pass. A step of a screen is enough, because they only say which colour a flame has.
-const FORMAT_BEFORE: TextureFormat = TextureFormat::Rgba8Unorm;
+/// The numbers of the picture before the first pass. They can be more than 1 where the sky is brighter than white, and what
+/// shines by itself is told apart from them by how much it differs from them.
+const FORMAT_BEFORE: TextureFormat = TextureFormat::Rgba16Float;
 
 /// The pass that gives the picture its light back. What draws into the picture after everything that is seen through comes after it.
 #[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]

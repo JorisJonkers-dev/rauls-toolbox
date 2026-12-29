@@ -385,6 +385,37 @@ impl Shown {
             self.empty();
         }
     }
+
+    /// A marked flame of another colour before a sky that is brighter than white keeps its colour and its strength, because the
+    /// numbers of the sky before it are kept as they are and not cut off at white.
+    fn keeps_its_colour_before_a_bright_sky(&mut self) {
+        let sky = [2.0, 0.5, 0.25];
+        let light = [0.1, 0.4, 0.2];
+        self.app.insert_resource(AddsLight(true));
+        // It comes before the walls of the rows, so that it alone is behind the flame.
+        let wall = self.put((Kind::Wall, sky, 1.0), Vec2::ZERO, Vec2::splat(2.0), 9.0);
+        self.cards.push(wall);
+        let flame = self.put(
+            (Kind::Flame, light.map(to_number), 1.0),
+            Vec2::ZERO,
+            Vec2::splat(0.2),
+            4.0,
+        );
+        self.cards.push(flame);
+        let picture = alone::picture(&mut self.app);
+        let side = SIDE as usize;
+        let seen = picture[side / 2 * side + side / 2];
+        let want = [0, 1, 2].map(|colour| {
+            let both = to_light(sky[colour]) + light[colour];
+            255.0 * to_number(both).min(1.0)
+        });
+        assert!(
+            (0..3).all(|colour| (f32::from(seen[colour]) - want[colour]).abs() <= 2.0),
+            "{seen:?} and not {want:?}"
+        );
+        assert_eq!(seen[3], u8::MAX, "the mark of the flame is gone");
+        self.empty();
+    }
 }
 
 fn numbers_are_mixed() {
@@ -398,6 +429,7 @@ fn numbers_are_mixed() {
     shown.is("with Hdr", Mixes::Numbers, whole);
     shown.is("flames add light", Mixes::NumbersAndLight, whole);
     shown.has_yellow_hearts();
+    shown.keeps_its_colour_before_a_bright_sky();
     assert_eq!(alone::picture(&mut shown.app), walls, "without a card");
 
     shown.draws(Some(SIDE / 2));

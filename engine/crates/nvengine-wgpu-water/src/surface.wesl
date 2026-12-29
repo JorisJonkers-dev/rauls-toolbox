@@ -363,13 +363,16 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let sparks = glitter(in.world_position, in.position.xy, normal, to_eye, surface.unseen) * water.below.w;
     let sparks_here = added_behind_fog(sparks, place, view.world_position, values);
 
-    let seen = above * mirrored + sparks_here * at_shore + lit * hidden * (1.0 - mirrored);
+    let body = above * mirrored + lit * hidden * (1.0 - mirrored);
     let through = (1.0 - mirrored) * (1.0 - hidden);
     @if(BENDS) {
         let part = ground.pixel / vec2<f32>(textureDimensions(view_transmission_texture));
         let behind = textureSampleLevel(view_transmission_texture, view_transmission_sampler, part, 0.0).rgb;
-        return vec4(seen + behind * through, 1.0);
+        return vec4(body + sparks_here * at_shore + behind * through, 1.0);
     }
     let hides = 1.0 - through;
-    return vec4(mixed(seen / max(hides, 1.0e-4)) * hides, hides);
+    // What the sun and the moon add on the waves hides nothing of what is behind it, so it is not divided by the share that the
+    // water hides. It would be lost where the water hides nothing, as it is when a record says that it mirrors all of the light
+    // from the side.
+    return vec4(mixed(body / max(hides, 1.0e-4)) * hides + mixed(sparks_here * at_shore), hides);
 }
