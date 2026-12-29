@@ -198,8 +198,18 @@ fn strips_and_segmented_shapes_give_triangles_like_any_shape() {
         segments
     };
     assert_eq!(segments_of(&table(0, 1)), [0, 1]);
-    // A table that does not cover the triangles, or not in their order, or that ends early, is none.
-    for damaged in [table(0, 2), table(3, 1), vec![2, 0, 0, 0], Vec::new()] {
+    // A table that does not cover the triangles, or not in their order, or that ends early, is none. So is one with
+    // more segments than the sixteen cells of a block, for its numbers would not fit the bits the drawer has for them.
+    let mut seventeen = vec![17, 0, 0, 0];
+    seventeen.extend(std::iter::repeat_n(&[0; 9][..], 16).flatten());
+    seventeen.extend_from_slice(&[0, 0, 0, 0, 0, 1, 0, 0, 0]);
+    for damaged in [
+        table(0, 2),
+        table(3, 1),
+        vec![2, 0, 0, 0],
+        Vec::new(),
+        seventeen,
+    ] {
         assert_eq!(segments_of(&damaged), [0_u32; 0]);
     }
 }

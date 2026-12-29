@@ -707,6 +707,11 @@ pub(crate) const fn misfit(block: usize) -> ModelError {
 /// has. An empty one begins nowhere (row `game-object-block-segments`). Nothing when they are not one after the other.
 fn read_segments(table: &mut Reader<'_>) -> crate::error::Result<Vec<u32>> {
     let count = table.count32("segments", 9)?;
+    // A segment is a cell of a block, of which there are sixteen: row `game-object-block-segments`. A longer table is
+    // damaged, and an empty one leaves the part undivided, like the other malformed tables below.
+    if count > crate::object::SEGMENTS {
+        return Ok(Vec::new());
+    }
     let mut segments = Vec::with_capacity(count);
     let mut before = 0_u32;
     for _ in 0..count {
