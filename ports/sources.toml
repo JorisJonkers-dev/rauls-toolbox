@@ -2,8 +2,9 @@
 #
 # Every project this repository may take work from, or must stay away from.
 # docs/PLAN.md, sections 5 and 13, explains the rules. Licences were read on 2026-12-13, except
-# those whose notes say "recorded from the nv-rs register": they stand as that register recorded
-# them on 2026-12-14 and have not been read here yet.
+# those whose notes name another day on which their LICENSE was read, and those whose notes say
+# "recorded from the nv-rs register": they stand as that register recorded them on 2026-12-14 and
+# have not been read here yet.
 #
 # Keys of a source:
 #   url             Where the source lives.
@@ -302,7 +303,7 @@ url = "https://github.com/anhatthezoo/AnhNVSE"
 license = "GPL-3.0-only"
 tier = "B"
 take = "Script functions whose bodies are the author's own logic, piece by piece (ADR 0048)."
-notes = "Licence recorded from the nv-rs register on 2026-12-14, not yet read here. Same review as JIP LN."
+notes = "Its LICENSE read on 2026-12-27. Same review as JIP LN."
 excluded_paths = [
     "nvse/**",
     "common/**",
@@ -313,14 +314,14 @@ url = "https://github.com/jazzisparis/UIO-User-Interface-Organizer"
 license = "MIT"
 tier = "B"
 take = "How menu XML of several mods is merged, piece by piece (ADR 0048)."
-notes = "Licence recorded from the nv-rs register on 2026-12-14, not yet read here. Same review as JIP LN."
+notes = "Its LICENSE read on 2026-12-27. Same review as JIP LN."
 
 [sources.depth-resolve]
 url = "https://github.com/pr0bability/fnv-depth-resolve"
 license = "GPL-3.0-only"
 tier = "B"
 take = "The depth resolve graphics plugin, piece by piece, from its published source (ADR 0048)."
-notes = "Licence recorded from the nv-rs register on 2026-12-14 as GPL-3.0, not yet read here; only or or-later is not known. Never from its DLL or compiled shaders. It hooks the game's rendering, so a piece passes review only if it holds no body of a game function, no game class layout as code and no address."
+notes = "Its LICENSE read on 2026-12-27 as GPL-3.0; only or or-later is not known. Never from its DLL or compiled shaders. It hooks the game's rendering, so a piece passes review only if it holds no body of a game function, no game class layout as code and no address."
 
 [sources.libvorbis]
 url = "https://github.com/xiph/vorbis"
@@ -341,7 +342,7 @@ url = "https://github.com/ModdingLinked/Stewie-Tweaks-INIs"
 license = "MIT"
 tier = "B"
 take = "Setting names and values for the lStewieAl's Tweaks rebuild; never its comments."
-notes = "Licence recorded from the nv-rs register on 2026-12-14, not yet read here. A data source for a spec, not code. The comments in the files are the plugin author's own text, whose licence is not stated, so they are reworded and cited, never copied."
+notes = "Its LICENSE read on 2026-12-27. A data source for a spec, not code. The comments in the files are the plugin author's own text, whose licence is not stated, so they are reworded and cited, never copied."
 
 [sources.wine]
 url = "https://gitlab.winehq.org/wine/wine"
