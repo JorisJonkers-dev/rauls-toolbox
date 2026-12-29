@@ -154,7 +154,15 @@ impl SunPlace {
         let on_the_way = |from: f32, to: f32| ((self.height - from) / (to - from)).clamp(0.0, 1.0);
         if self.height <= HIGH {
             let share = on_the_way(LOW, HIGH);
-            return [(TimeOfDay::Day, share), (low, 1.0 - share)];
+            // On a day on which the sun does not get this high, the low time keeps no share at the highest
+            // point of the day, so that the colours of the rising and of the setting sun meet there and do
+            // not jump at noon.
+            let rest = if self.highest > 0.0 && self.highest <= HIGH {
+                ((1.0 - share) * (1.0 - self.height / self.highest)).clamp(0.0, 1.0)
+            } else {
+                1.0 - share
+            };
+            return [(TimeOfDay::Day, 1.0 - rest), (low, rest)];
         }
         // On a day on which it does not get this high there is no noon.
         let share = on_the_way(HIGH, self.highest.max(HIGH + 1.0));
