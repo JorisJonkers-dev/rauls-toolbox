@@ -140,9 +140,14 @@ impl Lies {
     }
 }
 
-/// The tiles whose material differs: their textures, one for each slot, their flag for a spot of light or for a
-/// glow from outside, and their numbers.
-fn different() -> [Vec<([&'static str; 3], Option<ShaderFlag>, Material)>; 2] {
+/// A tile whose material differs: its textures, one for each slot, its flag for a spot of light or for a glow from
+/// outside, and its numbers.
+type Tile = ([&'static str; 3], Option<ShaderFlag>, Material);
+
+/// The tiles whose material differs, in two rows.
+fn different() -> [Vec<Tile>; 2] {
+    const SPOT: Option<ShaderFlag> = Some(ShaderFlag::SPECULAR);
+    const OUTSIDE: Option<ShaderFlag> = Some(ShaderFlag::OUTSIDE_GLOW);
     let spot = |glossiness, specular| Material {
         glossiness,
         specular,
@@ -158,8 +163,6 @@ fn different() -> [Vec<([&'static str; 3], Option<ShaderFlag>, Material)>; 2] {
         ..glow(1.0, 8.0)
     };
     let white = [1.0; 3];
-    const SPOT: Option<ShaderFlag> = Some(ShaderFlag::SPECULAR);
-    const OUTSIDE: Option<ShaderFlag> = Some(ShaderFlag::OUTSIDE_GLOW);
     [
         vec![
             (["black", "shiny", ""], SPOT, spot(200.0, white)),
@@ -201,6 +204,10 @@ const GREY: Vec3 = Vec3::splat(HALF_STORED);
 const HALF_STORED: f32 = 0.215_861;
 
 /// A tile without light that is mixed with what is under it.
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "each bool is one switch of a tile"
+)]
 struct Mixed {
     /// The number of what it is multiplied with, and that of what is behind it.
     factors: [u16; 2],
@@ -678,6 +685,10 @@ fn number(light: Vec3) -> Vec3 {
 #[derive(Resource)]
 struct AddsLight(bool);
 
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "Bevy hands a system its parameters by value"
+)]
 fn add_light(adds: Res<'_, AddsLight>, mut values: ResMut<'_, ViewValues>) {
     values.adds_light = adds.0;
 }
