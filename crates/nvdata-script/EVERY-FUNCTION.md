@@ -12,7 +12,7 @@ A function with several origins counts for each of them, and once under **All**.
 
 | Origin | Id | Functions | With a row | With a body | Page wanted |
 | --- | --- | ---: | ---: | ---: | ---: |
-| The game | `vanilla` | 264 | 22 | 16 | 258 |
+| The game | `vanilla` | 399 | 270 | 16 | 393 |
 | JIP LN NVSE | `jip-ln` | 1050 | 72 | 47 | 0 |
 | xNVSE | `xnvse` | 602 | 132 | 0 | 0 |
 | JohnnyGuitar NVSE | `johnnyguitar` | 359 | 24 | 18 | 0 |
@@ -36,23 +36,23 @@ A function with several origins counts for each of them, and once under **All**.
 | Climate Control NVSE | `climate-control` | 1 | 1 | 1 | 0 |
 | PostalOut NVSE | `postalout` | 1 | 0 | 0 | 0 |
 | lStewieAl's Tweaks | `tweaks` | 1 | 0 | 0 | 0 |
-| **All** | | 3034 | 255 | 83 | 258 |
+| **All** | | 3169 | 503 | 83 | 393 |
 
 | Order | Family | Functions | With a row | With a body | Page wanted |
 | ---: | --- | ---: | ---: | ---: | ---: |
-| 1 | Arrays, strings, maths, bits | 278 | 28 | 0 | 1 |
-| 2 | Script, user functions, events | 130 | 2 | 1 | 2 |
-| 3 | Files, INI, plugins, settings | 187 | 29 | 0 | 8 |
+| 1 | Arrays, strings, maths, bits | 278 | 29 | 0 | 1 |
+| 2 | Script, user functions, events | 133 | 5 | 1 | 5 |
+| 3 | Files, INI, plugins, settings | 192 | 41 | 0 | 13 |
 | 4 | Mod data in the save | 26 | 10 | 0 | 0 |
-| 5 | UI, menus, HUD, messages | 239 | 12 | 1 | 2 |
-| 6 | Input: keys, controller, hotkeys | 72 | 20 | 0 | 0 |
-| 7 | Inventory, items, lists, recipes | 226 | 24 | 3 | 22 |
-| 8 | Actors, their values, perks, factions, AI | 553 | 11 | 0 | 145 |
-| 9 | References, cells, worldspaces, movement | 295 | 21 | 11 | 32 |
-| 10 | Weapons, armour, ammunition, projectiles | 305 | 8 | 0 | 9 |
-| 11 | Effects, quests, dialogue | 127 | 15 | 8 | 23 |
-| 12 | Sound, music, radio | 73 | 1 | 0 | 0 |
-| 13 | Weather, light, water, textures, grass | 176 | 57 | 57 | 14 |
+| 5 | UI, menus, HUD, messages | 247 | 20 | 1 | 10 |
+| 6 | Input: keys, controller, hotkeys | 75 | 23 | 0 | 3 |
+| 7 | Inventory, items, lists, recipes | 244 | 50 | 3 | 40 |
+| 8 | Actors, their values, perks, factions, AI | 598 | 117 | 0 | 190 |
+| 9 | References, cells, worldspaces, movement | 324 | 71 | 11 | 61 |
+| 10 | Weapons, armour, ammunition, projectiles | 308 | 16 | 0 | 12 |
+| 11 | Effects, quests, dialogue | 144 | 38 | 8 | 40 |
+| 12 | Sound, music, radio | 76 | 4 | 0 | 3 |
+| 13 | Weather, light, water, textures, grass | 177 | 62 | 57 | 15 |
 | 14 | Not sorted on the wiki | 347 | 17 | 2 | 0 |
 
 ## 1. Arrays, strings, maths, bits
@@ -186,7 +186,7 @@ A function with several origins counts for each of them, and once under **All**.
 | [`GetRaceHairs`](https://geckwiki.com/index.php?title=GetRaceHairs) | xnvse | no row |
 | [`GetRaceName`](https://geckwiki.com/index.php?title=GetRaceName) | xnvse | no row |
 | [`GetRandomizerSeed`](https://geckwiki.com/index.php?title=GetRandomizerSeed) | showoff | no row |
-| `GetRandomPercent`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `GetRandomPercent`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | [`GetRandomPercentSeeded`](https://geckwiki.com/index.php?title=GetRandomPercentSeeded) | showoff | no row |
 | [`GetRefs`](https://geckwiki.com/index.php?title=GetRefs) | xnvse | no row |
 | [`GetRefsInCell`](https://geckwiki.com/index.php?title=GetRefsInCell) | xnvse | no row |
@@ -361,6 +361,7 @@ A function with several origins counts for each of them, and once under **All**.
 | [`EvaluateString`](https://geckwiki.com/index.php?title=EvaluateString) | ppnvse | no row |
 | [`FakeScriptEvent`](https://geckwiki.com/index.php?title=FakeScriptEvent) | jip-ln | no row |
 | [`ForEach`](https://geckwiki.com/index.php?title=ForEach) | xnvse | no row |
+| `GetActionRef`, page wanted, [named here](https://geckwiki.com/index.php?title=OnTrigger) | vanilla | row |
 | [`GetAgeClass`](https://geckwiki.com/index.php?title=GetAgeClass) | xnvse | no row |
 | [`GetAmmoSpeed`](https://geckwiki.com/index.php?title=GetAmmoSpeed) | xnvse | no row |
 | [`GetArrayVariable`](https://geckwiki.com/index.php?title=GetArrayVariable) | xnvse | no row |
@@ -390,6 +391,7 @@ A function with several origins counts for each of them, and once under **All**.
 | [`GetScriptDisabled`](https://geckwiki.com/index.php?title=GetScriptDisabled) | jip-ln | no row |
 | [`GetScriptEventDisabled`](https://geckwiki.com/index.php?title=GetScriptEventDisabled) | jip-ln | no row |
 | `GetScriptVariable`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `GetSelf`, page wanted, [named here](https://geckwiki.com/index.php?title=Calling_reference) | vanilla | row |
 | [`GetTFC`](https://geckwiki.com/index.php?title=GetTFC) | xnvse | no row |
 | [`GetVariable`](https://geckwiki.com/index.php?title=GetVariable) | xnvse | no row |
 | [`GetWeaponCanUseAmmo`](https://geckwiki.com/index.php?title=GetWeaponCanUseAmmo) | xnvse | no row |
@@ -399,6 +401,7 @@ A function with several origins counts for each of them, and once under **All**.
 | [`HasScriptCommand`](https://geckwiki.com/index.php?title=HasScriptCommand) | xnvse | no row |
 | [`HasVariable`](https://geckwiki.com/index.php?title=HasVariable) | xnvse | no row |
 | [`HasVariableAdded`](https://geckwiki.com/index.php?title=HasVariableAdded) | jip-ln | no row |
+| `IsActionRef`, page wanted, [named here](https://geckwiki.com/index.php?title=OnTrigger) | vanilla | row |
 | [`IsEquippedAmmoInList`](https://geckwiki.com/index.php?title=IsEquippedAmmoInList) | xnvse | no row |
 | [`IsEventHandlerFirst`](https://geckwiki.com/index.php?title=IsEventHandlerFirst) | xnvse | no row |
 | [`IsEventHandlerLast`](https://geckwiki.com/index.php?title=IsEventHandlerLast) | xnvse | no row |
@@ -479,6 +482,7 @@ A function with several origins counts for each of them, and once under **All**.
 | --- | --- | --- |
 | [`AsmBreak`](https://geckwiki.com/index.php?title=AsmBreak) | johnnyguitar | no row |
 | [`Assert`](https://geckwiki.com/index.php?title=Assert) | xnvse | no row |
+| `Autosave`, page wanted, [named here](https://geckwiki.com/index.php?title=LoadGame) | vanilla | row |
 | [`AX_Dump`](https://geckwiki.com/index.php?title=AX_Dump) | ppnvse | no row |
 | [`AX_Erase`](https://geckwiki.com/index.php?title=AX_Erase) | ppnvse | no row |
 | [`AX_Exists`](https://geckwiki.com/index.php?title=AX_Exists) | ppnvse | no row |
@@ -518,12 +522,13 @@ A function with several origins counts for each of them, and once under **All**.
 | [`ExcelWriteFloat`](https://geckwiki.com/index.php?title=ExcelWriteFloat) | sup | no row |
 | [`ExcelWriteString`](https://geckwiki.com/index.php?title=ExcelWriteString) | sup | no row |
 | [`FileExists`](https://geckwiki.com/index.php?title=FileExists) | jip-ln, command-extender | row |
+| `ForceSave`, page wanted, [named here](https://geckwiki.com/index.php?title=LoadGame) | vanilla | row |
 | [`FreezeAmmoRegen`](https://geckwiki.com/index.php?title=FreezeAmmoRegen) | showoff | no row |
 | [`GameGetSecondsPassed`](https://geckwiki.com/index.php?title=GameGetSecondsPassed) | johnnyguitar | no row |
 | [`GetCallingScript`](https://geckwiki.com/index.php?title=GetCallingScript) | xnvse | no row |
 | [`GetConsoleOutputFileName`](https://geckwiki.com/index.php?title=GetConsoleOutputFileName) | xnvse | no row |
-| `GetCurrentTime`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
-| `GetDayOfWeek`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `GetCurrentTime`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
+| `GetDayOfWeek`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | [`GetDebugMode`](https://geckwiki.com/index.php?title=GetDebugMode) | xnvse, fose | row |
 | [`GetDebugModeState`](https://geckwiki.com/index.php?title=GetDebugModeState) | jip-ln, command-extender | no row |
 | [`GetDebugSelection`](https://geckwiki.com/index.php?title=GetDebugSelection) | xnvse | no row |
@@ -542,9 +547,10 @@ A function with several origins counts for each of them, and once under **All**.
 | [`GetFOSEBeta`](https://fose.silverlock.org/fose_command_doc.html) | fose | no row |
 | [`GetFOSERevision`](https://fose.silverlock.org/fose_command_doc.html) | fose | no row |
 | [`GetFOSEVersion`](https://fose.silverlock.org/fose_command_doc.html) | fose | no row |
+| `GetGameSetting`, page wanted, [named here](https://geckwiki.com/index.php?title=GetNumericGameSetting) | vanilla | row |
 | [`GetGameSettings`](https://geckwiki.com/index.php?title=GetGameSettings) | jip-ln | no row |
 | [`GetGlobalRef`](https://geckwiki.com/index.php?title=GetGlobalRef) | jip-ln, command-extender | no row |
-| `GetGlobalValue`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `GetGlobalValue`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | [`GetGlobalVariable`](https://geckwiki.com/index.php?title=GetGlobalVariable) | jip-ln, command-extender | row |
 | [`GetINIFloat`](https://geckwiki.com/index.php?title=GetINIFloat) | jip-ln, command-extender | row |
 | [`GetINIFloatOrCreate_Cached`](https://geckwiki.com/index.php?title=GetINIFloatOrCreate_Cached) | showoff | no row |
@@ -577,7 +583,7 @@ A function with several origins counts for each of them, and once under **All**.
 | [`GetRaceHeadModelPath`](https://geckwiki.com/index.php?title=GetRaceHeadModelPath) | johnnyguitar | no row |
 | [`GetRandomInRange`](https://geckwiki.com/index.php?title=GetRandomInRange) | jip-ln | no row |
 | [`GetSavedSaveSize`](https://geckwiki.com/index.php?title=GetSavedSaveSize) | sup | no row |
-| `GetSecondsPassed`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `GetSecondsPassed`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | [`GetSelfModIndex`](https://geckwiki.com/index.php?title=GetSelfModIndex) | jip-ln | no row |
 | [`GetSessionTime`](https://geckwiki.com/index.php?title=GetSessionTime) | jip-ln | no row |
 | [`GetShowOffDebugMode`](https://geckwiki.com/index.php?title=GetShowOffDebugMode) | showoff | no row |
@@ -598,11 +604,11 @@ A function with several origins counts for each of them, and once under **All**.
 | [`IsPersistent`](https://geckwiki.com/index.php?title=IsPersistent) | xnvse, fose | row |
 | [`IsPluginInstalled`](https://geckwiki.com/index.php?title=IsPluginInstalled) | xnvse | row |
 | [`IsProgramRunning`](https://geckwiki.com/index.php?title=IsProgramRunning) | sup | no row |
-| `IsPS3`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `IsPS3`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | [`IsReference`](https://geckwiki.com/index.php?title=IsReference) | xnvse, fose | row |
 | `IsTimePassing`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
-| `IsWin32`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
-| `IsXBox`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `IsWin32`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
+| `IsXBox`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | [`MD5File`](https://geckwiki.com/index.php?title=MD5File) | johnnyguitar | no row |
 | [`MessageBoxEx`](https://geckwiki.com/index.php?title=MessageBoxEx) | xnvse, butcherpete-fose | no row |
 | [`MessageEx`](https://geckwiki.com/index.php?title=MessageEx) | xnvse | no row |
@@ -639,6 +645,7 @@ A function with several origins counts for each of them, and once under **All**.
 | [`SetBipedIconPathAlt`](https://geckwiki.com/index.php?title=SetBipedIconPathAlt) | johnnyguitar, butcherpete-fose | no row |
 | [`SetDebugMode`](https://geckwiki.com/index.php?title=SetDebugMode) | xnvse, fose | row |
 | [`SetGlobalRef`](https://geckwiki.com/index.php?title=SetGlobalRef) | jip-ln, command-extender | no row |
+| `SetGlobalTimeMultiplier`, page wanted, [named here](https://geckwiki.com/index.php?title=GetGlobalTimeMultiplier) | vanilla | row |
 | [`SetGlobalValue`](https://geckwiki.com/index.php?title=SetGlobalValue) | jip-ln | no row |
 | [`SetGlobalVariable`](https://geckwiki.com/index.php?title=SetGlobalVariable) | jip-ln, command-extender | no row |
 | [`SetINIFloat`](https://geckwiki.com/index.php?title=SetINIFloat) | jip-ln, command-extender | row |
@@ -656,6 +663,7 @@ A function with several origins counts for each of them, and once under **All**.
 | [`SortUIListBox`](https://geckwiki.com/index.php?title=SortUIListBox) | xnvse | no row |
 | [`StewieGetValue`](https://geckwiki.com/index.php?title=StewieGetValue) | tweaks | no row |
 | [`StringToRef`](https://geckwiki.com/index.php?title=StringToRef) | jip-ln | no row |
+| `SystemSave`, page wanted, [named here](https://geckwiki.com/index.php?title=ToggleDisableSaves) | vanilla | row |
 | [`TestExpr`](https://geckwiki.com/index.php?title=TestExpr) | xnvse | no row |
 | [`ToggleDisableSaves`](https://geckwiki.com/index.php?title=ToggleDisableSaves) | johnnyguitar | no row |
 | [`TypeOf`](https://geckwiki.com/index.php?title=TypeOf) | xnvse | no row |
@@ -756,6 +764,7 @@ A function with several origins counts for each of them, and once under **All**.
 | [`DumpTileInfoAll`](https://geckwiki.com/index.php?title=DumpTileInfoAll) | sup | no row |
 | [`DumpTileInfoToArray`](https://geckwiki.com/index.php?title=DumpTileInfoToArray) | sup | no row |
 | [`EnableMenuArrowKeys`](https://geckwiki.com/index.php?title=EnableMenuArrowKeys) | johnnyguitar | no row |
+| `ForceTerminalBack`, page wanted, [named here](https://www.nexusmods.com/newvegas/mods/66347) | vanilla | row |
 | [`GetActiveMenuMode`](https://geckwiki.com/index.php?title=GetActiveMenuMode) | jip-ln, butcherpete-fose | row |
 | [`GetActiveUIComponentFullName`](https://geckwiki.com/index.php?title=GetActiveUIComponentFullName) | jip-ln | no row |
 | [`GetActiveUIComponentID`](https://geckwiki.com/index.php?title=GetActiveUIComponentID) | jip-ln | no row |
@@ -887,6 +896,7 @@ A function with several origins counts for each of them, and once under **All**.
 | [`SetLoadScreenTexture`](https://geckwiki.com/index.php?title=SetLoadScreenTexture) | jip-ln | no row |
 | [`SetLoadScreenType`](https://geckwiki.com/index.php?title=SetLoadScreenType) | jip-ln | no row |
 | [`SetLoadScreenTypeTextRGB`](https://geckwiki.com/index.php?title=SetLoadScreenTypeTextRGB) | jip-ln | no row |
+| `SetLocationSpecificLoadScreensOnly`, page wanted, [named here](https://geckwiki.com/index.php?title=GetLocationSpecificLoadScreensOnly) | vanilla | row |
 | [`SetMCMFloat`](https://geckwiki.com/index.php?title=SetMCMFloat) | mcm | no row |
 | [`SetMCMFloatMass`](https://geckwiki.com/index.php?title=SetMCMFloatMass) | mcm | no row |
 | [`SetMCMModList`](https://geckwiki.com/index.php?title=SetMCMModList) | mcm | no row |
@@ -921,10 +931,16 @@ A function with several origins counts for each of them, and once under **All**.
 | [`SetUIStringReveal`](https://geckwiki.com/index.php?title=SetUIStringReveal) | cacheui | no row |
 | [`SetUITexOffset`](https://geckwiki.com/index.php?title=SetUITexOffset) | itr-nvse | no row |
 | [`SetUITypewriter`](https://geckwiki.com/index.php?title=SetUITypewriter) | cacheui | no row |
+| `ShowAllMapMarkers`, page wanted, [named here](https://geckwiki.com/index.php?title=SetMapMarkerTravel) | vanilla | row |
+| `ShowBarberMenu`, page wanted, [named here](https://geckwiki.com/index.php?title=ShowBarberMenuEx) | vanilla | row |
 | [`ShowLevelUpMenu`](https://geckwiki.com/index.php?title=ShowLevelUpMenu) | xnvse, command-extender | no row |
+| `ShowMap`, page wanted, [named here](https://geckwiki.com/index.php?title=SetMapMarkerTravel) | vanilla | row |
 | `ShowMessage`, page wanted, [named here](https://geckwiki.com/index.php?title=Adding_an_Options_Menu) | vanilla | body |
 | [`ShowPauseMenu`](https://geckwiki.com/index.php?title=ShowPauseMenu) | showoff | no row |
+| `ShowPlasticSurgeonMenu`, page wanted, [named here](https://geckwiki.com/index.php?title=ShowBarberMenuEx) | vanilla | row |
 | [`ShowQuantityMenu`](https://geckwiki.com/index.php?title=ShowQuantityMenu) | jip-ln | no row |
+| `ShowRaceMenu`, page wanted, [named here](https://geckwiki.com/index.php?title=MenuMode_(Function)) | vanilla | row |
+| `ShowSleepWaitMenu`, page wanted, [named here](https://www.nexusmods.com/newvegas/mods/72541) | vanilla | row |
 | [`ShowTextInputMenu`](https://geckwiki.com/index.php?title=ShowTextInputMenu) | jip-ln | no row |
 | [`ToggleCraftingMessages`](https://geckwiki.com/index.php?title=ToggleCraftingMessages) | jip-ln | no row |
 | [`ToggleHUDCursor`](https://geckwiki.com/index.php?title=ToggleHUDCursor) | jip-ln | no row |
@@ -950,14 +966,17 @@ A function with several origins counts for each of them, and once under **All**.
 | [`DisableControl`](https://geckwiki.com/index.php?title=DisableControl) | xnvse, fose | row |
 | [`DisableKey`](https://geckwiki.com/index.php?title=DisableKey) | xnvse, fose | row |
 | [`DisableKeyEx`](https://geckwiki.com/index.php?title=DisableKeyEx) | itr-nvse | no row |
+| `DisablePlayerControls`, page wanted, [named here](https://geckwiki.com/index.php?title=IsPlayerLookingAround) | vanilla | row |
 | [`DisableTrigger`](https://geckwiki.com/index.php?title=DisableTrigger) | jip-ln, command-extender | no row |
 | [`EnableButton`](https://geckwiki.com/index.php?title=EnableButton) | jip-ln, command-extender | no row |
 | [`EnableControl`](https://geckwiki.com/index.php?title=EnableControl) | xnvse, fose | row |
 | [`EnableKey`](https://geckwiki.com/index.php?title=EnableKey) | xnvse, fose | row |
 | [`EnableKeyEx`](https://geckwiki.com/index.php?title=EnableKeyEx) | itr-nvse | no row |
+| `EnablePlayerControls`, page wanted, [named here](https://geckwiki.com/index.php?title=ToggleVanityWheel) | vanilla | row |
 | [`EnableTrigger`](https://geckwiki.com/index.php?title=EnableTrigger) | jip-ln, command-extender | no row |
 | [`FakeMouseMovement`](https://geckwiki.com/index.php?title=FakeMouseMovement) | sup | no row |
 | [`GetAltControl`](https://geckwiki.com/index.php?title=GetAltControl) | xnvse, fose | row |
+| `GetButtonPressed`, page wanted, [named here](https://geckwiki.com/index.php?title=MessageBoxEx) | vanilla | row |
 | [`GetControl`](https://geckwiki.com/index.php?title=GetControl) | xnvse, fose | row |
 | [`GetControlCodeByID`](https://geckwiki.com/index.php?title=GetControlCodeByID) | jip-pp-ln | no row |
 | [`GetController`](https://geckwiki.com/index.php?title=GetController) | jip-ln, command-extender | no row |
@@ -1021,10 +1040,14 @@ A function with several origins counts for each of them, and once under **All**.
 
 | Function | Origins | State |
 | --- | --- | --- |
+| `AddFormToFormList`, page wanted, [named here](https://geckwiki.com/index.php?title=ListAddForm) | vanilla | row |
 | `AddItem`, page wanted, [named here](https://geckwiki.com/index.php?title=How_to_give_an_NPC_random_but_persistent_clothing) | vanilla | body |
 | [`AddItemAlt`](https://geckwiki.com/index.php?title=AddItemAlt) | jip-ln | no row |
+| `AddItemHealthPercent`, page wanted, [named here](https://geckwiki.com/index.php?title=AddItemHealthPercentOwner) | vanilla | row |
 | [`AddItemHealthPercentOwner`](https://geckwiki.com/index.php?title=AddItemHealthPercentOwner) | xnvse | no row |
 | [`AddItemOwnership`](https://geckwiki.com/index.php?title=AddItemOwnership) | xnvse, butcherpete-fose | no row |
+| `AddItemToLeveledList`, page wanted, [named here](https://geckwiki.com/index.php?title=RemoveFormFromLeveledList) | vanilla | row |
+| `AddNote`, page wanted, [named here](https://geckwiki.com/index.php?title=AddNoteNS) | vanilla | row |
 | [`AddNoteQuest`](https://geckwiki.com/index.php?title=AddNoteQuest) | johnnyguitar | no row |
 | [`AddRecipeCondition`](https://geckwiki.com/index.php?title=AddRecipeCondition) | jip-ln | no row |
 | [`AddRecipeInputForm`](https://geckwiki.com/index.php?title=AddRecipeInputForm) | jip-ln | no row |
@@ -1037,10 +1060,13 @@ A function with several origins counts for each of them, and once under **All**.
 | [`CopyIR`](https://geckwiki.com/index.php?title=CopyIR) | xnvse | no row |
 | [`CopyIRAlt`](https://geckwiki.com/index.php?title=CopyIRAlt) | xnvse | no row |
 | [`CreateTempRef`](https://geckwiki.com/index.php?title=CreateTempRef) | xnvse | no row |
+| `Drop`, page wanted, [named here](https://geckwiki.com/index.php?title=DropAlt) | vanilla | row |
 | [`DropAlt`](https://geckwiki.com/index.php?title=DropAlt) | jip-ln | no row |
+| `DropMe`, page wanted, [named here](https://geckwiki.com/index.php?title=DropMeAlt) | vanilla | row |
 | [`DropMeAlt`](https://geckwiki.com/index.php?title=DropMeAlt) | jip-ln | no row |
 | [`DumpFormList`](https://geckwiki.com/index.php?title=DumpFormList) | showoff | no row |
 | [`DumpLevList`](https://geckwiki.com/index.php?title=DumpLevList) | jip-ln | no row |
+| `EquipItem`, page wanted, [named here](https://geckwiki.com/index.php?title=Force_an_actor_to_equip_new_stuff) | vanilla | row |
 | [`EquipItem2`](https://geckwiki.com/index.php?title=EquipItem2) | xnvse | no row |
 | [`EquipItemAlt`](https://geckwiki.com/index.php?title=EquipItemAlt) | jip-ln, command-extender | no row |
 | [`EquipItemData`](https://geckwiki.com/index.php?title=EquipItemData) | jip-ln | no row |
@@ -1070,26 +1096,29 @@ A function with several origins counts for each of them, and once under **All**.
 | [`GetCasinoReelStops`](https://geckwiki.com/index.php?title=GetCasinoReelStops) | jip-ln | no row |
 | [`GetCasinoShufflePercent`](https://geckwiki.com/index.php?title=GetCasinoShufflePercent) | jip-ln | no row |
 | [`GetCasinoWinnings`](https://geckwiki.com/index.php?title=GetCasinoWinnings) | johnnyguitar | no row |
+| `GetCasinoWinningsLevel`, page wanted, [named here](https://geckwiki.com/index.php?title=GetCasinoBan) | vanilla | row |
 | `GetCasinoWinningStage`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 | [`GetChanceNone`](https://geckwiki.com/index.php?title=GetChanceNone) | jip-ln, command-extender | no row |
 | [`GetChanceNoneGlobal`](https://geckwiki.com/index.php?title=GetChanceNoneGlobal) | jip-ln, command-extender | no row |
+| `GetContainer`, page wanted, [named here](https://geckwiki.com/index.php?title=OnDrop) | vanilla | row |
+| `GetContainerInventoryCount`, page wanted, [named here](https://geckwiki.com/index.php?title=GetInventoryWeight) | vanilla | row |
 | `GetDefaultOpen`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 | [`GetDoorTeleportRot`](https://geckwiki.com/index.php?title=GetDoorTeleportX/Y/Z/Rot) | xnvse | no row |
 | [`GetDoorTeleportX`](https://geckwiki.com/index.php?title=GetDoorTeleportX/Y/Z/Rot) | xnvse | no row |
 | [`GetDoorTeleportY`](https://geckwiki.com/index.php?title=GetDoorTeleportX/Y/Z/Rot) | xnvse | no row |
 | [`GetDoorTeleportZ`](https://geckwiki.com/index.php?title=GetDoorTeleportX/Y/Z/Rot) | xnvse | no row |
-| `GetEquipped`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `GetEquipped`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | [`GetEquippedCurrentHealth`](https://geckwiki.com/index.php?title=GetEquippedCurrentHealth) | xnvse, fose | no row |
 | [`GetEquippedItemRefForItem`](https://geckwiki.com/index.php?title=GetEquippedItemRefForItem) | showoff | no row |
 | [`GetFirstRefForItem`](https://geckwiki.com/index.php?title=GetFirstRefForItem) | xnvse | no row |
 | [`GetFormRecipeOutputs`](https://geckwiki.com/index.php?title=GetFormRecipeOutputs) | jip-ln | no row |
 | [`GetFormRecipes`](https://geckwiki.com/index.php?title=GetFormRecipes) | jip-ln | no row |
 | `GetGold`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
-| `GetHasNote`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `GetHasNote`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | [`GetHotkeyItemRef`](https://geckwiki.com/index.php?title=GetHotkeyItemRef) | jip-ln | no row |
 | [`GetInventoryObject`](https://geckwiki.com/index.php?title=GetInventoryObject) | xnvse, fose | row |
 | [`GetInventoryWeight`](https://geckwiki.com/index.php?title=GetInventoryWeight) | jip-ln, butcherpete-fose | no row |
-| `GetIsLockBroken`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `GetIsLockBroken`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | `GetIsObjectType`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 | `GetIsUsedItem`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 | `GetIsUsedItemEquipType`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
@@ -1105,9 +1134,9 @@ A function with several origins counts for each of them, and once under **All**.
 | [`GetLevItemIndexByLevel`](https://geckwiki.com/index.php?title=GetLevItemIndexByLevel) | jip-ln, command-extender | no row |
 | [`GetLinkedDoor`](https://geckwiki.com/index.php?title=GetLinkedDoor) | xnvse, fose | row |
 | [`GetListForms`](https://geckwiki.com/index.php?title=GetListForms) | xnvse | no row |
-| `GetLocked`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `GetLocked`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | [`GetLockedOut`](https://geckwiki.com/index.php?title=GetLockedOut) | jip-ln | no row |
-| `GetLockLevel`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `GetLockLevel`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | [`GetNextRefForItem`](https://geckwiki.com/index.php?title=GetNextRefForItem) | xnvse | no row |
 | [`GetNoteImage`](https://geckwiki.com/index.php?title=GetNoteImage) | johnnyguitar | no row |
 | [`GetNoteQuestList`](https://geckwiki.com/index.php?title=GetNoteQuestList) | johnnyguitar | no row |
@@ -1122,7 +1151,7 @@ A function with several origins counts for each of them, and once under **All**.
 | [`GetNumItems`](https://geckwiki.com/index.php?title=GetNumItems) | xnvse, fose | row |
 | [`GetNumLevItems`](https://geckwiki.com/index.php?title=GetNumLevItems) | jip-ln, command-extender | no row |
 | [`GetOpenKey`](https://geckwiki.com/index.php?title=GetOpenKey) | xnvse, fose | row |
-| `GetOpenState`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `GetOpenState`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | [`GetOwner`](https://geckwiki.com/index.php?title=GetOwner) | xnvse, fose | row |
 | [`GetPaired`](https://geckwiki.com/index.php?title=GetPaired) | xnvse | no row |
 | [`GetPasswordNote`](https://geckwiki.com/index.php?title=GetPasswordNote) | jip-ln | no row |
@@ -1149,12 +1178,12 @@ A function with several origins counts for each of them, and once under **All**.
 | [`HasOwnership`](https://geckwiki.com/index.php?title=HasOwnership) | xnvse | no row |
 | `IsCellOwner`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 | [`IsEquipped`](https://geckwiki.com/index.php?title=IsEquipped) | xnvse | no row |
-| `IsInList`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `IsInList`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | [`IsInventoryRef`](https://geckwiki.com/index.php?title=IsInventoryRef) | xnvse | no row |
 | [`IsItemUnique`](https://geckwiki.com/index.php?title=IsItemUnique) | jip-ln | no row |
 | [`IsLoadDoor`](https://geckwiki.com/index.php?title=IsLoadDoor) | xnvse, butcherpete-fose | no row |
 | [`IsOwned`](https://geckwiki.com/index.php?title=IsOwned) | xnvse, butcherpete-fose | no row |
-| `IsOwner`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `IsOwner`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | [`IsRefInList`](https://geckwiki.com/index.php?title=IsRefInList) | xnvse, command-extender | row |
 | [`LeveledListAddForm`](https://geckwiki.com/index.php?title=LeveledListAddForm) | jip-ln, command-extender | no row |
 | [`LeveledListClear`](https://geckwiki.com/index.php?title=LeveledListClear) | jip-ln, command-extender | no row |
@@ -1174,16 +1203,21 @@ A function with several origins counts for each of them, and once under **All**.
 | [`ListReplaceForm`](https://geckwiki.com/index.php?title=ListReplaceForm) | xnvse, fose | row |
 | [`ListReplaceNthForm`](https://geckwiki.com/index.php?title=ListReplaceNthForm) | xnvse, fose | row |
 | [`MarkActivatorAshPile`](https://geckwiki.com/index.php?title=MarkActivatorAshPile) | jip-ln | no row |
+| `OpenTeammateContainer`, page wanted, [named here](https://geckwiki.com/index.php?title=GetTeammates) | vanilla | row |
 | [`PlayerHasKey`](https://geckwiki.com/index.php?title=PlayerHasKey) | jip-ln | no row |
 | [`PlayHolotape`](https://geckwiki.com/index.php?title=PlayHolotape) | johnnyguitar | no row |
 | [`RefreshInventoryWeight`](https://geckwiki.com/index.php?title=RefreshInventoryWeight) | jip-pp-ln | no row |
+| `RemoveAllItems`, page wanted, [named here](https://geckwiki.com/index.php?title=GetInvRefsForItem) | vanilla | row |
 | [`RemoveAllItemsShowOff`](https://geckwiki.com/index.php?title=RemoveAllItemsShowOff) | showoff | no row |
+| `RemoveAllTypedItems`, page wanted, [named here](https://geckwiki.com/index.php?title=GetInvRefsForItem) | vanilla | row |
 | [`RemoveFormFromFormList`](https://geckwiki.com/index.php?title=RemoveFormFromFormList) | showoff | no row |
 | [`RemoveFormFromLeveledList`](https://geckwiki.com/index.php?title=RemoveFormFromLeveledList) | showoff | no row |
 | `RemoveItem`, page wanted, [named here](https://geckwiki.com/index.php?title=RemoveItemTarget) | vanilla | body |
 | [`RemoveItemTarget`](https://geckwiki.com/index.php?title=RemoveItemTarget) | jip-ln | no row |
+| `RemoveMe`, page wanted, [named here](https://geckwiki.com/index.php?title=UnequipMe) | vanilla | row |
 | [`RemoveMeIR`](https://geckwiki.com/index.php?title=RemoveMeIR) | xnvse | no row |
 | [`RemoveMeIRAlt`](https://geckwiki.com/index.php?title=RemoveMeIRAlt) | jip-ln | no row |
+| `RemoveNote`, page wanted, [named here](https://geckwiki.com/index.php?title=AddNoteNS) | vanilla | row |
 | [`RemoveNoteQuest`](https://geckwiki.com/index.php?title=RemoveNoteQuest) | johnnyguitar | no row |
 | [`RemoveNthLevItem`](https://geckwiki.com/index.php?title=RemoveNthLevItem) | jip-ln, command-extender | no row |
 | [`RemoveRecipeInputForm`](https://geckwiki.com/index.php?title=RemoveRecipeInputForm) | jip-ln | no row |
@@ -1214,8 +1248,10 @@ A function with several origins counts for each of them, and once under **All**.
 | [`SetHotkeyItemRef`](https://geckwiki.com/index.php?title=SetHotkeyItemRef) | jip-ln | no row |
 | [`SetItemHotkeyIconPath`](https://geckwiki.com/index.php?title=SetItemHotkeyIconPath) | showoff | no row |
 | [`SetItemRefCurrentHealth`](https://geckwiki.com/index.php?title=SetItemRefCurrentHealth) | jip-ln | no row |
+| `SetItemValue`, page wanted, [named here](https://geckwiki.com/index.php?title=SetBaseItemValue) | vanilla | row |
 | [`SetLeveledListFlags`](https://geckwiki.com/index.php?title=SetLeveledListFlags) | jip-ln, command-extender | no row |
 | [`SetLockedOut`](https://geckwiki.com/index.php?title=SetLockedOut) | jip-ln | no row |
+| `SetMerchantContainer`, page wanted, [named here](https://geckwiki.com/index.php?title=GetMerchantContainer) | vanilla | row |
 | [`SetNoteImage`](https://geckwiki.com/index.php?title=SetNoteImage) | johnnyguitar | no row |
 | [`SetNoteRead`](https://geckwiki.com/index.php?title=SetNoteRead) | johnnyguitar, command-extender | no row |
 | [`SetNoteSound`](https://geckwiki.com/index.php?title=SetNoteSound) | johnnyguitar | no row |
@@ -1245,6 +1281,7 @@ A function with several origins counts for each of them, and once under **All**.
 | [`SetWeight`](https://geckwiki.com/index.php?title=SetWeight) | xnvse, fose | row |
 | [`StopHolotape`](https://geckwiki.com/index.php?title=StopHolotape) | johnnyguitar | no row |
 | [`ToggleItemUnique`](https://geckwiki.com/index.php?title=ToggleItemUnique) | jip-ln | no row |
+| `UnequipItem`, page wanted, [named here](https://geckwiki.com/index.php?title=GetEquippedObject) | vanilla | row |
 | [`UnequipItemAlt`](https://geckwiki.com/index.php?title=UnequipItemAlt) | jip-ln | no row |
 | [`UnequipMe`](https://geckwiki.com/index.php?title=UnequipMe) | xnvse | no row |
 
@@ -1256,12 +1293,19 @@ A function with several origins counts for each of them, and once under **All**.
 | [`ActorHasEffect`](https://geckwiki.com/index.php?title=ActorHasEffect) | jip-ln | no row |
 | [`AddBaseEffectListEffect`](https://geckwiki.com/index.php?title=AddBaseEffectListEffect) | jip-ln | no row |
 | [`AddPackageAt`](https://geckwiki.com/index.php?title=AddPackageAt) | xnvse | no row |
+| `AddPerk`, page wanted, [named here](https://geckwiki.com/index.php?title=GetAltPerkRank) | vanilla | row |
+| `AddScriptPackage`, page wanted, [named here](https://geckwiki.com/index.php?title=AddPackageAt) | vanilla | row |
+| `AddSpell`, page wanted, [named here](https://geckwiki.com/index.php?title=AddSpellNS) | vanilla | row |
+| `AddToFaction`, page wanted, [named here](https://geckwiki.com/index.php?title=Adding_items_to_vendors) | vanilla | row |
+| `AttachAshPile`, page wanted, [named here](https://geckwiki.com/index.php?title=AttachAshPileEx) | vanilla | row |
 | [`CanFireWeapon`](https://geckwiki.com/index.php?title=CanFireWeapon) | knvse | no row |
 | `ChallengeLocked`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 | [`ClearFallDamageMult`](https://geckwiki.com/index.php?title=ClearFallDamageMult) | itr-nvse | no row |
 | [`CopyFaceGenFrom`](https://geckwiki.com/index.php?title=CopyFaceGenFrom) | jip-ln | no row |
+| `CreateDetectionEvent`, page wanted, [named here](https://geckwiki.com/index.php?title=GetDetectionValue) | vanilla | row |
 | [`CreatureHasModel`](https://geckwiki.com/index.php?title=CreatureHasModel) | jip-ln, command-extender | no row |
 | [`CrippleLimb`](https://geckwiki.com/index.php?title=CrippleLimb) | jip-ln | no row |
+| `DamageActorValue`, page wanted, [named here](https://geckwiki.com/index.php?title=GetActorValueDamage) | vanilla | row |
 | [`DamageActorValueAlt`](https://geckwiki.com/index.php?title=DamageActorValueAlt) | johnnyguitar | no row |
 | [`DisableCrouching`](https://geckwiki.com/index.php?title=DisableCrouching) | itr-nvse | no row |
 | [`DisablePlayerControlsAlt`](https://geckwiki.com/index.php?title=DisablePlayerControlsAlt) | xnvse | row |
@@ -1272,6 +1316,7 @@ A function with several origins counts for each of them, and once under **All**.
 | [`EnablePlayerControlsAltEx`](https://geckwiki.com/index.php?title=EnablePlayerControlsAltEx) | xnvse | no row |
 | [`EndVATScam`](https://geckwiki.com/index.php?title=EndVATScam) | xnvse | no row |
 | [`EquippedWeaponHasModType`](https://geckwiki.com/index.php?title=EquippedWeaponHasModType) | jip-ln | no row |
+| `EvaluatePackage`, page wanted, [named here](https://geckwiki.com/index.php?title=RemoveAllPackages) | vanilla | row |
 | [`FaceGenRefreshAppearance`](https://geckwiki.com/index.php?title=FaceGenRefreshAppearance) | johnnyguitar | no row |
 | [`FaceObject`](https://geckwiki.com/index.php?title=FaceObject) | jip-ln, command-extender | no row |
 | [`FakeHit`](https://geckwiki.com/index.php?title=FakeHit) | itr-nvse | no row |
@@ -1282,10 +1327,12 @@ A function with several origins counts for each of them, and once under **All**.
 | [`FindRandomActorFromRef`](https://geckwiki.com/index.php?title=FindRandomActorFromRef) | sup | no row |
 | [`FireWeaponEx`](https://geckwiki.com/index.php?title=FireWeaponEx) | jip-ln | no row |
 | [`ForceActorDetectionValue`](https://geckwiki.com/index.php?title=ForceActorDetectionValue) | jip-ln | no row |
+| `ForceActorValue`, page wanted, [named here](https://geckwiki.com/index.php?title=UnforceAV) | vanilla | row |
 | [`ForceActorValueAlt`](https://geckwiki.com/index.php?title=ForceActorValueAlt) | johnnyguitar | no row |
 | [`ForceCombatTarget`](https://geckwiki.com/index.php?title=ForceCombatTarget) | itr-nvse | no row |
 | [`ForceCrouch`](https://geckwiki.com/index.php?title=ForceCrouch) | itr-nvse | no row |
 | [`ForceFireWeapon`](https://geckwiki.com/index.php?title=ForceFireWeapon) | knvse | no row |
+| `ForceFlee`, page wanted, [named here](https://geckwiki.com/index.php?title=IsFleeing) | vanilla | row |
 | [`ForcePlayIdle`](https://geckwiki.com/index.php?title=ForcePlayIdle) | knvse, butcherpete-fose | no row |
 | [`ForceReload`](https://geckwiki.com/index.php?title=ForceReload) | itr-nvse | no row |
 | [`ForceSay`](https://geckwiki.com/index.php?title=ForceSay) | itr-nvse | no row |
@@ -1299,7 +1346,7 @@ A function with several origins counts for each of them, and once under **All**.
 | [`GetActorAlpha`](https://geckwiki.com/index.php?title=GetActorAlpha) | jip-ln | no row |
 | `GetActorCrimePlayerEnemy`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 | [`GetActorDiveBreath`](https://geckwiki.com/index.php?title=GetActorDiveBreath) | jip-ln | no row |
-| `GetActorFactionPlayerEnemy`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `GetActorFactionPlayerEnemy`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | [`GetActorGravityMult`](https://geckwiki.com/index.php?title=GetActorGravityMult) | jip-ln, butcherpete-fose | no row |
 | [`GetActorLeveledList`](https://geckwiki.com/index.php?title=GetActorLeveledList) | jip-ln | no row |
 | [`GetActorLevelingData`](https://geckwiki.com/index.php?title=GetActorLevelingData) | jip-ln | no row |
@@ -1311,7 +1358,7 @@ A function with several origins counts for each of them, and once under **All**.
 | [`GetActorTemplate`](https://geckwiki.com/index.php?title=GetActorTemplate) | jip-ln | no row |
 | [`GetActorTemplateFlag`](https://geckwiki.com/index.php?title=GetActorTemplateFlag) | jip-ln | no row |
 | [`GetActorTiltAngle`](https://geckwiki.com/index.php?title=GetActorTiltAngle) | jip-ln | no row |
-| `GetActorValue`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `GetActorValue`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | [`GetActorValueAlt`](https://geckwiki.com/index.php?title=GetActorValueAlt) | johnnyguitar | no row |
 | [`GetActorValueDamage`](https://geckwiki.com/index.php?title=GetActorValueDamage) | showoff | no row |
 | [`GetActorValueModifier`](https://geckwiki.com/index.php?title=GetActorValueModifier) | jip-ln | no row |
@@ -1319,7 +1366,7 @@ A function with several origins counts for each of them, and once under **All**.
 | [`GetActorVelocity`](https://geckwiki.com/index.php?title=GetActorVelocity) | jip-ln, butcherpete-fose | no row |
 | [`GetActorVelocityAlt`](https://geckwiki.com/index.php?title=GetActorVelocityAlt) | jip-ln | no row |
 | [`GetActorVoiceType`](https://geckwiki.com/index.php?title=GetActorVoiceType) | jip-ln | no row |
-| `GetAlarmed`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `GetAlarmed`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | [`GetAlertNS`](https://geckwiki.com/index.php?title=GetAlertNS) | itr-nvse | no row |
 | [`GetAllPerks`](https://geckwiki.com/index.php?title=GetAllPerks) | jip-ln | no row |
 | [`GetAltPerkRank`](https://geckwiki.com/index.php?title=GetAltPerkRank) | xnvse | row |
@@ -1328,7 +1375,7 @@ A function with several origins counts for each of them, and once under **All**.
 | [`GetAshPileSource`](https://geckwiki.com/index.php?title=GetAshPileSource) | jip-ln | no row |
 | `GetAttacked`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 | [`GetAvailablePerks`](https://geckwiki.com/index.php?title=GetAvailablePerks) | johnnyguitar | no row |
-| `GetBaseActorValue`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `GetBaseActorValue`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | [`GetBaseActorValueAlt`](https://geckwiki.com/index.php?title=GetBaseActorValueAlt) | jip-ln | no row |
 | [`GetBaseEquippedWeight`](https://geckwiki.com/index.php?title=GetBaseEquippedWeight) | showoff | no row |
 | [`GetBaseFactionRank`](https://geckwiki.com/index.php?title=GetBaseFactionRank) | jip-ln | no row |
@@ -1354,8 +1401,8 @@ A function with several origins counts for each of them, and once under **All**.
 | [`GetCalculatedSkillPoints`](https://geckwiki.com/index.php?title=GetCalculatedSkillPoints) | showoff | no row |
 | `GetCannibal`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 | [`GetCasinoBan`](https://geckwiki.com/index.php?title=GetCasinoBan) | itr-nvse | no row |
-| `GetCauseofDeath`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
-| `GetChallengeCompleted`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `GetCauseofDeath`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
+| `GetChallengeCompleted`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | [`GetChallengeFlags`](https://geckwiki.com/index.php?title=GetChallengeFlags) | jip-ln | no row |
 | [`GetChallengeForm1`](https://geckwiki.com/index.php?title=GetChallengeForm1) | jip-ln | no row |
 | [`GetChallengeForm2`](https://geckwiki.com/index.php?title=GetChallengeForm2) | jip-ln | no row |
@@ -1374,6 +1421,7 @@ A function with several origins counts for each of them, and once under **All**.
 | [`GetCombatStyle`](https://geckwiki.com/index.php?title=GetCombatStyle) | jip-ln | no row |
 | [`GetCombatStyleFlag`](https://geckwiki.com/index.php?title=GetCombatStyleFlag) | jip-ln | no row |
 | [`GetCombatStyleTraitNumeric`](https://geckwiki.com/index.php?title=GetCombatStyleTraitNumeric) | jip-ln | no row |
+| `GetCombatTarget`, page wanted, [named here](https://geckwiki.com/index.php?title=GetCombatTargets) | vanilla | row |
 | [`GetCombatTargets`](https://geckwiki.com/index.php?title=GetCombatTargets) | jip-ln | no row |
 | `GetConcussed`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 | [`GetCreatureCombatSkill`](https://geckwiki.com/index.php?title=GetCreatureCombatSkill) | johnnyguitar | no row |
@@ -1386,18 +1434,18 @@ A function with several origins counts for each of them, and once under **All**.
 | [`GetCreatureType`](https://geckwiki.com/index.php?title=GetCreatureType) | jip-ln, butcherpete-fose | no row |
 | [`GetCreatureWeaponList`](https://geckwiki.com/index.php?title=GetCreatureWeaponList) | jip-ln | no row |
 | `GetCrime`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
-| `GetCurrentAIPackage`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
-| `GetCurrentAIProcedure`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `GetCurrentAIPackage`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
+| `GetCurrentAIProcedure`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | [`GetCurrentAmmo`](https://geckwiki.com/index.php?title=GetCurrentAmmo) | jip-ln | no row |
 | [`GetCurrentAmmoRounds`](https://geckwiki.com/index.php?title=GetCurrentAmmoRounds) | jip-ln | no row |
 | [`GetCurrentFurnitureRef`](https://geckwiki.com/index.php?title=GetCurrentFurnitureRef) | johnnyguitar | no row |
 | [`GetCurrentHealth`](https://geckwiki.com/index.php?title=GetCurrentHealth) | xnvse, fose | row |
 | [`GetCurrentPackage`](https://geckwiki.com/index.php?title=GetCurrentPackage) | xnvse | no row |
 | [`GetCurrentStablePackage`](https://geckwiki.com/index.php?title=GetCurrentStablePackage) | jip-ln | no row |
-| `GetDead`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
-| `GetDeadCount`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `GetDead`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
+| `GetDeadCount`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | [`GetDeathItem`](https://geckwiki.com/index.php?title=GetDeathItem) | jip-ln | no row |
-| `GetDetected`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `GetDetected`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | [`GetDetectedActors`](https://geckwiki.com/index.php?title=GetDetectedActors) | jip-ln | no row |
 | [`GetDetectingActors`](https://geckwiki.com/index.php?title=GetDetectingActors) | jip-ln | no row |
 | `GetDetectionLevel`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
@@ -1421,7 +1469,7 @@ A function with several origins counts for each of them, and once under **All**.
 | `GetFactionRank`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 | `GetFactionRankDifference`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 | [`GetFactionRankFemaleNames`](https://geckwiki.com/index.php?title=GetFactionRankFemaleNames) | xnvse | no row |
-| `GetFactionRelation`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `GetFactionRelation`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | [`GetFactionReputationType`](https://geckwiki.com/index.php?title=GetFactionReputationType) | jip-ln | no row |
 | [`GetFactions`](https://geckwiki.com/index.php?title=GetFactions) | jip-ln | no row |
 | [`GetFallDamageMult`](https://geckwiki.com/index.php?title=GetFallDamageMult) | itr-nvse | no row |
@@ -1430,7 +1478,7 @@ A function with several origins counts for each of them, and once under **All**.
 | `GetFatiguePercentage`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 | [`GetFollowers`](https://geckwiki.com/index.php?title=GetFollowers) | jip-ln | no row |
 | `GetForceHitReaction`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
-| `GetFriendHit`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `GetFriendHit`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | [`GetGroundMaterial`](https://geckwiki.com/index.php?title=GetGroundMaterial) | jip-ln | no row |
 | `GetGroupMemberCount`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 | `GetGroupTargetCount`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
@@ -1438,7 +1486,7 @@ A function with several origins counts for each of them, and once under **All**.
 | [`GetHairColor`](https://geckwiki.com/index.php?title=GetHairColor) | xnvse | no row |
 | [`GetHairColorAlt`](https://geckwiki.com/index.php?title=GetHairColorAlt) | itr-nvse | no row |
 | [`GetHairLength`](https://geckwiki.com/index.php?title=GetHairLength) | xnvse, fose | no row |
-| `GetHealthPercentage`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `GetHealthPercentage`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | [`GetHit3DData`](https://geckwiki.com/index.php?title=GetHit3DData) | jip-ln | no row |
 | [`GetHitAttacker`](https://geckwiki.com/index.php?title=GetHitAttacker) | jip-ln | no row |
 | [`GetHitBaseWeaponDamage`](https://geckwiki.com/index.php?title=GetHitBaseWeaponDamage) | jip-ln | no row |
@@ -1446,39 +1494,39 @@ A function with several origins counts for each of them, and once under **All**.
 | [`GetHitFatigueDamage`](https://geckwiki.com/index.php?title=GetHitFatigueDamage) | jip-ln | no row |
 | [`GetHitHealthDamage`](https://geckwiki.com/index.php?title=GetHitHealthDamage) | jip-ln | no row |
 | [`GetHitLimbDamage`](https://geckwiki.com/index.php?title=GetHitLimbDamage) | jip-ln | no row |
-| `GetHitLocation`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `GetHitLocation`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | [`GetHitLocationLingering`](https://geckwiki.com/index.php?title=GetHitLocationLingering) | showoff | no row |
 | [`GetHitProjectile`](https://geckwiki.com/index.php?title=GetHitProjectile) | jip-ln | no row |
 | [`GetHitWeapon`](https://geckwiki.com/index.php?title=GetHitWeapon) | jip-ln | no row |
-| `GetIgnoreCrime`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `GetIgnoreCrime`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | `GetIgnoreFriendlyHits`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 | [`GetImpactMaterialType`](https://geckwiki.com/index.php?title=GetImpactMaterialType) | jip-ln | no row |
-| `GetInFaction`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `GetInFaction`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | [`GetInFactionList`](https://geckwiki.com/index.php?title=GetInFactionList) | jip-ln | no row |
 | [`GetInterruptPackage`](https://geckwiki.com/index.php?title=GetInterruptPackage) | jip-ln | no row |
 | [`GetIsActivationPromptShown`](https://geckwiki.com/index.php?title=GetIsActivationPromptShown) | showoff | no row |
-| `GetIsAlerted`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `GetIsAlerted`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | `GetIsAlignment`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 | `GetIsClass`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 | `GetIsClassDefault`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
-| `GetIsCreature`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
-| `GetIsCreatureType`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
-| `GetIsCurrentPackage`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
-| `GetIsGhost`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `GetIsCreature`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
+| `GetIsCreatureType`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
+| `GetIsCurrentPackage`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
+| `GetIsGhost`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | `GetIsPlayableRace`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 | [`GetIsPlayerOverencumbered`](https://geckwiki.com/index.php?title=GetIsPlayerOverencumbered) | showoff | no row |
 | [`GetIsPoisoned`](https://geckwiki.com/index.php?title=GetIsPoisoned) | jip-ln | no row |
 | `GetIsRace`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 | [`GetIsRagdolled`](https://geckwiki.com/index.php?title=GetIsRagdolled) | jip-ln, butcherpete-fose | no row |
-| `GetIsSex`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `GetIsSex`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | `GetIsVoiceType`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 | [`GetKiller`](https://geckwiki.com/index.php?title=GetKiller) | jip-ln, butcherpete-fose | row |
-| `GetKillingBlowLimb`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `GetKillingBlowLimb`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | [`GetKillXP`](https://geckwiki.com/index.php?title=GetKillXP) | jip-ln, butcherpete-fose | no row |
-| `GetKnockedState`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `GetKnockedState`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | `GetLastHitCritical`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
-| `GetLastPlayerAction`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
-| `GetLevel`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `GetLastPlayerAction`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
+| `GetLevel`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | [`GetLeveledActorBase`](https://geckwiki.com/index.php?title=GetLeveledActorBase) | jip-ln | no row |
 | [`GetLevelUpMenuCurrentPage`](https://geckwiki.com/index.php?title=GetLevelUpMenuCurrentPage) | showoff | no row |
 | [`GetLevelUpMenuPoints`](https://geckwiki.com/index.php?title=GetLevelUpMenuPoints) | showoff | no row |
@@ -1510,15 +1558,15 @@ A function with several origins counts for each of them, and once under **All**.
 | [`GetParentCellOwningFactionRequiredRank`](https://geckwiki.com/index.php?title=GetParentCellOwningFactionRequiredRank) | xnvse, fose | no row |
 | [`GetPCCanFastTravel`](https://geckwiki.com/index.php?title=GetPCCanFastTravel) | showoff, butcherpete-fose | no row |
 | [`GetPCCanUsePowerArmor`](https://geckwiki.com/index.php?title=GetPCCanUsePowerArmor) | jip-ln | no row |
-| `GetPCEnemyofFaction`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `GetPCEnemyofFaction`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | `GetPCExpelled`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 | `GetPCFactionAttack`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 | `GetPCFactionMurder`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 | [`GetPCHasScriptedFastTravelOverride`](https://geckwiki.com/index.php?title=GetPCHasScriptedFastTravelOverride) | showoff | no row |
 | `GetPCInFaction`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 | `GetPCIsClass`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
-| `GetPCIsRace`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
-| `GetPCIsSex`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `GetPCIsRace`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
+| `GetPCIsSex`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | [`GetPCMiscStat`](https://geckwiki.com/index.php?title=GetPCMiscStat) | vanilla | row |
 | [`GetPerkBlockers`](https://geckwiki.com/index.php?title=GetPerkBlockers) | itr-nvse | no row |
 | [`GetPerkConditions`](https://geckwiki.com/index.php?title=GetPerkConditions) | itr-nvse | no row |
@@ -1529,33 +1577,33 @@ A function with several origins counts for each of them, and once under **All**.
 | [`GetPerkModifier`](https://geckwiki.com/index.php?title=GetPerkModifier) | jip-ln, command-extender | no row |
 | [`GetPerkRank`](https://geckwiki.com/index.php?title=GetPerkRank) | xnvse | row |
 | [`GetPerksForForm`](https://geckwiki.com/index.php?title=GetPerksForForm) | itr-nvse | no row |
-| `GetPermanentActorValue`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `GetPermanentActorValue`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | [`GetPlayedIdle`](https://geckwiki.com/index.php?title=GetPlayedIdle) | jip-ln, butcherpete-fose | no row |
 | [`GetPlayerCanPickpocketEquippedItems`](https://geckwiki.com/index.php?title=GetPlayerCanPickpocketEquippedItems) | showoff | no row |
-| `GetPlayerControlsDisabled`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `GetPlayerControlsDisabled`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | [`GetPlayerControlsDisabledAlt`](https://geckwiki.com/index.php?title=GetPlayerControlsDisabledAlt) | xnvse | row |
 | [`GetPlayerControlsDisabledAltEx`](https://geckwiki.com/index.php?title=GetPlayerControlsDisabledAltEx) | xnvse | no row |
 | [`GetPlayerCurrentAmmo`](https://geckwiki.com/index.php?title=GetPlayerCurrentAmmo) | xnvse, command-extender | no row |
 | [`GetPlayerCurrentAmmoRounds`](https://geckwiki.com/index.php?title=GetPlayerCurrentAmmoRounds) | xnvse, command-extender | no row |
 | `GetPlayerHasLastRiddenHorse`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 | [`GetPlayerKarmaTitle`](https://geckwiki.com/index.php?title=GetPlayerKarmaTitle) | johnnyguitar | no row |
-| `GetPlayerTeammate`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `GetPlayerTeammate`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | `GetPlayerTeammateCount`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 | [`GetPreventWeaponSwitch`](https://geckwiki.com/index.php?title=GetPreventWeaponSwitch) | itr-nvse | no row |
 | [`GetRace`](https://geckwiki.com/index.php?title=GetRace) | xnvse | row |
 | `GetRadiationLevel`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 | [`GetRadiationLevelAlt`](https://geckwiki.com/index.php?title=GetRadiationLevelAlt) | jip-ln, butcherpete-fose | no row |
-| `GetReputation`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `GetReputation`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | `GetReputationPct`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
-| `GetReputationThreshold`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
-| `GetRestrained`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `GetReputationThreshold`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
+| `GetRestrained`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | [`GetRunSpeed`](https://geckwiki.com/index.php?title=GetRunSpeed) | johnnyguitar | no row |
 | `GetSandman`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 | [`GetServiceFlag`](https://geckwiki.com/index.php?title=GetServiceFlag) | jip-ln | no row |
-| `GetShouldAttack`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
-| `GetSitting`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `GetShouldAttack`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
+| `GetSitting`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | [`GetSkeletonModel`](https://geckwiki.com/index.php?title=GetSkeletonModel) | jip-ln | no row |
-| `GetSleeping`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `GetSleeping`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | [`GetTargetDetectedLocation`](https://geckwiki.com/index.php?title=GetTargetDetectedLocation) | itr-nvse | no row |
 | [`GetTargetInitialLocation`](https://geckwiki.com/index.php?title=GetTargetInitialLocation) | itr-nvse | no row |
 | [`GetTargetLastFullyVisibleLocation`](https://geckwiki.com/index.php?title=GetTargetLastFullyVisibleLocation) | itr-nvse | no row |
@@ -1566,7 +1614,7 @@ A function with several origins counts for each of them, and once under **All**.
 | [`GetThresholdedActorValue`](https://geckwiki.com/index.php?title=GetThresholdedActorValue) | johnnyguitar | no row |
 | `GetTimeDead`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 | `GetTrespassWarningLevel`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
-| `GetUnconscious`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `GetUnconscious`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | `GetVampire`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 | `GetVATSBackAreaFree`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 | `GetVATSBackTargetVisible`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
@@ -1575,7 +1623,7 @@ A function with several origins counts for each of them, and once under **All**.
 | `GetVATSLeftAreaFree`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 | `GetVATSLeftTargetVisible`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 | [`GetVATSMaxEngageDistance`](https://geckwiki.com/index.php?title=GetVATSMaxEngageDistance) | showoff | no row |
-| `GetVATSMode`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `GetVATSMode`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | `GetVATSRightAreaFree`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 | `GetVATSRightTargetVisible`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 | [`GetVATSTargetable`](https://geckwiki.com/index.php?title=GetVATSTargetable) | showoff | no row |
@@ -1586,85 +1634,91 @@ A function with several origins counts for each of them, and once under **All**.
 | [`GetWaterImmersionPerc`](https://geckwiki.com/index.php?title=GetWaterImmersionPerc) | jip-ln, command-extender | no row |
 | [`GetWeaponVATSTraitNumeric`](https://geckwiki.com/index.php?title=GetWeaponVATSTraitNumeric) | johnnyguitar | no row |
 | [`GetWheelDisabled`](https://geckwiki.com/index.php?title=GetWheelDisabled) | jip-ln | no row |
-| `GetXPForNextLevel`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `GetXPForNextLevel`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | [`GetYieldTimer`](https://geckwiki.com/index.php?title=GetYieldTimer) | johnnyguitar | no row |
-| `HasBeenEaten`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `HasBeenEaten`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | `HasFriendDisposition`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
-| `HasPerk`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `HasPerk`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | [`HasPerkRank`](https://geckwiki.com/index.php?title=HasPerkRank) | jip-ln, command-extender | no row |
 | [`HolsterWeapon`](https://geckwiki.com/index.php?title=HolsterWeapon) | jip-ln, command-extender | no row |
 | [`InitExtraMiscStat`](https://geckwiki.com/index.php?title=InitExtraMiscStat) | johnnyguitar | no row |
-| `IsActor`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `IsActor`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | [`IsActorAlt`](https://geckwiki.com/index.php?title=IsActorAlt) | showoff | no row |
 | `IsActorAVictim`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 | `IsActorEvil`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 | [`IsActorInvisibleToPlayer`](https://geckwiki.com/index.php?title=IsActorInvisibleToPlayer) | showoff | no row |
 | `IsActorUsingATorch`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 | `IsAlwaysHardcore`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `IsAnimPlaying`, page wanted, [named here](https://geckwiki.com/index.php?title=IsAnimPlayingAlt) | vanilla | row |
 | [`IsAnimPlayingExCond`](https://geckwiki.com/index.php?title=IsAnimPlayingExCond) | showoff | no row |
 | [`IsAttacking`](https://geckwiki.com/index.php?title=IsAttacking) | jip-ln | no row |
-| `IsChild`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
-| `IsCombatTarget`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `IsChild`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
+| `IsCombatTarget`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | `IsContinuingPackagePCNear`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 | [`IsEquippedWeaponScoped`](https://geckwiki.com/index.php?title=IsEquippedWeaponScoped) | jip-ln | no row |
 | [`IsEquippedWeaponSilenced`](https://geckwiki.com/index.php?title=IsEquippedWeaponSilenced) | jip-ln | no row |
-| `IsEssential`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `IsEssential`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | `IsFacingUp`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 | [`IsFleeing`](https://geckwiki.com/index.php?title=IsFleeing) | jip-ln | no row |
-| `IsGoreDisabled`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `IsGoreDisabled`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | `IsGreetingPlayer`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 | `IsGuard`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
-| `IsHardcore`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `IsHardcore`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | `IsHorseStolen`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 | [`IsIdlePlayingEx`](https://geckwiki.com/index.php?title=IsIdlePlayingEx) | jip-ln, butcherpete-fose | no row |
 | [`IsInAir`](https://geckwiki.com/index.php?title=IsInAir) | jip-ln, command-extender | no row |
-| `IsInCombat`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `IsInCombat`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | [`IsInCombatWith`](https://geckwiki.com/index.php?title=IsInCombatWith) | jip-ln | no row |
-| `IsInCriticalStage`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `IsInCriticalStage`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | `IsInDangerousWater`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 | [`IsInWater`](https://geckwiki.com/index.php?title=IsInWater) | jip-ln, butcherpete-fose | no row |
 | [`IsJumping`](https://geckwiki.com/index.php?title=IsJumping) | showoff | no row |
-| `IsKiller`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `IsKiller`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | `IsKillerObject`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 | `IsLeftUp`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
-| `IsLimbGone`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
-| `IsPC1stPerson`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `IsLimbGone`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
+| `IsPC1stPerson`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | `IsPCAMurderer`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
-| `IsPCSleeping`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
-| `IsPlayerActionActive`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `IsPCSleeping`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
+| `IsPlayerActionActive`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | [`IsPlayerLookingAround`](https://geckwiki.com/index.php?title=IsPlayerLookingAround) | showoff | no row |
 | [`IsPlayerOverencumbered`](https://geckwiki.com/index.php?title=IsPlayerOverencumbered) | sup | no row |
 | `IsPlayersLastRiddenHorse`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 | [`IsPlayerSwimming`](https://geckwiki.com/index.php?title=IsPlayerSwimming) | xnvse, command-extender | no row |
-| `IsPlayerTagSkill`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `IsPlayerTagSkill`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | [`IsRaceInList`](https://geckwiki.com/index.php?title=IsRaceInList) | jip-ln | no row |
 | `IsRidingHorse`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 | `IsRunning`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 | [`IsSaying`](https://geckwiki.com/index.php?title=IsSaying) | itr-nvse | no row |
 | `IsShieldOut`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
-| `IsSneaking`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `IsSneaking`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | [`IsSpellTargetAlt`](https://geckwiki.com/index.php?title=IsSpellTargetAlt) | jip-ln, butcherpete-fose | no row |
 | [`IsSpellTargetList`](https://geckwiki.com/index.php?title=IsSpellTargetList) | jip-ln | no row |
 | `IsSwimming`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
-| `IsTalking`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `IsTalking`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | `IsTorchOut`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 | [`IsTrait`](https://geckwiki.com/index.php?title=IsTrait) | jip-ln | no row |
 | `IsTrespassing`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 | `IsWaiting`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
-| `IsWeaponOut`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `IsWeaponOut`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | [`Jump`](https://geckwiki.com/index.php?title=Jump) | johnnyguitar, command-extender | no row |
+| `KillActor`, page wanted, [named here](https://geckwiki.com/index.php?title=KillAllHostiles) | vanilla | row |
 | [`KillAll2`](https://geckwiki.com/index.php?title=KillAll2) | sup | no row |
 | [`KillAllHostiles`](https://geckwiki.com/index.php?title=KillAllHostiles) | showoff | no row |
 | [`LNGetAggroRadius`](https://geckwiki.com/index.php?title=LNGetAggroRadius) | jip-ln | no row |
 | [`LNSetActorTemplate`](https://geckwiki.com/index.php?title=LNSetActorTemplate) | jip-ln | no row |
 | [`LNSetAggroRadius`](https://geckwiki.com/index.php?title=LNSetAggroRadius) | jip-ln | no row |
+| `ModActorValue`, page wanted, [named here](https://geckwiki.com/index.php?title=ModBaseActorValue) | vanilla | row |
 | [`ModActorValueAlt`](https://geckwiki.com/index.php?title=ModActorValueAlt) | johnnyguitar | no row |
 | [`ModBaseActorValue`](https://geckwiki.com/index.php?title=ModBaseActorValue) | jip-ln | no row |
 | [`ModChallenge`](https://geckwiki.com/index.php?title=ModChallenge) | itr-nvse | no row |
 | [`ModExtraMiscStat`](https://geckwiki.com/index.php?title=ModExtraMiscStat) | johnnyguitar | no row |
+| `ModPCMiscStat`, page wanted, [named here](https://geckwiki.com/index.php?title=ShowOff:OnPCMiscStatChange) | vanilla | row |
 | [`MoveAwayFrom`](https://geckwiki.com/index.php?title=MoveAwayFrom) | jip-ln | no row |
 | [`PathToPoint`](https://geckwiki.com/index.php?title=PathToPoint) | johnnyguitar | no row |
 | [`PathToRef`](https://geckwiki.com/index.php?title=PathToRef) | johnnyguitar | no row |
+| `PlayGroup`, page wanted, [named here](https://geckwiki.com/index.php?title=PlayAnimSequence) | vanilla | row |
+| `PlayIdle`, page wanted, [named here](https://geckwiki.com/index.php?title=StopIdle) | vanilla | row |
 | [`PlayIdleEx`](https://geckwiki.com/index.php?title=PlayIdleEx) | jip-ln, butcherpete-fose | no row |
 | [`PushActorAwayAlt`](https://geckwiki.com/index.php?title=PushActorAwayAlt) | jip-ln | no row |
 | [`PushActorNoRagdoll`](https://geckwiki.com/index.php?title=PushActorNoRagdoll) | jip-ln | no row |
@@ -1675,28 +1729,45 @@ A function with several origins counts for each of them, and once under **All**.
 | [`RemoveAllPerks`](https://geckwiki.com/index.php?title=RemoveAllPerks) | jip-ln | no row |
 | [`RemoveBaseEffectListEffect`](https://geckwiki.com/index.php?title=RemoveBaseEffectListEffect) | jip-ln | no row |
 | [`RemovePackageAt`](https://geckwiki.com/index.php?title=RemovePackageAt) | xnvse | no row |
+| `RemovePerk`, page wanted, [named here](https://geckwiki.com/index.php?title=DecompileScript) | vanilla | row |
+| `RemoveScriptPackage`, page wanted, [named here](https://geckwiki.com/index.php?title=RemovePackageAt) | vanilla | row |
+| `RemoveSpell`, page wanted, [named here](https://geckwiki.com/index.php?title=Useful_Scripts) | vanilla | row |
+| `ResetAI`, page wanted, [named here](https://geckwiki.com/index.php?title=RemoveAllPackages) | vanilla | row |
 | [`ResetFallTime`](https://geckwiki.com/index.php?title=ResetFallTime) | jip-ln, butcherpete-fose | no row |
+| `ResetHealth`, page wanted, [named here](https://geckwiki.com/index.php?title=SetCurrentHealth) | vanilla | row |
+| `ResetXP`, page wanted, [named here](https://geckwiki.com/index.php?title=RewardXPExact) | vanilla | row |
+| `RestoreActorValue`, page wanted, [named here](https://geckwiki.com/index.php?title=UnforceAV) | vanilla | row |
 | [`RestoreActorValueAlt`](https://geckwiki.com/index.php?title=RestoreActorValueAlt) | johnnyguitar | no row |
+| `ResurrectActor`, page wanted, [named here](https://geckwiki.com/index.php?title=KillAllHostiles) | vanilla | row |
 | [`ResurrectActorEx`](https://geckwiki.com/index.php?title=ResurrectActorEx) | itr-nvse | no row |
 | [`ResurrectAll`](https://geckwiki.com/index.php?title=ResurrectAll) | itr-nvse | no row |
+| `RewardKarma`, page wanted, [named here](https://geckwiki.com/index.php?title=RewardKarmaAlt) | vanilla | row |
 | [`RewardKarmaAlt`](https://geckwiki.com/index.php?title=RewardKarmaAlt) | johnnyguitar | no row |
+| `RewardXP`, page wanted, [named here](https://geckwiki.com/index.php?title=RewardXPExact) | vanilla | row |
 | `SameFaction`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 | `SameFactionAsPC`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 | `SameRace`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 | `SameRaceAsPC`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 | `SameSex`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 | `SameSexAsPC`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `SendAssaultAlarm`, page wanted, [named here](https://geckwiki.com/index.php?title=SendStealingAlarm) | vanilla | row |
 | [`SendStealingAlarm`](https://geckwiki.com/index.php?title=SendStealingAlarm) | johnnyguitar | no row |
+| `SendTrespassAlarm`, page wanted, [named here](https://geckwiki.com/index.php?title=SendTrespassAlarmAlt) | vanilla | row |
 | [`SendTrespassAlarmAlt`](https://geckwiki.com/index.php?title=SendTrespassAlarmAlt) | johnnyguitar | no row |
+| `SetActorAlpha`, page wanted, [named here](https://geckwiki.com/index.php?title=GetActorAlpha) | vanilla | row |
 | [`SetActorDiveBreath`](https://geckwiki.com/index.php?title=SetActorDiveBreath) | jip-ln | no row |
+| `SetActorFullName`, page wanted, [named here](https://geckwiki.com/index.php?title=SetName) | vanilla | row |
 | [`SetActorGravityMult`](https://geckwiki.com/index.php?title=SetActorGravityMult) | jip-ln, butcherpete-fose | no row |
 | [`SetActorLevelingData`](https://geckwiki.com/index.php?title=SetActorLevelingData) | jip-ln | no row |
+| `SetActorRefEssential`, page wanted, [named here](https://www.nexusmods.com/newvegas/mods/58277) | vanilla | row |
 | [`SetActorTemplateFlag`](https://geckwiki.com/index.php?title=SetActorTemplateFlag) | jip-ln | no row |
 | [`SetActorTiltAngle`](https://geckwiki.com/index.php?title=SetActorTiltAngle) | jip-ln | no row |
+| `SetActorValue`, page wanted, [named here](https://geckwiki.com/index.php?title=SetBaseActorValue) | vanilla | row |
 | [`SetActorValueAlt`](https://geckwiki.com/index.php?title=SetActorValueAlt) | johnnyguitar | no row |
 | [`SetActorVelocity`](https://geckwiki.com/index.php?title=SetActorVelocity) | jip-ln, butcherpete-fose | no row |
 | [`SetActorVoiceType`](https://geckwiki.com/index.php?title=SetActorVoiceType) | jip-ln | no row |
 | [`SetAlertNS`](https://geckwiki.com/index.php?title=SetAlertNS) | itr-nvse | no row |
+| `SetAlly`, page wanted, [named here](https://geckwiki.com/index.php?title=SetEnemyTemp) | vanilla | row |
 | [`SetAllyTemp`](https://geckwiki.com/index.php?title=SetAllyTemp) | showoff | no row |
 | [`SetBaseActorValue`](https://geckwiki.com/index.php?title=SetBaseActorValue) | ewmb | no row |
 | [`SetBaseFactionRank`](https://geckwiki.com/index.php?title=SetBaseFactionRank) | jip-ln | no row |
@@ -1721,6 +1792,7 @@ A function with several origins counts for each of them, and once under **All**.
 | [`SetClassFlag`](https://geckwiki.com/index.php?title=SetClassFlag) | jip-ln | no row |
 | [`SetClassTraitNumeric`](https://geckwiki.com/index.php?title=SetClassTraitNumeric) | jip-ln | no row |
 | [`SetCombatDisabled`](https://geckwiki.com/index.php?title=SetCombatDisabled) | jip-ln | no row |
+| `SetCombatStyle`, page wanted, [named here](https://geckwiki.com/index.php?title=GetCombatStyle) | vanilla | row |
 | [`SetCombatStyleFlag`](https://geckwiki.com/index.php?title=SetCombatStyleFlag) | jip-ln | no row |
 | [`SetCombatStyleTraitNumeric`](https://geckwiki.com/index.php?title=SetCombatStyleTraitNumeric) | jip-ln | no row |
 | [`SetCreatureBaseScale`](https://geckwiki.com/index.php?title=SetCreatureBaseScale) | showoff | no row |
@@ -1731,8 +1803,10 @@ A function with several origins counts for each of them, and once under **All**.
 | [`SetCreatureSoundsTemplate`](https://geckwiki.com/index.php?title=SetCreatureSoundsTemplate) | jip-ln | no row |
 | [`SetCreatureTurningSpeed`](https://geckwiki.com/index.php?title=SetCreatureTurningSpeed) | showoff | no row |
 | [`SetCRESkeletonModel`](https://geckwiki.com/index.php?title=SetCRESkeletonModel) | jip-ln, command-extender | no row |
+| `SetCriticalStage`, page wanted, [named here](https://geckwiki.com/index.php?title=AttachAshPileEx) | vanilla | row |
 | [`SetCurrentAmmoRounds`](https://geckwiki.com/index.php?title=SetCurrentAmmoRounds) | jip-ln | no row |
 | [`SetDeathItem`](https://geckwiki.com/index.php?title=SetDeathItem) | jip-ln | no row |
+| `SetEnemy`, page wanted, [named here](https://geckwiki.com/index.php?title=SetEnemyTemp) | vanilla | row |
 | [`SetEnemyTemp`](https://geckwiki.com/index.php?title=SetEnemyTemp) | showoff | no row |
 | [`SetEquippedData`](https://geckwiki.com/index.php?title=SetEquippedData) | jip-ln | no row |
 | [`SetExcludedCombatActions`](https://geckwiki.com/index.php?title=SetExcludedCombatActions) | jip-ln | no row |
@@ -1747,6 +1821,7 @@ A function with several origins counts for each of them, and once under **All**.
 | [`SetHairLength`](https://geckwiki.com/index.php?title=SetHairLength) | xnvse, fose | no row |
 | [`SetImpactMaterialType`](https://geckwiki.com/index.php?title=SetImpactMaterialType) | jip-ln | no row |
 | [`SetIsPCAMurderer`](https://geckwiki.com/index.php?title=SetIsPCAMurderer) | showoff | no row |
+| `SetLevel`, page wanted, [named here](https://www.nexusmods.com/newvegas/mods/58277) | vanilla | row |
 | [`SetLevelUpMenuCurrentPage`](https://geckwiki.com/index.php?title=SetLevelUpMenuCurrentPage) | showoff | no row |
 | [`SetNoWeaponSearch`](https://geckwiki.com/index.php?title=SetNoWeaponSearch) | itr-nvse | no row |
 | [`SetNPCSkeletonModel`](https://geckwiki.com/index.php?title=SetNPCSkeletonModel) | jip-ln, command-extender | no row |
@@ -1769,6 +1844,7 @@ A function with several origins counts for each of them, and once under **All**.
 | [`SetPackageLocationReference`](https://geckwiki.com/index.php?title=SetPackageLocationReference) | xnvse | no row |
 | [`SetPackageTargetDistance`](https://geckwiki.com/index.php?title=SetPackageTargetDistance) | xnvse | no row |
 | [`SetPackageTargetReference`](https://geckwiki.com/index.php?title=SetPackageTargetReference) | xnvse | no row |
+| `SetPCCanUsePowerArmor`, page wanted, [named here](https://geckwiki.com/index.php?title=GetPCCanUsePowerArmor) | vanilla | row |
 | [`SetPCHasSleepWaitOverride`](https://geckwiki.com/index.php?title=SetPCHasSleepWaitOverride) | showoff | no row |
 | [`SetPerkFlag`](https://geckwiki.com/index.php?title=SetPerkFlag) | jip-ln | no row |
 | [`SetPerkLevel`](https://geckwiki.com/index.php?title=SetPerkLevel) | jip-ln, command-extender | no row |
@@ -1776,11 +1852,15 @@ A function with several origins counts for each of them, and once under **All**.
 | [`SetPlayerCanPickpocketEquippedItems`](https://geckwiki.com/index.php?title=SetPlayerCanPickpocketEquippedItems) | showoff | no row |
 | [`SetPlayerCurrentAmmoRounds`](https://geckwiki.com/index.php?title=SetPlayerCurrentAmmoRounds) | xnvse, command-extender | no row |
 | [`SetPlayerMovementFlags`](https://geckwiki.com/index.php?title=SetPlayerMovementFlags) | johnnyguitar | no row |
+| `SetPlayerTeammate`, page wanted, [named here](https://geckwiki.com/index.php?title=ToggleTeammateKillable) | vanilla | row |
 | [`SetPreventWeaponSwitch`](https://geckwiki.com/index.php?title=SetPreventWeaponSwitch) | itr-nvse | no row |
 | [`SetRace`](https://geckwiki.com/index.php?title=SetRace) | jip-ln | no row |
 | [`SetRaceAlt`](https://geckwiki.com/index.php?title=SetRaceAlt) | itr-nvse | no row |
+| `SetRestrained`, page wanted, [named here](https://geckwiki.com/index.php?title=SetCombatDisabled) | vanilla | row |
 | [`SetServiceFlag`](https://geckwiki.com/index.php?title=SetServiceFlag) | jip-ln | no row |
+| `SetSPECIALPoints`, page wanted, [named here](https://www.nexusmods.com/newvegas/mods/66347) | vanilla | row |
 | [`SetSpeedMult`](https://geckwiki.com/index.php?title=SetSpeedMult) | jip-ln, command-extender | no row |
+| `SetVatsTarget`, page wanted, [named here](https://geckwiki.com/index.php?title=GetVATSTargets) | vanilla | row |
 | [`SetVATSTargetable`](https://geckwiki.com/index.php?title=SetVATSTargetable) | jip-ln | no row |
 | [`SetWeaponOut`](https://geckwiki.com/index.php?title=SetWeaponOut) | jip-ln, command-extender | no row |
 | [`SetWeaponVATSTraitNumeric`](https://geckwiki.com/index.php?title=SetWeaponVATSTraitNumeric) | johnnyguitar | no row |
@@ -1789,6 +1869,8 @@ A function with several origins counts for each of them, and once under **All**.
 | [`ShowBarberMenuEx`](https://geckwiki.com/index.php?title=ShowBarberMenuEx) | johnnyguitar | no row |
 | [`ShowPerkMenu`](https://geckwiki.com/index.php?title=ShowPerkMenu) | showoff | no row |
 | [`ShowSkillMenu`](https://geckwiki.com/index.php?title=ShowSkillMenu) | showoff | no row |
+| `StopCombat`, page wanted, [named here](https://geckwiki.com/index.php?title=SetCombatDisabled) | vanilla | row |
+| `StopCombatAlarmOnActor`, page wanted, [named here](https://geckwiki.com/index.php?title=Scripting_for_Beginners) | vanilla | row |
 | [`StopIdle`](https://geckwiki.com/index.php?title=StopIdle) | jip-ln, command-extender | no row |
 | [`StopVATSCam`](https://geckwiki.com/index.php?title=StopVATSCam) | johnnyguitar | no row |
 | [`TestEquippedSlots`](https://geckwiki.com/index.php?title=TestEquippedSlots) | jip-ln | no row |
@@ -1810,6 +1892,7 @@ A function with several origins counts for each of them, and once under **All**.
 
 | Function | Origins | State |
 | --- | --- | --- |
+| `Activate`, page wanted, [named here](https://geckwiki.com/index.php?title=GetMineArmed) | vanilla | row |
 | [`AddNavmeshObstacle`](https://geckwiki.com/index.php?title=AddNavmeshObstacle) | johnnyguitar | no row |
 | [`AddPrimitive`](https://geckwiki.com/index.php?title=AddPrimitive) | jip-ln | no row |
 | [`AddRefMapMarker`](https://geckwiki.com/index.php?title=AddRefMapMarker) | jip-ln | no row |
@@ -1820,6 +1903,7 @@ A function with several origins counts for each of them, and once under **All**.
 | [`AttachUIComponent`](https://geckwiki.com/index.php?title=AttachUIComponent) | jip-ln | no row |
 | [`AttachUIXML`](https://geckwiki.com/index.php?title=AttachUIXML) | jip-ln | no row |
 | [`ClampToGround`](https://geckwiki.com/index.php?title=ClampToGround) | jip-pp-ln | no row |
+| `ClearDestruction`, page wanted, [named here](https://geckwiki.com/index.php?title=RemoveDestructionStage) | vanilla | row |
 | [`ClearRefStamps`](https://geckwiki.com/index.php?title=ClearRefStamps) | vheyes-nvse | no row |
 | [`ClearRuntimeNodes`](https://geckwiki.com/index.php?title=ClearRuntimeNodes) | jip-pp-ln | no row |
 | [`CompareNames`](https://geckwiki.com/index.php?title=CompareNames) | xnvse, fose | no row |
@@ -1828,15 +1912,19 @@ A function with several origins counts for each of them, and once under **All**.
 | [`DeferRefUpdate3D`](https://geckwiki.com/index.php?title=DeferRefUpdate3D) | vheyes-nvse | no row |
 | [`DetachRef3D`](https://geckwiki.com/index.php?title=DetachRef3D) | vheyes-nvse | no row |
 | `Disable`, page wanted, [named here](https://geckwiki.com/index.php?title=DisableAlt) | vanilla | body |
+| `DisableNavmesh`, page wanted, [named here](https://geckwiki.com/index.php?title=DisableNavMeshAlt) | vanilla | row |
 | [`Duplicate`](https://geckwiki.com/index.php?title=Duplicate_(command)) | itr-nvse | no row |
 | [`EditorIDToFormID`](https://geckwiki.com/index.php?title=EditorIDToFormID) | johnnyguitar, command-extender | no row |
 | `Enable`, page wanted, [named here](https://geckwiki.com/index.php?title=EnableAlt) | vanilla | body |
+| `EnableFastTravel`, page wanted, [named here](https://geckwiki.com/index.php?title=GetPCHasScriptedFastTravelOverride) | vanilla | row |
+| `EnableNavmesh`, page wanted, [named here](https://geckwiki.com/index.php?title=EnableNavMeshAlt) | vanilla | row |
+| `EnterTrigger`, page wanted, [named here](https://geckwiki.com/index.php?title=OnTriggerEnter) | vanilla | row |
 | `Exists`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 | [`Get3DDistanceBetweenNiNodes`](https://geckwiki.com/index.php?title=Get3DDistanceBetweenNiNodes) | johnnyguitar | no row |
 | [`Get3DDistanceFromHitToNiNode`](https://geckwiki.com/index.php?title=Get3DDistanceFromHitToNiNode) | johnnyguitar | no row |
 | [`Get3DDistanceToNiNode`](https://geckwiki.com/index.php?title=Get3DDistanceToNiNode) | johnnyguitar | no row |
 | [`GetAcousticSpace`](https://geckwiki.com/index.php?title=GetAcousticSpace) | johnnyguitar | no row |
-| `GetAngle`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `GetAngle`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | [`GetAngleEx`](https://geckwiki.com/index.php?title=GetAngleEx) | jip-ln | no row |
 | [`GetAngularVelocity`](https://geckwiki.com/index.php?title=GetAngularVelocity) | jip-ln | no row |
 | [`GetAngularVelocityAlt`](https://geckwiki.com/index.php?title=GetAngularVelocityAlt) | jip-ln | no row |
@@ -1863,7 +1951,7 @@ A function with several origins counts for each of them, and once under **All**.
 | [`GetContactRefs`](https://geckwiki.com/index.php?title=GetContactRefs) | jip-ln | no row |
 | [`GetCoverPointsInRadius`](https://geckwiki.com/index.php?title=GetCoverPointsInRadius) | itr-nvse | no row |
 | [`GetCrosshairRefEx`](https://geckwiki.com/index.php?title=GetCrosshairRefEx) | jip-ln, butcherpete-fose | no row |
-| `GetDisabled`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `GetDisabled`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | `GetDistance`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | body |
 | [`GetDistanceToGround`](https://geckwiki.com/index.php?title=GetDistanceToGround) | itr-nvse | no row |
 | [`GetDistanceToTerrain`](https://geckwiki.com/index.php?title=GetDistanceToTerrain) | itr-nvse | no row |
@@ -1876,36 +1964,37 @@ A function with several origins counts for each of them, and once under **All**.
 | [`GetFormFlag`](https://geckwiki.com/index.php?title=GetFormFlag) | jip-ln, butcherpete-fose | no row |
 | [`GetFormIDString`](https://geckwiki.com/index.php?title=GetFormIDString) | xnvse | row |
 | [`GetFormRefs`](https://geckwiki.com/index.php?title=GetFormRefs) | jip-ln | no row |
-| `GetFurnitureMarkerID`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `GetFurnitureMarkerID`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | [`GetHasContact`](https://geckwiki.com/index.php?title=GetHasContact) | jip-ln | no row |
 | [`GetHasContactBase`](https://geckwiki.com/index.php?title=GetHasContactBase) | jip-ln | no row |
 | [`GetHasContactType`](https://geckwiki.com/index.php?title=GetHasContactType) | jip-ln | no row |
 | [`GetHasPhantom`](https://geckwiki.com/index.php?title=GetHasPhantom) | jip-ln | no row |
-| `GetHeadingAngle`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `GetHeadingAngle`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | [`GetHeadingAngleX`](https://geckwiki.com/index.php?title=GetHeadingAngleX) | xnvse | no row |
-| `GetInCell`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
-| `GetInCellParam`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `GetInCell`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
+| `GetInCellParam`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | [`GetInGridInCell`](https://geckwiki.com/index.php?title=GetInGridInCell) | xnvse | no row |
-| `GetInSameCell`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `GetInSameCell`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | [`GetInteractionDisabled`](https://geckwiki.com/index.php?title=GetInteractionDisabled) | jip-ln | no row |
 | [`GetInteractionDisabledType`](https://geckwiki.com/index.php?title=GetInteractionDisabledType) | jip-ln | no row |
-| `GetInWorldspace`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
-| `GetInZone`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
-| `GetIsID`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `GetInWorldspace`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
+| `GetInZone`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
+| `GetIsID`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | [`GetIsImmobile`](https://geckwiki.com/index.php?title=GetIsImmobile) | jip-ln | no row |
 | [`GetIsItem`](https://geckwiki.com/index.php?title=GetIsItem) | jip-ln | no row |
-| `GetIsReference`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `GetIsReference`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | [`GetLinearVelocity`](https://geckwiki.com/index.php?title=GetLinearVelocity) | johnnyguitar | no row |
 | [`GetLinearVelocityAlt`](https://geckwiki.com/index.php?title=GetLinearVelocityAlt) | jip-ln | no row |
-| `GetLineOfSight`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `GetLineOfSight`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | [`GetLinkedChildren`](https://geckwiki.com/index.php?title=GetLinkedChildren) | jip-ln | no row |
+| `GetLinkedRef`, page wanted, [named here](https://geckwiki.com/index.php?title=GetLinkedChildren) | vanilla | row |
 | [`GetLocationName`](https://geckwiki.com/index.php?title=GetLocationName) | johnnyguitar | no row |
 | [`GetMapMarkerHidden`](https://geckwiki.com/index.php?title=GetMapMarkerHidden) | jip-ln | no row |
 | [`GetMapMarkerName`](https://geckwiki.com/index.php?title=GetMapMarkerName) | jip-ln | no row |
 | [`GetMapMarkerRep`](https://geckwiki.com/index.php?title=GetMapMarkerRep) | jip-ln | no row |
 | [`GetMapMarkerTravel`](https://geckwiki.com/index.php?title=GetMapMarkerTravel) | jip-ln | no row |
 | [`GetMapMarkerType`](https://geckwiki.com/index.php?title=GetMapMarkerType) | jip-ln | no row |
-| `GetMapMarkerVisible`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `GetMapMarkerVisible`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | [`GetMaterialPropertyValue`](https://geckwiki.com/index.php?title=GetMaterialPropertyValue) | jip-ln, jip-pp-ln | no row |
 | [`GetNameOfClass`](https://geckwiki.com/index.php?title=GetNameOfClass) | xnvse | no row |
 | [`GetNearestNavMeshTriangle`](https://geckwiki.com/index.php?title=GetNearestNavMeshTriangle) | johnnyguitar | no row |
@@ -1925,10 +2014,12 @@ A function with several origins counts for each of them, and once under **All**.
 | [`GetObjectDimensions`](https://geckwiki.com/index.php?title=GetObjectDimensions) | jip-ln | no row |
 | [`GetObjectVelocity`](https://geckwiki.com/index.php?title=GetObjectVelocity) | jip-ln | no row |
 | [`GetOnContactWatch`](https://geckwiki.com/index.php?title=GetOnContactWatch) | itr-nvse | no row |
+| `GetOwnerLastTarget`, page wanted, [named here](https://geckwiki.com/index.php?title=OnHit) | vanilla | row |
 | [`GetOwnerOfCell`](https://geckwiki.com/index.php?title=GetOwnerOfCell) | jip-ln | no row |
 | [`GetP2PRayCastRange`](https://geckwiki.com/index.php?title=GetP2PRayCastRange) | jip-ln | no row |
 | [`GetParentCell`](https://geckwiki.com/index.php?title=GetParentCell) | xnvse, fose | row |
 | [`GetParentCellOwner`](https://geckwiki.com/index.php?title=GetParentCellOwner) | xnvse, fose | no row |
+| `GetParentRef`, page wanted, [named here](https://geckwiki.com/index.php?title=SetEnableParent) | vanilla | row |
 | [`GetParentWorldspace`](https://geckwiki.com/index.php?title=GetParentWorldspace) | xnvse, fose | row |
 | [`GetParticleEmitterSpawnRate`](https://geckwiki.com/index.php?title=GetParticleEmitterSpawnRate) | johnnyguitar | no row |
 | [`GetPathLength`](https://geckwiki.com/index.php?title=GetPathLength) | itr-nvse | no row |
@@ -1937,7 +2028,7 @@ A function with several origins counts for each of them, and once under **All**.
 | [`GetPlayerRegions`](https://geckwiki.com/index.php?title=GetPlayerRegions) | jip-ln | no row |
 | [`GetPointInNavMesh`](https://geckwiki.com/index.php?title=GetPointInNavMesh) | johnnyguitar | no row |
 | [`GetPointRayCastPos`](https://geckwiki.com/index.php?title=GetPointRayCastPos) | jip-ln | no row |
-| `GetPos`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `GetPos`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | [`GetPosEx`](https://geckwiki.com/index.php?title=GetPosEx) | jip-ln | no row |
 | [`GetPrimitiveBound`](https://geckwiki.com/index.php?title=GetPrimitiveBound) | jip-ln | no row |
 | [`GetRaceFlag`](https://geckwiki.com/index.php?title=GetRaceFlag) | johnnyguitar | no row |
@@ -1956,7 +2047,7 @@ A function with several origins counts for each of them, and once under **All**.
 | [`GetRefType`](https://geckwiki.com/index.php?title=GetRefType) | jip-ln | no row |
 | [`GetRegionMapName`](https://geckwiki.com/index.php?title=GetRegionMapName) | johnnyguitar | no row |
 | [`GetRigidBodyMass`](https://geckwiki.com/index.php?title=GetRigidBodyMass) | jip-ln | no row |
-| `GetScale`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `GetScale`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | [`GetSelfAlt`](https://geckwiki.com/index.php?title=GetSelfAlt) | xnvse | row |
 | `GetStartingAngle`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 | `GetStartingPos`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
@@ -1980,37 +2071,41 @@ A function with several origins counts for each of them, and once under **All**.
 | [`GetZoneMinLevel`](https://geckwiki.com/index.php?title=GetZoneMinLevel) | anhnvse | no row |
 | [`GetZoneOwner`](https://geckwiki.com/index.php?title=GetZoneOwner) | anhnvse | no row |
 | [`GetZoneRespawns`](https://geckwiki.com/index.php?title=GetZoneRespawns) | showoff | no row |
-| `HasLoaded3D`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `HasLoaded3D`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | [`HasPrimitive`](https://geckwiki.com/index.php?title=HasPrimitive) | jip-ln | no row |
 | [`HasRuntimeNode`](https://geckwiki.com/index.php?title=HasRuntimeNode) | jip-pp-ln | no row |
 | [`InsertNode`](https://geckwiki.com/index.php?title=InsertNode) | jip-ln, jip-pp-ln | no row |
 | [`IsAnimPlayingEx`](https://geckwiki.com/index.php?title=IsAnimPlayingEx) | jip-ln | no row |
 | [`IsCellExpired`](https://geckwiki.com/index.php?title=IsCellExpired) | johnnyguitar, command-extender | no row |
 | [`IsCellVisited`](https://geckwiki.com/index.php?title=IsCellVisited) | johnnyguitar, command-extender | no row |
-| `IsCurrentFurnitureObj`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
-| `IsCurrentFurnitureRef`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `IsCurrentFurnitureObj`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
+| `IsCurrentFurnitureRef`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | [`IsGrabbable`](https://geckwiki.com/index.php?title=IsGrabbable) | jip-ln | no row |
-| `IsInInterior`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `IsInInterior`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | `IsInMyOwnedCell`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 | [`IsMapMarker`](https://geckwiki.com/index.php?title=IsMapMarker) | jip-ln | no row |
 | [`IsMobile`](https://geckwiki.com/index.php?title=IsMobile) | jip-ln | no row |
 | `IsMoving`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 | [`IsNifBlockInterpolated`](https://geckwiki.com/index.php?title=IsNifBlockInterpolated) | sup | no row |
 | [`IsParentActivateOnly`](https://geckwiki.com/index.php?title=IsParentActivateOnly) | jip-ln | no row |
-| `IsPlayerGrabbedRef`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
-| `IsPlayerMovingIntoNewSpace`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `IsPlayerGrabbedRef`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
+| `IsPlayerInRegion`, page wanted, [named here](https://geckwiki.com/index.php?title=GetPlayerRegions) | vanilla | row |
+| `IsPlayerMovingIntoNewSpace`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | [`IsPointOnNavmesh`](https://geckwiki.com/index.php?title=IsPointOnNavmesh) | itr-nvse | no row |
 | [`IsRefMidClone`](https://geckwiki.com/index.php?title=IsRefMidClone) | vheyes-nvse | no row |
 | `IsTurning`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 | `IsWaterObject`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 | [`LNGetName`](https://geckwiki.com/index.php?title=LNGetName) | jip-ln | no row |
 | [`LNSetName`](https://geckwiki.com/index.php?title=LNSetName) | jip-ln | no row |
+| `MarkForDelete`, page wanted, [named here](https://geckwiki.com/index.php?title=DisableAlt) | vanilla | row |
 | [`ModelHasBlock`](https://geckwiki.com/index.php?title=ModelHasBlock) | jip-ln, jip-pp-ln | no row |
+| `MoveTo`, page wanted, [named here](https://geckwiki.com/index.php?title=MoveToContainer) | vanilla | row |
 | [`MoveToCell`](https://geckwiki.com/index.php?title=MoveToCell) | jip-ln, butcherpete-fose | no row |
 | [`MoveToContainer`](https://geckwiki.com/index.php?title=MoveToContainer) | jip-ln | no row |
 | [`MoveToEditorPosition`](https://geckwiki.com/index.php?title=MoveToEditorPosition) | jip-ln | no row |
 | [`MoveToFadeDelay`](https://geckwiki.com/index.php?title=MoveToFadeDelay) | jip-ln | no row |
 | [`MoveToGround`](https://geckwiki.com/index.php?title=MoveToGround) | itr-nvse | no row |
+| `MoveToMarkerWithFade`, page wanted, [named here](https://geckwiki.com/index.php?title=MoveToCell) | vanilla | row |
 | [`MoveToNode`](https://geckwiki.com/index.php?title=MoveToNode) | jip-ln | no row |
 | [`MoveToReticle`](https://geckwiki.com/index.php?title=MoveToReticle) | jip-ln | no row |
 | [`MoveToTerrain`](https://geckwiki.com/index.php?title=MoveToTerrain) | itr-nvse | no row |
@@ -2023,8 +2118,11 @@ A function with several origins counts for each of them, and once under **All**.
 | [`OnCellEnter`](https://geckwiki.com/index.php?title=OnCellEnter) | jip-ln | no row |
 | [`OnCellExit`](https://geckwiki.com/index.php?title=OnCellExit) | jip-ln | no row |
 | [`PlaceAtCell`](https://geckwiki.com/index.php?title=PlaceAtCell) | jip-ln | no row |
+| `PlaceAtMe`, page wanted, [named here](https://geckwiki.com/index.php?title=PlaceAtCell) | vanilla | row |
+| `PlaceAtReticle`, page wanted, [named here](https://geckwiki.com/index.php?title=PlaceAtReticleAlt) | vanilla | row |
 | `PlayerInRegion`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 | [`ProjectExtraCamera`](https://geckwiki.com/index.php?title=ProjectExtraCamera) | jip-ln | no row |
+| `PushActorAway`, page wanted, [named here](https://geckwiki.com/index.php?title=GetIsRagdolled) | vanilla | row |
 | [`PushObject`](https://geckwiki.com/index.php?title=PushObject) | jip-ln | no row |
 | [`QueueRef3D`](https://geckwiki.com/index.php?title=QueueRef3D) | vheyes-nvse | no row |
 | [`QueueRefClone`](https://geckwiki.com/index.php?title=QueueRefClone) | vheyes-nvse | no row |
@@ -2036,8 +2134,10 @@ A function with several origins counts for each of them, and once under **All**.
 | [`RemoveRefMapMarker`](https://geckwiki.com/index.php?title=RemoveRefMapMarker) | jip-ln | no row |
 | [`RemoveSUPOnInterpolateFinishEvent`](https://geckwiki.com/index.php?title=RemoveSUPOnInterpolateFinishEvent) | sup | no row |
 | [`RenameNifBlock`](https://geckwiki.com/index.php?title=RenameNifBlock) | jip-ln | no row |
+| `ResetInterior`, page wanted, [named here](https://geckwiki.com/index.php?title=OnReset) | vanilla | row |
 | [`RotateAroundPoint`](https://geckwiki.com/index.php?title=RotateAroundPoint) | jip-ln | no row |
 | [`SetAcousticSpace`](https://geckwiki.com/index.php?title=SetAcousticSpace) | johnnyguitar | no row |
+| `SetAngle`, page wanted, [named here](https://geckwiki.com/index.php?title=FaceObject) | vanilla | row |
 | [`SetAngleEx`](https://geckwiki.com/index.php?title=SetAngleEx) | jip-ln | no row |
 | [`SetAngularVelocity`](https://geckwiki.com/index.php?title=SetAngularVelocity) | jip-ln | no row |
 | [`SetAngularVelocityEx`](https://geckwiki.com/index.php?title=SetAngularVelocityEx) | jip-ln | no row |
@@ -2046,18 +2146,23 @@ A function with several origins counts for each of them, and once under **All**.
 | [`SetCellClimate`](https://geckwiki.com/index.php?title=SetCellClimate) | jip-ln | body |
 | [`SetCellEncounterZone`](https://geckwiki.com/index.php?title=SetCellEncounterZone) | johnnyguitar | no row |
 | [`SetCellFlag`](https://geckwiki.com/index.php?title=SetCellFlag) | jip-ln, command-extender | body |
+| `SetCellFullName`, page wanted, [named here](https://geckwiki.com/index.php?title=LNSetName) | vanilla | row |
+| `SetCellImageSpace`, page wanted, [named here](https://geckwiki.com/index.php?title=GetCellImageSpace) | vanilla | row |
 | [`SetCellLightingTemplate`](https://geckwiki.com/index.php?title=SetCellLightingTemplate) | jip-ln | body |
 | [`SetCellNoiseTexture`](https://geckwiki.com/index.php?title=SetCellNoiseTexture) | jip-ln | no row |
+| `SetCellOwnership`, page wanted, [named here](https://geckwiki.com/index.php?title=GetOwnerOfCell) | vanilla | row |
 | [`SetCellWaterForm`](https://geckwiki.com/index.php?title=SetCellWaterForm) | jip-ln | no row |
 | [`SetCellWaterHeight`](https://geckwiki.com/index.php?title=SetCellWaterHeight) | jip-ln | no row |
 | [`SetCollisionObjLayerType`](https://geckwiki.com/index.php?title=SetCollisionObjLayerType) | jip-ln | no row |
 | [`SetCollisionObjProperty`](https://geckwiki.com/index.php?title=SetCollisionObjProperty) | jip-ln | no row |
+| `SetDestroyed`, page wanted, [named here](https://geckwiki.com/index.php?title=SetInteractionDisabled) | vanilla | row |
 | [`SetEditorID`](https://geckwiki.com/index.php?title=SetEditorID) | xnvse | no row |
 | [`SetEyeMesh`](https://geckwiki.com/index.php?title=SetEyeMesh) | itr-nvse | no row |
 | [`SetFacegenModelFlag`](https://geckwiki.com/index.php?title=SetFacegenModelFlag) | johnnyguitar | no row |
 | [`SetFormFlag`](https://geckwiki.com/index.php?title=SetFormFlag) | jip-ln, butcherpete-fose | no row |
 | [`SetInteractionDisabled`](https://geckwiki.com/index.php?title=SetInteractionDisabled) | jip-ln | no row |
 | [`SetInteractionDisabledType`](https://geckwiki.com/index.php?title=SetInteractionDisabledType) | jip-ln | no row |
+| `SetLastExtDoorActivated`, page wanted, [named here](https://geckwiki.com/index.php?title=GetPCLastExteriorDoor) | vanilla | row |
 | [`SetLinearVelocity`](https://geckwiki.com/index.php?title=SetLinearVelocity) | jip-ln | no row |
 | [`SetLinkedReference`](https://geckwiki.com/index.php?title=SetLinkedReference) | jip-ln | no row |
 | [`SetMapMarkerHidden`](https://geckwiki.com/index.php?title=SetMapMarkerHidden) | jip-ln | no row |
@@ -2077,8 +2182,11 @@ A function with several origins counts for each of them, and once under **All**.
 | [`SetOnContactWatch`](https://geckwiki.com/index.php?title=SetOnContactWatch) | itr-nvse | no row |
 | [`SetOnCriticalHitEventHandler`](https://geckwiki.com/index.php?title=SetOnCriticalHitEventHandler) | jip-ln | no row |
 | [`SetOnHitEventHandler`](https://geckwiki.com/index.php?title=SetOnHitEventHandler) | jip-ln | no row |
+| `SetOpenState`, page wanted, [named here](https://geckwiki.com/index.php?title=GetOpenKey) | vanilla | row |
+| `SetOwnership`, page wanted, [named here](https://geckwiki.com/index.php?title=GetOwner) | vanilla | row |
 | [`SetParticleEmitterSpawnRate`](https://geckwiki.com/index.php?title=SetParticleEmitterSpawnRate) | johnnyguitar | no row |
 | [`SetPersistent`](https://geckwiki.com/index.php?title=SetPersistent) | jip-ln | no row |
+| `SetPos`, page wanted, [named here](https://geckwiki.com/index.php?title=SetPosEx) | vanilla | row |
 | [`SetPosEx`](https://geckwiki.com/index.php?title=SetPosEx) | jip-ln | no row |
 | [`SetPrimitiveBound`](https://geckwiki.com/index.php?title=SetPrimitiveBound) | jip-ln | no row |
 | [`SetRaceFlag`](https://geckwiki.com/index.php?title=SetRaceFlag) | johnnyguitar | no row |
@@ -2089,6 +2197,7 @@ A function with several origins counts for each of them, and once under **All**.
 | [`SetRefName`](https://geckwiki.com/index.php?title=SetRefName) | jip-ln | no row |
 | [`SetRefrModelPath`](https://geckwiki.com/index.php?title=SetRefrModelPath) | jip-ln | no row |
 | [`SetRegionMapName`](https://geckwiki.com/index.php?title=SetRegionMapName) | johnnyguitar | no row |
+| `SetScale`, page wanted, [named here](https://geckwiki.com/index.php?title=SetNPCHeight) | vanilla | row |
 | [`SetSUPOnInterpolateFinishEvent`](https://geckwiki.com/index.php?title=SetSUPOnInterpolateFinishEvent) | sup | no row |
 | [`SetSwitchNodeIndex`](https://geckwiki.com/index.php?title=SetSwitchNodeIndex) | johnnyguitar | no row |
 | [`SetTerminalMenuItemFlags`](https://geckwiki.com/index.php?title=SetTerminalMenuItemFlags) | johnnyguitar | no row |
@@ -2101,10 +2210,12 @@ A function with several origins counts for each of them, and once under **All**.
 | [`SetZoneFlag`](https://geckwiki.com/index.php?title=SetZoneFlag) | jip-ln | no row |
 | [`SetZoneMinLevel`](https://geckwiki.com/index.php?title=SetZoneMinLevel) | anhnvse | no row |
 | [`SetZoneOwner`](https://geckwiki.com/index.php?title=SetZoneOwner) | anhnvse | no row |
+| `SetZoneRespawns`, page wanted, [named here](https://geckwiki.com/index.php?title=GetZoneRespawns) | vanilla | row |
 | [`StampRef`](https://geckwiki.com/index.php?title=StampRef) | vheyes-nvse | no row |
 | [`SynchronizePosition`](https://geckwiki.com/index.php?title=SynchronizePosition) | jip-ln | no row |
 | [`ToggleObjectCollision`](https://geckwiki.com/index.php?title=ToggleObjectCollision) | jip-ln | no row |
 | [`TogglePurgeOnUnload`](https://geckwiki.com/index.php?title=TogglePurgeOnUnload) | jip-ln | no row |
+| `Unlock`, page wanted, [named here](https://geckwiki.com/index.php?title=Useful_Scripts) | vanilla | row |
 
 ## 10. Weapons, armour, ammunition, projectiles
 
@@ -2122,6 +2233,7 @@ A function with several origins counts for each of them, and once under **All**.
 | [`DeleteWeapAdditionalVectorValue`](https://geckwiki.com/index.php?title=DeleteWeapAdditionalVectorValue) | 1111 | no row |
 | [`EjectCasing`](https://geckwiki.com/index.php?title=EjectCasing) | johnnyguitar | no row |
 | [`FindWeaponAmmo`](https://geckwiki.com/index.php?title=FindWeaponAmmo) | ppnvse | no row |
+| `FireWeapon`, page wanted, [named here](https://geckwiki.com/index.php?title=ForceFireWeapon) | vanilla | row |
 | [`GetActorTotalArmorDR`](https://geckwiki.com/index.php?title=GetActorTotalArmorDR) | 1111 | no row |
 | [`GetActorTotalArmorDT`](https://geckwiki.com/index.php?title=GetActorTotalArmorDT) | 1111 | no row |
 | [`GetAkimboWeaponsAlt`](https://geckwiki.com/index.php?title=GetAkimboWeaponsAlt) | ppnvse | no row |
@@ -2139,7 +2251,7 @@ A function with several origins counts for each of them, and once under **All**.
 | [`GetArmorAudioTemplate`](https://geckwiki.com/index.php?title=GetArmorAudioTemplate) | jip-ln | no row |
 | [`GetArmorClass`](https://geckwiki.com/index.php?title=GetArmorClass) | jip-ln | no row |
 | [`GetArmorDT`](https://geckwiki.com/index.php?title=GetArmorDT) | xnvse | row |
-| `GetArmorRating`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `GetArmorRating`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | `GetArmorRatingUpperBody`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 | [`GetArmorRCT`](https://geckwiki.com/index.php?title=GetArmorRCT) | jip-ln | no row |
 | [`GetAttachedMod`](https://geckwiki.com/index.php?title=GetAttachedMod) | ppnvse | no row |
@@ -2153,11 +2265,11 @@ A function with several origins counts for each of them, and once under **All**.
 | [`GetCalculatedWeaponDPS`](https://geckwiki.com/index.php?title=GetCalculatedWeaponDPS) | johnnyguitar | no row |
 | `GetClothingValue`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 | [`GetCurrentSightingNode`](https://geckwiki.com/index.php?title=GetCurrentSightingNode) | ppnvse | no row |
-| `GetDestroyed`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `GetDestroyed`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | [`GetDestructionDataHealth`](https://geckwiki.com/index.php?title=GetDestructionDataHealth) | jip-ln, butcherpete-fose | no row |
 | [`GetDestructionDataNumStages`](https://geckwiki.com/index.php?title=GetDestructionDataNumStages) | jip-ln, butcherpete-fose | no row |
 | [`GetDestructionDataTargetable`](https://geckwiki.com/index.php?title=GetDestructionDataTargetable) | jip-ln, butcherpete-fose | no row |
-| `GetDestructionStage`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `GetDestructionStage`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | [`GetDetonationTimer`](https://geckwiki.com/index.php?title=GetDetonationTimer) | jip-ln | no row |
 | [`GetEquippedWeaponModFlags`](https://geckwiki.com/index.php?title=GetEquippedWeaponModFlags) | xnvse | no row |
 | [`GetEquippedWeaponType`](https://geckwiki.com/index.php?title=GetEquippedWeaponType) | showoff | no row |
@@ -2231,7 +2343,7 @@ A function with several origins counts for each of them, and once under **All**.
 | [`GetWeaponFlags2`](https://geckwiki.com/index.php?title=GetWeaponFlags2) | xnvse, command-extender | no row |
 | [`GetWeaponHandGrip`](https://geckwiki.com/index.php?title=GetWeaponHandGrip) | xnvse, fose | no row |
 | [`GetWeaponHasScope`](https://geckwiki.com/index.php?title=GetWeaponHasScope) | xnvse, fose | no row |
-| `GetWeaponHealthPerc`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `GetWeaponHealthPerc`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | [`GetWeaponImpulseDistance`](https://geckwiki.com/index.php?title=GetWeaponImpulseDistance) | jip-ln | no row |
 | [`GetWeaponIsAutomatic`](https://geckwiki.com/index.php?title=GetWeaponIsAutomatic) | xnvse, fose | no row |
 | [`GetWeaponItemMod`](https://geckwiki.com/index.php?title=GetWeaponItemMod) | xnvse | no row |
@@ -2277,7 +2389,7 @@ A function with several origins counts for each of them, and once under **All**.
 | [`IsEquippedWeaponRanged`](https://geckwiki.com/index.php?title=IsEquippedWeaponRanged) | showoff | no row |
 | [`IsFormInstance`](https://geckwiki.com/index.php?title=IsFormInstance) | ppnvse | no row |
 | [`IsPowerArmor`](https://geckwiki.com/index.php?title=IsPowerArmor) | xnvse, fose | no row |
-| `IsWeaponInList`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `IsWeaponInList`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | [`IsWeaponInstance`](https://geckwiki.com/index.php?title=IsWeaponInstance) | ppnvse | no row |
 | [`IsWeaponMelee`](https://geckwiki.com/index.php?title=IsWeaponMelee) | showoff | no row |
 | [`IsWeaponRanged`](https://geckwiki.com/index.php?title=IsWeaponRanged) | showoff | no row |
@@ -2413,6 +2525,8 @@ A function with several origins counts for each of them, and once under **All**.
 | [`SpawnTracingProjectile`](https://geckwiki.com/index.php?title=SpawnTracingProjectile) | showoff | no row |
 | [`ToggleBipedSlotVisibility`](https://geckwiki.com/index.php?title=ToggleBipedSlotVisibility) | jip-ln, command-extender | no row |
 | [`ToggleWeaponScopeUIModel`](https://geckwiki.com/index.php?title=ToggleWeaponScopeUIModel) | johnnyguitar | no row |
+| `TriggerHitShader`, page wanted, [named here](https://geckwiki.com/index.php?title=SetCameraShake) | vanilla | row |
+| `UseWeapon`, page wanted, [named here](https://geckwiki.com/index.php?title=FireWeaponEx) | vanilla | row |
 | [`WeaponHasFlag`](https://geckwiki.com/index.php?title=WeaponHasFlag) | showoff | no row |
 | [`WeaponHasModType`](https://geckwiki.com/index.php?title=WeaponHasModType) | jip-ln | no row |
 
@@ -2420,16 +2534,22 @@ A function with several origins counts for each of them, and once under **All**.
 
 | Function | Origins | State |
 | --- | --- | --- |
+| `AddAchievement`, page wanted, [named here](https://geckwiki.com/index.php?title=Toggling_Objects_Tutorial) | vanilla | row |
 | [`AddDialogueTopicEntry`](https://geckwiki.com/index.php?title=AddDialogueTopicEntry) | itr-nvse | no row |
 | [`AddNewEffect`](https://geckwiki.com/index.php?title=AddNewEffect) | jip-ln | no row |
 | [`AddObjectiveTarget`](https://geckwiki.com/index.php?title=AddObjectiveTarget) | jip-ln | no row |
 | [`AddSpellNS`](https://geckwiki.com/index.php?title=AddSpellNS) | xnvse, fose | no row |
+| `AddTopic`, page wanted, [named here](https://geckwiki.com/index.php?title=Quest_and_Dialogue_Tutorial) | vanilla | row |
 | [`CastImmediate`](https://geckwiki.com/index.php?title=CastImmediate) | jip-ln | no row |
+| `CastImmediateOnSelf`, page wanted, [named here](https://geckwiki.com/index.php?title=CastImmediate) | vanilla | row |
 | [`ClearActiveQuest`](https://geckwiki.com/index.php?title=ClearActiveQuest) | jip-ln | row |
 | [`ClearDialogueTopicOverrides`](https://geckwiki.com/index.php?title=ClearDialogueTopicOverrides) | itr-nvse | no row |
+| `CompleteQuest`, page wanted, [named here](https://geckwiki.com/index.php?title=FailQuest) | vanilla | row |
 | [`DialogResponseAddRelatedTopic`](https://geckwiki.com/index.php?title=DialogResponseAddRelatedTopic) | johnnyguitar | no row |
 | [`DialogResponseRelatedGetAll`](https://geckwiki.com/index.php?title=DialogResponseRelatedGetAll) | johnnyguitar | no row |
+| `Dispel`, page wanted, [named here](https://geckwiki.com/index.php?title=CastImmediate) | vanilla | row |
 | [`FailQuest`](https://geckwiki.com/index.php?title=FailQuest) | jip-ln, butcherpete-fose | no row |
+| `ForceActiveQuest`, page wanted, [named here](https://geckwiki.com/index.php?title=SetCurrentQuest) | vanilla | row |
 | [`GetActiveEffects`](https://geckwiki.com/index.php?title=GetActiveEffects) | jip-ln | no row |
 | [`GetActiveEffectsInfo`](https://geckwiki.com/index.php?title=GetActiveEffectsInfo) | jip-pp-ln | no row |
 | [`GetActiveObjectives`](https://geckwiki.com/index.php?title=GetActiveObjectives) | jip-ln | no row |
@@ -2467,37 +2587,43 @@ A function with several origins counts for each of them, and once under **All**.
 | [`GetObjectiveText`](https://geckwiki.com/index.php?title=GetObjectiveText) | jip-ln | no row |
 | [`GetParentTopic`](https://geckwiki.com/index.php?title=GetParentTopic) | johnnyguitar | no row |
 | `GetPersuasionNumber`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
-| `GetQuestCompleted`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `GetQuestCompleted`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | [`GetQuestCompletedAlt`](https://geckwiki.com/index.php?title=GetQuestCompletedAlt) | anhnvse | no row |
 | [`GetQuestDelay`](https://geckwiki.com/index.php?title=GetQuestDelay) | johnnyguitar | no row |
 | [`GetQuestFailed`](https://geckwiki.com/index.php?title=GetQuestFailed) | johnnyguitar, command-extender | no row |
 | [`GetQuestFlag`](https://geckwiki.com/index.php?title=GetQuestFlag) | jip-ln | no row |
 | [`GetQuestObjectiveCount`](https://geckwiki.com/index.php?title=GetQuestObjectiveCount) | xnvse, fose | row |
 | [`GetQuestObjectives`](https://geckwiki.com/index.php?title=GetQuestObjectives) | jip-ln | no row |
-| `GetQuestRunning`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `GetQuestRunning`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | [`GetQuests`](https://geckwiki.com/index.php?title=GetQuests) | jip-ln | no row |
 | [`GetSaidOnce`](https://geckwiki.com/index.php?title=GetSaidOnce) | johnnyguitar | no row |
 | `GetSpellUsageNum`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 | [`GetSpellUsageNumEx`](https://geckwiki.com/index.php?title=GetSpellUsageNumEx) | showoff | no row |
 | `GetStage`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | body |
-| `GetStageDone`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
-| `GetTalkedToPC`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `GetStageDone`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
+| `GetTalkedToPC`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | `GetTalkedToPCParam`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 | [`GetTempEffects`](https://geckwiki.com/index.php?title=GetTempEffects) | jip-ln | no row |
 | [`GetTopicInfo`](https://geckwiki.com/index.php?title=GetTopicInfo) | johnnyguitar | no row |
 | [`GetTopicPrompt`](https://geckwiki.com/index.php?title=GetTopicPrompt) | ppnvse | no row |
 | `GetTotalPersuasionNumber`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
-| `HasMagicEffect`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `HasMagicEffect`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
+| `IncrementScriptedChallenge`, page wanted, [named here](https://geckwiki.com/index.php?title=CrippleLimb) | vanilla | row |
 | `IsActorTalkingThroughActivator`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `IsImageSpaceActive`, page wanted, [named here](https://geckwiki.com/index.php?title=GetActiveIMODs) | vanilla | row |
 | [`IsInDialogueWithPlayer`](https://geckwiki.com/index.php?title=IsInDialogueWithPlayer) | johnnyguitar | no row |
 | [`IsQuestItem`](https://geckwiki.com/index.php?title=IsQuestItem) | xnvse, fose | row |
 | [`IsSkillMagazine`](https://geckwiki.com/index.php?title=IsSkillMagazine) | jip-ln | no row |
-| `IsSpellTarget`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `IsSpellTarget`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | `IsTalkingActivatorActor`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 | [`ModNthTempEffectTimeLeft`](https://geckwiki.com/index.php?title=ModNthTempEffectTimeLeft) | johnnyguitar | no row |
+| `PlayMagicShaderVisuals`, page wanted, [named here](https://geckwiki.com/index.php?title=ToggleObjectCollision) | vanilla | row |
 | [`RemoveNthEffect`](https://geckwiki.com/index.php?title=RemoveNthEffect) | jip-ln | no row |
 | [`RemoveNthTempEffect`](https://geckwiki.com/index.php?title=RemoveNthTempEffect) | jip-ln | no row |
 | [`RemoveObjectiveTarget`](https://geckwiki.com/index.php?title=RemoveObjectiveTarget) | jip-ln | no row |
+| `ResetQuest`, page wanted, [named here](https://geckwiki.com/index.php?title=ResetAllVariables) | vanilla | row |
+| `Say`, page wanted, [named here](https://geckwiki.com/index.php?title=SayToDone) | vanilla | row |
+| `SayTo`, page wanted, [named here](https://geckwiki.com/index.php?title=OnDeath) | vanilla | row |
 | [`SayTo_GetTopic`](https://geckwiki.com/index.php?title=SayTo_GetTopic) | showoff | no row |
 | [`SayTo_GetTopicInfo`](https://geckwiki.com/index.php?title=SayTo_GetTopicInfo) | showoff | no row |
 | [`SetActiveEffectsInfo`](https://geckwiki.com/index.php?title=SetActiveEffectsInfo) | jip-pp-ln | no row |
@@ -2525,10 +2651,14 @@ A function with several origins counts for each of them, and once under **All**.
 | [`SetQuestDelay`](https://geckwiki.com/index.php?title=SetQuestDelay) | vanilla | row |
 | [`SetQuestFlag`](https://geckwiki.com/index.php?title=SetQuestFlag) | jip-ln | no row |
 | [`SetQuestItem`](https://geckwiki.com/index.php?title=SetQuestItem) | xnvse, fose | row |
+| `SetQuestObject`, page wanted, [named here](https://geckwiki.com/index.php?title=SetQuestItem) | vanilla | row |
 | [`SetSaidOnce`](https://geckwiki.com/index.php?title=SetSaidOnce) | johnnyguitar | no row |
 | `SetStage`, page wanted, [named here](https://geckwiki.com/index.php?title=Bethsoft_Tutorial_Basic_Quest) | vanilla | body |
 | [`SetStageAlt`](https://geckwiki.com/index.php?title=SetStageAlt) | jip-ln | no row |
+| `SetTalkingActivatorActor`, page wanted, [named here](https://geckwiki.com/index.php?title=Engine_Bugs_(Fallout_New_Vegas)) | vanilla | row |
+| `StartConversation`, page wanted, [named here](https://geckwiki.com/index.php?title=How_to_script_conversation_between_two_or_more_NPCs) | vanilla | row |
 | `StartQuest`, page wanted, [named here](https://geckwiki.com/index.php?title=Quest_scripts) | vanilla | body |
+| `StopMagicShaderVisuals`, page wanted, [named here](https://geckwiki.com/index.php?title=GetPlayingEffectShaders) | vanilla | row |
 | `StopQuest`, page wanted, [named here](https://geckwiki.com/index.php?title=Quest_scripts) | vanilla | body |
 | [`ToggleQuestMessages`](https://geckwiki.com/index.php?title=ToggleQuestMessages) | showoff | no row |
 | [`TopicGetAllTopicInfos`](https://geckwiki.com/index.php?title=TopicGetAllTopicInfos) | sup | no row |
@@ -2547,6 +2677,7 @@ A function with several origins counts for each of them, and once under **All**.
 | [`TopicInfoSetSaidOnce`](https://geckwiki.com/index.php?title=TopicInfoSetSaidOnce) | sup | no row |
 | [`TopicSetFlags`](https://geckwiki.com/index.php?title=TopicSetFlags) | sup | no row |
 | [`TopicSetPriority`](https://geckwiki.com/index.php?title=TopicSetPriority) | sup | no row |
+| `TriggerScreenSplatter`, page wanted, [named here](https://geckwiki.com/index.php?title=TriggerScreenSplatterEx) | vanilla | row |
 
 ## 12. Sound, music, radio
 
@@ -2592,6 +2723,8 @@ A function with several origins counts for each of them, and once under **All**.
 | [`IsSoundPlayingFromPath`](https://geckwiki.com/index.php?title=IsSoundPlayingFromPath) | johnnyguitar | no row |
 | [`PlayMusic`](https://geckwiki.com/index.php?title=PlayMusic) | vanilla | row |
 | [`PlayRadioFile`](https://geckwiki.com/index.php?title=PlayRadioFile) | itr-nvse | no row |
+| `PlaySound`, page wanted, [named here](https://geckwiki.com/index.php?title=StopSound) | vanilla | row |
+| `PlaySound3D`, page wanted, [named here](https://geckwiki.com/index.php?title=StopSound) | vanilla | row |
 | [`PlaySound3DFromPath`](https://geckwiki.com/index.php?title=PlaySound3DFromPath) | johnnyguitar | no row |
 | [`PlaySound3DNode`](https://geckwiki.com/index.php?title=PlaySound3DNode) | jip-ln | no row |
 | [`PlaySoundFade`](https://geckwiki.com/index.php?title=PlaySoundFade) | johnnyguitar, butcherpete-fose | no row |
@@ -2607,6 +2740,7 @@ A function with several origins counts for each of them, and once under **All**.
 | [`SetMediaSetTraitString`](https://geckwiki.com/index.php?title=SetMediaSetTraitString) | johnnyguitar | no row |
 | [`SetMusicState`](https://geckwiki.com/index.php?title=SetMusicState) | jip-ln | no row |
 | [`SetMusicTypeDB`](https://geckwiki.com/index.php?title=SetMusicTypeDB) | johnnyguitar | no row |
+| `SetNPCRadio`, page wanted, [named here](https://geckwiki.com/index.php?title=IsRadioRef) | vanilla | row |
 | [`SetPickupSound`](https://geckwiki.com/index.php?title=SetPickupSound) | jip-ln | no row |
 | [`SetProjectileSound`](https://geckwiki.com/index.php?title=SetProjectileSound) | johnnyguitar | no row |
 | [`SetPutdownSound`](https://geckwiki.com/index.php?title=SetPutdownSound) | jip-ln | no row |
@@ -2649,7 +2783,7 @@ A function with several origins counts for each of them, and once under **All**.
 | [`GetActiveAnims`](https://geckwiki.com/index.php?title=GetActiveAnims) | knvse | no row |
 | [`GetActiveIMODs`](https://geckwiki.com/index.php?title=GetActiveIMODs) | jip-ln | no row |
 | [`GetAimZoomFirstPersonOnly`](https://geckwiki.com/index.php?title=GetAimZoomFirstPersonOnly) | itr-nvse | no row |
-| `GetAnimAction`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `GetAnimAction`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | [`GetAnimationAttributes`](https://geckwiki.com/index.php?title=GetAnimationAttributes) | knvse | no row |
 | [`GetAnimationsByAnimGroup`](https://geckwiki.com/index.php?title=GetAnimationsByAnimGroup) | knvse | no row |
 | [`GetAnimCurrentTime`](https://geckwiki.com/index.php?title=GetAnimCurrentTime) | knvse | no row |
@@ -2676,7 +2810,7 @@ A function with several origins counts for each of them, and once under **All**.
 | [`GetImageSpaceTrait`](https://geckwiki.com/index.php?title=GetImageSpaceTrait) | jip-ln, butcherpete-fose | no row |
 | [`GetIMODAnimatable`](https://geckwiki.com/index.php?title=GetIMODAnimatable) | johnnyguitar | no row |
 | [`GetInteriorLightingTraitNumeric`](https://geckwiki.com/index.php?title=GetInteriorLightingTraitNumeric) | johnnyguitar | body |
-| `GetIsCurrentWeather`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `GetIsCurrentWeather`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | [`GetLandTextureNthGrass`](https://geckwiki.com/index.php?title=GetLandTextureNthGrass) | jip-ln | no row |
 | [`GetLandTextureNumGrasses`](https://geckwiki.com/index.php?title=GetLandTextureNumGrasses) | jip-ln | no row |
 | [`GetLandTextureTextureSet`](https://geckwiki.com/index.php?title=GetLandTextureTextureSet) | jip-ln | no row |
@@ -2728,10 +2862,10 @@ A function with several origins counts for each of them, and once under **All**.
 | [`IsAnimPlayingAlt`](https://geckwiki.com/index.php?title=IsAnimPlayingAlt) | knvse | no row |
 | [`IsAnimSequencePlaying`](https://geckwiki.com/index.php?title=IsAnimSequencePlaying) | knvse | no row |
 | `IsCloudy`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
-| `IsIdlePlaying`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `IsIdlePlaying`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | `IsLastIdlePlayed`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 | `IsPleasant`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
-| `IsRaining`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
+| `IsRaining`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | row |
 | `IsSnowing`, page wanted, [named here](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) | vanilla | no row |
 | [`IsWeatherInRegion`](https://geckwiki.com/index.php?title=IsWeatherInRegion) | johnnyguitar | body |
 | [`LandTextureAddGrass`](https://geckwiki.com/index.php?title=LandTextureAddGrass) | jip-ln | no row |
@@ -2805,6 +2939,7 @@ A function with several origins counts for each of them, and once under **All**.
 | [`SetWeatherTransitionTimeOverride`](https://geckwiki.com/index.php?title=SetWeatherTransitionTimeOverride) | jip-ln | body |
 | [`SetWindDirection`](https://geckwiki.com/index.php?title=SetWindDirection) | jip-ln, butcherpete-fose | body |
 | [`SetWorldspaceWaterType`](https://geckwiki.com/index.php?title=SetWorldspaceWaterType) | jip-ln | no row |
+| `SwapTexture`, page wanted, [named here](https://geckwiki.com/index.php?title=DrawGraphicsToDDSTextureAndSave) | vanilla | row |
 | [`TriggerLightningFX`](https://geckwiki.com/index.php?title=TriggerLightningFX) | jip-ln, butcherpete-fose | body |
 
 ## 14. Not sorted on the wiki

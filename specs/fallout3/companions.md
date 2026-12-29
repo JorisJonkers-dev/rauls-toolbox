@@ -128,7 +128,7 @@ Who can come along in Fallout 3, how many, what they do, and what New Vegas adde
 - tag: hypothesis
 - source: none
 - method: none; the condition that asks for it has the same number in both games
-- tried: rung 1: no page of the command is saved. rung 2 and 3: requests fallout3-function-list and fallout3-companions, not run.
+- tried: rung 1: no page of the command is saved. rung 2: request fallout3-function-list has the calls and says nothing of what the command does. rung 3: request fallout3-companions, not run.
 - date: 2026-12-26
 - by: JorisJonkers-dev
 - confidence: low

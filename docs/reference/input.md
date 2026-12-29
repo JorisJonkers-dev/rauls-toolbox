@@ -32,6 +32,24 @@ Stops the presses of a key from reaching the game.
 - **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
 - **From:** xNVSE ([page](https://geckwiki.com/index.php?title=DisableKey))
 
+### DisablePlayerControls
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `disablePlayerControls` in Luau, `disable_player_controls` in Python, Ruby and Rust
+- **Parameters:**
+  - `number_1` (`number1` in Luau): `int`. It may be left out
+  - `number_2` (`number2` in Luau): `int`. It may be left out
+  - `number_3` (`number3` in Luau): `int`. It may be left out
+  - `number_4` (`number4` in Luau): `int`. It may be left out
+  - `number_5` (`number5` in Luau): `int`. It may be left out
+  - `number_6` (`number6` in Luau): `int`. It may be left out
+  - `number_7` (`number7` in Luau): `int`. It may be left out
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=IsPlayerLookingAround))
+
 ### EnableControl
 
 Lets a control through again after DisableControl.
@@ -58,6 +76,24 @@ Lets a key through again after DisableKey.
 - **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
 - **From:** xNVSE ([page](https://geckwiki.com/index.php?title=EnableKey))
 
+### EnablePlayerControls
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `enablePlayerControls` in Luau, `enable_player_controls` in Python, Ruby and Rust
+- **Parameters:**
+  - `number_1` (`number1` in Luau): `int`. It may be left out
+  - `number_2` (`number2` in Luau): `int`. It may be left out
+  - `number_3` (`number3` in Luau): `int`. It may be left out
+  - `number_4` (`number4` in Luau): `int`. It may be left out
+  - `number_5` (`number5` in Luau): `int`. It may be left out
+  - `number_6` (`number6` in Luau): `int`. It may be left out
+  - `number_7` (`number7` in Luau): `int`. It may be left out
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=ToggleVanityWheel))
+
 ### GetAltControl
 
 Returns the mouse button bound to a control.
@@ -69,6 +105,17 @@ Returns the mouse button bound to a control.
 - **Permission:** `input.read`
 - **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
 - **From:** xNVSE ([page](https://geckwiki.com/index.php?title=GetAltControl))
+
+### GetButtonPressed
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getButtonPressed` in Luau, `get_button_pressed` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=MessageBoxEx))
 
 ### GetControl
 

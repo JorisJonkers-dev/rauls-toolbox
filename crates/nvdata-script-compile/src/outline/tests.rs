@@ -75,8 +75,8 @@ fn an_if_holds_its_parts_and_other_ifs() {
 #[test]
 fn a_result_script_is_statements_only() {
     assert_eq!(
-        sound("if a\nRing\nendif\nReturn", Shape::Result),
-        "[if a [call Ring], return]"
+        sound("int a\nif a\nRing\nendif\nReturn", Shape::Result),
+        "Int a; [if a [call Ring], return]"
     );
     let text = "scn Lamp\nBegin GameMode\nRing\nEnd\nint a";
     assert_eq!(
@@ -84,7 +84,7 @@ fn a_result_script_is_statements_only() {
         [
             "line 1, `scn`: a result script has no name and no blocks",
             "line 2, `Begin`: a result script has no name and no blocks",
-            "line 5, `int`: not known: whether a result script can declare a variable",
+            "line 5, `int`: variables are declared at the top of the script, before every block",
         ]
     );
 }

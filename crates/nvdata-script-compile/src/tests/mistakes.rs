@@ -115,14 +115,6 @@ fn a_parameter_that_does_not_fit_says_which_and_what_it_has_to_be() {
         ", `w`: the parameter `axis` has to be X, Y or Z",
     );
     one("Say 5", ", `5`: the parameter `words` has to be a text");
-    one(
-        "Say hello",
-        ", `hello`: not known: whether a text can stand without quotation marks. Write it between two of them",
-    );
-    one(
-        "Skill \"juggling\"",
-        ", `juggling`: not known: whether such a word can stand between quotation marks. Write it without them",
-    );
     one("Skill", ": the parameter `skill` is missing");
     one(
         "Weigh Lever 1 2",
@@ -161,8 +153,17 @@ fn a_call_stands_where_the_plain_language_has_one() {
     one("5", ", `5`: expected a statement");
     one("Lever.", ": expected a function behind the point");
     one(
-        "Shout \"hello\"",
-        ", `Shout`: not known: how the values behind a message are written",
+        "Shout \"hello\" Lever",
+        ", `Lever`: not known: whether this can be a value of a message. Put a number into a variable and give that",
+    );
+    one("Shout \"hello\", 2.5", ", `2.5`: expected a whole number");
+    one(
+        "Shout \"hello\",",
+        ": expected a variable or a whole number behind the comma",
+    );
+    one(
+        "Shout \"hello\" 5 6",
+        ", `6`: the function takes one parameter",
     );
 }
 
@@ -206,6 +207,7 @@ fn a_block_type_says_what_it_takes() {
     };
     for sound in [
         "OnActivate",
+        "OnActivate player",
         "OnAdd",
         "OnAdd player",
         "onpackageend Lever",
@@ -229,7 +231,7 @@ fn a_block_type_says_what_it_takes() {
             "line 3, `OnAktivate`: there is no such block type; did you mean `OnActivate`?",
         ),
         (
-            "OnActivate player",
+            "OnCombatEnd player",
             "line 3, `player`: not known: whether this block type takes a parameter",
         ),
         (
@@ -246,7 +248,7 @@ fn a_block_type_says_what_it_takes() {
         ),
         (
             "GameMode 1",
-            "line 3, `1`: not known: whether this block type takes a parameter",
+            "line 3, `1`: this block type takes no parameter",
         ),
         (
             "OnAdd 5",

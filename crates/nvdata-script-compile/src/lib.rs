@@ -8,7 +8,8 @@
 //!
 //! What the language accepts comes from public pages. The specs under `specs/script/` have the claims, and each rule
 //! here names its claim. Where no page says what the original does, the script has a [`Problem`] with the words "not
-//! known" ([`NotKnown`]), and in two cases a [`Note`] beside the program ([`Guess`]). The README has the list.
+//! known" ([`NotKnown`]). A [`Note`] beside the program says where an author can expect another order of two operators
+//! than the game has ([`Order`]). The README has the list.
 //!
 //! The language of the script extender is not compiled yet. A script that uses it has one problem that says so.
 //!
@@ -35,7 +36,7 @@ use nvdata_script::unit::{Header, RefSlot, ScriptKind, ScriptUnit, UnitOwner, Va
 use nvdata_script::{BlockEvent, Catalogue, Function, Names};
 
 pub use known::{Forms, Named, NoForms, NoNumbers, Numbers, OWN_NUMBERS, OwnNumbers, Remote};
-pub use problem::{Guess, NotKnown, Note, Problem, What};
+pub use problem::{NotKnown, Note, Order, Problem, What};
 
 use blocks::BLOCKS;
 use outline::{Outline, Phrase, Statement};
@@ -67,7 +68,7 @@ pub struct Compiled<F> {
     pub refs: Vec<RefSlot<F>>,
     /// The program.
     pub program: Program,
-    /// Where the compiler guessed, in the order of the text.
+    /// Where an author can expect another order of two operators, in the order of the text.
     pub notes: Vec<Note>,
 }
 
@@ -207,6 +208,12 @@ impl<'a, F: Copy + Eq + Hash> Scope<'_, 'a, F> {
     /// The program of a script. Where a line has a problem, something stands in its place: such a program is never
     /// returned to a caller.
     fn program(&mut self, outline: &Outline<'a>, shape: Shape) -> Program {
+        // `[observed]`: the list of forms begins with those that a statement calls something on. What else the script
+        // names follows in the order of the text (the observation `script-reference-list-order`).
+        self.enter_callers(&outline.outside);
+        for section in &outline.sections {
+            self.enter_callers(&section.body);
+        }
         let top = self.statements(&outline.outside);
         let kind = match shape {
             Shape::Script(kind) => kind,

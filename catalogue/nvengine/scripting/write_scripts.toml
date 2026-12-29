@@ -10,7 +10,7 @@ id = "compile"
 title = "Turn script text into a compiled script"
 status = "partial"
 evidence = ["crates/nvdata-script-compile/src/lib.rs"]
-notes = "First version. [documented] docs/PLAN.md 8.8. Built: the plain language becomes the program that the decoder gives. Missing: the language of the extender, and the bytes of a compiled script."
+notes = "First version. [documented] docs/PLAN.md 8.8. Built: the plain language becomes the program that the decoder gives. [observed] specs/observations/script-operator-order.md, script-message-values.md, script-reference-list-order.md: what no page says is as in the scripts of the games. Missing: the language of the extender, the bytes of a compiled script, and the numbers of the words of lists."
 
 [[item]]
 id = "find_mistakes"

@@ -1,0 +1,547 @@
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# Functions of the game about references, places and the sky, that the scripts of the two games call and
+# that no page we have describes. A public page has the name, which is the `source` of the row. The number, the
+# parameters and how each of them stands in a program are counted in the calls (the observation
+# `game-function-numbers`). A parameter that no call leaves out counts as needed, and one has the name of its type:
+# what a parameter means, what the function does and what it changes are open. `unknown` is a parameter that can be
+# there, and that no call gives. A function whose result no script uses
+# has `nothing` as its result, and `any` where a script uses one that is not a form.
+
+origin = "vanilla"
+
+[[function]]
+name = "GetPos"
+opcode = 0x1006
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://geckwiki.com/index.php?title=GetPosEx"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "axis", type = "text", encoding = "axis" }]
+
+[[function]]
+name = "SetPos"
+opcode = 0x1007
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=SetPosEx"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [
+    { name = "axis", type = "text", encoding = "axis" },
+    { name = "number", type = "float" },
+]
+
+[[function]]
+name = "GetAngle"
+opcode = 0x1008
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://geckwiki.com/index.php?title=GetAngleEx"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "axis", type = "text", encoding = "axis" }]
+
+[[function]]
+name = "SetAngle"
+opcode = 0x1009
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=FaceObject"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [
+    { name = "axis", type = "text", encoding = "axis" },
+    { name = "number", type = "float" },
+]
+
+[[function]]
+name = "Activate"
+opcode = 0x100D
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=GetMineArmed"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [
+    { name = "form", type = "form", optional = true },
+    { name = "number", type = "int", optional = true },
+]
+
+[[function]]
+name = "GetScale"
+opcode = 0x1018
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://geckwiki.com/index.php?title=GetNPCHeight"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "GetLineOfSight"
+alias = "GetLOS"
+opcode = 0x101B
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "form", type = "form" }]
+
+[[function]]
+name = "GetInSameCell"
+opcode = 0x1020
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://geckwiki.com/index.php?title=GetInGrid"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "form", type = "form" }]
+
+[[function]]
+name = "GetDisabled"
+opcode = 0x1023
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://geckwiki.com/index.php?title=GetVATSTargetable"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "PlaceAtMe"
+opcode = 0x1025
+opcode_source = "observation:game-function-numbers"
+returns = "form"
+source = "https://geckwiki.com/index.php?title=PlaceAtCell"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [
+    { name = "form", type = "form" },
+    { name = "number_1", type = "int", optional = true },
+    { name = "number_2", type = "int", optional = true },
+    { name = "number_3", type = "int", optional = true },
+]
+
+[[function]]
+name = "IsRaining"
+opcode = 0x103E
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://geckwiki.com/index.php?title=TriggerLightningFX"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "GetInCell"
+opcode = 0x1043
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://geckwiki.com/index.php?title=GetParentCell"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "form", type = "form" }]
+
+[[function]]
+name = "GetIsID"
+opcode = 0x1048
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://geckwiki.com/index.php?title=GetEditorID"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "form", type = "form" }]
+
+[[function]]
+name = "GetHeadingAngle"
+opcode = 0x1063
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://geckwiki.com/index.php?title=GetHeadingAngleAlt"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "form", type = "form" }]
+
+[[function]]
+name = "IsIdlePlaying"
+opcode = 0x1070
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://geckwiki.com/index.php?title=IsIdlePlayingEx"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "Unlock"
+opcode = 0x1073
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=Useful_Scripts"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "number", type = "int", optional = true }]
+
+[[function]]
+name = "GetIsReference"
+opcode = 0x1088
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://geckwiki.com/index.php?title=Using_Complex_Conditions"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "form", type = "form" }]
+
+[[function]]
+name = "GetIsCurrentWeather"
+opcode = 0x1095
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "form", type = "form" }]
+
+[[function]]
+name = "MoveTo"
+opcode = 0x109E
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=MoveToContainer"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [
+    { name = "form", type = "form" },
+    { name = "number_1", type = "float", optional = true },
+    { name = "number_2", type = "float", optional = true },
+    { name = "number_3", type = "float", optional = true },
+]
+
+[[function]]
+name = "GetFurnitureMarkerID"
+opcode = 0x10A0
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "IsCurrentFurnitureRef"
+opcode = 0x10A2
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "form", type = "form" }]
+
+[[function]]
+name = "IsCurrentFurnitureObj"
+opcode = 0x10A3
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "form", type = "form" }]
+
+[[function]]
+name = "SetDestroyed"
+opcode = 0x10CC
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=SetInteractionDisabled"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "number", type = "int" }]
+
+[[function]]
+name = "GetAnimAction"
+opcode = 0x10DB
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://geckwiki.com/index.php?title=IsBlockingOrAiming"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "SetOpenState"
+opcode = 0x10DD
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=GetOpenKey"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "number", type = "int" }]
+
+[[function]]
+name = "GetInCellParam"
+opcode = 0x10E6
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [
+    { name = "form_1", type = "form" },
+    { name = "form_2", type = "form" },
+]
+
+[[function]]
+name = "EnableFastTravel"
+opcode = 0x1111
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=GetPCHasScriptedFastTravelOverride"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [
+    { name = "number_1", type = "int" },
+    { name = "number_2", type = "int", optional = true },
+    { name = "number_3", type = "int", optional = true },
+]
+
+[[function]]
+name = "GetParentRef"
+opcode = 0x1113
+opcode_source = "observation:game-function-numbers"
+returns = "form"
+source = "https://geckwiki.com/index.php?title=SetEnableParent"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "SetOwnership"
+opcode = 0x1117
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=GetOwner"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "form", type = "form", optional = true }]
+
+[[function]]
+name = "SetCellOwnership"
+opcode = 0x1119
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=GetOwnerOfCell"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [
+    { name = "form_1", type = "form" },
+    { name = "form_2", type = "form", optional = true },
+]
+
+[[function]]
+name = "SetCellFullName"
+opcode = 0x111B
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=LNSetName"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [
+    { name = "form_1", type = "form" },
+    { name = "form_2", type = "form" },
+]
+
+[[function]]
+name = "ResetInterior"
+opcode = 0x1127
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=OnReset"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "form", type = "form" }]
+
+[[function]]
+name = "IsInInterior"
+opcode = 0x112C
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "GetInWorldspace"
+opcode = 0x1136
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "form", type = "form" }]
+
+[[function]]
+name = "SetScale"
+opcode = 0x113C
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=SetNPCHeight"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "number", type = "float" }]
+
+[[function]]
+name = "IsPlayerMovingIntoNewSpace"
+opcode = 0x1166
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "GetLinkedRef"
+opcode = 0x116B
+opcode_source = "observation:game-function-numbers"
+returns = "form"
+source = "https://geckwiki.com/index.php?title=GetLinkedChildren"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "PushActorAway"
+opcode = 0x118A
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=GetIsRagdolled"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [
+    { name = "form", type = "form" },
+    { name = "number", type = "int" },
+]
+
+[[function]]
+name = "SetCellImageSpace"
+opcode = 0x1196
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=GetCellImageSpace"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [
+    { name = "form_1", type = "form" },
+    { name = "form_2", type = "form" },
+]
+
+[[function]]
+name = "EnterTrigger"
+opcode = 0x11BA
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=OnTriggerEnter"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "form", type = "form" }]
+
+[[function]]
+name = "MarkForDelete"
+opcode = 0x11BB
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=DisableAlt"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "GetInZone"
+opcode = 0x11BE
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "form", type = "form" }]
+
+[[function]]
+name = "DisableNavmesh"
+opcode = 0x11BF
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=DisableNavMeshAlt"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "text", type = "text", encoding = "string" }]
+
+[[function]]
+name = "EnableNavmesh"
+opcode = 0x11C0
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=EnableNavMeshAlt"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "text", type = "text", encoding = "string" }]
+
+[[function]]
+name = "IsPlayerGrabbedRef"
+opcode = 0x11D0
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "form", type = "form" }]
+
+[[function]]
+name = "ClearDestruction"
+opcode = 0x11D8
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=RemoveDestructionStage"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "SetZoneRespawns"
+opcode = 0x11EA
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=GetZoneRespawns"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [
+    { name = "form", type = "form" },
+    { name = "number", type = "int" },
+]
+
+[[function]]
+name = "GetMapMarkerVisible"
+opcode = 0x11EC
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://geckwiki.com/index.php?title=GetMapMarkerHidden"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "HasLoaded3D"
+opcode = 0x122E
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://geckwiki.com/index.php?title=CallPerRef"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "SetLastExtDoorActivated"
+opcode = 0x1230
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=GetPCLastExteriorDoor"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "form", type = "form" }]
+
+[[function]]
+name = "GetOwnerLastTarget"
+opcode = 0x124E
+opcode_source = "observation:game-function-numbers"
+returns = "form"
+source = "https://geckwiki.com/index.php?title=OnHit"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "MoveToMarkerWithFade"
+alias = "MoveToFade"
+opcode = 0x124F
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=MoveToCell"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [
+    { name = "form", type = "form" },
+    { name = "number_1", type = "float", optional = true },
+    { name = "number_2", type = "float", optional = true },
+]
+
+[[function]]
+name = "IsPlayerInRegion"
+opcode = 0x1260
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://geckwiki.com/index.php?title=GetPlayerRegions"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "form", type = "form" }]
+
+[[function]]
+name = "PlaceAtReticle"
+opcode = 0x1263
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://geckwiki.com/index.php?title=PlaceAtReticleAlt"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [
+    { name = "form", type = "form" },
+    { name = "number_1", type = "int" },
+    { name = "number_2", type = "float" },
+    { name = "number_3", type = "float" },
+]
+
+[[function]]
+name = "SwapTexture"
+opcode = 0x1269
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=DrawGraphicsToDDSTextureAndSave"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [
+    { name = "form", type = "form" },
+    { name = "text_1", type = "text", encoding = "string" },
+    { name = "text_2", type = "text", encoding = "string" },
+]

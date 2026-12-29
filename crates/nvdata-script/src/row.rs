@@ -179,16 +179,20 @@ pub enum Encoding {
     Axis,
     /// A 16-bit length and that many bytes.
     String,
+    /// A tagged value among the format variables of the [`Trailer`] and not among the parameters. More of them may
+    /// follow it there than the row has parameters.
+    InTrailer,
 }
 
 impl Encoding {
-    /// Reads an encoding as a row writes it: `value`, `axis`, `string` or `enum:<kind>`.
+    /// Reads an encoding as a row writes it: `value`, `axis`, `string`, `enum:<kind>` or `in_trailer`.
     #[must_use]
     pub fn parse(text: &str) -> Option<Self> {
         match text {
             "value" => Some(Self::Value),
             "axis" => Some(Self::Axis),
             "string" => Some(Self::String),
+            "in_trailer" => Some(Self::InTrailer),
             _ => text
                 .strip_prefix("enum:")
                 .filter(|kind| {
@@ -204,7 +208,7 @@ impl<'de> Deserialize<'de> for Encoding {
         let text = String::deserialize(deserializer)?;
         Self::parse(&text).ok_or_else(|| {
             serde::de::Error::custom(format!(
-                "`{text}` is no encoding: use `value`, `axis`, `string` or `enum:<kind>`"
+                "`{text}` is no encoding: use `value`, `axis`, `string`, `enum:<kind>` or `in_trailer`"
             ))
         })
     }
@@ -784,6 +788,18 @@ impl Function {
             .map(String::as_str)
     }
 
+    /// The parameters that compiled bytes have in the block of parameters, which are all but those in the trailer.
+    pub fn params_of_the_block(&self) -> impl Iterator<Item = &Param> {
+        let mut params = self.params.iter();
+        std::iter::from_fn(move || params.find(|param| param.encoding != Encoding::InTrailer))
+    }
+
+    /// Whether any number of values can stand behind the parameters: the format variables of a message.
+    #[must_use]
+    pub fn has_format_vars(&self) -> bool {
+        self.trailer.contains(&Trailer::FormatVars)
+    }
+
     /// Whether scripts may call the function by this name: one of its names, without regard to case.
     #[must_use]
     pub fn is_called(&self, name: &str) -> bool {
@@ -791,7 +807,7 @@ impl Function {
     }
 }
 
-/// One block event: the number a `Begin` statement carries and the name scripts use for it.
+/// One block event: the number a `Begin` statement carries and the names scripts use for it.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct BlockEvent {
@@ -799,11 +815,24 @@ pub struct BlockEvent {
     pub code: u16,
     /// The name scripts use. Names are compared without regard to case.
     pub name: String,
+    /// The other names that scripts may use for the same event, where the documentation gives them. A row
+    /// writes one name, or a list of names.
+    #[serde(default, deserialize_with = "names")]
+    pub alias: Vec<String>,
     /// Whether the `Begin` statement of this event carries a parameter block.
     #[serde(default)]
     pub params: bool,
     /// The evidence for the row. Required, as for a function.
     pub source: Source,
+}
+
+impl BlockEvent {
+    /// Every name of the event: the name of the row, and then the others.
+    pub fn names(&self) -> impl Iterator<Item = &str> {
+        std::iter::once(&self.name)
+            .chain(&self.alias)
+            .map(String::as_str)
+    }
 }
 
 /// One function group file.
@@ -1010,6 +1039,7 @@ params = [
 [[block]]
 code = 7
 name = "MadeUpBlock"
+alias = "MadeUpStage"
 params = true
 source = "https://docs.example.org/blocks/MadeUpBlock"
 "#;
@@ -1030,6 +1060,10 @@ source = "https://docs.example.org/blocks/MadeUpBlock"
         assert_eq!(group.blocks.len(), 1);
         assert_eq!(group.blocks[0].code, 7);
         assert!(group.blocks[0].params);
+        assert_eq!(
+            group.blocks[0].names().collect::<Vec<_>>(),
+            ["MadeUpBlock", "MadeUpStage"]
+        );
     }
 
     #[test]
@@ -1037,6 +1071,7 @@ source = "https://docs.example.org/blocks/MadeUpBlock"
         assert_eq!(Encoding::parse("value"), Some(Encoding::Value));
         assert_eq!(Encoding::parse("axis"), Some(Encoding::Axis));
         assert_eq!(Encoding::parse("string"), Some(Encoding::String));
+        assert_eq!(Encoding::parse("in_trailer"), Some(Encoding::InTrailer));
         assert_eq!(
             Encoding::parse("enum:x_1"),
             Some(Encoding::Enum("x_1".into()))

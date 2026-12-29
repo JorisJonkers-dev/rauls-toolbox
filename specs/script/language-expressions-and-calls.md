@@ -338,10 +338,34 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 - confidence: medium
 - falsified-by: A flag at bit 31 of a value stored in an int variable under xNVSE that is lost on reading it back.
 
+### C26
+
+- claim: In the plain language `||` is worked out before `&&`, and operators of one rank from left to right. The language of the script extender has `&&` first.
+- tag: observed
+- source: observation:script-operator-order
+- method: compared the expressions of the text with the postfix form in the bytes, in every script where the order matters
+- tried: rung 1: no page of this group ranks the operators; xnvse-expressions C3 ranks those of the extender. Rung 2: request script-operator-order.
+- date: 2026-12-27
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A script that the original editor compiles, with `a || b && c` and no brackets, in whose bytes the `&&` stands before the `||`.
+
+### C27
+
+- claim: A text of one word can stand without quotation marks, a word of a list can stand between them, a name can begin with a digit, and a result script can declare variables.
+- tag: observed
+- source: observation:script-words-as-they-are
+- method: compiled each text that has one of the four and compared the program with the bytes
+- tried: rung 1: the pages show only the usual forms. Rung 2: request script-words-as-they-are.
+- date: 2026-12-27
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A script of the games that has one of the four and whose bytes hold something else than the same script in the usual form.
+
 ## Open questions
 
 - One page says an int is usually 32 bits and holds 32 flags; the page on int says an int variable is stored as a double-precision number, which holds whole numbers well beyond 32 bits. The two may both be right: the pages of the extender's bit functions give 32 bits for the numbers those functions take, whatever the variable can hold. How many bits survive in an int variable is not settled; both are kept. The request is [script-int-variable-width](../observations/script-int-variable-width.md).
-- Operator precedence: no page of this group ranks the operators. The beginner's page only advises parentheses.
+- Which of two comparisons in a row comes first (`a == b == c`)? No page says it and no script of the games has it.
 - Does the right side of an and or of an or run when the left side already decides the result? No page of this group says. The request is [script-arithmetic-edges](../observations/script-arithmetic-edges.md), which also asks for a division by zero and for the remainder of negative numbers and of fractions.
 - In which order are the arguments of a call worked out?
 - Is there a limit on the length of a line, on the length of a script, or on how deeply ifs may be nested? No page of this group gives one.

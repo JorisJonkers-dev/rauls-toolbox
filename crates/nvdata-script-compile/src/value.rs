@@ -9,7 +9,7 @@ use nvdata_script::decode::MAX_NESTING;
 use nvdata_script::ir::{Expr, Op, Token, VarRef};
 
 use crate::known::Named;
-use crate::problem::{Guess, NotKnown, Note, Problem, What};
+use crate::problem::{NotKnown, Note, Order, Problem, What};
 use crate::scope::{Cursor, Meaning, Scope, wrong};
 use crate::words::{Kind, Place, Sign, Word};
 
@@ -24,12 +24,12 @@ use crate::words::{Kind, Place, Sign, Word};
 ///   <https://geckwiki.com/index.php?title=GetNVSERevision>;
 /// - a comparison before `||`: <https://geckwiki.com/index.php?title=Useful_Scripts>.
 ///
-/// `&&` before `||` is [`Guess::AndBeforeOr`]. The extended language has more operators and a table of its own
-/// (xnvse-expressions C3 to C5).
+/// `||` before `&&` is [`Order::OrBeforeAnd`], `[observed]`. The extended language has more operators and a table of
+/// its own (xnvse-expressions C3 to C5).
 fn rank(op: Op) -> u8 {
     match op {
-        Op::Or => 1,
-        Op::And => 2,
+        Op::And => 1,
+        Op::Or => 2,
         Op::Eq | Op::Ne | Op::Lt | Op::Le | Op::Gt | Op::Ge => 3,
         Op::Add | Op::Sub => 4,
         Op::Mul | Op::Div | Op::Mod => 5,
@@ -98,8 +98,8 @@ impl<'a, F: Copy + Eq + Hash> Scope<'_, 'a, F> {
                 while let Some(&Waits::Op { op, place, left }) = waiting.last()
                     && rank(op) >= lowest
                 {
-                    if op == Op::Or && (left == Some(Op::And) || last == Some(Op::And)) {
-                        self.guess(place, Guess::AndBeforeOr);
+                    if op == Op::And && (left == Some(Op::Or) || last == Some(Op::Or)) {
+                        self.note(place, Order::OrBeforeAnd);
                     }
                     waiting.pop();
                     out.push(Token::Op { op });
@@ -112,7 +112,7 @@ impl<'a, F: Copy + Eq + Hash> Scope<'_, 'a, F> {
                             return Err(wrong(&word, what));
                         }
                         if order_matters(before, op) {
-                            self.guess(word.place, Guess::LeftToRight);
+                            self.note(word.place, Order::LeftToRight);
                         }
                     }
                     cursor.next();
@@ -137,12 +137,12 @@ impl<'a, F: Copy + Eq + Hash> Scope<'_, 'a, F> {
         }
     }
 
-    /// Notes a guess, once for each line.
-    fn guess(&mut self, place: Place, guess: Guess) {
+    /// Notes an order, once for each line.
+    fn note(&mut self, place: Place, order: Order) {
         let last = self.notes.iter().rev();
         let mut same_line = last.take_while(|note| note.place.line == place.line);
-        if !same_line.any(|note| note.guess == guess) {
-            self.notes.push(Note { place, guess });
+        if !same_line.any(|note| note.order == order) {
+            self.notes.push(Note { place, order });
         }
     }
 

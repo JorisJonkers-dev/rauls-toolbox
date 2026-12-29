@@ -43,7 +43,7 @@ struct ParamOfBefore {
     optional: bool,
 }
 
-/// A row of before, with every key but the two about compiled bytes, which no row of the catalogue has.
+/// A row of before, with every key but the two about compiled bytes, which no row had then.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RowOfBefore {

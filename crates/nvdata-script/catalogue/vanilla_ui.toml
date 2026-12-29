@@ -3,20 +3,23 @@
 # Functions of the game itself that show something to the player.
 #
 # The page of the function is not in the archive (docs/source-archive.md), so the `source` of the row is a page that
-# shows it in use. That page has one value behind the message. Whether there can be more is open, and no row says it
-# before a page does.
+# shows it in use. That page has one value behind the message, and the row gives it a name. More can follow it: the
+# scripts of the games have up to four, and a count in front of them (the observation `script-message-values`).
 
 origin = "vanilla"
 
 [[function]]
 name = "ShowMessage"
+opcode = 0x1059
+opcode_source = "observation:game-function-numbers"
 returns = "nothing"
 source = "https://geckwiki.com/index.php?title=Adding_an_Options_Menu"
 summary = "Shows a message of a plugin to the player. A value can stand in its text."
 params = [
     { name = "message", type = "form", kind = "message" },
-    { name = "value", type = "float", optional = true },
+    { name = "value", type = "float", optional = true, encoding = "in_trailer" },
 ]
+trailer = ["format_vars", "int32"]
 needs = ["ui"]
 effect = "writes"
 built = true

@@ -119,10 +119,14 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 
 ## Open questions
 
-- The opcode of every function that has a row. No reference page states one; the request [xnvse-function-opcodes](../observations/xnvse-function-opcodes.md) asks for those of the script extender.
+- The opcode of every function of an extender that has a row. No reference page states one; the request [xnvse-function-opcodes](../observations/xnvse-function-opcodes.md) asks for those of the script extender. Those of the game are counted ([game-function-numbers](../observations/game-function-numbers.md)).
+- What the functions in the groups `vanilla_called_*` do, what their parameters mean, and whether a parameter that every call gives can be left out. Only their calls are known. That a function whose result no script uses returns nothing is a guess too.
+- What the whole number behind the weather in `SetWeather` does. 6 of its 14 calls in the games have it. The row has only the weather, so a script with the number does not compile and its call stops the script.
+- What `GetPlayerControlsDisabled` and `RemoveMe` can take. Their calls have a list of parameters, and it is empty in all of them ([script-empty-parameter-list](../observations/script-empty-parameter-list.md)).
+- The names of the functions that only the scripts of the games have: 113 numbers that are called have no public page with a name.
 - Whether a function is called on a reference, may be, or never is. The pages show it on the syntax line, and not always in agreement with the description (C6). A row has no field for it yet. Where the page is clear, the summary of the row says "Called on"; where it is not, the summary leaves it out and a claim here says why (C6).
 - Which capability holds the random number generator. `Rand` has a row without an effect until that is decided, because a random number changes what the next call returns on every machine of a session.
 - What `ExitGame` needs. It ends the running game, which no capability of the table covers yet; its row has no effect either.
 - The rows of the functions that take an expression, a user-defined function, an array, a string variable or the values of a format string. A row has words for all of these ([README](../../crates/nvdata-script/README.md#kinds-of-values)). The functions the saved pages use most are of this kind (`Let`, `SetEventHandler`, `Eval`, `Call`, `Print`, the array and string variable functions, `MessageEx`), and none of them has a row yet.
 - How a row states a parameter that is a variable of any kind, as in `Let` and `PrintVar`. There is a word for a variable that holds text only.
-- The functions of the game itself. The archive holds the pages of six of them; the pages of the others are asked for by the procedure of [docs/source-archive.md](../../docs/source-archive.md).
+- What most functions of the game itself do. The archive holds the pages of six of them; the pages of the others are asked for by the procedure of [docs/source-archive.md](../../docs/source-archive.md).

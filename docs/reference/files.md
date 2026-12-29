@@ -6,6 +6,17 @@ How to read an entry is on the [first page](README.md), and [every name](names.m
 
 ## Functions
 
+### Autosave
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `autosave` in every language
+- **Parameters:** none
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=LoadGame))
+
 ### BuildRef
 
 Returns the form or reference with an id in the plugin at a place in the load order. The id is given without its load-order part.
@@ -32,6 +43,39 @@ Returns 1 when a file exists loose under the data folder, 2 when it exists only 
 - **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
 - **From:** JIP LN NVSE ([page](https://geckwiki.com/index.php?title=FileExists))
 
+### ForceSave
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `forceSave` in Luau, `force_save` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=LoadGame))
+
+### GetCurrentTime
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getCurrentTime` in Luau, `get_current_time` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html))
+
+### GetDayOfWeek
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getDayOfWeek` in Luau, `get_day_of_week` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=GetGameDaysPassed))
+
 ### GetDebugMode
 
 Returns whether debug mode is on for a mod: the one at the given place in the load order, or that of the calling script.
@@ -44,6 +88,30 @@ Returns whether debug mode is on for a mod: the one at the given place in the lo
 - **Permission:** `script.read`
 - **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
 - **From:** xNVSE ([page](https://geckwiki.com/index.php?title=GetDebugMode))
+
+### GetGameSetting
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getGameSetting` in Luau, `get_game_setting` in Python, Ruby and Rust
+- **Parameters:**
+  - `text`: `text`
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=GetNumericGameSetting))
+
+### GetGlobalValue
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getGlobalValue` in Luau, `get_global_value` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=SetGlobalValue))
 
 ### GetGlobalVariable
 
@@ -209,6 +277,17 @@ Returns the version number a plugin of the script extender registered, or -1 whe
 - **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
 - **From:** xNVSE ([page](https://geckwiki.com/index.php?title=GetPluginVersion))
 
+### GetSecondsPassed
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getSecondsPassed` in Luau, `get_seconds_passed` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=GameGetSecondsPassed))
+
 ### GetSourceModIndex
 
 Returns the place in the load order of the plugin a form comes from: the given base form, or the reference the function is called on.
@@ -294,6 +373,17 @@ Returns 1 when a plugin of the script extender is loaded. The name is the one th
 - **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
 - **From:** xNVSE ([page](https://geckwiki.com/index.php?title=IsPluginInstalled))
 
+### IsPS3
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `isPS3` in Luau, `is_ps3` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html))
+
 ### IsReference
 
 Returns 1 when a variable holds a valid placed reference, and 0 for a base form or for nothing.
@@ -305,6 +395,28 @@ Returns 1 when a variable holds a valid placed reference, and 0 for a base form 
 - **Permission:** `forms.read`
 - **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
 - **From:** xNVSE ([page](https://geckwiki.com/index.php?title=IsReference))
+
+### IsWin32
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `isWin32` in Luau, `is_win32` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html))
+
+### IsXBox
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `isXBox` in Luau, `is_x_box` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html))
 
 ### SetDebugMode
 
@@ -319,6 +431,20 @@ Switches debug output on or off for every script of one mod: the mod of the call
 - **Permission:** `script.write`
 - **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
 - **From:** xNVSE ([page](https://geckwiki.com/index.php?title=SetDebugMode))
+
+### SetGlobalTimeMultiplier
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `setGlobalTimeMultiplier` in Luau, `set_global_time_multiplier` in Python, Ruby and Rust
+- **Other old names:** `SGTM`
+- **Parameters:**
+  - `number_1` (`number1` in Luau): `float`
+  - `number_2` (`number2` in Luau): `int`. It may be left out
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=GetGlobalTimeMultiplier))
 
 ### SetINIFloat
 
@@ -374,6 +500,17 @@ Sets a numeric setting of the settings files of the game, named by setting and c
 - **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
 - **From:** xNVSE ([page](https://geckwiki.com/index.php?title=SetNumericINISetting))
 
+### SystemSave
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `systemSave` in Luau, `system_save` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=ToggleDisableSaves))
+
 ## Not described yet
 
 Nobody has written down here what these take and what they return. The link leads to the public page of each. None of them works yet.
@@ -421,8 +558,6 @@ Nobody has written down here what these take and what they return. The link lead
 - [`GameGetSecondsPassed`](https://geckwiki.com/index.php?title=GameGetSecondsPassed): JohnnyGuitar NVSE
 - [`GetCallingScript`](https://geckwiki.com/index.php?title=GetCallingScript): xNVSE
 - [`GetConsoleOutputFileName`](https://geckwiki.com/index.php?title=GetConsoleOutputFileName): xNVSE
-- `GetCurrentTime`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- `GetDayOfWeek`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`GetDebugModeState`](https://geckwiki.com/index.php?title=GetDebugModeState): JIP LN NVSE, Command Extender
 - [`GetDebugSelection`](https://geckwiki.com/index.php?title=GetDebugSelection): xNVSE
 - [`GetDefaultHeapSize`](https://geckwiki.com/index.php?title=GetDefaultHeapSize): JohnnyGuitar NVSE
@@ -442,7 +577,6 @@ Nobody has written down here what these take and what they return. The link lead
 - [`GetFOSEVersion`](https://fose.silverlock.org/fose_command_doc.html): FOSE
 - [`GetGameSettings`](https://geckwiki.com/index.php?title=GetGameSettings): JIP LN NVSE
 - [`GetGlobalRef`](https://geckwiki.com/index.php?title=GetGlobalRef): JIP LN NVSE, Command Extender
-- `GetGlobalValue`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`GetINIFloatOrCreate_Cached`](https://geckwiki.com/index.php?title=GetINIFloatOrCreate_Cached): ShowOff xNVSE
 - [`GetINIFloatOrDefault_Cached`](https://geckwiki.com/index.php?title=GetINIFloatOrDefault_Cached): ShowOff xNVSE
 - [`GetINISection`](https://geckwiki.com/index.php?title=GetINISection): JIP LN NVSE
@@ -462,7 +596,6 @@ Nobody has written down here what these take and what they return. The link lead
 - [`GetRaceHeadModelPath`](https://geckwiki.com/index.php?title=GetRaceHeadModelPath): JohnnyGuitar NVSE
 - [`GetRandomInRange`](https://geckwiki.com/index.php?title=GetRandomInRange): JIP LN NVSE
 - [`GetSavedSaveSize`](https://geckwiki.com/index.php?title=GetSavedSaveSize): SUP NVSE
-- `GetSecondsPassed`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`GetSelfModIndex`](https://geckwiki.com/index.php?title=GetSelfModIndex): JIP LN NVSE
 - [`GetSessionTime`](https://geckwiki.com/index.php?title=GetSessionTime): JIP LN NVSE
 - [`GetShowOffDebugMode`](https://geckwiki.com/index.php?title=GetShowOffDebugMode): ShowOff xNVSE
@@ -476,10 +609,7 @@ Nobody has written down here what these take and what they return. The link lead
 - [`IsFormOverridden`](https://geckwiki.com/index.php?title=IsFormOverridden): JIP LN NVSE
 - [`IsOutsideMainThread`](https://geckwiki.com/index.php?title=IsOutsideMainThread): ShowOff xNVSE
 - [`IsProgramRunning`](https://geckwiki.com/index.php?title=IsProgramRunning): SUP NVSE
-- `IsPS3`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - `IsTimePassing`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- `IsWin32`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- `IsXBox`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`MD5File`](https://geckwiki.com/index.php?title=MD5File): JohnnyGuitar NVSE
 - [`MessageBoxEx`](https://geckwiki.com/index.php?title=MessageBoxEx): xNVSE, ButcherPete FOSE
 - [`MessageEx`](https://geckwiki.com/index.php?title=MessageEx): xNVSE

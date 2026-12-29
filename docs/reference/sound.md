@@ -18,6 +18,44 @@ Plays a music type.
 - **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
 - **From:** The game ([page](https://geckwiki.com/index.php?title=PlayMusic))
 
+### PlaySound
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `playSound` in Luau, `play_sound` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+  - `number`: `int`. It may be left out
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=StopSound))
+
+### PlaySound3D
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `playSound3D` in Luau, `play_sound3d` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=StopSound))
+
+### SetNPCRadio
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `setNPCRadio` in Luau, `set_npc_radio` in Python, Ruby and Rust
+- **Parameters:**
+  - `number`: `int`
+  - `form`: `form`
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=IsRadioRef))
+
 ## Not described yet
 
 Nobody has written down here what these take and what they return. The link leads to the public page of each. None of them works yet.

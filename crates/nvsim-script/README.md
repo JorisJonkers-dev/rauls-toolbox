@@ -129,8 +129,9 @@ Most rows come from documentation and have no body. Such a row does not say `bui
 
 The interpreter, the stores, the save, the table and the bridges are real. The bodies here are `GetDistance`, `ShowMessage` and a synthetic example. Those about quests are in `nvsim-quests`, those about things in `nvsim-items`, those about light in `nvsim-light`, and those about the weather in `nvsim-weather`.
 
-- **A real script stops at its first call.** No page gives the opcodes of the functions of the game, so the catalogue has none, and the table finds no row for them.
-- **The code of `GameMode` is a `[hypothesis]`** like some rules in `vm::rules`. Each names the request in [specs/observations](../../specs/observations) that settles it.
+- **A real script stops at the first function without a body.** 270 functions of the game have the number that compiled scripts call them by, and 16 of these have a body.
+- **What the number at the end of a message does is not known.** The interpreter leaves it out. It gives the values of a message to the body one by one, behind the message.
+- **Some rules in `vm::rules` are a `[hypothesis]`.** Each names the request in [specs/observations](../../specs/observations) that settles it.
 - **`GetDistance` between two inner cells** gives the largest number of 32 bits. The page of its twin says that, and the request `script-quest-functions` asks for the function itself.
 - **`Enable` and `Disable` switch at once.** What they are told about fading goes nowhere yet, because the picture has no fading.
 - Quest scripts and effect scripts do not run, and neither does any other block type.

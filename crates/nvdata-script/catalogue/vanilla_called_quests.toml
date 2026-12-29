@@ -1,0 +1,402 @@
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# Functions of the game about quests, speech, sound, menus and the controls, that the scripts of the two games call and
+# that no page we have describes. A public page has the name, which is the `source` of the row. The number, the
+# parameters and how each of them stands in a program are counted in the calls (the observation
+# `game-function-numbers`). A parameter that no call leaves out counts as needed, and one has the name of its type:
+# what a parameter means, what the function does and what it changes are open. `unknown` is a parameter that can be
+# there, and that no call gives. A function whose result no script uses
+# has `nothing` as its result, and `any` where a script uses one that is not a form.
+
+origin = "vanilla"
+
+[[function]]
+name = "GetButtonPressed"
+opcode = 0x101F
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://geckwiki.com/index.php?title=MessageBoxEx"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "PlaySound"
+opcode = 0x1026
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=StopSound"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [
+    { name = "form", type = "form" },
+    { name = "number", type = "int", optional = true },
+]
+
+[[function]]
+name = "GetTalkedToPC"
+opcode = 0x1032
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "Say"
+opcode = 0x1033
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=SayToDone"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [
+    { name = "form_1", type = "form" },
+    { name = "number_1", type = "int", optional = true },
+    { name = "form_2", type = "form", optional = true },
+    { name = "number_2", type = "int", optional = true },
+]
+
+[[function]]
+name = "SayTo"
+opcode = 0x1034
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=OnDeath"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [
+    { name = "form_1", type = "form" },
+    { name = "form_2", type = "form" },
+    { name = "number_1", type = "int", optional = true },
+    { name = "number_2", type = "int", optional = true },
+]
+
+[[function]]
+name = "GetQuestRunning"
+opcode = 0x1038
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://geckwiki.com/index.php?title=GetQuestFailed"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "form", type = "form" }]
+
+[[function]]
+name = "GetStageDone"
+opcode = 0x103B
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [
+    { name = "form", type = "form" },
+    { name = "number", type = "int" },
+]
+
+[[function]]
+name = "ShowMap"
+opcode = 0x1055
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=SetMapMarkerTravel"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [
+    { name = "form", type = "form" },
+    { name = "number", type = "int", optional = true },
+]
+
+[[function]]
+name = "StartConversation"
+opcode = 0x1056
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=How_to_script_conversation_between_two_or_more_NPCs"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [
+    { name = "form_1", type = "form" },
+    { name = "form_2", type = "form", optional = true },
+    { name = "form_3", type = "form", optional = true },
+    { name = "form_4", type = "form", optional = true },
+    { name = "number_1", type = "int", optional = true },
+    { name = "number_2", type = "int", optional = true },
+]
+
+[[function]]
+name = "AddTopic"
+opcode = 0x1058
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=Quest_and_Dialogue_Tutorial"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "form", type = "form" }]
+
+[[function]]
+name = "EnablePlayerControls"
+opcode = 0x1060
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=ToggleVanityWheel"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [
+    { name = "number_1", type = "int", optional = true },
+    { name = "number_2", type = "int", optional = true },
+    { name = "number_3", type = "int", optional = true },
+    { name = "number_4", type = "int", optional = true },
+    { name = "number_5", type = "int", optional = true },
+    { name = "number_6", type = "int", optional = true },
+    { name = "number_7", type = "int", optional = true },
+]
+
+[[function]]
+name = "DisablePlayerControls"
+opcode = 0x1061
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=IsPlayerLookingAround"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [
+    { name = "number_1", type = "int", optional = true },
+    { name = "number_2", type = "int", optional = true },
+    { name = "number_3", type = "int", optional = true },
+    { name = "number_4", type = "int", optional = true },
+    { name = "number_5", type = "int", optional = true },
+    { name = "number_6", type = "int", optional = true },
+    { name = "number_7", type = "int", optional = true },
+]
+
+[[function]]
+name = "CompleteQuest"
+opcode = 0x1071
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=FailQuest"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "form", type = "form" }]
+
+[[function]]
+name = "PlaySound3D"
+opcode = 0x10B2
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=StopSound"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "form", type = "form" }]
+
+[[function]]
+name = "HasMagicEffect"
+opcode = 0x10D6
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://geckwiki.com/index.php?title=ActorHasEffect"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "form", type = "form" }]
+
+[[function]]
+name = "ShowRaceMenu"
+opcode = 0x10DA
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=MenuMode_(Function)"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "IsSpellTarget"
+opcode = 0x10DF
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://geckwiki.com/index.php?title=IsSpellTargetAlt"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "form", type = "form" }]
+
+[[function]]
+name = "SetQuestObject"
+opcode = 0x110D
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=SetQuestItem"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [
+    { name = "form", type = "form" },
+    { name = "number", type = "int" },
+]
+
+[[function]]
+name = "PlayMagicShaderVisuals"
+opcode = 0x1123
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=ToggleObjectCollision"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [
+    { name = "form", type = "form" },
+    { name = "number", type = "float", optional = true },
+]
+
+[[function]]
+name = "StopMagicShaderVisuals"
+opcode = 0x1125
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=GetPlayingEffectShaders"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "form", type = "form" }]
+
+[[function]]
+name = "Dispel"
+opcode = 0x1142
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=CastImmediate"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "form", type = "form" }]
+
+[[function]]
+name = "AddAchievement"
+opcode = 0x114A
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=Toggling_Objects_Tutorial"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "number", type = "int" }]
+
+[[function]]
+name = "SetTalkingActivatorActor"
+opcode = 0x1171
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=Engine_Bugs_(Fallout_New_Vegas)"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "form", type = "form", optional = true }]
+
+[[function]]
+name = "SetNPCRadio"
+opcode = 0x11C4
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=IsRadioRef"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [
+    { name = "number", type = "int" },
+    { name = "form", type = "form" },
+]
+
+[[function]]
+name = "CastImmediateOnSelf"
+alias = "CIOS"
+opcode = 0x11D9
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=CastImmediate"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "form", type = "form" }]
+
+[[function]]
+name = "ResetQuest"
+opcode = 0x11DB
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=ResetAllVariables"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "form", type = "form" }]
+
+[[function]]
+name = "ForceActiveQuest"
+opcode = 0x11DD
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=SetCurrentQuest"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "form", type = "form" }]
+
+[[function]]
+name = "ShowBarberMenu"
+opcode = 0x11F1
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=ShowBarberMenuEx"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "ShowPlasticSurgeonMenu"
+opcode = 0x11F2
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=ShowBarberMenuEx"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "ShowAllMapMarkers"
+opcode = 0x11F8
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=SetMapMarkerTravel"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [
+    { name = "number_1", type = "int" },
+    { name = "number_2", type = "int" },
+    { name = "number_3", type = "int" },
+]
+
+[[function]]
+name = "SetLocationSpecificLoadScreensOnly"
+opcode = 0x1200
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=GetLocationSpecificLoadScreensOnly"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "number", type = "int" }]
+
+[[function]]
+name = "GetQuestCompleted"
+opcode = 0x1222
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://geckwiki.com/index.php?title=FailQuest"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "form", type = "form" }]
+
+[[function]]
+name = "ForceTerminalBack"
+opcode = 0x1223
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://www.nexusmods.com/newvegas/mods/66347"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "IsImageSpaceActive"
+opcode = 0x1232
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://geckwiki.com/index.php?title=GetActiveIMODs"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "form", type = "form" }]
+
+[[function]]
+name = "TriggerScreenSplatter"
+opcode = 0x1240
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=TriggerScreenSplatterEx"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [
+    { name = "number_1", type = "int" },
+    { name = "number_2", type = "float" },
+    { name = "number_3", type = "float" },
+    { name = "number_4", type = "float" },
+]
+
+[[function]]
+name = "IncrementScriptedChallenge"
+opcode = 0x1275
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=CrippleLimb"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "form", type = "form" }]
+
+[[function]]
+name = "ShowSleepWaitMenu"
+opcode = 0x1279
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://www.nexusmods.com/newvegas/mods/72541"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [
+    { name = "number_1", type = "int" },
+    { name = "number_2", type = "int", optional = true },
+]

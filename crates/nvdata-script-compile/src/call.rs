@@ -6,11 +6,11 @@ use std::hash::Hash;
 
 use nvdata_script::ir::{Arg, Call, Op, RefIndex, VarLetter, VarRef, VarSlot};
 use nvdata_script::unit::ScriptKind;
-use nvdata_script::{Encoding, Function, Param, ValueType};
+use nvdata_script::{Encoding, Function, Param, Trailer, ValueType};
 
 use crate::blocks::{BlockType, Takes};
 use crate::known::Named;
-use crate::outline::{Phrase, VariableKind};
+use crate::outline::{Phrase, Statement, VariableKind};
 use crate::problem::{NotKnown, Problem, What};
 use crate::scope::{Cursor, Scope, wrong};
 use crate::value::{number_below_zero, parse};
@@ -48,6 +48,34 @@ impl<'a, F: Copy + Eq + Hash> Scope<'_, 'a, F> {
         }
     }
 
+    /// Gives what stands before the point of each statement its entry in the list of forms. A name without a meaning has
+    /// its problem when the statement is read.
+    pub fn enter_callers(&mut self, statements: &[Statement<'a>]) {
+        for statement in statements {
+            match statement {
+                Statement::Call(phrase) => {
+                    let mut cursor = Cursor::new(&phrase.words, phrase.end);
+                    let Ok(name) = cursor.name("a statement") else {
+                        continue;
+                    };
+                    let form = self.compiler.forms.form(name.text);
+                    let has_a_meaning =
+                        self.variable(name.text).is_some() || matches!(form, Some(Named::Form(_)));
+                    if cursor.point() && has_a_meaning {
+                        let _ = self.caller(&name);
+                    }
+                }
+                Statement::If { arms, otherwise } => {
+                    for arm in arms {
+                        self.enter_callers(&arm.body);
+                    }
+                    self.enter_callers(otherwise.as_deref().unwrap_or_default());
+                }
+                Statement::Set(_) | Statement::Return => {}
+            }
+        }
+    }
+
     /// Reads the parameters of a call: `[documented]`, language-expressions-and-calls C13.
     ///
     /// `in_a_value` says that an operator can come behind the call.
@@ -59,12 +87,10 @@ impl<'a, F: Copy + Eq + Hash> Scope<'_, 'a, F> {
         cursor: &mut Cursor<'_, 'a>,
         in_a_value: bool,
     ) -> Result<Call, Problem> {
-        if row.rest.is_some() || row.params.iter().any(|param| !is_plain(param.ty)) {
+        // A parameter that may be left out and has another kind matters only when it stands there.
+        let mut params = row.params.iter();
+        if row.rest.is_some() || params.any(|param| !param.optional && !is_plain(param.ty)) {
             return Err(wrong(name, What::Extended));
-        }
-        if !row.trailer.is_empty() {
-            let what = What::NotKnown(NotKnown::ValuesOfAMessage);
-            return Err(wrong(name, what));
         }
         let number = row.opcode.map(u16::try_from).transpose().ok().flatten();
         let number = number.or_else(|| self.compiler.numbers.function(row));
@@ -73,11 +99,17 @@ impl<'a, F: Copy + Eq + Hash> Scope<'_, 'a, F> {
             self.found.add(wrong(name, what));
         }
         let mut args = Vec::new();
-        for param in &row.params {
+        for param in row.params_of_the_block() {
             let behind_a_comma = cursor.sign(Sign::Comma);
             // Behind a comma nothing but a parameter can stand.
             let or_an_operator = in_a_value && param.optional && !behind_a_comma;
             if begins_a_parameter(cursor, or_an_operator)? {
+                if !is_plain(param.ty) {
+                    // The calls of the game show that this one can be there, and not what it is.
+                    let of_the_game = row.origin == "vanilla";
+                    let what = What::NotKnown(NotKnown::KindOfTheParameter);
+                    return Err(cursor.problem(if of_the_game { what } else { What::Extended }));
+                }
                 args.push(self.parameter(param, cursor)?);
             } else if behind_a_comma {
                 return Err(cursor.expected("a parameter behind the comma"));
@@ -87,19 +119,62 @@ impl<'a, F: Copy + Eq + Hash> Scope<'_, 'a, F> {
                 return Err(cursor.problem(What::MissingParameter(param.name.clone())));
             }
         }
+        self.trailer(&row.trailer, cursor, &mut args)?;
         if let Some(next) = cursor.peek() {
             let is_one_more = matches!(next.kind, Kind::Name | Kind::Number | Kind::Text);
             if is_one_more || next.is_sign(Sign::Comma) {
-                return Err(wrong(&next, What::TooManyParameters(row.params.len())));
+                let most = row.params_of_the_block().count();
+                return Err(wrong(&next, What::TooManyParameters(most)));
             }
         }
         Ok(Call {
             on,
             opcode: number.unwrap_or_default(),
-            // `[hypothesis]`: a function that can take a parameter has the block of them, also when a call gives none.
+            // `[observed]`: a function that can take a parameter has the block of them, also when a call gives none. No
+            // call of the two games breaks this (the observation `script-empty-parameter-list`).
             has_params: !row.params.is_empty(),
             args,
         })
+    }
+
+    /// Reads what stands behind the parameters of a message: `[observed]`, the observation `script-message-values`. The
+    /// values are variables. A whole number at the end is no value of the message: it stands alone in the bytes, which
+    /// have 0 there when the text has none.
+    fn trailer(
+        &mut self,
+        trailer: &[Trailer],
+        cursor: &mut Cursor<'_, 'a>,
+        args: &mut Vec<Arg>,
+    ) -> Result<(), Problem> {
+        for part in trailer {
+            let part = match part {
+                Trailer::FormatVars => {
+                    let mut values = Vec::new();
+                    while let Some(value) = self.value_of_a_message(cursor)? {
+                        values.push(value);
+                    }
+                    Arg::FormatVars(values)
+                }
+                Trailer::Int32 => Arg::Int32(number_of_a_message(cursor)?),
+            };
+            args.push(part);
+        }
+        Ok(())
+    }
+
+    /// Reads the next value of a message, when one stands there.
+    fn value_of_a_message(&mut self, cursor: &mut Cursor<'_, 'a>) -> Result<Option<Arg>, Problem> {
+        let next = if cursor.peek().is_some_and(|word| word.is_sign(Sign::Comma)) {
+            cursor.peek_second()
+        } else {
+            cursor.peek()
+        };
+        if next.is_none_or(|word| word.kind != Kind::Name) {
+            return Ok(None);
+        }
+        cursor.sign(Sign::Comma);
+        let otherwise = What::NotKnown(NotKnown::ValuesOfAMessage);
+        self.number_parameter(true, cursor, &otherwise).map(Some)
     }
 
     /// Reads one parameter.
@@ -111,11 +186,9 @@ impl<'a, F: Copy + Eq + Hash> Scope<'_, 'a, F> {
         };
         match (&param.encoding, param.ty) {
             // `[documented]`: https://geckwiki.com/index.php?title=Inline_Expression writes the word without marks.
+            // `[observed]`: with them it means the same (the observation `script-words-as-they-are`).
             (Encoding::Enum(kind), _) => match word {
-                Some(word) if word.kind == Kind::Text => {
-                    Err(wrong(&word, What::NotKnown(NotKnown::WordInMarks)))
-                }
-                Some(word) if word.kind == Kind::Name => {
+                Some(word) if matches!(word.kind, Kind::Name | Kind::Text) => {
                     cursor.next();
                     let code = self.compiler.forms.code(kind, word.text);
                     if code.is_none() {
@@ -135,19 +208,17 @@ impl<'a, F: Copy + Eq + Hash> Scope<'_, 'a, F> {
                 let letter = letter.text.to_ascii_uppercase();
                 Ok(Arg::Axis(letter.chars().next().unwrap_or('X')))
             }
-            // `[documented]`: https://geckwiki.com/index.php?title=IsModLoaded writes a text between marks.
+            // `[documented]`: https://geckwiki.com/index.php?title=IsModLoaded writes a text between marks. `[observed]`:
+            // one word is a text without them too (the observation `script-words-as-they-are`).
             (Encoding::String, _) | (Encoding::Value, ValueType::Text) => match word {
-                Some(word) if word.kind == Kind::Name => {
-                    Err(wrong(&word, What::NotKnown(NotKnown::TextWithoutMarks)))
-                }
-                Some(word) if word.kind == Kind::Text => {
+                Some(word) if matches!(word.kind, Kind::Name | Kind::Text) => {
                     cursor.next();
                     Ok(Arg::String(word.text.to_owned()))
                 }
                 _ => Err(cursor.problem(expected("a text"))),
             },
             (Encoding::Value, ValueType::Form) => self.form_parameter(cursor, &expected(A_FORM)),
-            (Encoding::Value, _) => {
+            (Encoding::Value | Encoding::InTrailer, _) => {
                 let is_float = param.ty == ValueType::Float;
                 self.number_parameter(is_float, cursor, &expected(A_NUMBER))
             }
@@ -294,10 +365,14 @@ impl<'a, F: Copy + Eq + Hash> Scope<'_, 'a, F> {
         if cursor.peek().is_some() {
             return Err(cursor.expected("nothing more in this line"));
         }
-        Ok((number.unwrap_or_default(), param.map(|param| vec![param])))
+        // `[observed]`: a block type that can take a parameter has the list of them, also when the script gives none, and
+        // no other has one (the observation `script-block-codes`).
+        let has_a_list = row.map_or(param.is_some(), |row| row.params);
+        let params = has_a_list.then(|| param.into_iter().collect());
+        Ok((number.unwrap_or_default(), params))
     }
 
-    /// Reads what stands behind a block type. It is a parameter as a function has them: `[hypothesis]`, bytecode C4.
+    /// Reads what stands behind a block type. It is a parameter as a function has them: `[observed]`, bytecode C4.
     fn block_parameter(
         &mut self,
         block: &Word<'a>,
@@ -367,6 +442,22 @@ fn begins_a_parameter(cursor: &Cursor<'_, '_>, or_an_operator: bool) -> Result<b
     }
 }
 
+/// Reads the whole number that can stand at the end of a message.
+fn number_of_a_message(cursor: &mut Cursor<'_, '_>) -> Result<i32, Problem> {
+    let behind_a_comma = cursor.sign(Sign::Comma);
+    match cursor.peek().filter(|word| word.kind == Kind::Number) {
+        Some(number) => {
+            cursor.next();
+            let value = number.text.parse();
+            value.map_err(|_| wrong(&number, What::Expected("a whole number")))
+        }
+        None if behind_a_comma => {
+            Err(cursor.expected("a variable or a whole number behind the comma"))
+        }
+        None => Ok(0),
+    }
+}
+
 /// Whether the plain language can write a parameter of this kind. The others came with the script extender.
 fn is_plain(kind: ValueType) -> bool {
     matches!(
@@ -375,9 +466,9 @@ fn is_plain(kind: ValueType) -> bool {
     )
 }
 
-/// A number as a parameter. Which of the two forms a compiler writes is `[hypothesis]`: here a whole number for a
-/// parameter that is one, and the other form for the rest. A number with a fraction keeps it where a whole number is
-/// wanted, and whoever runs the program rounds it (language-variables-and-values C6).
+/// A number as a parameter. The parameter says which of the two forms the bytes have and not the number: `[observed]`, no
+/// parameter of the two games has both (the observation `game-function-numbers`). A number with a fraction keeps it
+/// where a whole number is wanted, and whoever runs the program rounds it (language-variables-and-values C6).
 fn number(word: &Word<'_>, below_zero: bool, is_float: bool) -> Result<Arg, Problem> {
     let sign = if below_zero { "-" } else { "" };
     if is_float || word.text.contains('.') {

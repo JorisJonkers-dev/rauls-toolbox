@@ -12,9 +12,9 @@ Every documented function, also without a row, is in [EVERY-FUNCTION.md](EVERY-F
 | jip-ln | 72 | 47 | 0 | 72 |
 | johnnyguitar | 24 | 18 | 0 | 24 |
 | showoff | 4 | 1 | 0 | 4 |
-| vanilla | 22 | 16 | 0 | 21 |
+| vanilla | 270 | 16 | 270 | 21 |
 | xnvse | 132 | 0 | 0 | 131 |
-| **All** | 255 | 83 | 0 | 253 |
+| **All** | 503 | 83 | 270 | 253 |
 
 ## `climate_control` (climate-control, 1 rows)
 
@@ -166,6 +166,274 @@ Every documented function, also without a row, is in [EVERY-FUNCTION.md](EVERY-F
 | Function | Parameters | Returns | What it does | Needs | Effect | Body | Source |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `IsNight`, also `BloodyTears` | `[climate: form]` | int | Returns whether it is night by the times of a climate, or without one by those of the climate that counts now. | weather | reads | yes | [page](https://geckwiki.com/index.php?title=IsNight) |
+
+## `vanilla_called_actors` (vanilla, 114 rows)
+
+| Function | Parameters | Returns | What it does | Needs | Effect | Body | Source |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `GetActorValue`, also `GetAV` | `actor_value: text` | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=ActorValueToString) |
+| `SetActorValue`, also `SetAV` | `actor_value: text`, `number: int` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=SetBaseActorValue) |
+| `ModActorValue`, also `ModAV` | `actor_value: text`, `number: int` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=ModBaseActorValue) |
+| `PlayGroup` | `animation_group: text`, `number: int` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=PlayAnimSequence) |
+| `StopCombat` | none | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=SetCombatDisabled) |
+| `AddSpell` | `form: form` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=AddSpellNS) |
+| `RemoveSpell` | `form: form` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=Useful_Scripts) |
+| `GetDetected` | `form: form` | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=GetDetectionValue) |
+| `GetDead` | none | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=GetDetectionValue) |
+| `GetSleeping` | none | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) |
+| `GetAlarmed` | none | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) |
+| `GetIsCreature` | none | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=IsActorAlt) |
+| `GetShouldAttack` | `form: form` | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) |
+| `GetIsSex` | `sex: text` | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=GetConditionFormOneFloat) |
+| `GetInFaction` | `form: form` | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=GetFactions) |
+| `GetLevel` | none | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) |
+| `GetArmorRating` | none | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) |
+| `GetDeadCount` | `form: form` | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) |
+| `GetIsAlerted` | none | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) |
+| `EvaluatePackage` | none | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=RemoveAllPackages) |
+| `SendAssaultAlarm` | `[form_1: form]`, `[form_2: form]` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=SendStealingAlarm) |
+| `GetPlayerControlsDisabled` | `[unknown: any]` | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=ToggleVanityWheel) |
+| `IsWeaponOut` | none | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=SetWeaponOut) |
+| `CreateDetectionEvent` | `form: form`, `number: int` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=GetDetectionValue) |
+| `GetKnockedState` | none | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) |
+| `GetCurrentAIPackage` | none | form | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=GetInterruptPackage) |
+| `SetEnemy` | `form_1: form`, `form_2: form`, `[number_1: int]`, `[number_2: int]` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=SetEnemyTemp) |
+| `SetAlly` | `form_1: form`, `form_2: form`, `[number_1: int]`, `[number_2: int]` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=SetEnemyTemp) |
+| `HasBeenEaten` | none | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=DonnerReedKuruParty) |
+| `GetPCIsRace` | `form: form` | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) |
+| `GetPCIsSex` | `sex: text` | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) |
+| `KillActor`, also `Kill` | `[form: form]`, `[number_1: int]`, `[number_2: int]` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=KillAllHostiles) |
+| `ResurrectActor`, also `Resurrect` | `[number: int]` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=KillAllHostiles) |
+| `IsTalking` | none | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) |
+| `GetCurrentAIProcedure` | none | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) |
+| `AddScriptPackage` | `form: form` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=AddPackageAt) |
+| `RemoveScriptPackage` | none | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=RemovePackageAt) |
+| `GetSitting` | none | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) |
+| `GetIsCurrentPackage` | `form: form` | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=GetInterruptPackage) |
+| `IsPCSleeping` | none | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) |
+| `SetCombatStyle` | `form: form` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=GetCombatStyle) |
+| `GetIgnoreCrime` | none | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) |
+| `GetPCEnemyofFaction` | `form: form` | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) |
+| `GetDestroyed` | none | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) |
+| `GetVATSMode` | none | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=IsInKillCam) |
+| `GetCombatTarget` | none | form | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=GetCombatTargets) |
+| `GetIsGhost` | none | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=CastImmediate) |
+| `GetUnconscious` | none | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) |
+| `SetRestrained` | `number: int` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=SetCombatDisabled) |
+| `GetRestrained` | none | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) |
+| `ForceFlee` | `[form_1: form]`, `[form_2: form]` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=IsFleeing) |
+| `StopCombatAlarmOnActor` | none | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=Scripting_for_Beginners) |
+| `ForceActorValue`, also `ForceAV` | `actor_value: text`, `number: int` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=UnforceAV) |
+| `GetBaseActorValue` | `actor_value: text` | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=SetBaseActorValue) |
+| `SetActorFullName` | `form: form` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=SetName) |
+| `IsSneaking` | none | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) |
+| `GetFriendHit` | none | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) |
+| `IsInCombat` | none | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=IsInCombatWith) |
+| `IsAnimPlaying` | `[animation_group: text]` | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=IsAnimPlayingAlt) |
+| `SetActorAlpha` | `number: float` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=GetActorAlpha) |
+| `SetLevel` | `number: int` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://www.nexusmods.com/newvegas/mods/58277) |
+| `ModPCMiscStat` | `misc_stat: text`, `number: int` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=ShowOff:OnPCMiscStatChange) |
+| `TriggerHitShader` | `[number: float]` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=SetCameraShake) |
+| `ResetHealth` | none | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=SetCurrentHealth) |
+| `SendTrespassAlarm` | `form: form` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=SendTrespassAlarmAlt) |
+| `IsActor` | none | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=IsActorAlt) |
+| `IsEssential` | none | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) |
+| `IsChild` | none | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) |
+| `GetLastPlayerAction` | none | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) |
+| `IsPlayerActionActive` | `number: int` | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) |
+| `AddPerk` | `form: form`, `[number: int]` | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=GetAltPerkRank) |
+| `RewardXP` | `number: int` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=RewardXPExact) |
+| `AddToFaction` | `form: form`, `number: int` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=Adding_items_to_vendors) |
+| `DamageActorValue`, also `DamageAV` | `actor_value: text`, `number: float` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=GetActorValueDamage) |
+| `RestoreActorValue`, also `RestoreAV` | `actor_value: text`, `number: float` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=UnforceAV) |
+| `GetHitLocation` | none | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=GetHitLocationLingering) |
+| `IsPC1stPerson` | none | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=ToggleFirstPerson) |
+| `GetCauseofDeath` | none | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) |
+| `IsLimbGone` | `number_1: int`, `[number_2: int]` | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=GetNumCrippledLimbs) |
+| `IsWeaponInList` | `form: form` | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=RemoveFormFromFormList) |
+| `PlayIdle` | `text: text` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=StopIdle) |
+| `IsKiller` | `form: form` | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=GetKiller) |
+| `UseWeapon` | `form_1: form`, `form_2: form`, `form_3: form`, `number_1: int`, `[number_2: int]`, `[number_3: int]`, `[number_4: int]`, `[number_5: int]` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=FireWeaponEx) |
+| `RemovePerk` | `form: form`, `[number: int]` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=DecompileScript) |
+| `GetHealthPercentage` | none | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) |
+| `GetIsCreatureType` | `number: int` | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=GetCreatureTurningSpeed) |
+| `HasPerk` | `form: form` | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=GetAltPerkRank) |
+| `GetFactionRelation` | `form: form` | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) |
+| `SetPlayerTeammate` | `number: int` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=ToggleTeammateKillable) |
+| `GetPlayerTeammate` | none | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=ToggleTeammateKillable) |
+| `GetActorFactionPlayerEnemy` | none | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) |
+| `IsPlayerTagSkill` | `actor_value: text` | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) |
+| `GetDestructionStage` | none | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=GetDestructionDataNumStages) |
+| `FireWeapon` | `form: form` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=ForceFireWeapon) |
+| `SetVatsTarget` | `number: int` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=GetVATSTargets) |
+| `GetPermanentActorValue` | `actor_value: text` | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=UnforceAV) |
+| `GetKillingBlowLimb` | none | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) |
+| `GetWeaponHealthPerc` | none | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) |
+| `ResetAI` | none | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=RemoveAllPackages) |
+| `IsCombatTarget` | `form: form` | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) |
+| `RewardKarma` | `number: int` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=RewardKarmaAlt) |
+| `AttachAshPile` | `[number: int]` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=AttachAshPileEx) |
+| `SetCriticalStage` | `critical_stage: text` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=AttachAshPileEx) |
+| `IsInCriticalStage` | `critical_stage: text` | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=AttachAshPileEx) |
+| `GetXPForNextLevel` | none | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=RewardXPExact) |
+| `SetSPECIALPoints` | `number: int` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://www.nexusmods.com/newvegas/mods/66347) |
+| `IsGoreDisabled` | none | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) |
+| `SetPCCanUsePowerArmor` | `number: int` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=GetPCCanUsePowerArmor) |
+| `GetReputation` | `form: form`, `number: int` | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) |
+| `GetReputationThreshold` | `form: form`, `number: int` | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) |
+| `IsHardcore` | none | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) |
+| `GetChallengeCompleted` | `form: form` | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=GetChallengeProgress) |
+| `ResetXP` | none | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=RewardXPExact) |
+| `SetActorRefEssential` | `number: int` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://www.nexusmods.com/newvegas/mods/58277) |
+
+## `vanilla_called_quests` (vanilla, 37 rows)
+
+| Function | Parameters | Returns | What it does | Needs | Effect | Body | Source |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `GetButtonPressed` | none | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=MessageBoxEx) |
+| `PlaySound` | `form: form`, `[number: int]` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=StopSound) |
+| `GetTalkedToPC` | none | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) |
+| `Say` | `form_1: form`, `[number_1: int]`, `[form_2: form]`, `[number_2: int]` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=SayToDone) |
+| `SayTo` | `form_1: form`, `form_2: form`, `[number_1: int]`, `[number_2: int]` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=OnDeath) |
+| `GetQuestRunning` | `form: form` | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=GetQuestFailed) |
+| `GetStageDone` | `form: form`, `number: int` | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) |
+| `ShowMap` | `form: form`, `[number: int]` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=SetMapMarkerTravel) |
+| `StartConversation` | `form_1: form`, `[form_2: form]`, `[form_3: form]`, `[form_4: form]`, `[number_1: int]`, `[number_2: int]` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=How_to_script_conversation_between_two_or_more_NPCs) |
+| `AddTopic` | `form: form` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=Quest_and_Dialogue_Tutorial) |
+| `EnablePlayerControls` | `[number_1: int]`, `[number_2: int]`, `[number_3: int]`, `[number_4: int]`, `[number_5: int]`, `[number_6: int]`, `[number_7: int]` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=ToggleVanityWheel) |
+| `DisablePlayerControls` | `[number_1: int]`, `[number_2: int]`, `[number_3: int]`, `[number_4: int]`, `[number_5: int]`, `[number_6: int]`, `[number_7: int]` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=IsPlayerLookingAround) |
+| `CompleteQuest` | `form: form` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=FailQuest) |
+| `PlaySound3D` | `form: form` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=StopSound) |
+| `HasMagicEffect` | `form: form` | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=ActorHasEffect) |
+| `ShowRaceMenu` | none | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=MenuMode_(Function)) |
+| `IsSpellTarget` | `form: form` | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=IsSpellTargetAlt) |
+| `SetQuestObject` | `form: form`, `number: int` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=SetQuestItem) |
+| `PlayMagicShaderVisuals` | `form: form`, `[number: float]` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=ToggleObjectCollision) |
+| `StopMagicShaderVisuals` | `form: form` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=GetPlayingEffectShaders) |
+| `Dispel` | `form: form` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=CastImmediate) |
+| `AddAchievement` | `number: int` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=Toggling_Objects_Tutorial) |
+| `SetTalkingActivatorActor` | `[form: form]` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=Engine_Bugs_(Fallout_New_Vegas)) |
+| `SetNPCRadio` | `number: int`, `form: form` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=IsRadioRef) |
+| `CastImmediateOnSelf`, also `CIOS` | `form: form` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=CastImmediate) |
+| `ResetQuest` | `form: form` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=ResetAllVariables) |
+| `ForceActiveQuest` | `form: form` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=SetCurrentQuest) |
+| `ShowBarberMenu` | none | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=ShowBarberMenuEx) |
+| `ShowPlasticSurgeonMenu` | none | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=ShowBarberMenuEx) |
+| `ShowAllMapMarkers` | `number_1: int`, `number_2: int`, `number_3: int` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=SetMapMarkerTravel) |
+| `SetLocationSpecificLoadScreensOnly` | `number: int` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=GetLocationSpecificLoadScreensOnly) |
+| `GetQuestCompleted` | `form: form` | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=FailQuest) |
+| `ForceTerminalBack` | none | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://www.nexusmods.com/newvegas/mods/66347) |
+| `IsImageSpaceActive` | `form: form` | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=GetActiveIMODs) |
+| `TriggerScreenSplatter` | `number_1: int`, `number_2: float`, `number_3: float`, `number_4: float` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=TriggerScreenSplatterEx) |
+| `IncrementScriptedChallenge` | `form: form` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=CrippleLimb) |
+| `ShowSleepWaitMenu` | `number_1: int`, `[number_2: int]` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://www.nexusmods.com/newvegas/mods/72541) |
+
+## `vanilla_called_values` (vanilla, 42 rows)
+
+| Function | Parameters | Returns | What it does | Needs | Effect | Body | Source |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `GetLocked` | none | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=GetTerminalLock) |
+| `GetSecondsPassed` | none | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=GameGetSecondsPassed) |
+| `GetCurrentTime` | none | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) |
+| `GetLockLevel` | none | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=GetTerminalLock) |
+| `GetGlobalValue` | `form: form` | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=SetGlobalValue) |
+| `GetRandomPercent` | none | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=GetRandomInRange) |
+| `Drop` | `form: form`, `number: int` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=DropAlt) |
+| `IsActionRef` | `form: form` | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=OnTrigger) |
+| `GetOpenState` | none | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=SetOpenKey) |
+| `RemoveMe` | `[unknown: any]` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=UnequipMe) |
+| `DropMe` | none | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=DropMeAlt) |
+| `GetDayOfWeek` | none | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=GetGameDaysPassed) |
+| `RemoveAllItems` | `[form: form]`, `[number_1: int]`, `[number_2: int]` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=GetInvRefsForItem) |
+| `GetEquipped` | `form: form` | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=GetEquippedItemRefForItem) |
+| `GetActionRef` | none | form | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=OnTrigger) |
+| `GetSelf`, also `This` | none | form | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=Calling_reference) |
+| `GetContainer` | none | form | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=OnDrop) |
+| `EquipItem` | `form: form`, `[number_1: int]`, `[number_2: int]` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=Force_an_actor_to_equip_new_stuff) |
+| `UnequipItem` | `form: form`, `[number_1: int]`, `[number_2: int]` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=GetEquippedObject) |
+| `GetGameSetting` | `text: text` | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=GetNumericGameSetting) |
+| `IsOwner` | `form: form` | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=HasOwnership) |
+| `IsXBox` | none | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) |
+| `SetItemValue` | `number: int` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=SetBaseItemValue) |
+| `Autosave` | none | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=LoadGame) |
+| `IsInList` | `form: form` | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=PickOneOf) |
+| `AddNote` | `form: form` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=AddNoteNS) |
+| `RemoveNote` | `form: form` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=AddNoteNS) |
+| `GetHasNote` | `form: form` | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=GetNoteRead) |
+| `SetGlobalTimeMultiplier`, also `SGTM` | `number_1: float`, `[number_2: int]` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=GetGlobalTimeMultiplier) |
+| `SetMerchantContainer` | `form: form` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=GetMerchantContainer) |
+| `AddItemHealthPercent` | `form: form`, `number_1: int`, `number_2: float`, `[number_3: int]` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=AddItemHealthPercentOwner) |
+| `OpenTeammateContainer` | `[number: int]` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=GetTeammates) |
+| `GetIsLockBroken` | none | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=SetLockedOut) |
+| `IsPS3` | none | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) |
+| `IsWin32` | none | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) |
+| `ForceSave` | none | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=LoadGame) |
+| `AddFormToFormList` | `form_1: form`, `form_2: form` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=ListAddForm) |
+| `AddItemToLeveledList` | `form_1: form`, `form_2: form`, `number_1: int`, `number_2: int`, `number_3: float` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=RemoveFormFromLeveledList) |
+| `RemoveAllTypedItems` | `form_1: form`, `[number_1: int]`, `[number_2: int]`, `[number_3: int]`, `[form_2: form]` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=GetInvRefsForItem) |
+| `GetCasinoWinningsLevel` | `form: form` | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=GetCasinoBan) |
+| `GetContainerInventoryCount` | none | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=GetInventoryWeight) |
+| `SystemSave` | none | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=ToggleDisableSaves) |
+
+## `vanilla_called_world` (vanilla, 55 rows)
+
+| Function | Parameters | Returns | What it does | Needs | Effect | Body | Source |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `GetPos` | `axis: text` | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=GetPosEx) |
+| `SetPos` | `axis: text`, `number: float` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=SetPosEx) |
+| `GetAngle` | `axis: text` | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=GetAngleEx) |
+| `SetAngle` | `axis: text`, `number: float` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=FaceObject) |
+| `Activate` | `[form: form]`, `[number: int]` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=GetMineArmed) |
+| `GetScale` | none | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=GetNPCHeight) |
+| `GetLineOfSight`, also `GetLOS` | `form: form` | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) |
+| `GetInSameCell` | `form: form` | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=GetInGrid) |
+| `GetDisabled` | none | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=GetVATSTargetable) |
+| `PlaceAtMe` | `form: form`, `[number_1: int]`, `[number_2: int]`, `[number_3: int]` | form | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=PlaceAtCell) |
+| `IsRaining` | none | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=TriggerLightningFX) |
+| `GetInCell` | `form: form` | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=GetParentCell) |
+| `GetIsID` | `form: form` | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=GetEditorID) |
+| `GetHeadingAngle` | `form: form` | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=GetHeadingAngleAlt) |
+| `IsIdlePlaying` | none | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=IsIdlePlayingEx) |
+| `Unlock` | `[number: int]` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=Useful_Scripts) |
+| `GetIsReference` | `form: form` | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=Using_Complex_Conditions) |
+| `GetIsCurrentWeather` | `form: form` | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) |
+| `MoveTo` | `form: form`, `[number_1: float]`, `[number_2: float]`, `[number_3: float]` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=MoveToContainer) |
+| `GetFurnitureMarkerID` | none | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) |
+| `IsCurrentFurnitureRef` | `form: form` | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) |
+| `IsCurrentFurnitureObj` | `form: form` | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) |
+| `SetDestroyed` | `number: int` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=SetInteractionDisabled) |
+| `GetAnimAction` | none | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=IsBlockingOrAiming) |
+| `SetOpenState` | `number: int` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=GetOpenKey) |
+| `GetInCellParam` | `form_1: form`, `form_2: form` | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) |
+| `EnableFastTravel` | `number_1: int`, `[number_2: int]`, `[number_3: int]` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=GetPCHasScriptedFastTravelOverride) |
+| `GetParentRef` | none | form | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=SetEnableParent) |
+| `SetOwnership` | `[form: form]` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=GetOwner) |
+| `SetCellOwnership` | `form_1: form`, `[form_2: form]` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=GetOwnerOfCell) |
+| `SetCellFullName` | `form_1: form`, `form_2: form` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=LNSetName) |
+| `ResetInterior` | `form: form` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=OnReset) |
+| `IsInInterior` | none | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) |
+| `GetInWorldspace` | `form: form` | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) |
+| `SetScale` | `number: float` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=SetNPCHeight) |
+| `IsPlayerMovingIntoNewSpace` | none | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) |
+| `GetLinkedRef` | none | form | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=GetLinkedChildren) |
+| `PushActorAway` | `form: form`, `number: int` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=GetIsRagdolled) |
+| `SetCellImageSpace` | `form_1: form`, `form_2: form` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=GetCellImageSpace) |
+| `EnterTrigger` | `form: form` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=OnTriggerEnter) |
+| `MarkForDelete` | none | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=DisableAlt) |
+| `GetInZone` | `form: form` | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) |
+| `DisableNavmesh` | `text: text` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=DisableNavMeshAlt) |
+| `EnableNavmesh` | `text: text` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=EnableNavMeshAlt) |
+| `IsPlayerGrabbedRef` | `form: form` | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) |
+| `ClearDestruction` | none | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=RemoveDestructionStage) |
+| `SetZoneRespawns` | `form: form`, `number: int` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=GetZoneRespawns) |
+| `GetMapMarkerVisible` | none | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=GetMapMarkerHidden) |
+| `HasLoaded3D` | none | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=CallPerRef) |
+| `SetLastExtDoorActivated` | `form: form` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=GetPCLastExteriorDoor) |
+| `GetOwnerLastTarget` | none | form | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=OnHit) |
+| `MoveToMarkerWithFade`, also `MoveToFade` | `form: form`, `[number_1: float]`, `[number_2: float]` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=MoveToCell) |
+| `IsPlayerInRegion` | `form: form` | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=GetPlayerRegions) |
+| `PlaceAtReticle` | `form: form`, `number_1: int`, `number_2: float`, `number_3: float` | any | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=PlaceAtReticleAlt) |
+| `SwapTexture` | `form: form`, `text_1: text`, `text_2: text` | nothing | Not described yet: known from the calls in the scripts of the games. | - | unsorted | no | [page](https://geckwiki.com/index.php?title=DrawGraphicsToDDSTextureAndSave) |
 
 ## `vanilla_items` (vanilla, 3 rows)
 

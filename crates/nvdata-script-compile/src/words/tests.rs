@@ -113,6 +113,14 @@ fn a_sign_of_the_extended_language_is_named_once_and_at_its_first_place() {
 }
 
 #[test]
+fn a_name_can_begin_with_digits() {
+    assert_eq!(
+        sound("2nd 1e5 0x1F"),
+        ["1:1 Name 2nd", "1:5 Name 1e5", "1:9 Name 0x1F"]
+    );
+}
+
+#[test]
 fn what_no_page_has_is_named_with_its_word() {
     let not_known = What::NotKnown;
     for (text, word, what) in [
@@ -122,10 +130,8 @@ fn what_no_page_has_is_named_with_its_word() {
         ("x > .5a", ".5a", not_known(NotKnown::NumberShape)),
         ("x > 5.", "5.", not_known(NotKnown::NumberShape)),
         ("x > 5.5a", "5.5a", not_known(NotKnown::NumberShape)),
-        ("x > 1e5", "1e5", not_known(NotKnown::NameShape)),
-        ("x > 0x1F", "0x1F", not_known(NotKnown::NameShape)),
-        ("2nd", "2nd", not_known(NotKnown::NameShape)),
         ("größe", "größe", not_known(NotKnown::NameShape)),
+        ("2größe", "2größe", not_known(NotKnown::NameShape)),
     ] {
         assert_eq!(wrong(text), [(word.to_owned(), what)], "{text}");
     }

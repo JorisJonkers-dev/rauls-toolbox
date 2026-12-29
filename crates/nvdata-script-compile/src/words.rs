@@ -272,7 +272,7 @@ impl<'a> Scan<'a, '_> {
             // `[documented]`: language-expressions-and-calls C23.
             if binary {
                 self.wrong(place, word, What::Extended);
-            } else {
+            } else if !word.is_ascii() {
                 self.wrong(place, word, What::NotKnown(NotKnown::NameShape));
             }
             self.push(word, Kind::Name, place);

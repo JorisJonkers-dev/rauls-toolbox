@@ -6,6 +6,17 @@ How to read an entry is on the [first page](README.md), and [every name](names.m
 
 ## Functions
 
+### ForceTerminalBack
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `forceTerminalBack` in Luau, `force_terminal_back` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://www.nexusmods.com/newvegas/mods/66347))
+
 ### GetActiveMenuMode
 
 Returns the menu code of the topmost open menu, the one that receives the input.
@@ -88,6 +99,18 @@ Returns 1 while a menu is open, or with a menu code while that menu is open.
 - **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
 - **From:** The game ([page](https://geckwiki.com/index.php?title=MenuMode_(Function)))
 
+### SetLocationSpecificLoadScreensOnly
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `setLocationSpecificLoadScreensOnly` in Luau, `set_location_specific_load_screens_only` in Python, Ruby and Rust
+- **Parameters:**
+  - `number`: `int`
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=GetLocationSpecificLoadScreensOnly))
+
 ### SetRefCount
 
 Called on a reference. Sets how many items the stack holds.
@@ -140,6 +163,44 @@ Sets the text of a trait of a menu.
 - **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
 - **From:** xNVSE ([page](https://geckwiki.com/index.php?title=SetUIString))
 
+### ShowAllMapMarkers
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `showAllMapMarkers` in Luau, `show_all_map_markers` in Python, Ruby and Rust
+- **Parameters:**
+  - `number_1` (`number1` in Luau): `int`
+  - `number_2` (`number2` in Luau): `int`
+  - `number_3` (`number3` in Luau): `int`
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=SetMapMarkerTravel))
+
+### ShowBarberMenu
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `showBarberMenu` in Luau, `show_barber_menu` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=ShowBarberMenuEx))
+
+### ShowMap
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `showMap` in Luau, `show_map` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+  - `number`: `int`. It may be left out
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=SetMapMarkerTravel))
+
 ### ShowMessage
 
 Shows a message of a plugin to the player. A value can stand in its text.
@@ -152,6 +213,41 @@ Shows a message of a plugin to the player. A value can stand in its text.
 - **Permission:** `ui.show`
 - **Works:** yes, since version 1 of the table
 - **From:** The game ([page](https://geckwiki.com/index.php?title=Adding_an_Options_Menu))
+
+### ShowPlasticSurgeonMenu
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `showPlasticSurgeonMenu` in Luau, `show_plastic_surgeon_menu` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=ShowBarberMenuEx))
+
+### ShowRaceMenu
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `showRaceMenu` in Luau, `show_race_menu` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=MenuMode_(Function)))
+
+### ShowSleepWaitMenu
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `showSleepWaitMenu` in Luau, `show_sleep_wait_menu` in Python, Ruby and Rust
+- **Parameters:**
+  - `number_1` (`number1` in Luau): `int`
+  - `number_2` (`number2` in Luau): `int`. It may be left out
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://www.nexusmods.com/newvegas/mods/72541))
 
 ## Not described yet
 

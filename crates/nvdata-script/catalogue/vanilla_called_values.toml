@@ -1,0 +1,410 @@
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# Functions of the game about items, lists, values, settings and the script itself, that the scripts of the two games call and
+# that no page we have describes. A public page has the name, which is the `source` of the row. The number, the
+# parameters and how each of them stands in a program are counted in the calls (the observation
+# `game-function-numbers`). A parameter that no call leaves out counts as needed, and one has the name of its type:
+# what a parameter means, what the function does and what it changes are open. `unknown` is a parameter that can be
+# there, and that no call gives. A function whose result no script uses
+# has `nothing` as its result, and `any` where a script uses one that is not a form.
+
+origin = "vanilla"
+
+[[function]]
+name = "GetLocked"
+opcode = 0x1005
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://geckwiki.com/index.php?title=GetTerminalLock"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "GetSecondsPassed"
+opcode = 0x100C
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://geckwiki.com/index.php?title=GameGetSecondsPassed"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "GetCurrentTime"
+opcode = 0x1012
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "GetLockLevel"
+opcode = 0x1041
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://geckwiki.com/index.php?title=GetTerminalLock"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "GetGlobalValue"
+opcode = 0x104A
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://geckwiki.com/index.php?title=SetGlobalValue"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "form", type = "form" }]
+
+[[function]]
+name = "GetRandomPercent"
+opcode = 0x104D
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://geckwiki.com/index.php?title=GetRandomInRange"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "Drop"
+opcode = 0x1057
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=DropAlt"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [
+    { name = "form", type = "form" },
+    { name = "number", type = "int" },
+]
+
+[[function]]
+name = "IsActionRef"
+opcode = 0x1069
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://geckwiki.com/index.php?title=OnTrigger"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "form", type = "form" }]
+
+[[function]]
+name = "GetOpenState"
+opcode = 0x109D
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://geckwiki.com/index.php?title=SetOpenKey"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "RemoveMe"
+opcode = 0x10A5
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=UnequipMe"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "unknown", type = "any", optional = true }]
+
+[[function]]
+name = "DropMe"
+opcode = 0x10A6
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=DropMeAlt"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "GetDayOfWeek"
+opcode = 0x10AA
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://geckwiki.com/index.php?title=GetGameDaysPassed"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "RemoveAllItems"
+opcode = 0x10AD
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=GetInvRefsForItem"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [
+    { name = "form", type = "form", optional = true },
+    { name = "number_1", type = "int", optional = true },
+    { name = "number_2", type = "int", optional = true },
+]
+
+[[function]]
+name = "GetEquipped"
+opcode = 0x10B6
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://geckwiki.com/index.php?title=GetEquippedItemRefForItem"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "form", type = "form" }]
+
+[[function]]
+name = "GetActionRef"
+opcode = 0x10CD
+opcode_source = "observation:game-function-numbers"
+returns = "form"
+source = "https://geckwiki.com/index.php?title=OnTrigger"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "GetSelf"
+alias = "This"
+opcode = 0x10CE
+opcode_source = "observation:game-function-numbers"
+returns = "form"
+source = "https://geckwiki.com/index.php?title=Calling_reference"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "GetContainer"
+opcode = 0x10CF
+opcode_source = "observation:game-function-numbers"
+returns = "form"
+source = "https://geckwiki.com/index.php?title=OnDrop"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "EquipItem"
+opcode = 0x10EE
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=Force_an_actor_to_equip_new_stuff"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [
+    { name = "form", type = "form" },
+    { name = "number_1", type = "int", optional = true },
+    { name = "number_2", type = "int", optional = true },
+]
+
+[[function]]
+name = "UnequipItem"
+opcode = 0x10EF
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=GetEquippedObject"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [
+    { name = "form", type = "form" },
+    { name = "number_1", type = "int", optional = true },
+    { name = "number_2", type = "int", optional = true },
+]
+
+[[function]]
+name = "GetGameSetting"
+opcode = 0x1100
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://geckwiki.com/index.php?title=GetNumericGameSetting"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "text", type = "text", encoding = "string" }]
+
+[[function]]
+name = "IsOwner"
+opcode = 0x1116
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://geckwiki.com/index.php?title=HasOwnership"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "form", type = "form" }]
+
+[[function]]
+name = "IsXBox"
+opcode = 0x1135
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "SetItemValue"
+opcode = 0x1155
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=SetBaseItemValue"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "number", type = "int" }]
+
+[[function]]
+name = "Autosave"
+opcode = 0x115E
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=LoadGame"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "IsInList"
+opcode = 0x1174
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://geckwiki.com/index.php?title=PickOneOf"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "form", type = "form" }]
+
+[[function]]
+name = "AddNote"
+opcode = 0x117C
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=AddNoteNS"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "form", type = "form" }]
+
+[[function]]
+name = "RemoveNote"
+opcode = 0x117D
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=AddNoteNS"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "form", type = "form" }]
+
+[[function]]
+name = "GetHasNote"
+opcode = 0x117E
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://geckwiki.com/index.php?title=GetNoteRead"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "form", type = "form" }]
+
+[[function]]
+name = "SetGlobalTimeMultiplier"
+alias = "SGTM"
+opcode = 0x1186
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=GetGlobalTimeMultiplier"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [
+    { name = "number_1", type = "float" },
+    { name = "number_2", type = "int", optional = true },
+]
+
+[[function]]
+name = "SetMerchantContainer"
+opcode = 0x11B7
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=GetMerchantContainer"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "form", type = "form" }]
+
+[[function]]
+name = "AddItemHealthPercent"
+opcode = 0x11BC
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=AddItemHealthPercentOwner"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [
+    { name = "form", type = "form" },
+    { name = "number_1", type = "int" },
+    { name = "number_2", type = "float" },
+    { name = "number_3", type = "int", optional = true },
+]
+
+[[function]]
+name = "OpenTeammateContainer"
+opcode = 0x11C8
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=GetTeammates"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "number", type = "int", optional = true }]
+
+[[function]]
+name = "GetIsLockBroken"
+opcode = 0x120A
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://geckwiki.com/index.php?title=SetLockedOut"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "IsPS3"
+opcode = 0x120B
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "IsWin32"
+opcode = 0x120C
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "ForceSave"
+opcode = 0x1217
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=LoadGame"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "AddFormToFormList"
+opcode = 0x1233
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=ListAddForm"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [
+    { name = "form_1", type = "form" },
+    { name = "form_2", type = "form" },
+]
+
+[[function]]
+name = "AddItemToLeveledList"
+opcode = 0x1236
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=RemoveFormFromLeveledList"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [
+    { name = "form_1", type = "form" },
+    { name = "form_2", type = "form" },
+    { name = "number_1", type = "int" },
+    { name = "number_2", type = "int" },
+    { name = "number_3", type = "float" },
+]
+
+[[function]]
+name = "RemoveAllTypedItems"
+opcode = 0x1249
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=GetInvRefsForItem"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [
+    { name = "form_1", type = "form" },
+    { name = "number_1", type = "int", optional = true },
+    { name = "number_2", type = "int", optional = true },
+    { name = "number_3", type = "int", optional = true },
+    { name = "form_2", type = "form", optional = true },
+]
+
+[[function]]
+name = "GetCasinoWinningsLevel"
+opcode = 0x125C
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://geckwiki.com/index.php?title=GetCasinoBan"
+summary = "Not described yet: known from the calls in the scripts of the games."
+params = [{ name = "form", type = "form" }]
+
+[[function]]
+name = "GetContainerInventoryCount"
+opcode = 0x127A
+opcode_source = "observation:game-function-numbers"
+returns = "any"
+source = "https://geckwiki.com/index.php?title=GetInventoryWeight"
+summary = "Not described yet: known from the calls in the scripts of the games."
+
+[[function]]
+name = "SystemSave"
+opcode = 0x127B
+opcode_source = "observation:game-function-numbers"
+returns = "nothing"
+source = "https://geckwiki.com/index.php?title=ToggleDisableSaves"
+summary = "Not described yet: known from the calls in the scripts of the games."

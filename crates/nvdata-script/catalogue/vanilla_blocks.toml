@@ -1,0 +1,192 @@
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# The block types of the game with their numbers. The pages that specs/script/language-script-types-and-blocks.md
+# reads have the names. The numbers, and which types have parameters in a program, are counted in the scripts of the
+# two games (the observation `script-block-codes`). Two numbers in use have no row, because no page has their names.
+# An `alias` is another name of the row's event: `OnPackageEnd` for `OnPackageDone`, `[documented]`,
+# <https://geckwiki.com/index.php?title=OnPackageDone>.
+
+origin = "vanilla"
+
+[[block]]
+code = 0x00
+name = "GameMode"
+source = "observation:script-block-codes"
+
+[[block]]
+code = 0x01
+name = "MenuMode"
+params = true
+source = "observation:script-block-codes"
+
+[[block]]
+code = 0x02
+name = "OnActivate"
+params = true
+source = "observation:script-block-codes"
+
+[[block]]
+code = 0x03
+name = "OnAdd"
+params = true
+source = "observation:script-block-codes"
+
+[[block]]
+code = 0x04
+name = "OnEquip"
+params = true
+source = "observation:script-block-codes"
+
+[[block]]
+code = 0x05
+name = "OnUnequip"
+params = true
+source = "observation:script-block-codes"
+
+[[block]]
+code = 0x06
+name = "OnDrop"
+params = true
+source = "observation:script-block-codes"
+
+[[block]]
+code = 0x07
+name = "SayToDone"
+params = true
+source = "observation:script-block-codes"
+
+[[block]]
+code = 0x08
+name = "OnHit"
+params = true
+source = "observation:script-block-codes"
+
+[[block]]
+code = 0x09
+name = "OnHitWith"
+params = true
+source = "observation:script-block-codes"
+
+[[block]]
+code = 0x0A
+name = "OnDeath"
+params = true
+source = "observation:script-block-codes"
+
+[[block]]
+code = 0x0C
+name = "OnCombatEnd"
+source = "observation:script-block-codes"
+
+[[block]]
+code = 0x0F
+name = "OnPackageStart"
+params = true
+source = "observation:script-block-codes"
+
+[[block]]
+code = 0x10
+name = "OnPackageDone"
+alias = "OnPackageEnd"
+params = true
+source = "observation:script-block-codes"
+
+[[block]]
+code = 0x11
+name = "ScriptEffectStart"
+source = "observation:script-block-codes"
+
+[[block]]
+code = 0x12
+name = "ScriptEffectFinish"
+source = "observation:script-block-codes"
+
+[[block]]
+code = 0x13
+name = "ScriptEffectUpdate"
+source = "observation:script-block-codes"
+
+[[block]]
+code = 0x14
+name = "OnPackageChange"
+params = true
+source = "observation:script-block-codes"
+
+[[block]]
+code = 0x15
+name = "OnLoad"
+source = "observation:script-block-codes"
+
+[[block]]
+code = 0x16
+name = "OnMagicEffectHit"
+params = true
+source = "observation:script-block-codes"
+
+[[block]]
+code = 0x17
+name = "OnSell"
+params = true
+source = "observation:script-block-codes"
+
+[[block]]
+code = 0x18
+name = "OnTrigger"
+params = true
+source = "observation:script-block-codes"
+
+[[block]]
+code = 0x19
+name = "OnStartCombat"
+params = true
+source = "observation:script-block-codes"
+
+[[block]]
+code = 0x1A
+name = "OnTriggerEnter"
+params = true
+source = "observation:script-block-codes"
+
+[[block]]
+code = 0x1B
+name = "OnTriggerLeave"
+params = true
+source = "observation:script-block-codes"
+
+[[block]]
+code = 0x1C
+name = "OnActorEquip"
+params = true
+source = "observation:script-block-codes"
+
+[[block]]
+code = 0x1D
+name = "OnActorUnequip"
+params = true
+source = "observation:script-block-codes"
+
+[[block]]
+code = 0x1E
+name = "OnReset"
+source = "observation:script-block-codes"
+
+[[block]]
+code = 0x1F
+name = "OnOpen"
+source = "observation:script-block-codes"
+
+[[block]]
+code = 0x20
+name = "OnClose"
+source = "observation:script-block-codes"
+
+[[block]]
+code = 0x22
+name = "OnRelease"
+source = "observation:script-block-codes"
+
+[[block]]
+code = 0x23
+name = "OnDestructionStageChange"
+params = true
+source = "observation:script-block-codes"

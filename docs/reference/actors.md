@@ -1,10 +1,101 @@
-# Actors, their values, perks, factions, AI
+# Actors, their values, perks, factions, AI, page 1 of 2
+
+page 1, [page 2](actors-2.md)
 
 Written from the rows of [nvdata-script](../../crates/nvdata-script/README.md). Do not edit this page: change a row and run `UPDATE_GOLDEN=1 cargo nextest run -p nvdata-script the_overview_page_is_up_to_date`.
 
 How to read an entry is on the [first page](README.md), and [every name](names.md) is on a page of its own.
 
 ## Functions
+
+### AddPerk
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `addPerk` in Luau, `add_perk` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+  - `number`: `int`. It may be left out
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=GetAltPerkRank))
+
+### AddScriptPackage
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `addScriptPackage` in Luau, `add_script_package` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=AddPackageAt))
+
+### AddSpell
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `addSpell` in Luau, `add_spell` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=AddSpellNS))
+
+### AddToFaction
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `addToFaction` in Luau, `add_to_faction` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+  - `number`: `int`
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=Adding_items_to_vendors))
+
+### AttachAshPile
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `attachAshPile` in Luau, `attach_ash_pile` in Python, Ruby and Rust
+- **Parameters:**
+  - `number`: `int`. It may be left out
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=AttachAshPileEx))
+
+### CreateDetectionEvent
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `createDetectionEvent` in Luau, `create_detection_event` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+  - `number`: `int`
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=GetDetectionValue))
+
+### DamageActorValue
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `damageActorValue` in Luau, `damage_actor_value` in Python, Ruby and Rust
+- **Other old names:** `DamageAV`
+- **Parameters:**
+  - `actor_value` (`actorValue` in Luau): `text`
+  - `number`: `float`
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=GetActorValueDamage))
 
 ### DisablePlayerControlsAlt
 
@@ -42,6 +133,79 @@ Takes back the request of the calling mod to disable the named controls; without
 - **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
 - **From:** xNVSE ([page](https://geckwiki.com/index.php?title=EnablePlayerControlsAlt))
 
+### EvaluatePackage
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `evaluatePackage` in Luau, `evaluate_package` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=RemoveAllPackages))
+
+### ForceActorValue
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `forceActorValue` in Luau, `force_actor_value` in Python, Ruby and Rust
+- **Other old names:** `ForceAV`
+- **Parameters:**
+  - `actor_value` (`actorValue` in Luau): `text`
+  - `number`: `int`
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=UnforceAV))
+
+### ForceFlee
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `forceFlee` in Luau, `force_flee` in Python, Ruby and Rust
+- **Parameters:**
+  - `form_1` (`form1` in Luau): `form`. It may be left out
+  - `form_2` (`form2` in Luau): `form`. It may be left out
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=IsFleeing))
+
+### GetActorFactionPlayerEnemy
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getActorFactionPlayerEnemy` in Luau, `get_actor_faction_player_enemy` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html))
+
+### GetActorValue
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getActorValue` in Luau, `get_actor_value` in Python, Ruby and Rust
+- **Other old names:** `GetAV`
+- **Parameters:**
+  - `actor_value` (`actorValue` in Luau): `text`
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=ActorValueToString))
+
+### GetAlarmed
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getAlarmed` in Luau, `get_alarmed` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html))
+
 ### GetAltPerkRank
 
 Called on the player only. Returns the rank of a perk among the perks that the companions of the player get. It returns -1 when the perk or the calling reference is empty.
@@ -55,6 +219,74 @@ Called on the player only. Returns the rank of a perk among the perks that the c
 - **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
 - **From:** xNVSE ([page](https://geckwiki.com/index.php?title=GetAltPerkRank))
 
+### GetBaseActorValue
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getBaseActorValue` in Luau, `get_base_actor_value` in Python, Ruby and Rust
+- **Parameters:**
+  - `actor_value` (`actorValue` in Luau): `text`
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=SetBaseActorValue))
+
+### GetCauseofDeath
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getCauseofDeath` in Luau, `get_causeof_death` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html))
+
+### GetChallengeCompleted
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getChallengeCompleted` in Luau, `get_challenge_completed` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=GetChallengeProgress))
+
+### GetCombatTarget
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getCombatTarget` in Luau, `get_combat_target` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `form`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=GetCombatTargets))
+
+### GetCurrentAIPackage
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getCurrentAIPackage` in Luau, `get_current_ai_package` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `form`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=GetInterruptPackage))
+
+### GetCurrentAIProcedure
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getCurrentAIProcedure` in Luau, `get_current_ai_procedure` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html))
+
 ### GetCurrentHealth
 
 Called on a reference. Returns its current condition. It is meant for items and for objects that can be destroyed, not for actors.
@@ -66,6 +298,41 @@ Called on a reference. Returns its current condition. It is meant for items and 
 - **Permission:** `world.read`
 - **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
 - **From:** xNVSE ([page](https://geckwiki.com/index.php?title=GetCurrentHealth))
+
+### GetDead
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getDead` in Luau, `get_dead` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=GetDetectionValue))
+
+### GetDeadCount
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getDeadCount` in Luau, `get_dead_count` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html))
+
+### GetDetected
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getDetected` in Luau, `get_detected` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=GetDetectionValue))
 
 ### GetEquippedItemRef
 
@@ -80,6 +347,143 @@ Called on an actor. Returns the inventory reference of the item worn in an equip
 - **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
 - **From:** JIP LN NVSE ([page](https://geckwiki.com/index.php?title=GetEquippedItemRef))
 
+### GetFactionRelation
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getFactionRelation` in Luau, `get_faction_relation` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html))
+
+### GetFriendHit
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getFriendHit` in Luau, `get_friend_hit` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html))
+
+### GetHealthPercentage
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getHealthPercentage` in Luau, `get_health_percentage` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html))
+
+### GetHitLocation
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getHitLocation` in Luau, `get_hit_location` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=GetHitLocationLingering))
+
+### GetIgnoreCrime
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getIgnoreCrime` in Luau, `get_ignore_crime` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html))
+
+### GetInFaction
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getInFaction` in Luau, `get_in_faction` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=GetFactions))
+
+### GetIsAlerted
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getIsAlerted` in Luau, `get_is_alerted` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html))
+
+### GetIsCreature
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getIsCreature` in Luau, `get_is_creature` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=IsActorAlt))
+
+### GetIsCreatureType
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getIsCreatureType` in Luau, `get_is_creature_type` in Python, Ruby and Rust
+- **Parameters:**
+  - `number`: `int`
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=GetCreatureTurningSpeed))
+
+### GetIsCurrentPackage
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getIsCurrentPackage` in Luau, `get_is_current_package` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=GetInterruptPackage))
+
+### GetIsGhost
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getIsGhost` in Luau, `get_is_ghost` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=CastImmediate))
+
+### GetIsSex
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getIsSex` in Luau, `get_is_sex` in Python, Ruby and Rust
+- **Parameters:**
+  - `sex`: `text`
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=GetConditionFormOneFloat))
+
 ### GetKiller
 
 Called on an actor. Returns the actor that killed it, when there is one.
@@ -92,6 +496,50 @@ Called on an actor. Returns the actor that killed it, when there is one.
 - **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
 - **From:** JIP LN NVSE ([page](https://geckwiki.com/index.php?title=GetKiller))
 
+### GetKillingBlowLimb
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getKillingBlowLimb` in Luau, `get_killing_blow_limb` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html))
+
+### GetKnockedState
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getKnockedState` in Luau, `get_knocked_state` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html))
+
+### GetLastPlayerAction
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getLastPlayerAction` in Luau, `get_last_player_action` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html))
+
+### GetLevel
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getLevel` in Luau, `get_level` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html))
+
 ### GetLifeState
 
 Called on an actor. Returns its life state as a number: 0 alive, 1 dying, 2 dead, 3 unconscious, 4 reanimated, 5 restrained, 6 unconscious and essential.
@@ -103,6 +551,42 @@ Called on an actor. Returns its life state as a number: 0 alive, 1 dying, 2 dead
 - **Permission:** `actors.read`
 - **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
 - **From:** JohnnyGuitar NVSE ([page](https://geckwiki.com/index.php?title=GetLifeState))
+
+### GetPCEnemyofFaction
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getPCEnemyofFaction` in Luau, `get_pc_enemyof_faction` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html))
+
+### GetPCIsRace
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getPCIsRace` in Luau, `get_pc_is_race` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html))
+
+### GetPCIsSex
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getPCIsSex` in Luau, `get_pc_is_sex` in Python, Ruby and Rust
+- **Parameters:**
+  - `sex`: `text`
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html))
 
 ### GetPCMiscStat
 
@@ -129,6 +613,30 @@ Called on the player only. Returns the rank of a perk, counted from 1, or 0 with
 - **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
 - **From:** xNVSE ([page](https://geckwiki.com/index.php?title=GetPerkRank))
 
+### GetPermanentActorValue
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getPermanentActorValue` in Luau, `get_permanent_actor_value` in Python, Ruby and Rust
+- **Parameters:**
+  - `actor_value` (`actorValue` in Luau): `text`
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=UnforceAV))
+
+### GetPlayerControlsDisabled
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getPlayerControlsDisabled` in Luau, `get_player_controls_disabled` in Python, Ruby and Rust
+- **Parameters:**
+  - `unknown`: `any`. It may be left out
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=ToggleVanityWheel))
+
 ### GetPlayerControlsDisabledAlt
 
 Returns 1 when at least one of the named controls of the player is disabled. Added in version 6.3.2.
@@ -148,6 +656,17 @@ Returns 1 when at least one of the named controls of the player is disabled. Add
 - **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
 - **From:** xNVSE ([page](https://geckwiki.com/index.php?title=GetPlayerControlsDisabledAlt))
 
+### GetPlayerTeammate
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getPlayerTeammate` in Luau, `get_player_teammate` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=ToggleTeammateKillable))
+
 ### GetRace
 
 Returns the race of a character: of the given form, or of the actor the function is called on.
@@ -160,6 +679,749 @@ Returns the race of a character: of the given form, or of the actor the function
 - **Permission:** `actors.read`
 - **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
 - **From:** xNVSE ([page](https://geckwiki.com/index.php?title=GetRace))
+
+### GetReputation
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getReputation` in Luau, `get_reputation` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+  - `number`: `int`
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html))
+
+### GetReputationThreshold
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getReputationThreshold` in Luau, `get_reputation_threshold` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+  - `number`: `int`
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html))
+
+### GetRestrained
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getRestrained` in Luau, `get_restrained` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html))
+
+### GetShouldAttack
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getShouldAttack` in Luau, `get_should_attack` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html))
+
+### GetSitting
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getSitting` in Luau, `get_sitting` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html))
+
+### GetSleeping
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getSleeping` in Luau, `get_sleeping` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html))
+
+### GetUnconscious
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getUnconscious` in Luau, `get_unconscious` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html))
+
+### GetVATSMode
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getVATSMode` in Luau, `get_vats_mode` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=IsInKillCam))
+
+### GetXPForNextLevel
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getXPForNextLevel` in Luau, `get_xp_for_next_level` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=RewardXPExact))
+
+### HasBeenEaten
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `hasBeenEaten` in Luau, `has_been_eaten` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=DonnerReedKuruParty))
+
+### HasPerk
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `hasPerk` in Luau, `has_perk` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=GetAltPerkRank))
+
+### IsActor
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `isActor` in Luau, `is_actor` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=IsActorAlt))
+
+### IsAnimPlaying
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `isAnimPlaying` in Luau, `is_anim_playing` in Python, Ruby and Rust
+- **Parameters:**
+  - `animation_group` (`animationGroup` in Luau): `text`. It may be left out
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=IsAnimPlayingAlt))
+
+### IsChild
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `isChild` in Luau, `is_child` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html))
+
+### IsCombatTarget
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `isCombatTarget` in Luau, `is_combat_target` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html))
+
+### IsEssential
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `isEssential` in Luau, `is_essential` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html))
+
+### IsGoreDisabled
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `isGoreDisabled` in Luau, `is_gore_disabled` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html))
+
+### IsHardcore
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `isHardcore` in Luau, `is_hardcore` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html))
+
+### IsInCombat
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `isInCombat` in Luau, `is_in_combat` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=IsInCombatWith))
+
+### IsInCriticalStage
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `isInCriticalStage` in Luau, `is_in_critical_stage` in Python, Ruby and Rust
+- **Parameters:**
+  - `critical_stage` (`criticalStage` in Luau): `text`
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=AttachAshPileEx))
+
+### IsKiller
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `isKiller` in Luau, `is_killer` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=GetKiller))
+
+### IsLimbGone
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `isLimbGone` in Luau, `is_limb_gone` in Python, Ruby and Rust
+- **Parameters:**
+  - `number_1` (`number1` in Luau): `int`
+  - `number_2` (`number2` in Luau): `int`. It may be left out
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=GetNumCrippledLimbs))
+
+### IsPC1stPerson
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `isPC1stPerson` in Luau, `is_pc1st_person` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=ToggleFirstPerson))
+
+### IsPCSleeping
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `isPCSleeping` in Luau, `is_pc_sleeping` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html))
+
+### IsPlayerActionActive
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `isPlayerActionActive` in Luau, `is_player_action_active` in Python, Ruby and Rust
+- **Parameters:**
+  - `number`: `int`
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html))
+
+### IsPlayerTagSkill
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `isPlayerTagSkill` in Luau, `is_player_tag_skill` in Python, Ruby and Rust
+- **Parameters:**
+  - `actor_value` (`actorValue` in Luau): `text`
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html))
+
+### IsSneaking
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `isSneaking` in Luau, `is_sneaking` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html))
+
+### IsTalking
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `isTalking` in Luau, `is_talking` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html))
+
+### IsWeaponOut
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `isWeaponOut` in Luau, `is_weapon_out` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=SetWeaponOut))
+
+### KillActor
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `killActor` in Luau, `kill_actor` in Python, Ruby and Rust
+- **Other old names:** `Kill`
+- **Parameters:**
+  - `form`: `form`. It may be left out
+  - `number_1` (`number1` in Luau): `int`. It may be left out
+  - `number_2` (`number2` in Luau): `int`. It may be left out
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=KillAllHostiles))
+
+### ModActorValue
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `modActorValue` in Luau, `mod_actor_value` in Python, Ruby and Rust
+- **Other old names:** `ModAV`
+- **Parameters:**
+  - `actor_value` (`actorValue` in Luau): `text`
+  - `number`: `int`
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=ModBaseActorValue))
+
+### ModPCMiscStat
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `modPCMiscStat` in Luau, `mod_pc_misc_stat` in Python, Ruby and Rust
+- **Parameters:**
+  - `misc_stat` (`miscStat` in Luau): `text`
+  - `number`: `int`
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=ShowOff:OnPCMiscStatChange))
+
+### PlayGroup
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `playGroup` in Luau, `play_group` in Python, Ruby and Rust
+- **Parameters:**
+  - `animation_group` (`animationGroup` in Luau): `text`
+  - `number`: `int`
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=PlayAnimSequence))
+
+### PlayIdle
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `playIdle` in Luau, `play_idle` in Python, Ruby and Rust
+- **Parameters:**
+  - `text`: `text`
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=StopIdle))
+
+### RemovePerk
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `removePerk` in Luau, `remove_perk` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+  - `number`: `int`. It may be left out
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=DecompileScript))
+
+### RemoveScriptPackage
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `removeScriptPackage` in Luau, `remove_script_package` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=RemovePackageAt))
+
+### RemoveSpell
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `removeSpell` in Luau, `remove_spell` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=Useful_Scripts))
+
+### ResetAI
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `resetAI` in Luau, `reset_ai` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=RemoveAllPackages))
+
+### ResetHealth
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `resetHealth` in Luau, `reset_health` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=SetCurrentHealth))
+
+### ResetXP
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `resetXP` in Luau, `reset_xp` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=RewardXPExact))
+
+### RestoreActorValue
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `restoreActorValue` in Luau, `restore_actor_value` in Python, Ruby and Rust
+- **Other old names:** `RestoreAV`
+- **Parameters:**
+  - `actor_value` (`actorValue` in Luau): `text`
+  - `number`: `float`
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=UnforceAV))
+
+### ResurrectActor
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `resurrectActor` in Luau, `resurrect_actor` in Python, Ruby and Rust
+- **Other old names:** `Resurrect`
+- **Parameters:**
+  - `number`: `int`. It may be left out
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=KillAllHostiles))
+
+### RewardKarma
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `rewardKarma` in Luau, `reward_karma` in Python, Ruby and Rust
+- **Parameters:**
+  - `number`: `int`
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=RewardKarmaAlt))
+
+### RewardXP
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `rewardXP` in Luau, `reward_xp` in Python, Ruby and Rust
+- **Parameters:**
+  - `number`: `int`
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=RewardXPExact))
+
+### SendAssaultAlarm
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `sendAssaultAlarm` in Luau, `send_assault_alarm` in Python, Ruby and Rust
+- **Parameters:**
+  - `form_1` (`form1` in Luau): `form`. It may be left out
+  - `form_2` (`form2` in Luau): `form`. It may be left out
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=SendStealingAlarm))
+
+### SendTrespassAlarm
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `sendTrespassAlarm` in Luau, `send_trespass_alarm` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=SendTrespassAlarmAlt))
+
+### SetActorAlpha
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `setActorAlpha` in Luau, `set_actor_alpha` in Python, Ruby and Rust
+- **Parameters:**
+  - `number`: `float`
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=GetActorAlpha))
+
+### SetActorFullName
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `setActorFullName` in Luau, `set_actor_full_name` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=SetName))
+
+### SetActorRefEssential
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `setActorRefEssential` in Luau, `set_actor_ref_essential` in Python, Ruby and Rust
+- **Parameters:**
+  - `number`: `int`
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://www.nexusmods.com/newvegas/mods/58277))
+
+### SetActorValue
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `setActorValue` in Luau, `set_actor_value` in Python, Ruby and Rust
+- **Other old names:** `SetAV`
+- **Parameters:**
+  - `actor_value` (`actorValue` in Luau): `text`
+  - `number`: `int`
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=SetBaseActorValue))
+
+### SetAlly
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `setAlly` in Luau, `set_ally` in Python, Ruby and Rust
+- **Parameters:**
+  - `form_1` (`form1` in Luau): `form`
+  - `form_2` (`form2` in Luau): `form`
+  - `number_1` (`number1` in Luau): `int`. It may be left out
+  - `number_2` (`number2` in Luau): `int`. It may be left out
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=SetEnemyTemp))
+
+### SetCombatStyle
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `setCombatStyle` in Luau, `set_combat_style` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=GetCombatStyle))
+
+### SetCriticalStage
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `setCriticalStage` in Luau, `set_critical_stage` in Python, Ruby and Rust
+- **Parameters:**
+  - `critical_stage` (`criticalStage` in Luau): `text`
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=AttachAshPileEx))
+
+### SetEnemy
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `setEnemy` in Luau, `set_enemy` in Python, Ruby and Rust
+- **Parameters:**
+  - `form_1` (`form1` in Luau): `form`
+  - `form_2` (`form2` in Luau): `form`
+  - `number_1` (`number1` in Luau): `int`. It may be left out
+  - `number_2` (`number2` in Luau): `int`. It may be left out
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=SetEnemyTemp))
+
+### SetLevel
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `setLevel` in Luau, `set_level` in Python, Ruby and Rust
+- **Parameters:**
+  - `number`: `int`
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://www.nexusmods.com/newvegas/mods/58277))
+
+### SetPCCanUsePowerArmor
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `setPCCanUsePowerArmor` in Luau, `set_pc_can_use_power_armor` in Python, Ruby and Rust
+- **Parameters:**
+  - `number`: `int`
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=GetPCCanUsePowerArmor))
+
+### SetPlayerTeammate
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `setPlayerTeammate` in Luau, `set_player_teammate` in Python, Ruby and Rust
+- **Parameters:**
+  - `number`: `int`
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=ToggleTeammateKillable))
+
+### SetRestrained
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `setRestrained` in Luau, `set_restrained` in Python, Ruby and Rust
+- **Parameters:**
+  - `number`: `int`
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=SetCombatDisabled))
+
+### SetSPECIALPoints
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `setSPECIALPoints` in Luau, `set_special_points` in Python, Ruby and Rust
+- **Parameters:**
+  - `number`: `int`
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://www.nexusmods.com/newvegas/mods/66347))
+
+### SetVatsTarget
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `setVatsTarget` in Luau, `set_vats_target` in Python, Ruby and Rust
+- **Parameters:**
+  - `number`: `int`
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=GetVATSTargets))
+
+### StopCombat
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `stopCombat` in Luau, `stop_combat` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=SetCombatDisabled))
+
+### StopCombatAlarmOnActor
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `stopCombatAlarmOnActor` in Luau, `stop_combat_alarm_on_actor` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `nothing`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=Scripting_for_Beginners))
 
 ## Not described yet
 
@@ -210,7 +1472,6 @@ Nobody has written down here what these take and what they return. The link lead
 - [`GetActorAlpha`](https://geckwiki.com/index.php?title=GetActorAlpha): JIP LN NVSE
 - `GetActorCrimePlayerEnemy`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`GetActorDiveBreath`](https://geckwiki.com/index.php?title=GetActorDiveBreath): JIP LN NVSE
-- `GetActorFactionPlayerEnemy`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`GetActorGravityMult`](https://geckwiki.com/index.php?title=GetActorGravityMult): JIP LN NVSE, ButcherPete FOSE
 - [`GetActorLeveledList`](https://geckwiki.com/index.php?title=GetActorLeveledList): JIP LN NVSE
 - [`GetActorLevelingData`](https://geckwiki.com/index.php?title=GetActorLevelingData): JIP LN NVSE
@@ -222,7 +1483,6 @@ Nobody has written down here what these take and what they return. The link lead
 - [`GetActorTemplate`](https://geckwiki.com/index.php?title=GetActorTemplate): JIP LN NVSE
 - [`GetActorTemplateFlag`](https://geckwiki.com/index.php?title=GetActorTemplateFlag): JIP LN NVSE
 - [`GetActorTiltAngle`](https://geckwiki.com/index.php?title=GetActorTiltAngle): JIP LN NVSE
-- `GetActorValue`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`GetActorValueAlt`](https://geckwiki.com/index.php?title=GetActorValueAlt): JohnnyGuitar NVSE
 - [`GetActorValueDamage`](https://geckwiki.com/index.php?title=GetActorValueDamage): ShowOff xNVSE
 - [`GetActorValueModifier`](https://geckwiki.com/index.php?title=GetActorValueModifier): JIP LN NVSE
@@ -230,7 +1490,6 @@ Nobody has written down here what these take and what they return. The link lead
 - [`GetActorVelocity`](https://geckwiki.com/index.php?title=GetActorVelocity): JIP LN NVSE, ButcherPete FOSE
 - [`GetActorVelocityAlt`](https://geckwiki.com/index.php?title=GetActorVelocityAlt): JIP LN NVSE
 - [`GetActorVoiceType`](https://geckwiki.com/index.php?title=GetActorVoiceType): JIP LN NVSE
-- `GetAlarmed`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`GetAlertNS`](https://geckwiki.com/index.php?title=GetAlertNS): itr-nvse
 - [`GetAllPerks`](https://geckwiki.com/index.php?title=GetAllPerks): JIP LN NVSE
 - `GetAmountSoldStolen`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
@@ -238,7 +1497,6 @@ Nobody has written down here what these take and what they return. The link lead
 - [`GetAshPileSource`](https://geckwiki.com/index.php?title=GetAshPileSource): JIP LN NVSE
 - `GetAttacked`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`GetAvailablePerks`](https://geckwiki.com/index.php?title=GetAvailablePerks): JohnnyGuitar NVSE
-- `GetBaseActorValue`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`GetBaseActorValueAlt`](https://geckwiki.com/index.php?title=GetBaseActorValueAlt): JIP LN NVSE
 - [`GetBaseEquippedWeight`](https://geckwiki.com/index.php?title=GetBaseEquippedWeight): ShowOff xNVSE
 - [`GetBaseFactionRank`](https://geckwiki.com/index.php?title=GetBaseFactionRank): JIP LN NVSE
@@ -264,8 +1522,6 @@ Nobody has written down here what these take and what they return. The link lead
 - [`GetCalculatedSkillPoints`](https://geckwiki.com/index.php?title=GetCalculatedSkillPoints): ShowOff xNVSE
 - `GetCannibal`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`GetCasinoBan`](https://geckwiki.com/index.php?title=GetCasinoBan): itr-nvse
-- `GetCauseofDeath`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- `GetChallengeCompleted`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`GetChallengeFlags`](https://geckwiki.com/index.php?title=GetChallengeFlags): JIP LN NVSE
 - [`GetChallengeForm1`](https://geckwiki.com/index.php?title=GetChallengeForm1): JIP LN NVSE
 - [`GetChallengeForm2`](https://geckwiki.com/index.php?title=GetChallengeForm2): JIP LN NVSE
@@ -296,17 +1552,12 @@ Nobody has written down here what these take and what they return. The link lead
 - [`GetCreatureType`](https://geckwiki.com/index.php?title=GetCreatureType): JIP LN NVSE, ButcherPete FOSE
 - [`GetCreatureWeaponList`](https://geckwiki.com/index.php?title=GetCreatureWeaponList): JIP LN NVSE
 - `GetCrime`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- `GetCurrentAIPackage`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- `GetCurrentAIProcedure`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`GetCurrentAmmo`](https://geckwiki.com/index.php?title=GetCurrentAmmo): JIP LN NVSE
 - [`GetCurrentAmmoRounds`](https://geckwiki.com/index.php?title=GetCurrentAmmoRounds): JIP LN NVSE
 - [`GetCurrentFurnitureRef`](https://geckwiki.com/index.php?title=GetCurrentFurnitureRef): JohnnyGuitar NVSE
 - [`GetCurrentPackage`](https://geckwiki.com/index.php?title=GetCurrentPackage): xNVSE
 - [`GetCurrentStablePackage`](https://geckwiki.com/index.php?title=GetCurrentStablePackage): JIP LN NVSE
-- `GetDead`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- `GetDeadCount`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`GetDeathItem`](https://geckwiki.com/index.php?title=GetDeathItem): JIP LN NVSE
-- `GetDetected`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`GetDetectedActors`](https://geckwiki.com/index.php?title=GetDetectedActors): JIP LN NVSE
 - [`GetDetectingActors`](https://geckwiki.com/index.php?title=GetDetectingActors): JIP LN NVSE
 - `GetDetectionLevel`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
@@ -329,7 +1580,6 @@ Nobody has written down here what these take and what they return. The link lead
 - `GetFactionRank`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - `GetFactionRankDifference`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`GetFactionRankFemaleNames`](https://geckwiki.com/index.php?title=GetFactionRankFemaleNames): xNVSE
-- `GetFactionRelation`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`GetFactionReputationType`](https://geckwiki.com/index.php?title=GetFactionReputationType): JIP LN NVSE
 - [`GetFactions`](https://geckwiki.com/index.php?title=GetFactions): JIP LN NVSE
 - [`GetFallDamageMult`](https://geckwiki.com/index.php?title=GetFallDamageMult): itr-nvse
@@ -338,7 +1588,6 @@ Nobody has written down here what these take and what they return. The link lead
 - `GetFatiguePercentage`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`GetFollowers`](https://geckwiki.com/index.php?title=GetFollowers): JIP LN NVSE
 - `GetForceHitReaction`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- `GetFriendHit`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`GetGroundMaterial`](https://geckwiki.com/index.php?title=GetGroundMaterial): JIP LN NVSE
 - `GetGroupMemberCount`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - `GetGroupTargetCount`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
@@ -346,7 +1595,6 @@ Nobody has written down here what these take and what they return. The link lead
 - [`GetHairColor`](https://geckwiki.com/index.php?title=GetHairColor): xNVSE
 - [`GetHairColorAlt`](https://geckwiki.com/index.php?title=GetHairColorAlt): itr-nvse
 - [`GetHairLength`](https://geckwiki.com/index.php?title=GetHairLength): xNVSE, FOSE
-- `GetHealthPercentage`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`GetHit3DData`](https://geckwiki.com/index.php?title=GetHit3DData): JIP LN NVSE
 - [`GetHitAttacker`](https://geckwiki.com/index.php?title=GetHitAttacker): JIP LN NVSE
 - [`GetHitBaseWeaponDamage`](https://geckwiki.com/index.php?title=GetHitBaseWeaponDamage): JIP LN NVSE
@@ -354,38 +1602,25 @@ Nobody has written down here what these take and what they return. The link lead
 - [`GetHitFatigueDamage`](https://geckwiki.com/index.php?title=GetHitFatigueDamage): JIP LN NVSE
 - [`GetHitHealthDamage`](https://geckwiki.com/index.php?title=GetHitHealthDamage): JIP LN NVSE
 - [`GetHitLimbDamage`](https://geckwiki.com/index.php?title=GetHitLimbDamage): JIP LN NVSE
-- `GetHitLocation`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`GetHitLocationLingering`](https://geckwiki.com/index.php?title=GetHitLocationLingering): ShowOff xNVSE
 - [`GetHitProjectile`](https://geckwiki.com/index.php?title=GetHitProjectile): JIP LN NVSE
 - [`GetHitWeapon`](https://geckwiki.com/index.php?title=GetHitWeapon): JIP LN NVSE
-- `GetIgnoreCrime`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - `GetIgnoreFriendlyHits`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`GetImpactMaterialType`](https://geckwiki.com/index.php?title=GetImpactMaterialType): JIP LN NVSE
-- `GetInFaction`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`GetInFactionList`](https://geckwiki.com/index.php?title=GetInFactionList): JIP LN NVSE
 - [`GetInterruptPackage`](https://geckwiki.com/index.php?title=GetInterruptPackage): JIP LN NVSE
 - [`GetIsActivationPromptShown`](https://geckwiki.com/index.php?title=GetIsActivationPromptShown): ShowOff xNVSE
-- `GetIsAlerted`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - `GetIsAlignment`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - `GetIsClass`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - `GetIsClassDefault`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- `GetIsCreature`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- `GetIsCreatureType`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- `GetIsCurrentPackage`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- `GetIsGhost`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - `GetIsPlayableRace`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`GetIsPlayerOverencumbered`](https://geckwiki.com/index.php?title=GetIsPlayerOverencumbered): ShowOff xNVSE
 - [`GetIsPoisoned`](https://geckwiki.com/index.php?title=GetIsPoisoned): JIP LN NVSE
 - `GetIsRace`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`GetIsRagdolled`](https://geckwiki.com/index.php?title=GetIsRagdolled): JIP LN NVSE, ButcherPete FOSE
-- `GetIsSex`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - `GetIsVoiceType`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- `GetKillingBlowLimb`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`GetKillXP`](https://geckwiki.com/index.php?title=GetKillXP): JIP LN NVSE, ButcherPete FOSE
-- `GetKnockedState`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - `GetLastHitCritical`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- `GetLastPlayerAction`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- `GetLevel`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`GetLeveledActorBase`](https://geckwiki.com/index.php?title=GetLeveledActorBase): JIP LN NVSE
 - [`GetLevelUpMenuCurrentPage`](https://geckwiki.com/index.php?title=GetLevelUpMenuCurrentPage): ShowOff xNVSE
 - [`GetLevelUpMenuPoints`](https://geckwiki.com/index.php?title=GetLevelUpMenuPoints): ShowOff xNVSE
@@ -416,15 +1651,12 @@ Nobody has written down here what these take and what they return. The link lead
 - [`GetParentCellOwningFactionRequiredRank`](https://geckwiki.com/index.php?title=GetParentCellOwningFactionRequiredRank): xNVSE, FOSE
 - [`GetPCCanFastTravel`](https://geckwiki.com/index.php?title=GetPCCanFastTravel): ShowOff xNVSE, ButcherPete FOSE
 - [`GetPCCanUsePowerArmor`](https://geckwiki.com/index.php?title=GetPCCanUsePowerArmor): JIP LN NVSE
-- `GetPCEnemyofFaction`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - `GetPCExpelled`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - `GetPCFactionAttack`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - `GetPCFactionMurder`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`GetPCHasScriptedFastTravelOverride`](https://geckwiki.com/index.php?title=GetPCHasScriptedFastTravelOverride): ShowOff xNVSE
 - `GetPCInFaction`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - `GetPCIsClass`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- `GetPCIsRace`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- `GetPCIsSex`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`GetPerkBlockers`](https://geckwiki.com/index.php?title=GetPerkBlockers): itr-nvse
 - [`GetPerkConditions`](https://geckwiki.com/index.php?title=GetPerkConditions): itr-nvse
 - [`GetPerkEligibility`](https://geckwiki.com/index.php?title=GetPerkEligibility): itr-nvse
@@ -433,31 +1665,22 @@ Nobody has written down here what these take and what they return. The link lead
 - [`GetPerkLevel`](https://geckwiki.com/index.php?title=GetPerkLevel): JIP LN NVSE, Command Extender
 - [`GetPerkModifier`](https://geckwiki.com/index.php?title=GetPerkModifier): JIP LN NVSE, Command Extender
 - [`GetPerksForForm`](https://geckwiki.com/index.php?title=GetPerksForForm): itr-nvse
-- `GetPermanentActorValue`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`GetPlayedIdle`](https://geckwiki.com/index.php?title=GetPlayedIdle): JIP LN NVSE, ButcherPete FOSE
 - [`GetPlayerCanPickpocketEquippedItems`](https://geckwiki.com/index.php?title=GetPlayerCanPickpocketEquippedItems): ShowOff xNVSE
-- `GetPlayerControlsDisabled`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`GetPlayerControlsDisabledAltEx`](https://geckwiki.com/index.php?title=GetPlayerControlsDisabledAltEx): xNVSE
 - [`GetPlayerCurrentAmmo`](https://geckwiki.com/index.php?title=GetPlayerCurrentAmmo): xNVSE, Command Extender
 - [`GetPlayerCurrentAmmoRounds`](https://geckwiki.com/index.php?title=GetPlayerCurrentAmmoRounds): xNVSE, Command Extender
 - `GetPlayerHasLastRiddenHorse`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`GetPlayerKarmaTitle`](https://geckwiki.com/index.php?title=GetPlayerKarmaTitle): JohnnyGuitar NVSE
-- `GetPlayerTeammate`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - `GetPlayerTeammateCount`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`GetPreventWeaponSwitch`](https://geckwiki.com/index.php?title=GetPreventWeaponSwitch): itr-nvse
 - `GetRadiationLevel`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`GetRadiationLevelAlt`](https://geckwiki.com/index.php?title=GetRadiationLevelAlt): JIP LN NVSE, ButcherPete FOSE
-- `GetReputation`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - `GetReputationPct`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- `GetReputationThreshold`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- `GetRestrained`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`GetRunSpeed`](https://geckwiki.com/index.php?title=GetRunSpeed): JohnnyGuitar NVSE
 - `GetSandman`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`GetServiceFlag`](https://geckwiki.com/index.php?title=GetServiceFlag): JIP LN NVSE
-- `GetShouldAttack`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- `GetSitting`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`GetSkeletonModel`](https://geckwiki.com/index.php?title=GetSkeletonModel): JIP LN NVSE
-- `GetSleeping`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`GetTargetDetectedLocation`](https://geckwiki.com/index.php?title=GetTargetDetectedLocation): itr-nvse
 - [`GetTargetInitialLocation`](https://geckwiki.com/index.php?title=GetTargetInitialLocation): itr-nvse
 - [`GetTargetLastFullyVisibleLocation`](https://geckwiki.com/index.php?title=GetTargetLastFullyVisibleLocation): itr-nvse
@@ -468,7 +1691,6 @@ Nobody has written down here what these take and what they return. The link lead
 - [`GetThresholdedActorValue`](https://geckwiki.com/index.php?title=GetThresholdedActorValue): JohnnyGuitar NVSE
 - `GetTimeDead`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - `GetTrespassWarningLevel`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- `GetUnconscious`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - `GetVampire`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - `GetVATSBackAreaFree`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - `GetVATSBackTargetVisible`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
@@ -477,7 +1699,6 @@ Nobody has written down here what these take and what they return. The link lead
 - `GetVATSLeftAreaFree`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - `GetVATSLeftTargetVisible`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`GetVATSMaxEngageDistance`](https://geckwiki.com/index.php?title=GetVATSMaxEngageDistance): ShowOff xNVSE
-- `GetVATSMode`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - `GetVATSRightAreaFree`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - `GetVATSRightTargetVisible`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
 - [`GetVATSTargetable`](https://geckwiki.com/index.php?title=GetVATSTargetable): ShowOff xNVSE
@@ -488,222 +1709,3 @@ Nobody has written down here what these take and what they return. The link lead
 - [`GetWaterImmersionPerc`](https://geckwiki.com/index.php?title=GetWaterImmersionPerc): JIP LN NVSE, Command Extender
 - [`GetWeaponVATSTraitNumeric`](https://geckwiki.com/index.php?title=GetWeaponVATSTraitNumeric): JohnnyGuitar NVSE
 - [`GetWheelDisabled`](https://geckwiki.com/index.php?title=GetWheelDisabled): JIP LN NVSE
-- `GetXPForNextLevel`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- [`GetYieldTimer`](https://geckwiki.com/index.php?title=GetYieldTimer): JohnnyGuitar NVSE
-- `HasBeenEaten`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- `HasFriendDisposition`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- `HasPerk`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- [`HasPerkRank`](https://geckwiki.com/index.php?title=HasPerkRank): JIP LN NVSE, Command Extender
-- [`HolsterWeapon`](https://geckwiki.com/index.php?title=HolsterWeapon): JIP LN NVSE, Command Extender
-- [`InitExtraMiscStat`](https://geckwiki.com/index.php?title=InitExtraMiscStat): JohnnyGuitar NVSE
-- `IsActor`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- [`IsActorAlt`](https://geckwiki.com/index.php?title=IsActorAlt): ShowOff xNVSE
-- `IsActorAVictim`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- `IsActorEvil`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- [`IsActorInvisibleToPlayer`](https://geckwiki.com/index.php?title=IsActorInvisibleToPlayer): ShowOff xNVSE
-- `IsActorUsingATorch`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- `IsAlwaysHardcore`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- [`IsAnimPlayingExCond`](https://geckwiki.com/index.php?title=IsAnimPlayingExCond): ShowOff xNVSE
-- [`IsAttacking`](https://geckwiki.com/index.php?title=IsAttacking): JIP LN NVSE
-- `IsChild`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- `IsCombatTarget`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- `IsContinuingPackagePCNear`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- [`IsEquippedWeaponScoped`](https://geckwiki.com/index.php?title=IsEquippedWeaponScoped): JIP LN NVSE
-- [`IsEquippedWeaponSilenced`](https://geckwiki.com/index.php?title=IsEquippedWeaponSilenced): JIP LN NVSE
-- `IsEssential`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- `IsFacingUp`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- [`IsFleeing`](https://geckwiki.com/index.php?title=IsFleeing): JIP LN NVSE
-- `IsGoreDisabled`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- `IsGreetingPlayer`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- `IsGuard`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- `IsHardcore`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- `IsHorseStolen`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- [`IsIdlePlayingEx`](https://geckwiki.com/index.php?title=IsIdlePlayingEx): JIP LN NVSE, ButcherPete FOSE
-- [`IsInAir`](https://geckwiki.com/index.php?title=IsInAir): JIP LN NVSE, Command Extender
-- `IsInCombat`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- [`IsInCombatWith`](https://geckwiki.com/index.php?title=IsInCombatWith): JIP LN NVSE
-- `IsInCriticalStage`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- `IsInDangerousWater`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- [`IsInWater`](https://geckwiki.com/index.php?title=IsInWater): JIP LN NVSE, ButcherPete FOSE
-- [`IsJumping`](https://geckwiki.com/index.php?title=IsJumping): ShowOff xNVSE
-- `IsKiller`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- `IsKillerObject`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- `IsLeftUp`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- `IsLimbGone`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- `IsPC1stPerson`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- `IsPCAMurderer`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- `IsPCSleeping`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- `IsPlayerActionActive`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- [`IsPlayerLookingAround`](https://geckwiki.com/index.php?title=IsPlayerLookingAround): ShowOff xNVSE
-- [`IsPlayerOverencumbered`](https://geckwiki.com/index.php?title=IsPlayerOverencumbered): SUP NVSE
-- `IsPlayersLastRiddenHorse`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- [`IsPlayerSwimming`](https://geckwiki.com/index.php?title=IsPlayerSwimming): xNVSE, Command Extender
-- `IsPlayerTagSkill`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- [`IsRaceInList`](https://geckwiki.com/index.php?title=IsRaceInList): JIP LN NVSE
-- `IsRidingHorse`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- `IsRunning`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- [`IsSaying`](https://geckwiki.com/index.php?title=IsSaying): itr-nvse
-- `IsShieldOut`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- `IsSneaking`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- [`IsSpellTargetAlt`](https://geckwiki.com/index.php?title=IsSpellTargetAlt): JIP LN NVSE, ButcherPete FOSE
-- [`IsSpellTargetList`](https://geckwiki.com/index.php?title=IsSpellTargetList): JIP LN NVSE
-- `IsSwimming`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- `IsTalking`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- `IsTorchOut`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- [`IsTrait`](https://geckwiki.com/index.php?title=IsTrait): JIP LN NVSE
-- `IsTrespassing`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- `IsWaiting`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- `IsWeaponOut`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- [`Jump`](https://geckwiki.com/index.php?title=Jump): JohnnyGuitar NVSE, Command Extender
-- [`KillAll2`](https://geckwiki.com/index.php?title=KillAll2): SUP NVSE
-- [`KillAllHostiles`](https://geckwiki.com/index.php?title=KillAllHostiles): ShowOff xNVSE
-- [`LNGetAggroRadius`](https://geckwiki.com/index.php?title=LNGetAggroRadius): JIP LN NVSE
-- [`LNSetActorTemplate`](https://geckwiki.com/index.php?title=LNSetActorTemplate): JIP LN NVSE
-- [`LNSetAggroRadius`](https://geckwiki.com/index.php?title=LNSetAggroRadius): JIP LN NVSE
-- [`ModActorValueAlt`](https://geckwiki.com/index.php?title=ModActorValueAlt): JohnnyGuitar NVSE
-- [`ModBaseActorValue`](https://geckwiki.com/index.php?title=ModBaseActorValue): JIP LN NVSE
-- [`ModChallenge`](https://geckwiki.com/index.php?title=ModChallenge): itr-nvse
-- [`ModExtraMiscStat`](https://geckwiki.com/index.php?title=ModExtraMiscStat): JohnnyGuitar NVSE
-- [`MoveAwayFrom`](https://geckwiki.com/index.php?title=MoveAwayFrom): JIP LN NVSE
-- [`PathToPoint`](https://geckwiki.com/index.php?title=PathToPoint): JohnnyGuitar NVSE
-- [`PathToRef`](https://geckwiki.com/index.php?title=PathToRef): JohnnyGuitar NVSE
-- [`PlayIdleEx`](https://geckwiki.com/index.php?title=PlayIdleEx): JIP LN NVSE, ButcherPete FOSE
-- [`PushActorAwayAlt`](https://geckwiki.com/index.php?title=PushActorAwayAlt): JIP LN NVSE
-- [`PushActorNoRagdoll`](https://geckwiki.com/index.php?title=PushActorNoRagdoll): JIP LN NVSE
-- [`RefillAmmo`](https://geckwiki.com/index.php?title=RefillAmmo): itr-nvse, ButcherPete FOSE
-- [`RefillPlayerAmmo`](https://geckwiki.com/index.php?title=RefillPlayerAmmo): ShowOff xNVSE
-- [`ReloadEquippedModels`](https://geckwiki.com/index.php?title=ReloadEquippedModels): JIP LN NVSE
-- [`RemoveAllPackages`](https://geckwiki.com/index.php?title=RemoveAllPackages): xNVSE
-- [`RemoveAllPerks`](https://geckwiki.com/index.php?title=RemoveAllPerks): JIP LN NVSE
-- [`RemoveBaseEffectListEffect`](https://geckwiki.com/index.php?title=RemoveBaseEffectListEffect): JIP LN NVSE
-- [`RemovePackageAt`](https://geckwiki.com/index.php?title=RemovePackageAt): xNVSE
-- [`ResetFallTime`](https://geckwiki.com/index.php?title=ResetFallTime): JIP LN NVSE, ButcherPete FOSE
-- [`RestoreActorValueAlt`](https://geckwiki.com/index.php?title=RestoreActorValueAlt): JohnnyGuitar NVSE
-- [`ResurrectActorEx`](https://geckwiki.com/index.php?title=ResurrectActorEx): itr-nvse
-- [`ResurrectAll`](https://geckwiki.com/index.php?title=ResurrectAll): itr-nvse
-- [`RewardKarmaAlt`](https://geckwiki.com/index.php?title=RewardKarmaAlt): JohnnyGuitar NVSE
-- `SameFaction`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- `SameFactionAsPC`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- `SameRace`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- `SameRaceAsPC`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- `SameSex`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- `SameSexAsPC`: The game. Its own page is not known here, [this one](https://tes5edit.github.io/fopdoc/FalloutNV/Records/Subrecords/CTDA.html) names it
-- [`SendStealingAlarm`](https://geckwiki.com/index.php?title=SendStealingAlarm): JohnnyGuitar NVSE
-- [`SendTrespassAlarmAlt`](https://geckwiki.com/index.php?title=SendTrespassAlarmAlt): JohnnyGuitar NVSE
-- [`SetActorDiveBreath`](https://geckwiki.com/index.php?title=SetActorDiveBreath): JIP LN NVSE
-- [`SetActorGravityMult`](https://geckwiki.com/index.php?title=SetActorGravityMult): JIP LN NVSE, ButcherPete FOSE
-- [`SetActorLevelingData`](https://geckwiki.com/index.php?title=SetActorLevelingData): JIP LN NVSE
-- [`SetActorTemplateFlag`](https://geckwiki.com/index.php?title=SetActorTemplateFlag): JIP LN NVSE
-- [`SetActorTiltAngle`](https://geckwiki.com/index.php?title=SetActorTiltAngle): JIP LN NVSE
-- [`SetActorValueAlt`](https://geckwiki.com/index.php?title=SetActorValueAlt): JohnnyGuitar NVSE
-- [`SetActorVelocity`](https://geckwiki.com/index.php?title=SetActorVelocity): JIP LN NVSE, ButcherPete FOSE
-- [`SetActorVoiceType`](https://geckwiki.com/index.php?title=SetActorVoiceType): JIP LN NVSE
-- [`SetAlertNS`](https://geckwiki.com/index.php?title=SetAlertNS): itr-nvse
-- [`SetAllyTemp`](https://geckwiki.com/index.php?title=SetAllyTemp): ShowOff xNVSE
-- [`SetBaseActorValue`](https://geckwiki.com/index.php?title=SetBaseActorValue): ewmb NVSE
-- [`SetBaseFactionRank`](https://geckwiki.com/index.php?title=SetBaseFactionRank): JIP LN NVSE
-- [`SetBaseKarma`](https://geckwiki.com/index.php?title=SetBaseKarma): JIP LN NVSE
-- [`SetBodyPartData`](https://geckwiki.com/index.php?title=SetBodyPartData): JIP LN NVSE
-- [`SetBodyPartDataRagdoll`](https://geckwiki.com/index.php?title=SetBodyPartDataRagdoll): JIP LN NVSE
-- [`SetBodyPartDataSkeleton`](https://geckwiki.com/index.php?title=SetBodyPartDataSkeleton): JIP LN NVSE
-- [`SetBodyPartFlag`](https://geckwiki.com/index.php?title=SetBodyPartFlag): JIP LN NVSE
-- [`SetBodyPartName`](https://geckwiki.com/index.php?title=SetBodyPartName): JIP LN NVSE
-- [`SetBodyPartReplacementModel`](https://geckwiki.com/index.php?title=SetBodyPartReplacementModel): JIP LN NVSE
-- [`SetBodyPartTraitForm`](https://geckwiki.com/index.php?title=SetBodyPartTraitForm): JIP LN NVSE
-- [`SetBodyPartTraitNumeric`](https://geckwiki.com/index.php?title=SetBodyPartTraitNumeric): JIP LN NVSE
-- [`SetCasinoBan`](https://geckwiki.com/index.php?title=SetCasinoBan): itr-nvse
-- [`SetChallengeFlags`](https://geckwiki.com/index.php?title=SetChallengeFlags): JIP LN NVSE
-- [`SetChallengeForm1`](https://geckwiki.com/index.php?title=SetChallengeForm1): JIP LN NVSE
-- [`SetChallengeForm2`](https://geckwiki.com/index.php?title=SetChallengeForm2): JIP LN NVSE
-- [`SetChallengeInterval`](https://geckwiki.com/index.php?title=SetChallengeInterval): JIP LN NVSE
-- [`SetChallengeThreshold`](https://geckwiki.com/index.php?title=SetChallengeThreshold): JIP LN NVSE
-- [`SetChallengeValue1`](https://geckwiki.com/index.php?title=SetChallengeValue1): JIP LN NVSE
-- [`SetChallengeValue2`](https://geckwiki.com/index.php?title=SetChallengeValue2): JIP LN NVSE
-- [`SetChallengeValue3`](https://geckwiki.com/index.php?title=SetChallengeValue3): JIP LN NVSE
-- [`SetClassFlag`](https://geckwiki.com/index.php?title=SetClassFlag): JIP LN NVSE
-- [`SetClassTraitNumeric`](https://geckwiki.com/index.php?title=SetClassTraitNumeric): JIP LN NVSE
-- [`SetCombatDisabled`](https://geckwiki.com/index.php?title=SetCombatDisabled): JIP LN NVSE
-- [`SetCombatStyleFlag`](https://geckwiki.com/index.php?title=SetCombatStyleFlag): JIP LN NVSE
-- [`SetCombatStyleTraitNumeric`](https://geckwiki.com/index.php?title=SetCombatStyleTraitNumeric): JIP LN NVSE
-- [`SetCreatureBaseScale`](https://geckwiki.com/index.php?title=SetCreatureBaseScale): ShowOff xNVSE
-- [`SetCreatureCombatSkill`](https://geckwiki.com/index.php?title=SetCreatureCombatSkill): itr-nvse
-- [`SetCreatureDamage`](https://geckwiki.com/index.php?title=SetCreatureDamage): JIP LN NVSE
-- [`SetCreatureFootWeight`](https://geckwiki.com/index.php?title=SetCreatureFootWeight): ShowOff xNVSE
-- [`SetCreatureReach`](https://geckwiki.com/index.php?title=SetCreatureReach): ShowOff xNVSE
-- [`SetCreatureSoundsTemplate`](https://geckwiki.com/index.php?title=SetCreatureSoundsTemplate): JIP LN NVSE
-- [`SetCreatureTurningSpeed`](https://geckwiki.com/index.php?title=SetCreatureTurningSpeed): ShowOff xNVSE
-- [`SetCRESkeletonModel`](https://geckwiki.com/index.php?title=SetCRESkeletonModel): JIP LN NVSE, Command Extender
-- [`SetCurrentAmmoRounds`](https://geckwiki.com/index.php?title=SetCurrentAmmoRounds): JIP LN NVSE
-- [`SetDeathItem`](https://geckwiki.com/index.php?title=SetDeathItem): JIP LN NVSE
-- [`SetEnemyTemp`](https://geckwiki.com/index.php?title=SetEnemyTemp): ShowOff xNVSE
-- [`SetEquippedData`](https://geckwiki.com/index.php?title=SetEquippedData): JIP LN NVSE
-- [`SetExcludedCombatActions`](https://geckwiki.com/index.php?title=SetExcludedCombatActions): JIP LN NVSE
-- [`SetEyes`](https://geckwiki.com/index.php?title=SetEyes): xNVSE, FOSE
-- [`SetFactionFlags`](https://geckwiki.com/index.php?title=SetFactionFlags): JohnnyGuitar NVSE
-- [`SetFactionReputationType`](https://geckwiki.com/index.php?title=SetFactionReputationType): JIP LN NVSE
-- [`SetFallDamageMult`](https://geckwiki.com/index.php?title=SetFallDamageMult): itr-nvse
-- [`SetFullNameAlt`](https://geckwiki.com/index.php?title=SetFullNameAlt): JIP LN NVSE
-- [`SetHair`](https://geckwiki.com/index.php?title=SetHair): xNVSE, FOSE
-- [`SetHairColor`](https://geckwiki.com/index.php?title=SetHairColor): xNVSE
-- [`SetHairColorAlt`](https://geckwiki.com/index.php?title=SetHairColorAlt): itr-nvse
-- [`SetHairLength`](https://geckwiki.com/index.php?title=SetHairLength): xNVSE, FOSE
-- [`SetImpactMaterialType`](https://geckwiki.com/index.php?title=SetImpactMaterialType): JIP LN NVSE
-- [`SetIsPCAMurderer`](https://geckwiki.com/index.php?title=SetIsPCAMurderer): ShowOff xNVSE
-- [`SetLevelUpMenuCurrentPage`](https://geckwiki.com/index.php?title=SetLevelUpMenuCurrentPage): ShowOff xNVSE
-- [`SetNoWeaponSearch`](https://geckwiki.com/index.php?title=SetNoWeaponSearch): itr-nvse
-- [`SetNPCSkeletonModel`](https://geckwiki.com/index.php?title=SetNPCSkeletonModel): JIP LN NVSE, Command Extender
-- [`SetNthPackage`](https://geckwiki.com/index.php?title=SetNthPackage): xNVSE
-- [`SetNthPerkEntryForm`](https://geckwiki.com/index.php?title=SetNthPerkEntryForm): JIP LN NVSE, Command Extender
-- [`SetNthPerkEntryFunction`](https://geckwiki.com/index.php?title=SetNthPerkEntryFunction): JIP LN NVSE, Command Extender
-- [`SetNthPerkEntryString`](https://geckwiki.com/index.php?title=SetNthPerkEntryString): JIP LN NVSE, Command Extender
-- [`SetNthPerkEntryValue1`](https://geckwiki.com/index.php?title=SetNthPerkEntryValue1): JIP LN NVSE, Command Extender
-- [`SetNthPerkEntryValue2`](https://geckwiki.com/index.php?title=SetNthPerkEntryValue2): JIP LN NVSE, Command Extender
-- [`SetOnAnimActionEventHandler`](https://geckwiki.com/index.php?title=SetOnAnimActionEventHandler): JIP LN NVSE
-- [`SetOnCrippledLimbEventHandler`](https://geckwiki.com/index.php?title=SetOnCrippledLimbEventHandler): JIP LN NVSE
-- [`SetOnFireWeaponEventHandler`](https://geckwiki.com/index.php?title=SetOnFireWeaponEventHandler): JIP LN NVSE
-- [`SetOnHealthDamageEventHandler`](https://geckwiki.com/index.php?title=SetOnHealthDamageEventHandler): JIP LN NVSE
-- [`SetOnPlayGroupEventHandler`](https://geckwiki.com/index.php?title=SetOnPlayGroupEventHandler): JIP LN NVSE
-- [`SetOnRagdollEventHandler`](https://geckwiki.com/index.php?title=SetOnRagdollEventHandler): JIP LN NVSE
-- [`SetOnReloadWeaponEventHandler`](https://geckwiki.com/index.php?title=SetOnReloadWeaponEventHandler): JIP LN NVSE
-- [`SetOwningFactionRequiredRank`](https://geckwiki.com/index.php?title=SetOwningFactionRequiredRank): xNVSE
-- [`SetPackageFlag`](https://geckwiki.com/index.php?title=SetPackageFlag): JIP LN NVSE
-- [`SetPackageLocationRadius`](https://geckwiki.com/index.php?title=SetPackageLocationRadius): xNVSE
-- [`SetPackageLocationReference`](https://geckwiki.com/index.php?title=SetPackageLocationReference): xNVSE
-- [`SetPackageTargetDistance`](https://geckwiki.com/index.php?title=SetPackageTargetDistance): xNVSE
-- [`SetPackageTargetReference`](https://geckwiki.com/index.php?title=SetPackageTargetReference): xNVSE
-- [`SetPCHasSleepWaitOverride`](https://geckwiki.com/index.php?title=SetPCHasSleepWaitOverride): ShowOff xNVSE
-- [`SetPerkFlag`](https://geckwiki.com/index.php?title=SetPerkFlag): JIP LN NVSE
-- [`SetPerkLevel`](https://geckwiki.com/index.php?title=SetPerkLevel): JIP LN NVSE, Command Extender
-- [`SetPerkRank`](https://geckwiki.com/index.php?title=SetPerkRank): JIP LN NVSE, Command Extender
-- [`SetPlayerCanPickpocketEquippedItems`](https://geckwiki.com/index.php?title=SetPlayerCanPickpocketEquippedItems): ShowOff xNVSE
-- [`SetPlayerCurrentAmmoRounds`](https://geckwiki.com/index.php?title=SetPlayerCurrentAmmoRounds): xNVSE, Command Extender
-- [`SetPlayerMovementFlags`](https://geckwiki.com/index.php?title=SetPlayerMovementFlags): JohnnyGuitar NVSE
-- [`SetPreventWeaponSwitch`](https://geckwiki.com/index.php?title=SetPreventWeaponSwitch): itr-nvse
-- [`SetRace`](https://geckwiki.com/index.php?title=SetRace): JIP LN NVSE
-- [`SetRaceAlt`](https://geckwiki.com/index.php?title=SetRaceAlt): itr-nvse
-- [`SetServiceFlag`](https://geckwiki.com/index.php?title=SetServiceFlag): JIP LN NVSE
-- [`SetSpeedMult`](https://geckwiki.com/index.php?title=SetSpeedMult): JIP LN NVSE, Command Extender
-- [`SetVATSTargetable`](https://geckwiki.com/index.php?title=SetVATSTargetable): JIP LN NVSE
-- [`SetWeaponOut`](https://geckwiki.com/index.php?title=SetWeaponOut): JIP LN NVSE, Command Extender
-- [`SetWeaponVATSTraitNumeric`](https://geckwiki.com/index.php?title=SetWeaponVATSTraitNumeric): JohnnyGuitar NVSE
-- [`SetWheelDisabled`](https://geckwiki.com/index.php?title=SetWheelDisabled): JIP LN NVSE
-- [`SetYieldTimer`](https://geckwiki.com/index.php?title=SetYieldTimer): JohnnyGuitar NVSE
-- [`ShowBarberMenuEx`](https://geckwiki.com/index.php?title=ShowBarberMenuEx): JohnnyGuitar NVSE
-- [`ShowPerkMenu`](https://geckwiki.com/index.php?title=ShowPerkMenu): ShowOff xNVSE
-- [`ShowSkillMenu`](https://geckwiki.com/index.php?title=ShowSkillMenu): ShowOff xNVSE
-- [`StopIdle`](https://geckwiki.com/index.php?title=StopIdle): JIP LN NVSE, Command Extender
-- [`StopVATSCam`](https://geckwiki.com/index.php?title=StopVATSCam): JohnnyGuitar NVSE
-- [`TestEquippedSlots`](https://geckwiki.com/index.php?title=TestEquippedSlots): JIP LN NVSE
-- [`ToggleCreatureModel`](https://geckwiki.com/index.php?title=ToggleCreatureModel): JIP LN NVSE, Command Extender
-- [`ToggleNoGunWobble`](https://geckwiki.com/index.php?title=ToggleNoGunWobble): JIP LN NVSE
-- [`ToggleNoHealthReset`](https://geckwiki.com/index.php?title=ToggleNoHealthReset): JIP LN NVSE
-- [`ToggleTeammateKillable`](https://geckwiki.com/index.php?title=ToggleTeammateKillable): JIP LN NVSE
-- [`TravelToRef`](https://geckwiki.com/index.php?title=TravelToRef): JIP LN NVSE
-- [`Turn`](https://geckwiki.com/index.php?title=Turn): JIP LN NVSE, Command Extender
-- [`UnequipItems`](https://geckwiki.com/index.php?title=UnequipItems): ShowOff xNVSE
-- [`UnforceAV`](https://geckwiki.com/index.php?title=UnforceAV): JohnnyGuitar NVSE
-- [`UnsetAV`](https://geckwiki.com/index.php?title=UnsetAV): JohnnyGuitar NVSE
-- [`Update3D`](https://geckwiki.com/index.php?title=Update3D): xNVSE, Command Extender
-- [`Update3DAlt`](https://geckwiki.com/index.php?title=Update3DAlt): JohnnyGuitar NVSE
-- [`UpdatePlayer3D`](https://geckwiki.com/index.php?title=UpdatePlayer3D): JIP LN NVSE
-- [`UseAidItem`](https://geckwiki.com/index.php?title=UseAidItem): itr-nvse

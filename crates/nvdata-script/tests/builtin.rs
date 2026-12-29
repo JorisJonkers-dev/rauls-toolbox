@@ -84,24 +84,38 @@ fn the_overview_page_is_up_to_date() {
 }
 
 #[test]
-fn the_rows_of_the_game_and_the_extenders_come_from_documentation() {
+fn the_rows_of_the_game_and_the_extenders_name_their_evidence() {
     let catalogue = Catalogue::builtin().expect("every group file reads");
     let real: Vec<_> = catalogue
         .functions()
         .filter(|function| function.source != Source::Synthetic)
         .collect();
     assert!(real.len() >= 150, "{} rows", real.len());
+    let pages = [
+        "https://geckwiki.com/",
+        "https://tes5edit.github.io/fopdoc/",
+        "https://www.nexusmods.com/newvegas/mods/",
+    ];
+    let counted = Source::Observation("game-function-numbers".to_owned());
     for function in &real {
-        // A row from a page: the page is its evidence, and a page states no opcode.
+        // A page has the name. It states no opcode: those of the game are counted in its scripts.
         assert!(
-            matches!(&function.source, Source::Documented(address) if address.starts_with("https://geckwiki.com/")),
+            matches!(&function.source, Source::Documented(address) if pages.iter().any(|page| address.starts_with(page))),
             "{}: {}",
             function.name,
             function.source
         );
-        assert_eq!(function.opcode, None, "{}", function.name);
+        assert_eq!(
+            function.opcode_source,
+            function.opcode.map(|_| counted.clone()),
+            "{}",
+            function.name
+        );
+        assert!(function.opcode.is_none() || function.origin == "vanilla");
         assert_ne!(function.origin, "example", "{}", function.name);
     }
+    let numbers = real.iter().filter(|function| function.opcode.is_some());
+    assert_eq!(numbers.count(), 270);
     let counts = counts(&catalogue);
     // Whether a row that says it is built has a body, the table that binds the bodies checks (`BindProblem`).
     let built = counts.iter().filter(|(_, count)| count.built > 0);
@@ -116,11 +130,12 @@ fn the_rows_of_the_game_and_the_extenders_come_from_documentation() {
 #[test]
 fn only_a_row_that_cannot_be_sorted_yet_lacks_an_effect() {
     // Every row of the first set was sorted, except two whose effect waits for a decision
-    // (specs/script/function-rows.md).
+    // (specs/script/function-rows.md). A row that is known from calls only says nothing about it.
     let catalogue = Catalogue::builtin().expect("every group file reads");
     let unsorted: Vec<&str> = catalogue
         .functions()
         .filter(|function| function.effect == Effect::Unsorted)
+        .filter(|function| !function.group.starts_with("vanilla_called_"))
         .map(|function| function.name.as_str())
         .collect();
     assert_eq!(unsorted, ["ExitGame", "Rand"]);

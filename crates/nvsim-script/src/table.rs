@@ -365,7 +365,9 @@ impl FunctionTable {
             });
         }
         let allowed = (row.required_params(), row.params.len());
-        if args.len() < allowed.0 || args.len() > allowed.1 {
+        // Behind a message any number of values can stand.
+        let is_too_many = args.len() > allowed.1 && !row.has_format_vars();
+        if args.len() < allowed.0 || is_too_many {
             return Err(CallError::ArgumentCount {
                 function: row.name.clone(),
                 allowed,

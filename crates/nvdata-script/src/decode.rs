@@ -488,6 +488,7 @@ fn one_param(r: &mut Reader<'_>, encoding: &Encoding, refvar: bool) -> Option<Ar
             .u16()
             .and_then(|len| r.take(usize::from(len)))
             .map(|bytes| Arg::String(decode_windows_1252(bytes))),
+        Encoding::InTrailer => None,
     };
     if value.is_none() {
         r.at = save;

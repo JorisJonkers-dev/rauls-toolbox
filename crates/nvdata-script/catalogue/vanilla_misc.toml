@@ -12,17 +12,21 @@ origin = "vanilla"
 
 [[function]]
 name = "GetPCMiscStat"
+opcode = 0x1138
+opcode_source = "observation:game-function-numbers"
 returns = "int"
 source = "https://geckwiki.com/index.php?title=GetPCMiscStat"
 summary = "Returns one of the statistics the game counts for the player, chosen by its name."
 params = [
-    { name = "miscStat", type = "text" },
+    { name = "miscStat", type = "text", encoding = "enum:misc_stat" },
 ]
 needs = ["actors"]
 effect = "reads"
 
 [[function]]
 name = "SetQuestDelay"
+opcode = 0x11DC
+opcode_source = "observation:game-function-numbers"
 returns = "nothing"
 source = "https://geckwiki.com/index.php?title=SetQuestDelay"
 summary = "Sets how many seconds pass between two runs of the script of a quest; 0 stands for the default. The change is kept in the save."
@@ -35,6 +39,8 @@ effect = "writes"
 
 [[function]]
 name = "GetWeaponAnimType"
+opcode = 0x106C
+opcode_source = "observation:game-function-numbers"
 returns = "int"
 source = "https://geckwiki.com/index.php?title=GetWeaponAnimType"
 summary = "Called on an actor. Returns the number of the animation type of the weapon the actor holds."
@@ -44,6 +50,8 @@ effect = "reads"
 
 [[function]]
 name = "PlayMusic"
+opcode = 0x11FF
+opcode_source = "observation:game-function-numbers"
 returns = "nothing"
 source = "https://geckwiki.com/index.php?title=PlayMusic"
 summary = "Plays a music type."
@@ -55,6 +63,8 @@ effect = "writes"
 
 [[function]]
 name = "MenuMode"
+opcode = 0x1024
+opcode_source = "observation:game-function-numbers"
 returns = "int"
 source = "https://geckwiki.com/index.php?title=MenuMode_(Function)"
 summary = "Returns 1 while a menu is open, or with a menu code while that menu is open."
@@ -68,6 +78,8 @@ effect = "reads"
 # specs/script/function-rows.md).
 [[function]]
 name = "ExitGame"
+opcode = 0x11B5
+opcode_source = "observation:game-function-numbers"
 returns = "nothing"
 source = "https://geckwiki.com/index.php?title=ExitGame"
 summary = "Plays the credits and goes back to the main menu."

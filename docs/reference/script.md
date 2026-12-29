@@ -6,6 +6,17 @@ How to read an entry is on the [first page](README.md), and [every name](names.m
 
 ## Functions
 
+### GetActionRef
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getActionRef` in Luau, `get_action_ref` in Python, Ruby and Rust
+- **Parameters:** none
+- **Returns:** `form`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=OnTrigger))
+
 ### GetEquipType
 
 Returns the equip type of an item as a number: of the given base form, or of the reference the function is called on.
@@ -18,6 +29,30 @@ Returns the equip type of an item as a number: of the given base form, or of the
 - **Permission:** `forms.read`
 - **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
 - **From:** xNVSE ([page](https://geckwiki.com/index.php?title=GetEquipType))
+
+### GetSelf
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `getSelf` in Luau, `get_self` in Python, Ruby and Rust
+- **Other old names:** `This`
+- **Parameters:** none
+- **Returns:** `form`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=Calling_reference))
+
+### IsActionRef
+
+Not described yet: known from the calls in the scripts of the games.
+
+- **Name:** `isActionRef` in Luau, `is_action_ref` in Python, Ruby and Rust
+- **Parameters:**
+  - `form`: `form`
+- **Returns:** `any`
+- **Permission:** a code mod cannot call it, because nobody has said yet whether it reads or writes
+- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **From:** The game ([page](https://geckwiki.com/index.php?title=OnTrigger))
 
 ### IsNight
 

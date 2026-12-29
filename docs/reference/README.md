@@ -8,21 +8,21 @@ Every documented function of the game and of the script extenders, with its name
 
 | Family | Functions | Described | Work |
 | --- | ---: | ---: | ---: |
-| [Arrays, strings, maths, bits](values.md) | 278 | 28 | 0 |
-| [Script, user functions, events](script.md) | 130 | 2 | 1 |
-| [Files, INI, plugins, settings](files.md) | 187 | 29 | 0 |
+| [Arrays, strings, maths, bits](values.md) | 278 | 29 | 0 |
+| [Script, user functions, events](script.md) | 133 | 5 | 1 |
+| [Files, INI, plugins, settings](files.md) | 192 | 41 | 0 |
 | [Mod data in the save](mod_data.md) | 26 | 10 | 0 |
-| [UI, menus, HUD, messages](ui.md) | 239 | 12 | 1 |
-| [Input: keys, controller, hotkeys](input.md) | 72 | 20 | 0 |
-| [Inventory, items, lists, recipes](inventory.md) | 226 | 24 | 3 |
-| [Actors, their values, perks, factions, AI](actors.md) | 553 | 11 | 0 |
-| [References, cells, worldspaces, movement](world.md) | 295 | 21 | 11 |
-| [Weapons, armour, ammunition, projectiles](combat.md) | 305 | 8 | 0 |
-| [Effects, quests, dialogue](quests.md) | 127 | 15 | 8 |
-| [Sound, music, radio](sound.md) | 73 | 1 | 0 |
-| [Weather, light, water, textures, grass](scenery.md) | 176 | 57 | 57 |
+| [UI, menus, HUD, messages](ui.md) | 247 | 20 | 1 |
+| [Input: keys, controller, hotkeys](input.md) | 75 | 23 | 0 |
+| [Inventory, items, lists, recipes](inventory.md) | 244 | 50 | 3 |
+| [Actors, their values, perks, factions, AI](actors.md), [page 2](actors-2.md) | 598 | 117 | 0 |
+| [References, cells, worldspaces, movement](world.md) | 324 | 71 | 11 |
+| [Weapons, armour, ammunition, projectiles](combat.md) | 308 | 16 | 0 |
+| [Effects, quests, dialogue](quests.md) | 144 | 38 | 8 |
+| [Sound, music, radio](sound.md) | 76 | 4 | 0 |
+| [Weather, light, water, textures, grass](scenery.md) | 177 | 62 | 57 |
 | [Not sorted on the wiki](unsorted.md) | 347 | 17 | 2 |
-| **All** | 3034 | 255 | 83 |
+| **All** | 3169 | 503 | 83 |
 
 "Described" counts the functions that have a row: we know what they take and what they return. "Work" counts those of them that have code behind them. The others give the error `NoBody` when a script or a mod calls them.
 
