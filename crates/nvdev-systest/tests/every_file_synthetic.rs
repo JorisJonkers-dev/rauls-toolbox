@@ -705,7 +705,8 @@ fn no_name_and_no_text_of_a_file_is_in_anything_that_is_written() {
     assert_eq!(["tri", "ctl", "spt"].map(read), [2, 2, 2]);
     let row = [KIND_ROWS, "xml", "menu", "nvdata-menu"];
     // A closing tag with another name is read, as the original reads it (C67), so the open files are whole.
-    let menus = ["whole", "part", "refused"].map(|column| table.number(RootKind::Mods, row, column));
+    let menus =
+        ["whole", "part", "refused"].map(|column| table.number(RootKind::Mods, row, column));
     assert_eq!(menus, [2, 2, 2]);
 }
 
