@@ -255,7 +255,8 @@ fn leg(
     let start_y = crossing - 0.012;
     let knee = joints[1][1];
     let folds = [(start_y, 0.05), (knee, 0.1), (cut.end + 0.07, 0.09)];
-    for y in crease::rows(start_y, cut.end, LOWER - 1, &folds) {
+    // The rows begin at the fork itself, which is the ring above them: the first place is that ring again.
+    for y in crease::rows(start_y, cut.end, LOWER - 1, &folds).into_iter().skip(1) {
         let part = (start_y - y) / (start_y - cut.end);
         let round = curve(
             &[
@@ -323,7 +324,8 @@ fn panels(cloth: &mut Cloth, upper: &[Vec<u32>], leg: &[Vec<u32>], side: usize) 
         let panel = &cloth.panels[panel];
         panel.flat[panel.flat.len() - 1][1]
     };
-    let below = far(cloth, first);
+    // Each leg panel hangs below its own upper panel: the fork row lies in both, and their heights have to agree.
+    let below = [far(cloth, first), far(cloth, second)];
     // In a leg the hip is the column `QUARTER`; the seam on its inside is in the middle of the fork.
     let count = leg[0].len();
     let wide = QUARTER + INNER + 1;
@@ -332,8 +334,8 @@ fn panels(cloth: &mut Cloth, upper: &[Vec<u32>], leg: &[Vec<u32>], side: usize) 
             .flat_map(|row| (0..wide).map(move |n| row[(from + n) % count]))
             .collect()
     };
-    let one = cloth.panel(wide, columns(count - INNER), wide - 1, [0.0, below]);
-    let two = cloth.panel(wide, columns(QUARTER), 0, [0.0, below]);
+    let one = cloth.panel(wide, columns(count - INNER), wide - 1, [0.0, below[0]]);
+    let two = cloth.panel(wide, columns(QUARTER), 0, [0.0, below[1]]);
     if right {
         Side {
             upper: [first, second],
