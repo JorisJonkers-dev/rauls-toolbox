@@ -4,11 +4,12 @@
 //!
 //! The bytes lead: they say what comes next, and the text has to have it there. An expression is compiled in the order in
 //! which its values are used (claim C8 of `specs/script/bytecode.md`), and that is the order in which they stand in the
-//! text, so its values are compared one by one and its operators as a whole.
+//! text, so its values are compared one by one and its operators in the order the bytes have them.
 
 use super::words::{Bit, Kind, Line, Piece, Text};
 use crate::decode::{Decoded, IssueKind};
 use crate::ir::{Arg, Call, Expr, Marker, Op, Program, Stmt, Token, VarRef, VarSlot};
+use crate::table::FunctionTable;
 use crate::unit::VarDecl;
 
 /// The function that makes a value of a whole expression of the extender: `xnvse-arrays-3.md`.
@@ -53,7 +54,7 @@ impl Misfit {
 /// A statement of the bytes.
 pub(super) enum Step<'p> {
     ScriptName,
-    Begin(&'p [Arg]),
+    Begin(u16, &'p [Arg]),
     End,
     Set(VarRef, &'p Expr),
     If(&'p Expr),
@@ -99,7 +100,10 @@ pub(super) fn steps(decoded: &Decoded) -> Option<Vec<Step<'_>>> {
     }
     add_steps(top, &mut steps);
     for block in blocks {
-        steps.push(Step::Begin(block.params.as_deref().unwrap_or_default()));
+        steps.push(Step::Begin(
+            block.event,
+            block.params.as_deref().unwrap_or_default(),
+        ));
         add_steps(&block.body, &mut steps);
         steps.push(Step::End);
     }
@@ -158,12 +162,21 @@ pub(super) fn calls<'p>(steps: &[Step<'p>]) -> Vec<&'p Call> {
     calls
 }
 
+/// The bytes of the arguments that the decoder could not read, of any call, and the place of that argument: from it to
+/// the end of the parameter block, nothing is read.
+pub(super) fn unread_at(call: &Call) -> Option<(usize, &[u8])> {
+    call.args
+        .iter()
+        .enumerate()
+        .find_map(|(at, arg)| match arg {
+            Arg::Raw(bytes) => Some((at, bytes.as_slice())),
+            _ => None,
+        })
+}
+
 /// The bytes of the arguments that the decoder could not read, of any call.
 pub(super) fn unread(call: &Call) -> Option<&[u8]> {
-    call.args.iter().find_map(|arg| match arg {
-        Arg::Raw(bytes) => Some(bytes.as_slice()),
-        _ => None,
-    })
+    unread_at(call).map(|(_, bytes)| bytes)
 }
 
 /// A call that is in the bytes and in the text.
@@ -187,6 +200,7 @@ pub(super) fn fit<'t, 'p>(
     text: &Text<'t>,
     steps: &[Step<'p>],
     variables: &[VarDecl],
+    table: &FunctionTable,
 ) -> Fits<Vec<Fitted<'t, 'p>>> {
     if text.second_language {
         return Err(Misfit::SecondLanguage);
@@ -194,6 +208,7 @@ pub(super) fn fit<'t, 'p>(
     let mut both = Both {
         text,
         variables,
+        table,
         calls: Vec::new(),
     };
     let mut steps = steps.iter();
@@ -239,6 +254,7 @@ fn named<'t>(bits: &[Bit<'t>], at: usize) -> Option<Named<'t>> {
 struct Both<'a, 't, 'p> {
     text: &'a Text<'t>,
     variables: &'a [VarDecl],
+    table: &'a FunctionTable,
     calls: Vec<Fitted<'t, 'p>>,
 }
 
@@ -251,7 +267,7 @@ impl<'t, 'p> Both<'_, 't, 'p> {
             | (Kind::Else, Step::Else)
             | (Kind::EndIf, Step::EndIf)
             | (Kind::Return, Step::Return) => Ok(()),
-            (Kind::Begin, Step::Begin(args)) => self.block(bits, args),
+            (Kind::Begin, Step::Begin(event, args)) => self.block(bits, *event, args),
             (Kind::If, Step::If(expr)) | (Kind::ElseIf, Step::ElseIf(expr)) => {
                 self.expression(bits, expr)
             }
@@ -287,12 +303,22 @@ impl<'t, 'p> Both<'_, 't, 'p> {
     }
 
     /// The line of a `Begin`. What stands in curly brackets are the variables of a function.
-    fn block(&self, bits: &[Bit<'t>], args: &[Arg]) -> Fits<()> {
+    fn block(&self, bits: &[Bit<'t>], event: u16, args: &[Arg]) -> Fits<()> {
+        // The name of the event comes first. A code that no row names says nothing against the text.
+        if let Some(name) = self.table.block_name(event) {
+            let is_it = bits
+                .first()
+                .and_then(Bit::word)
+                .is_some_and(|word| word.eq_ignore_ascii_case(name));
+            if !is_it {
+                return Err(Misfit::Statements);
+            }
+        }
         let is_read = !args.iter().any(|arg| matches!(arg, Arg::Raw(_)));
         if !is_read || bits.iter().any(|bit| bit.is_sign("{")) {
             return Ok(());
         }
-        // The name of the event comes first.
+        // The arguments stand behind the name.
         if self.arguments(bits, 1, args)? == bits.len() {
             Ok(())
         } else {
@@ -319,31 +345,51 @@ impl<'t, 'p> Both<'_, 't, 'p> {
 
     fn expression(&mut self, bits: &[Bit<'t>], expr: &'p Expr) -> Fits<()> {
         let mut values = Vec::new();
-        let mut signs: Vec<&str> = Vec::new();
         for token in &expr.0 {
-            match token {
-                Token::Op { op } => signs.push(op.symbol()),
-                value => values.push(value),
+            if !matches!(token, Token::Op { .. }) {
+                values.push(token);
             }
         }
         let mut values = values.into_iter();
-        let mut its_signs = Vec::new();
-        let mut open = 0_usize;
+        // The text as the bytes have it: a value where it stands, and an operator behind the values it takes, so a
+        // tighter operator or a bracket in front of it moves the operator back. The ranks are those of the plain
+        // language, as `nvdata-script-compile` ranks them, and the operators group from the left.
+        let mut its = Vec::new();
+        // An operator waits here for the values behind it; `None` is an open bracket under it.
+        let mut stack: Vec<Option<Op>> = Vec::new();
         // A value comes next, and not an operator.
         let mut a_value = true;
         let mut at = 0;
         while let Some(bit) = bits.get(at) {
             match bit.piece {
-                Piece::Sign("(") if a_value => open += 1,
-                Piece::Sign(")") if !a_value && open > 0 => open -= 1,
-                Piece::Sign("-") if a_value => its_signs.push(Op::Neg.symbol()),
-                Piece::Sign(sign) if !a_value && Op::parse(sign).is_some() => {
-                    its_signs.push(sign);
+                Piece::Sign("(") if a_value => stack.push(None),
+                Piece::Sign(")") if !a_value => {
+                    // Everything since the bracket stands behind its values.
+                    loop {
+                        match stack.pop() {
+                            Some(Some(op)) => its.push(Part::Op(op)),
+                            Some(None) => break,
+                            None => return Err(Misfit::Expression),
+                        }
+                    }
+                }
+                Piece::Sign("-") if a_value => stack.push(Some(Op::Neg)),
+                Piece::Sign(sign) if !a_value => {
+                    let Some(op) = Op::parse(sign) else {
+                        return Err(Misfit::Expression);
+                    };
+                    while matches!(stack.last(), Some(Some(top)) if rank(*top) >= rank(op)) {
+                        if let Some(Some(top)) = stack.pop() {
+                            its.push(Part::Op(top));
+                        }
+                    }
+                    stack.push(Some(op));
                     a_value = true;
                 }
                 _ if a_value => {
                     let value = values.next().ok_or(Misfit::Expression)?;
                     at = self.value(bits, at, value)?;
+                    its.push(Part::Value);
                     a_value = false;
                     continue;
                 }
@@ -351,9 +397,18 @@ impl<'t, 'p> Both<'_, 't, 'p> {
             }
             at += 1;
         }
-        signs.sort_unstable();
-        its_signs.sort_unstable();
-        if a_value || open > 0 || values.next().is_some() || signs != its_signs {
+        while let Some(top) = stack.pop() {
+            match top {
+                Some(op) => its.push(Part::Op(op)),
+                // A bracket that was never closed.
+                None => return Err(Misfit::Expression),
+            }
+        }
+        let theirs = expr.0.iter().map(|token| match token {
+            Token::Op { op } => Part::Op(*op),
+            _ => Part::Value,
+        });
+        if a_value || values.next().is_some() || !its.iter().copied().eq(theirs) {
             return Err(Misfit::Expression);
         }
         Ok(())
@@ -404,17 +459,19 @@ impl<'t, 'p> Both<'_, 't, 'p> {
             has_more: false,
             inside: None,
         };
-        let ends = if let Some(bytes) = unread(call) {
+        let ends = if let Some((raw_at, bytes)) = unread_at(call) {
+            // What the decoder read stands before the unread bytes, and the text has to have it there.
+            let at = self.arguments(bits, name.ends, &call.args[..raw_at])?;
             let all = !in_expression || name.name.eq_ignore_ascii_case(TAKES_AN_EXPRESSION);
             let ends = if all {
                 bits.len()
             } else {
-                arguments_end(bits, name.ends)
+                arguments_end(bits, at)
             };
-            let given = &bits[name.ends..ends];
-            // When something was read before them, a part of a text can be in that.
+            let given = &bits[at..ends];
+            // Behind the read arguments, only a quote or a list says what the bytes have.
             let is_said = has_every_quote(given, bytes) || is_a_word_of_a_list(given, bytes);
-            if call.args.len() == 1 && !is_said {
+            if !is_said {
                 return Err(Misfit::Arguments);
             }
             fitted.inside = Some((given.to_vec(), bytes));
@@ -485,6 +542,28 @@ impl<'t, 'p> Both<'_, 't, 'p> {
             },
             Arg::FormatVars(_) | Arg::Int32(_) | Arg::Raw(_) => None,
         }
+    }
+}
+
+/// A part of the text of an expression, in the order of the bytes: a value, or an operator behind its values.
+#[derive(Clone, Copy, PartialEq)]
+enum Part {
+    Value,
+    Op(Op),
+}
+
+/// The rank of an operator of the plain language: a higher one is worked out first. As `nvdata-script-compile`
+/// ranks them in `value.rs`: a product before a sum, a sum before a comparison, a comparison before `&&` and
+/// before `||` (each `[documented]`, the pages named there), `||` before `&&` (`[observed]`, the observation
+/// `script-operator-order`), and the operators of one rank from left to right.
+fn rank(op: Op) -> u8 {
+    match op {
+        Op::And => 1,
+        Op::Or => 2,
+        Op::Eq | Op::Ne | Op::Lt | Op::Le | Op::Gt | Op::Ge => 3,
+        Op::Add | Op::Sub => 4,
+        Op::Mul | Op::Div | Op::Mod => 5,
+        Op::Neg => 6,
     }
 }
 

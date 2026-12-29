@@ -108,6 +108,15 @@ const FIRST: u16 = 0x1403;
 const SIZE: u16 = 0x1404;
 const HANDLER: u16 = 0x1405;
 
+/// A row that names the event of a block.
+const ROWS_WITH_A_BLOCK: &str = r#"origin = "vanilla"
+
+[[block]]
+code = 0
+name = "GameMode"
+source = "https://docs.example.org/blocks"
+"#;
+
 fn known_with(rows: &str, game: Game) -> Known {
     let files = [("vanilla", GAME_FILE), ("xnvse", EXTENDER_FILE)];
     let names = Names::from_files(FAMILIES, &files).expect("the files read");
@@ -360,6 +369,107 @@ fn a_row_that_says_how_the_arguments_stand_refuses_no_text_that_fits() {
     }
 }
 
+#[test]
+fn a_call_with_read_arguments_before_unread_ones_compares_the_read_ones() {
+    // A count of 2 with one value and then bytes no reading explains: the value reads, the rest is raw.
+    let unread = |tail: &[u8]| arg::block_with_count(2, &[arg::int(5), tail.to_vec()]);
+    for (bytes, text, fitting) in [
+        (unread(&[0x07, 0x00, 0x99]), "MadeUpAsk 5 whatever", 1),
+        (unread(&[0x07, 0x00, 0x99]), "MadeUpAsk 999 whatever", 0),
+        (unread(&[0x07, 0x00, 0x99]), "MadeUpAsk 5 \"abc\"", 0),
+        (unread(&[0x07, b'a', b'b', b'c']), "MadeUpAsk 5 \"abc\"", 1),
+    ] {
+        let calls = calls_of(&[(text, &[Ins::Call(None, ASK, Some(bytes))])]);
+        assert_eq!(calls.scripts.fitting, fitting, "{text}");
+        assert_eq!(calls.pairs.len() as u64, fitting, "{text}");
+    }
+}
+
+#[test]
+fn an_expression_with_its_operators_in_another_order_pairs_nothing() {
+    // The bytes are (count + who) - count, in postfix order.
+    let ins = [Ins::Set(
+        arg::local('s', 1),
+        vec![
+            tok::local('s', 1),
+            tok::local('s', 2),
+            tok::op("+"),
+            tok::local('s', 1),
+            tok::op("-"),
+        ],
+    )];
+    for (text, fitting) in [
+        ("set count to count + who - count", 1),
+        ("set count to (count + who) - count", 1),
+        ("set count to count - who + count", 0),
+        ("set count to count - (who + count)", 0),
+    ] {
+        let calls = calls_of(&[(text, &ins)]);
+        assert_eq!(calls.scripts.fitting, fitting, "{text}");
+        if fitting == 0 {
+            assert_eq!(
+                calls.scripts.misfits,
+                [(Misfit::Expression, 1)].into(),
+                "{text}"
+            );
+        }
+    }
+}
+
+#[test]
+fn an_or_is_worked_out_before_an_and() {
+    // The bytes are (count || who) && count: in the plain language `a || b && c` is `(a || b) && c`
+    // (`[observed]`, the observation `script-operator-order`).
+    let ins = [Ins::Set(
+        arg::local('s', 1),
+        vec![
+            tok::local('s', 1),
+            tok::local('s', 2),
+            tok::op("||"),
+            tok::local('s', 1),
+            tok::op("&&"),
+        ],
+    )];
+    for (text, fitting) in [
+        ("set count to count || who && count", 1),
+        ("set count to (count || who) && count", 1),
+        ("set count to count && who || count", 0),
+        ("set count to count || (who && count)", 0),
+    ] {
+        let calls = calls_of(&[(text, &ins)]);
+        assert_eq!(calls.scripts.fitting, fitting, "{text}");
+        if fitting == 0 {
+            assert_eq!(
+                calls.scripts.misfits,
+                [(Misfit::Expression, 1)].into(),
+                "{text}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_begin_with_another_event_than_its_bytes_pairs_nothing() {
+    let known = known_with(ROWS_WITH_A_BLOCK, Game::NewVegas);
+    for (event, text, fitting) in [
+        (0, "Begin GameMode\nEnd", 1),
+        (0, "Begin Whatever\nEnd", 0),
+        // No row names 7, so the name says nothing against the text.
+        (7, "Begin Whatever\nEnd", 1),
+    ] {
+        let ins = [Ins::Begin(event, None), Ins::End];
+        let calls = calls_by(&known, &[(text, &ins)]);
+        assert_eq!(calls.scripts.fitting, fitting, "{text}");
+        if fitting == 0 {
+            assert_eq!(
+                calls.scripts.misfits,
+                [(Misfit::Statements, 1)].into(),
+                "{text}"
+            );
+        }
+    }
+}
+
 /// The text that a script could have been compiled from, with a made-up name for each number.
 struct Written(Vec<String>);
 
@@ -368,7 +478,7 @@ impl Written {
         use super::fit::Step;
         let lines = steps.iter().map(|step| match step {
             Step::ScriptName => "ScriptName Some".to_owned(),
-            Step::Begin(_) => "Begin Some".to_owned(),
+            Step::Begin(..) => "Begin Some".to_owned(),
             Step::End => "End".to_owned(),
             Step::Set(target, expr) => format!("Set {} To {}", variable(*target), infix(expr)),
             Step::If(expr) => format!("If {}", infix(expr)),
@@ -434,13 +544,15 @@ proptest! {
         seed in any::<u64>(), blocks in 1_u32..3, statements in 0_u32..20, dropped in any::<prop::sample::Index>()
     ) {
         let bytes = random_script(seed, blocks, statements, &[ASK, GIVE, MOVE, 0x2345]);
-        let decoded = decode(&bytes, &FunctionTable::empty()).unwrap();
+        let table = FunctionTable::empty();
+        let decoded = decode(&bytes, &table).unwrap();
         let steps = steps(&decoded).expect("a whole script");
         let mut lines = Written::of(&steps).0;
         let variables: Vec<VarDecl> = variables(&["v1", "v2", "v3", "v4"]);
         let text = lines.join("\n");
         let text = Text::read(&text);
-        let fitted = fit(&text, &steps, &variables).map_err(|why| TestCaseError::fail(format!("{why:?}")))?;
+        let fitted = fit(&text, &steps, &variables, &table)
+            .map_err(|why| TestCaseError::fail(format!("{why:?}")))?;
         prop_assert_eq!(fitted.len(), calls(&steps).len());
         for call in fitted {
             let name = format!("Function{:04X}", call.number);
@@ -449,7 +561,7 @@ proptest! {
         // Without any one of its lines it does not.
         lines.remove(dropped.index(lines.len()));
         let text = lines.join("\n");
-        prop_assert!(fit(&Text::read(&text), &steps, &variables).is_err());
+        prop_assert!(fit(&Text::read(&text), &steps, &variables, &table).is_err());
     }
 
     #[test]

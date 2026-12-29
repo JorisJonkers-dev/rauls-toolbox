@@ -121,7 +121,7 @@ impl Calls {
         let is_empty = |text: &&str| text.chars().all(|one| one.is_whitespace() || one == '\0');
         if let Some(text) = script.text.filter(|text| !is_empty(text)) {
             let text = Text::read(text);
-            match fit(&text, &steps, script.variables) {
+            match fit(&text, &steps, script.variables, &known.table) {
                 Ok(calls) => {
                     self.scripts.fitting += 1;
                     let has_more = calls.iter().any(|call| call.has_more);
