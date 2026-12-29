@@ -111,8 +111,12 @@ fn the_height_of_the_sun_chooses_between_the_times_of_the_day() {
         // Half of the way to the highest place of the day, and there.
         (37.0, 60.0, true, 0.6),
         (60.0, 60.0, false, 0.7),
-        // In a winter in the north the day never gets to its noon.
-        (8.0, 9.0, true, 0.3),
+        // In a winter in the north the day never gets to its noon, and the colours of its rising and of its
+        // setting sun meet at its highest point.
+        (8.0, 9.0, true, 0.4778),
+        (8.0, 9.0, false, 0.4889),
+        (9.0, 9.0, true, 0.5),
+        (9.0, 9.0, false, 0.5),
         (14.5, 14.5, true, 0.6),
     ] {
         let light = colours.light(sun(height, highest, rises));
@@ -121,6 +125,32 @@ fn the_height_of_the_sun_chooses_between_the_times_of_the_day() {
             (shade.x - expected).abs() < 1e-4,
             "{shade} for {expected} at {height}"
         );
+    }
+}
+
+#[test]
+fn on_a_day_whose_sun_stays_low_the_light_does_not_jump_at_noon() {
+    // The colours of the rising and of the setting sun are not alike, so a jump between them would be seen.
+    let colours = grey(|time| match time {
+        TimeOfDay::Sunrise => [0.1, 0.2],
+        TimeOfDay::Day => [0.5, 0.6],
+        TimeOfDay::Sunset => [0.3, 0.4],
+        _ => [0.0, 0.0],
+    });
+    // A winter day on which the sun gets no higher than these degrees. At its highest point the two sides
+    // of the noon give the same light, and just below it nearly the same.
+    for highest in [3.0, 7.0, 9.0, 13.0] {
+        for below in [0.0, 0.01] {
+            let height = highest - below;
+            let [before, after] =
+                [true, false].map(|rises| shows(colours.light(sun(height, highest, rises))));
+            for (one, other) in before.iter().zip(after.iter()) {
+                assert!(
+                    (one - other).abs().max_element() < 0.01,
+                    "{before:?} for {after:?} at {height} of {highest}"
+                );
+            }
+        }
     }
 }
 
