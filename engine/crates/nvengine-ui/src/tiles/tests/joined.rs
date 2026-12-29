@@ -234,6 +234,39 @@ fn a_menu_reads_what_the_file_of_another_one_says() {
     }
 }
 
+/// The menus of a game stand beside each other (C73): what a menu reads of another one is as that one has it
+/// when it was open, and not what was kept of its file from a time when it was not.
+#[test]
+fn a_menu_reads_another_one_as_it_is_now_and_not_as_it_was() {
+    let at = "<_Left>120</_Left>";
+    let probe = "<_Probe><copy src='sibling(MadeUpPause)' trait='_Left'/></_Probe>";
+    let reads = "<_Left><copy src='sibling(MadeUpSettings)' trait='_Left'/></_Left>";
+    let row = "<_from><copy src='sibling(MadeUpPause)' trait='_Left'/></_from><text name='seen'>\
+        <x><copy src='parent' trait='_from'/></x><string>Row</string><font>1</font></text>";
+    let list = "at.xml::MadeUpSettings\ntrue\nprobe.xml::MadeUpSettings\ntrue\nreads.xml::MadeUpPause\ntrue\nrow.xml::MadeUpStart\ntrue";
+    let files = [
+        ("at.xml", at),
+        ("probe.xml", probe),
+        ("reads.xml", reads),
+        ("row.xml", row),
+    ];
+    let (mut front, _) = with_mods(&[("Mod", list, &files)]);
+    // The settings read the pause while the pause was never open: what its file says is kept.
+    front.open(&settings_menu(Game::NewVegas));
+    // The pause is open now and reads the settings as they are.
+    front.open(&pause_menu());
+    // The start is made over the live pause and must read what the pause has now.
+    front.open(&start_menu());
+    let decor = front.seen().decor.iter();
+    let row = decor.filter(|decor| matches!(&decor.what, Drawn::Words(text, _) if text == "Row"));
+    let left: Vec<_> = row.map(|decor| decor.rect.left).collect();
+    assert!(
+        matches!(left[..], [left] if (left - 120.0).abs() < 0.1),
+        "{left:?}"
+    );
+    assert_eq!(of_mods(&front), [""; 0]);
+}
+
 /// A mod begins with one colour, takes it away when the menu has one, and adds that of the menu (C74).
 #[test]
 fn a_colour_can_be_worked_out_of_two_others() {

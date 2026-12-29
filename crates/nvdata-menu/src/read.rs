@@ -605,7 +605,10 @@ impl Reader<'_> {
     fn close(&mut self, mut open: Open<'_>, scanner: &Scanner<'_>) {
         Self::end_text(&mut self.nodes, &mut self.text, &mut open);
         if let Some(node) = open.node {
-            if matches!(self.nodes[node].kind, Kind::Object(_)) {
+            // A template is kept for use elsewhere and not shown where it stands `[documented]` (C24), so nothing is
+            // added at its end: what was added there would stand in every use of the template and be kept from the
+            // tile that the list names.
+            if matches!(self.nodes[node].kind, Kind::Object(object) if object != Object::Template) {
                 self.add_more(
                     Some(node),
                     open.around,

@@ -314,8 +314,10 @@ fn a_trait_that_is_not_closed_ends_where_the_next_one_begins() {
 
 #[test]
 fn a_file_of_nothing_but_first_tags_is_refused_in_a_short_time() {
-    let doc = read(&format!("<menu>{}</menu>", "<x> 1 <y> 2 ".repeat(20_000)));
-    assert!(doc.is_ok() || doc.is_err());
+    // The first tags lie in each other without end, so the depth limit refuses the file after a few dozen elements,
+    // however many of the 20,000 follow.
+    let text = format!("<menu>{}</menu>", "<x> 1 <y> 2 ".repeat(20_000));
+    assert_eq!(refused(&text), (1, Why::TooDeep { most: 64 }));
 }
 
 #[test]
@@ -706,6 +708,22 @@ fn a_file_is_added_at_the_end_of_a_tile_and_of_a_file() {
             "M/two:of two",
             "M/two:the file",
         ]
+    );
+}
+
+#[test]
+fn no_file_is_added_at_the_end_of_a_template() {
+    // A template is not shown where it stands, so nobody is asked at its end: a file added there would stand in
+    // every use of the template and be kept from the tile with its name.
+    let menu =
+        "<menu name='M'><template name='t'><rect name='in'/></template><rect name='t'/></menu>";
+    let files = [("one", "<x>2</x>")];
+    let more = [("a.xml", "t", "one")];
+    let (doc, asked) = with_more(menu, &files, &more);
+    assert_eq!(shape(&doc), "menu(template(rect) rect(x))");
+    assert_eq!(
+        asked,
+        ["M/a.xml:in", "M/a.xml:t", "M/one:the file", "M/a.xml:M!"]
     );
 }
 

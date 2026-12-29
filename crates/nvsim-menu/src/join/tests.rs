@@ -4,7 +4,10 @@ use std::collections::BTreeMap;
 
 use nvdata_menu::{Element, Includes, Limits, MenuDoc, More, Place};
 
-use super::{Both, Installed, Joined, Joining, LeftOut, List, WhyNot, condition, list, path_of};
+use super::{
+    Both, FROM, Installed, Joined, Joining, LeftOut, List, WhyNot, condition, list, path_in,
+    path_of,
+};
 
 /// A made-up player: files by their paths, and plugins.
 #[derive(Default)]
@@ -47,7 +50,10 @@ struct Pieces<'a> {
 
 impl Includes for Pieces<'_> {
     fn open(&mut self, name: &str, _: &str, _: usize) -> Option<Vec<u8>> {
-        let file = self.has.files.get(&path_of(name))?;
+        // As the engine opens a file that a menu puts in: from each folder of FROM in turn (C23).
+        let file = FROM
+            .iter()
+            .find_map(|folder| self.has.files.get(&path_in(folder, name)))?;
         Some(file.clone().into_bytes())
     }
 
@@ -210,6 +216,62 @@ fn a_piece_goes_to_the_end_of_the_menu_or_of_a_file_that_is_put_in() {
     let (shape, out, both) = join(menu, &has, &mods);
     assert_eq!(shape, "Made(inner(a) c r(inner(a) c) a deep)");
     assert_eq!((out, both), (vec![], vec![]));
+}
+
+#[test]
+fn a_piece_goes_into_a_file_put_in_from_menus_and_not_from_prefabs() {
+    // The @ of a list names a file from `menus/` on (C69), and a menu puts in a file from there when `menus/prefabs/`
+    // has none with the name that it writes.
+    let has = Has::files(&[
+        ("a.xml", "<rect name='a'/>"),
+        ("..\\shared\\x.xml", "<rect name='x'/>"),
+    ]);
+    let menu = "<menu name='Made'><include src='shared\\x.xml'/></menu>";
+    let mods = [("Mod", "a.xml::@shared\\x.xml\ntrue")];
+    let (shape, out, _) = join(menu, &has, &mods);
+    assert_eq!(shape, "Made(x a)");
+    assert_eq!(out, []);
+}
+
+#[test]
+fn a_piece_goes_into_a_file_under_each_spelling_of_its_name() {
+    // A menu puts in a file under any spelling that the folders of FROM give (C23), and the @ of a list names the file
+    // from `menus/` on (C69), so every spelling must find the piece for the file that it resolves to.
+    let has = Has::files(&[
+        ("a.xml", "<rect name='a'/>"),
+        ("box.xml", "<rect name='b'/>"),
+    ]);
+    for src in ["box.xml", "prefabs\\box.xml", "menus\\prefabs\\box.xml"] {
+        let menu = format!("<menu name='Made'><include src='{src}'/></menu>");
+        let mods = [("Mod", "a.xml::@prefabs\\box.xml\ntrue")];
+        let (shape, out, _) = join(&menu, &has, &mods);
+        assert_eq!(shape, "Made(b a)", "{src}");
+        assert_eq!(out, [], "{src}");
+    }
+}
+
+#[test]
+fn a_piece_goes_into_a_tile_of_the_file_that_is_the_menu_itself() {
+    // The engine reads a menu under its whole path, and a tile of that file can still take a piece for the file.
+    let has = Has::files(&[("a.xml", "<rect name='a'/>")]);
+    let joined = Joined::new(
+        &lists(&[("Mod", "a.xml::@prefabs\\made.xml::one\ntrue")]),
+        &has,
+    );
+    let mut pieces = Pieces {
+        has: &has,
+        joining: joined.joining(),
+    };
+    let menu = "<menu name='Made'><rect name='one'/></menu>";
+    let doc = MenuDoc::read(
+        "menus/prefabs/made.xml",
+        menu.as_bytes(),
+        &mut pieces,
+        &Limits::default(),
+    )
+    .expect("a menu");
+    let menu = doc.menu().expect("a menu");
+    assert_eq!(shape(menu), "Made(one(a))");
 }
 
 #[test]

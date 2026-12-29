@@ -23,6 +23,11 @@ const PREFABS: &str = "menus/prefabs/";
 /// The one from which a file counts that a piece goes into.
 const MENUS: &str = "menus/";
 
+/// The folders that the name of a file that a menu puts in can count from, in the order in which the engine tries them
+/// `[hypothesis]` (C23), without the folder of the file that puts it in, which nobody here knows. The pieces for the
+/// file are looked up under the path that each of them gives the name.
+const FROM: [&str; 3] = [PREFABS, MENUS, ""];
+
 /// The text file of a mod with the names of its pieces.
 #[derive(Clone, Copy)]
 pub struct List<'a> {
@@ -204,7 +209,7 @@ impl Joined {
             joined: self,
             done: HashSet::new(),
             in_the_menu: HashSet::new(),
-            file: (usize::MAX, String::new()),
+            file: (usize::MAX, FROM.map(|_| String::new())),
         }
     }
 }
@@ -217,8 +222,9 @@ pub struct Joining<'a> {
     done: HashSet<(usize, usize)>,
     /// The pieces that the files of the menu put in by themselves.
     in_the_menu: HashSet<usize>,
-    /// The path of the file that is being read, by its number.
-    file: (usize, String),
+    /// The file that is being read, by its number, and its path as each folder of FROM gives the name under which it
+    /// was put in.
+    file: (usize, [String; 3]),
 }
 
 impl fmt::Debug for Joining<'_> {
@@ -239,16 +245,25 @@ impl Joining<'_> {
             return Vec::new();
         }
         if self.file.0 != place.file.1 {
-            self.file = (place.file.1, path_of(place.file.0));
+            self.file = (
+                place.file.1,
+                FROM.map(|folder| path_in(folder, place.file.0)),
+            );
         }
         let all = |name: &str| self.joined.of.get(name).map_or(&[][..], Vec::as_slice);
-        let (of_menu, of_file) = (all(&place.menu.to_lowercase()), all(&self.file.1));
-        if of_menu.is_empty() && of_file.is_empty() {
+        let of_menu = all(&place.menu.to_lowercase());
+        // Which folder the name counts from is known only once the file is found, so the pieces for it are looked up
+        // under the path that each folder of FROM gives it.
+        let of_file = self.file.1.each_ref().map(|path| all(path));
+        if of_menu.is_empty() && of_file.iter().all(|of| of.is_empty()) {
             return Vec::new();
         }
         let tile = place.tile.map(str::to_lowercase);
         let mut here: Vec<usize> = Vec::new();
-        for &number in of_menu.iter().chain(of_file) {
+        for &number in of_menu
+            .iter()
+            .chain(of_file.iter().flat_map(|of| of.iter()))
+        {
             let piece = &self.joined.pieces[number];
             // Of several tiles with one name it is the first one that ends, and in a file that is put in often the first one of
             // each time [hypothesis] (C71).

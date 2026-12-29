@@ -502,14 +502,15 @@ impl FileMenus {
         state: &mut State,
     ) -> Option<Value> {
         let key = (menu.to_owned(), name.to_owned());
-        if let Some(value) = state.beside.get(&key) {
-            return value.clone();
-        }
         let is_it =
             |(_, binding): &(&MenuId, &Arc<Binding>)| joined::menu_of(&binding.file) == menu;
         let (id, binding) = self.bindings.iter().find(is_it)?;
         if let Some(face) = state.faces.get_mut(id) {
             return face.of_the_menu(name);
+        }
+        // What was kept of the file counts only while the menu has no face of its own.
+        if let Some(value) = state.beside.get(&key) {
+            return value.clone();
         }
         let face = built.entry(menu.to_owned()).or_insert_with(|| {
             let (doc, shared) = self.files_of(binding, state).ok()?;
