@@ -143,18 +143,13 @@ pub fn the_sun_on_clear_water() {
     look.mirrored_from_side = 1.0;
     look.sun = 5000.0;
     let mut lake = Lake::new().with(level(0.0, look));
-    let straight_down = Quat::from_rotation_x(-FRAC_PI_2);
-    let middle = |lake: &mut Lake| {
-        at(
-            &lake.picture(Vec3::Y * 2.0, straight_down),
-            SIDE / 2,
-            SIDE / 2,
-        )
-    };
-    let plain = middle(&mut lake);
-    // The sun is barely above the horizon, so a slope that lies flat gives it back to an eye straight above.
     let up = 10.0_f32.to_radians();
-    let to_sun = Vec3::new(up.cos(), up.sin(), 0.0);
+    // The eye looks as steeply down as the sun stands above the horizon and ahead of it, so the flat water between them
+    // lies as the mirror of the sun does: what is half way between the two ways points straight up.
+    let ahead = Quat::from_rotation_x(-up);
+    let middle = |lake: &mut Lake| at(&lake.picture(Vec3::Y * 2.0, ahead), SIDE / 2, SIDE / 2);
+    let plain = middle(&mut lake);
+    let to_sun = Vec3::new(0.0, up.sin(), -up.cos());
     let sun = DirectionalLight {
         illuminance: 100_000.0,
         ..DirectionalLight::default()
