@@ -38,7 +38,11 @@ fn start() -> Played {
 
 /// Lets the players come and do what they have to do, and gives what they sent and the digests after every tick.
 fn play(count: u16) -> (Played, Sent, Vec<Digests>) {
-    let mut game = start();
+    play_in(start(), count)
+}
+
+/// The same in this game, which has not begun yet.
+fn play_in(mut game: Played, count: u16) -> (Played, Sent, Vec<Digests>) {
     let (mut sent, mut digests) = (Sent::new(), Vec::new());
     let sources = players(count);
     let mut visitors: Vec<_> = (0..count).map(|it| Visitor::new(PeerId(it))).collect();
@@ -76,6 +80,25 @@ fn have(game: &Played, count: u16, thing: u32) -> Vec<u32> {
     let bodies = (0..count).map(|player| game.body(player).unwrap());
     let counts = bodies.map(|body| held.get(body).unwrap().count_of(&of(thing)));
     counts.collect()
+}
+
+/// The scripts, the land, the people and the quest are those of the plugins again, and nothing is there of the game before.
+#[test]
+fn a_new_game_from_what_another_one_read_is_played_like_the_first() {
+    let (played, sent, digests) = play(2);
+    let bytes = |game: &Played| game.game.save().unwrap().to_bytes().unwrap();
+    let new = played.again();
+    assert_eq!(new.digests(), start().digests());
+    assert_eq!(bytes(&new), bytes(&start()));
+    assert_ne!(new.digests(), played.digests());
+
+    // It goes on while the one before is still there, and that one stays as it is.
+    let before = played.digests();
+    let (new, sent_again, digests_again) = play_in(new, 2);
+    assert_eq!(sent_again, sent);
+    assert!(digests_again == digests, "a tick is another one");
+    assert_eq!(bytes(&new), bytes(&played));
+    assert_eq!(played.digests(), before);
 }
 
 #[test]

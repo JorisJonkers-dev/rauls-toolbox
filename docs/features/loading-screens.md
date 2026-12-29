@@ -43,6 +43,9 @@ It comes and goes by itself. To see it, start [the first walk](engine-first-walk
   computer has more time for the game, and you wait less.
 - **It turns evenly while the computer is busy.** After a picture that took long the spinner goes on from where you saw it, and does
   not jump.
+- **Only the first game reads the plugins.** Another new game, and one that you continue from the first screen, takes what the first
+  one read, so it begins sooner. When a plugin was changed meanwhile, all of them are read again. A game that runs already does not
+  notice such a change.
 - **A hint is about what you play**: none of Fallout 3 in New Vegas, one about the open land only before you go outside, one about a
   number key only when you have a keyboard in your hands. A new game begins with the first steps.
 - **A hint has your keys in it**: those that you chose, for the device that you used last. One about an action without a key is not

@@ -4,10 +4,11 @@
 
 use std::collections::HashMap;
 use std::fmt;
-use std::fs::File;
+use std::fs::{self, File};
 use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::SystemTime;
 
 use nvbase_digest::Sha256;
 use nvdata_records::table::{
@@ -20,7 +21,7 @@ use nvplay_contract::digest::ALGORITHM;
 use nvplay_contract::game::{Day, Game, Played};
 use nvplay_contract::plan::{LaunchPlan, PlanProblem};
 use nvsim_core::{FormProblem, Grants, ModId};
-use nvsim_game::{GameTable, Setup, Simulation, StartError, ValueNames};
+use nvsim_game::{FromPlugins, GameTable, NewGame, Setup, Simulation, StartError, ValueNames};
 use nvsim_time::FirstDay;
 
 use crate::models::{ModelFiles, Opened};
@@ -37,7 +38,20 @@ pub struct PluginFiles {
     models: Arc<ModelFiles>,
     played: &'static Played,
     plan_digest: Sha256,
+    /// What the last game read, for the next one. Every copy of this shares it.
+    kept: Arc<Mutex<Option<Kept>>>,
 }
+
+/// What a game read from the plugins, and how their files were then.
+#[derive(Debug)]
+struct Kept {
+    files: Vec<Look>,
+    plugins: FromPlugins,
+    problems: Vec<PluginProblem>,
+}
+
+/// How a file looks from the outside: its length, and when somebody changed it for the last time.
+type Look = (u64, SystemTime);
 
 /// Why the plugins of a launch plan cannot be used. What is wrong inside one of them is a
 /// [`PluginProblem`] and stops nothing.
@@ -129,6 +143,7 @@ impl PluginFiles {
             models: Arc::new(ModelFiles::of(folders, archives)),
             played,
             plan_digest,
+            kept: Arc::default(),
         })
     }
 
@@ -174,7 +189,15 @@ impl PluginFiles {
     }
 
     /// Reads the plugins and starts the simulation of their game on its first day, before its first
-    /// tick. It comes with everything that is wrong with the plugins: first what is wrong with their records, then
+    /// tick. The next game takes what this one read, as long as every file has the length and the time of its last change that
+    /// it had then. So only the first game of a program reads them, unless somebody changes a plugin. What was read stays in
+    /// memory for that as long as the `PluginFiles` do. Those of another plan, also with the same plugins in another order,
+    /// know nothing of it.
+    ///
+    /// The files are looked at only here. A game that runs goes on with what it read, also after a load, when somebody replaces
+    /// one of them.
+    ///
+    /// The simulation comes with everything that is wrong with the plugins: first what is wrong with their records, then
     /// the records that give no form and the settings with a value that no rule can use, both in load order.
     ///
     /// What is in the world holds a body as its model says. Each model is read when the first thing with it
@@ -197,6 +220,29 @@ impl PluginFiles {
         mods: Vec<ModId>,
         grants: Grants,
     ) -> Result<(Simulation, Vec<PluginProblem>), StartError> {
+        // Whoever starts a second game meanwhile waits, and takes what the first one read.
+        let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
+        // Before they are read: when somebody changes one meanwhile, the next game reads them all again.
+        let files = self.looks();
+        let same = kept
+            .as_ref()
+            .filter(|kept| files.as_ref() == Some(&kept.files));
+        if let Some(Kept {
+            plugins, problems, ..
+        }) = same
+        {
+            tracing::info!("the plugins are the same as in the last game, so none is read");
+            let new = NewGame {
+                plan_digest: self.plan_digest,
+                mods,
+                grants,
+                systems: Vec::new(),
+            };
+            let simulation = Simulation::start_again(plugins, new)?;
+            return Ok((self.with_models(simulation), problems.clone()));
+        }
+        // Two of them would not be in the memory at once.
+        *kept = None;
         tracing::info!(
             game = self.played.name,
             plugins = self.order.len(),
@@ -215,11 +261,30 @@ impl PluginFiles {
         };
         let open = |plugin: &_| self.open(plugin);
         let (simulation, forms) = Simulation::start_as(&self.table(), setup, open)?;
-        let models = Arc::clone(&self.models);
-        let simulation = simulation.with_models(move |path| models.read(path));
         let records = records.problems.into_iter().map(PluginProblem::Records);
         let forms = forms.into_iter().map(PluginProblem::Form);
-        Ok((simulation, records.chain(forms).collect()))
+        let problems: Vec<_> = records.chain(forms).collect();
+        *kept = files.map(|files| Kept {
+            files,
+            plugins: simulation.plugins().clone(),
+            problems: problems.clone(),
+        });
+        Ok((self.with_models(simulation), problems))
+    }
+
+    /// The simulation, with the models of the plan for what holds a body.
+    fn with_models(&self, simulation: Simulation) -> Simulation {
+        let models = Arc::clone(&self.models);
+        simulation.with_models(move |path| models.read(path))
+    }
+
+    /// How each plugin looks now, in their order. Nothing when that cannot be said of one of them.
+    fn looks(&self) -> Option<Vec<Look>> {
+        let looks = self.order.iter().map(|plugin| {
+            let file = fs::metadata(self.files.get(plugin)?).ok()?;
+            Some((file.len(), file.modified().ok()?))
+        });
+        looks.collect()
     }
 
     /// Every version of every record. One file is open at a time.
@@ -262,6 +327,8 @@ fn files_of(plan: &LaunchPlan, archives: &[Opened]) -> Vfs {
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
     use nvdata_records::decode::decode_type;
     use nvdata_testkit::lod_bsa::BsaBuilder;
     use nvdata_testkit::plugin_file::{GroupSpec, PluginFile, RecordSpec};
@@ -344,6 +411,99 @@ mod tests {
         );
         assert!(second.starts_with("Mod.esp: REFR Mod.esp:000011 is left out: NAME"));
         assert_eq!(rows, []);
+    }
+
+    /// The time at which a file was changed for the last time.
+    fn changed(root: &TempDir, file: &str, at: SystemTime) {
+        let file = File::options().write(true).open(root.path().join(file));
+        file.unwrap().set_modified(at).unwrap();
+    }
+
+    /// Where the only thing stands. Nowhere when nothing is there.
+    fn stands(simulation: &Simulation) -> Option<f32> {
+        let (_, first) = simulation.sim().world().subscribe::<ReferenceRow>();
+        assert!(first.added.len() < 2);
+        let mut rows = first.added.values();
+        Some(rows.next()?.position.xyz()[0])
+    }
+
+    /// A plugin with one thing at this place, and a record that gives no form.
+    fn at(x: f32) -> Vec<u8> {
+        let damaged = RecordSpec::new(b"REFR", 0x11);
+        plugin(&[], &[placed(0x10, 7, [x, 0.0, 0.0]), damaged])
+    }
+
+    #[test]
+    fn the_next_game_reads_the_plugins_only_when_one_of_them_is_another_one() {
+        let root = TempDir::new("engine-plugins-again");
+        write_file(root.path(), "game/Base.esm", &plugin(&[], &[]));
+        write_file(root.path(), "mod/Mod.esp", &at(1.0));
+        let now = SystemTime::now();
+        changed(&root, "mod/Mod.esp", now);
+        let plugins = PluginFiles::find(&plan(&root, &["Base.esm", "Mod.esp"])).unwrap();
+        // Where the thing stands, and how many problems there are.
+        let start = |plugins: &PluginFiles| {
+            let (simulation, problems) = plugins.start(Vec::new(), Grants::new()).unwrap();
+            (stands(&simulation), problems.len())
+        };
+        assert_eq!(start(&plugins), (Some(1.0), 1));
+
+        // Nobody can see from the outside that this is another file, so what it says shows whether it was read.
+        write_file(root.path(), "mod/Mod.esp", &at(2.0));
+        changed(&root, "mod/Mod.esp", now);
+        assert_eq!(start(&plugins), (Some(1.0), 1));
+        assert_eq!(start(&plugins.clone()), (Some(1.0), 1));
+
+        // Now somebody changed it later, and then to another length at the same time.
+        changed(&root, "mod/Mod.esp", now + Duration::from_secs(1));
+        assert_eq!(start(&plugins), (Some(2.0), 1));
+        let more = plugin(&[], &[placed(0x10, 7, [3.0; 3])]);
+        assert_ne!(more.len(), at(3.0).len());
+        write_file(root.path(), "mod/Mod.esp", &more);
+        changed(&root, "mod/Mod.esp", now + Duration::from_secs(1));
+        assert_eq!(start(&plugins), (Some(3.0), 0));
+
+        // It is gone. The game goes on without it, as at a first start, and says so.
+        fs::remove_file(root.path().join("mod/Mod.esp")).unwrap();
+        assert_eq!(start(&plugins), (None, 1));
+    }
+
+    #[test]
+    fn a_plugin_that_is_replaced_while_a_game_runs_is_for_the_next_game_and_not_for_this_one() {
+        let root = TempDir::new("engine-plugins-replaced");
+        write_file(root.path(), "game/Base.esm", &at(1.0));
+        let now = SystemTime::now();
+        changed(&root, "game/Base.esm", now);
+        let plugins = PluginFiles::find(&plan(&root, &["Base.esm"])).unwrap();
+        let start = || plugins.start(Vec::new(), Grants::new()).unwrap().0;
+        let mut runs = start();
+        write_file(root.path(), "game/Base.esm", &at(2.0));
+        changed(&root, "game/Base.esm", now + Duration::from_secs(1));
+        // A load makes the state again from what the plugins said when this game began.
+        runs.load(runs.save().unwrap()).unwrap();
+        assert_eq!(stands(&runs), Some(1.0));
+        assert_eq!(stands(&start()), Some(2.0));
+        assert_eq!(stands(&runs), Some(1.0));
+    }
+
+    #[test]
+    fn a_plan_with_the_same_files_in_another_order_reads_them_all() {
+        let root = TempDir::new("engine-plugins-order");
+        write_file(root.path(), "game/Base.esm", &at(1.0));
+        let moves = |x: f32| plugin(&["Base.esm"], &[placed(0x10, 7, [x, 0.0, 0.0])]);
+        write_file(root.path(), "mod/Left.esp", &moves(-5.0));
+        write_file(root.path(), "mod/Right.esp", &moves(5.0));
+        for (names, x) in [
+            (&["Base.esm", "Left.esp", "Right.esp"][..], 5.0),
+            (&["Base.esm", "Right.esp", "Left.esp"], -5.0),
+            (&["Base.esm"], 1.0),
+        ] {
+            let plugins = PluginFiles::find(&plan(&root, names)).unwrap();
+            for _ in 0..2 {
+                let (simulation, _) = plugins.start(Vec::new(), Grants::new()).unwrap();
+                assert_eq!(stands(&simulation), Some(x), "{names:?}");
+            }
+        }
     }
 
     #[test]

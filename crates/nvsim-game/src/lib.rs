@@ -43,7 +43,7 @@ use parts::Parts;
 pub use report::LoadReport;
 pub use rules::{GameRules, GameTable, used_settings};
 pub use save::{Loaded, Loader};
-pub use simulation::{Setup, Simulation, StartError};
+pub use simulation::{FromPlugins, NewGame, Setup, Simulation, StartError};
 
 /// Lets a player play: steer their own body, use what is in reach, and take part in conversations. Whoever starts the game
 /// gives that to everybody, and more only to the one who runs it.

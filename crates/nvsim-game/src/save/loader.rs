@@ -3,12 +3,9 @@
 //! Works out what a save holds, beside the game that goes on.
 
 use std::num::NonZeroU32;
-use std::sync::Arc;
 
-use nvdata_resolve::LoadOrder;
-use nvsim_core::{FormTable, Overrides, RestoredOverrides, Start, Stores};
+use nvsim_core::{Overrides, RestoredOverrides, Start, Stores};
 use nvsim_save::{Damage, Part, SaveError, SaveFile, SaveSection as _, SectionId, SessionKeys};
-use nvsim_time::FirstDay;
 use nvsim_time::stores::rate::{rate_in, take_rate};
 
 use super::{Changed, Core, put_changed};
@@ -16,7 +13,7 @@ use crate::ground::Index;
 use crate::parts::{Kept, Met};
 use crate::reads::Still;
 use crate::simulation::first_stores;
-use crate::{GameRules, LoadReport};
+use crate::{FromPlugins, LoadReport};
 
 /// Turns a save into the state of a game with the same plugins.
 ///
@@ -24,12 +21,8 @@ use crate::{GameRules, LoadReport};
 /// can do it while that one goes on, and then [`Simulation::take_up`](crate::Simulation::take_up) puts the state in its place.
 #[derive(Debug)]
 pub struct Loader {
-    pub(crate) order: LoadOrder,
-    pub(crate) table: Arc<FormTable>,
-    /// The day on which a new game begins here. One that is loaded began on that of its save.
-    pub(crate) first_day: FirstDay,
-    /// The rules in which the games differ. One that is loaded goes on with these.
-    pub(crate) rules: GameRules,
+    /// The day of a new game is in it. One that is loaded began on that of its save, and goes on with these rules.
+    pub(crate) plugins: FromPlugins,
     /// For every domain the function that fills its stores, for a load.
     pub(crate) stores: Vec<fn(&mut Start<'_>)>,
     /// What every domain keeps in a save.
@@ -69,7 +62,7 @@ impl Loader {
         without: &[SectionId],
         free: bool,
     ) -> Result<Loaded, SaveError> {
-        let keys = SessionKeys::new(&self.order);
+        let keys = SessionKeys::new(&self.plugins.order);
         let may_lack = |id: &SectionId| without.contains(id) && self.can_load_without(id);
         let mut report = LoadReport::default();
         // What was left out when the file was read, or by a program that did not know the part, and that was not played
@@ -141,7 +134,7 @@ impl Loader {
         if free && read && save.section(&SectionId::DAMAGED).is_none() {
             core.free_all_but(&met.named);
         }
-        report.note_missing(&save, &met.asleep, &self.order);
+        report.note_missing(&save, &met.asleep, &self.plugins.order);
         let tick = core.tick();
         let index = Index::of(&Still {
             stores: &stores,
@@ -181,8 +174,7 @@ impl Loader {
     }
 
     fn first_stores(&self, changed: &Overrides) -> Stores {
-        let begins = (self.first_day, &self.rules);
-        first_stores(&self.table, changed, &self.stores, begins)
+        first_stores(&self.plugins, changed, &self.stores)
             .expect("the game started with these stores")
     }
 
@@ -196,7 +188,7 @@ impl Loader {
         let Some(section) = save.get_noting::<Changed>(&keys, &mut met.named)? else {
             return Ok(RestoredOverrides::default());
         };
-        let mut restored = section.restore(&self.table, &keys)?;
+        let mut restored = section.restore(&self.plugins.table, &keys)?;
         put_changed(save, &restored.asleep, keys)?;
         met.named.append(&mut restored.made_in_play);
         met.asleep.append(&mut restored.missing);

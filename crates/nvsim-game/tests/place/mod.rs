@@ -15,7 +15,7 @@ use nvsim_actors::stores::players::{PLAYERS, body_of};
 use nvsim_core::{
     Answer, CommandEnvelope, CommandSource, Grants, PeerId, Precision, SimSystem, Stores, Tick,
 };
-use nvsim_game::{Command, Event, Setup, Simulation};
+use nvsim_game::{Command, Event, NewGame, Setup, Simulation};
 use nvsim_save::SaveFile;
 use nvsim_script::FunctionTable;
 use nvsim_testkit::records::players;
@@ -33,10 +33,19 @@ pub struct Played {
 impl Played {
     /// The game of these plugins, which have no problem. The lab may do everything, and every player may play.
     pub fn start(plugins: &Plugins, functions: FunctionTable) -> Self {
-        let players = players(1).into_iter().chain(players(4));
-        let grants = Grants::new().with_everything(CommandSource::Lab);
-        let grants = players.fold(grants, |grants, player| nvsim_game::plays(grants, &player));
-        let game = simulation(plugins, functions, grants, Vec::new());
+        let game = simulation(plugins, functions, grants(), Vec::new());
+        Self { game, seq: 0 }
+    }
+
+    /// A new game with the plugins of this one, for which none of them is read.
+    pub fn again(&self) -> Self {
+        let new = NewGame {
+            plan_digest: [0; 32].into(),
+            mods: Vec::new(),
+            grants: grants(),
+            systems: Vec::new(),
+        };
+        let game = Simulation::start_again(self.game.plugins(), new).unwrap();
         Self { game, seq: 0 }
     }
 
@@ -116,6 +125,13 @@ impl Played {
         let ids = stores.ids();
         ids.map(|store| (store.0, of(store))).collect()
     }
+}
+
+/// The lab may do everything, and every player may play.
+fn grants() -> Grants {
+    let players = players(1).into_iter().chain(players(4));
+    let grants = Grants::new().with_everything(CommandSource::Lab);
+    players.fold(grants, |grants, player| nvsim_game::plays(grants, &player))
 }
 
 /// The simulation of these plugins, which have no problem, with these systems beside those of the domains.
