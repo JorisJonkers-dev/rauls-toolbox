@@ -2,10 +2,16 @@
 
 //! What draws the scene.
 
+use std::collections::BTreeSet;
 use std::fmt;
+use std::sync::Mutex;
+use std::sync::PoisonError;
+use std::sync::mpsc::Receiver;
 
+use bevy::asset::{AssetId, Handle};
 use bevy::ecs::resource::Resource;
 use bevy::ecs::system::{Res, ResMut};
+use bevy::image::Image;
 
 use crate::builder::Scene;
 use crate::frame::SceneFrame;
@@ -64,6 +70,41 @@ impl StillToCome {
     #[must_use]
     pub const fn all(&self) -> usize {
         self.things + self.cells + self.people + self.textures + self.shaders
+    }
+}
+
+/// The images that the graphics card has, as the backend tells it in [`Self::has`].
+///
+/// An image can be there for the processor and still not where it is drawn from, and what is drawn from it is not in the picture
+/// until then. Whoever must not show a gap — such as the land that is cut out where the near ground is drawn — asks this before it
+/// takes the old one away.
+#[derive(Resource, Debug)]
+// state: presentation
+pub struct OnTheCard {
+    /// What the backend said and nobody took yet.
+    said: Mutex<Receiver<AssetId<Image>>>,
+    /// The images that the card has.
+    there: BTreeSet<AssetId<Image>>,
+}
+
+impl OnTheCard {
+    /// With what the backend says. The other end of it has whoever puts the images on the card.
+    #[must_use]
+    pub fn hears(said: Receiver<AssetId<Image>>) -> Self {
+        Self {
+            said: Mutex::new(said),
+            there: BTreeSet::new(),
+        }
+    }
+
+    /// Whether the card has this image, after taking in what the backend said since the last ask.
+    #[must_use]
+    pub fn has(&mut self, image: &Handle<Image>) -> bool {
+        let said = self.said.lock().unwrap_or_else(PoisonError::into_inner);
+        while let Ok(one) = said.try_recv() {
+            self.there.insert(one);
+        }
+        self.there.contains(&image.id())
     }
 }
 

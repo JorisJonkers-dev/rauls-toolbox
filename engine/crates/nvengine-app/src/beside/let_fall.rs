@@ -15,6 +15,7 @@ use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::system::{Commands, Res};
 use bevy::ecs::world::World;
 use bevy::math::Vec3;
+use nvengine_actors::WishSystems;
 use nvengine_input::{
     Act, ActionChange, ActionDef, ActionId, Acts, InputContext, declare_actions, grant_here, send,
 };
@@ -26,7 +27,7 @@ use nvsim_physics::PhysicsCommand;
 use nvsim_physics::commands::fall;
 use nvsim_physics::limp::Hit;
 
-use super::front::Around;
+use super::front::{Around, use_it};
 use crate::Play;
 
 /// The name of the action.
@@ -59,7 +60,14 @@ impl Plugin for LetFallPlugin {
                 }))
             });
         }
-        app.add_systems(Update, let_fall.after(Stage::Input).before(Stage::Step));
+        // What the player wants to do to the one in front comes after his own wishes, and the demo key is one of them.
+        app.add_systems(
+            Update,
+            let_fall
+                .after(WishSystems)
+                .after(use_it)
+                .before(Stage::Step),
+        );
     }
 }
 

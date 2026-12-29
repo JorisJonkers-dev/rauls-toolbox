@@ -17,7 +17,7 @@ use bevy::image::Image;
 use bevy::math::{Vec2, Vec3Swizzles};
 use bevy::render::storage::ShaderBuffer;
 use nvengine_assets::{AssetLoader, TextureKind};
-use nvengine_render::{CellId, GroundState, LandTexture, QuarterState, Scene};
+use nvengine_render::{CellId, GroundState, LandTexture, OnTheCard, QuarterState, Scene};
 
 /// The fields of the map along one side, as in `look.wesl`. The largest `world.cells-around` needs 70.
 const SIDE: usize = 96;
@@ -159,6 +159,7 @@ pub fn follow(
     mut near: ResMut<'_, NearGround>,
     mut images: ParamSet<'_, '_, (AssetLoader<'_, Image>, Res<'_, Assets<Image>>)>,
     mut buffers: ResMut<'_, Assets<ShaderBuffer>>,
+    mut card: ResMut<'_, OnTheCard>,
 ) {
     let ground = &scene.frame().ground;
     let changed = ground.changed().len() > 0;
@@ -181,7 +182,8 @@ pub fn follow(
     *waits = false;
     let there = images.p1();
     for quarter in cells.values_mut().flat_map(|cell| &mut cell.waits) {
-        quarter.retain(|picture| !there.contains(picture));
+        // The card has to have a picture too: until then the backend draws nothing of the quarter, and the far land stays.
+        quarter.retain(|picture| !there.contains(picture) && card.has(picture));
         *waits |= !quarter.is_empty();
     }
     let now = Map::of(cells.values());
