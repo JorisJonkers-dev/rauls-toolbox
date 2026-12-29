@@ -52,6 +52,13 @@ pub fn defs() -> [SettingDef; 8] {
         .into_iter()
         .chain(COLOURS.map(|(word, _)| word))
         .collect();
+    // The words of the first schema stay options, so that a file with one of them is not left
+    // aside before `face` sees it.
+    let faces: Vec<_> = FACES
+        .map(|(word, _)| word)
+        .into_iter()
+        .chain(OLD_FACES.map(|(word, _)| word))
+        .collect();
     let spinners: Vec<_> = WhichSpinner::words().collect();
     [
         SettingDef::number(
@@ -85,7 +92,7 @@ pub fn defs() -> [SettingDef; 8] {
             MENU_FILES,
             "Menus",
             "Game uses the menus of the game and of its mods, when their files are there. Mods uses only those of mods. Ours uses the built-in menus.",
-            &FACES.map(|(word, _)| word),
+            &faces,
             FACES[0].0,
         ),
         SettingDef::switch(
@@ -152,6 +159,9 @@ pub fn theme(settings: &Settings, game: Game, colours: Option<Palette>) -> Theme
 
 #[cfg(test)]
 mod tests {
+    use nvdata_testkit::TempDir;
+    use nvengine_settings::SettingsFile;
+
     use super::*;
 
     #[test]
@@ -163,5 +173,24 @@ mod tests {
         assert_eq!(face("mods"), WhichFace::Auto);
         assert_eq!(face("ours"), WhichFace::Ours);
         assert_eq!(face("nobody"), WhichFace::Files);
+    }
+
+    #[test]
+    fn a_file_with_a_word_of_the_first_schema_still_means_the_same_face() {
+        // The whole way from the file of the player: a value that does not fit the setting is
+        // left aside before `face` sees it, so the old words have to be options of the setting.
+        for (word, want) in [("auto", WhichFace::Auto), ("files", WhichFace::Files)] {
+            let folder = TempDir::new("menu-files-old-word");
+            let file = SettingsFile::new(folder.path());
+            let text = format!("schema_version = 1\n\"ui.menu-files\" = \"{word}\"\n");
+            std::fs::write(file.path(), text).unwrap();
+            let mut settings = Settings::default();
+            for def in defs() {
+                settings.declare(def).unwrap();
+            }
+            file.read(&mut settings).unwrap();
+            assert_eq!(face(&settings.get(MENU_FILES)), want, "{word}");
+            assert_eq!(settings.left_aside(), Vec::new(), "{word}");
+        }
     }
 }
