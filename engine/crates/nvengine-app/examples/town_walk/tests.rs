@@ -320,28 +320,23 @@ fn the_eye_has_adapted_to_a_view_whatever_was_seen_before() {
     }
     let folder = TempDir::new("eye");
     let town = town(&folder);
-    // One game serves the first two pictures: the first view is seen on its own, and then the dark
-    // room comes before it is seen again, so the eye has to adapt back to it.
+    // One game serves all four pictures: it begins without the eye, so the first view is seen
+    // plainly, and then the eye comes on and is fresh, as in a game that began with it. The
+    // dark room comes before the bright view is seen again, so the eye has to adapt back to it.
     let look = Look::Beautiful;
     let mut shown = Shown::new(town.play.clone(), SIZE, look, Quality::Medium).unwrap();
-    set(shown.app.world_mut(), "graphics.auto-exposure", "true").unwrap();
+    set(shown.app.world_mut(), "graphics.auto-exposure", "false").unwrap();
     let bright = |shown: &mut Shown, name| {
         shown.goes_to(stop(&town, name).unwrap()).unwrap();
         Pixels::of(&shown.picture()).mean
     };
+    let plain = bright(&mut shown, "red-board");
+    set(shown.app.world_mut(), "graphics.auto-exposure", "true").unwrap();
     let alone = bright(&mut shown, "red-board");
     let _ = bright(&mut shown, "room");
     let after = bright(&mut shown, "red-board");
     assert!((alone - after).abs() < 1.0, "{alone} and {after}");
-    // Without the eye the same view, seen on its own in a new game, is another brightness.
-    let mut plain_game = Shown::new(town.play.clone(), SIZE, look, Quality::Medium).unwrap();
-    set(
-        plain_game.app.world_mut(),
-        "graphics.auto-exposure",
-        "false",
-    )
-    .unwrap();
-    let plain = bright(&mut plain_game, "red-board");
+    // Without the eye the same view is another brightness.
     assert!((alone - plain).abs() > 3.0, "{alone} and {plain}");
 }
 
