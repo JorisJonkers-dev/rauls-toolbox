@@ -26,7 +26,7 @@ use nvengine_ui::screens::wrist::{Figure, Known, List, Map, Thing};
 use nvengine_ui_bevy::{Does, MenuSystems, Menus, Playing, WithThing, Wrist};
 use nvengine_world::CameraSystems;
 use nvsim_actors::stores::players::{PLAYERS, body_of};
-use nvsim_actors::{ActorValue, FIRST, People};
+use nvsim_actors::{ActorValue, CharacterId, FIRST, People};
 use nvsim_core::{Stores, Tick};
 use nvsim_items::commands::{drop, look};
 use nvsim_items::stores::held::HELD;
@@ -108,7 +108,7 @@ fn fill(
     (names, said): (Res<'_, Names>, Res<'_, Said>),
     session: Option<Res<'_, Session>>,
     playing: Res<'_, Playing>,
-    mut last_map: Local<'_, Option<Map>>,
+    mut last_map: Local<'_, Option<(CharacterId, Map)>>,
     mut last: Local<'_, Option<Tick>>,
 ) {
     if !wrist.is_open() {
@@ -139,7 +139,11 @@ fn fill(
         names: &names,
         said: &said,
     };
-    let mut known = of.known(&playing, &mut last_map);
+    let mut known = of.known(
+        &playing,
+        session.as_deref().and_then(Session::number),
+        &mut last_map,
+    );
     // No plugin knows how the player called himself.
     let name = session.as_ref().and_then(|session| session.name());
     known.name = name.map(str::to_owned).or(known.name);
@@ -161,7 +165,7 @@ fn does(
         let stores = game.world().stores();
         let body = body_of(stores.get(PLAYERS), FIRST);
         let held = body.and_then(|body| stores.get(HELD).get(body));
-        let thing = held.and_then(|held| keyed(held).find(|(theirs, ..)| theirs == key));
+        let thing = held.and_then(|held| keyed(stacks_of(held)).find(|(theirs, ..)| theirs == key));
         let (Some((_, thing, _)), Some(body)) = (thing, body) else {
             continue;
         };
@@ -226,21 +230,35 @@ fn shine(
 }
 
 /// What somebody holds, each with a name of its own that stays while others come and go: the object, and which of them it is.
-fn keyed(held: &Contents) -> impl Iterator<Item = (String, nvsim_items::Thing, u32)> {
-    let mut before = (None, 0);
-    held.stacks().map(move |(thing, many)| {
-        let number = if before.0 == Some(thing.base) {
-            before.1 + 1
-        } else {
-            0
-        };
-        before = (Some(thing.base), number);
-        (format!("{} {number}", thing.base), *thing, many)
-    })
+fn keyed(
+    stacks: impl Iterator<Item = (nvsim_items::Thing, u32)>,
+) -> impl Iterator<Item = (String, nvsim_items::Thing, u32)> {
+    stacks.map(move |(thing, many)| (key_of(&thing), thing, many))
+}
+
+/// The stacks of what somebody holds, each with how many there are of it.
+fn stacks_of(held: &Contents) -> impl Iterator<Item = (nvsim_items::Thing, u32)> {
+    held.stacks().map(|(thing, many)| (*thing, many))
+}
+
+/// The key of a stack: its base form, and what sets it apart from the others of the same kind. It is the same however many
+/// stacks of the kind there are and in whatever order they stand, so what the player asks for while the world goes on is
+/// still this stack when his wish is granted.
+fn key_of(thing: &nvsim_items::Thing) -> String {
+    format!("{} {:?}", thing.base, thing.details)
 }
 
 fn caps() -> Option<FormId> {
     FormId::from_parts(0, CAPS).ok()
+}
+
+/// The map of the last moment the world of whoever plays had one: in a room there is none, and the wrist keeps the last
+/// one. It is nothing as soon as another session runs, so no save is shown as the map of another.
+fn keeps(last_map: &mut Option<(CharacterId, Map)>, whose: Option<CharacterId>) -> Option<Map> {
+    if last_map.as_ref().map(|(of, _)| *of) != whose {
+        *last_map = None;
+    }
+    last_map.as_ref().map(|(_, map)| map.clone())
 }
 
 /// Whoever is asked about.
@@ -267,7 +285,12 @@ impl<'a> Of<'a> {
         Some(whole(number))
     }
 
-    fn known(self, playing: &Playing, last_map: &mut Option<Map>) -> Known {
+    fn known(
+        self,
+        playing: &Playing,
+        whose: Option<CharacterId>,
+        last_map: &mut Option<(CharacterId, Map)>,
+    ) -> Known {
         let here = &playing.here;
         let held = self.stores().get(HELD).get(self.body);
         let things: Vec<_> = held
@@ -289,7 +312,7 @@ impl<'a> Of<'a> {
         ];
         let limbs: Option<Vec<_>> = limbs.into_iter().map(|limb| self.part_of(limb)).collect();
         if let Some(map) = self.map() {
-            *last_map = Some(map);
+            *last_map = whose.map(|whose| (whose, map));
         }
         Known {
             name: Some(self.names.of_reference(self.world, self.body))
@@ -310,7 +333,7 @@ impl<'a> Of<'a> {
             attributes: self.figures(ActorValue::STRENGTH, &ATTRIBUTES),
             skills: self.figures(ActorValue::BARTER, &SKILLS),
             things,
-            map: last_map.clone(),
+            map: keeps(last_map, whose),
         }
     }
 
@@ -359,7 +382,7 @@ impl<'a> Of<'a> {
 
     /// The things as the lists have them.
     fn things(self, held: &Contents) -> impl Iterator<Item = Thing> + use<'a> {
-        let all: Vec<_> = keyed(held).collect();
+        let all: Vec<_> = keyed(stacks_of(held)).collect();
         all.into_iter().filter_map(move |(key, thing, many)| {
             let says = self.says(thing.base);
             if Some(thing.base) == caps() || says.is_some_and(|says| says.is_hidden) {
@@ -453,4 +476,63 @@ fn in_percent(share: f32) -> Option<u8> {
     share
         .is_finite()
         .then(|| (share * 100.0).round().clamp(least, 100.0) as u8)
+}
+
+#[cfg(test)]
+mod tests {
+    use nvsim_items::{Condition, Details};
+    use nvsim_testkit::id;
+
+    use super::*;
+
+    #[test]
+    fn the_map_of_one_session_is_not_shown_in_another() {
+        let map = Map {
+            picture: "made up\\sky.dds".to_owned(),
+            at: [0.5, 0.5],
+        };
+        let mut last_map = Some((CharacterId(1), map.clone()));
+        // In a room there is no map, so the one from before stays while the same game runs.
+        assert_eq!(
+            keeps(&mut last_map, Some(CharacterId(1))),
+            Some(map.clone())
+        );
+        // Another save begins, or none runs: nothing of it is shown as the map of this one.
+        assert_eq!(keeps(&mut last_map, Some(CharacterId(2))), None);
+        last_map = Some((CharacterId(1), map));
+        assert_eq!(keeps(&mut last_map, None), None);
+    }
+
+    #[test]
+    fn a_stack_keeps_its_key_while_another_of_its_kind_comes_before_it() {
+        let base = id(0, 7);
+        let worn = |part: f32| nvsim_items::Thing {
+            base,
+            details: Details {
+                condition: Condition::new(part),
+                owner: None,
+            },
+        };
+        // The player holds two stacks of one kind, and while the wrist is open the world gives him a third that the
+        // list has before one of them.
+        let before = vec![(nvsim_items::Thing::plain(base), 1), (worn(0.5), 1)];
+        let after = vec![
+            (nvsim_items::Thing::plain(base), 1),
+            (worn(0.9), 1),
+            (worn(0.5), 1),
+        ];
+        let before: Vec<_> = keyed(before.into_iter()).collect();
+        let after: Vec<_> = keyed(after.into_iter()).collect();
+        // Every key that the menu holds still names the same stack.
+        for (key, thing, _) in before {
+            let found = after
+                .iter()
+                .find(|(theirs, other, _)| theirs == &key && other == &thing)
+                .map(|(_, other, many)| (other, *many));
+            assert_eq!(found, Some((&thing, 1)), "under {key}");
+        }
+        // The three stacks are apart, so no key names two of them.
+        let keys: std::collections::BTreeSet<_> = after.iter().map(|(key, ..)| key).collect();
+        assert_eq!(keys.len(), 3);
+    }
 }

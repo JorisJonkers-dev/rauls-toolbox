@@ -279,9 +279,8 @@ impl On<'_, '_> {
         // All of the map is as high as three such windows.
         let size = 3.0 * rect.height;
         let place = at.map(|share| f32::from(share) / f32::from(u16::MAX));
-        let begins = |middle: f32, share: f32, window: f32| {
-            (middle - share * size).clamp(window - size, 0.0)
-        };
+        let begins =
+            |middle: f32, share: f32, window: f32| begins(middle, share, window, size);
         let whole = Rect {
             left: rect.left + begins(rect.width / 2.0, place[0], rect.width),
             top: rect.top + begins(rect.height / 2.0, place[1], rect.height),
@@ -364,3 +363,23 @@ fn picture_of(from: Source) -> Picture {
         ..Picture::free("")
     }
 }
+
+/// Where a window of this size begins on the whole map, so that the player stands in its middle. A map that is larger than the
+/// window slides under it; a wide window holds all of a smaller one, which stands at its upper left end.
+fn begins(middle: f32, share: f32, window: f32, size: f32) -> f32 {
+    (middle - share * size).clamp((window - size).min(0.0), 0.0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn where_the_window_begins_on_a_map_that_is_smaller_than_it() {
+        // The Data page on a wide screen: the window beside the list is wider than the map is high.
+        assert_eq!(begins(1164.0, 0.25, 2328.0, 2094.0), 0.0);
+        // A map that is larger than the window slides under it, so that the player stands in its middle.
+        assert_eq!(begins(50.0, 0.25, 100.0, 300.0), -25.0);
+    }
+}
+

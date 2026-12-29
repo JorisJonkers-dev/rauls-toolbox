@@ -134,6 +134,11 @@ impl Session {
         self.played.as_ref().map(|played| played.name.as_str())
     }
 
+    /// The number of whoever plays, while a game runs. It says which session it is: another save has another one.
+    pub(crate) fn number(&self) -> Option<CharacterId> {
+        self.played.as_ref().map(|played| played.id)
+    }
+
     /// Another game runs from now on.
     fn begins(&mut self, played: Played, from: Option<SaveName>) {
         *self = Self {
