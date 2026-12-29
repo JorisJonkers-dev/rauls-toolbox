@@ -2,8 +2,9 @@
 #
 # Every project this repository may take work from, or must stay away from.
 # docs/PLAN.md, sections 5 and 13, explains the rules. Licences were read on 2026-12-13, except
-# those whose notes say "recorded from the nv-rs register": they stand as that register recorded
-# them on 2026-12-14 and have not been read here yet.
+# those whose notes name another day on which their LICENSE was read, and those whose notes say
+# "recorded from the nv-rs register": they stand as that register recorded them on 2026-12-14 and
+# have not been read here yet.
 #
 # Keys of a source:
 #   url             Where the source lives.
