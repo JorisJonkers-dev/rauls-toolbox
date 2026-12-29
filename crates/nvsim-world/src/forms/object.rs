@@ -66,10 +66,12 @@ impl<const KIND: u32> Form for ObjectForm<KIND> {
             let Some(Value::Text(path)) = record.value(*part)? else {
                 continue;
             };
-            if !path.is_empty() {
-                let model = (!is_symbol(&path)).then(|| format!("{FOLDER}\\{path}").into());
-                return Ok(Self { model });
+            // A symbol for the editor is no model, so it counts like an empty path: the next part.
+            if path.is_empty() || is_symbol(&path) {
+                continue;
             }
+            let model = format!("{FOLDER}\\{path}").into();
+            return Ok(Self { model: Some(model) });
         }
         Ok(Self { model: None })
     }
@@ -198,10 +200,17 @@ mod tests {
             has[part] = Some(b"\0");
             has
         };
+        let symbol = |part: usize| {
+            let mut has = all;
+            has[part] = Some(b"markerx.nif\0");
+            has
+        };
         for (kind, has, expected) in [
             (b"WEAP", all, Some("4")),
             (b"WEAP", without(&[3]), Some("1")),
             (b"WEAP", empty(3), Some("1")),
+            // A symbol for the editor is no model: the next part counts, as with an empty one.
+            (b"WEAP", symbol(3), Some("1")),
             // Such are the weapons that are worn on a hand.
             (b"WEAP", without(&[0]), Some("4")),
             // A case of a cartridge and a scope are no weapon.
@@ -209,6 +218,7 @@ mod tests {
             (b"ARMO", all, Some("2")),
             (b"ARMO", without(&[1]), Some("4")),
             (b"ARMO", empty(1), Some("4")),
+            (b"ARMO", symbol(1), Some("4")),
             // What is worn is made for a body.
             (b"ARMO", without(&[1, 3]), None),
             (b"ARMA", all, Some("2")),

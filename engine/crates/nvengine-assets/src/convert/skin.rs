@@ -9,7 +9,7 @@ use nvdata_nif::NifFile;
 use nvdata_nif::figure::{BodyPart, Figure, FigurePart};
 use nvdata_nif::model::{LeftOut, ModelPart, Transform};
 
-use super::nif::{draft, is_mirrored};
+use super::nif::{WITHOUT_A_SHADER, draft, is_mirrored, is_seen};
 use super::{ConvertCtx, Converter};
 use crate::figure::{MAX_BONES, MAX_NAME, Node, SkinBone, SkinnedModel, matrix, weigh};
 use crate::model::Draft;
@@ -79,16 +79,27 @@ impl Converter for SkinConverter {
 }
 
 /// The parts with a skin of a file, in the pose of the file, and what the reader of skins left out.
-pub(super) fn standing(file: &NifFile) -> Result<(Vec<Draft>, Vec<LeftOut>), String> {
+/// A part without a shader is not drawn either, and is counted in the gaps under the same name as
+/// the parts without a skin that `NifConverter` leaves out: claim C53 of `specs/nif/surfaces.md`.
+pub(super) fn standing(
+    file: &NifFile,
+    gaps: &mut Gaps,
+) -> Result<(Vec<Draft>, Vec<LeftOut>), String> {
     let figure = Figure::of(file).map_err(|error| error.to_string())?;
     let rest = figure.places(|_, node| node.transform);
-    let parts = figure.parts.into_iter();
-    let parts = parts.filter_map(|mut part| {
+    let mut drafts = Vec::new();
+    for mut part in figure.parts {
         let is_shown = part.skin.is_some() && !part.hidden && is_whole_body(&mut part);
-        is_shown.then_some(part)
-    });
-    let parts = parts.map(|part| draft(&Moved::of(part, &rest).stand()));
-    Ok((parts.collect::<Result<_, _>>()?, figure.left_out))
+        if !is_shown {
+            continue;
+        }
+        if !is_seen(&part.part) {
+            gaps.add(WITHOUT_A_SHADER);
+            continue;
+        }
+        drafts.push(draft(&Moved::of(part, &rest).stand())?);
+    }
+    Ok((drafts, figure.left_out))
 }
 
 /// Takes off what closes a body where a limb came off, and says whether anything is left. Nobody has lost a limb yet.
@@ -287,10 +298,12 @@ mod tests {
     use bevy::mesh::{Mesh, VertexAttributeValues};
     use nvdata_nif::figure::Partition;
     use nvdata_nif::model::Tangents;
+    use nvdata_nif::surface::{self, Surface};
     use nvengine_world::axes::to_bevy;
 
     use super::*;
     use crate::NifConverter;
+    use crate::convert::EngineAsset as _;
     use crate::figure::made::{self, arm};
     use crate::figure::{Bone, Place, Skeleton};
 
@@ -433,6 +446,24 @@ mod tests {
         };
         assert_eq!(others(&still(&figure)), [true, false]);
         assert_eq!(others(&skinned(&figure).drafts), [false, true]);
+    }
+
+    #[test]
+    fn a_skinned_shape_without_a_shader_is_not_there_and_the_report_counts_it() {
+        let mut figure = arm();
+        let mut blind = figure.parts[0].clone();
+        blind.part.surface = Some(Surface {
+            shader: None,
+            material: Some(surface::Material::default()),
+            ..Surface::default()
+        });
+        figure.parts.push(blind);
+        let ctx = ConvertCtx::new(());
+        let mut model = NifConverter::convert(&made::file(&figure), &ctx).unwrap();
+        let mut expected = Gaps::default();
+        expected.add(WITHOUT_A_SHADER);
+        assert_eq!(model.gaps(), Some(&expected));
+        assert_eq!(model.take_drafts().len(), 1);
     }
 
     #[test]
