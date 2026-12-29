@@ -163,7 +163,7 @@ pub fn over_the_sky(shown: &mut Shown) {
     place(shown).clouds = None;
     place(shown).time = time;
     is(ahead(&shown.picture(), &up), behind);
-    shown.keeps_what_is_bright(false);
+    // The camera keeps what is bright, as the scene has it everywhere: whoever comes later mixes by the numbers.
     shown.app.insert_resource(before);
 }
 

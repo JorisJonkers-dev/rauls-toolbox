@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::io;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock, RwLockReadGuard};
 
 use nvdata_nif::NifFile;
 use nvdata_nif::figure::Figure;
@@ -33,7 +33,8 @@ type Read = Box<dyn Fn(&str) -> io::Result<Vec<u8>> + Send + Sync>;
 /// nothing has a model, and only the land is solid.
 #[derive(Default)]
 pub struct Models {
-    read: OnceLock<Read>,
+    /// The last one counts: whoever starts a game gives the files, and a test can say others afterwards.
+    read: RwLock<Option<Read>>,
     held: Mutex<Held>,
     places: Mutex<OfFiles>,
     late: AtomicU64,
@@ -81,12 +82,19 @@ impl fmt::Debug for Models {
 }
 
 impl Models {
-    /// Reads the files with this function from now on. Only the first one counts.
+    /// Reads the files with this function from now on. It takes the place of the last one, so that a test can say
+    /// others after whoever started the game.
     pub(crate) fn read_with(
         &self,
         read: impl Fn(&str) -> io::Result<Vec<u8>> + Send + Sync + 'static,
     ) {
-        let _ = self.read.set(Box::new(read));
+        let mut held = self.read.write().unwrap_or_else(PoisonError::into_inner);
+        *held = Some(Box::new(read));
+    }
+
+    /// The one that reads the files now, if anybody.
+    fn reader(&self) -> RwLockReadGuard<'_, Option<Read>> {
+        self.read.read().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Reads a model before a tick needs it. It can run on any thread, and one that is there already costs nothing.
@@ -96,7 +104,7 @@ impl Models {
 
     /// Whether somebody has said where the files are.
     pub(crate) fn can_read(&self) -> bool {
-        self.read.get().is_some()
+        self.reader().is_some()
     }
 
     /// Whether nobody has read this model yet, so that it is worth to call [`Models::warm`].
@@ -131,7 +139,7 @@ impl Models {
     /// The bytes of a file by its path, for a part of the game that needs something else of it. Nothing before somebody says
     /// where the files are. Whoever asks keeps what he finds: this reads the file again every time.
     pub(crate) fn bytes(&self, path: &str) -> Option<io::Result<Vec<u8>>> {
-        self.read.get().map(|read| read(path))
+        self.reader().as_ref().map(|read| read(path))
     }
 
     /// A tick has to read a file now, or to make what follows from one.
@@ -169,7 +177,8 @@ impl Models {
     }
 
     fn get(&self, path: &str, is_late: bool) -> Option<Solid> {
-        let read = self.read.get()?;
+        let reader = self.reader();
+        let read = reader.as_ref()?;
         let path = path.to_ascii_lowercase();
         if let Some(known) = self.held().models.get(&path) {
             return known.clone();
