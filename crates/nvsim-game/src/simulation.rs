@@ -109,7 +109,7 @@ impl Simulation {
     /// plugin can cause it.
     pub fn start<R: Read + Seek>(
         setup: Setup<'_>,
-        open: impl FnMut(&PluginKey) -> io::Result<R>,
+        open: impl Fn(&PluginKey) -> io::Result<R> + Sync,
     ) -> Result<(Self, Vec<FormProblem>), StartError> {
         Self::of(Parts::of_every_domain(), setup, open)
     }
@@ -123,7 +123,7 @@ impl Simulation {
     pub fn start_on<R: Read + Seek>(
         first_day: FirstDay,
         setup: Setup<'_>,
-        open: impl FnMut(&PluginKey) -> io::Result<R>,
+        open: impl Fn(&PluginKey) -> io::Result<R> + Sync,
     ) -> Result<(Self, Vec<FormProblem>), StartError> {
         let game = GameTable {
             first_day,
@@ -141,7 +141,7 @@ impl Simulation {
     pub fn start_as<R: Read + Seek>(
         game: &GameTable,
         setup: Setup<'_>,
-        open: impl FnMut(&PluginKey) -> io::Result<R>,
+        open: impl Fn(&PluginKey) -> io::Result<R> + Sync,
     ) -> Result<(Self, Vec<FormProblem>), StartError> {
         Self::begin(game, Parts::of_every_domain(), setup, open)
     }
@@ -156,7 +156,7 @@ impl Simulation {
     pub fn start_with<R: Read + Seek>(
         functions: FunctionTable,
         setup: Setup<'_>,
-        open: impl FnMut(&PluginKey) -> io::Result<R>,
+        open: impl Fn(&PluginKey) -> io::Result<R> + Sync,
     ) -> Result<(Self, Vec<FormProblem>), StartError> {
         let parts = Parts {
             functions,
@@ -182,7 +182,7 @@ impl Simulation {
     pub(crate) fn of<R: Read + Seek>(
         parts: Parts,
         setup: Setup<'_>,
-        open: impl FnMut(&PluginKey) -> io::Result<R>,
+        open: impl Fn(&PluginKey) -> io::Result<R> + Sync,
     ) -> Result<(Self, Vec<FormProblem>), StartError> {
         Self::begin(&GameTable::default(), parts, setup, open)
     }
@@ -191,7 +191,7 @@ impl Simulation {
         game: &GameTable,
         parts: Parts,
         setup: Setup<'_>,
-        mut open: impl FnMut(&PluginKey) -> io::Result<R>,
+        open: impl Fn(&PluginKey) -> io::Result<R> + Sync,
     ) -> Result<(Self, Vec<FormProblem>), StartError> {
         let Setup {
             order,
@@ -202,8 +202,7 @@ impl Simulation {
             grants,
             systems,
         } = setup;
-        let (table, mut problems) =
-            FormTable::build(&parts.kinds, &order, records, schema, &mut open)?;
+        let (table, mut problems) = FormTable::build(&parts.kinds, &order, records, schema, &open)?;
         let mut settings = Settings::of_table(&game.settings);
         settings.read(&order, records, open, &mut problems);
         problems.sort_by_key(|problem| order.slot_of(&problem.plugin));
