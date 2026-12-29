@@ -11,12 +11,39 @@ use crate::names::{Object, Operator};
 use crate::problem::{Fault, Length, MenuProblem, Notes, Why};
 use crate::scan::{self, Attributes, Piece, Scanner, blank};
 
+/// A file that was opened: its bytes, and the path under which it was found.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Opened {
+    /// The bytes of the file.
+    pub bytes: Vec<u8>,
+    /// The path under which it was found: the path of the file that was opened, and not the name as the element
+    /// writes it, unless the reader does not resolve names.
+    pub path: String,
+}
+
+impl fmt::Debug for Opened {
+    /// Without the path, so that no text of a game gets into a log.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "Opened({} bytes)", self.bytes.len())
+    }
+}
+
 /// The files that a menu can put into itself (C23). What reads the player's files implements it.
 pub trait Includes {
     /// The bytes of the file `name`, as the element names it, or nothing when it is not there. `from` is the name of the
     /// file in which the element stands: where the path counts from is not published. More than `most` bytes are
     /// refused, so a reader may stop after one more.
     fn open(&mut self, name: &str, from: &str, most: usize) -> Option<Vec<u8>>;
+
+    /// The bytes of the file `name` and the path under which it was found, or nothing when it is not there. Whoever
+    /// resolves the name in several folders overrides this, because only it knows which file it opened; what does not
+    /// says the name as the element writes it.
+    fn opened(&mut self, name: &str, from: &str, most: usize) -> Option<Opened> {
+        self.open(name, from, most).map(|bytes| Opened {
+            bytes,
+            path: name.to_owned(),
+        })
+    }
 
     /// The files that somebody adds at this place although no file of the menu names them, in the order in which they are put
     /// in (C71). What comes last counts.
@@ -33,6 +60,8 @@ pub struct Place<'a> {
     pub menu: &'a str,
     /// The file that is being read, by the name under which it was put in, and its place in [`MenuDoc::files`].
     pub file: (&'a str, usize),
+    /// The path under which that file was opened, which is the file itself and not the name under which it was put in.
+    pub path: &'a str,
     /// The tile that ends, by its name. Nothing: the file ends.
     pub tile: Option<&'a str>,
     /// Whether that is the menu itself.
@@ -113,7 +142,7 @@ pub(crate) fn read(
         other_attributes: 0,
         deepest: 0,
     };
-    reader.file(name, bytes, Around::Object, 0)?;
+    reader.file(name, name, bytes, Around::Object, 0)?;
     let menu = if menu {
         Some(reader.the_menu().ok_or_else(|| MenuProblem {
             file: name.to_owned(),
@@ -189,10 +218,12 @@ struct Reader<'l> {
 }
 
 impl Reader<'_> {
-    /// Reads one file to its end. What it holds stands `depth` elements deep.
+    /// Reads one file to its end. What it holds stands `depth` elements deep. `path` is the path under which it was
+    /// opened, which for the file of the menu itself is its name.
     fn file(
         &mut self,
         name: &str,
+        path: &str,
         bytes: &[u8],
         around: Around,
         depth: usize,
@@ -205,6 +236,7 @@ impl Reader<'_> {
         let file = self.files.len();
         self.files.push(FileOfMenu {
             name: name.to_owned(),
+            path: path.to_owned(),
             bytes: bytes.len(),
             from: self.chain.last().copied(),
             nested: self.chain.len(),
@@ -491,6 +523,7 @@ impl Reader<'_> {
         let more = self.includes.more(&Place {
             menu: self.menu.and_then(name).unwrap_or_default(),
             file: (&self.files[place.0].name, place.0),
+            path: &self.files[place.0].path,
             tile: tile.map(|tile| name(tile).unwrap_or_default()),
             is_menu: tile.is_some() && tile == self.menu,
             files: &self.files,
@@ -566,10 +599,11 @@ impl Reader<'_> {
         let from = &self.files[from].name;
         let left = self.limits.all_bytes.saturating_sub(self.bytes);
         let most = self.limits.file_bytes.min(left);
-        let bytes = self.includes.open(name, from, most);
-        let Some(bytes) = bytes else {
+        let opened = self.includes.opened(name, from, most);
+        let Some(opened) = opened else {
             self.files.push(FileOfMenu {
                 name: name.to_owned(),
+                path: String::new(),
                 bytes: 0,
                 from: self.chain.last().copied(),
                 nested: self.chain.len(),
@@ -577,7 +611,8 @@ impl Reader<'_> {
             });
             return Err(problem(Why::Missing));
         };
-        self.file(name, &bytes, around, depth)
+        let Opened { bytes, path } = opened;
+        self.file(name, &path, &bytes, around, depth)
     }
 
     /// Text belongs to the trait or operator that it stands in, up to the first element in that.

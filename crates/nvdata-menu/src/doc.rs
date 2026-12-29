@@ -77,6 +77,9 @@ pub(crate) struct Node {
 pub struct FileOfMenu {
     /// The name under which it was opened.
     pub name: String,
+    /// The path under which it was opened: the file itself, and not the name as the file that puts it in writes it.
+    /// A file that is not there has none.
+    pub path: String,
     /// How large it is.
     pub bytes: usize,
     /// The place of the file that puts it in; the menu file itself has none.
@@ -110,6 +113,7 @@ impl fmt::Debug for FileOfMenu {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let Self {
             name,
+            path: _,
             bytes,
             from,
             nested,

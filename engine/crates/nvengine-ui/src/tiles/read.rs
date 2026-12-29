@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::sync::Arc;
 
-use nvdata_menu::{Includes, Limits, MenuDoc, MenuProblem, More, Place};
+use nvdata_menu::{Includes, Limits, MenuDoc, MenuProblem, More, Opened, Place};
 use nvsim_menu::join::{Joined, Joining, path_in};
 
 use super::joined::{self, OfMods};
@@ -104,6 +104,10 @@ impl Pieces<'_> {
 
 impl Includes for Pieces<'_> {
     fn open(&mut self, name: &str, from: &str, most: usize) -> Option<Vec<u8>> {
+        self.opened(name, from, most).map(|opened| opened.bytes)
+    }
+
+    fn opened(&mut self, name: &str, from: &str, most: usize) -> Option<Opened> {
         let beside = self.folders.get(from).cloned().unwrap_or_default();
         let folders = FROM.into_iter().chain([beside.as_str()]);
         for folder in folders {
@@ -113,7 +117,8 @@ impl Includes for Pieces<'_> {
                     self.folders.insert(name.to_owned(), folder_of(&path));
                     // The reader says itself that a file is too large, and only needs to see that it is.
                     bytes.truncate(most.saturating_add(1));
-                    return Some(bytes);
+                    // The file was found under this path, and the pieces for it are looked up under it.
+                    return Some(Opened { bytes, path });
                 }
                 Err(NoFile::Missing) => {}
                 // The one that wins is there. Another one in its place would be a menu that nobody made.

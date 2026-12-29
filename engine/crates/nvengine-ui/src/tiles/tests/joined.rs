@@ -105,6 +105,42 @@ fn a_piece_for_a_file_that_no_menu_puts_in_is_named_once_every_menu_was_read() {
 }
 
 #[test]
+fn a_piece_goes_only_into_the_file_that_was_opened_of_two_with_one_name() {
+    // Every menu puts in `made up\mods.xml`, and a mod brings it under two spellings: the engine opens the one of
+    // `menus/prefabs/`, and a piece for the other one stays out of it and is named once every menu was read.
+    let menus = screens::screens(Hand::Right);
+    let folder = Folder::of(&menus);
+    folder.put_as_a_mod(
+        "menus/prefabs/made up/mods.xml",
+        words("Prefab").into_bytes(),
+    );
+    folder.put_as_a_mod("menus/made up/mods.xml", words("Menus").into_bytes());
+    folder.put_as_a_mod("menus/prefabs/good.xml", words("Piece").into_bytes());
+    folder.put(
+        "uio/public/Mod.txt",
+        b"good.xml::@made up\\mods.xml\ntrue".to_vec(),
+    );
+    folder
+        .lists
+        .lock()
+        .unwrap()
+        .push(("Mod".into(), "uio/public/Mod.txt".into()));
+    let mut front = Front::new(Game::NewVegas, Arc::clone(&folder), &menus);
+    front.open(&start_menu());
+    // The piece went into neither of the two files of one name.
+    assert!(!front.words().contains(&"Piece"));
+    front.open(&pause_menu());
+    assert_eq!(of_mods(&front), [""; 0]);
+    front.open(&settings_menu(Game::NewVegas));
+    assert_eq!(
+        of_mods(&front),
+        ["Mod: the piece good.xml is not in menus/made up/mods.xml: \
+no menu that this engine draws puts that file in"
+            .to_owned()]
+    );
+}
+
+#[test]
 fn the_list_for_mods_that_are_not_here_is_one_line() {
     let menus = screens::screens(Hand::Right);
     let folder = Folder::of(&menus);

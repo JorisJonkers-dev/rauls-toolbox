@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use nvdata_menu::{Element, Includes, Limits, MenuDoc, More, Place};
+use nvdata_menu::{Element, Includes, Limits, MenuDoc, More, Opened, Place};
 
 use super::{
     Both, FROM, Installed, Joined, Joining, LeftOut, List, WhyNot, condition, list, path_in,
@@ -49,12 +49,21 @@ struct Pieces<'a> {
 }
 
 impl Includes for Pieces<'_> {
-    fn open(&mut self, name: &str, _: &str, _: usize) -> Option<Vec<u8>> {
-        // As the engine opens a file that a menu puts in: from each folder of FROM in turn (C23).
-        let file = FROM
-            .iter()
-            .find_map(|folder| self.has.files.get(&path_in(folder, name)))?;
-        Some(file.clone().into_bytes())
+    fn open(&mut self, name: &str, from: &str, most: usize) -> Option<Vec<u8>> {
+        self.opened(name, from, most).map(|opened| opened.bytes)
+    }
+
+    fn opened(&mut self, name: &str, _: &str, _: usize) -> Option<Opened> {
+        // As the engine opens a file that a menu puts in: from each folder of FROM in turn (C23), and under the path of
+        // the folder that has it.
+        let (path, file) = FROM.iter().find_map(|folder| {
+            let path = path_in(folder, name);
+            self.has.files.get(&path).map(|file| (path, file))
+        })?;
+        Some(Opened {
+            bytes: file.clone().into_bytes(),
+            path,
+        })
     }
 
     fn more(&mut self, place: &Place<'_>) -> Vec<More> {
@@ -247,6 +256,45 @@ fn a_piece_goes_into_a_file_under_each_spelling_of_its_name() {
         let (shape, out, _) = join(&menu, &has, &mods);
         assert_eq!(shape, "Made(b a)", "{src}");
         assert_eq!(out, [], "{src}");
+    }
+}
+
+#[test]
+fn a_piece_goes_only_into_the_file_that_was_opened_of_two_with_one_name() {
+    // Two files of one name in two of the folders of FROM are two files: the menu opens one of them, and only the
+    // piece for that one goes into it. The piece for the other one stays out.
+    let has = Has::files(&[
+        ("a.xml", "<rect name='a'/>"),
+        ("box.xml", "<rect name='b'/>"),
+        ("..\\box.xml", "<rect name='m'/>"),
+    ]);
+    let mods = [(
+        "Mod",
+        "a.xml::@prefabs\\box.xml\ntrue\na.xml::@box.xml\ntrue",
+    )];
+    for (src, is) in [("box.xml", "Made(b a)"), ("..\\box.xml", "Made(m a)")] {
+        let menu = format!("<menu name='Made'><include src='{src}'/></menu>");
+        let (shape, out, _) = join(&menu, &has, &mods);
+        assert_eq!(shape, is, "{src}");
+        assert_eq!(out, [], "{src}");
+    }
+}
+
+#[test]
+fn a_piece_goes_into_the_one_file_that_is_there_from_each_folder_of_from() {
+    // Only one of the folders of FROM holds the file, and the piece goes into it under the path of that folder.
+    for (file, src, piece) in [
+        ("box.xml", "box.xml", "a.xml::@prefabs\\box.xml"),
+        ("..\\box.xml", "..\\box.xml", "a.xml::@box.xml"),
+        ("..\\..\\box.xml", "..\\..\\box.xml", "a.xml::@..\\box.xml"),
+    ] {
+        let has = Has::files(&[("a.xml", "<rect name='a'/>"), (file, "<rect name='one'/>")]);
+        let menu = format!("<menu name='Made'><include src='{src}'/></menu>");
+        let text = format!("{piece}\ntrue");
+        let mods = [("Mod", &*text)];
+        let (shape, out, _) = join(&menu, &has, &mods);
+        assert_eq!(shape, "Made(one a)", "{file}");
+        assert_eq!(out, [], "{file}");
     }
 }
 

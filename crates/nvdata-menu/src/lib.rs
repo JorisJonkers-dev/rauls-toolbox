@@ -25,7 +25,7 @@ pub use doc::{Added, Content, Element, FileOfMenu, Kind, MenuDoc, number};
 pub use limits::Limits;
 pub use names::{Object, Operator, TRAITS, WORDS};
 pub use problem::{Fault, MenuProblem, Note, Why};
-pub use read::{Includes, More, NoIncludes, Place};
+pub use read::{Includes, More, NoIncludes, Opened, Place};
 pub use source::Source;
 
 /// The text of a file that was written by hand: UTF-8, or the letters of the game's time.
