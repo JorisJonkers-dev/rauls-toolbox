@@ -110,9 +110,16 @@ pub fn defs() -> [SettingDef; 8] {
     ]
 }
 
-/// The face that this word means.
+/// The words of the first schema of the settings file, which one can still say: `auto` meant what `mods` means now, and
+/// `files` what `game` means now.
+const OLD_FACES: [(&str, WhichFace); 2] = [("auto", WhichFace::Auto), ("files", WhichFace::Files)];
+
+/// The face that this word means. A word that nobody knows means the first one above.
 pub fn face(word: &str) -> WhichFace {
-    let face = FACES.iter().find(|(one, _)| *one == word);
+    let face = FACES
+        .iter()
+        .chain(OLD_FACES.iter())
+        .find(|(one, _)| *one == word);
     face.map_or(FACES[0].1, |(_, face)| *face)
 }
 
@@ -140,5 +147,21 @@ pub fn theme(settings: &Settings, game: Game, colours: Option<Palette>) -> Theme
             || look.theme(chosen, clear),
             |own| look.theme_in(own, clear),
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_words_of_the_first_schema_still_mean_the_same_faces() {
+        assert_eq!(face("auto"), WhichFace::Auto);
+        assert_eq!(face("files"), WhichFace::Files);
+        // The words of this schema, and what an unknown word means.
+        assert_eq!(face("game"), WhichFace::Files);
+        assert_eq!(face("mods"), WhichFace::Auto);
+        assert_eq!(face("ours"), WhichFace::Ours);
+        assert_eq!(face("nobody"), WhichFace::Files);
     }
 }

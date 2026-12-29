@@ -45,6 +45,13 @@ pub fn behind(text: f32) -> f32 {
     ((text + OF_THE_SCREEN) / READABLE - OF_THE_SCREEN).max(LEAST)
 }
 
+/// Whether a text of this lightness is read on the darkest ground there is, over white. A colour whose letters cannot
+/// reach it is left out, and the one of the look stands in.
+#[must_use]
+pub fn on_the_darkest(text: f32) -> bool {
+    between(text, LEAST) >= READABLE
+}
+
 /// A dark ground on which a text of a colour can be read, whatever is behind that ground.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Ground {

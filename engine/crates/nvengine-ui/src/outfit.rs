@@ -61,7 +61,7 @@ pub struct Outfit {
 /// How bright the letters are without the focus, beside the point, and of what cannot be used: in percent of the colour of the
 /// game. A game goes down further. The brighter the dimmest of them is, the more of what is behind the page is seen, so what cannot
 /// be used has letters without a glow in place of darker ones.
-const LIGHT: [u8; 3] = [94, 90, 89];
+pub(crate) const LIGHT: [u8; 3] = [94, 90, 89];
 /// How light the thin letters without a glow are in the middle of a stroke, as a part of how light their colour is `[observed]`:
 /// from the pixels of drawn menus of both looks, 1080 lines high.
 pub(crate) const THIN: f32 = 0.94;

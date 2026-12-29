@@ -14,7 +14,9 @@
 use nvdata_ini::Ini;
 use nvplay_contract::game::Game;
 
+use crate::contrast::{self, Ground, READABLE};
 use crate::looks::GameLook;
+use crate::outfit::{LIGHT, THIN};
 use crate::theme::{Colour, Palette};
 
 const SECTION: &str = "Interface";
@@ -63,9 +65,15 @@ fn colour(number: &str) -> Option<Colour> {
 }
 
 fn readable([red, green, blue]: [u8; 3]) -> Option<Colour> {
-    // Nothing can be read in black, so it is a slip of the hand.
+    let colour = Colour([red, green, blue, u8::MAX]);
+    // Nothing can be read in black, so it is a slip of the hand. Nor is a colour that is too dark: the menus dim their
+    // letters, and a ground is only so dark, so such a colour is not read even at its brightest, not on the ground of
+    // `Ground::of` and not as the thin faint letters over the veil. The one of the look stands in.
     let is_black = red < 24 && green < 24 && blue < 24;
-    (!is_black).then_some(Colour([red, green, blue, u8::MAX]))
+    let ground = Ground::of(colour).over_white();
+    let is_bright = contrast::between(contrast::light(colour), ground) >= READABLE;
+    let is_thin = contrast::on_the_darkest(THIN * contrast::light(colour.dimmed(LIGHT[2])));
+    (!is_black && is_bright && is_thin).then_some(colour)
 }
 
 #[cfg(test)]
@@ -90,18 +98,14 @@ mod tests {
                     iSystemColorHUDAltRed=250\niSystemColorHUDAltGreen=1\n\
                     iSystemColorMainMenuRed=1\niSystemColorMainMenuGreen=2\niSystemColorMainMenuBlue=240\n";
         for game in Game::ALL {
-            let look = GameLook::from(game);
-            let own = look.original_palette();
+            let own = GameLook::from(game).original_palette();
             let all = palette(game, &[file, "[Interface]\niSystemColorTerminalRed=20\n"]);
             assert_eq!(all.computer, Colour::solid(0x14_C8_1E));
             // One number of three is missing.
             assert_eq!(all.second, own.second);
             assert_eq!(all.main, own.main);
-            let first = if look.first_screen_is_as_the_display() {
-                own.main
-            } else {
-                Colour::solid(0x01_02_F0)
-            };
+            // The blue of the main menu is too dark to be read as letters, so the one of the look stands in.
+            let first = own.first_screen;
             assert_eq!(all.first_screen, first);
         }
     }
@@ -115,6 +119,21 @@ mod tests {
             for number in numbers {
                 let file = format!("[Interface]\nuHUDColor={number}");
                 assert_eq!(palette(game, &[&file]), own, "{number}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_colour_whose_letters_cannot_be_read_is_left_out() {
+        // Pure red has 4.46 to 1 over its own ground at its brightest, and the grey of 30 is too dark for the thin faint
+        // letters over the veil: neither is read, so the colour of the look stands in.
+        for number in [0xFF00_00FFu32, 0x1E1E_1E00u32] {
+            let file = format!("[Interface]\nuHUDColor={number}\n");
+            for game in Game::ALL {
+                let own = GameLook::from(game).original_palette();
+                let all = palette(game, &[&file]);
+                assert_eq!(all.main, own.main, "{game:?}: {number}");
+                assert_eq!(all.wrist, own.main, "{game:?}: {number}");
             }
         }
     }
