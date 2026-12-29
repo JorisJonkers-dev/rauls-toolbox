@@ -109,7 +109,8 @@ fn run(words: &Words) -> Result<bool, String> {
     })
 }
 
-/// Plays the suite and says what came out. Whoever calls this writes the report when it fails.
+/// Plays the suite, writes the report and says what came out. The report says how the run ended only when nothing can fail any
+/// more, from the exit code the run will have.
 fn plays(
     words: &Words,
     card: &str,
@@ -149,7 +150,6 @@ fn plays(
         println!("The engine warned. {warnings}\n");
     }
     let report = compare::report(&keeps.id(), scenario, &all);
-    let stability = keeps.ends(&report, &table::every_stutter(&all))?;
     let before = match keeps.baseline()? {
         Some(before) => Some(compare::changes(&before, &report)?),
         None => None,
@@ -168,6 +168,7 @@ fn plays(
     }
     println!("The reports are in {}", keeps.folder().display());
     let verdict = table::verdict(&all);
+    let stability = keeps.ends(&report, &table::every_stutter(&all))?;
     println!(
         "{}{}; {}; {}; {} errors; {:.0} s",
         loud.map_or(String::new(), |loud| format!("{loud}; ")),
@@ -177,8 +178,35 @@ fn plays(
         stability.errors,
         begins.elapsed().as_secs_f64()
     );
-    let is_stable = !grows.too_much() && classify(&stability, &Limits::default()).is_pass();
-    Ok(verdict.is_good && !is_slower && is_stable)
+    // The run has measured everything and nothing can fail any more, so it will end by itself: the report is judged as one
+    // that ended cleanly, and only the verdict can still make it not.
+    let mut clean = stability.clone();
+    clean.outcome = Outcome::CleanExit;
+    let is_stable = !grows.too_much() && classify(&clean, &Limits::default()).is_pass();
+    let is_good = verdict.is_good && !is_slower && is_stable;
+    let mut why = Vec::new();
+    if !verdict.is_good {
+        why.push(verdict.text.clone());
+    }
+    if is_slower {
+        why.push("the engine was slower than the baseline".to_owned());
+    }
+    if !is_stable {
+        why.push(if grows.too_much() {
+            format!("the memory grew: {}", grows.says())
+        } else {
+            format!("the run had {} errors", stability.errors)
+        });
+    }
+    keeps.is_over(
+        if is_good {
+            Outcome::CleanExit
+        } else {
+            Outcome::Crash
+        },
+        why.is_empty().then(|| why.join("; ")),
+    );
+    Ok(is_good)
 }
 
 /// How busy the machine was in the last minute.

@@ -10,7 +10,7 @@ use std::fmt;
 
 use nvdiag_contract::benchmark::{BenchmarkReport, Sample};
 use nvdiag_core::benchmark::{Budget, Verdict, compare};
-use nvengine_app::frames::Frame;
+use nvengine_app::frames::{Frame, Stutter};
 
 use crate::table::Took;
 use crate::trip::Measured;
@@ -38,9 +38,18 @@ pub fn report(id: &str, scenario: &str, all: &[Measured]) -> BenchmarkReport {
     report
 }
 
-/// The numbers of one place, each once for every slice.
+/// The numbers of one place, each once for every slice of every round: a run that begins again measures it again.
 fn of_place(place: &Measured) -> Vec<Sample> {
-    let (Some(first), Some(last)) = (place.frames.first(), place.frames.last()) else {
+    place
+        .rounds()
+        .flat_map(|frames| of_round(&place.name, frames, &place.stutters))
+        .collect()
+}
+
+/// The numbers of one round at a place, each once for every slice. A round has its own span, so that no slice holds the time
+/// between two rounds, where the place was not measured at all.
+fn of_round(place: &str, frames: &[Frame], stutters: &[Stutter]) -> Vec<Sample> {
+    let (Some(first), Some(last)) = (frames.first(), frames.last()) else {
         return Vec::new();
     };
     #[expect(clippy::cast_precision_loss, reason = "a few slices")]
@@ -52,15 +61,17 @@ fn of_place(place: &Measured) -> Vec<Sample> {
     )]
     let slice = |frame: &Frame| (((frame.begins - first.begins) / long) as usize).min(SLICES - 1);
     let mut slices = vec![Vec::new(); SLICES];
-    for frame in &place.frames {
+    for frame in frames {
         slices[slice(frame)].push(*frame);
     }
-    let mut stutters = [0_u32; SLICES];
-    for stutter in &place.stutters {
-        stutters[slice(&stutter.frame)] += 1;
+    let is_of_this =
+        |stutter: &&Stutter| (first.begins..=last.begins).contains(&stutter.frame.begins);
+    let mut counted = [0_u32; SLICES];
+    for stutter in stutters.iter().filter(is_of_this) {
+        counted[slice(&stutter.frame)] += 1;
     }
     let mut samples = Vec::new();
-    for (at, (frames, stutters)) in (0_u32..).zip(slices.iter().zip(stutters)) {
+    for (at, (frames, stutters)) in (0_u32..).zip(slices.iter().zip(counted)) {
         let took = Took::of(frames);
         let mut numbers = vec![
             ("half", "ms", took.half),
@@ -72,14 +83,14 @@ fn of_place(place: &Measured) -> Vec<Sample> {
         if let Some(card) = Took::card(frames) {
             numbers.push(("card", "ms", card));
         }
-        for (name, with) in TICKS {
+        for (ticks, with) in TICKS {
             if let Some([took, _]) = Took::by_ticks(frames, with) {
-                numbers.push((name, "ms", took));
+                numbers.push((ticks, "ms", took));
             }
         }
         for (name, unit, value) in numbers {
             samples.push(Sample {
-                metric: format!("{}: {name}", place.name),
+                metric: format!("{place}: {name}"),
                 unit: unit.to_owned(),
                 value,
                 started: format!(
@@ -169,6 +180,14 @@ pub fn changes(before: &BenchmarkReport, now: &BenchmarkReport) -> Result<Vec<Ch
     }
     let mut all = Vec::new();
     for metric in compare(before, now, &budget) {
+        // A baseline of another engine version can have another unit, and no change can be said of it. Silence here would
+        // count a run that cannot be compared as one that was as fast as the baseline.
+        if metric.verdict == Verdict::UnitMismatch {
+            return Err(format!(
+                "the baseline has \"{}\" in another unit",
+                metric.metric
+            ));
+        }
         let (Some(before), Some(now)) = (metric.baseline, metric.candidate) else {
             continue;
         };
@@ -235,6 +254,8 @@ pub fn every(changes: &[Change]) -> String {
 
 #[cfg(test)]
 mod tests {
+    use nvengine_app::frames::Cause;
+
     use super::*;
 
     /// Numbers that jump about like the frames of a real run, the same for each seed.
@@ -269,6 +290,7 @@ mod tests {
         let place = Measured {
             name: "walk".to_owned(),
             frames: frames.collect(),
+            rounds: vec![0],
             passes: Vec::new(),
             stutters: Vec::new(),
             slow: BTreeMap::new(),
@@ -344,5 +366,78 @@ mod tests {
         assert!(now.samples.iter().any(has_no_tick));
         now.samples.retain(|sample| !has_no_tick(sample));
         assert_eq!(changes(&before, &now), Ok(Vec::new()));
+    }
+
+    #[test]
+    fn the_rounds_of_a_soak_are_sliced_one_by_one() {
+        // Two rounds of fifty frames of two milliseconds, a minute apart: the time between them is no slice.
+        let round = |begins: f64| {
+            (0..50)
+                .map(|at| Frame::new(0, begins + f64::from(at) * 2.0, 2.0))
+                .collect::<Vec<_>>()
+        };
+        let mut frames = round(0.0);
+        frames.extend(round(60_000.0));
+        let place = Measured {
+            name: "walk".to_owned(),
+            frames,
+            rounds: vec![0, 50],
+            passes: Vec::new(),
+            stutters: vec![Stutter {
+                frame: Frame::new(0, 40.0, 20.0),
+                usual: 2.0,
+                cause: Cause::Taken,
+                above: 10.0,
+                shares: Vec::new(),
+                read: 0,
+                before: Vec::new(),
+                last: Vec::new(),
+            }],
+            slow: BTreeMap::new(),
+            ticks: 0,
+            work: None,
+            comes: false,
+            there: None,
+            others: None,
+            memory: [0; 2],
+        };
+        let report = report("r", "s", &[place]);
+        let half = |report: &BenchmarkReport| {
+            report
+                .samples
+                .iter()
+                .filter(|sample| sample.metric == "walk: half")
+                .map(|sample| (sample.value, sample.duration_ms))
+                .collect::<Vec<_>>()
+        };
+        let half = half(&report);
+        assert_eq!(half.len(), 2 * SLICES);
+        assert!(
+            half.iter()
+                .all(|(value, long)| *value > 0.0 && *long < 1000),
+            "{half:?}"
+        );
+        // A stutter belongs to the round it happened in, and no other.
+        let stutters: f64 = report
+            .samples
+            .iter()
+            .filter(|sample| sample.metric == "walk: stutters")
+            .map(|sample| sample.value)
+            .sum();
+        assert_eq!(stutters, 1.0);
+    }
+
+    #[test]
+    fn a_number_of_the_baseline_in_another_unit_is_not_unchanged() {
+        let mut before = run(1, 1.0);
+        for sample in &mut before.samples {
+            if sample.metric == "walk: half" {
+                // A baseline of an older engine can have the time in seconds.
+                sample.unit = "s".to_owned();
+                sample.value /= 1000.0;
+            }
+        }
+        let why = changes(&before, &run(2, 1.0)).unwrap_err();
+        assert_eq!(why, "the baseline has \"walk: half\" in another unit");
     }
 }

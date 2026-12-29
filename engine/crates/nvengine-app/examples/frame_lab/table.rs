@@ -354,6 +354,7 @@ mod tests {
         Measured {
             name: name.to_owned(),
             frames: frames.collect(),
+            rounds: vec![0],
             passes: vec![Pass {
                 name: "bloom".to_owned(),
                 took: 0.25,

@@ -185,7 +185,8 @@ impl Keeps {
         said.collect::<Vec<_>>().join("; ")
     }
 
-    /// The end of a run in which everything was measured.
+    /// Writes what a run measured: its benchmark and every stutter. It does not say how the run ended, because a step after this
+    /// one can still fail: [`Keeps::is_over`] says it, from the exit code the run will have.
     pub fn ends(
         &self,
         report: &BenchmarkReport,
@@ -193,7 +194,6 @@ impl Keeps {
     ) -> Result<StabilityReport, String> {
         write(&self.run.join(BENCHMARK), &report.to_json())?;
         write(&self.run.join(STUTTERS), stutters)?;
-        self.is_over(Outcome::CleanExit, None);
         Ok(self.open().report.clone())
     }
 
@@ -305,11 +305,30 @@ mod tests {
         keeps.is_baseline(&run).unwrap();
         assert_eq!(keeps.baseline(), Ok(Some(run.clone())));
         let ended = keeps.ends(&run, "").unwrap();
-        assert_eq!(
-            (ended.outcome, ended.crash_summary),
-            (Outcome::CleanExit, None)
-        );
+        // Writing what was measured does not end the run: a step after it can still fail.
+        assert_eq!(ended.outcome, Outcome::Crash);
         assert!(keeps.folder().join(BENCHMARK).exists());
+        keeps.is_over(Outcome::CleanExit, None);
+        assert_eq!(report(&keeps).outcome, Outcome::CleanExit);
+    }
+
+    #[test]
+    fn a_run_that_fails_after_its_files_are_written_is_not_a_clean_exit() {
+        let folder = TempDir::new("fails-after");
+        let keeps = Keeps::begins(folder.path(), "quick").unwrap();
+        let run = BenchmarkReport::new(&keeps.id(), "quick", "nvengine", "0");
+        keeps.ends(&run, "").unwrap();
+        // A step after the files fails, and the report says how the run really ended.
+        keeps.is_over(
+            Outcome::Crash,
+            Some("the baseline could not be read".to_owned()),
+        );
+        let ended = report(&keeps);
+        assert_eq!(ended.outcome, Outcome::Crash);
+        assert_eq!(
+            ended.crash_summary.as_deref(),
+            Some("the baseline could not be read")
+        );
     }
 
     #[test]

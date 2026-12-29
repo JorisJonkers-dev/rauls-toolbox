@@ -87,6 +87,9 @@ pub struct Step {
 pub struct Measured {
     pub name: String,
     pub frames: Vec<Frame>,
+    /// Where each round of the run begins in `frames`: a run that begins again measures a place again, and the time between
+    /// the rounds belongs to no slice.
+    pub rounds: Vec<usize>,
     pub passes: Vec<Pass>,
     pub stutters: Vec<Stutter>,
     /// The systems that were slow in a stutter, by the number of its frame. Only a program with the feature `systems` knows them.
@@ -106,6 +109,7 @@ pub struct Measured {
 impl Measured {
     /// The same place was measured again.
     pub fn adds(&mut self, again: Self) {
+        self.rounds.push(self.frames.len());
         self.frames.extend(again.frames);
         self.stutters.extend(again.stutters);
         self.slow.extend(again.slow);
@@ -120,6 +124,22 @@ impl Measured {
         let others = self.others.zip(again.others);
         self.others = others.map(|(one, other)| one.max(other));
         self.memory = again.memory;
+    }
+
+    /// The frames of each round, one after another.
+    pub fn rounds(&self) -> impl Iterator<Item = &[Frame]> {
+        let ends = self
+            .rounds
+            .iter()
+            .copied()
+            .skip(1)
+            .map(|end| end.min(self.frames.len()))
+            .chain([self.frames.len()]);
+        self.rounds
+            .iter()
+            .copied()
+            .zip(ends)
+            .map(|(begins, ends)| &self.frames[begins..ends])
     }
 }
 
@@ -317,6 +337,9 @@ impl Trip {
             self.guide().goes_to(step.stop);
         }
         let (mut there, mut quiet) = (None, 0);
+        // The watch keeps only so many frames and stutters, and a step can be long, so what it has judged is taken during
+        // the step and not at its end, or the oldest would be lost.
+        let (mut frames, mut stutters) = (Vec::new(), Vec::new());
         loop {
             let seconds = begins.elapsed().as_secs_f32();
             if seconds >= step.seconds {
@@ -324,6 +347,8 @@ impl Trip {
             }
             self.moves(step, seconds, &mut hand);
             self.shown.app.update();
+            frames.extend(self.watch.takes());
+            stutters.extend(self.watch.stutters());
             if comes && there.is_none() {
                 let is_there = self.guide().is_there() && self.shown.has_all_files();
                 quiet = if is_there { quiet + 1 } else { 0 };
@@ -350,9 +375,9 @@ impl Trip {
         // It looks each millisecond.
         std::thread::sleep(Duration::from_millis(10));
         let is_of_this = |frame: &Frame| (first..=last).contains(&frame.number);
-        let mut frames = self.watch.takes();
+        frames.extend(self.watch.takes());
+        stutters.extend(self.watch.stutters());
         frames.retain(is_of_this);
-        let mut stutters = self.watch.stutters();
         stutters.retain(|stutter| is_of_this(&stutter.frame));
         let slow = stutters.iter().map(|Stutter { frame, .. }| {
             let systems = self.keeps.slow.during(&self.clock, frame);
@@ -364,6 +389,7 @@ impl Trip {
         Ok(Measured {
             name: step.name.clone(),
             frames,
+            rounds: vec![0],
             passes,
             stutters,
             slow,
