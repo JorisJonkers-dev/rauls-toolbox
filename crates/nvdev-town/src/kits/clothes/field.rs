@@ -142,20 +142,30 @@ impl Field {
             let along =
                 |n: usize, step: usize, size: usize| if up[n] { step } else { size - 1 - step };
             let [wide, high, deep] = self.size;
+            // The place of a node in `far` and `near`, and how the place of the neighbour behind it in each way differs
+            // from it, so that the sweep adds instead of working the place out for every node.
+            let flat = wide;
+            let row = wide * high;
+            let way = [1, flat, row];
             for z in 0..deep {
+                let plane = along(2, z, deep);
                 for y in 0..high {
+                    let line = along(1, y, high);
                     for x in 0..wide {
-                        let node = [along(0, x, wide), along(1, y, high), along(2, z, deep)];
+                        let node = [along(0, x, wide), line, plane];
+                        let place = self.node(node);
                         for n in 0..3 {
-                            let mut before = node;
-                            let there = if up[n] {
+                            let behind = if up[n] {
                                 node[n].checked_sub(1)
                             } else {
                                 Some(node[n] + 1).filter(|there| *there < self.size[n])
                             };
-                            let Some(there) = there else { continue };
-                            before[n] = there;
-                            let near = self.near[self.node(before)];
+                            let Some(behind) = behind else { continue };
+                            let near = self.near[if behind == node[n] + 1 {
+                                place + way[n]
+                            } else {
+                                place - way[n]
+                            }];
                             if near != NONE {
                                 self.offer(node, near as usize);
                             }
@@ -237,16 +247,40 @@ impl Field {
         (cell, part, beyond.sqrt() * STEP)
     }
 
+    /// The eight corners of the cell of a point, in the order `[z][y][x]`.
+    /// The corners of the cell of a point, in the order `[z][y][x]`, and where in it the point is.
+    fn around(&self, cell: [usize; 3], place: V) -> ([[[f32; 2]; 2]; 2], V) {
+        let [wide, high, _] = self.size;
+        let base = self.node(cell);
+        let deep = wide * high;
+        let corner = |place: usize| self.far[base + place];
+        let all = [
+            [
+                [corner(0), corner(1)],
+                [corner(wide), corner(wide + 1)],
+            ],
+            [
+                [corner(deep), corner(deep + 1)],
+                [corner(deep + wide), corner(deep + wide + 1)],
+            ],
+        ];
+        #[allow(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "it was moved into the grid"
+        )]
+        let whole = place.map(|n| n as usize);
+        let part = [0, 1, 2].map(|n| place[n] - real(whole[n]));
+        (all, part)
+    }
+
     /// How far a point is from the skin, and the way out of it.
     pub(super) fn far(&self, at: V) -> (f32, V) {
         if self.corners.is_empty() {
             return (f32::MAX, [0.0, 1.0, 0.0]);
         }
-        let (cell, [x, y, z], beyond) = self.cell(at);
-        let node = |a: usize, b: usize, c: usize| {
-            self.far[self.node([cell[0] + a, cell[1] + b, cell[2] + c])]
-        };
-        let all = [0, 1].map(|c| [0, 1].map(|b| [0, 1].map(|a| node(a, b, c))));
+        let (cell, place, beyond) = self.cell(at);
+        let (all, [x, y, z]) = self.around(cell, place);
         let rows = all.map(|two| two.map(|[a, b]| mix(a, b, x)));
         let planes = rows.map(|[a, b]| mix(a, b, y));
         let slope_x = all.map(|two| two.map(|[a, b]| b - a));
@@ -259,6 +293,49 @@ impl Field {
         ];
         (mix(planes[0], planes[1], z) + beyond, unit(out))
     }
+
+    /// How far a point is from the skin, and the way out of it, when the skin comes nearer than `gap`. The value is
+    /// left out when every corner of the cell around the point is at least `gap` away: the field between the corners
+    /// cannot be nearer than the nearest of them, so `far` could not be less than `gap` either.
+    pub(super) fn push(&self, at: V, gap: f32) -> Option<(f32, V)> {
+        if self.corners.is_empty() {
+            return None;
+        }
+        let mut beyond = 0.0;
+        let place = [0, 1, 2].map(|n| {
+            let place = (at[n] - self.low[n]) / STEP;
+            let held = place.clamp(0.0, real(self.size[n] - 1) - 0.001);
+            beyond += (place - held) * (place - held);
+            held
+        });
+        #[allow(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "it was moved into the grid"
+        )]
+        let cell = place.map(|n| n as usize);
+        let (all, [x, y, z]) = self.around(cell, place);
+        if all.iter().flatten().flatten().all(|far| *far >= gap) {
+            return None;
+        }
+        let rows = all.map(|two| two.map(|[a, b]| mix(a, b, x)));
+        let planes = rows.map(|[a, b]| mix(a, b, y));
+        let far = mix(planes[0], planes[1], z) + beyond.sqrt() * STEP;
+        if far >= gap {
+            return None;
+        }
+        let slope_x = all.map(|two| two.map(|[a, b]| b - a));
+        let slope_x = slope_x.map(|[a, b]| mix(a, b, y));
+        let slope_y = rows.map(|[a, b]| b - a);
+        let out = [
+            mix(slope_x[0], slope_x[1], z),
+            mix(slope_y[0], slope_y[1], z),
+            planes[1] - planes[0],
+        ];
+        Some((far, unit(out)))
+    }
+
+
 
     /// The spot of the skin that is nearest to a point.
     pub(super) fn nearest(&self, at: V) -> Option<Near> {

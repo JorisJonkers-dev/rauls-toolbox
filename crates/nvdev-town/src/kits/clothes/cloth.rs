@@ -292,16 +292,18 @@ impl Cloth {
             }
             let at = self.at[point];
             let mut next = (hang.held)(point, at);
+            let with_extra = self.gap[point] + self.extra[point];
             let mut gap = self.gap[point];
             for limb in self.limbs[point] {
-                let (far, out) = form.far(&[*limb], next);
-                if far < gap {
-                    next = plus(next, out, gap - far);
-                    let slid = less(next, before[point]);
-                    let along = plus(slid, out, -dot(slid, out));
-                    before[point] = plus(before[point], along, 0.5);
+                if let Some((far, out)) = form.push(&[*limb], next, gap) {
+                    if far < gap {
+                        next = plus(next, out, gap - far);
+                        let slid = less(next, before[point]);
+                        let along = plus(slid, out, -dot(slid, out));
+                        before[point] = plus(before[point], along, 0.5);
+                    }
                 }
-                gap = self.gap[point] + self.extra[point];
+                gap = with_extra;
             }
             self.at[point] = next;
         }

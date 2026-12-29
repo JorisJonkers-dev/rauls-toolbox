@@ -111,6 +111,16 @@ impl Form {
         }
     }
 
+    /// How far a point is from the nearest of these limbs, and the way out of it, when one of them comes nearer than
+    /// `gap`. What is surely at least `gap` away is left out: it cannot be the nearest when another one is nearer.
+    pub(super) fn push(&self, limbs: &[Limb], at: V, gap: f32) -> Option<(f32, V)> {
+        let near = limbs.iter().filter_map(|limb| self.field(*limb).push(at, gap));
+        near.fold(None, |best: Option<(f32, V)>, one| match best {
+            Some((far, _)) if one.0 >= far => best,
+            _ => Some(one),
+        })
+    }
+
     /// How far a point is from the nearest of these limbs, and the way out.
     pub(super) fn far(&self, limbs: &[Limb], at: V) -> (f32, V) {
         let all = limbs.iter().map(|limb| self.field(*limb).far(at));

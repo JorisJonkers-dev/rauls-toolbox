@@ -160,17 +160,27 @@ fn triangle(canvas: &mut [Pixel], part: &Part, seen: &[V], three: [u32; 3]) {
         end(a[1].min(b[1]).min(c[1])),
         end(a[1].max(b[1]).max(c[1]) + 1.0),
     ];
+    let edges = [(b, c), (c, a), (a, b)];
     for y in top..=bottom {
+        // What each edge contributes stays the same along the row, so it is worked out once.
+        let rows = edges.map(|(from, to)| {
+            let across = to[0] - from[0];
+            let along = to[1] - from[1];
+            let down = real(y) + 0.5 - from[1];
+            (across, along, down, from[0])
+        });
         for x in left..=right {
-            let at = [real(x) + 0.5, real(y) + 0.5];
-            let side = |from: V, to: V| {
-                ((to[0] - from[0]) * (at[1] - from[1]) - (to[1] - from[1]) * (at[0] - from[0]))
-                    / area
-            };
-            let parts = [side(b, c), side(c, a), side(a, b)];
-            if parts.iter().any(|one| *one < 0.0) {
+            let at = real(x) + 0.5;
+            let raw = rows.map(|(across, along, down, from_x)| {
+                across * down - along * (at - from_x)
+            });
+            // A point is outside when an edge says so: with the sign of the area, before the division that the
+            // points inside need.
+            let outside = raw.iter().any(|one| if area > 0.0 { *one < 0.0 } else { *one > 0.0 });
+            if outside {
                 continue;
             }
+            let parts = raw.map(|one| one / area);
             let near = parts[0] * a[2] + parts[1] * b[2] + parts[2] * c[2];
             let pixel = &mut canvas[y * WIDE + x];
             if near > pixel.near {
