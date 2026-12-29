@@ -38,10 +38,10 @@ pub const FRAME: Duration = Duration::from_nanos(16_666_667);
 /// How many ticks go by between the arrival and the picture. Somebody who has a pose is in it by then, a lamp that flickers
 /// does so.
 const TICKS: usize = 90;
-/// In how many of them the camera draws, so that the eye adapts to what it sees, and by how many stops it goes in a second. The
-/// eye goes the same way to the same brightness in however many frames: the stops it moves in one second times the seconds
-/// of the frames that draw. It goes them faster here, so that a software driver has fewer frames to draw. That is as if
-/// somebody had stood there for a while, and no picture depends on the one before it.
+/// In how many of them the camera draws, so that the eye adapts to what it sees, and by how many stops it goes in a second. They
+/// are few, because a software driver is slow, and the eye is fast for that. What a view asks of the eye is less than a stop from
+/// where it rests, so it is there well before the last frame. That is as if somebody had stood there for a while, and no picture
+/// depends on the one before it.
 const SEES: usize = 10;
 const EYE: f32 = 60.0;
 /// So many frames in a row nothing may be on its way, because a file can ask for another one.
