@@ -83,10 +83,15 @@ impl Player {
     }
 }
 
-fn close([left, right]: [f32; 2], [to_left, to_right]: [f32; 2]) {
-    let near = |one: f32, other: f32| (one - other).abs() < 0.01;
-    let both = near(left, to_left) && near(right, to_right);
-    assert!(both, "{left}, {right} and not {to_left}, {to_right}");
+/// Whether what was heard is near enough to count as the same.
+fn near([left, right]: [f32; 2], [to_left, to_right]: [f32; 2]) -> bool {
+    (left - to_left).abs() < 0.01 && (right - to_right).abs() < 0.01
+}
+
+fn close(one: [f32; 2], other: [f32; 2]) {
+    let [left, right] = one;
+    let [to_left, to_right] = other;
+    assert!(near(one, other), "{left}, {right} and not {to_left}, {to_right}");
 }
 
 /// Half a second of an even 0.5 on both sides.
@@ -197,7 +202,16 @@ fn a_live_sound_waits_for_its_samples_and_its_position_is_that_of_what_was_heard
         player.play();
         std::thread::yield_now();
     }
-    close(player.play(), [0.5, 0.25]);
+    // The other thread brings the samples over when it is scheduled, so they are heard only later.
+    let mut last = [0.0, 0.0];
+    for _ in 0..1000 {
+        last = player.play();
+        if near(last, [0.5, 0.25]) {
+            break;
+        }
+        std::thread::yield_now();
+    }
+    close(last, [0.5, 0.25]);
     for _ in 0..20 {
         player.play();
         std::thread::yield_now();

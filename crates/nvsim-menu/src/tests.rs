@@ -1088,7 +1088,7 @@ fn a_hidden_text_is_named_when_another_tile_reads_its_size() {
     assert!(tree.set(asked, "height", 12.0.into()));
     settle_all(&mut tree);
     assert_eq!(number_of(&mut tree, "Menu/_high"), 12.0);
-    assert!(tree.settle().hidden.is_empty());
+    assert_eq!(tree.settle().hidden, []);
     assert!(tree.set(asked, "string", "three".into()));
     assert_eq!(tree.settle().hidden, [asked]);
 

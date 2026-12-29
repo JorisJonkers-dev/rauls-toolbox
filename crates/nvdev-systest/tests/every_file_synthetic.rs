@@ -480,7 +480,7 @@ fn a_menu_is_read_and_what_is_left_out_of_it_is_counted() {
     assert_eq!([of_settings("loose"), of_settings("packed")], [2, 1]);
     assert_eq!(numbers(&table, GAME, "txt")[0], 1);
     let refused = |why| table.number(GAME, [REFUSED_ROWS, "xml", why, ""], "files");
-    assert_eq!(refused("an element is closed while another one is open"), 1);
+    assert_eq!(refused("an element is not closed"), 1);
     assert_eq!(refused("there is no element in it"), 1);
     let left = |what, why| table.number(GAME, [LEFT_OUT_ROWS, what, why, "xml"], "times");
     assert_eq!(left("a file that is put in", "it has no name"), 1);
@@ -704,8 +704,9 @@ fn no_name_and_no_text_of_a_file_is_in_anything_that_is_written() {
     };
     assert_eq!(["tri", "ctl", "spt"].map(read), [2, 2, 2]);
     let row = [KIND_ROWS, "xml", "menu", "nvdata-menu"];
-    let menus = ["part", "refused"].map(|column| table.number(RootKind::Mods, row, column));
-    assert_eq!(menus, [2, 4]);
+    // A closing tag with another name is read, as the original reads it (C67), so the open files are whole.
+    let menus = ["whole", "part", "refused"].map(|column| table.number(RootKind::Mods, row, column));
+    assert_eq!(menus, [2, 2, 2]);
 }
 
 #[test]

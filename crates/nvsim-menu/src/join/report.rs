@@ -105,7 +105,7 @@ impl Joining<'_> {
     #[must_use]
     pub fn left_out(&self, menu: &MenuDoc) -> Vec<LeftOut> {
         let joined = self.joined;
-        let name = menu.menu().and_then(|menu| menu.called());
+        let name = menu.menu().and_then(nvdata_menu::Element::called);
         let name = name.unwrap_or_default().to_lowercase();
         let is_done = |number| self.done.iter().any(|(done, _)| *done == number);
         let left = |number: usize, why| LeftOut {

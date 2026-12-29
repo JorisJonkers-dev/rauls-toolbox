@@ -128,7 +128,7 @@ fn a_list_names_pieces_with_the_condition_under_each() {
             ("four.xml", "menu".into(), Some("tile"), Some("?a::b.esp")),
         ]
     );
-    assert!(list::read("").is_empty());
+    assert_eq!(list::read(""), []);
     assert_eq!(list::read(&"a::b\n".repeat(400_000)).len(), (1 << 20) / 5);
 }
 

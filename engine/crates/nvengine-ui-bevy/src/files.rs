@@ -90,7 +90,9 @@ impl MenuFiles for Mounted {
     fn lists(&self) -> Vec<(String, String)> {
         let is_a_list = |path: &str| {
             let name = path.strip_prefix(LISTS);
-            name.is_some_and(|name| !name.contains('/') && name.ends_with(".txt"))
+            name.is_some_and(|name| {
+                !name.contains('/') && name.to_ascii_lowercase().ends_with(".txt")
+            })
         };
         let lists = self.files.below(LISTS);
         let lists = lists.filter(|path| is_a_list(path));
@@ -132,6 +134,10 @@ fn size_of_a_dds(file: &[u8]) -> Option<[u32; 2]> {
 }
 
 /// Makes the menus anew when the player plays another game or has other files.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "what the menus are made of comes from many places"
+)]
 pub fn follow_the_files(
     files: Option<Res<'_, GameFiles>>,
     playing: Res<'_, Playing>,
