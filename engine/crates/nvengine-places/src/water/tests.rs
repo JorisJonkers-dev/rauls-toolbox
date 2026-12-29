@@ -300,6 +300,33 @@ fn the_far_water_is_that_of_all_other_cells_in_few_sheets() {
     assert_eq!(far(&mut Made::new(None)), []);
 }
 
+/// The water of the world far away stands over the hill, and that of the hill itself lies under its land. The near square
+/// cuts the hill out of every far sheet, so the far water is drawn over it as one of the near cells instead of nowhere.
+#[test]
+fn far_water_over_a_near_cell_whose_own_lies_under_its_land() {
+    let mut made = Made::new(Some(2100.0));
+    let waters = made.see();
+    // The lake is one sheet as ever, and the hill is one of the near cells now, as high as the water far away.
+    assert_eq!(made.cells(), [LAKE_WEST, POND, HILL, OPEN]);
+    let (height, area) = level(of(&waters, HILL));
+    assert!((height - 30.0).abs() < 1.0e-4, "{height}");
+    assert!((area.min.x - 2.0 * SIDE).abs() < 0.01, "{area:?}");
+    assert!((area.width() - SIDE).abs() < 0.01, "{area:?}");
+    // It has the look of the water far away, the very same value as the sheet to the east.
+    let hill = &of(&waters, HILL).look;
+    let east = waters
+        .iter()
+        .find(|(water, _)| *water == WaterId::Far(id(0, EAST)))
+        .unwrap();
+    assert!(Arc::ptr_eq(&hill.0, &east.1.look.0));
+    // From farther away the hill is under the far sheets again, as high as it is here.
+    made.stand([9, 0]);
+    let all = far(&mut made);
+    let over = all.iter().find(|(cell, _)| *cell == POND).unwrap();
+    assert!((over.1 .0 - 30.0).abs() < 1.0e-4, "{all:?}");
+    assert!((over.1 .1.width() - 2.0 * SIDE).abs() < 0.01, "{all:?}");
+}
+
 #[test]
 fn another_game_and_no_game_take_the_water_of_the_one_before_away() {
     let mut made = Made::new(Some(70.0));
@@ -309,3 +336,4 @@ fn another_game_and_no_game_take_the_water_of_the_one_before_away() {
     made.0.world_mut().remove_resource::<RunningGame>();
     assert_eq!(made.see(), []);
 }
+
