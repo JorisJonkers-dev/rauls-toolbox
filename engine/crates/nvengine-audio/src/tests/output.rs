@@ -91,7 +91,10 @@ fn near([left, right]: [f32; 2], [to_left, to_right]: [f32; 2]) -> bool {
 fn close(one: [f32; 2], other: [f32; 2]) {
     let [left, right] = one;
     let [to_left, to_right] = other;
-    assert!(near(one, other), "{left}, {right} and not {to_left}, {to_right}");
+    assert!(
+        near(one, other),
+        "{left}, {right} and not {to_left}, {to_right}"
+    );
 }
 
 /// Half a second of an even 0.5 on both sides.

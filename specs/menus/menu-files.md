@@ -848,7 +848,7 @@ The tutorial says of itself that it is incomplete, and it points to the pages on
 - tried: rung 1: the saved page of the organizer says nothing of it. rung 2: this reading.
 - date: 2026-12-28
 - by: JorisJonkers-dev
-- confidence: high
+- confidence: medium
 - falsified-by: A piece that such a line names and that is not in the menu of the running game although its condition is the word for yes.
 
 ### C70
@@ -860,14 +860,14 @@ The tutorial says of itself that it is incomplete, and it points to the pages on
 - tried: rung 1: the saved page of the organizer says nothing of it. rung 2: this reading.
 - date: 2026-12-28
 - by: JorisJonkers-dev
-- confidence: high
+- confidence: medium
 - falsified-by: A list with a condition of another form that works in the running game.
 
 ### C71
 
 - claim: A piece goes to the end of its tile, so that a property that it sets counts more than that of the file, and of several tiles with one name the first one gets it. The pieces go in by the order of the list of mods, so the last mod counts. A word for a mod holds when that mod has its folder among the pieces of menus: vui+ or darn. A && binds more than a ||. A piece that a menu file puts in by itself, or that two lists name for one place, is there once.
 - tag: hypothesis
-- source: observation:menu-mod-conditions
+- source: none
 - method: worked out from how the pieces are written and from C6 and C27
 - tried: rung 1: the saved page of the organizer says nothing of it. rung 2: menu-mod-files has the forms and not what comes of them. rung 3: asked for in menu-mod-conditions.
 - date: 2026-12-28
@@ -903,24 +903,24 @@ The tutorial says of itself that it is incomplete, and it points to the pages on
 
 - claim: One of the four operators that round (C46) can be the first in an element and have a content or operators of its own. Then it rounds that, since there is no value yet that it could round. A much used menu mod works out the thickness of all its lines this way, as a whole number of dots of the screen.
 - tag: hypothesis
-- source: observation:menu-mod-files
+- source: none
 - method: read as data in the files of the mod: the element has one operator that rounds and nothing before it, a remark beside it says that it is there for lines that are not blurred, and without the content every line would be worked out from 0
 - tried: rung 1: the tutorial has none of the four. rung 2: this reading. What the program does with a content behind a value that is there already is not known: some files of mods write a 0.5 or a 1 there, and it is ignored as before.
 - date: 2026-12-28
 - by: JorisJonkers-dev
-- confidence: medium
+- confidence: low
 - falsified-by: With that mod the lines in the running game are one dot thick at 2560x1440 and not three.
 
 ### C76
 
 - claim: An element whose red, green and blue are worth 255 each has no colour of its own, so it is shown in the colour of the interface that comes from around it. The box of a much used menu mod copies the three to its lines from the element around it, which mostly names none, and the pages of the wrist computer are framed with that box. The fading lines at the corners in the files of New Vegas copy the three in the same way.
 - tag: hypothesis
-- source: observation:menu-mod-files
+- source: none
 - method: read as data in the files of the mod: the lines copy the three, name no colour of the interface, and in the same file of the game they copy none
 - tried: rung 1: the tutorial has red, green and blue and the colour of the interface, and not which of them counts for more. rung 2: this reading. In the files of New Vegas one text alone is given 255 for each without a colour of the interface, in a file that no menu puts in.
 - date: 2026-12-28
 - by: JorisJonkers-dev
-- confidence: medium
+- confidence: low
 - falsified-by: With that mod the frame around the chosen page of the wrist computer is white in the running game.
 
 ### C77
