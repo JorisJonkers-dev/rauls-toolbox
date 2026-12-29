@@ -200,6 +200,12 @@ impl Shown {
             self.app.update();
         }
         self.waits_for_files();
+        // The eye adapts only in a frame that draws, and a frame draws the whole view only
+        // once its shaders are made; before that it adapts to a picture that is not whole,
+        // or not at all. One picture waits for every shader, and no time passes in it, so
+        // the eye stands still until the frames that count begin, on every driver.
+        self.passes(Duration::ZERO);
+        let _ = Picture::of(&mut self.app);
         self.passes(FRAME);
         for tick in 0..TICKS {
             self.draws(tick + SEES >= TICKS);
