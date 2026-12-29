@@ -423,7 +423,7 @@ mod tests {
     fn stands(simulation: &Simulation) -> Option<f32> {
         let (_, first) = simulation.sim().world().subscribe::<ReferenceRow>();
         assert!(first.added.len() < 2);
-        let mut rows = first.added.values();
+        let mut rows = first.added.iter().map(|(_, row)| row);
         Some(rows.next()?.position.xyz()[0])
     }
 
