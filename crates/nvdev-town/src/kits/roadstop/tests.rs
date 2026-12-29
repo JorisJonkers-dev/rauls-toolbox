@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::{diner, kit, station};
 use crate::form::{Point, count, cross, dot, plus};
-use crate::kit::{Kind, MODULE, Map, Name, Piece, Space, Town, View, With, sine_and_cosine};
+use crate::kit::{Kind, MODULE, Map, Name, Piece, Space, State, Town, View, With, sine_and_cosine};
 use crate::write::{Put, Turn, problems};
 
 fn pieces() -> BTreeMap<Name, Piece> {
@@ -300,4 +300,81 @@ fn no_view_costs_more_than_the_kit_may() {
         );
         println!("{says}");
     }
+}
+
+#[test]
+fn each_door_of_a_bay_hangs_at_the_left_edge_of_its_gate() {
+    let town = town();
+    // The bay with the pit carries the worn door, the other one the broken door.
+    for (name, state) in [
+        ("station_bay_4_pit", State::Worn),
+        ("station_bay_4", State::Broken),
+    ] {
+        let mut found = Vec::new();
+        for piece in [name, "station_bay_door"] {
+            let put = town
+                .puts()
+                .iter()
+                .find(|put| {
+                    put.piece.kit == "roadstop"
+                        && put.piece.piece == piece
+                        && put.piece.state == state
+                        && put.space == Space::Open
+                })
+                .unwrap_or_else(|| panic!("{piece} stands in the town"));
+            found.push(put);
+        }
+        let [bay, door] = [&found[0], &found[1]];
+        // The gate of a bay begins 0.914 m from its left edge; the door hangs in it, a hand above the floor.
+        let edge = Turn::new(bay.turn).of([0.914, 0.12, 0.12]);
+        let at = plus(door.at, bay.at, -1.0);
+        let wrong = [0, 1, 2].map(|n| (at[n] - edge[n]).abs());
+        assert!(
+            wrong.iter().all(|far| *far < 1e-3),
+            "the {state:?} door of {name} hangs at {at:?} and not at {edge:?}"
+        );
+    }
+}
+
+#[test]
+#[allow(clippy::float_cmp, reason = "the partners of one depth are the same two points of the ring")]
+fn the_oil_stains_of_a_bay_have_ragged_edges() {
+    let all = pieces();
+    let bay = &all[&Name::new("roadstop", "station_bay_4", State::Worn)];
+    // The stains lie a hair above the floor, and nothing else that high is deep inside the bay.
+    let mut stains: Vec<[f32; 2]> = bay
+        .near
+        .iter()
+        .flat_map(|part| &part.at)
+        .filter(|at| (at[1] - 0.124).abs() < 1e-3 && at[2] > 0.9)
+        .map(|at| [at[0], at[2]])
+        .collect();
+    stains.sort_by(|a, b| a[0].total_cmp(&b[0]).then(a[1].total_cmp(&b[1])));
+    stains.dedup();
+    assert_eq!(stains.len(), 70);
+    stains.sort_by(|a, b| a[1].total_cmp(&b[1]));
+    // Every edge point of a stain has a partner at the same depth: a perfect ellipse puts both at equal ends
+    // of the same middle, and the ragged edge that the cloud asks for does not.
+    let mut sums = Vec::new();
+    let mut n = 0;
+    while n < stains.len() {
+        let end = n + stains[n..].iter().take_while(|at| at[1] == stains[n][1]).count();
+        if end - n == 2 {
+            sums.push(stains[n][0] + stains[n + 1][0]);
+        }
+        n = end;
+    }
+    sums.sort_by(f32::total_cmp);
+    let mut middles = Vec::new();
+    for &sum in &sums {
+        if middles.last().is_none_or(|far: &f32| (sum - far).abs() > 1e-3) {
+            middles.push(sum);
+        }
+    }
+    assert!(
+        middles.len() > 10,
+        "{} middles of {} pairs of edge points: {middles:?}",
+        middles.len(),
+        sums.len()
+    );
 }

@@ -165,7 +165,7 @@ pub(super) fn bus(name: Name) -> Piece {
     }
     for (x, z) in [(3.1, -1.08), (3.1, 1.08), (-2.9, -1.08), (-2.9, 1.08)] {
         let gone = b.gone([0.0, 0.0, 0.2, 0.6]);
-        b.put([x, 0.46 - flat_tyres, z], [FRAC_PI_2, 0.0, 0.0], |b| {
+        b.put([x, 0.62 - flat_tyres, z], [FRAC_PI_2, 0.0, 0.0], |b| {
             b.on(look::enamel(state), look::BLACK, |part| {
                 drum(
                     part,
@@ -404,7 +404,7 @@ pub(super) fn booth(name: Name) -> Piece {
     b.bend(|[_, y, _]| [y * lean, 0.0, y * lean * 0.5]);
     b.dirt_of_the_open();
     let piece = Piece {
-        solid: vec![solid([-0.55, 0.0, 0.3], [0.55, 2.4, 0.55])],
+        solid: vec![solid([-0.55, 0.0, -0.55], [0.55, 2.4, 0.55])],
         ..Piece::new(name)
     };
     b.into_piece(piece)

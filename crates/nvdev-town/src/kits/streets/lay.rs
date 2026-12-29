@@ -459,7 +459,7 @@ impl Laying<'_> {
         // Who comes to the county road stops 12 feet before it.
         let to_road = Arm::new([0.0, begins], -FRAC_PI_2, &[LONG], land);
         let state = self.state(0.6).min(State::Worn);
-        self.put(&name("line_stop", state), to_road.on(1.95, 0.0, 0.0));
+        self.put(&name("line_stop", state), to_road.on(LONG, 0.0, 0.0));
 
         // From Second Street to the south: before every drive stand the numbers of modules from the last one.
         let to_south = Arm::new([0.0, SECOND + REACH], -FRAC_PI_2, &[MODULE; 95], land);
@@ -675,7 +675,7 @@ fn bank(number: u8, south: bool, right: bool) -> &'static str {
 mod tests {
     use std::collections::BTreeMap;
 
-    use super::super::section::{KERB, beside};
+    use super::super::section::{KERB, RADIUS, beside};
     use super::*;
     use crate::kit::{Piece, Put, View, With};
     use crate::write::Turn;
@@ -913,6 +913,28 @@ mod tests {
         let most = super::super::kit().budget().texture_mib as usize * 1024;
         assert!(kib <= most, "{kib} KiB for {} surfaces", kinds.len());
         println!("{kib} KiB for {} surfaces", kinds.len());
+    }
+
+    #[test]
+    fn who_comes_to_the_county_road_stops_twelve_feet_before_it() {
+        let (town, _) = laid();
+        // The stop line on Alder Street, which leaves the county road that goes along X.
+        let line = town
+            .puts()
+            .iter()
+            .find(|put| {
+                put.piece.piece == "line_stop"
+                    && put.at[0].abs() < 1.0
+                    && (-13.0..-5.0).contains(&put.at[2])
+            })
+            .expect("the stop line before the county road");
+        // The bar of paint reaches from the piece to the end of its two feet.
+        let end = on(line, [STOP, 0.0, 0.0]);
+        assert!(
+            (end[2] + WIDE + RADIUS).abs() < 0.02,
+            "the paint ends at {end:?} and not {} m before the county road",
+            -(WIDE + RADIUS)
+        );
     }
 
     #[test]
