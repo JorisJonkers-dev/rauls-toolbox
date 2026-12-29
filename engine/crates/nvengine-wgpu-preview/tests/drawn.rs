@@ -49,7 +49,14 @@ const TESTS: &[(&str, fn())] = &[
 
 const LEFT_OUT: &str = "all_left_out_because_there_is_no_graphics_driver";
 
-const SCREEN: [u32; 2] = [1280, 720];
+/// The screen of the tests that compare pixels. As small as the comparisons allow: a driver without a graphics card draws every
+/// frame, and a quarter of the pixels of a screen is four times less to draw. What the comparisons count is a share of the
+/// pixels, so they say the same at this size.
+const SCREEN: [u32; 2] = [640, 360];
+
+/// The screen of the tests that compare no pixels, only what is drawn and what is left. What they prove does not depend on the
+/// size of the picture, so this is as small as a page that still has a place for the preview.
+const SMALL: [u32; 2] = [320, 180];
 
 /// In so many tests all options are tried.
 const PARTS: usize = 3;
@@ -189,7 +196,7 @@ fn differ_at_all(one: &Picture, other: &Picture) -> usize {
 /// Whoever tries a value and leaves has the game as it was: its picture, where it is seen from, and the value.
 fn leaves() {
     let option = "graphics.style";
-    let mut page = OnThePage::in_a_game(SCREEN);
+    let mut page = OnThePage::in_a_game(SMALL);
     page.takes_no_times();
     let before = Picture::of(&mut page.app);
     let seen_from = *page.app.world().resource::<CameraState>();
@@ -202,9 +209,6 @@ fn leaves() {
     assert!(is_drawn(&tried));
     while page.app.world().resource::<Menus>().0.is_open() {
         page.menus().0.back();
-        page.frame();
-    }
-    for _ in 0..4 {
         page.frame();
     }
     let world = page.app.world();
@@ -228,7 +232,7 @@ fn worlds(page: &mut OnThePage) -> usize {
 }
 
 fn one() {
-    let mut page = OnThePage::new(SCREEN);
+    let mut page = OnThePage::new(SMALL);
     let time = |page: &OnThePage| page.app.world().resource::<Place>().time;
     let time_before = time(&page);
     page.takes_no_times();
