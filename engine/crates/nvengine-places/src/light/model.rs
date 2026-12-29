@@ -97,7 +97,8 @@ impl Models {
     }
 }
 
-/// Asks for the models of the lamps that are in the scene.
+/// Asks for the models of the lamps that are in the scene. A lamp keeps its last known model while its mesh is not there,
+/// because the lamps are seen one ring wider than the meshes: without it its light would jump to the foot of its reference.
 pub(super) fn ask(
     scene: Res<'_, Scene>,
     mut loader: AssetLoader<'_, Shines>,
@@ -110,12 +111,14 @@ pub(super) fn ask(
     let changed = meshes.changed().map(|InstanceId(id)| id);
     models.due.extend(changed.filter(|id| lamps.contains_key(id)));
     for id in std::mem::take(&mut models.due) {
-        let state = meshes.current(InstanceId(id));
-        let Some(state) = state.filter(|_| lamps.contains_key(&id)) else {
+        if !lamps.contains_key(&id) {
             models.waiting.remove(&id);
             if models.of.remove(&id).is_some() {
                 due.insert(id);
             }
+            continue;
+        }
+        let Some(state) = meshes.current(InstanceId(id)) else {
             continue;
         };
         match models.of.get_mut(&id) {

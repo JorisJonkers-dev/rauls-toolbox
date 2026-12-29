@@ -16,9 +16,10 @@ use nvengine_input::InputPlugins;
 use nvengine_loop::LoopPlugins;
 use nvengine_mirror::MirrorPlugins;
 use nvengine_render::place::{DomeState, FogState};
-use nvengine_render::{LightState, RenderPlugins, Scene, light_of_number};
+use nvengine_render::{InstanceId, LightState, RenderPlugins, Scene, light_of_number};
 use nvengine_settings::SettingValue;
 use nvengine_sky::{WeatherDome, WeatherFog};
+use nvengine_world::axes::to_bevy;
 use nvengine_world::WorldPlugins;
 use nvsim_actors::rows::person::PersonRow;
 use nvsim_actors::{FIRST, Look};
@@ -461,6 +462,99 @@ fn a_lamp_shines_from_the_node_that_its_model_has_for_it() {
     let others = vec![(1, row(Some(kinds[0]), 1.0)), (2, row(Some(kinds[2]), 2.0))];
     next.references = vec![delta(vec![], others, &[])];
     settles(&mut app, [(foot + node) / 2.0, foot, foot, foot]);
+}
+
+/// The place of the camera in the middle of a cell of a worldspace, in the axes of the scene. One cell has 4096 units.
+fn in_cell(cell: [f32; 2]) -> Vec3 {
+    to_bevy([cell[0] * 4096.0 + 2048.0, cell[1] * 4096.0 + 2048.0, 0.0])
+}
+
+/// A lamp keeps the model it last had while its mesh is not in the scene. The lamps are seen one ring wider than the
+/// meshes, so without that its light would jump to the foot of its reference and back when the mesh comes.
+#[test]
+fn a_lamp_keeps_its_model_while_its_mesh_is_not_in_the_scene() {
+    let dir = TempDir::new("lamps");
+    let path = "meshes\\made\\torch.nif";
+    let folder = ModFolder::new(dir.path().join("Mod")).file(path, &torch("AttachLight"));
+    let source = AssetSource::mount(&Layers {
+        folders: vec![("Mod".to_owned(), folder.write())],
+        ..Layers::default()
+    });
+    let mut app = app();
+    app.insert_resource(GameFiles(Arc::new(source)));
+    let street = Space::World(id(0, STREET));
+    app.insert_resource(CameraSpace(Some(street)));
+
+    // The lamp and its reference stand in the cell of the camera, one metre to the east, turned a quarter and twice as large.
+    let turn = Turn::new([0.0, 0.0, std::f32::consts::FRAC_PI_2]).unwrap();
+    let lamp = HangingLamp {
+        turn,
+        space: street,
+        ..hangs([70.0, 0.0, 0.0])
+    };
+    let reference = ReferenceRow {
+        base: lamp.lamp,
+        model: Some(path.into()),
+        position: lamp.position,
+        turn,
+        size: Size::new(2.0).unwrap(),
+        space: Some(street),
+        is_disabled: false,
+    };
+    app.world_mut().resource_mut::<Next>().references = vec![delta(vec![(1, reference)], vec![], &[])];
+    let at_first = lamps(&mut app, vec![delta(vec![(1, lamp)], vec![], &[])]);
+    assert_eq!(ids(&at_first), [1]);
+
+    // The light settles at the node of the model, not at the foot of the reference.
+    let node = Vec3::X + 2.0 * Vec3::new(0.0, 2.0, 1.0);
+    let mesh = |app: &App| {
+        app.world()
+            .resource::<Scene>()
+            .frame()
+            .meshes
+            .current(InstanceId(id(0, 1)))
+            .is_some()
+    };
+    let place = |app: &App| {
+        let lamps = shown(app);
+        assert_eq!(lamps.len(), 1);
+        lamps[0].1.place
+    };
+    let settles = |app: &mut App| {
+        let begun = std::time::Instant::now();
+        loop {
+            app.update();
+            let found = place(app);
+            if found.distance(node) < 1e-4 {
+                return;
+            }
+            assert!(begun.elapsed().as_secs() < 60, "{found:?} != {node:?}");
+            std::thread::yield_now();
+        }
+    };
+    settles(&mut app);
+
+    // The camera goes far away: the mesh leaves the scene, and the lamp is out of the view.
+    app.world_mut().resource_mut::<CameraState>().place = in_cell([100.0, 0.0]);
+    app.update();
+    app.update();
+    assert!(!mesh(&app));
+    assert_eq!(shown(&app), []);
+
+    // Five cells away the lamp is in the view again, four cells around and one more, but its mesh is not in the scene.
+    // Its light stays at the node of the model it last had.
+    app.world_mut().resource_mut::<CameraState>().place = in_cell([5.0, 0.0]);
+    app.update();
+    assert!(!mesh(&app));
+    assert!(place(&app).distance(node) < 1e-4);
+
+    // The camera comes back and the mesh with it: the light never left the node.
+    app.world_mut().resource_mut::<CameraState>().place = in_cell([0.0, 0.0]);
+    app.update();
+    assert!(mesh(&app));
+    assert!(place(&app).distance(node) < 1e-4);
+    app.update();
+    assert!(place(&app).distance(node) < 1e-4);
 }
 
 /// The body of the player here.
