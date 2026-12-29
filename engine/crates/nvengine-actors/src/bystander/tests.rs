@@ -196,15 +196,15 @@ fn things(app: &mut App) -> usize {
 #[test]
 fn nobody_of_the_old_game_is_there_in_the_next_one_that_begins_while_its_things_still_go() {
     let [smith, guard, somebody] = [SMITH, GUARD, GONE].map(|local| id(0, local));
-    let stones = (0..9_000).map(|number| stands(0x1000 + number, 7, 9000.0, 1500.0));
+    let stones = (0..9_000).map(|number| stands(0x4000 + number, 7, 9000.0, 1500.0));
     let near = vec![
         stands(SMITH, SOMEBODY, 1000.0, 1500.0),
         stands(GUARD, SOMEBODY, 1200.0, 1500.0),
     ];
     let mut app = app(game_with(near, stones.collect()));
-    // So many things come in parts. The player is a person too, which gets its number in play, and no thing.
+    // So many things come in parts. The player is a person too, which gets its number in play, and a thing like any other.
     let mut frames = 0;
-    while (things(&mut app), found(&mut app).len()) != (9_002, 3) {
+    while (things(&mut app), found(&mut app).len()) != (9_003, 3) {
         assert!(frames < 100, "{} things", things(&mut app));
         pass(&mut app, 17);
         frames += 1;
@@ -228,7 +228,7 @@ fn nobody_of_the_old_game_is_there_in_the_next_one_that_begins_while_its_things_
         vec![stands(SMITH, SOMEBODY, 9000.0, 1500.0)],
     ));
     let mut frames = 0;
-    while things(&mut app) != 3 {
+    while things(&mut app) != 4 {
         let waits = things(&mut app);
         pass(&mut app, 17);
         assert!(things(&mut app) < waits + 3, "the old things do not go");
