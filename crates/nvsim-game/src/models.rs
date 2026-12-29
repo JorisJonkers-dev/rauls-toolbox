@@ -162,8 +162,7 @@ impl Models {
                 return None;
             }
         };
-        let left_out =
-            |error| self.leave_out(path, format!("its bones cannot be read: {error}"));
+        let left_out = |error| self.leave_out(path, format!("its bones cannot be read: {error}"));
         let bones = bones.map_err(left_out).ok();
         let has_any = !bodies.bones.is_empty();
         has_any.then_some(Skeleton { bodies, bones })

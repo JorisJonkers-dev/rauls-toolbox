@@ -159,8 +159,8 @@ impl<K: Ord + Clone, V> Known<K, V> {
         if let Some(known) = self.held().get(key) {
             return known.clone();
         }
-        let made = make().map(Arc::new);
-        self.held().entry(key.clone()).or_insert(made).clone()
+        let value = make().map(Arc::new);
+        self.held().entry(key.clone()).or_insert(value).clone()
     }
 
     /// Whoever panicked with it in his hands left whole entries behind, so it goes on.

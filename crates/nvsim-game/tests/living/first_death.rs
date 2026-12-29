@@ -135,7 +135,10 @@ fn first_deaths(is_ahead: bool) -> (Vec<String>, u64, BTreeMap<&'static str, Sha
 fn the_first_death_opens_no_file_and_ends_as_if_it_had() {
     let (opened, made, plain) = first_deaths(false);
     let needed = [PEOPLES, HOUNDS].map(str::to_owned);
-    assert!(needed.iter().all(|file| opened.contains(file)), "{opened:?}");
+    assert!(
+        needed.iter().all(|file| opened.contains(file)),
+        "{opened:?}"
+    );
     assert_eq!(made, 4, "two skeletons, and two poses of one of them");
 
     let (opened, made, ahead) = first_deaths(true);
