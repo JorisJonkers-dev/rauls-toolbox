@@ -151,6 +151,12 @@ impl FunctionTable {
         self.blocks.get(&code).map(|event| event.name.as_str())
     }
 
+    /// The row of a block event, with every name scripts may use for it.
+    #[must_use]
+    pub fn block_event(&self, code: u16) -> Option<&BlockEvent> {
+        self.blocks.get(&code)
+    }
+
     /// Whether the `Begin` statement of an event carries a parameter block.
     #[must_use]
     pub fn block_has_params(&self, code: u16) -> bool {

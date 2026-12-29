@@ -79,6 +79,30 @@ fn trailers_and_block_events_are_looked_up() {
 }
 
 #[test]
+fn a_block_event_answers_to_its_name_and_its_alias() {
+    let text = "origin = \"example\"\n[[block]]\ncode = 7\nname = \"MadeUpBlock\"\nalias = \"MadeUpStage\"\nsource = \"synthetic\"\n";
+    let table = FunctionTable::from_catalogue(&catalogue(text)).expect("a table");
+    let row = table.block_event(7).expect("the row of 7");
+    assert_eq!(
+        row.names().collect::<Vec<_>>(),
+        ["MadeUpBlock", "MadeUpStage"]
+    );
+    assert_eq!(table.block_name(7), Some("MadeUpBlock"));
+    assert_eq!(table.block_event(99), None);
+}
+
+#[test]
+fn the_built_in_catalogue_gives_onpackageend_as_a_name_of_onpackagedone() {
+    let catalogue = Catalogue::builtin().expect("the built-in catalogue reads");
+    let table = FunctionTable::from_catalogue(&catalogue).expect("a table");
+    let row = table.block_event(0x10).expect("the row of 0x10");
+    assert_eq!(
+        row.names().collect::<Vec<_>>(),
+        ["OnPackageDone", "OnPackageEnd"]
+    );
+}
+
+#[test]
 fn the_built_in_catalogue_makes_a_table() {
     let catalogue = Catalogue::builtin().expect("the built-in catalogue reads");
     let table = FunctionTable::from_catalogue(&catalogue).expect("a table");

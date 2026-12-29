@@ -807,7 +807,7 @@ impl Function {
     }
 }
 
-/// One block event: the number a `Begin` statement carries and the name scripts use for it.
+/// One block event: the number a `Begin` statement carries and the names scripts use for it.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct BlockEvent {
@@ -815,11 +815,24 @@ pub struct BlockEvent {
     pub code: u16,
     /// The name scripts use. Names are compared without regard to case.
     pub name: String,
+    /// The other names that scripts may use for the same event, where the documentation gives them. A row
+    /// writes one name, or a list of names.
+    #[serde(default, deserialize_with = "names")]
+    pub alias: Vec<String>,
     /// Whether the `Begin` statement of this event carries a parameter block.
     #[serde(default)]
     pub params: bool,
     /// The evidence for the row. Required, as for a function.
     pub source: Source,
+}
+
+impl BlockEvent {
+    /// Every name of the event: the name of the row, and then the others.
+    pub fn names(&self) -> impl Iterator<Item = &str> {
+        std::iter::once(&self.name)
+            .chain(&self.alias)
+            .map(String::as_str)
+    }
 }
 
 /// One function group file.
@@ -1026,6 +1039,7 @@ params = [
 [[block]]
 code = 7
 name = "MadeUpBlock"
+alias = "MadeUpStage"
 params = true
 source = "https://docs.example.org/blocks/MadeUpBlock"
 "#;
@@ -1046,6 +1060,10 @@ source = "https://docs.example.org/blocks/MadeUpBlock"
         assert_eq!(group.blocks.len(), 1);
         assert_eq!(group.blocks[0].code, 7);
         assert!(group.blocks[0].params);
+        assert_eq!(
+            group.blocks[0].names().collect::<Vec<_>>(),
+            ["MadeUpBlock", "MadeUpStage"]
+        );
     }
 
     #[test]

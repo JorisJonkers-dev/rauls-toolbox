@@ -304,12 +304,13 @@ impl<'t, 'p> Both<'_, 't, 'p> {
 
     /// The line of a `Begin`. What stands in curly brackets are the variables of a function.
     fn block(&self, bits: &[Bit<'t>], event: u16, args: &[Arg]) -> Fits<()> {
-        // The name of the event comes first. A code that no row names says nothing against the text.
-        if let Some(name) = self.table.block_name(event) {
+        // The name of the event comes first, any name of its row. A code that no row names says nothing
+        // against the text.
+        if let Some(row) = self.table.block_event(event) {
             let is_it = bits
                 .first()
                 .and_then(Bit::word)
-                .is_some_and(|word| word.eq_ignore_ascii_case(name));
+                .is_some_and(|word| row.names().any(|name| word.eq_ignore_ascii_case(name)));
             if !is_it {
                 return Err(Misfit::Statements);
             }

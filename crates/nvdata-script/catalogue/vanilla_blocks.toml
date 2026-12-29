@@ -3,7 +3,8 @@
 # The block types of the game with their numbers. The pages that specs/script/language-script-types-and-blocks.md
 # reads have the names. The numbers, and which types have parameters in a program, are counted in the scripts of the
 # two games (the observation `script-block-codes`). Two numbers in use have no row, because no page has their names.
-# `OnPackageEnd` is another name of `OnPackageDone`.
+# An `alias` is another name of the row's event: `OnPackageEnd` for `OnPackageDone`, `[documented]`,
+# <https://geckwiki.com/index.php?title=OnPackageDone>.
 
 origin = "vanilla"
 
@@ -86,6 +87,7 @@ source = "observation:script-block-codes"
 [[block]]
 code = 0x10
 name = "OnPackageDone"
+alias = "OnPackageEnd"
 params = true
 source = "observation:script-block-codes"
 

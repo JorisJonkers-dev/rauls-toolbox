@@ -117,6 +117,23 @@ name = "GameMode"
 source = "https://docs.example.org/blocks"
 "#;
 
+/// Rows that name two events, one of them by a second name as well.
+const ROWS_WITH_A_BLOCK_WITH_ANOTHER_NAME: &str = r#"origin = "vanilla"
+
+[[block]]
+code = 0x0F
+name = "OnPackageStart"
+params = true
+source = "https://docs.example.org/blocks"
+
+[[block]]
+code = 0x10
+name = "OnPackageDone"
+alias = "OnPackageEnd"
+params = true
+source = "https://docs.example.org/blocks"
+"#;
+
 fn known_with(rows: &str, game: Game) -> Known {
     let files = [("vanilla", GAME_FILE), ("xnvse", EXTENDER_FILE)];
     let names = Names::from_files(FAMILIES, &files).expect("the files read");
@@ -456,6 +473,29 @@ fn a_begin_with_another_event_than_its_bytes_pairs_nothing() {
         (0, "Begin Whatever\nEnd", 0),
         // No row names 7, so the name says nothing against the text.
         (7, "Begin Whatever\nEnd", 1),
+    ] {
+        let ins = [Ins::Begin(event, None), Ins::End];
+        let calls = calls_by(&known, &[(text, &ins)]);
+        assert_eq!(calls.scripts.fitting, fitting, "{text}");
+        if fitting == 0 {
+            assert_eq!(
+                calls.scripts.misfits,
+                [(Misfit::Statements, 1)].into(),
+                "{text}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_begin_with_either_name_of_its_event_pairs_and_with_another_events_name_it_does_not() {
+    let known = known_with(ROWS_WITH_A_BLOCK_WITH_ANOTHER_NAME, Game::NewVegas);
+    for (event, text, fitting) in [
+        (0x10, "Begin OnPackageDone\nEnd", 1),
+        (0x10, "Begin OnPackageEnd\nEnd", 1),
+        (0x10, "Begin ONPACKAGEEND\nEnd", 1),
+        (0x10, "Begin OnPackageStart\nEnd", 0),
+        (0x0F, "Begin OnPackageEnd\nEnd", 0),
     ] {
         let ins = [Ins::Begin(event, None), Ins::End];
         let calls = calls_by(&known, &[(text, &ins)]);
