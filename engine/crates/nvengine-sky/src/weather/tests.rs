@@ -137,9 +137,10 @@ fn on_a_day_whose_sun_stays_low_the_light_does_not_jump_at_noon() {
         TimeOfDay::Sunset => [0.3, 0.4],
         _ => [0.0, 0.0],
     });
-    // A winter day on which the sun gets no higher than these degrees. At its highest point the two sides
-    // of the noon give the same light, and just below it nearly the same.
-    for highest in [3.0, 7.0, 9.0, 13.0] {
+    // A winter day on which the sun gets no higher than these degrees, and days whose sun stays at or
+    // below the horizon. At the highest point the two sides of the noon give the same light, and just
+    // below it nearly the same.
+    for highest in [3.0, 7.0, 9.0, 13.0, 0.0, -6.0] {
         for below in [0.0, 0.01] {
             let height = highest - below;
             let [before, after] =

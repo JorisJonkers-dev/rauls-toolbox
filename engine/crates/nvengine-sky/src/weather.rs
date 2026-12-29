@@ -156,9 +156,12 @@ impl SunPlace {
             let share = on_the_way(LOW, HIGH);
             // On a day on which the sun does not get this high, the low time keeps no share at the highest
             // point of the day, so that the colours of the rising and of the setting sun meet there and do
-            // not jump at noon.
+            // not jump at noon. On a day whose sun stays at or below the horizon the way to that point is
+            // measured over LOW degrees, so that nothing is divided by zero.
             let rest = if self.highest > 0.0 && self.highest <= HIGH {
                 ((1.0 - share) * (1.0 - self.height / self.highest)).clamp(0.0, 1.0)
+            } else if self.highest <= 0.0 {
+                ((1.0 - share) * (self.highest - self.height) / LOW).clamp(0.0, 1.0)
             } else {
                 1.0 - share
             };
