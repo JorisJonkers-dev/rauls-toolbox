@@ -150,6 +150,8 @@ fn plays(
         println!("The engine warned. {warnings}\n");
     }
     let report = compare::report(&keeps.id(), scenario, &all);
+    // What was measured is written first, so that a comparison that fails does not lose it.
+    let stability = keeps.ends(&report, &table::every_stutter(&all))?;
     let before = match keeps.baseline()? {
         Some(before) => Some(compare::changes(&before, &report)?),
         None => None,
@@ -168,7 +170,6 @@ fn plays(
     }
     println!("The reports are in {}", keeps.folder().display());
     let verdict = table::verdict(&all);
-    let stability = keeps.ends(&report, &table::every_stutter(&all))?;
     println!(
         "{}{}; {}; {}; {} errors; {:.0} s",
         loud.map_or(String::new(), |loud| format!("{loud}; ")),
