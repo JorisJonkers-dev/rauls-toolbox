@@ -123,3 +123,90 @@ fn rings(cell: CellKey, far: i32) -> impl Iterator<Item = (u32, CellKey)> {
         Some((ring, CellKey { grid, ..cell }))
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use nvdata_testkit::plugin_file::{GroupSpec, PluginFile, RecordSpec};
+    use nvsim_physics::{Body, Motion, Rules, Wish, seconds_per_tick, step_body};
+    use nvsim_testkit::records::{self, WORLD, healthy, joins};
+    use nvsim_testkit::{Plugins, id};
+    use nvsim_world::stores::attended::CENTRES;
+
+    use super::*;
+    use crate::made_models::{STATIC, blocks, file};
+    use crate::testing::{lab, simulation};
+
+    const CRATE: u32 = 7;
+    const PERSON: u32 = 8;
+
+    /// A world with one cell: a crate in it, and a person to play.
+    fn plugins() -> Plugins {
+        let stat = RecordSpec::new(b"STAT", CRATE).sub(b"MODL", b"crate.nif\0");
+        let person = healthy(RecordSpec::new(b"NPC_", PERSON), 100);
+        let mut plugin = PluginFile::new();
+        for record in [stat, person] {
+            plugin = plugin.group(GroupSpec::top(&record.sig).record(record));
+        }
+        // A crate that is not turned, so that its box stands as it is drawn.
+        let data = [8.0f32, 8.0, 0.0, 0.0, 0.0, 0.0].map(f32::to_le_bytes);
+        let crate_ = RecordSpec::new(b"REFR", 0x10)
+            .sub(b"NAME", &CRATE.to_le_bytes())
+            .sub(b"DATA", &data.concat());
+        let plugin = plugin.group(records::world(vec![vec![crate_]]));
+        Plugins::from_files(&[("Base.esm", plugin)])
+    }
+
+    /// Makes everything that is needed soon.
+    fn make_all(needed: &mut NeededSoon, game: &Simulation) {
+        let mut made = 0;
+        while let Some(piece) = needed.next(game) {
+            piece.make();
+            made += 1;
+            assert!(made < 1000, "the same piece comes again after it was made");
+        }
+    }
+
+    #[test]
+    fn a_cell_asked_before_the_models_are_there_is_asked_anew() {
+        let mut game = simulation(&plugins());
+        // A player comes in, so that the cells around him are asked.
+        lab::send(&mut game, 1, joins(0, PERSON, [100.0, 100.0, 40.0]).into());
+        game.sim_mut().run(1, |_| ());
+        let centres = game.sim().world().stores().get(CENTRES);
+        assert_eq!(centres.iter().count(), 1);
+
+        // What is needed soon is asked and made before anybody says where the files are.
+        let mut needed = NeededSoon::default();
+        make_all(&mut needed, &game);
+
+        // Then the models come, and what is needed soon is asked and made again.
+        let bytes = file(&blocks(&[([-5.0; 3], [5.0; 3])], STATIC), None);
+        let game = game.with_models(move |_| Ok(bytes.clone()));
+        make_all(&mut needed, &game);
+
+        // The crate is solid now, and a body is held by it and not by the land alone.
+        let world = game.sim().world();
+        game.ground.look(world);
+        let cell = CellKey {
+            space: id(0, WORLD),
+            grid: Some([0, 0]),
+        };
+        assert_eq!(game.ground.contents(world, cell).things.len(), 1);
+        let solids = game.ground.around(world, cell);
+        let mut body = Body {
+            at: [8.0, 8.0, 40.0],
+            motion: Motion::default(),
+        };
+        for _ in 0..60 {
+            body = step_body(
+                body,
+                Wish::default(),
+                &Rules::default(),
+                seconds_per_tick(),
+                &solids,
+            );
+        }
+        // The top of the crate is at 5, and the land under it is lower.
+        assert!((body.at[2] - 5.0).abs() < 0.2, "{body:?}");
+    }
+}
