@@ -60,6 +60,11 @@ impl Converter for SkinConverter {
             ..SkinnedModel::default()
         };
         for mut part in figure.parts {
+            // As in `standing`: a part without a shader is not drawn and is counted under the same name.
+            if !is_seen(&part.part) {
+                model.gaps.add(WITHOUT_A_SHADER);
+                continue;
+            }
             model.names.push(std::mem::take(&mut part.name));
             let moved = Moved::of(part, &rest);
             // The bones have the place of the part, so its corners stay in its own space.
@@ -459,11 +464,17 @@ mod tests {
         });
         figure.parts.push(blind);
         let ctx = ConvertCtx::new(());
-        let mut model = NifConverter::convert(&made::file(&figure), &ctx).unwrap();
+        let bytes = made::file(&figure);
         let mut expected = Gaps::default();
         expected.add(WITHOUT_A_SHADER);
+        let mut model = NifConverter::convert(&bytes, &ctx).unwrap();
         assert_eq!(model.gaps(), Some(&expected));
         assert_eq!(model.take_drafts().len(), 1);
+        let model = SkinConverter::convert(&bytes, &ctx).unwrap();
+        assert_eq!(model.gaps(), Some(&expected));
+        assert_eq!(model.drafts.len(), 1);
+        assert_eq!(model.names.len(), 1);
+        assert_eq!(model.bones.len(), 1);
     }
 
     #[test]
