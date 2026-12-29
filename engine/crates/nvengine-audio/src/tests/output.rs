@@ -65,12 +65,17 @@ impl Player {
 
     /// Plays on for a twentieth of a second and gives the loudest moment of each side near its end.
     fn play(&mut self) -> [f32; 2] {
+        self.loudest(600)
+    }
+
+    /// Plays on for a twentieth of a second and gives the loudest moment of each side from this number on.
+    fn loudest(&mut self, from: usize) -> [f32; 2] {
         let mut out = [0.0; 800];
         let device = self.0.device().0.as_mut().unwrap().get_mut().unwrap();
         device.on_start_processing();
         device.process(&mut out, 2);
         let mut loudest = [0.0_f32; 2];
-        for sides in out[600..].chunks(2) {
+        for sides in out[from..].chunks(2) {
             for (loudest, side) in loudest.iter_mut().zip(sides) {
                 *loudest = loudest.max(side.abs());
             }
@@ -191,13 +196,15 @@ fn a_live_sound_waits_for_its_samples_and_its_position_is_that_of_what_was_heard
     }
     assert_eq!(at(&player), Duration::ZERO, "nothing was heard yet");
 
-    // Half a second. Another thread takes it, and nobody knows when.
+    // Half a second. Another thread takes it, and nobody knows when and in how many pieces.
     *tap.samples.lock().unwrap() = vec![[0.5, 0.25]; 4000];
-    while at(&player) == Duration::ZERO {
-        player.play();
+    let mut loudest = [0.0_f32; 2];
+    while at(&player) < Duration::from_millis(250) {
+        let [left, right] = player.loudest(0);
+        loudest = [loudest[0].max(left), loudest[1].max(right)];
         std::thread::yield_now();
     }
-    close(player.play(), [0.5, 0.25]);
+    close(loudest, [0.5, 0.25]);
     for _ in 0..20 {
         player.play();
         std::thread::yield_now();
