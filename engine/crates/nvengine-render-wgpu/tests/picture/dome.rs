@@ -258,5 +258,5 @@ fn stars(shown: &mut Shown, up: &CameraState) {
     is(with(shown, up, night(Some(above))), without);
     let beside = with(shown, up, night(Some(Vec3::new(0.1, 1.0, 0.0).normalize())));
     assert!(number(beside).x > number(without).x + 0.1);
-    shown.keeps_what_is_bright(false);
+    // The camera keeps what is bright, as the scene has it everywhere: whoever comes later mixes by the numbers.
 }

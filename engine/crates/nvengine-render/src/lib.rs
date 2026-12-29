@@ -25,7 +25,7 @@ use bevy::app::{App, Plugin, PluginGroup, PluginGroupBuilder, Update};
 use bevy::ecs::schedule::{IntoScheduleConfigs, SystemSet};
 use nvengine_loop::Stage;
 
-pub use backend::{MaterialModel, RenderBackend, RenderCaps, Renderer, StillToCome};
+pub use backend::{MaterialModel, OnTheCard, RenderBackend, RenderCaps, Renderer, StillToCome};
 pub use builder::{Scene, SceneStage};
 pub use figure::{
     FaceNumbers, FigureState, Figures, ModelChanges, PartsOf, PlainPart, Shape, SkinModel,
