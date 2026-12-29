@@ -204,7 +204,7 @@ fn plays(
         } else {
             Outcome::Crash
         },
-        why.is_empty().then(|| why.join("; ")),
+        (!why.is_empty()).then(|| why.join("; ")),
     );
     Ok(is_good)
 }
