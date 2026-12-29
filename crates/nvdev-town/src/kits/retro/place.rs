@@ -46,7 +46,7 @@ impl Set<'_> {
 
     /// A thing of the kit `things`, when that kit is one of the town.
     fn thing(&mut self, piece: &str, state: State, at: Frame) {
-        if there("things") {
+        if self.town.has_kit("things") {
             self.town.put(
                 &Name::new("things", piece, state),
                 self.on.on(at),
@@ -70,6 +70,7 @@ pub(super) fn everything(map: &Map, town: &mut Town) {
 /// kettle, and a chair for the evenings before the door.
 fn the_coach(town: &mut Town) {
     use State::{Broken, Worn};
+    let things = town.has_kit("things");
     let mut set = Set { town, on: COACH };
     set.put("coach_9", Worn, Frame::default());
     let retro = |piece: &str, state| Name::new("retro", piece, state);
@@ -95,7 +96,7 @@ fn the_coach(town: &mut Town) {
     ] {
         set.thing(piece, state, Frame::at(x, 0.0, z).yaw(yaw));
     }
-    if !there("things") {
+    if !things {
         return;
     }
     for (piece, state, at, yaw) in [
@@ -114,11 +115,6 @@ fn the_coach(town: &mut Town) {
         let name = Name::new("things", piece, state);
         set.within(&name, Frame::at(at[0], at[1], at[2]).yaw(yaw));
     }
-}
-
-/// Whether this kit is one of the town.
-fn there(kit: &str) -> bool {
-    crate::kits::all().iter().any(|(name, _)| *name == kit)
 }
 
 /// A telephone beside the coach, which leans as the ground let go of it. Somebody was still speaking when the line went dead.

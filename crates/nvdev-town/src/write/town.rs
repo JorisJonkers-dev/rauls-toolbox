@@ -49,6 +49,8 @@ pub struct Town {
     map: Map,
     puts: Vec<Put>,
     rooms: Vec<&'static str>,
+    /// The kits that were asked for, and none other.
+    asked: BTreeSet<&'static str>,
     /// Those that a kit has made, and not only asked for.
     made: BTreeSet<&'static str>,
     people: Vec<(Person, Frame, Space)>,
@@ -63,6 +65,7 @@ impl Town {
             map,
             puts: Vec::new(),
             rooms: Vec::new(),
+            asked: BTreeSet::new(),
             made: BTreeSet::new(),
             people: Vec::new(),
             records: Vec::new(),
@@ -129,6 +132,12 @@ impl Town {
             self.rooms.len() - 1
         });
         Space::Room(u32::try_from(number).expect("a town has few rooms"))
+    }
+
+    /// Whether a kit is one of those that were asked for, so a piece of it can stand in the town.
+    #[must_use]
+    pub fn has_kit(&self, kit: &str) -> bool {
+        self.asked.contains(kit)
     }
 
     /// Whether a kit has made the room with this name.
@@ -308,6 +317,7 @@ pub(super) fn made(kits: &[&dyn Kit], with: &With) -> Made {
     let map = Map::tamarisk();
     let (mut all, mut brought) = (Vec::new(), Vec::new());
     let mut town = Town::new(map.clone());
+    town.asked = kits.iter().map(|kit| kit.name()).collect();
     let mut found = Vec::new();
     let mut ids: BTreeMap<u32, &str> = BTreeMap::new();
     let mut names = BTreeSet::new();
