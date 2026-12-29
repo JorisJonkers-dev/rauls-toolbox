@@ -1,0 +1,52 @@
+[package]
+name = "nvdev-town"
+description = "A made-up desert town of the 1950s, built by code from kits of pieces and written as a plugin and an archive"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+build = "build.rs"
+
+# Why a crate of its own: a town joins the writers of several families with the materials of `nvdev-materials`, and no
+# testkit of one family may. `nvdev-synth` makes small installs for tests; this is one large place to look at.
+[package.metadata.raul]
+role = "support"
+
+# All that the kits and the way to the files take, so that no builder of a kit changes this file and the lock:
+# - nvbase-digest, nvbase-fetch, nvbase-jobs: a source with an address and a digest is fetched when somebody asks (people)
+# - nvdata-face: the three files of a face (people)
+# - nvdata-land, nvdata-nif, nvdata-testkit, nvsim-testkit, serde_json: the plugin, the archive and the views
+[dependencies]
+nvbase-digest = { path = "../nvbase-digest" }
+nvbase-fetch = { path = "../nvbase-fetch" }
+nvbase-jobs = { path = "../nvbase-jobs" }
+nvdata-face = { path = "../nvdata-face" }
+nvdata-land = { path = "../nvdata-land", features = ["writer"] }
+nvdata-nif = { path = "../nvdata-nif" }
+nvdata-testkit = { path = "../nvdata-testkit" }
+nvdev-materials = { path = "../nvdev-materials" }
+nvsim-testkit = { path = "../nvsim-testkit" }
+serde_json.workspace = true
+workspace-hack = { version = "0.0.0", path = "../../workspace-hack" }
+
+[dev-dependencies]
+nvdata-bsa = { path = "../nvdata-bsa" }
+nvdata-dds = { path = "../nvdata-dds" }
+nvdata-esm = { path = "../nvdata-esm" }
+nvdata-records = { path = "../nvdata-records" }
+tempfile.workspace = true
+
+[build-dependencies]
+nvbase-discover = { path = "../nvbase-discover" }
+
+# Nothing uses these yet. The ticket next to each brings the use and takes the line out.
+[package.metadata.cargo-machete]
+ignored = [
+    "nvbase-fetch",  # #712
+    "nvbase-jobs",   # #712
+    "nvdata-face",   # #712
+]
+
+[lints]
+workspace = true

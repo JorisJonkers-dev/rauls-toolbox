@@ -2248,6 +2248,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvdev-town"
+version = "0.0.0"
+dependencies = [
+ "nvbase-digest",
+ "nvbase-discover",
+ "nvbase-fetch",
+ "nvbase-jobs",
+ "nvdata-bsa",
+ "nvdata-dds",
+ "nvdata-esm",
+ "nvdata-face",
+ "nvdata-land",
+ "nvdata-nif",
+ "nvdata-records",
+ "nvdata-testkit",
+ "nvdev-materials",
+ "nvsim-testkit",
+ "serde_json",
+ "tempfile",
+ "workspace-hack",
+]
+
+[[package]]
 name = "nvdiag-api"
 version = "0.0.0"
 dependencies = [
