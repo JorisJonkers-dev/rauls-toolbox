@@ -210,8 +210,7 @@ impl Files<'_> {
 
     /// Whether so much is missing that nobody should see it come.
     fn are_many(&self) -> bool {
-        let cells = self.near.as_ref().is_some_and(|near| near.coming() > 0);
-        self.left() > 0 || cells || self.unseen() > FEW
+        self.left() > 0 || self.unseen() > FEW
     }
 }
 
