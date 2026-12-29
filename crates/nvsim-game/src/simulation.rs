@@ -239,13 +239,15 @@ impl Simulation {
     /// game, such as `meshes\\made\\up.nif`, whose capitals do not count. It is called before the first tick or in it, on
     /// every machine of a session, and then once for each model.
     ///
-    /// Without it only the land holds a body.
+    /// Without it only the land holds a body. What was worked out before it is worked out anew, so that asking before it
+    /// changes no answer after it.
     #[must_use]
     pub fn with_models(
         self,
         read: impl Fn(&str) -> io::Result<Vec<u8>> + Send + Sync + 'static,
     ) -> Self {
         self.ground.models().read_with(read);
+        self.ground.forget();
         self
     }
 

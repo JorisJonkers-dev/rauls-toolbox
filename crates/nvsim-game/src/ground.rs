@@ -103,7 +103,8 @@ impl Ground {
         self.index().look(now);
     }
 
-    /// Forgets who is where. The stores are others now, and they do not say what is different.
+    /// Forgets who is where, and with it every list of what is solid that was worked out. The stores are others now, or
+    /// the models are readable now, and neither says what is different.
     pub fn forget(&self) {
         *self.index() = Index::default();
     }
