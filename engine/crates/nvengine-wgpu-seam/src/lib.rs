@@ -28,6 +28,7 @@ pub mod pane;
 mod view;
 
 use bevy::app::{App, Plugin, PluginGroup, PluginGroupBuilder, PostUpdate, Update};
+use bevy::asset::AssetEventSystems;
 use bevy::ecs::schedule::{IntoScheduleConfigs, SystemSet};
 use bevy::shader::load_shader_library;
 use nvengine_loop::Stage;
@@ -56,7 +57,9 @@ impl Plugin for SeamPlugin {
             .init_resource::<ViewValues>()
             .init_resource::<ViewBuffer>()
             .configure_sets(Update, PartSystems.after(Stage::Present))
-            .add_systems(PostUpdate, (camera::equip, view::send));
+            // Bevy tells the drawing after this which buffers are others. Whoever comes later is seen one picture later.
+            .add_systems(PostUpdate, view::send.before(AssetEventSystems))
+            .add_systems(PostUpdate, camera::equip);
         movement::add(app);
         normals::add(app);
     }
