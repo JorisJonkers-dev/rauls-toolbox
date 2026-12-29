@@ -37,7 +37,8 @@ use crate::stage::{Stage, file, find, put, side, with_model};
 use crate::tour::Round;
 use crate::views;
 
-const SIZE: [u32; 2] = [160, 90];
+/// A small picture, so that a software driver does not need long for one: a quarter of the pixels of the size before.
+const SIZE: [u32; 2] = [80, 45];
 
 const SOMEBODY: u32 = 0x10;
 const RED: u32 = 0x11;
@@ -152,9 +153,10 @@ fn shown(play: nvengine_app::Play) -> Shown {
     Shown::new(play, SIZE, Look::Original, Quality::Low).unwrap()
 }
 
-/// Which board is in the middle of a picture.
+/// Which board is in the middle of a picture. The ray through the middle of a picture is the same at every size.
 fn board_in(picture: &Image) -> Option<u32> {
-    let middle = SIZE[1] / 2 * SIZE[0] + SIZE[0] / 2;
+    let [width, height] = picture.size;
+    let middle = height / 2 * width + width / 2;
     let [red, _, blue] = picture.pixels[middle as usize].map(i32::from);
     match red - blue {
         20.. => Some(RED),
@@ -318,19 +320,23 @@ fn the_eye_has_adapted_to_a_view_whatever_was_seen_before() {
     }
     let folder = TempDir::new("eye");
     let town = town(&folder);
-    let bright = |views: &[&str], adapts: &str| {
-        let look = Look::Beautiful;
-        let mut shown = Shown::new(town.play.clone(), SIZE, look, Quality::Medium).unwrap();
-        set(shown.app.world_mut(), "graphics.auto-exposure", adapts).unwrap();
-        for name in views {
-            shown.goes_to(stop(&town, name).unwrap()).unwrap();
-        }
+    // One game serves all four pictures: it begins without the eye, so the first view is seen
+    // plainly, and then the eye comes on and is fresh, as in a game that began with it. The
+    // dark room comes before the bright view is seen again, so the eye has to adapt back to it.
+    let look = Look::Beautiful;
+    let mut shown = Shown::new(town.play.clone(), SIZE, look, Quality::Medium).unwrap();
+    set(shown.app.world_mut(), "graphics.auto-exposure", "false").unwrap();
+    let bright = |shown: &mut Shown, name| {
+        shown.goes_to(stop(&town, name).unwrap()).unwrap();
         Pixels::of(&shown.picture()).mean
     };
-    let alone = bright(&["red-board"], "true");
-    let after = bright(&["room", "red-board"], "true");
+    let plain = bright(&mut shown, "red-board");
+    set(shown.app.world_mut(), "graphics.auto-exposure", "true").unwrap();
+    let alone = bright(&mut shown, "red-board");
+    let _ = bright(&mut shown, "room");
+    let after = bright(&mut shown, "red-board");
     assert!((alone - after).abs() < 1.0, "{alone} and {after}");
-    let plain = bright(&["red-board"], "false");
+    // Without the eye the same view is another brightness.
     assert!((alone - plain).abs() > 3.0, "{alone} and {plain}");
 }
 

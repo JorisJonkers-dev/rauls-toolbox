@@ -38,10 +38,12 @@ pub const FRAME: Duration = Duration::from_nanos(16_666_667);
 /// How many ticks go by between the arrival and the picture. Somebody who has a pose is in it by then, a lamp that flickers
 /// does so.
 const TICKS: usize = 90;
-/// In how many of them the camera draws, so that the eye adapts to what it sees, and by how many stops it goes in a second. That
-/// is as if somebody had stood there for a while, and no picture depends on the one before it.
-const SEES: usize = 30;
-const EYE: f32 = 20.0;
+/// In how many of them the camera draws, so that the eye adapts to what it sees, and by how many stops it goes in a second. They
+/// are few, because a software driver is slow, and the eye is fast for that. What a view asks of the eye is less than a stop from
+/// where it rests, so it is there well before the last frame. That is as if somebody had stood there for a while, and no picture
+/// depends on the one before it.
+const SEES: usize = 10;
+const EYE: f32 = 60.0;
 /// So many frames in a row nothing may be on its way, because a file can ask for another one.
 const QUIET: usize = 8;
 /// After how many frames somebody who goes to a place has to be there.
@@ -200,6 +202,12 @@ impl Shown {
             self.app.update();
         }
         self.waits_for_files();
+        // The eye adapts only in a frame that draws, and a frame draws the whole view only
+        // once its shaders are made; before that it adapts to a picture that is not whole,
+        // or not at all. One picture waits for every shader, and no time passes in it, so
+        // the eye stands still until the frames that count begin, on every driver.
+        self.passes(Duration::ZERO);
+        let _ = Picture::of(&mut self.app);
         self.passes(FRAME);
         for tick in 0..TICKS {
             self.draws(tick + SEES >= TICKS);
