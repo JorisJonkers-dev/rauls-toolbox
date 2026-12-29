@@ -70,8 +70,8 @@ impl Around<Any> for World {
         let (space, room) = room_of(space);
         let limbs = self.0.limbs(change.forms(), body);
         // Only until the fall begins: then somebody else can have the seat.
-        let seat = change.read(SEATS).get(body).zip(limbs.as_ref());
-        let on = seat.map(|(seat, limbs)| self.0.fell_off(change.forms(), body, seat, limbs));
+        let seat = change.read(SEATS).get(body).filter(|_| limbs.is_some());
+        let on = seat.map(|seat| self.0.fell_off(change.forms(), body, seat));
         Some(Limp {
             space,
             room,

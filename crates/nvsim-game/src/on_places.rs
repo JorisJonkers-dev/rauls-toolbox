@@ -31,7 +31,7 @@ use crate::parts::Parts;
 mod postures;
 
 use postures::Begins;
-pub use postures::Postures;
+pub use postures::posture_in;
 
 /// What the node is called whose movement is not that of the body over the ground, behind the name of the root.
 const NOT_THE_ROOT: &str = " NonAccum";
@@ -169,9 +169,9 @@ fn ends_in(models: &Models, path: &str, is_late: bool) -> Option<Ends> {
     motion_in(models, path, is_late).map(|(ends, _)| ends)
 }
 
-/// Where the animation with this path has the nodes of a skeleton in its first moment.
+/// Where the animation with this path has the nodes of a skeleton in its first moment. Whoever asks says it when he is late.
 fn begins_in(models: &Models, path: &str) -> Option<Arc<Begins>> {
-    motion_in(models, path, true).map(|(_, begins)| begins)
+    motion_in(models, path, false).map(|(_, begins)| begins)
 }
 
 /// What is kept of the animation with this path.

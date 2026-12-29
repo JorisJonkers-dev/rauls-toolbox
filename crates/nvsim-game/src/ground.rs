@@ -7,8 +7,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use nvdata_resolve::FormId;
 use nvsim_ai::Seat;
-use nvsim_ai::forms::idle::Idle;
 use nvsim_ai::forms::placed;
+use nvsim_ai::stores::seats::SEATS;
 use nvsim_core::{Access, Change, FormKind, Forms, Projection as _, SimSystem, SystemId, Tick};
 use nvsim_items::CARRIED;
 use nvsim_physics::limp::{Limbs, On};
@@ -29,9 +29,8 @@ use nvsim_world::{CellPlace, Position, Space};
 use crate::Event;
 use crate::domains::script::References;
 use crate::models::Models;
-use crate::on_places::Postures;
 use crate::reads::Reads;
-use crate::skeletons::{Skeletons, body_of};
+use crate::skeletons::{Bodies, Falls};
 
 /// What is solid in the cells of a game, for everybody who moves a body: the mover, and whoever works out beforehand how a
 /// body will move. All of them share one, so they have the same solids.
@@ -43,8 +42,7 @@ pub struct Ground {
     lands: BTreeMap<CellKey, Contents>,
     models: Arc<Models>,
     cache: Arc<SolidsCache>,
-    skeletons: Skeletons,
-    postures: Postures,
+    bodies: Arc<Bodies>,
     rules: Rules,
     index: Mutex<Index>,
 }
@@ -83,6 +81,9 @@ pub struct Index {
     seen: Option<Tick>,
     at: HashMap<FormId, CellKey>,
     cells: HashMap<CellKey, Residents>,
+    /// For whom all is made that their fall needs of the files, and with which pose. It is asked after every tick, and to find
+    /// out who somebody is takes much longer than this.
+    ready: HashMap<FormId, Option<FormId>>,
 }
 
 #[derive(Debug, Default)]
@@ -113,12 +114,12 @@ enum Kind {
 impl Ground {
     /// That of these plugins. No thing is solid before the [`Models`] know where the files are.
     pub fn of(forms: Forms<'_>) -> Self {
+        let models = Arc::<Models>::default();
         Self {
             lands: lands(forms),
-            models: Arc::default(),
+            bodies: Arc::new(Bodies::new(Arc::clone(&models))),
+            models,
             cache: Arc::default(),
-            skeletons: Skeletons::default(),
-            postures: Postures::default(),
             rules: Rules::default(),
             index: Mutex::default(),
         }
@@ -134,22 +135,22 @@ impl Ground {
         &self.cache
     }
 
-    /// What the body of somebody consists of when they fall down.
-    pub fn limbs(&self, forms: Forms<'_>, id: FormId) -> Option<Arc<Limbs>> {
-        self.skeletons.of(&self.models, forms, id)
+    /// What the files say of whoever falls down.
+    pub const fn bodies(&self) -> &Arc<Bodies> {
+        &self.bodies
     }
 
-    /// What somebody with these limbs has fallen off who had this seat, and how they were bent there.
-    pub fn fell_off(&self, forms: Forms<'_>, id: FormId, seat: &Seat, limbs: &Limbs) -> On {
-        let posture = || {
-            let file = forms.get::<Idle>(seat.pose?)?.file.as_ref()?;
-            let (skeleton, size) = body_of(forms, id)?;
-            self.postures
-                .of(&self.models, (&skeleton, size), limbs, file)
-        };
+    /// What the body of somebody consists of when they fall down.
+    pub fn limbs(&self, forms: Forms<'_>, id: FormId) -> Option<Arc<Limbs>> {
+        self.bodies.limbs(&Falls::of(forms, id, None)?)
+    }
+
+    /// What somebody has fallen off who had this seat, and how they were bent there.
+    pub fn fell_off(&self, forms: Forms<'_>, id: FormId, seat: &Seat) -> On {
+        let falls = Falls::of(forms, id, Some(seat));
         On {
             thing: seat.furniture,
-            posture: posture(),
+            posture: falls.and_then(|falls| self.bodies.posture(falls)),
         }
     }
 
@@ -245,6 +246,31 @@ impl Ground {
         let models = things.filter_map(|id| Some(modelled(now, *id)?.1.to_ascii_lowercase()));
         let unread: BTreeSet<String> = models.filter(|model| self.models.lacks(model)).collect();
         unread.into_iter().collect()
+    }
+
+    /// What the people of this cell need of the files to fall down, each on the place where they are now, and nobody has made
+    /// yet. That counts for those who are switched off too: a script can switch somebody on who dies in the next moment.
+    pub fn unmade(&self, now: &impl Reads, cell: CellKey) -> Vec<Falls> {
+        let mut index = self.index();
+        let Index { cells, ready, .. } = &mut *index;
+        let people = cells.get(&cell).into_iter().flat_map(|cell| &cell.people);
+        let mut unmade = BTreeSet::new();
+        for id in people {
+            let seat = now.store(SEATS).get(*id);
+            let pose = seat.and_then(|seat| seat.pose);
+            if ready.get(id) == Some(&pose) {
+                continue;
+            }
+            match Falls::of(now.forms(), *id, seat) {
+                Some(falls) if self.bodies.lacks(&falls) => {
+                    unmade.insert(falls);
+                }
+                _ => {
+                    ready.insert(*id, pose);
+                }
+            }
+        }
+        unmade.into_iter().collect()
     }
 
     /// The cells into which the doors of this cell lead.

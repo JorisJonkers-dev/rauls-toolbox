@@ -13,6 +13,7 @@ use nvsim_world::stores::attended::{CENTRES, SIDE, side};
 use crate::Simulation;
 use crate::ground::key_of;
 use crate::models::Models;
+use crate::skeletons::{Bodies, Falls};
 
 /// How many rings of cells are made ready around those in which bodies move. What holds a body is also in the cells beside
 /// its own, which is the first ring. The second is for who walks on: at the speed of somebody who runs it is there for more
@@ -21,8 +22,8 @@ const BEYOND: i32 = 2;
 /// How many cells of an expected place are in one piece. Somebody waits for all of them, and asks only once in a frame.
 const AT_ONCE: usize = 16;
 
-/// What the ticks to come need and nobody has made yet: the models of the things around every player, and what is solid
-/// in the cells there.
+/// What the ticks to come need and nobody has made yet: the models of the things around every player, what is solid in the
+/// cells there, and what the people there need to fall down.
 ///
 /// A tick makes for itself what is not there, so no result depends on this. It only says how long the tick takes. Whoever
 /// runs a simulation keeps one of these, asks it between two ticks, and makes what it gives on another thread.
@@ -45,6 +46,7 @@ pub struct NeededPiece(Vec<Work>);
 enum Work {
     Models(Arc<Models>, Vec<String>),
     Solids(Arc<SolidsCache>, CellKey, Contents),
+    Bodies(Arc<Bodies>, Vec<Falls>),
 }
 
 impl fmt::Debug for NeededPiece {
@@ -56,6 +58,7 @@ impl fmt::Debug for NeededPiece {
                 Work::Solids(_, cell, _) => {
                     pieces.entry(&format_args!("what is solid in {cell:?}"))
                 }
+                Work::Bodies(_, falls) => pieces.entry(&format_args!("{} bodies", falls.len())),
             };
         }
         pieces.finish()
@@ -71,6 +74,7 @@ impl NeededPiece {
                 Work::Solids(cache, cell, contents) => {
                     cache.warm(Arc::new(Solids::of(cell, contents)));
                 }
+                Work::Bodies(bodies, falls) => falls.into_iter().for_each(|it| bodies.warm(it)),
             }
         }
     }
@@ -106,8 +110,12 @@ impl NeededSoon {
             }
             let contents = ground.contents(world, *cell);
             let cache = ground.cache();
-            let is_there = cache.keeps(*cell, &contents);
-            (!is_there).then(|| Work::Solids(Arc::clone(cache), *cell, contents))
+            if !cache.keeps(*cell, &contents) {
+                return Some(Work::Solids(Arc::clone(cache), *cell, contents));
+            }
+            // Somebody can die in any tick, and more seldom than a body moves.
+            let falls = ground.unmade(world, *cell);
+            (!falls.is_empty()).then(|| Work::Bodies(Arc::clone(ground.bodies()), falls))
         };
         let first: Vec<_> = self.first.iter().filter_map(work).take(AT_ONCE).collect();
         self.is_ready = self.expected.is_some() && first.is_empty();
