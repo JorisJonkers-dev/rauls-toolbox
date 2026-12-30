@@ -146,7 +146,7 @@ fn same() {
     page.choose(option, SettingValue::Integer(0));
     let none = Picture::of(&mut page.app);
     assert!(
-        differ(&strong, &none, SEEN) > 1000,
+        differ(&strong, &none, SEEN) * 900 > strong.pixels().count(),
         "the street has nothing to sharpen"
     );
 
