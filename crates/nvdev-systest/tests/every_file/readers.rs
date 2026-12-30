@@ -142,6 +142,7 @@ const fn why(why: Why) -> &'static str {
         Why::Physics => "it is solid",
         Why::Property => "it says how something looks",
         Why::Damaged => "it says how something looks or moves, and is damaged",
+        Why::Broken(_) => "some of its triangles have a corner that is no number",
         Why::Ragdoll => "it is the body of a bone",
         Why::Region => "nothing bumps into it",
         Why::Joint => "it holds two bodies together",

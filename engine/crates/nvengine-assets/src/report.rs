@@ -38,7 +38,11 @@ pub struct GapCount {
 
 /// What one file has that is not shown, each kind once with how many times.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
-pub struct Gaps(BTreeMap<String, usize>);
+pub struct Gaps {
+    kinds: BTreeMap<String, usize>,
+    /// The triangles that are not there because a corner of theirs is broken.
+    broken: usize,
+}
 
 /// How many kinds are told apart, in one file and in the report. The names of types come from the files,
 /// and a mod could make up any number of them.
@@ -59,8 +63,8 @@ fn counted_as<'a, T>(all: &BTreeMap<String, T>, name: &'a str) -> &'a str {
 impl Gaps {
     /// Counts one more.
     pub(crate) fn add(&mut self, name: &str) {
-        let name = counted_as(&self.0, name).to_owned();
-        *self.0.entry(name).or_default() += 1;
+        let name = counted_as(&self.kinds, name).to_owned();
+        *self.kinds.entry(name).or_default() += 1;
     }
 
     /// Counts what the reader of models left out, but for what nobody misses and what is not for the eye.
@@ -72,6 +76,10 @@ impl Gaps {
                 Why::Movement => "it does not move",
                 Why::Property => "not known how it looks",
                 Why::Damaged => "damaged",
+                Why::Broken(triangles) => {
+                    self.broken += usize::try_from(triangles).unwrap_or(usize::MAX);
+                    "triangles with a broken corner"
+                }
                 _ => continue,
             };
             self.add(&format!("{}: {why}", one.kind));
@@ -80,7 +88,16 @@ impl Gaps {
 
     /// Each kind with how many times the file has it.
     pub fn iter(&self) -> impl Iterator<Item = (&str, usize)> {
-        self.0.iter().map(|(name, times)| (name.as_str(), *times))
+        let kinds = self.kinds.iter();
+        kinds.map(|(name, times)| (name.as_str(), *times))
+    }
+
+    /// What is said of a file that is shown without some of its triangles.
+    pub(crate) fn note(&self) -> Option<String> {
+        let broken = self.broken;
+        (broken > 0).then(|| {
+            format!("shown without {broken} of its triangles: a corner of each is no number")
+        })
     }
 }
 
@@ -169,7 +186,8 @@ impl AssetReport {
     }
 
     /// The files that are used although something in them does not fit, by their paths: a model or an
-    /// animation with bones that its skeleton does not have. They are neither missing nor refused.
+    /// animation with bones that its skeleton does not have, or a model that is shown without some of its
+    /// triangles. They are neither missing nor refused.
     pub fn notes(&self) -> impl Iterator<Item = &AssetNote> {
         self.notes.all.values()
     }
@@ -186,7 +204,7 @@ impl AssetReport {
     /// Adds what a file has that is not shown, unless the file is known. The run log gets a line for each
     /// kind that is new, up to the limit.
     pub(crate) fn count(&mut self, path: &str, gaps: &Gaps) {
-        if gaps.0.is_empty() || !self.counted.insert(path.to_owned()) {
+        if gaps.kinds.is_empty() || !self.counted.insert(path.to_owned()) {
             return;
         }
         let mut others = false;
@@ -421,7 +439,10 @@ mod tests {
             // Another reader has it, and nobody misses it.
             ("bhkCollisionObject", Why::Physics),
             ("NiNode", Why::Hidden),
+            ("NiTriShapeData", Why::Broken(2)),
+            ("NiTriShapeData", Why::Broken(5)),
         ];
+        assert_eq!(gaps.note(), None);
         gaps.left_out(&left_out.map(|(kind, why)| LeftOut {
             block: 0,
             kind: kind.to_owned(),
@@ -439,11 +460,16 @@ mod tests {
         let expected = [
             ("MadeUpProperty: not known how it looks", count(2, 2)),
             ("NiFlipController: it does not move", count(2, 2)),
+            (
+                "NiTriShapeData: triangles with a broken corner",
+                count(2, 4),
+            ),
             ("a stencil", count(2, 4)),
         ];
         assert_eq!(counted, expected);
-        assert_eq!(lines.len(), 3, "{lines:?}");
-        assert!(lines[2].contains("what=\"a stencil\";") && lines[2].contains("a.nif"));
+        assert_eq!(lines.len(), 4, "{lines:?}");
+        assert!(lines[3].contains("what=\"a stencil\";") && lines[3].contains("a.nif"));
+        assert!(gaps.note().unwrap().contains("without 7 of its triangles"));
     }
 
     #[test]

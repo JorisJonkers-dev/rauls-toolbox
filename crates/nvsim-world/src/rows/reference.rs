@@ -5,11 +5,11 @@
 use std::sync::Arc;
 
 use nvdata_resolve::FormId;
-use nvsim_core::{Forms, Projection, StoreId, StoreKey, Stores};
+use nvsim_core::{FormKind, Forms, Projection, StoreId, StoreKey, Stores};
 
-use crate::forms::object;
 use crate::forms::reference::find;
 use crate::forms::size::size_of;
+use crate::forms::{object, person};
 use crate::stores::disabled::{DISABLED, is_enabled};
 use crate::stores::positions::POSITIONS;
 use crate::stores::spaces::{SPACES, space_of};
@@ -38,6 +38,42 @@ pub struct ReferenceRow {
     pub space: Option<Space>,
     /// Whether it is switched off: see [`DISABLED`].
     pub is_disabled: bool,
+}
+
+/// Why nothing is seen of a placed reference that is switched on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Unseen {
+    /// No plugin has its base object.
+    NoObject,
+    /// Its base object is of a type of which nobody here reads what it looks like. Some of these have nothing to look at, such as
+    /// a sound.
+    NotRead(FormKind),
+    /// Its base object is of a type whose model is read, and has none or a symbol for the editor.
+    NoModel(FormKind),
+    /// It is a person or a creature, which another domain puts together from parts.
+    Somebody,
+    /// It is a tree, which another domain reads: its file is no model like the others.
+    Tree,
+}
+
+/// The type of the record of a tree.
+const TREE: FormKind = FormKind::new(*b"TREE");
+
+impl ReferenceRow {
+    /// Why it has no [`model`](Self::model). Nothing for one that has a model, and for one that is switched off.
+    #[must_use]
+    pub fn unseen(&self, forms: Forms<'_>) -> Option<Unseen> {
+        if self.model.is_some() || self.is_disabled {
+            return None;
+        }
+        Some(match forms.record_kind(self.base) {
+            None => Unseen::NoObject,
+            Some(kind) if person::is_somebody(kind) => Unseen::Somebody,
+            Some(TREE) => Unseen::Tree,
+            Some(kind) if object::is_read(kind) => Unseen::NoModel(kind),
+            Some(kind) => Unseen::NotRead(kind),
+        })
+    }
 }
 
 impl Projection for ReferenceRow {
@@ -201,6 +237,57 @@ mod tests {
         sim.run(1, |_| ());
         let next = sim.world().project(&mut reader);
         assert_eq!(next.changed, [expected(0x10, to)]);
+    }
+
+    #[test]
+    fn a_thing_of_which_nothing_is_seen_says_why() {
+        let with = |kind, local| RecordSpec::new(kind, local).sub(b"MODL", b"made\\up.nif\0");
+        let there = |local, base| placed(local, base, [1.0; 3]);
+        let records = [
+            with(b"STAT", 1),
+            object(2),
+            object(3).sub(b"MODL", b"marker_made.nif\0"),
+            with(b"TREE", 4),
+            RecordSpec::new(b"SOUN", 5),
+            // Its path has no end, so it is no form, and the start tells it.
+            RecordSpec::new(b"WEAP", 6).sub(b"MODL", b"made\\up.nif"),
+            with(b"NPC_", 7),
+            with(b"CREA", 8),
+            there(0x11, 1),
+            there(0x12, 2),
+            there(0x13, 3),
+            there(0x14, 4),
+            there(0x15, 5),
+            there(0x16, 6),
+            standing(*b"ACHR", 0x17, 7, [1.0; 3]),
+            standing(*b"ACRE", 0x18, 8, [1.0; 3]),
+            there(0x19, 0x99),
+            switched_off(there(0x1a, 4)),
+        ];
+        let game = Game::new(&[("Base.esm", &[], &records)]);
+        let sim = looped(&game, Hands::default());
+        let (_, all) = sim.world().subscribe::<ReferenceRow>();
+        let forms = sim.world().stores().forms();
+        let why: std::collections::BTreeMap<_, _> = all
+            .added
+            .iter()
+            .map(|(thing, row)| (*thing, row.unseen(forms)))
+            .collect();
+        let kind = |name: &[u8; 4]| FormKind::new(*name);
+        let expected = [
+            (0x11, None),
+            (0x12, Some(Unseen::NoModel(kind(b"STAT")))),
+            (0x13, Some(Unseen::NoModel(kind(b"STAT")))),
+            (0x14, Some(Unseen::Tree)),
+            (0x15, Some(Unseen::NotRead(kind(b"SOUN")))),
+            (0x16, Some(Unseen::NoModel(kind(b"WEAP")))),
+            (0x17, Some(Unseen::Somebody)),
+            (0x18, Some(Unseen::Somebody)),
+            (0x19, Some(Unseen::NoObject)),
+            (0x1a, None),
+        ];
+        let expected = expected.map(|(local, why)| (id(0, local), why));
+        assert_eq!(why, expected.into());
     }
 
     #[test]

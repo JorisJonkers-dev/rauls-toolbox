@@ -62,6 +62,7 @@ Design: [docs/design/engine-side.md](../../../docs/design/engine-side.md), secti
 | An alpha that changes with the angle | `fade` | C7, C9 |
 | Nodes that turn with the camera | `facing` | C44 to C46 |
 | What changes with the time | `motions`, with `SurfaceMotion::at` for a value | C40 to C43 |
+| No shader at all | The shape is no part of the model, and `AssetReport::gaps` counts it | C53 |
 
 The claims are those of [specs/nif/surfaces.md](../../../specs/nif/surfaces.md). What a field means for the picture is a `[hypothesis]` in most cases, because no page says how the game mixes light and textures.
 
@@ -85,7 +86,7 @@ A figure is a person or a creature. Its parts come from different files that nam
 | `Moves` | An `Animation` on a `Skeleton`: which bones it moves |
 | `Matcher` | System parameter: makes `Fit` and `Moves` and tells the report which names do not fit |
 | `Pose`, `Place` | One place for each bone, beside the bone above it, with the axes and the unit of `nvengine_world::axes` |
-| `AssetReport::notes` | The files that are used although something in them does not fit |
+| `AssetReport::notes` | The files that are used although something in them does not fit: bones that the skeleton does not have, or a model without some of its triangles |
 
 ### The rule for names
 

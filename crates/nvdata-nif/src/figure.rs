@@ -150,19 +150,20 @@ impl Figure {
         } else if let Some(shape) = walk.shape(block)? {
             let (_, shown) = walk.whole(block, &shape.av, &next.outer, next.shown)?;
             let transform = Transform::of(&shape.av);
-            let Some(mut part) = walk.part(block, &shape, transform)? else {
+            let Some((mut part, broken)) = walk.part(block, &shape, transform)? else {
                 return Ok(());
             };
             walk.show(block, &mut part, shown)?;
             let skin = match walk.links.link(block, shape.skin_instance)? {
                 None => None,
                 Some(skin) => {
-                    let skin = skin::read(&mut walk.links, skin, part.positions.len())?;
-                    if skin.is_none() {
+                    let vertices = part.positions.len();
+                    let Some(mut skin) = skin::read(&mut walk.links, skin, vertices)? else {
                         walk.links.leave_out(block, Why::Skin);
                         return Ok(());
-                    }
-                    skin
+                    };
+                    skin.put_right(&mut walk.links, block, &broken, vertices)?;
+                    Some(skin)
                 }
             };
             self.parts.push(FigurePart {

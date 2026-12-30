@@ -501,7 +501,8 @@ impl<'a> Reading<'a> {
                 self.walk
                     .links
                     .leave_out_link(block, shape.skin_instance, Why::Skin)?;
-                self.walk.part(block, &shape, transform)
+                let part = self.walk.part(block, &shape, transform)?;
+                Ok(part.map(|(part, _)| part))
             });
             match part {
                 Ok(part) => self.objects[number].kind = ObjectKind::Shape(part.map(Box::new)),

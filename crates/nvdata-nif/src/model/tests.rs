@@ -215,6 +215,41 @@ fn strips_and_segmented_shapes_give_triangles_like_any_shape() {
 }
 
 #[test]
+fn a_segmented_mesh_with_a_broken_triangle_is_undivided() {
+    // A file whose only root is a segmented shape of these squares, with a table of two segments of two triangles
+    // each, covering the four triangles as they are written.
+    let segmented = |part: ModelPart| {
+        let mut file = model(&[part]).to_file().unwrap();
+        let mut bytes = file.blocks[3].body.write(file.header.profile()).unwrap();
+        bytes.extend_from_slice(&[2, 0, 0, 0]);
+        for (begins, triangles) in [(0_u32, 2_u32), (6, 2)] {
+            bytes.push(0);
+            bytes.extend_from_slice(&begins.to_le_bytes());
+            bytes.extend_from_slice(&triangles.to_le_bytes());
+        }
+        let link = add(&mut file, SEGMENTED_SHAPE, Body::Opaque(bytes));
+        file.roots = vec![link];
+        file
+    };
+    // Without a broken corner the table fits the triangles and the part is divided.
+    let read = Model::of(&segmented(squares())).unwrap();
+    assert_eq!(read.parts[0].segments, [2, 2]);
+
+    // Mend takes out the last triangle, whose corner is no number. The numbers of the table count the triangles as
+    // they were written, so they no longer fit the three that are left, and the part is undivided.
+    let mut broken = squares();
+    broken.positions[5][2] = f32::NAN;
+    let file = segmented(broken);
+    let read = Model::of(&file).unwrap();
+    assert_eq!(read.parts[0].triangles, [[0, 2, 1], [1, 2, 3], [2, 4, 3]]);
+    assert_eq!(read.parts[0].segments, [0_u32; 0]);
+    assert_eq!(
+        left_out(&file),
+        [("NiTriShapeData".to_owned(), Why::Broken(1))]
+    );
+}
+
+#[test]
 fn what_is_not_known_is_named_and_the_rest_is_there() {
     let mut file = file();
     let mut opaque = |kind: &[u8]| add(&mut file, kind, Body::Opaque(vec![1, 2, 3]));
@@ -324,7 +359,7 @@ fn a_tree_that_goes_in_a_circle_is_refused() {
 #[test]
 fn a_block_that_does_not_say_what_it_should_is_named() {
     type Damage = fn(&mut NifFile);
-    let damages: [(Damage, &str); 10] = [
+    let damages: [(Damage, &str); 9] = [
         (
             |file| file.roots = vec![9],
             "block 0 names a block that is not there",
@@ -367,15 +402,6 @@ fn a_block_that_does_not_say_what_it_should_is_named() {
                 let Body::TriShapeData(data) = &mut file.blocks[2].body else {
                     panic!("the geometry")
                 };
-                data.geometry.vertices.as_mut().unwrap()[1][2] = f32::NAN;
-            },
-            "block 2 has a vertex with something that is no number",
-        ),
-        (
-            |file| {
-                let Body::TriShapeData(data) = &mut file.blocks[2].body else {
-                    panic!("the geometry")
-                };
                 data.triangles.as_mut().unwrap()[0][1] = 3;
             },
             "block 2 has a triangle with a vertex that is not there",
@@ -386,6 +412,111 @@ fn a_block_that_does_not_say_what_it_should_is_named() {
         damage(&mut file);
         assert_eq!(said(&file), expected);
     }
+}
+
+/// Two squares side by side with two corners in common, and all that a corner can have.
+fn squares() -> ModelPart {
+    let places = [0.0_f32, 8.0, 16.0].map(|x| [[x, 0.0, 0.0], [x, 8.0, 0.0]]);
+    let positions = places.concat();
+    let of_each = |z: f32| positions.iter().map(|[x, y, _]| [*x, *y, z]).collect();
+    ModelPart {
+        normals: Some(vec![[0.0, 0.0, 1.0]; 6]),
+        uv: Some(positions.iter().map(|[x, y, _]| [*x, *y]).collect()),
+        colours: Some(vec![[0.5; 4]; 6]),
+        tangents: Some(Tangents {
+            across: of_each(1.0),
+            down: of_each(2.0),
+        }),
+        triangles: vec![[0, 2, 1], [1, 2, 3], [2, 4, 3], [3, 4, 5]],
+        positions,
+        ..ModelPart::default()
+    }
+}
+
+/// What is read of the squares, in which this damage was done, and what is told of it.
+fn damaged(damage: impl Fn(&mut ModelPart)) -> (Option<ModelPart>, Vec<(String, Why)>) {
+    let mut part = squares();
+    damage(&mut part);
+    let file = model(&[part]).to_file().unwrap();
+    let mut read = Model::of(&file).unwrap();
+    (read.parts.pop(), left_out(&file))
+}
+
+#[test]
+fn a_triangle_with_a_broken_corner_is_left_out_and_the_others_stay() {
+    let of_data = |why| vec![("NiTriShapeData".to_owned(), why)];
+    let damages: [fn(&mut ModelPart, f32); 3] = [
+        |part, none| part.positions[5][2] = none,
+        |part, none| part.normals.as_mut().unwrap()[5][0] = none,
+        |part, none| part.uv.as_mut().unwrap()[5][1] = none,
+    ];
+    for (damage, none) in damages.iter().zip([f32::NAN, f32::INFINITY, f32::NAN]) {
+        let (part, told) = damaged(|part| damage(part, none));
+        let mut expected = squares();
+        assert_eq!(expected.triangles.pop(), Some([3, 4, 5]));
+        // The corner is now where a sound one is, with all that this one has, so the numbers of the others hold.
+        expected.positions[5] = [0.0; 3];
+        expected.uv.as_mut().unwrap()[5] = [0.0; 2];
+        let tangents = expected.tangents.as_mut().unwrap();
+        (tangents.across[5], tangents.down[5]) = ([0.0, 0.0, 1.0], [0.0, 0.0, 2.0]);
+        let part = part.unwrap();
+        expected.surface.clone_from(&part.surface);
+        assert_eq!((part, told), (expected, of_data(Why::Broken(1))));
+    }
+
+    // Two triangles have the corner in common, and the limits are those of what is left.
+    let (part, told) = damaged(|part| part.positions[4] = [f32::NAN, 1.0e9, 0.0]);
+    let part = part.unwrap();
+    assert_eq!(part.triangles, [[0, 2, 1], [1, 2, 3]]);
+    assert_eq!(told, of_data(Why::Broken(2)));
+    let far = part.positions.iter().flatten().copied().fold(0.0, f32::max);
+    assert_eq!((far, part.positions.len()), (16.0, 6));
+}
+
+#[test]
+fn a_part_with_a_broken_corner_in_every_triangle_is_left_out() {
+    let (part, told) = damaged(|part| {
+        part.positions[2][0] = f32::NAN;
+        part.positions[3][1] = f32::NAN;
+    });
+    assert_eq!(part, None);
+    let kinds = [
+        ("NiTriShapeData", Why::Broken(4)),
+        ("NiTriShape", Why::Empty),
+    ];
+    assert_eq!(told, kinds.map(|(kind, why)| (kind.to_owned(), why)));
+}
+
+#[test]
+fn a_broken_corner_of_no_triangle_is_not_told_and_does_not_count_for_the_limits() {
+    let (part, told) = damaged(|part| {
+        part.triangles.pop();
+        part.positions[5] = [f32::INFINITY; 3];
+    });
+    let part = part.unwrap();
+    assert_eq!((part.triangles.len(), told), (3, Vec::new()));
+    assert_eq!(part.positions[5], [0.0; 3]);
+}
+
+#[test]
+fn a_colour_that_is_no_number_is_as_if_there_were_none_and_costs_no_triangle() {
+    let of_data = vec![("NiTriShapeData".to_owned(), Why::Damaged)];
+    let (part, told) = damaged(|part| {
+        let colours = part.colours.as_mut().unwrap();
+        colours[1] = [0.5, f32::NAN, 0.5, f32::INFINITY];
+        colours[5] = [f32::NAN; 4];
+    });
+    let part = part.unwrap();
+    assert_eq!((part.triangles.len(), told), (4, of_data.clone()));
+    let mut colours = vec![[0.5; 4]; 6];
+    (colours[1], colours[5]) = ([0.5, 1.0, 0.5, 1.0], [1.0; 4]);
+    assert_eq!(part.colours, Some(colours));
+
+    // The directions of a texture alone cost no triangle either: the part has none of them then.
+    let (part, told) = damaged(|part| part.tangents.as_mut().unwrap().down[0][0] = f32::NAN);
+    let part = part.unwrap();
+    assert_eq!((part.triangles.len(), told), (4, of_data));
+    assert_eq!(part.tangents, None);
 }
 
 #[test]

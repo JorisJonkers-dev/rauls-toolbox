@@ -217,6 +217,18 @@ The page [Normal Maps](https://cs.uesp.net/wiki/Normal_map) of the makers' wiki 
 - confidence: medium
 - falsified-by: A mesh of the game with a number above 3.
 
+### C53
+
+- claim: A shape without a shader property is not drawn.
+- tag: hypothesis
+- source: none
+- method: rung 2, 2026-12-28: counted in 23,332 models of the player's files of a Tale of Two Wastelands. 584 shapes without a skin have no shader property. None of them names a texture, and in 158 the model has a `NiTexturingProperty`. In most folders they have about 14 triangles each, as a box or a rough hull has, and 216 of them are the only shape of their model. Fifteen were looked at in the picture of this engine, which drew them white, twelve of them among the largest outside of effects. They are hulls and a body on a deck chair, a wall across a gate, a wall across the way out of a cave, planes over holes in a roof, the outlines of stones, and pieces inside of rubble and of a bridge. Without them the same places have no hole and nothing that floats. The blocks of far land have such parts too, which are their water or empty: `far` of `nvengine-places`
+- tried: rung 1: a search found only advice for models with a shader that is set wrong. No page that was read says what the games do without one
+- date: 2026-12-28
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A thing in the game that is seen, and whose shape has no shader property in its file.
+
 ## Textures
 
 ### C15

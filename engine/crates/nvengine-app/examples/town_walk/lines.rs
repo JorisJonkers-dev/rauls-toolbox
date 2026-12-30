@@ -9,7 +9,6 @@ use std::path::Path;
 use std::time::Duration;
 
 use bevy::ecs::world::World;
-use nvdata_resolve::RecordKind;
 use nvengine_assets::{AssetError, AssetReport};
 use nvengine_loop::RunningGame;
 use nvengine_places::far::FarLand;
@@ -19,7 +18,7 @@ use nvengine_world::{Near, Spot};
 use nvsim_core::Projection;
 use nvsim_time::stores::clock::clock_in;
 use nvsim_world::forms::reference::all;
-use nvsim_world::rows::reference::ReferenceRow;
+use nvsim_world::rows::reference::{ReferenceRow, Unseen};
 
 use crate::album::Pixels;
 use crate::numbers::Numbers;
@@ -31,8 +30,10 @@ use crate::places::{Place, Why, is_on};
 pub struct Around {
     /// Things that have a model.
     with_model: usize,
-    /// Things that are on and have none that is known, by the kind of their object.
+    /// Things that are on and whose object names none, by its kind.
     without: BTreeMap<String, usize>,
+    /// Things that are on and of whose object nobody reads what it looks like, by its kind.
+    unread: BTreeMap<String, usize>,
     /// Things that are on and whose model is missing or refused.
     not_shown: usize,
     /// Those that are switched off.
@@ -59,17 +60,19 @@ impl Around {
                 around.off += 1;
                 continue;
             }
-            if let Some(model) = ReferenceRow::row(id, &one.position, forms).model {
+            let row = ReferenceRow::row(id, &one.position, forms);
+            if let Some(model) = &row.model {
                 around.with_model += 1;
-                around.not_shown += usize::from(wrong.contains(&plain(&model)));
-            } else {
-                let kind = forms.kind(one.base).map(RecordKind::signature);
-                let kind = kind.map_or_else(
-                    || "????".to_owned(),
-                    |kind| String::from_utf8_lossy(&kind).into_owned(),
-                );
-                *around.without.entry(kind).or_default() += 1;
+                around.not_shown += usize::from(wrong.contains(&plain(model)));
             }
+            let (counts, kind) = match row.unseen(forms) {
+                Some(Unseen::NoModel(kind)) => (&mut around.without, kind.to_string()),
+                Some(Unseen::NotRead(kind)) => (&mut around.unread, kind.to_string()),
+                Some(Unseen::NoObject) => (&mut around.unread, "????".to_owned()),
+                // The scene has them as people and as plants.
+                Some(Unseen::Somebody | Unseen::Tree) | None => continue,
+            };
+            *counts.entry(kind).or_default() += 1;
         }
         around
     }
@@ -190,8 +193,9 @@ impl Lines<'_> {
         let [with_model, not_shown, off] = [around.with_model, around.not_shown, around.off];
         text.line("things with a model in the near cells", with_model);
         text.line("of them with a missing or refused model", not_shown);
-        let without = listed(&around.without);
-        text.line("things without a known model, by kind", without);
+        let [without, unread] = [&around.without, &around.unread].map(listed);
+        text.line("things whose record names no model, by kind", without);
+        text.line("things of a kind that nobody reads", unread);
         text.line("things that are switched off", off);
         let frame = world.resource::<Scene>().frame();
         let there = [

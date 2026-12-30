@@ -83,7 +83,7 @@ Without `--sheet` or `--picture` a window opens at the first place, and Page Dow
 | `--game <folder>` | The folder of the game, or its data folder. This word is the first one. |
 | `--mods <folder>` | Puts the folder of a mod over the game. The word can come again, and the last folder wins. |
 | `--tour <number>` | So many places, instead of 10. |
-| `--at <id> <x> <y> <z>` | This place, with the eyes there: the number of the worldspace or the room as tools write it, such as `0000003C`, and the place in the units of the game. |
+| `--at <id> <x> <y> <z>` | This place, with the eyes there: the number of the worldspace or the room as tools write it, such as `0000003C`, and the place in the units of the game. Eyes inside a person show a slice of that person. |
 | `--look <degrees>` | Where to look from there, clockwise from the north. Without it: where there is most to be seen. |
 | `--what <x>,<y>` | Says which things are in this pixel of the first picture, the nearest first, with the part of the model and how far they are. |
 | `--kinds` | Leaves out everything with one way to look, such as a mixture or a light of its own, one after the other, and says how much of the picture changes. So a kind that is drawn wrong is found. |
@@ -92,9 +92,9 @@ Without `--sheet` or `--picture` a window opens at the first place, and Page Dow
 low sun and one at night.
 
 The folder then has one picture for each place and beside it a text with the same name: where it is, how high the sun is, what
-stands there and what of it is not shown, how much of the picture is black, white or magenta, its brightness, the time of a frame
+stands there and what of it is not shown and why, by its kind, how much of the picture is black, white or magenta, its brightness, the time of a frame
 and the memory. A picture in which something looks wrong, such as much white or magenta, is marked in its text. `files.txt`
-has the files that could not be used, and `index.html` shows the pictures one by one with their texts, with the arrow keys.
+has the files that could not be used or not wholly, and `index.html` shows the pictures one by one with their texts, with the arrow keys.
 
 **These pictures are made from the files of the game. Keep them for yourself**: they belong into no repository, no issue and no
 pull request ([LEGAL.md](../../LEGAL.md#the-copyright-rules)).
