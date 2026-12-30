@@ -221,7 +221,7 @@ Three things followed from the first measurement:
 
 - **The compiler cache cannot help the tests much.** 955 of the 1,326 compile steps of the Windows job are test
   programs, and those are never cached. So several runners share the packages (`packages.js` deals them out by the
-  number of their programs), and a job does one thing.
+  number of their programs, and the crates that draw by the time of their tests), and a job does one thing.
 - **The store of the cache is small.** GitHub keeps 10 GB. Pull requests had filled 4.9 GB of it with copies of the tools
   that no other run can read, which pushed out what `main` had saved. Only a run on `main` writes now.
 - **Only a run on `main` can fill the cache of the fuzz targets**, so the nightly run has the job as well. The same holds
