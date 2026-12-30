@@ -17,7 +17,7 @@ use bevy::render::render_phase::{
 };
 
 use crate::joined::calls;
-use crate::kept::Bound;
+use crate::kept::{Anew, Bound};
 use crate::pages::Pages;
 use crate::surface::SurfaceMaterial;
 
@@ -95,6 +95,17 @@ impl Work {
         let world = app.get_sub_app(RenderApp).map(SubApp::world);
         let bound = world.and_then(|world| world.get_resource::<Bound>());
         bound.map_or(0, |bound| bound.made)
+    }
+
+    /// The diary of the diagnostic: one line for every binding made anew so far, with what is
+    /// different from the last time. Never merged.
+    #[must_use]
+    pub fn diary(app: &App) -> Vec<String> {
+        let world = app.get_sub_app(RenderApp).map(SubApp::world);
+        let bound = world.and_then(|world| world.get_resource::<Bound>());
+        bound.map_or_else(Vec::new, |bound| {
+            bound.diary.iter().map(Anew::show).collect()
+        })
     }
 
     /// In how many parts the card got the draws of the last frame ready. It finishes each part before it begins the next one, so a

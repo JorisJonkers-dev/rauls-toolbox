@@ -49,6 +49,38 @@ pub struct Bound {
     draws: HashMap<TypeId, Turns<PhaseBuildIndirectParametersBindGroups>>,
     /// How many of all these were made.
     pub made: u64,
+    /// The diagnostic: in how many frames the bindings were turned. Never merged.
+    pub frame: u64,
+    /// The diagnostic: every binding made anew, and what is different from the last time. Never merged.
+    pub diary: Vec<Anew>,
+}
+
+/// One binding made anew, for the diary of the diagnostic. This is never merged.
+#[derive(Debug)]
+pub struct Anew {
+    /// The frame of the render app in which it was made.
+    pub frame: u64,
+    /// The pass whose binding it is.
+    pub pass: String,
+    /// For a list of one view or for the draws of the pass, and why it was made anew.
+    pub kind: String,
+    /// What is different from the last time, with the old and the new value.
+    pub diffs: Vec<String>,
+}
+
+impl Anew {
+    /// One line of the diary.
+    pub fn show(&self) -> String {
+        let different = if self.diffs.is_empty() {
+            "no value changed".to_string()
+        } else {
+            self.diffs.join("; ")
+        };
+        format!(
+            "{} {} (frame {}): {different}",
+            self.pass, self.kind, self.frame
+        )
+    }
 }
 
 /// The bindings for the things of one kind in one list.
@@ -68,10 +100,28 @@ struct Turns<T> {
 }
 
 /// Something by which bindings differ. A buffer has the same size for as long as it is there.
+/// The name says what it is, for the diary of the diagnostic, which is never merged.
 #[derive(Debug, Clone, Copy, PartialEq)]
-enum By {
+struct By {
+    name: &'static str,
+    value: Value,
+}
+
+/// The value of one thing by which bindings differ.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Value {
     Buffer(Option<BufferId>),
     Count(usize),
+}
+
+impl By {
+    /// How the diary shows this: its name and its value.
+    fn show(&self) -> String {
+        match self.value {
+            Value::Buffer(id) => format!("{}={:?}", self.name, id),
+            Value::Count(number) => format!("{}={number}", self.name),
+        }
+    }
 }
 
 impl<T> Default for Turns<T> {
@@ -87,18 +137,24 @@ impl<T> Default for Turns<T> {
 }
 
 impl<T> Turns<T> {
-    /// Takes back what the card had, and looks for what it gets in this frame.
-    fn turn(&mut self, had: Option<T>, wanted: &mut Vec<By>) {
+    /// Takes back what the card had, and looks for what it gets in this frame. Gives what is
+    /// different from the last time when it is made anew, formatted for the diary.
+    fn turn(&mut self, had: Option<T>, wanted: &mut Vec<By>) -> Vec<String> {
         self.is_there = true;
         self.kept[self.now] = had;
         let fits = |&at: &usize| self.kept[at].is_some() && self.by[at] == *wanted;
         let known = [0, 1].into_iter().find(fits);
+        // The generation of the frame before: what the last time was.
+        let last = self.now;
         self.now = known.unwrap_or(1 - self.now);
         self.is_new = false;
         if known.is_none() {
+            let different = differences(&self.by[last], wanted);
             swap(&mut self.by[self.now], wanted);
             self.make();
+            return different;
         }
+        Vec::new()
     }
 
     /// Lets Bevy make it.
@@ -180,6 +236,7 @@ pub fn add(app: &mut App) {
 /// Gives the card its bindings for this frame. It has the world for itself, because nobody else may see it while things are hidden.
 fn bind(world: &mut World, all: &mut SystemState<All>) -> Result {
     let (mut bound, mut sources, mut used) = all.get_mut(world)?;
+    bound.frame += 1;
     bound.turn(&sources, &mut used);
     let new = bound.to_make();
     bound.made += new;
@@ -225,7 +282,15 @@ impl Bound {
                     // It is a new view.
                     *turns = Turns::default();
                 }
-                turns.turn(had, &mut wanted);
+                let different = turns.turn(had, &mut wanted);
+                if turns.is_new {
+                    self.diary.push(Anew {
+                        frame: self.frame,
+                        pass: pass_name(list.phase),
+                        kind: format!("list {:?}", list.view),
+                        diffs: different,
+                    });
+                }
             }
             if let Some(had) = &mut had {
                 had.clear();
@@ -241,7 +306,15 @@ impl Bound {
                 sources.draws(*phase, &mut wanted);
                 let had = used.draws.as_mut().and_then(|had| had.remove(phase));
                 let turns = self.draws.entry(*phase).or_default();
-                turns.turn(had, &mut wanted);
+                let different = turns.turn(had, &mut wanted);
+                if turns.is_new {
+                    self.diary.push(Anew {
+                        frame: self.frame,
+                        pass: pass_name(*phase),
+                        kind: "draws".to_string(),
+                        diffs: different,
+                    });
+                }
             }
         }
         self.draws.retain(|_, turns| take(&mut turns.is_there));
@@ -256,13 +329,31 @@ impl Bound {
         for (phase, draws) in &mut self.draws {
             let lists = self.lists.iter_mut();
             let lists: Vec<_> = lists
-                .filter_map(|(list, turns)| (list.phase == *phase).then_some(turns))
+                .filter_map(|(list, turns)| (list.phase == *phase).then_some((list, turns)))
                 .collect();
-            if lists.iter().any(|list| list.is_new) {
+            if lists.iter().any(|(_, list)| list.is_new) {
+                let was_new = draws.is_new;
                 draws.make();
+                if !was_new {
+                    self.diary.push(Anew {
+                        frame: self.frame,
+                        pass: pass_name(*phase),
+                        kind: "draws, together with a new list".to_string(),
+                        diffs: Vec::new(),
+                    });
+                }
             } else if draws.is_new {
-                for list in lists {
+                for (key, list) in lists {
+                    let was_new = list.is_new;
                     list.make();
+                    if !was_new {
+                        self.diary.push(Anew {
+                            frame: self.frame,
+                            pass: pass_name(key.phase),
+                            kind: format!("list {:?}, together with new draws", key.view),
+                            diffs: Vec::new(),
+                        });
+                    }
                 }
             }
         }
@@ -311,44 +402,62 @@ impl Sources<'_, '_> {
         let items = instances.and_then(|instances| instances.work_item_buffers.get(&list.view));
         let jobs = self.lists.view_phase_buffers.get(&list);
         by.extend([
-            id(self.eyes.uniforms.buffer()),
-            id(self.last_eyes.uniforms.buffer()),
-            id(self.boxes.buffer()),
-            id(self.ranges.buffer().buffer()),
-            id(self.instances.current_input_buffer.buffer().buffer()),
-            id(self.instances.previous_input_buffer.buffer()),
-            id(self.lists.uniform_allocation_metadata.buffer()),
-            id(self.lists.bin_unpacking_metadata.buffer()),
-            id(instances.and_then(|instances| instances.data_buffer.buffer())),
+            id("eyes", self.eyes.uniforms.buffer()),
+            id("last_eyes", self.last_eyes.uniforms.buffer()),
+            id("boxes", self.boxes.buffer()),
+            id("ranges", self.ranges.buffer().buffer()),
+            id(
+                "current_input",
+                self.instances.current_input_buffer.buffer().buffer(),
+            ),
+            id(
+                "previous_input",
+                self.instances.previous_input_buffer.buffer(),
+            ),
+            id(
+                "uniform_allocation_metadata",
+                self.lists.uniform_allocation_metadata.buffer(),
+            ),
+            id(
+                "bin_unpacking_metadata",
+                self.lists.bin_unpacking_metadata.buffer(),
+            ),
+            id(
+                "data",
+                instances.and_then(|instances| instances.data_buffer.buffer()),
+            ),
         ]);
         if let Some(draws) = self.draws.get(&list.phase) {
             by.extend([
-                id(draws.indexed.metadata_buffer()),
-                id(draws.non_indexed.metadata_buffer()),
+                id("draws_indexed_metadata", draws.indexed.metadata_buffer()),
+                id(
+                    "draws_non_indexed_metadata",
+                    draws.non_indexed.metadata_buffer(),
+                ),
             ]);
         }
         match items {
             Some(PreprocessWorkItemBuffers::Direct(items)) => {
-                by.extend([id(items.buffer()), By::Count(items.len())]);
+                by.extend([id("items", items.buffer()), count("items_len", items.len())]);
             }
             Some(PreprocessWorkItemBuffers::Indirect {
                 indexed,
                 non_indexed,
                 ..
             }) => by.extend([
-                id(indexed.buffer()),
-                By::Count(indexed.len()),
-                id(non_indexed.buffer()),
-                By::Count(non_indexed.len()),
+                id("indexed_items", indexed.buffer()),
+                count("indexed_items_len", indexed.len()),
+                id("non_indexed_items", non_indexed.buffer()),
+                count("non_indexed_items_len", non_indexed.len()),
             ]),
             None => {}
         }
         if let Some(jobs) = jobs {
-            for jobs in [
-                &jobs.indexed_unpacking_jobs,
-                &jobs.non_indexed_unpacking_jobs,
+            for (name, jobs) in [
+                ("indexed_jobs", &jobs.indexed_unpacking_jobs),
+                ("non_indexed_jobs", &jobs.non_indexed_unpacking_jobs),
             ] {
-                by.push(By::Count(jobs.len()));
+                by.push(count(name, jobs.len()));
                 by.extend(jobs.iter().flat_map(job));
             }
         }
@@ -362,16 +471,19 @@ impl Sources<'_, '_> {
         };
         let (indexed, other) = (&draws.indexed, &draws.non_indexed);
         by.extend([
-            id(self.jobs.buffer()),
-            id(self.instances.current_input_buffer.buffer().buffer()),
-            id(indexed.data_buffer()),
-            id(indexed.metadata_buffer()),
-            id(indexed.batch_sets_buffer()),
-            By::Count(indexed.batch_count()),
-            id(other.data_buffer()),
-            id(other.metadata_buffer()),
-            id(other.batch_sets_buffer()),
-            By::Count(other.batch_count()),
+            id("jobs", self.jobs.buffer()),
+            id(
+                "current_input",
+                self.instances.current_input_buffer.buffer().buffer(),
+            ),
+            id("indexed_data", indexed.data_buffer()),
+            id("indexed_metadata", indexed.metadata_buffer()),
+            id("indexed_batch_sets", indexed.batch_sets_buffer()),
+            count("indexed_batch_count", indexed.batch_count()),
+            id("non_indexed_data", other.data_buffer()),
+            id("non_indexed_metadata", other.metadata_buffer()),
+            id("non_indexed_batch_sets", other.batch_sets_buffer()),
+            count("non_indexed_batch_count", other.batch_count()),
         ]);
     }
 
@@ -411,8 +523,55 @@ impl Sources<'_, '_> {
     }
 }
 
-fn id(buffer: Option<&Buffer>) -> By {
-    By::Buffer(buffer.map(Buffer::id))
+/// A buffer as one thing a binding depends on, named for the diary.
+fn id(name: &'static str, buffer: Option<&Buffer>) -> By {
+    By {
+        name,
+        value: Value::Buffer(buffer.map(Buffer::id)),
+    }
+}
+
+/// A count as one thing a binding depends on, named for the diary.
+fn count(name: &'static str, number: usize) -> By {
+    By {
+        name,
+        value: Value::Count(number),
+    }
+}
+
+/// What is different between the row of the last time and the new one, formatted for the diary.
+fn differences(old: &[By], new: &[By]) -> Vec<String> {
+    let most = old.len().max(new.len());
+    (0..most)
+        .filter_map(|at| {
+            let before = old.get(at);
+            let after = new.get(at);
+            (before != after).then(|| {
+                let show = |by: Option<&By>| by.map_or_else(|| "-".to_string(), By::show);
+                format!("{at} {} -> {}", show(before), show(after))
+            })
+        })
+        .collect()
+}
+
+/// The name of a pass, for the diary of the diagnostic.
+fn pass_name(phase: TypeId) -> String {
+    use bevy::core_pipeline::core_3d::{AlphaMask3d, Opaque3d, Transparent3d};
+    use bevy::core_pipeline::prepass::{AlphaMask3dPrepass, Opaque3dPrepass};
+    use bevy::pbr::{Shadow, Transmissive3d};
+    let known = [
+        ("Opaque3d", TypeId::of::<Opaque3d>()),
+        ("AlphaMask3d", TypeId::of::<AlphaMask3d>()),
+        ("Transparent3d", TypeId::of::<Transparent3d>()),
+        ("Opaque3dPrepass", TypeId::of::<Opaque3dPrepass>()),
+        ("AlphaMask3dPrepass", TypeId::of::<AlphaMask3dPrepass>()),
+        ("Shadow", TypeId::of::<Shadow>()),
+        ("Transmissive3d", TypeId::of::<Transmissive3d>()),
+    ];
+    known
+        .iter()
+        .find(|(_, id)| *id == phase)
+        .map_or_else(|| format!("{phase:?}"), |(name, _)| (*name).to_string())
 }
 
 /// What is bound for the things that are drawn together in one list.
@@ -424,19 +583,19 @@ fn job(job: &SceneUnpackingJob) -> [By; 8] {
         bin_index_to_bin_metadata_index_buffer: numbers,
         bin_unpacking_metadata_index: unpacks,
         uniform_allocation_metadata_index: allocates,
-        mesh_instance_count: count,
+        mesh_instance_count: instances,
         bin_count,
     } = job;
-    let number = |number: u32| By::Count(number as usize);
+    let number = |name: &'static str, number: u32| count(name, number as usize);
     [
-        id(Some(things)),
-        id(Some(bins)),
-        id(Some(fan)),
-        id(Some(numbers)),
-        number(unpacks.uniform_offset()),
-        number(allocates.uniform_offset()),
-        number(*count),
-        number(*bin_count),
+        id("job_things", Some(things)),
+        id("job_bins", Some(bins)),
+        id("job_fan", Some(fan)),
+        id("job_numbers", Some(numbers)),
+        number("job_unpacks_offset", unpacks.uniform_offset()),
+        number("job_allocates_offset", allocates.uniform_offset()),
+        number("job_instances", *instances),
+        number("job_bins_count", *bin_count),
     ]
 }
 

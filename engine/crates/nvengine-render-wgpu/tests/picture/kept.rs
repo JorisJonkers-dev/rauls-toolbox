@@ -16,9 +16,10 @@ use bevy::mesh::{Mesh, Mesh3d};
 use bevy::pbr::{MeshMaterial3d, PreprocessBindGroups, StandardMaterial};
 use bevy::prelude::{AlphaMode, Cuboid};
 use bevy::render::RenderApp;
-use bevy::render::render_resource::{TextureFormat, TextureUsages};
+use bevy::render::render_resource::{PipelineCache, TextureFormat, TextureUsages};
 use bevy::render::view::Msaa;
 use bevy::transform::components::Transform;
+use nvengine_loop::Frame;
 use nvengine_render::CameraState;
 use nvengine_render_wgpu::{Picture, Work};
 use nvengine_testkit::places::yard::BOX;
@@ -128,33 +129,118 @@ pub fn over_a_border(shown: &mut Shown) {
 
 /// While things only move and the camera turns nothing is made. Gives whether anything is made at all, which it is not when the
 /// processor finds out what is seen.
+///
+/// The diagnostic of zz-task-4: it prints every frame of 40 rounds there and back, and panics at the end so that the output is
+/// shown. This is never merged.
 fn nothing_new(shown: &mut Shown) -> bool {
     // Another step left the box beside the picture. It is in it from the first count on, or it would be something new.
     shown.send(BOX.moved_to(BOX.middle));
     shown.picture();
-    let mut camera = Yard.stands()[0].camera();
-    let mut frames = |shown: &mut Shown| {
-        for _ in 0..FRAMES {
-            camera.rotation *= Quat::from_rotation_y(0.01);
-            shown.app.insert_resource(camera);
-            shown.pass(Duration::from_millis(10));
-        }
-        Work::bindings(&shown.app)
+    let mut trial = Trial {
+        camera: Yard.stands()[0].camera(),
+        tick: 0,
+        previous: Work::bindings(&shown.app),
+        seen: Work::diary(&shown.app).len(),
+        anew: Vec::new(),
     };
     // The box is still on its way for a tick.
-    frames(shown);
-    frames(shown);
-    let made = frames(shown);
+    trial.round(shown, "settle");
+    trial.round(shown, "settle");
+    let made = trial.round(shown, "made");
     assert!(made > 0 || Work::parts(&shown.app) == 0);
-    shown.send(BOX.moved_to(BOX.middle + Vec3::X));
-    let moved = frames(shown);
-    shown.send(BOX.moved_to(BOX.middle));
-    let back = frames(shown);
-    // The box is still on its way for a tick.
-    frames(shown);
-    frames(shown);
-    assert_eq!((moved, back), (made, made), "nothing came or went");
-    made > 0
+    // The table at the end is only of the 40 rounds below.
+    trial.anew.clear();
+    for number in 0..40 {
+        let there = number % 2 == 0;
+        let to = if there {
+            BOX.middle + Vec3::X
+        } else {
+            BOX.middle
+        };
+        shown.send(BOX.moved_to(to));
+        let name = format!("round {number} {}", if there { "there" } else { "back" });
+        trial.round(shown, &name);
+    }
+    // The table of all differences.
+    println!("table of all differences:");
+    for line in &trial.anew {
+        println!("  {line}");
+    }
+    panic!(
+        "the diagnostic is done: {} rounds with bindings made anew, see the table above",
+        trial.anew.len()
+    );
+}
+
+/// What the diagnostic gathers while the rounds run. Never merged.
+struct Trial {
+    camera: CameraState,
+    /// Ticks of the game so far.
+    tick: u64,
+    /// How many bindings were made before the last frame.
+    previous: u64,
+    /// How many lines of the diary were already printed.
+    seen: usize,
+    /// The rounds in which bindings were made anew, with how many.
+    anew: Vec<String>,
+}
+
+impl Trial {
+    /// One frame of a round, with everything the diagnostic prints about it.
+    fn frame(&mut self, shown: &mut Shown, round: &str, number: u8) {
+        self.camera.rotation *= Quat::from_rotation_y(0.01);
+        shown.app.insert_resource(self.camera);
+        shown.pass(Duration::from_millis(10));
+        self.tick += u64::from(shown.app.world().resource::<Frame>().ticks);
+        let made = Work::bindings(&shown.app);
+        let work = Work::of(&shown.app);
+        let lists = Work::lists(&shown.app);
+        let waiting = shown
+            .app
+            .get_sub_app(RenderApp)
+            .and_then(|app| app.world().get_resource::<PipelineCache>())
+            .map_or(0, |cache| cache.waiting_pipelines().count());
+        let to_come = Work::textures_to_come(&shown.app);
+        println!(
+            "[{round} frame {number}] work={work:?} lists={lists} waiting={waiting} to_come={to_come} tick={} made+={}",
+            self.tick,
+            made - self.previous
+        );
+        self.previous = made;
+        let diary = Work::diary(&shown.app);
+        let new = &diary[self.seen..];
+        self.seen = diary.len();
+        if new.is_empty() {
+            return;
+        }
+        println!("  {} bindings made anew in this frame:", new.len());
+        let mut passes: std::collections::BTreeMap<&str, usize> = std::collections::BTreeMap::new();
+        for line in new {
+            *passes
+                .entry(line.split(' ').next().unwrap_or("?"))
+                .or_default() += 1;
+        }
+        for (pass, how_many) in passes {
+            println!("  pass {pass}: {how_many}");
+        }
+        for line in new {
+            println!("  {line}");
+        }
+    }
+
+    /// A round of frames. Notes it when bindings were made anew in it.
+    fn round(&mut self, shown: &mut Shown, name: &str) -> u64 {
+        let before = Work::bindings(&shown.app);
+        for number in 0..FRAMES {
+            self.frame(shown, name, number);
+        }
+        let made = Work::bindings(&shown.app);
+        if made != before {
+            self.anew
+                .push(format!("{name}: {} bindings made anew", made - before));
+        }
+        made
+    }
 }
 
 #[derive(Clone, Copy, PartialEq)]

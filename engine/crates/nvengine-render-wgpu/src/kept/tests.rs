@@ -87,7 +87,7 @@ fn the_bindings_of_two_frames_take_turns() {
     let mut made = Vec::new();
     // The frames by the number of their buffer. The third buffer comes instead of the second one.
     for buffer in [1, 2, 1, 2, 1, 3, 1, 3, 3] {
-        turns.turn(has.take(), &mut vec![By::Count(buffer)]);
+        turns.turn(has.take(), &mut vec![count("test", buffer)]);
         if turns.is_new {
             made.push(buffer);
         }
