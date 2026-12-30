@@ -255,6 +255,7 @@ pub(crate) use bind_on_pages;
 
 /// Says which images the graphics card got, so that whoever must not show a gap waits until then.
 #[derive(Resource)]
+// state: presentation
 pub struct OnTheCard {
     said: Mutex<Sender<AssetId<Image>>>,
 }

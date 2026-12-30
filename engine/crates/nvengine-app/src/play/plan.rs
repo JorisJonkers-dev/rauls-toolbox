@@ -46,7 +46,7 @@ impl Play {
     }
 }
 
-/// Reads the plugins of the plan each time, because the simulation keeps what it makes of them.
+/// The first game reads the plugins of the plan, and the next ones take what it read ([`PluginFiles::start`]).
 fn starts(plugins: PluginFiles) -> Starts {
     Arc::new(move |grants| {
         let started = plugins.start(Vec::new(), grants);

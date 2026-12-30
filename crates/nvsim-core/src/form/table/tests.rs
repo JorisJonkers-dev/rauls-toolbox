@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-use std::cell::RefCell;
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::{Duration, Instant};
 
 use nvdata_records::table::BodyError;
 use nvdata_testkit::plugin_file::{Body, GroupSpec, PluginFile, RecordSpec};
 use nvdata_testkit::record_order::RecordOrder;
+use proptest::collection::vec;
+use proptest::prelude::*;
 
 use super::super::testing::{
     Chest, Lid, Plugins, Weight, chest, deleted, id, kinds, lid, load, plugin, schema,
@@ -192,14 +196,14 @@ fn two_forms_for_one_type_of_record_are_made_from_one_reading() {
     )]);
     let mut kinds = kinds();
     kinds.add::<Weight>();
-    let opened = RefCell::new(0);
+    let opened = AtomicUsize::new(0);
     let open = |name: &PluginKey| {
-        *opened.borrow_mut() += 1;
+        opened.fetch_add(1, Ordering::Relaxed);
         Ok(files.file(name))
     };
     let (table, problems) =
         FormTable::build(&kinds, &files.order, &files.loaded, &schema(), open).unwrap();
-    assert_eq!(*opened.borrow(), 1);
+    assert_eq!(opened.into_inner(), 1);
     assert_eq!(count(&table, id(0, 0x10)), Some(1));
     assert_eq!(table.get::<Weight>(id(0, 0x10)), Some(&Weight(10)));
     // Nobody can read the second one, which is one problem. The third one has no weight and is a chest all the same.
@@ -281,7 +285,7 @@ fn a_file_that_does_not_open_is_one_problem_and_the_rest_loads() {
 }
 
 #[test]
-fn every_file_with_a_record_that_counts_is_opened_once_in_load_order() {
+fn every_file_with_a_record_that_counts_is_opened_once_in_a_small_game() {
     let plugins = Plugins::new(vec![
         ("Base.esm", plugin(&[], &[chest(0x10, 1), chest(0x11, 2)])),
         ("Rope.esp", plugin(&[], &[RecordSpec::new(b"ROPE", 0x10)])),
@@ -292,15 +296,15 @@ fn every_file_with_a_record_that_counts_is_opened_once_in_load_order() {
             plugin(&["Base.esm"], &[chest(0x10, 4), chest(0x0100_0010, 5)]),
         ),
     ]);
-    let opened = RefCell::new(Vec::new());
+    let opened = Mutex::new(Vec::new());
     let open = |plugin: &PluginKey| {
-        opened.borrow_mut().push(plugin.to_string());
+        opened.lock().unwrap().push(plugin.to_string());
         Ok(plugins.file(plugin))
     };
     let (table, problems) =
         FormTable::build(&kinds(), &plugins.order, &plugins.loaded, &schema(), open).unwrap();
     assert_eq!(problems, []);
-    assert_eq!(opened.into_inner(), ["Base.esm", "Mod.esp"]);
+    assert_eq!(opened.into_inner().unwrap(), ["Base.esm", "Mod.esp"]);
     assert_eq!(table.ids_of::<Chest>().len(), 3);
 }
 
@@ -489,4 +493,160 @@ fn a_table_can_be_shared_between_threads_and_shows_what_it_holds() {
         format!("{:?}", built.table),
         "{RecordKind(CHST): 2, RecordKind(LIDS): 0}"
     );
+}
+
+/// The table and the problems of these plugins, read by so many threads in pieces of so many records. The file `Gone.esp` does
+/// not open.
+fn built(plugins: &Plugins, how: [usize; 2]) -> (FormTable, Vec<FormProblem>) {
+    let mut kinds = kinds();
+    kinds.add::<Weight>();
+    let open = |plugin: &PluginKey| match plugin.as_str() {
+        "Gone.esp" => Err(io::ErrorKind::PermissionDenied.into()),
+        _ => Ok(plugins.file(plugin)),
+    };
+    let Plugins { order, loaded, .. } = plugins;
+    FormTable::build_with(how, &kinds, order, loaded, &schema(), open).unwrap()
+}
+
+/// Everything that a table and its problems say.
+fn all((table, problems): &(FormTable, Vec<FormProblem>)) -> [Vec<String>; 2] {
+    let records = table.records.iter().map(|(id, kind)| {
+        let [chest, weight] = [
+            table.get::<Chest>(*id).map(|it| it.count),
+            table.get(*id).map(|Weight(it)| *it),
+        ];
+        let lid = table.get::<Lid>(*id);
+        format!("{id} {kind}: {chest:?} {weight:?} {lid:?}")
+    });
+    let counts = format!("{table:?}");
+    [records.chain([counts]).collect(), told(problems)]
+}
+
+#[test]
+fn the_table_and_the_problems_do_not_depend_on_the_threads_or_the_pieces() {
+    // Every second record is wrong, and in the last plugin some are wrong in part.
+    let many = (1..=300).map(|local| match local % 2 {
+        0 => short(local),
+        _ => chest(local, local),
+    });
+    let own = |local: u32| chest(0x0100_0000 + local, local % 3);
+    let changed = (1..=50).map(|local| lid(local, "oak"));
+    let mut plugins = Plugins::new(vec![
+        ("Many.esm", plugin(&[], &many.collect::<Vec<_>>())),
+        (
+            "Gone.esp",
+            plugin(&[], &[1, 2, 3, 4, 5].map(|local| chest(local, 1))),
+        ),
+        (
+            "Cut.esp",
+            plugin(
+                &[],
+                &(1..=40).map(|local| chest(local, 1)).collect::<Vec<_>>(),
+            ),
+        ),
+        (
+            "Last.esp",
+            plugin(
+                &["Many.esm"],
+                &changed.chain((1..=30).map(own)).collect::<Vec<_>>(),
+            ),
+        ),
+    ]);
+    // Somebody has cut it off since it was looked at.
+    let half = plugins.files[2].len() / 2;
+    plugins.files[2].truncate(half);
+
+    let alone = all(&built(&plugins, [1, usize::MAX]));
+    let [_, problems] = &alone;
+    let of = |plugin: &str| problems.iter().filter(|it| it.starts_with(plugin)).count();
+    // The records that the last plugin replaced are not wrong any more: 125 are, of which 100 are told.
+    assert_eq!(["Many.esm", "Gone.esp", "Last.esp"].map(of), [101, 1, 10]);
+    assert!((15..25).contains(&of("Cut.esp")), "{problems:#?}");
+    for threads in [1, 2, 3, 16] {
+        for piece in [1, 7, 64_000] {
+            let same = all(&built(&plugins, [threads, piece])) == alone;
+            assert!(same, "{threads} threads with {piece} records in a piece");
+        }
+    }
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(64))]
+
+    #[test]
+    fn any_plugins_give_one_table_for_one_thread_and_for_many(
+        files in vec(vec((1_u32..40, 0_u32..5), 0..30), 1..5),
+        threads in 2_usize..9,
+        piece in 1_usize..20,
+    ) {
+        const NAMES: [&str; 4] = ["Base.esm", "Gone.esp", "Next.esp", "Last.esp"];
+        let record = |&(local, what): &(u32, u32)| match what {
+            0 => short(local),
+            1 => lid(local, "elm"),
+            2 => deleted(chest(local, 1)),
+            count => chest(local, count - 3),
+        };
+        let files = NAMES.into_iter().zip(&files).map(|(name, records)| {
+            // Every plugin but the first one changes the records of the first one.
+            let masters: &[&str] = if name == NAMES[0] { &[] } else { &NAMES[..1] };
+            (name, plugin(masters, &records.iter().map(record).collect::<Vec<_>>()))
+        });
+        let plugins = Plugins::new(files.collect());
+        prop_assert_eq!(all(&built(&plugins, [threads, piece])), all(&built(&plugins, [1, usize::MAX])));
+    }
+}
+
+#[test]
+fn while_one_thread_is_slow_two_pieces_of_every_other_one_wait_and_no_more() {
+    let fast: Vec<_> = (1..=60).map(|local| chest(local, 1)).collect();
+    let plugins = Plugins::new(vec![
+        ("Slow.esm", plugin(&[], &[chest(0x10, 1)])),
+        ("Fast.esp", plugin(&[], &fast)),
+    ]);
+    let (opened, waited) = (AtomicUsize::new(0), AtomicUsize::new(0));
+    let open = |plugin: &PluginKey| {
+        if plugin.as_str() == "Fast.esp" {
+            opened.fetch_add(1, Ordering::SeqCst);
+        } else {
+            let begins = Instant::now();
+            while opened.load(Ordering::SeqCst) < 6 && begins.elapsed() < Duration::from_secs(20) {
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            // They would go on now if they did.
+            std::thread::sleep(Duration::from_millis(50));
+            waited.store(opened.load(Ordering::SeqCst), Ordering::SeqCst);
+        }
+        Ok(plugins.file(plugin))
+    };
+    let Plugins { order, loaded, .. } = &plugins;
+    // Each piece is one record, so a file is opened once for each.
+    let (table, problems) =
+        FormTable::build_with([4, 1], &kinds(), order, loaded, &schema(), open).unwrap();
+    assert_eq!(waited.into_inner(), 3 * 2);
+    assert_eq!((table.ids_of::<Chest>().len(), problems), (61, vec![]));
+}
+
+/// A form with a fault in its code.
+#[derive(Debug)]
+struct Faulty;
+
+impl Form for Faulty {
+    const KIND: FormKind = CHST;
+
+    fn from_record(record: &FormRecord<'_>) -> Result<Self, FormError> {
+        assert_ne!(record.id(), id(0, 7), "made to fail");
+        Ok(Self)
+    }
+}
+
+#[test]
+#[should_panic(expected = "a scoped thread panicked")]
+fn a_fault_in_one_thread_ends_the_others_too() {
+    let records: Vec<_> = (1..=60).map(|local| chest(local, 1)).collect();
+    let plugins = Plugins::new(vec![("Base.esm", plugin(&[], &records))]);
+    let mut kinds = FormKinds::new();
+    kinds.add::<Faulty>();
+    let Plugins { order, loaded, .. } = &plugins;
+    let open = |plugin: &PluginKey| Ok(plugins.file(plugin));
+    let _ = FormTable::build_with([4, 1], &kinds, order, loaded, &schema(), open);
 }
