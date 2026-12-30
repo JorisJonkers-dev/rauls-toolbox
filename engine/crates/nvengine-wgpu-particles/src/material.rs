@@ -41,7 +41,7 @@ pub struct ParticleMaterial {
     #[uniform(5)]
     pub cut: f32,
     /// Where the light of lamps ends.
-    #[storage(55, read_only)]
+    #[storage(58, read_only)]
     pub walls: Handle<ShaderBuffer>,
     pub kind: Kind,
     /// Its place among the systems of its file.

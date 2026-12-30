@@ -39,7 +39,7 @@ pub struct PlantMaterial {
     #[sampler(5)]
     pub picture: Handle<Image>,
     /// Where the light of lamps ends.
-    #[storage(55, read_only)]
+    #[storage(58, read_only)]
     pub walls: Handle<ShaderBuffer>,
 }
 
