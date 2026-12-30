@@ -13,6 +13,7 @@ Each engine crate exports one plugin group. `EnginePlugins` lists the groups, so
 | File | Does |
 | --- | --- |
 | `src/session.rs` | Begins, saves, loads and leaves a game, as the player wants it in the menus and with his keys. A new character gets its number here, and nowhere else. `session/card.rs` says what a save tells about the game, `session/shelf.rs` makes the saves into what the menus show, and `session/keys.rs` has the keys and the settings. |
+| `src/session/making.rs` | Makes the game that the player waits for on a thread, because its plugins are read for seconds, and works out a save that is loaded in the pause there too. The loading screen turns meanwhile. |
 | `src/share.rs` | Says how much of a frame goes to what comes in, which is cells, things, files and their bytes on the card: an eighth in play and more behind a loading screen, so that a new place comes in over many frames and makes none of them late. |
 | `src/arrive.rs` | Opens the loading screen when a game begins or is loaded, at a door and after a fast journey, and says how much of the place is read and in the picture. What begins a game waits until the player sees the screen. |
 | `src/arrive/journey.rs` | `Journey` makes a place far away ready before the player is sent there, while he sees the loading screen. Whoever sends him asks it first. |

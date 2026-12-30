@@ -14,9 +14,9 @@ use nvengine_world::Portion;
 use nvengine_world::axes::to_plugin;
 use nvsim_world::Space;
 
-use super::is_elsewhere;
+use super::{Arrival, LATEST, is_elsewhere};
 
-/// After so long the player goes there all the same. What is missing then is made by the tick that brings him there.
+/// After so long the player goes there all the same, or sees the place. What is missing then is made by the ticks there.
 const PATIENCE: Duration = Duration::from_secs(5);
 
 /// The way of the player to a place far away, such as with fast travel.
@@ -25,7 +25,8 @@ const PATIENCE: Duration = Duration::from_secs(5);
 /// long. So whoever sends him there asks [`is_ready_for`](Self::is_ready_for) in every frame, and sends him when that is true.
 /// The loading screen covers the world meanwhile, so nobody sees how the old place goes and the new one comes.
 ///
-/// A door needs none of this: what is behind the doors around a player is always made ready.
+/// A door needs none of this: what is behind the doors around a player is always made ready. Where a game begins nobody sends
+/// him, but its first ticks need the same. So the loading screen stays until [`has_what_ticks_need`](Self::has_what_ticks_need).
 #[derive(Resource, Debug, Default)]
 // state: presentation
 pub struct Journey {
@@ -59,6 +60,11 @@ impl Journey {
         self.to.is_some()
     }
 
+    /// Whether the ticks after the loading screen have what they need where the player is, so that none of them is long.
+    pub(super) const fn has_what_ticks_need(&self) -> bool {
+        self.is_ready || !self.waits
+    }
+
     pub(super) const fn ends(&mut self) {
         self.to = None;
     }
@@ -67,6 +73,7 @@ impl Journey {
 /// Lets the simulation make the place ready.
 pub(super) fn make_ready(
     mut journey: ResMut<'_, Journey>,
+    arrival: Res<'_, Arrival>,
     game: Option<ResMut<'_, RunningGame>>,
     portion: Res<'_, Portion>,
     screen: Res<'_, LoadingScreen>,
@@ -79,14 +86,21 @@ pub(super) fn make_ready(
     let Some(mut game) = game else {
         return;
     };
-    let expected = journey.to.map(|(space, place)| (space, to_plugin(place)));
-    if game.expected() != expected {
+    let here = journey.from.filter(|_| waits && arrival.way.is_some());
+    let expected = journey.to.or(here);
+    let expected = expected.map(|(space, place)| (space, to_plugin(place)));
+    let before = game.expected();
+    if before != expected {
         game.expect(expected);
     }
     if expected.is_none() {
         return;
     }
-    journey.waited += time.map_or_default(|time| time.delta());
+    if before.is_none() {
+        journey.waited = Duration::ZERO;
+    }
+    // A frame in which the whole program stood still is no time in which somebody read.
+    journey.waited += time.map_or_default(|time| time.delta()).min(LATEST);
     journey.is_ready = game.is_ready() && screen.covers() || journey.waited >= PATIENCE;
 }
 

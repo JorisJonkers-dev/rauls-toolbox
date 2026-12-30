@@ -21,10 +21,11 @@ use nvengine_app::frames::{
 };
 use nvengine_assets::GameFiles;
 use nvengine_input::send;
-use nvengine_loop::RunningGame;
+use nvengine_loop::{RunningGame, Saves};
 use nvengine_render_wgpu::{RoomForCommands, Work, draw_after_the_game, draw_beside_the_game};
 use nvengine_settings::Settings;
-use nvengine_ui_bevy::LoadingScreen;
+use nvengine_ui::screens::load;
+use nvengine_ui_bevy::{Answered, LoadingScreen, Menus};
 use nvengine_world::axes::{to_bevy, to_plugin};
 use nvsim_core::Tick;
 use nvsim_time::TimeCommand;
@@ -43,6 +44,7 @@ use crate::rays::Lands;
 use crate::room::{self, Room};
 use crate::shown::{self, Shown};
 use crate::suite::{self, Does, Line, Where};
+use crate::table::STILL;
 use crate::words::Words;
 
 /// So long the engine runs at a place before it counts, in seconds.
@@ -65,6 +67,8 @@ const FOUND: usize = 3;
 const FAR: usize = 12;
 /// After so many seconds the menu opens and closes as before.
 const MENUS: f32 = 3.0;
+/// The save that a trip makes and loads again. It belongs to no character.
+const SAVE: &str = "lab";
 
 /// Whether the menu is open after so many seconds: once for a moment, and once for more than a second. What the game remembers of
 /// its last ticks is gone after such a rest, and the tick after it has more to do.
@@ -86,6 +90,16 @@ pub struct Step {
     way: Vec<Vec3>,
 }
 
+/// What the watch judged of one step: the frames that count, those behind the loading screen, the stutters that the player
+/// saw, those in which the loading screen stood still, and the systems that were slow in them.
+type Judged = (
+    Vec<Frame>,
+    Vec<Frame>,
+    Vec<Stutter>,
+    Vec<Stutter>,
+    BTreeMap<u64, String>,
+);
+
 /// What was measured at a place.
 #[derive(Debug, Clone)]
 pub struct Measured {
@@ -99,6 +113,8 @@ pub struct Measured {
     pub hidden: Vec<Frame>,
     pub passes: Vec<Pass>,
     pub stutters: Vec<Stutter>,
+    /// The frames for which the loading screen stood still, the longest first.
+    pub still: Vec<Stutter>,
     /// The systems that were slow in a stutter, by the number of its frame. Only a program with the feature `systems` knows them.
     pub slow: BTreeMap<u64, String>,
     pub ticks: u64,
@@ -124,6 +140,8 @@ impl Measured {
         self.frames.extend(again.frames);
         self.hidden.extend(again.hidden);
         self.stutters.extend(again.stutters);
+        self.still.extend(again.still);
+        self.still.sort_by(is_longer);
         self.slow.extend(again.slow);
         self.ticks += again.ticks;
         self.passes = again.passes;
@@ -155,6 +173,10 @@ impl Measured {
             .zip(ends)
             .map(|(begins, ends)| &self.frames[begins..ends])
     }
+}
+
+fn is_longer(one: &Stutter, other: &Stutter) -> std::cmp::Ordering {
+    other.frame.took.total_cmp(&one.frame.took)
 }
 
 /// The engine on its way through the places.
@@ -341,9 +363,10 @@ impl Trip {
     /// Goes there, and takes the time of all frames for as long as the step says.
     pub fn measures(&mut self, step: &Step) -> Result<Measured, String> {
         self.is_at(&format!("on the way to {}", step.name), GOES);
-        let comes = step.does == Does::Comes;
+        let (loads, comes) = (step.does == Does::Loads, step.does == Does::Comes);
         let first = step.from.filter(|_| comes).unwrap_or(step.stop);
         self.shown.goes_to(first)?;
+        let comes = comes || loads;
         self.shown.draws(true);
         self.shown
             .app
@@ -368,7 +391,9 @@ impl Trip {
             sent: tick,
             is_open: false,
         };
-        if comes {
+        if loads {
+            self.saves_and_loads()?;
+        } else if comes {
             self.guide().goes_to(step.stop);
         }
         let (mut there, mut quiet) = (None, 0);
@@ -413,18 +438,7 @@ impl Trip {
         let passes = passes::since(self.shown.app.world(), since);
         // It looks each millisecond.
         std::thread::sleep(Duration::from_millis(10));
-        let is_of_this = |frame: &Frame| (first..=last).contains(&frame.number);
-        frames.extend(self.watch.takes());
-        stutters.extend(self.watch.stutters());
-        frames.retain(is_of_this);
-        let is_hidden = |frame: &Frame| frame.happened(Happens::Hidden) > 0;
-        let (hidden, frames) = frames.into_iter().partition(is_hidden);
-        stutters.retain(|Stutter { frame, .. }| is_of_this(frame) && !is_hidden(frame));
-        let slow = stutters.iter().map(|Stutter { frame, .. }| {
-            let systems = self.keeps.slow.during(&self.clock, frame);
-            (frame.number, systems)
-        });
-        let slow = slow.filter(|(_, systems)| !systems.is_empty()).collect();
+        let (frames, hidden, stutters, still, slow) = self.judged(first, last, frames, stutters);
         self.shown.draws(false);
         self.shown.app.insert_resource(FreeCamera(None));
         Ok(Measured {
@@ -434,6 +448,7 @@ impl Trip {
             hidden,
             passes,
             stutters,
+            still,
             slow,
             ticks,
             work,
@@ -446,10 +461,48 @@ impl Trip {
         })
     }
 
+    /// Keeps of this step only what the watch judged of it: the frames that count, those behind the loading screen, the
+    /// stutters that the player saw, those in which it stood still, and the systems that were slow in them.
+    fn judged(
+        &self,
+        first: u64,
+        last: u64,
+        mut frames: Vec<Frame>,
+        mut stutters: Vec<Stutter>,
+    ) -> Judged {
+        let is_of_this = |frame: &Frame| (first..=last).contains(&frame.number);
+        frames.extend(self.watch.takes());
+        stutters.extend(self.watch.stutters());
+        frames.retain(is_of_this);
+        let (hidden, frames) = frames.into_iter().partition(is_hidden);
+        stutters.retain(|Stutter { frame, .. }| is_of_this(frame) && !is_hidden(frame));
+        let (still, stutters) = still_and_seen(stutters);
+        let slow = stutters.iter().chain(&still).map(|Stutter { frame, .. }| {
+            let systems = self.keeps.slow.during(&self.clock, frame);
+            (frame.number, systems)
+        });
+        let slow = slow.filter(|(_, systems)| !systems.is_empty()).collect();
+        (frames, hidden, stutters, still, slow)
+    }
+
     /// Tells everybody who asks what the program does.
     fn is_at(&self, place: &str, patience: Duration) {
         self.watch.is_at(place, patience);
         self.keeps.is_at(place);
+    }
+
+    /// Saves the game and loads it at once, as a player does who chooses that in the pause. Both count for the next frame.
+    fn saves_and_loads(&mut self) -> Result<(), String> {
+        let world = self.shown.app.world_mut();
+        world.resource_scope(|world, mut saves: Mut<'_, Saves>| {
+            let name = SAVE.parse().map_err(|_| "it is no name for a save")?;
+            let saved = saves.save(world.resource::<RunningGame>(), name);
+            saved.map_err(|why| why.to_string())
+        })?;
+        let player = world.resource::<Menus>().0.player();
+        let loads = load::Wish::Load(SAVE.to_owned()).answer(player);
+        world.write_message(Answered(loads));
+        Ok(())
     }
 
     fn tick(&self) -> Tick {
@@ -485,7 +538,7 @@ impl Trip {
         let world = self.shown.app.world_mut();
         let mut camera = step.stop.camera(world.resource::<Settings>());
         match step.does {
-            Does::Stands | Does::Comes | Does::Opens => return,
+            Does::Stands | Does::Comes | Does::Loads | Does::Opens => return,
             Does::Sees(speed) => {
                 let mut game = world.resource_mut::<RunningGame>();
                 let next = game.next_tick();
@@ -556,6 +609,21 @@ fn along(way: &[Vec3], metres: f32) -> Vec3 {
     let point = (metres / APART) as usize;
     let point = point.min(way.len().saturating_sub(2));
     way[point].lerp(way[point + 1], (metres / APART).fract())
+}
+
+/// Whether the loading screen covered this frame.
+fn is_hidden(frame: &Frame) -> bool {
+    frame.happened(Happens::Hidden) > 0
+}
+
+/// The late frames in which the loading screen stood still, the longest first, and those that the player saw.
+fn still_and_seen(stutters: Vec<Stutter>) -> (Vec<Stutter>, Vec<Stutter>) {
+    let (mut still, seen): (Vec<_>, Vec<_>) = stutters
+        .into_iter()
+        .partition(|Stutter { frame, .. }| is_hidden(frame));
+    still.retain(|Stutter { frame, .. }| frame.took > STILL);
+    still.sort_by(is_longer);
+    (still, seen)
 }
 
 #[cfg(test)]

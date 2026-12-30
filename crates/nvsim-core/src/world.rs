@@ -147,15 +147,15 @@ impl<C, E> SimWorld<C, E> {
         &self.schedule
     }
 
-    /// Puts the state of a save in the place of this one, like [`WorldState::load`].
+    /// Puts the state of a save in the place of this one, like [`WorldState::load`]. The state that was here comes back.
     pub(crate) fn load(
         &mut self,
         tick: Tick,
         stores: Stores,
         numbers: Numbers,
         next_event: EventSeq,
-    ) {
-        self.state.load(tick, stores, numbers, next_event);
+    ) -> Stores {
+        self.state.load(tick, stores, numbers, next_event)
     }
 
     /// Puts the shards of another machine in the place of these, as they were there at the end of the same tick. It

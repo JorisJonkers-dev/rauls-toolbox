@@ -224,6 +224,10 @@ fn people_steps() {
         ("people throw shadows", people::shadows),
         ("a place with 8,000 things is a few draws", many::few_draws),
         (
+            "nobody sees 6,000 things that were left behind",
+            many::left_behind,
+        ),
+        (
             "many things that are mixed are a few draws in their order",
             mixed::few_calls,
         ),

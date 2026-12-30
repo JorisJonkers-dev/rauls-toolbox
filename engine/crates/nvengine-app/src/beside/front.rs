@@ -19,7 +19,7 @@ use bevy::math::Vec3;
 use nvdata_resolve::FormId;
 use nvengine_actors::OwnBody;
 use nvengine_input::{Act, ActionChange, ActionDef, ActionId, Acts, InputContext, send};
-use nvengine_loop::{Deltas, RunningGame};
+use nvengine_loop::{Deltas, RunningGame, drop_beside};
 use nvengine_mirror::RowHistory;
 use nvengine_render::CameraState;
 use nvengine_ui::screens::in_front::{self, Using};
@@ -96,13 +96,13 @@ pub fn keep(
     mut usable: ResMut<'_, Usable>,
 ) {
     if deltas.start.is_some() {
-        *usable = Usable::default();
+        drop_beside(std::mem::take(&mut *usable));
     }
     let Some(game) = game else {
         return;
     };
     let forms = game.world().stores().forms();
-    for delta in deltas.start.iter().chain(&deltas.ticks) {
+    for delta in deltas.all() {
         for id in &delta.removed {
             usable.0.put(*id, None);
         }

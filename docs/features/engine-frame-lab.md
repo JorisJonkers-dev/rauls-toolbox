@@ -79,6 +79,7 @@ direction in degrees and `--hour` the hour of the day.
 | `menu` | Opens and closes the pause: once for half a second and once for more than a second, because the game has more to do after a longer rest. |
 | `hours` | Stands while 6 hours go by in a second, or `--speed`. |
 | `come` | Is at the place of the line before, and comes to this one at once, as through a door. What is loaded then is in the frames. |
+| `load` | Stands there, saves the game and loads it again, as from the pause. |
 
 ## What it says
 
@@ -94,7 +95,7 @@ is 500 frames in a second.
 | Over 3 ms, over 8 ms, stutters | How many frames were so long, and how many were much longer than those before them. |
 | Cells | How many came near or were left. |
 | All there | After how many milliseconds everything was loaded for somebody who came, and the loading screen was gone. |
-| Behind the loading screen | How many frames showed nothing but the loading screen, and the worst of them. No other column counts them. |
+| Behind the loading screen | How many frames showed nothing but the loading screen, and the worst of them. No other column counts them. When one took more than 100 ms, nothing moved on the screen for so long and the program looks as if it hangs. The run is `TOO SLOW` then, and a line names the cause. |
 | Others | How many threads of the processor other programs had meanwhile. Above two the numbers say little. |
 
 The second table has the parts of the main world (input, ticks, loading, menus and so on) and of the render world, each with the frame in
@@ -200,7 +201,7 @@ The folder of a run has these files:
 ## Limits and known faults
 
 - The picture goes to memory and not to a window, so the time to show it is not measured, and neither is what the desktop does.
-- A place of `quick` is seen after everything there is loaded. Only `come` and `walk` have loading in their frames.
+- A place of `quick` is seen after everything there is loaded. Only `come`, `walk` and `load` have loading in their frames.
 - The recorder has the time of each pass only of the last frames of a place, and not for every stutter.
 - A stutter is one by reading files when the main thread read them. When a system on another thread did and the main thread waited
   for it, the stutter is one of the ticks or of the main world.

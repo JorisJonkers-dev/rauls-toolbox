@@ -236,6 +236,23 @@ fn a_pause_stops_the_world_of_a_player_who_is_alone_and_of_nobody_else() {
     });
 }
 
+/// A save is made between two pictures, and to compare everything that is placed with the plugins takes a tenth of a second in a
+/// large game.
+#[test]
+fn a_save_looks_only_at_what_play_has_changed() {
+    let [few, many] = [10, 8_000].map(|coins| {
+        let mut game = game_of(&with_coins(coins), Seat::Here, 1);
+        let (reference, to) = (of(FIRST_COIN), [4.0; 3]);
+        game.lab(WorldCommand::from(move_::Command { reference, to }));
+        game.ticks(1);
+        let before = forms_looked_at();
+        game.game.save().unwrap();
+        forms_looked_at() - before
+    });
+    assert_eq!(many, few);
+    assert!(many < 100, "{many}");
+}
+
 /// How many forms the tick looks at that looks at most of them, among this many.
 fn most_in_a_tick(game: &mut Played, ticks: u32) -> u64 {
     let one = |_| {

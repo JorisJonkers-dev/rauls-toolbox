@@ -256,7 +256,7 @@ pub fn go_on(
     let light = picture.sky.0.as_ref().map(|sky| &sky.light);
     let seen = Seen::new(&picture.camera, light, picture.running.0);
     let mut turns = Turns::of(frame);
-    let ticks: Vec<_> = deltas.start.iter().chain(&deltas.ticks).map(said).collect();
+    let ticks: Vec<_> = deltas.all().map(said).collect();
     for (entity, person, player, feet, moving, posed, is_limp) in &mut people {
         if player.0 == Some(picture.me.0) {
             if moving.is_some() {

@@ -49,6 +49,7 @@ use parts::Parts;
 pub use report::LoadReport;
 pub use roofs::Roofs;
 pub use rules::{GameRules, GameTable, used_settings};
+pub use save::{Loaded, Loader};
 pub use simulation::{Setup, Simulation, StartError};
 pub use walls::{Floor, UnreadModels, Walls};
 

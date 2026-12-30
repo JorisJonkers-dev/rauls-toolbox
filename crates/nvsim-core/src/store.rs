@@ -4,7 +4,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::marker::PhantomData;
-use std::ops::Deref;
+use std::ops::{Bound, Deref};
 
 use nvbase_digest::Sha256;
 use nvdata_resolve::FormId;
@@ -100,6 +100,8 @@ pub struct Store<T> {
     forgotten: Option<Tick>,
     /// The tick of the last write.
     latest: Tick,
+    /// Forms whose value was written or taken away since the game started.
+    touched: BTreeSet<FormId>,
 }
 
 impl<T> Default for Store<T> {
@@ -118,6 +120,7 @@ impl<T> Store<T> {
             gone: BTreeMap::new(),
             forgotten: None,
             latest: Tick(0),
+            touched: BTreeSet::new(),
         }
     }
 
@@ -150,6 +153,18 @@ impl<T> Store<T> {
         self.rows.is_empty()
     }
 
+    /// The forms whose value was written or taken away since the plugins gave the store its values, in the order of the ids. A
+    /// load writes too. All others are as the plugins have them, so a save needs to look only at these: in a large game they
+    /// are a few among a million.
+    pub fn touched(&self) -> impl ExactSizeIterator<Item = FormId> {
+        self.touched.iter().copied()
+    }
+
+    /// The store has the values of the plugins now.
+    pub(crate) fn has_started(&mut self) {
+        self.touched.clear();
+    }
+
     /// The way to write: every change made through the result is marked with `tick` and `origin`.
     ///
     /// # Panics
@@ -173,7 +188,7 @@ impl<T> Store<T> {
     #[must_use]
     pub fn changed_since(&self, tick: Tick) -> Changes {
         let mut changes = Changes::default();
-        changes.full = self.visit_since(Some(tick), |id, seen| match seen {
+        changes.full = self.visit_since(tick, |id, seen| match seen {
             Seen::Added(_) => changes.added.push(id),
             Seen::Changed(_) => changes.changed.push(id),
             Seen::Removed => changes.removed.push(id),
@@ -181,20 +196,31 @@ impl<T> Store<T> {
         changes
     }
 
-    /// Calls `visit` for everything a reader has to learn that last looked at the end of `since`, or never, in the
+    /// Whether a reader that last looked at the end of this tick can be told what changed since, and nothing else.
+    pub(crate) fn remembers(&self, since: Tick) -> bool {
+        self.forgotten.is_none_or(|lost| since >= lost)
+    }
+
+    /// Every form behind this one with its value, or every form there is, in the order of the ids.
+    pub(crate) fn behind(&self, last: Option<FormId>) -> impl Iterator<Item = (FormId, &T)> {
+        let from = last.map_or(Bound::Unbounded, Bound::Excluded);
+        let rows = self.rows.range((from, Bound::Unbounded));
+        rows.map(|(id, row)| (*id, &row.value))
+    }
+
+    /// Calls `visit` for everything a reader has to learn that last looked at the end of `since`, in the
     /// order of the ids. Returns whether the reader has to drop what it had; everything was then visited as added.
     pub(crate) fn visit_since<'a>(
         &'a self,
-        since: Option<Tick>,
+        since: Tick,
         mut visit: impl FnMut(FormId, Seen<'a, T>),
     ) -> bool {
-        let known = since.filter(|since| self.forgotten.is_none_or(|lost| *since >= lost));
-        let Some(since) = known else {
+        if !self.remembers(since) {
             for (id, row) in &self.rows {
                 visit(*id, Seen::Added(&row.value));
             }
             return true;
-        };
+        }
         let from = self.journal.partition_point(|entry| entry.tick <= since);
         let mut firsts: Vec<(FormId, bool)> = self
             .journal
@@ -343,6 +369,7 @@ impl<'a, T> StoreMut<'a, T> {
         self.tell();
         let store = &mut *self.store;
         store.latest = self.tick;
+        store.touched.insert(id);
         let noted = before == Some(self.tick) || store.gone.get(&id) == Some(&self.tick);
         if !noted {
             store.journal.push_back(Entry {
@@ -370,6 +397,7 @@ impl<'a, T> StoreMut<'a, T> {
             });
         }
         store.latest = self.tick;
+        store.touched.insert(id);
         row.mark = mark;
         Some(&mut row.value)
     }
@@ -429,6 +457,25 @@ mod tests {
             write.insert(form(local), local * 10);
         }
         store
+    }
+
+    #[test]
+    fn a_store_knows_what_is_not_as_the_plugins_have_it() {
+        let mut store = five();
+        store.has_started();
+        let touched = |store: &Store<u32>| store.touched().collect::<Vec<_>>();
+        assert_eq!(touched(&store), []);
+        // A load writes in the same tick as the start.
+        store.at(Tick(0), &LOADER).insert(form(1), 11);
+        store.at(Tick(0), &LOADER).remove(form(2));
+        let mut write = store.at(Tick(5), &RULE);
+        *write.get_mut(form(4)).unwrap() += 1;
+        assert_eq!(write.get_mut(form(9)), None);
+        assert_eq!(write.remove(form(2)), None);
+        write.insert(form(8), 80);
+        write.remove(form(8));
+        store.forget_through(Tick(5));
+        assert_eq!(touched(&store), forms(&[1, 2, 4, 8]));
     }
 
     #[test]

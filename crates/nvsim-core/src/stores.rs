@@ -29,6 +29,7 @@ trait AnyStore: Any + Send + Sync {
     fn digest(&self, precision: Precision) -> Sha256;
     fn forget_through(&mut self, tick: Tick);
     fn changed_since(&self, tick: Tick) -> Changes;
+    fn has_started(&mut self);
 }
 
 impl<T: Clone + HashState + Send + Sync + 'static> AnyStore for Store<T> {
@@ -60,6 +61,10 @@ impl<T: Clone + HashState + Send + Sync + 'static> AnyStore for Store<T> {
 
     fn changed_since(&self, tick: Tick) -> Changes {
         Store::changed_since(self, tick)
+    }
+
+    fn has_started(&mut self) {
+        Store::has_started(self);
     }
 }
 
@@ -138,8 +143,10 @@ impl Stores {
         }
     }
 
-    /// The forms of the plugins, as the plugins have them.
-    pub(crate) fn table(&self) -> &FormTable {
+    /// The forms of the plugins, as the plugins have them. A game and one that was loaded in it share them, so whoever made
+    /// something of them alone can keep it as long as it is the same table.
+    #[must_use]
+    pub const fn table(&self) -> &Arc<FormTable> {
         &self.table
     }
 
@@ -218,6 +225,13 @@ impl Stores {
         }
         self.by_name.insert(key.id(), Box::new(Store::<T>::new()));
         Ok(())
+    }
+
+    /// All stores have the values of the plugins now. What is written from here on is [`Store::touched`].
+    pub(crate) fn have_started(&mut self) {
+        for store in self.by_name.values_mut() {
+            store.has_started();
+        }
     }
 
     /// Whether a store has this name.

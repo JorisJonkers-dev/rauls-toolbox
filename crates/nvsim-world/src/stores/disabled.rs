@@ -42,7 +42,7 @@ pub fn register(start: &mut Start<'_>) {
     let mut families = Families::new(forms).of;
     for (id, form) in all(forms) {
         if form.is_disabled {
-            // Also one alone: `switched` finds it here when play has switched it on.
+            // Also one alone, so that it is among those that start switched off.
             families.entry(id).or_insert(Family::Head(Vec::new()));
         }
     }
@@ -130,18 +130,15 @@ fn together(family: Option<&Family>, reference: FormId, on: bool) -> Option<Vec<
 }
 
 /// The references that are switched otherwise than when the game started, and whether each is on. A child is not among them,
-/// because it follows from its parent.
+/// because it follows from its parent. It takes as long as there are references that play switched.
 pub(crate) fn switched(stores: &Stores) -> impl Iterator<Item = (FormId, bool)> {
     let (forms, families) = (stores.forms(), stores.get(FAMILIES));
     let disabled = stores.get(DISABLED);
-    let off = disabled.iter().map(|(id, _)| id).filter(move |id| {
-        families.get(*id) != Some(&Family::Member) && !starts_disabled(forms, *id)
-    });
-    let on = families.iter().filter(move |(id, family)| {
-        **family != Family::Member && starts_disabled(forms, *id) && disabled.get(*id).is_none()
-    });
-    off.map(|id| (id, false))
-        .chain(on.map(|(id, _)| (id, true)))
+    let own = disabled
+        .touched()
+        .filter(move |id| families.get(*id) != Some(&Family::Member));
+    own.map(move |id| (id, disabled.get(id).is_none()))
+        .filter(move |(id, on)| *on == starts_disabled(forms, *id))
 }
 
 /// Switches a reference and its children as a save has it, and returns whether it could: no plugin may have it any more, or

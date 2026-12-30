@@ -135,6 +135,11 @@ impl MirrorIndices {
     fn remove(&mut self, id: FormId) {
         self.entities.remove(&id);
     }
+
+    /// Forgets every entity of this mirror.
+    fn clear(&mut self, mirror: MirrorId) {
+        self.entities.retain(|_, (_, of)| *of != mirror);
+    }
 }
 
 /// Runs one [`Mirror`]. The crate of the mirror has it in its plugin group.

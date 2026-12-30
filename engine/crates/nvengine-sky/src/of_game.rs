@@ -91,7 +91,7 @@ pub fn follow(
     if begins {
         sky.begin(game);
     }
-    for delta in clock.start.iter().chain(&clock.ticks) {
+    for delta in clock.all() {
         if let Some((_, row)) = delta.added.iter().chain(&delta.changed).last() {
             sky.time = time(row);
         }

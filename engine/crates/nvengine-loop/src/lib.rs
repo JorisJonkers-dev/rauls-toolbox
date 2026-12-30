@@ -37,11 +37,11 @@ use nvsim_game::{Command, Event};
 
 pub use deltas::{Deltas, Followed, follow};
 pub use frame::Frame;
-pub use game::{LOG_LIMIT, NoNumberLeft, RunningGame};
+pub use game::{GameLoader, LOG_LIMIT, NoNumberLeft, RunningGame, drop_beside};
 pub use nvsim_game::{Roofs, UnreadModels, Walls};
 pub use plugins::{PluginFiles, PluginFilesError, PluginProblem};
 pub use records::{Described, Records, WorldMap};
-pub use saves::{Draws, NotSaved, SaveFolder, Saved, Saves};
+pub use saves::{Draws, NotSaved, SaveFolder, SaveReader, Saved, Saves};
 pub use settings::{MOST_TICKS_PER_FRAME, TICKS_PER_SECOND};
 
 /// The world of the simulation, to read it.

@@ -254,6 +254,31 @@ fn a_removed_row_removes_its_entity() {
     assert_eq!(history.current(id(1)), None);
 }
 
+#[test]
+fn what_a_large_game_leaves_out_at_first_comes_later() {
+    let mut app = with_cups(&[1, 2]);
+    let cups_of = |more: &[u32]| {
+        let rows = more.iter().map(|at| (id(*at), cup(9, 1.0))).collect();
+        delta(rows, Vec::new())
+    };
+    let mut next = Next::default();
+    next.shelves.start = Some(full(delta(vec![(id(9), Shelf)], Vec::new())));
+    next.cups.start = Some(full(cups_of(&[1])));
+    app.insert_resource(next);
+    app.update();
+    assert_eq!(cups(&mut app), [id(1)]);
+    // The next part comes before the ticks of its frame.
+    let mut next = Next::default();
+    next.cups.more = Some(cups_of(&[2, 3]));
+    next.cups.ticks = vec![lifted(2, 4.0)];
+    app.insert_resource(next);
+    app.update();
+    assert_eq!(cups(&mut app), [id(1), id(2), id(3)]);
+    let history = app.world().resource::<RowHistory<CupMirror>>();
+    assert_eq!(history.current(id(2)).map(|cup| cup.height), Some(4.0));
+    assert!(!history.is_new());
+}
+
 /// What came and went, in this order.
 #[derive(Resource, Default)]
 // state: presentation
@@ -408,7 +433,11 @@ fn the_history_names_what_a_frame_shows_anew_and_what_it_lost() {
     // After a load everything is another one.
     let there = delta(vec![(id(2), cup(9, 1.0))], Vec::new());
     frame(&mut app, Vec::new(), vec![full(there)], 0.5);
-    assert_eq!(lists(&app), [ids(&[2, 3]), ids(&[2])]);
+    let is_new = |app: &App| app.world().resource::<RowHistory<CupMirror>>().is_new();
+    assert_eq!(lists(&app), [ids(&[]), ids(&[2])]);
+    assert!(is_new(&app));
+    frame(&mut app, Vec::new(), Vec::new(), 0.5);
+    assert!(!is_new(&app));
 }
 
 #[test]
