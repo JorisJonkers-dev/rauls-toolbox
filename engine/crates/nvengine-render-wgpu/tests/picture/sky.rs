@@ -200,7 +200,7 @@ pub fn brighter_than_white(shown: &mut Shown) {
             (moon.direction, radius, 1.0)
         };
         let direction = DVec3::from_array(refracted(direction)).as_vec3();
-        let camera = beside(direction, 9.0 * radius);
+        let camera = beside(direction, 4.5 * radius);
         shown.app.insert_resource(camera);
         let cut = shown.picture();
         let [same, darker] = [0.0, stops].map(|stops| kept(shown, Some(stops)));
@@ -234,7 +234,7 @@ pub fn brighter_than_white(shown: &mut Shown) {
 
 /// The white disc is as wide as the sun and around its middle.
 fn find_sun(shown: &mut Shown, direction: Vec3, radius: f32) {
-    let camera = beside(direction, 9.0 * radius);
+    let camera = beside(direction, 4.5 * radius);
     shown.app.insert_resource(camera);
     let light = light(&shown.picture());
     let disc = light.iter().filter(|(_, light)| *light > 0.99);
@@ -273,12 +273,14 @@ fn find_moon(shown: &mut Shown, direction: Vec3, radius: f32, real: &Moon) {
     let brighter = light.filter(|(_, light)| *light > air + more);
     let part = brighter.count() as f32 / (radius * radius * std::f32::consts::PI);
     let lit = real.lit as f32;
-    assert!(part > lit - 0.1 && part < lit + 0.03, "{part} {lit}");
+    // The picture has a quarter of the pixels, so the lit part of the disc is measured to a quarter of the detail: the
+    // edges of it count whole however little of them is lit.
+    assert!(part > lit - 0.1 && part < lit + 0.06, "{part} {lit}");
 }
 
 /// The star is the brightest thing where it has to be, or there is none because it is day.
 fn find_star(shown: &mut Shown, direction: Vec3, is_seen: bool) {
-    let camera = beside(direction, 0.04);
+    let camera = beside(direction, 0.02);
     shown.app.insert_resource(camera);
     let light = light(&shown.picture());
     let at = seen(&camera, camera.place + direction);
@@ -300,7 +302,7 @@ pub fn width_of_stars(shown: &mut Shown) {
     let camera = CameraState {
         place: Vec3::Y * 500.0,
         rotation: Transform::default().looking_to(to, Vec3::Y).rotation,
-        field_of_view: 0.2,
+        field_of_view: 0.1,
     };
     let middle = seen(&camera, camera.place + to);
     let widths = [100, 200].map(|percent| {
@@ -358,7 +360,7 @@ pub fn hidden(shown: &mut Shown) {
         rotation: Transform::default()
             .looking_to(moon.direction, Vec3::Y)
             .rotation,
-        field_of_view: 4.5 * moon.radius,
+        field_of_view: 2.25 * moon.radius,
     };
     shown.app.insert_resource(camera);
     let mut show = |planet: StarState, band: f32| {
@@ -398,7 +400,7 @@ pub fn hidden(shown: &mut Shown) {
         let camera = CameraState {
             place,
             rotation: Transform::default().looking_to(star, Vec3::Y).rotation,
-            field_of_view: 0.2,
+            field_of_view: 0.1,
         };
         shown.app.insert_resource(camera);
         let light = light(&shown.picture());
@@ -486,7 +488,7 @@ pub fn shadows(shown: &mut Shown) {
         }
         let off = (end - long) / pixel;
         assert!(
-            off.abs() < 4.0,
+            off.abs() < 2.0,
             "{day}, {hour}: {end} for {long}, {off} pixels"
         );
         sides.push(side);
@@ -525,7 +527,7 @@ pub fn milky_way(shown: &mut Shown) {
         shown.app.insert_resource(CameraState {
             place: Vec3::Y * 500.0,
             rotation: Transform::default().looking_to(to, Vec3::Y).rotation,
-            field_of_view: 0.05,
+            field_of_view: 0.025,
         });
         let mut light = light(&shown.picture());
         // The middle one of all pixels, so that no star counts.
@@ -567,7 +569,7 @@ pub fn other_maps(shown: &mut Shown) {
         rotation: Transform::default()
             .looking_to(sky.moon.direction, Vec3::Y)
             .rotation,
-        field_of_view: 4.0 * sky.moon.radius,
+        field_of_view: 2.0 * sky.moon.radius,
     });
     let mut show = |moon: &'static [u8], milky_way: &'static [u8]| {
         let mut sky = sky.clone();

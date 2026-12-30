@@ -243,8 +243,8 @@ pub fn comes_in(shown: &mut Shown) {
     let done = loop {
         let picture = Picture::at_once(&mut shown.app);
         let body = somebody(&picture).expect("somebody is there in every frame");
-        // Less than the body has, and that is slimmer than the plain figure.
-        assert!(body.pixels > 1500, "{frames}: {body:?}");
+        // Less than the body has, and that is slimmer than the plain figure. A quarter of the pixels at this size.
+        assert!(body.pixels > 375, "{frames}: {body:?}");
         frames += 1;
         assert!(frames < 100_000, "the skin never comes");
         if area(&picture, red).is_some_and(|area| is_between(&area, &there, arm)) {

@@ -30,7 +30,7 @@ use nvdata_testkit::font::FontMaker;
 use nvdata_testkit::lod_bsa::BsaBuilder;
 use nvdata_testkit::menu::screens::{self, Hand};
 use nvengine_app::EnginePlugins;
-use nvengine_assets::{AssetPlugins, AssetSource, GameFiles, Layers};
+use nvengine_assets::{AssetPlugins, AssetSource, GameFiles, Layers, Loads};
 use nvengine_render_wgpu::{Picture, Target, WgpuPlugins, adapter};
 use nvengine_settings::{SettingValue, Settings};
 use nvengine_ui::bindings::{Binding, Bindings};
@@ -728,9 +728,21 @@ fn count_in(picture: &Picture, colour: Colour, within: [u32; 4]) -> usize {
 
 /// What the app shows when every part has come to its place.
 fn seen(app: &mut App) -> Picture {
-    for _ in 0..4 {
+    // The first frame asks for the files that the menus need, and the frames after that wait for them. When nothing is on
+    // its way any more, one more frame draws with all of it.
+    app.update();
+    let pending = |app: &App| {
+        app.world()
+            .get_resource::<Loads<Image>>()
+            .map_or(0, Loads::pending)
+    };
+    for _ in 0..600 {
+        if pending(app) == 0 {
+            break;
+        }
         app.update();
     }
+    app.update();
     Picture::of(app)
 }
 

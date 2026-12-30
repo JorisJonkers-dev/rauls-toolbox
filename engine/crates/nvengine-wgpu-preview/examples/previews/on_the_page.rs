@@ -221,11 +221,6 @@ impl OnThePage {
         menus.0.focus().map(|focus| focus.as_str().to_owned())
     }
 
-    pub fn step(&mut self, way: Direction) {
-        self.menus().0.navigate(way);
-        self.update_navigating();
-    }
-
     /// One frame while navigating: no one looks at the preview, so its camera stays off.
     fn update_navigating(&mut self) {
         self.app.world_mut().resource_mut::<SkipScene>().0 = true;
@@ -235,20 +230,26 @@ impl OnThePage {
 
     /// Goes down to a part from where the focus is, and on to the next page at the end of one. The second time it begins with the
     /// first page.
+    ///
+    /// The way down is the menus alone: nothing is drawn while it is walked, so its steps need no frame of their own. Only
+    /// the turn to another page takes one, because the systems of the page see the new one in it.
     pub fn go_to(&mut self, part: &str) {
         for round in 0..2 {
             if round > 0 {
                 for _ in 0..12 {
                     self.menus().0.turn(false);
-                    self.update_navigating();
                 }
+                self.update_navigating();
             }
             for _ in 0..600 {
                 let focus = self.focus();
                 if focus.as_deref() == Some(part) {
+                    // The systems of the page have to see where the focus is now, so that they know the part that is looked
+                    // at.
+                    self.update_navigating();
                     return;
                 }
-                self.step(Direction::Down);
+                self.menus().0.navigate(Direction::Down);
                 let is_last = focus
                     .as_ref()
                     .is_some_and(|focus| focus.starts_with("reset "));

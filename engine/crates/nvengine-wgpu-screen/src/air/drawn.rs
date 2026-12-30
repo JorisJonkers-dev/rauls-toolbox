@@ -133,8 +133,9 @@ fn rays_go_past_the_pole(air: &mut Air, sun: Vec2) {
     for away in [18.0, 26.0, 34.0] {
         let behind = gained([away, away * 0.4]);
         let past = gained([away, -away * 0.4]);
+        // The picture has a quarter of the pixels, so the gain of a ray is measured to a quarter of the detail.
         assert!(
-            past > behind + 1.0,
+            past > behind + 0.5,
             "{away} to the right it is {past} past the pole and {behind} behind it"
         );
     }
@@ -211,24 +212,23 @@ fn light_in_fog_ends_where_a_shadow_begins(air: &mut Air) {
     };
     let plates = [plate(10.8, 0.95), plate(14.0, -0.95)];
     air.fog_is_as_exact(0.2);
-    let before = |[x, y]: [u32; 2]| {
-        let at = Vec2::new(0.5 * aspect(), 0.5 - 0.95 / 8.9) * height();
-        // The half of the plate is 9 pixels.
-        x.abs_diff(at.as_uvec2().x) <= 6 && y.abs_diff(at.as_uvec2().y) <= 6
-    };
+    let plate = Vec2::new(0.5 * aspect(), 0.5 - 0.95 / 8.9) * height();
+    let plate = plate.as_uvec2();
+    // The half of the plate is 4 or 5 pixels.
+    let before = |within: u32, [x, y]: [u32; 2]| x.abs_diff(plate.x) <= within && y.abs_diff(plate.y) <= within;
     air.set_fog("off");
     let without = air.picture();
     air.set_fog("high");
     let with = air.picture();
-    let changed = differ_where(&with, &without, before);
+    let changed = differ_where(&with, &without, |place| before(3, place));
     assert_eq!(changed, 0, "light before a wall in front of the fog");
-    let far = differ_where(&with, &without, |place| !before(place));
-    assert!(far > 5_000, "only {far} pixels have fog");
+    let far = differ_where(&with, &without, |place| !before(3, place));
+    assert!(far > 1_250, "only {far} pixels have fog");
 
     // Nothing is remembered of another view, and nothing changes while nothing moves.
     let camera = *air.0.app.world().resource::<CameraState>();
     air.look(HIGH + up * 9.0, camera.rotation);
-    assert!(differ(&air.picture(), &with) > 5_000);
+    assert!(differ(&air.picture(), &with) > 1_250);
     air.look(HIGH, camera.rotation);
     for _ in 0..2 {
         assert_eq!(differ(&air.picture(), &with), 0, "there is grain");
@@ -240,10 +240,11 @@ fn light_in_fog_ends_where_a_shadow_begins(air: &mut Air) {
     let with = air.picture();
     air.set_fog("off");
     let without = air.picture();
-    let changed = differ_where(&with, &without, before);
+    // The smaller world is drawn to half of this again and scaled up, which smears the edge of the plate by a pixel.
+    let changed = differ_where(&with, &without, |place| before(2, place));
     assert_eq!(changed, 0, "light before a wall in a smaller world");
-    let far = differ_where(&with, &without, |place| !before(place));
-    assert!(far > 5_000, "only {far} pixels of a smaller world have fog");
+    let far = differ_where(&with, &without, |place| !before(2, place));
+    assert!(far > 1_250, "only {far} pixels of a smaller world have fog");
     air.scale(100);
     let world = air.0.app.world_mut();
     for one in blocks.into_iter().chain(plates).chain([fog]) {
@@ -270,7 +271,7 @@ fn no_light_comes_through_a_wall(air: &mut Air) {
     let fog = air.0.app.world_mut().spawn(fog).id();
     // The wall is as high as nine tenths of the picture. These places are well inside of it.
     let [x, y] = [SIZE[0] / 2, SIZE[1] / 2];
-    let on_the_wall = |place: [u32; 2]| place[0].abs_diff(x) < 40 && place[1].abs_diff(y) < 40;
+    let on_the_wall = |place: [u32; 2]| place[0].abs_diff(x) < 20 && place[1].abs_diff(y) < 20;
     for word in ["high", "ultra"] {
         air.set_fog(word);
         let with = air.picture();
@@ -285,8 +286,8 @@ fn no_light_comes_through_a_wall(air: &mut Air) {
             }
         }
         assert_eq!(brighter, 0, "{word}: light comes through the wall");
-        // Fog also takes light away, so only the pixels close to the sun become brighter. There were 3,470.
-        assert!(beside > 2_000, "{word}: only {beside} pixels have light");
+        // Fog also takes light away, so only the pixels close to the sun become brighter. There were 3,470 at twice this size.
+        assert!(beside > 500, "{word}: only {beside} pixels have light");
     }
     air.set_fog("off");
     let world = air.0.app.world_mut();

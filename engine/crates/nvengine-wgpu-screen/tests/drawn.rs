@@ -45,15 +45,15 @@ const OF_THE_CRATE: &[(&str, fn())] = &[
 
 const LEFT_OUT: &str = "all_left_out_because_there_is_no_graphics_driver";
 
-const SIZE: [u32; 2] = [320, 180];
+const SIZE: [u32; 2] = [160, 90];
 
 fn text(word: &str) -> SettingValue {
     SettingValue::Text(word.to_owned())
 }
 
-/// So many of the 57,600 pixels may differ between two programs that draw the same. On the macOS runner two did, where two
+/// So many of the 14,400 pixels may differ between two programs that draw the same. On the macOS runner two did, where two
 /// surfaces are equally far away and the driver takes now one and now the other. An effect that is on changes thousands.
-const BY_THE_DRIVER: usize = 8;
+const BY_THE_DRIVER: usize = 2;
 
 /// How many pixels of two pictures are not the same to the last bit.
 fn differ(one: &Picture, other: &Picture) -> usize {
@@ -172,9 +172,15 @@ fn timed() {
         .features()
         .contains(WgpuFeatures::TIMESTAMP_QUERY | WgpuFeatures::TIMESTAMP_QUERY_INSIDE_ENCODERS)
         && !cfg!(target_os = "macos");
-    // The numbers come some frames later.
+    // The numbers come some frames later. Where the driver has no clock they never come: the pass is listed as not
+    // measured once it has drawn and no new time of it has come for a while, and no picture after that changes anything.
     for _ in 0..100 {
-        if has_a_clock && matches!(cost(&made_up), Some(Cost::Measured(_))) {
+        let is_done = match cost(&made_up) {
+            Some(Cost::Measured(_)) => true,
+            Some(Cost::NotMeasured) => !has_a_clock,
+            None => false,
+        };
+        if is_done {
             break;
         }
         let _ = made_up.picture();

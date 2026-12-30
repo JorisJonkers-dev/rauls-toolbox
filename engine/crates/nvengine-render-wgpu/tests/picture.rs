@@ -286,10 +286,11 @@ fn main() -> ExitCode {
     ExitCode::SUCCESS
 }
 
-const WIDTH: u32 = 256;
-const HEIGHT: u32 = 192;
-/// The room for the edges of a thing, in pixels.
-const ROOM: f32 = 2.0;
+const WIDTH: u32 = 128;
+const HEIGHT: u32 = 96;
+/// The room for the edges of a thing, in pixels. Half of what it was: the picture has half the width and half the height, so
+/// the edges move half as many pixels for the same distance.
+const ROOM: f32 = 1.0;
 
 struct Shown {
     app: App,
@@ -510,8 +511,8 @@ fn each_thing(shown: &mut Shown) {
     assert!((0.3..0.6).contains(&fence.full()), "{fence:?}");
     // The ground ends below the middle of the picture, and nothing is above the board.
     let ground = there(green);
-    assert!(ground.from.y > 96.0 && ground.to.y > 190.0, "{ground:?}");
-    let sky = picture.pixels().filter(|([_, y], _)| *y < 60);
+    assert!(ground.from.y > 48.0 && ground.to.y > 95.0, "{ground:?}");
+    let sky = picture.pixels().filter(|([_, y], _)| *y < 30);
     let colours: std::collections::BTreeSet<_> = sky.map(|(_, colour)| colour).collect();
     assert_eq!(colours.len(), 1, "{colours:?}");
     let report = shown.app.world().resource::<AssetReport>();
@@ -534,8 +535,8 @@ fn what_moved(shown: &mut Shown) {
     shown.pass(Duration::from_millis(25));
     let picture = shown.picture();
     let last = is_red_box(&picture, to);
-    assert!(first.x + 10.0 < between.x && between.x + 10.0 < last.x);
-    assert!(first.y > between.y + 10.0 && between.y > last.y + 10.0);
+    assert!(first.x + 5.0 < between.x && between.x + 5.0 < last.x);
+    assert!(first.y > between.y + 5.0 && between.y > last.y + 5.0);
     // Nothing else moved.
     let post = area(&picture, blue).unwrap();
     assert!(is_block(&post, &camera, POST.middle, POST.sides));

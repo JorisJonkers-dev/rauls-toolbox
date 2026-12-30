@@ -135,7 +135,7 @@ pub fn shadows(shown: &mut Shown) {
     let picture = shown.picture();
     let (mut lit, mut dark) = (Vec::new(), Vec::new());
     let pixels = picture.pixels();
-    for (at, [_, green, _, _]) in pixels.filter(|([x, y], _)| x % 4 == 2 && y % 4 == 2) {
+    for (at, [_, green, _, _]) in pixels.filter(|([x, y], _)| x % 2 == 0 && y % 2 == 0) {
         let Some(at) = meets(camera.place, through(&camera, at)) else {
             continue;
         };
