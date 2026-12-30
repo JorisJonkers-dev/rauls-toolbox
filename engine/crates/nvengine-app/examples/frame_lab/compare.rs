@@ -52,7 +52,12 @@ fn of_place(place: &Measured) -> Vec<Sample> {
 
 /// The numbers of one round at a place, each once for every slice. A round has its own span, so that no slice holds the time
 /// between two rounds, where the place was not measured at all.
-fn of_round(place: &str, clock: Option<f64>, frames: &[Frame], stutters: &[Stutter]) -> Vec<Sample> {
+fn of_round(
+    place: &str,
+    clock: Option<f64>,
+    frames: &[Frame],
+    stutters: &[Stutter],
+) -> Vec<Sample> {
     let (Some(first), Some(last)) = (frames.first(), frames.last()) else {
         return Vec::new();
     };

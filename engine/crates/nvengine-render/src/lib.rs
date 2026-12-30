@@ -31,7 +31,7 @@ pub use figure::{
     FaceNumbers, FigureState, Figures, ModelChanges, PartsOf, PlainPart, Shape, SkinModel,
     SkinState,
 };
-pub use frame::{CameraState, InstanceId, MeshState, SceneFrame, Tracked};
+pub use frame::{CameraState, InstanceId, MeshState, RunningPictures, SceneFrame, Tracked};
 pub use ground::{
     CellId, DefaultGround, GroundPoint, GroundState, LandDirections, LandTexture, LayerState,
     QuarterState,
@@ -58,6 +58,7 @@ impl Plugin for ScenePlugin {
             .init_resource::<DefaultGround>()
             .init_resource::<Figures>()
             .init_resource::<Place>()
+            .init_resource::<RunningPictures>()
             .init_resource::<Scene>()
             .init_resource::<Sky>()
             .init_resource::<Renderer>()

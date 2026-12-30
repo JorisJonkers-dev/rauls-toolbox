@@ -16,6 +16,7 @@ mod fog;
 mod glow;
 mod grass;
 mod lamp;
+mod list;
 mod mark;
 mod screen;
 mod shared;
@@ -24,7 +25,6 @@ mod walls;
 mod water;
 mod wind;
 
-use std::collections::BTreeMap;
 use std::time::Duration;
 
 use bevy::ecs::resource::Resource;
@@ -41,6 +41,7 @@ pub use fog::FogState;
 pub use glow::GlowState;
 pub use grass::{GrassId, GrassState, TuftState};
 pub use lamp::{LampState, SpotState};
+pub use list::PlaceList;
 pub use mark::{MarkAlpha, MarkId, MarkState};
 pub use screen::{BloomState, CoverState, EyeState, FocusState, ScreenState, StreakState};
 pub use shared::Shared;
@@ -78,9 +79,9 @@ pub struct Place {
     /// [`SceneFrame::sky`](crate::SceneFrame::sky).
     pub light: Option<LightState>,
     /// The lamps that are on.
-    pub lamps: BTreeMap<SourceId, LampState>,
+    pub lamps: PlaceList<SourceId, LampState>,
     /// The meshes whose glow comes from outside, by their id.
-    pub glows: BTreeMap<InstanceId, GlowState>,
+    pub glows: PlaceList<InstanceId, GlowState>,
     /// The fog.
     pub fog: Option<FogState>,
     /// The wind. Nothing is no wind.
@@ -94,23 +95,23 @@ pub struct Place {
     /// What is done to the whole picture.
     pub screen: Option<ScreenState>,
     /// The water, near and far.
-    pub waters: BTreeMap<WaterId, WaterState>,
+    pub waters: PlaceList<WaterId, WaterState>,
     /// Fire, smoke and dust.
-    pub emitters: BTreeMap<SourceId, EmitterState>,
+    pub emitters: PlaceList<SourceId, EmitterState>,
     /// The marks on surfaces.
-    pub marks: BTreeMap<MarkId, MarkState>,
+    pub marks: PlaceList<MarkId, MarkState>,
     /// What effects do to the figures, by the id of the figure.
-    pub effects: BTreeMap<InstanceId, EffectsState>,
+    pub effects: PlaceList<InstanceId, EffectsState>,
     /// The grass of the cells.
-    pub grasses: BTreeMap<GrassId, GrassState>,
+    pub grasses: PlaceList<GrassId, GrassState>,
     /// The flat trees of the cells.
-    pub trees: BTreeMap<TreesId, TreesState>,
+    pub trees: PlaceList<TreesId, TreesState>,
     /// The blocks of far land.
-    pub far_land: BTreeMap<FarId, FarBlockState>,
+    pub far_land: PlaceList<FarId, FarBlockState>,
     /// The blocks of far things.
-    pub far_things: BTreeMap<FarId, FarBlockState>,
+    pub far_things: PlaceList<FarId, FarBlockState>,
     /// The far trees. One that stands inside [`Place::near`] is left out here.
-    pub far_trees: BTreeMap<FarId, TreesState>,
+    pub far_trees: PlaceList<FarId, TreesState>,
     /// The square of the cells that are near, from its north-west to its south-east corner: east and south, as x and z of
     /// a place. The far land and the far water are cut along it. Without one nothing is cut.
     pub near: Option<Rect>,
@@ -188,23 +189,23 @@ impl PlaceFrame {
         } = now;
         self.time = *time;
         self.light = *light;
-        self.lamps.follow(lamps);
-        self.glows.follow(glows);
+        self.lamps.follow_list(lamps);
+        self.glows.follow_list(glows);
         self.fog = *fog;
         self.wind = *wind;
         self.clouds.clone_from(clouds);
         self.dome.clone_from(dome);
         self.falls.clone_from(falls);
         self.screen.clone_from(screen);
-        self.waters.follow(waters);
-        self.emitters.follow(emitters);
-        self.marks.follow(marks);
-        self.effects.follow(effects);
-        self.grasses.follow(grasses);
-        self.trees.follow(trees);
-        self.far_land.follow(far_land);
-        self.far_things.follow(far_things);
-        self.far_trees.follow(far_trees);
+        self.waters.follow_list(waters);
+        self.emitters.follow_list(emitters);
+        self.marks.follow_list(marks);
+        self.effects.follow_list(effects);
+        self.grasses.follow_list(grasses);
+        self.trees.follow_list(trees);
+        self.far_land.follow_list(far_land);
+        self.far_things.follow_list(far_things);
+        self.far_trees.follow_list(far_trees);
         self.near = *near;
     }
 

@@ -57,10 +57,19 @@ impl Hands {
         hands
     }
 
+    /// One frame, and then the disk is as fast as nobody has one: every file that the frame asked for is read before the next one. So
+    /// a visit takes the same number of frames, and of ticks, each time.
+    fn frame(&mut self) {
+        self.app.update();
+        while files(&self.app).reading > 0 {
+            std::thread::yield_now();
+        }
+    }
+
     /// Lets so many frames pass.
     pub fn waits(&mut self, frames: usize) {
         for _ in 0..frames {
-            self.app.update();
+            self.frame();
         }
     }
 
@@ -83,15 +92,8 @@ impl Hands {
         // A file can need another one, and the next frame asks for it.
         let mut quiet = 0;
         while quiet < 10 {
-            self.app.update();
-            let is_quiet = pending::<Image>(&self.app)
-                + pending::<Model>(&self.app)
-                + pending::<Skeleton>(&self.app)
-                + pending::<Animation>(&self.app)
-                + pending::<SkinnedModel>(&self.app)
-                + pending::<FaceShapes>(&self.app)
-                + pending::<FaceColours>(&self.app)
-                == 0;
+            self.frame();
+            let is_quiet = files(&self.app).pending == 0;
             quiet = if is_quiet { quiet + 1 } else { 0 };
             std::thread::yield_now();
         }
@@ -106,7 +108,7 @@ impl Hands {
             if is_so(&self.app) {
                 return;
             }
-            self.app.update();
+            self.frame();
             let saves = self.app.world().get_resource::<Saves>();
             let is_saving = saves.is_some_and(Saves::is_writing);
             if !is_saving || begun.elapsed() > DISK {
@@ -254,8 +256,35 @@ pub fn shows_the_menus(app: &mut App) {
     app.world_mut().entity_mut(camera).insert(IsDefaultUiCamera);
 }
 
-/// How many files of one kind are being loaded.
-fn pending<A: EngineAsset>(app: &App) -> usize {
-    let loads = app.world().get_resource::<Loads<A>>();
-    loads.map_or(0, Loads::pending)
+/// The files that are being loaded.
+#[derive(Default)]
+struct Files {
+    /// How many are not there yet.
+    pending: usize,
+    /// How many of them another thread still reads.
+    reading: usize,
+}
+
+impl Files {
+    fn and<A: EngineAsset>(self, app: &App) -> Self {
+        let Some(loads) = app.world().get_resource::<Loads<A>>() else {
+            return self;
+        };
+        Self {
+            pending: self.pending + loads.pending(),
+            reading: self.reading + loads.reading(),
+        }
+    }
+}
+
+/// The files of every kind.
+fn files(app: &App) -> Files {
+    Files::default()
+        .and::<Image>(app)
+        .and::<Model>(app)
+        .and::<Skeleton>(app)
+        .and::<Animation>(app)
+        .and::<SkinnedModel>(app)
+        .and::<FaceShapes>(app)
+        .and::<FaceColours>(app)
 }

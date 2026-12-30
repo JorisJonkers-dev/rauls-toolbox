@@ -13,6 +13,7 @@ mod notes;
 
 use bevy::app::{App, Plugin, PluginGroup, PluginGroupBuilder, Update};
 use bevy::ecs::schedule::IntoScheduleConfigs;
+use nvengine_actors::WishSystems;
 use nvengine_input::declare_actions;
 use nvengine_loop::{Stage, follow};
 use nvengine_ui_bevy::MenuSystems;
@@ -39,7 +40,8 @@ impl Plugin for FrontPlugin {
             .add_systems(
                 Update,
                 (
-                    front::use_it.after(Stage::Input).before(Stage::Step),
+                    // What the player wants to use comes after where he wants to go.
+                    front::use_it.after(WishSystems).before(Stage::Step),
                     (front::keep, front::find, notes::hear, notes::pass)
                         .chain()
                         .after(rest)

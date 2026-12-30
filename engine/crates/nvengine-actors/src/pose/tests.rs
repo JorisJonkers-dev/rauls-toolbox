@@ -16,18 +16,19 @@ use nvdata_resolve::FormId;
 use nvdata_testkit::TempDir;
 use nvengine_assets::{Animation, Loads, Pose, Skeleton};
 use nvengine_loop::{Deltas, Stage};
-use nvengine_render::{CameraState, Figures};
+use nvengine_render::{CameraState, Figures, RunningPictures};
 use nvsim_actors::{FIRST, Look, Velocity};
 use nvsim_core::{EventSeq, PeerId, ProjectionDelta, Tick};
 use nvsim_game::{Act, Seat, SeatRow};
+use nvsim_world::Position;
 
 use super::Does::{self, InAir, Jumps, Lands, Runs, Stands, Walks};
 use super::Way::{Ahead, Back};
 use super::{FilesOfPeople, Moving, PersonFiles, Posed, made};
-use crate::Me;
 use crate::tests::{
     ANNA, BEN, Delta, METRE, Rows, app, come, entity, frame, go_on, leave, load, person, played,
 };
+use crate::{Me, Person};
 
 /// Somebody who goes north from here with so many metres per second, and so high above the ground.
 fn goes(local: u32, north: f32, speed: f32, height: f32) -> Rows {
@@ -456,6 +457,80 @@ fn whoever_is_behind_the_camera_keeps_a_pose_and_is_right_when_they_are_seen() {
     frame(&mut other, vec![come(goes(BEN, 50.0, 0.0, 0.0))], 0.0);
     frame(&mut other, ticks(15), 0.0);
     assert_eq!(seen.0, posed(&mut other, BEN).unwrap().0);
+}
+
+/// The poses of these people in a check and in a window of 1920 by 1080, in so many frames, eight for each tick. Each is a list with
+/// one of them for each frame.
+fn in_a_check_and_in_a_window(people: &[Rows], frames: u16) -> [Vec<Vec<Pose>>; 2] {
+    [None, Some([1920, 1080])].map(|picture| {
+        let dir = TempDir::new("pose-window");
+        let mut app = ready(&dir, &[(Stands, made::still(1.0))]);
+        app.insert_resource(RunningPictures(picture));
+        frame(&mut app, vec![come(people.concat())], 0.0);
+        let frames = (0..frames).map(|number| {
+            let tick = (number % 8 == 0).then(|| go_on(Vec::new()));
+            let fraction = f32::from(number % 8) / 8.0;
+            frame(&mut app, tick.into_iter().collect(), fraction);
+            let mut all = app.world_mut().query::<(&Person, &Posed)>();
+            let mut all: Vec<_> = all.iter(app.world()).collect();
+            all.sort_by_key(|(person, _)| person.0);
+            all.into_iter()
+                .map(|(_, posed)| posed.pose.clone())
+                .collect()
+        });
+        frames.collect()
+    })
+}
+
+#[test]
+fn whoever_is_large_has_every_pose_and_whoever_is_small_has_some_of_them() {
+    // 100 pixels high, and 8.
+    let people = [goes(ANNA, 21.0, 0.0, 0.0), goes(BEN, 250.0, 0.0, 0.0)];
+    let [check, window] = in_a_check_and_in_a_window(&people, 64);
+    let mut new = Vec::new();
+    for number in 1..64 {
+        let [anna, ben] = [0, 1].map(|who| (&check[number][who], &window[number][who]));
+        assert_eq!(anna.0, anna.1);
+        if *ben.1 != window[number - 1][1] {
+            // Nothing is left out of what he does: he is where he would have been.
+            assert_eq!(ben.0, ben.1);
+            new.push(number);
+        }
+    }
+    assert!(
+        new.len() >= 7 && new.windows(2).all(|two| two[1] - two[0] == 8),
+        "{new:?}"
+    );
+}
+
+#[test]
+fn a_crowd_has_few_new_poses_in_a_frame_and_no_frame_has_many() {
+    // Evenly spread over the cells that are near with the best pictures, up to 370 metres away.
+    let people = (0..114_u16).map(|number| {
+        let (sine, cosine) = (f32::from(number) * 2.4).sin_cos();
+        let metres = 370.0 * (f32::from(number) / 114.0).sqrt();
+        let mut row = goes(0x200 + u32::from(number), metres * cosine, 0.0, 0.0);
+        row[0].1.position =
+            Position::new([metres * sine, metres * cosine, 0.0].map(|way| way * METRE)).unwrap();
+        row
+    });
+    let people: Vec<_> = people.collect();
+    let new = |frames: &[Vec<Pose>]| -> Vec<usize> {
+        let both = frames.windows(2);
+        let new = both.map(|two| {
+            two[0]
+                .iter()
+                .zip(&two[1])
+                .filter(|(one, other)| one != other)
+                .count()
+        });
+        new.collect()
+    };
+    let [check, window] = in_a_check_and_in_a_window(&people, 33).map(|frames| new(&frames));
+    // Whoever is not in the picture has none in either.
+    assert_eq!(check, [37; 32]);
+    let [least, most] = [window.iter().min(), window.iter().max()].map(|new| *new.unwrap());
+    assert!(least >= 4 && most <= 8, "{window:?}");
 }
 
 #[test]

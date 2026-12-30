@@ -49,7 +49,7 @@ use crate::rest::RestPlugin;
 use crate::session::SessionPlugin;
 use crate::talk::TalkPlugin;
 use crate::wrist::WristPlugin;
-use crate::{EnginePlugins, Names};
+use crate::{EnginePlugins, Names, OneThreadPlugin};
 
 /// Makes the simulation of a new game, before its first tick, in which everybody may do what the grants say. The text says
 /// why there is none. A save goes on in such a simulation too, so it is called again for each game that the player begins,
@@ -173,7 +173,7 @@ pub fn play(play: Play, target: Option<Target>) -> App {
     if is_drawn {
         app.add_systems(Startup, tell_of_seen_memory);
     }
-    app.add_plugins(GamePlugins { is_drawn });
+    app.add_plugins((GamePlugins { is_drawn }, OneThreadPlugin));
     if let Some(draws) = app.get_sub_app_mut(RenderApp) {
         // The picture of a save has no menu in it.
         draws.configure_sets(Core3d, TakesShot.before(ui_pass));

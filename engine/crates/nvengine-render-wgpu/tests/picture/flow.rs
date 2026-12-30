@@ -17,13 +17,14 @@ use bevy::ecs::system::Single;
 use bevy::math::{Quat, Vec3};
 use bevy::pbr::SkipGpuPreprocess;
 use bevy::render::{Render, RenderApp};
+use nvengine_render::RunningPictures;
 use nvengine_render_wgpu::{Picture, draw_after_the_game, draw_beside_the_game};
 use nvengine_testkit::places::yard::BOX;
 use nvengine_testkit::places::{Place, Yard};
 use nvengine_wgpu_seam::SceneCamera;
 
-use super::Shown;
 use super::sky::civil;
+use super::{HEIGHT, Shown, WIDTH};
 
 /// The camera draws in every frame while this is there.
 #[derive(Resource)]
@@ -41,6 +42,7 @@ pub fn beside(shown: &mut Shown) {
     let to = BOX.middle + Vec3::new(0.4, 0.3, 0.0);
     let frame = Duration::from_millis(100);
     let is_here = |shown: &Shown| shown.app.get_sub_app(RenderApp).is_some();
+    let running = |shown: &Shown| shown.app.world().resource::<RunningPictures>().0;
     let at_rest = shown.picture();
     shown.send(BOX.moved_to(to));
     shown.pass(frame);
@@ -61,6 +63,7 @@ pub fn beside(shown: &mut Shown) {
         for _ in 0..8 {
             shown.app.update();
         }
+        assert_eq!(running(shown), Some([WIDTH, HEIGHT]));
         shown.send(BOX.moved_to(to));
         shown.pass(frame);
         assert_eq!(shown.picture(), moved);
@@ -73,6 +76,7 @@ pub fn beside(shown: &mut Shown) {
     draw_after_the_game(&mut shown.app);
     draw_after_the_game(&mut shown.app);
     assert!(is_here(shown), "also when nothing was drawn");
+    assert_eq!(running(shown), None);
     shown.app.world_mut().remove_resource::<EachFrame>();
 }
 
