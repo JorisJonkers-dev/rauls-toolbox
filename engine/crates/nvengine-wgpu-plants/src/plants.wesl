@@ -31,7 +31,7 @@ struct Passed {
 
 @vertex
 fn vertex(corner: Corner) -> Passed {
-    let at = standing(corner);
+    let at = standing(corner, corner.instance);
     var out: Passed;
     out.position = position_world_to_clip(at.place);
     out.place = at.place;

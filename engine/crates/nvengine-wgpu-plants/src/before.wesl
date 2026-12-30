@@ -19,7 +19,7 @@ struct Passed {
 
 @vertex
 fn vertex(corner: Corner) -> Passed {
-    let at = standing(corner);
+    let at = standing(corner, corner.instance);
     var out: Passed;
     out.position = position_world_to_clip(at.place);
     // What is on this side of where the shadows of the sun begin still throws one.
@@ -31,7 +31,7 @@ fn vertex(corner: Corner) -> Passed {
     out.place = at.place;
     out.before = at.place;
     @if(MOTION_VECTOR_PREPASS)
-    out.before = stood(corner);
+    out.before = stood(corner, corner.instance);
     return out;
 }
 

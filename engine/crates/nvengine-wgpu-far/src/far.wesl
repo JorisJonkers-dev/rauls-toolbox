@@ -9,7 +9,7 @@ import nvengine_wgpu_seam::{light::{BY_NUMBERS, by_numbers}, place::{Pixel, View
 
 @vertex
 fn vertex(corner: Corner) -> Passed {
-    return passed(corner);
+    return passed(corner, corner.instance);
 }
 
 @fragment
