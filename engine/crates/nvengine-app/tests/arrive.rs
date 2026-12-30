@@ -29,9 +29,10 @@ use bevy::image::Image;
 use nvdata_testkit::TempDir;
 use nvengine_app::{Names, Notes};
 use nvengine_assets::{AssetLoader, Loads, TextureKind};
-use nvengine_input::ActionId;
-use nvengine_loop::Stage;
-use nvengine_settings::{SettingValue, Settings};
+use nvengine_input::{ActionId, InputPlugins};
+use nvengine_looks::{Looks, LooksPlugins};
+use nvengine_loop::{LoopPlugins, Stage};
+use nvengine_settings::{SettingValue, Settings, SettingsPlugins};
 use nvengine_testkit::places::village::Village;
 use nvengine_testkit::places::{Place as _, Size};
 use nvengine_ui::screens::loading::hints::{HINTS, actions};
@@ -232,6 +233,18 @@ fn a_save_that_cannot_be_read_leads_back_to_where_it_was_chosen() {
         hands.waits(2);
     }
     assert!(Hands::is_in(&hands.app, &start::id().to_string()));
+}
+
+#[test]
+fn every_line_of_the_looks_is_about_a_setting_of_a_game() {
+    let home = TempDir::new("arrive-looks");
+    let (hands, _village) = begin(&home);
+    let mut looks = App::new();
+    looks.add_plugins((SettingsPlugins, LoopPlugins, InputPlugins, LooksPlugins));
+    let table = looks.world().resource::<Looks>().table();
+    let faults = table.faults(hands.app.world().resource::<Settings>());
+    // A crate that does not know the looks is known there by the name of its setting alone.
+    assert_eq!(faults, []);
 }
 
 #[test]

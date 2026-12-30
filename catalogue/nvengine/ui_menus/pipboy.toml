@@ -8,26 +8,26 @@ notes = "Facts, sources and tests: docs/research/engine-map-interface-and-mods-2
 [[item]]
 id = "status_page"
 title = "Show health, limbs, radiation, effects and needs"
-status = "missing"
-notes = "First version. [documented] official manual page 7."
+status = "partial"
+notes = "First version. [documented] official manual page 7. Built: health, action points, the limbs and radiation, in the menu of the game or in our own. Missing: effects and needs, which the simulation does not have."
 
 [[item]]
 id = "character_page"
 title = "Show attributes, skills, perks, standing and statistics"
-status = "missing"
-notes = "First version. [documented] official manual page 8."
+status = "partial"
+notes = "First version. [documented] official manual page 8. Built: attributes and skills with their texts and pictures. Missing: perks, standing and statistics."
 
 [[item]]
 id = "items_page"
 title = "List, use, wear, drop and repair items"
-status = "missing"
-notes = "First version. [documented] official manual page 9."
+status = "partial"
+notes = "First version. [documented] official manual page 9. Built: the five lists with number, weight, value and picture, an order that the player chooses, and dropping. Missing: using, wearing and repairing."
 
 [[item]]
 id = "world_map"
 title = "Show the world map with known places"
-status = "missing"
-notes = "First version. [documented] official manual page 10."
+status = "partial"
+notes = "First version. [documented] official manual page 10. Built: the map of the land with the player on it. Missing: the places."
 
 [[item]]
 id = "local_map"
@@ -56,8 +56,8 @@ notes = "First version. [documented] official manual page 10."
 [[item]]
 id = "light"
 title = "Light the way with the device"
-status = "missing"
-notes = "First version. [documented] official manual page 2; specs/tweaks/settings-world-1.md C4."
+status = "partial"
+notes = "First version. [documented] official manual page 2; specs/tweaks/settings-world-1.md C4. Built: holding the key switches the lamp that the files have for it. Missing: that others see it."
 
 [[item]]
 id = "shortcuts"

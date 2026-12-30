@@ -13,7 +13,9 @@ use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::system::{Query, Res};
 use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow, Window};
 use nvengine_loop::{RunningGame, Stage};
-use nvengine_ui_bevy::{MenuSystems, Menus};
+use nvengine_ui_bevy::Menus;
+
+use crate::rest::rest;
 
 /// Holds the pointer while the mouse turns the view, so that it cannot get to another window on the way.
 #[derive(Debug, Clone, Copy, Default)]
@@ -21,10 +23,7 @@ pub struct PointerPlugin;
 
 impl Plugin for PointerPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(
-            Update,
-            hold.after(MenuSystems::Follow).in_set(Stage::Present),
-        );
+        app.add_systems(Update, hold.after(rest).in_set(Stage::Present));
     }
 }
 

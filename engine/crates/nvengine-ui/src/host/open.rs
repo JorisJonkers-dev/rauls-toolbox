@@ -98,15 +98,34 @@ impl Open {
         open.next().or(inside.first()).copied()
     }
 
+    /// Where somebody begins on a page that only has something to read: at its name, or at that of the first page in it. The first
+    /// button beside the page would lead away from it.
+    fn to_read(&self) -> Option<usize> {
+        let tabs = &self.tree.parts()[self.tabs()?];
+        let Kind::Tabs { shown, .. } = tabs.kind else {
+            return None;
+        };
+        let page = *tabs.children.get(shown)?;
+        let is_page = |part: &usize| matches!(self.tree.parts()[*part].kind, Kind::Page { .. });
+        let inside = self.inside(page);
+        let first = inside.first().copied().unwrap_or(page);
+        inside.iter().all(is_page).then_some(first)
+    }
+
     /// Gives the focus to the part that says so, or else to the first one with which something happens.
     fn settle(&mut self) {
+        // Until now it was a number in the tree before this one.
+        self.focus = None;
         let starts = Some(&Value::Bool(true));
         let mut nodes = self.model.nodes.iter();
         let starts = nodes.find(|node| node.kind.values.get(STARTS) == starts);
         let starts = starts.and_then(|node| self.tree.find(&node.id));
         let starts = starts.filter(|starts| usable(&self.tree).any(|part| part == *starts));
         let first = usable(&self.tree).next().filter(|&part| part == 0);
-        self.focus = starts.or(first).or(self.first_in(0));
+        self.focus = starts
+            .or(first)
+            .or_else(|| self.to_read())
+            .or_else(|| self.first_in(0));
         self.began = self.focused().cloned();
     }
 
@@ -196,7 +215,8 @@ impl Open {
         }
     }
 
-    /// The tabs around the focus, or else the first ones that are seen.
+    /// The pages that the keys for the page before and the next one turn: those around the focus, or else the first ones that are
+    /// seen. Of pages that lie in a page they are the outer ones, and the directions lead along the names of the inner ones.
     pub fn tabs(&self) -> Option<usize> {
         let parts = self.tree.parts();
         let is_tabs = |part: &usize| matches!(parts[*part].kind, Kind::Tabs { .. });
@@ -204,9 +224,11 @@ impl Open {
             .focus
             .into_iter()
             .flat_map(|part| self.tree.around(part));
+        let shown = || (0..parts.len()).filter(|&part| self.tree.is_shown(part));
         around
-            .chain((0..parts.len()).filter(|&part| self.tree.is_shown(part)))
-            .find(is_tabs)
+            .filter(is_tabs)
+            .last()
+            .or_else(|| shown().find(is_tabs))
     }
 
     /// Gives the focus to the first part of a page with which something happens, or to its name when nothing in it can have it.

@@ -38,6 +38,10 @@ The rows are those of [nvsim-scenery](../../../crates/nvsim-scenery), [nvsim-wor
 
 The emitters are those of the things of the last frame. So they are there exactly when their model is seen, and what moves is one frame late. A thing that is gone, switched off or too far away has none, and when it comes back it goes on as if it had never been away.
 
+## A lamp in the hand
+
+`light::carried` gives the light of a lamp of the plugins at a place where no reference has it, such as that of the wrist computer. Whoever hangs it into `Place::lamps` takes it away too, and does so after the stage `Mirror`, because the lamps of the simulation are written in it.
+
 ## The far land
 
 `src/far/` follows the camera through the files of far land that a game has. [nvengine-wgpu-far](../nvengine-wgpu-far) draws it. The head of [`mod.rs`](src/far/mod.rs) says what whoever draws can count on.

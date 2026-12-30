@@ -10,12 +10,13 @@ use bevy::ui::{
 };
 use nvengine_assets::solid_in_light;
 use nvengine_ui::{
-    Arrangement, Colour, Decor, Drawn, Font, Kind, Letters, Picture, Placed, Rect, Shown, Side,
-    Theme,
+    Arrangement, Band, Colour, Decor, Drawn, Font, Kind, Letters, Picture, Placed, Rect, Shown,
+    Side, Theme,
 };
 
 use super::{Build, LINE, LINE_OF_TEXT, Spot, colour};
 use crate::art::{Shows, Turn, What};
+use crate::display::Turning;
 use crate::letters::{Setting, Written};
 use crate::spinner::Spins;
 
@@ -408,11 +409,46 @@ impl<'a> Build<'a> {
                     self.picture(within, rect, picture, unit, Some(turn));
                 }
             }
+            Drawn::Band(band) => self.band(within, rect, band, unit),
             Drawn::Words(text, letters) => {
                 let theme = self.lettered(Some(letters), unit.size);
                 let paint = palette.paint(letters.paint);
                 self.line_of_text(within, rect, text, self.theme.plain, paint);
                 self.theme = theme;
+            }
+        }
+    }
+
+    /// A window, and in it a band that has everything twice. What turns it moves only the band.
+    fn band(&mut self, within: usize, rect: Rect, band: &Band, unit: Unit) {
+        let window = Node {
+            overflow: Overflow::clip(),
+            ..at(rect)
+        };
+        let window = self.put(Some(within), window);
+        let whole = band.whole * unit.size;
+        let long = Rect {
+            left: 0.0,
+            top: 0.0,
+            width: 2.0 * whole,
+            height: rect.height,
+        };
+        let holder = self.put(Some(window), at(long));
+        self.pieces[holder].turns = Some(Turning {
+            whole,
+            ahead: band.ahead * unit.size,
+        });
+        let unit = Unit {
+            start: [0.0; 2],
+            ..unit
+        };
+        for from in [0.0, band.whole] {
+            for (place, what) in &band.things {
+                let place = Rect {
+                    left: from + place.left,
+                    ..*place
+                };
+                self.decor(holder, &Decor::among(place, what.clone()), unit);
             }
         }
     }
@@ -446,6 +482,7 @@ impl<'a> Build<'a> {
             size: [rect.width, rect.height],
             unit: unit.size,
             turn,
+            shaded: false,
         });
     }
 
@@ -469,6 +506,23 @@ impl<'a> Build<'a> {
         }
     }
 
+    /// One of the buttons that stand beside each other, and all of them are equally high. A text among them is the one where the
+    /// player is, and has a frame, as the files of the games have it around the name of a page.
+    fn one_of_a_row(&mut self, holder: usize, part: usize) {
+        let first = self.pieces.len();
+        if let Kind::Text { text, .. } = &self.shown.tree.parts()[part].kind {
+            let row = self.usable(holder, part, text);
+            self.pieces[row].border = colour(self.theme.letters);
+            self.pieces[row].node.border_radius = BorderRadius::ZERO;
+        } else {
+            self.part(holder, part);
+        }
+        if let [row, words, ..] = &mut self.pieces[first..] {
+            row.node.justify_content = end(self.theme.set);
+            words.node.flex_grow = 0.0;
+        }
+    }
+
     /// A part at its place, with everything in it that has none.
     fn placed(&mut self, root: usize, part: usize, placed: &Placed, unit: Unit) {
         let theme = self.lettered(placed.letters.as_ref(), unit.size);
@@ -480,7 +534,7 @@ impl<'a> Build<'a> {
         }
         self.room = rect.width;
         let kind = &self.shown.tree.parts()[part].kind;
-        if let (Kind::Text { text, .. }, Some(_)) = (kind, placed.letters) {
+        if let (Kind::Text { text, .. }, Some(_), false) = (kind, placed.letters, placed.in_a_row) {
             let holder =
                 self.line_of_text(within, rect, text, self.theme.plain, self.theme.letters);
             self.pieces[holder].node.justify_content = end(placed.snug.unwrap_or_default());
@@ -493,6 +547,11 @@ impl<'a> Build<'a> {
             ..at(rect)
         };
         let mut holder = self.put(Some(within), holder);
+        if placed.in_a_row {
+            self.one_of_a_row(holder, part);
+            self.theme = theme;
+            return;
+        }
         let grows = if placed.snug.is_none() { 1.0 } else { 0.0 };
         let fits = Node {
             max_height: percent(100),

@@ -37,6 +37,7 @@ Files of mods are written by hand. [The spec](../../specs/menus/menu-files.md) s
 | An element is not closed, is closed while another one is open, or was never opened (C1) | The file is refused, with the line |
 | No `menu` at the top (C4) | The file is refused, unless a piece was asked for |
 | A tag, a comment or a quotation mark has no end | The file is refused: nobody can say where it was meant to end |
+| The first tag of an element has no last mark, and the element is closed right after it, as in `<x</x>` | It is an empty element: that is the only thing it can mean, and the display of New Vegas has one |
 | Beyond a limit | The file is refused |
 | A file that is put in is missing, refused, would put itself in, or is beyond a limit | That piece is left out, with the reason and the line in it. The menu is read on |
 | More elements at the top beside the menu | The first menu counts. The others stay in the document beside it and belong to nothing |
@@ -64,7 +65,7 @@ Aims of this engine, which say nothing about the original games. Each is checked
 | All files of a menu together, those that were left out too | 16 MiB |
 | Elements of a menu with all its files | 20,000 |
 | Elements in each other | 64 |
-| Files that a menu puts in | 64, and 8 in each other |
+| Files that a menu puts in, one counted each time | 1,000, and 8 in each other |
 | Notes | 100; further ones are counted |
 
 16 MiB of what costs the most, attributes without a value, are read in 0.4 s on one thread of a Ryzen 7 5800X3D.

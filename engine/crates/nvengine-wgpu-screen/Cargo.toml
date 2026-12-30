@@ -35,6 +35,8 @@ nvengine-assets = { path = "../nvengine-assets" }
 nvengine-render-wgpu = { path = "../nvengine-render-wgpu" }
 nvengine-sky = { path = "../nvengine-sky" }
 nvengine-testkit = { path = "../nvengine-testkit" }
+nvengine-ui = { path = "../nvengine-ui" }
+nvengine-ui-bevy = { path = "../nvengine-ui-bevy" }
 nvengine-world = { path = "../nvengine-world" }
 nvsim-core = { path = "../../../crates/nvsim-core" }
 
