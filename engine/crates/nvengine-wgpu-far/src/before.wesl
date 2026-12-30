@@ -11,7 +11,7 @@ import nvengine_wgpu_seam::movement::corners::moved;
 
 @vertex
 fn vertex(corner: Corner) -> Passed {
-    return passed(corner);
+    return passed(corner, corner.instance);
 }
 
 @if(PREPASS_FRAGMENT)

@@ -94,17 +94,20 @@ const CLUMPS: f32 = 9.0;
 const TWIGS: f32 = 3.0;
 
 /// The corner in this frame.
-fn standing(corner: Corner) -> Standing {
-    return at_moment(corner, moment.now, kind.swing.y);
+///
+/// The number of the instance is given by itself: with Direct3D 12 the compiler of the shaders adds the first number of a draw only
+/// where the entry point reads it, and a function that takes the whole corner has the number of another thing (naga 30.0.2).
+fn standing(corner: Corner, instance: u32) -> Standing {
+    return at_moment(corner, instance, moment.now, kind.swing.y);
 }
 
 /// Where the corner was in the frame before.
-fn stood(corner: Corner) -> vec3<f32> {
-    return at_moment(corner, moment.before, kind.swing.z).place;
+fn stood(corner: Corner, instance: u32) -> vec3<f32> {
+    return at_moment(corner, instance, moment.before, kind.swing.z).place;
 }
 
-fn at_moment(corner: Corner, wind: Wind, turn: f32) -> Standing {
-    let stand = stands[get_tag(corner.instance) + corner.number];
+fn at_moment(corner: Corner, instance: u32, wind: Wind, turn: f32) -> Standing {
+    let stand = stands[get_tag(instance) + corner.number];
     let own = unpack2x16unorm(stand.own);
 
     // How much is left of the grass this far away. The plants that are too many get smaller until they are gone, and the others a

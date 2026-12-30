@@ -69,19 +69,22 @@ struct Passed {
 }
 
 /// A block stands where its file says and is never turned, so its directions are those of the world.
-fn passed(corner: Corner) -> Passed {
-    let place = mesh_position_local_to_world(get_world_from_local(corner.instance), vec4(corner.place, 1.0));
+///
+/// The number of the instance is given by itself: with Direct3D 12 the compiler of the shaders adds the first number of a draw only
+/// where the entry point reads it, and a function that takes the whole corner has the number of another thing (naga 30.0.2).
+fn passed(corner: Corner, instance: u32) -> Passed {
+    let place = mesh_position_local_to_world(get_world_from_local(instance), vec4(corner.place, 1.0));
     var out: Passed;
     out.position = position_world_to_clip(place.xyz);
     out.place = place.xyz;
     out.normal = corner.normal;
     out.uv = corner.uv;
-    out.instance = corner.instance;
+    out.instance = instance;
     @if(TANGENTS)
     out.tangent = corner.tangent;
     // What stands in a near cell is drawn by others. All corners of its triangles are at one point, so nothing is left of it.
     @if(CELLS)
-    if ((mesh[corner.instance].tag >> corner.cell) & 1u) != 0u {
+    if ((mesh[instance].tag >> corner.cell) & 1u) != 0u {
         out.position = vec4(2.0, 2.0, 2.0, 1.0);
     }
     return out;

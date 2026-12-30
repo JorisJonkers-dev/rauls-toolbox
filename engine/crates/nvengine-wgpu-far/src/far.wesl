@@ -11,7 +11,7 @@ import nvengine_wgpu_seam::{
 
 @vertex
 fn vertex(corner: Corner) -> Passed {
-    return passed(corner);
+    return passed(corner, corner.instance);
 }
 
 @fragment
