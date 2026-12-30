@@ -70,7 +70,8 @@ objects that the camera sees, and the memory of the textures. The last row has t
 ## A game
 
 The program also opens your own copy of New Vegas or Fallout 3, of which it only reads. It finds places in it by counting, so it
-knows no name of any: the marks of the map with the most things around them, and the rooms with the most things.
+knows no name of any: the marks of the map with the most things around them, and the rooms with the most things. In Tale of Two
+Wastelands the marks of both wastelands come in turn.
 
 ```sh
 mise exec -- cargo run --release -p nvengine-app --example town_walk -- --game "<folder of New Vegas>" --sheet "<folder for the pictures>"
