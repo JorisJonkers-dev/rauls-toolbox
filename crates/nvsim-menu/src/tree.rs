@@ -10,6 +10,7 @@ use nvdata_menu::{MenuDoc, Object};
 
 use crate::look::{Around, Seen};
 use crate::names::{NameId, Names, TraitList, standard};
+use crate::pattern;
 use crate::pattern::{Maker, Pattern, TraitPattern, Wanted, Words, Work};
 use crate::settle::{Mark, Settled};
 use crate::value::Value;
@@ -247,6 +248,8 @@ pub struct TileTree {
     pub(crate) clicked: Vec<TileId>,
     /// The tile with the values that all menus share.
     pub(crate) globals: Option<u32>,
+    /// A tile for each other menu of which this one reads something. They are in no tile, and nobody sees them.
+    beside: Vec<u32>,
 }
 
 impl fmt::Debug for TileTree {
@@ -273,6 +276,20 @@ impl TileTree {
     ///
     /// The document is no menu, or it or its templates have more parts than a tree may have.
     pub fn build(doc: &MenuDoc, setup: &Setup) -> Result<Self, TreeProblem> {
+        Self::build_with(doc, None, setup)
+    }
+
+    /// Makes the tiles of a menu, and puts the values into it that all menus share, out of the file that has them. Tiles read
+    /// them with `globals()` (C45). They are those of its first tile.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`build`](Self::build), for either document.
+    pub fn build_with(
+        doc: &MenuDoc,
+        globals: Option<&MenuDoc>,
+        setup: &Setup,
+    ) -> Result<Self, TreeProblem> {
         let menu = doc.menu().ok_or(TreeProblem::NoMenu)?;
         let mut tree = Self {
             names: Names::new(),
@@ -299,17 +316,24 @@ impl TileTree {
             pointed: None,
             clicked: Vec::new(),
             globals: None,
+            beside: Vec::new(),
         };
         for place in [SCREEN, IO] {
             let slot = tree.new_tile(Object::Rect, None, NONE);
             debug_assert_eq!(slot, place);
         }
         tree.set_screen(setup.screen.0, setup.screen.1);
+        // They come first, because a step finds one of a series (C55) among the names that are known.
+        let globals = globals.map(|doc| tree.maker().content(doc.top(), Object::Rect));
         let pattern = tree.maker().tile(menu, Object::Menu);
         tree.check(pattern.parts, std::slice::from_ref(&pattern), NONE)?;
         tree.check_templates(&pattern)?;
         let slot = tree.put(&pattern, NONE);
         debug_assert_eq!(slot, MENU);
+        if let Some(globals) = globals {
+            let made = tree.put_in(MENU, &globals)?;
+            tree.globals = made.first().and_then(|tile| tree.slot(*tile));
+        }
         Ok(tree)
     }
 
@@ -380,25 +404,52 @@ impl TileTree {
         self.set_named(SCREEN, name, value)
     }
 
-    /// Puts the values into the menu that all menus share, out of the file that has them. Tiles read them with `globals()`
-    /// (C45). They are those of its first tile.
-    ///
-    /// # Errors
-    ///
-    /// Why nothing was put in.
-    pub fn share(&mut self, globals: &MenuDoc) -> Result<(), TreeProblem> {
-        let made = self.insert(self.menu(), globals)?;
-        self.globals = made.first().and_then(|tile| self.slot(*tile));
-        self.links_old = true;
-        Ok(())
-    }
-
     /// Sets one of the values that all menus share, as the program does.
     ///
-    /// Returns whether it was set: [`share`](Self::share) put them in, and the tree has room for one that is new.
+    /// Returns whether it was set: the tree was [built with](Self::build_with) them, and has room for one that is new.
     pub fn set_shared(&mut self, name: &str, value: Value) -> bool {
         self.globals
             .is_some_and(|globals| self.set_named(globals, name, value))
+    }
+
+    /// What this menu reads of other menus: the name of the menu and that of the trait, in lower case. The menus of a game
+    /// stand beside each other, so `sibling(Name)` at the menu itself is another one (C73).
+    #[must_use]
+    pub fn reads_beside(&self) -> Vec<(String, String)> {
+        let text = |name: NameId| self.names.text(name).to_ascii_lowercase();
+        let of_the_menu = self.tile(MENU).traits.iter();
+        let links = of_the_menu.flat_map(|(_, slot)| &self.traits[slot as usize].links);
+        let mut all: Vec<_> = links
+            .filter_map(|link| match link.wanted.tile {
+                pattern::From::Sibling(name) => Some((text(name), text(link.wanted.of_trait))),
+                _ => None,
+            })
+            .collect();
+        all.sort_unstable();
+        all.dedup();
+        all
+    }
+
+    /// Sets a trait of another menu, for the traits of this one that read it (C73).
+    ///
+    /// Returns whether it was set: the tree has room for it.
+    pub fn set_beside(&mut self, menu: &str, name: &str, value: Value) -> bool {
+        let is_it = |tree: &Self, slot: u32| {
+            let own = tree.tile(slot).name.map(|name| tree.names.text(name));
+            own.is_some_and(|own| own.eq_ignore_ascii_case(menu))
+        };
+        let there = self.beside.iter().copied().find(|slot| is_it(self, *slot));
+        let slot = match there {
+            Some(slot) => slot,
+            None if self.parts >= self.limits.parts => return false,
+            None => {
+                let own = self.new_name(menu);
+                let slot = self.new_tile(Object::Rect, Some(own), NONE);
+                self.beside.push(slot);
+                slot
+            }
+        };
+        self.set_named(slot, name, value)
     }
 
     /// Sets a value that files read with `io()` `[documented]` (C20). The file need not declare it.
@@ -510,8 +561,12 @@ impl TileTree {
         let into = self.slot(into).ok_or(TreeProblem::NoTile)?;
         self.forget_names();
         let content = self.maker().content(piece.top(), Object::Rect);
+        self.put_in(into, &content)
+    }
+
+    fn put_in(&mut self, into: u32, content: &Pattern) -> Result<Vec<TileId>, TreeProblem> {
         self.check(content.parts, &content.inside, into)?;
-        self.check_templates(&content)?;
+        self.check_templates(content)?;
         for (name, template) in &content.templates {
             self.keep_template(*name, template);
         }
@@ -848,7 +903,14 @@ impl TileTree {
     /// Marks a tile whose look may be another one, because one of the traits that the program knows changed. It finds one
     /// also when the file writes the name in upper case.
     pub(crate) fn look_again(&mut self, tile: u32, name: NameId) {
-        if self.names.folded(name).is_of_format() && !self.tile(tile).stale {
+        if self.names.folded(name).is_of_format() {
+            self.make_stale(tile);
+        }
+    }
+
+    /// Marks a tile whose look has to be worked out again.
+    pub(crate) fn make_stale(&mut self, tile: u32) {
+        if !self.tile(tile).stale {
             self.tile_mut(tile).stale = true;
             self.stale.push(tile);
         }

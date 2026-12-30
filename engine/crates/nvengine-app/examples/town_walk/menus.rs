@@ -8,6 +8,7 @@
 use std::collections::BTreeMap;
 use std::f32::consts::TAU;
 use std::path::Path;
+use std::time::Instant;
 
 use bevy::app::App;
 use bevy::input::keyboard::KeyCode;
@@ -139,14 +140,44 @@ impl Album<'_> {
         Ok(())
     }
 
-    /// Every page of the wrist computer, in all three sections.
+    /// Presses a key that opens a page, and says how long the four frames around it take beside four in which nothing happens.
+    fn times(&mut self, what: &str, key: KeyCode) {
+        self.hands.waits_for_files();
+        let mut lasts = |does: fn(&mut Hands, KeyCode)| {
+            // The card has nothing left to do then, so no frame waits for it.
+            let _ = Picture::of(&mut self.hands.app);
+            let began = Instant::now();
+            does(&mut self.hands, key);
+            self.hands.waits(2);
+            1000.0 * began.elapsed().as_secs_f64()
+        };
+        let quiet = lasts(|hands, _| hands.waits(2));
+        let opens = lasts(Hands::presses);
+        println!("{what}: {opens:.1} ms for four frames, and {quiet:.1} ms before it");
+    }
+
+    /// Every page of the wrist computer, in all three sections. The second round has no pictures: it says what a section costs that
+    /// was open before.
     fn take_the_wrist_computer(&mut self) -> Result<(), String> {
-        self.hands.presses(KeyCode::Tab);
+        self.goes_through_the_wrist_computer(true)?;
+        self.goes_through_the_wrist_computer(false)
+    }
+
+    fn goes_through_the_wrist_computer(&mut self, is_first: bool) -> Result<(), String> {
+        let when = if is_first { "first" } else { "later" };
         for section in wrist::Section::ALL {
             let is_there = |app: &App| Hands::is_in(app, section.id().as_str());
+            let is_closed = Hands::is_in(&self.hands.app, "");
+            if is_closed {
+                self.times(&format!("The wrist computer opens, {when}"), KeyCode::Tab);
+            }
             if !is_there(&self.hands.app) {
                 self.goes_to(&format!("section {}", section.word()));
-                self.hands.presses(KeyCode::Enter);
+                let what = format!("Its section {} opens, {when}", section.word());
+                self.times(&what, KeyCode::Enter);
+            }
+            if !is_first {
+                continue;
             }
             self.hands.waits_until("this section is there", is_there);
             for _ in 0..PAGES {

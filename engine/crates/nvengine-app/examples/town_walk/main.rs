@@ -276,6 +276,8 @@ fn main() -> ExitCode {
         return ExitCode::FAILURE;
     };
     println!("Drawing with {adapter}.");
+    // What the engine writes to its log goes to standard error: warnings, or what `NVMOD_LOG` says.
+    let _log = nvengine_app::run_log::start(None);
     if words.systems
         && let Err(why) = systems::listen()
     {

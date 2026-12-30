@@ -20,7 +20,7 @@ use crate::screens::pause::May;
 use crate::screens::wrist::{self, Figure, Known, List, Section, Sort, Thing};
 use crate::screens::{pause, settings, start};
 use crate::texts::{ENGLISH, Texts};
-use crate::tiles::{self, Art, FaceOfMenu, MenuFiles, Placing, Refused, Why};
+use crate::tiles::{self, Art, FaceOfMenu, MenuFiles, OfMods, Placing, Refused, Why};
 use crate::tree::{Limits, UiTree};
 
 /// What the menu file of one menu of ours has. It holds only numbers and fixed words, so whoever gets it can write it down.
@@ -32,6 +32,14 @@ pub struct Survey {
     pub pieces: usize,
     /// Those that it names and that are not there, or were left out for another reason.
     pub pieces_missing: usize,
+    /// The pieces that mods add to it and that its own files do not name.
+    pub added_by_mods: usize,
+    /// Those that mods name for this menu and that are not in it.
+    pub left_out_of_mods: usize,
+    /// How often the pieces of several mods set the same thing of one tile.
+    pub set_by_two_mods: usize,
+    /// The files of the menu that several mods bring whole.
+    pub brought_by_two_mods: usize,
     /// Its elements, those of the pieces included.
     pub elements: usize,
     /// Its tiles.
@@ -89,10 +97,14 @@ pub struct Survey {
 impl Survey {
     /// Every number with its name, for a table.
     #[must_use]
-    pub const fn numbers(&self) -> [(&'static str, usize); 25] {
+    pub const fn numbers(&self) -> [(&'static str, usize); 29] {
         [
             ("pieces", self.pieces),
             ("pieces missing", self.pieces_missing),
+            ("pieces added by mods", self.added_by_mods),
+            ("pieces of mods left out", self.left_out_of_mods),
+            ("values set by several mods", self.set_by_two_mods),
+            ("files of several mods", self.brought_by_two_mods),
             ("elements", self.elements),
             ("tiles", self.tiles),
             ("tiles that hear a click", self.targets),
@@ -296,15 +308,30 @@ fn look(
     files: &dyn MenuFiles,
     survey: &mut Survey,
 ) -> Result<(), Why> {
-    let doc = tiles::read_menu(files, &binding.file).doc;
-    let doc = doc.map_err(Why::File)?;
+    let joined = tiles::joined_by(files);
+    let read = tiles::read_menu(files, &binding.file, &joined);
+    let doc = read.doc.map_err(Why::File)?;
+    survey.added_by_mods = doc
+        .added()
+        .iter()
+        .filter(|added| added.why.is_none())
+        .count();
+    for what in &read.of_mods {
+        *match what {
+            OfMods::LeftOut(_) | OfMods::NotHere { .. } => &mut survey.left_out_of_mods,
+            OfMods::Both(_) => &mut survey.set_by_two_mods,
+            OfMods::SameFile { .. } => &mut survey.brought_by_two_mods,
+            // They are among the pieces that are missing.
+            OfMods::Lacks { .. } => continue,
+        } += 1;
+    }
     survey.read = true;
     [survey.pieces, survey.pieces_missing] = tiles::pieces(&doc);
     survey.elements = doc.len();
-    let shared = tiles::read_shared(files).doc;
+    let shared = tiles::read_shared(files, &joined).doc;
     let shared = shared.as_deref().map_err(|why| Why::Shared(*why));
     let shared = tiles::shared_by(&doc, shared)?;
-    let face = FaceOfMenu::new(&doc, shared, Arc::new(binding.clone()));
+    let face = FaceOfMenu::new(&doc, shared, &mut |_, _| None, Arc::new(binding.clone()));
     let mut face = face.map_err(|problem| Why::Tiles(tiles::tree_problem(problem)))?;
     survey.given_in_vain = face.in_vain();
     let menu = face.tree().menu();

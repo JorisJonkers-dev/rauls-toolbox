@@ -569,6 +569,18 @@ What the screen shows on top of the world while the game is played in Fallout 3 
 - confidence: low
 - falsified-by: A player with full health has another number of marks in the running game.
 
+### C45
+
+- claim: The program finds the groups of the display also when another element is around them, and the elements that it makes from the templates keep the names that they have there. They stand in their group: the words for action points are less than 10 units below its upper edge and the bar less than 60, and those for the weapon are further down.
+- tag: observed
+- source: observation:menu-mod-files
+- method: read as data in the file of a much used mod that lets the player move each group. It puts four groups into elements of its own, and beside each element of a template it has copies that name the one of the game and tell action points and weapon apart by these numbers
+- tried: rung 1: the tutorial and the pages about the script extender do not say it. rung 2: this reading. Whether the program finds a group by its name or by its place in the file is not known.
+- date: 2026-12-28
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: With that mod health or action points are not on the screen of the running game.
+
 ## Open questions
 
 - The places of every part: request menu-layout-display-while-playing.

@@ -17,6 +17,7 @@ struct Opened {
     files: FileMenus,
     tree: UiTree,
     menu: MenuId,
+    model: UiModel,
     focus: Option<NodeId>,
 }
 
@@ -25,14 +26,19 @@ impl Opened {
         Self::knowing(&somebody(), hand, section, (page, focus))
     }
 
-    fn knowing(
+    fn knowing(known: &Known, hand: Hand, section: Section, shown: (&str, Option<&str>)) -> Self {
+        let folder = Folder::of(&screens::wrist(hand));
+        Self::out_of(folder, known, hand, section, shown)
+    }
+
+    fn out_of(
+        folder: Arc<Folder>,
         known: &Known,
         hand: Hand,
         section: Section,
         (page, focus): (&str, Option<&str>),
     ) -> Self {
         let menus = screens::wrist(hand);
-        let folder = Folder::of(&menus);
         let ours = Arc::new(StandIns::default());
         let files = FileMenus::new(Game::NewVegas, folder, bindings(&menus), ours);
         files.choose(WhichFace::Files);
@@ -51,7 +57,8 @@ impl Opened {
         Self {
             files,
             tree,
-            menu: model.id,
+            menu: model.id.clone(),
+            model,
             focus,
         }
     }
@@ -349,5 +356,27 @@ fn a_page_without_contents_says_so_at_the_place_that_the_binding_gives_and_has_n
         // The page for which the binding says nothing has a row in the list of the file.
         let notes = of("page notes").placed[&"none notes".into()];
         assert_ne!(notes.rect.top, quests.rect.top);
+    }
+}
+
+#[test]
+fn a_button_of_a_mod_among_the_names_of_the_pages_goes_beside_the_pages() {
+    for hand in [Hand::Right, Hand::Left] {
+        let folder = Folder::of(&screens::wrist(hand));
+        let ring = screens::button_of_a_mod("Ring").with("x", 200);
+        folder.put(screens::OF_A_MOD, ring.with("y", 700).bytes());
+        let shown = ("page status", None);
+        let mut opened = Opened::out_of(folder, &somebody(), hand, Section::Stats, shown);
+        opened.shows(WIDE);
+        assert!(opened.files.has_other_buttons(&opened.menu));
+        let model = opened.files.with_added(opened.model.clone());
+        opened.tree = UiTree::check(&model, &Limits::OF_THE_ENGINE).unwrap();
+        let all = opened.shows(WIDE);
+        assert!(!opened.files.has_other_buttons(&opened.menu));
+        let parts = opened.tree.parts().iter();
+        let ring = parts
+            .map(|part| &part.id)
+            .find(|id| id.as_str().starts_with(TILE));
+        assert!(all.placed[ring.unwrap()].rect.width > 0.0);
     }
 }

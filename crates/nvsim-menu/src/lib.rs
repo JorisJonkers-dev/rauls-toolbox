@@ -12,6 +12,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod join;
 mod link;
 mod look;
 mod names;

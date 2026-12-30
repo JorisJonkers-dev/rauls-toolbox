@@ -10,6 +10,7 @@ use nvdata_testkit::menu::screens::{self, Hand, MadeUpMenu};
 
 mod display;
 mod grounds;
+mod joined;
 mod lists;
 mod outfits;
 mod previews;
@@ -35,6 +36,10 @@ pub(crate) struct Folder {
     /// The files whose winning copy a mod brings.
     of_a_mod: Mutex<BTreeSet<String>>,
     opened: Mutex<Vec<String>>,
+    /// The lists of pieces, each with its mod.
+    lists: Mutex<Vec<(String, String)>>,
+    /// The files that mods bring whole.
+    mods: Mutex<BTreeMap<String, Vec<String>>>,
 }
 
 impl Folder {
@@ -77,6 +82,15 @@ impl MenuFiles for Folder {
 
     fn is_of_a_mod(&self, path: &str) -> bool {
         self.of_a_mod.lock().unwrap().contains(&path.to_lowercase())
+    }
+
+    fn lists(&self) -> Vec<(String, String)> {
+        self.lists.lock().unwrap().clone()
+    }
+
+    fn mods_with(&self, path: &str) -> Vec<String> {
+        let mods = self.mods.lock().unwrap();
+        mods.get(&path.to_lowercase()).cloned().unwrap_or_default()
     }
 
     fn picture_size(&self, path: &str) -> Option<[u32; 2]> {
@@ -404,7 +418,7 @@ fn a_controller_reaches_every_entry_of_a_menu_out_of_a_file() {
         assert_eq!(left > 700.0, hand == Hand::Right);
         let notes = front.notes();
         assert_eq!(notes.len(), 2, "{notes:?}");
-        assert!(notes[0].ends_with("comes from menus/made up/start.xml"));
+        assert!(notes[0].ends_with("comes from menus/made up/made_up_start.xml"));
     }
 }
 

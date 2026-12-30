@@ -88,10 +88,18 @@ impl Player {
     }
 }
 
-fn close([left, right]: [f32; 2], [to_left, to_right]: [f32; 2]) {
-    let near = |one: f32, other: f32| (one - other).abs() < 0.01;
-    let both = near(left, to_left) && near(right, to_right);
-    assert!(both, "{left}, {right} and not {to_left}, {to_right}");
+/// Whether what was heard is near enough to count as the same.
+fn near([left, right]: [f32; 2], [to_left, to_right]: [f32; 2]) -> bool {
+    (left - to_left).abs() < 0.01 && (right - to_right).abs() < 0.01
+}
+
+fn close(one: [f32; 2], other: [f32; 2]) {
+    let [left, right] = one;
+    let [to_left, to_right] = other;
+    assert!(
+        near(one, other),
+        "{left}, {right} and not {to_left}, {to_right}"
+    );
 }
 
 /// Half a second of an even 0.5 on both sides.
@@ -200,6 +208,15 @@ fn a_live_sound_waits_for_its_samples_and_its_position_is_that_of_what_was_heard
     *tap.samples.lock().unwrap() = vec![[0.5, 0.25]; 4000];
     let mut loudest = [0.0_f32; 2];
     while at(&player) < Duration::from_millis(250) {
+        let [left, right] = player.loudest(0);
+        loudest = [loudest[0].max(left), loudest[1].max(right)];
+        std::thread::yield_now();
+    }
+    // The other thread brings the samples over when it is scheduled, so they are heard only later.
+    for _ in 0..1000 {
+        if near(loudest, [0.5, 0.25]) {
+            break;
+        }
         let [left, right] = player.loudest(0);
         loudest = [loudest[0].max(left), loudest[1].max(right)];
         std::thread::yield_now();
