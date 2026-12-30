@@ -234,7 +234,7 @@ fn meshes(shown: &mut Shown) -> [usize; 2] {
 
 /// Whether the card finds out what is seen. Then every mesh counts as seen for the processor. Otherwise, as with Direct3D 12, only what
 /// is in the picture does.
-fn card_looks(shown: &mut Shown) -> bool {
+pub fn card_looks(shown: &mut Shown) -> bool {
     let world = shown.app.world_mut();
     let mut left_to_it = world.query_filtered::<(), (With<Mesh3d>, With<NoCpuCulling>)>();
     left_to_it.iter(world).next().is_some()

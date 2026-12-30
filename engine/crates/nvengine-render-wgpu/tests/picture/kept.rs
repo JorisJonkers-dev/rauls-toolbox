@@ -129,7 +129,8 @@ pub fn over_a_border(shown: &mut Shown) {
 /// While things only move and the camera turns nothing is made. Gives whether anything is made at all, which it is not when the
 /// processor finds out what is seen.
 fn nothing_new(shown: &mut Shown) -> bool {
-    // Wait until everything is ready before the first count.
+    // Another step left the box beside the picture. It is in it from the first count on, or it would be something new.
+    shown.send(BOX.moved_to(BOX.middle));
     shown.picture();
     let mut camera = Yard.stands()[0].camera();
     let mut frames = |shown: &mut Shown| {
@@ -140,6 +141,9 @@ fn nothing_new(shown: &mut Shown) -> bool {
         }
         Work::bindings(&shown.app)
     };
+    // The box is still on its way for a tick.
+    frames(shown);
+    frames(shown);
     let made = frames(shown);
     assert!(made > 0 || Work::parts(&shown.app) == 0);
     shown.send(BOX.moved_to(BOX.middle + Vec3::X));

@@ -25,7 +25,7 @@ use nvsim_world::Space;
 
 use super::Shown;
 use super::light::{in_the_dark, is, light_at};
-use super::many::has_lists;
+use super::many::{card_looks, has_lists};
 use super::world::thing;
 
 /// The slot of the plugin, and what is in it.
@@ -53,6 +53,8 @@ const SIDE: u32 = 96;
 const DRAWS: usize = 2;
 /// How many parts the sheet has: the tiles, and the two with halves. Without lists each of them is a draw.
 const PARTS: usize = (COLUMNS * ROWS) as usize + HALVES.len();
+/// How many parts the levels have, which stand beside the picture at `FAR`.
+const BESIDE: u32 = 3;
 
 /// Where a tile is. The row after the last one has those with halves.
 #[allow(clippy::cast_precision_loss, reason = "there are a few of them")]
@@ -158,7 +160,7 @@ pub fn files() -> Vec<(String, Vec<u8>)> {
         tile(at, &name(column, row), Edges::REPEAT, 1.0)
     });
     let halves = HALVES.map(|(column, edges)| tile(middle(column, ROWS), "halves", edges, 2.0));
-    let far = (0..3).map(|channel| {
+    let far = (0..BESIDE).map(|channel| {
         let name = format!("levels{channel}");
         tile(middle(channel * 2, 0), &name, Edges::REPEAT, 1.0)
     });
@@ -256,7 +258,13 @@ pub fn odd_sizes(shown: &mut Shown) {
         } else {
             // There each material is drawn by itself: see `InPlace`.
             assert_eq!(lists, 0);
-            assert_eq!(work.picture, PARTS, "{work:?}");
+            // Where the card looks, the parts beside the picture are draws too.
+            let beside = if card_looks(shown) {
+                BESIDE as usize
+            } else {
+                0
+            };
+            assert_eq!(work.picture, PARTS + beside, "{work:?}");
             assert!(work.before <= DRAWS, "{work:?}");
         }
     });
