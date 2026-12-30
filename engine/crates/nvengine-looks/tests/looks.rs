@@ -8,7 +8,7 @@
 use std::path::Path;
 use std::time::Duration;
 
-use bevy::app::App;
+use bevy::app::{App, AppExit};
 use bevy::ecs::entity::Entity;
 use bevy::input::ButtonState;
 use bevy::input::keyboard::{Key, KeyCode, KeyboardInput};
@@ -203,7 +203,9 @@ fn a_single_change_stays_with_every_look_and_step_and_is_all_that_is_kept() {
         }
     }
     assert_eq!(values(&playing), (7, true, 6));
-    // At the next start the look and the change are there, and the rest is worked out anew.
+    // At the next start the look and the change are there, and the rest is worked out anew. The end waits for the file.
+    playing.world_mut().write_message(AppExit::Success);
+    playing.update();
     let file = SettingsFile::new(folder.path());
     let kept = std::fs::read_to_string(file.path()).unwrap();
     assert!(

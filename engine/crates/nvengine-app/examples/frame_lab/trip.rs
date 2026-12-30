@@ -17,13 +17,14 @@ use bevy::time::TimeUpdateStrategy;
 use nvdiag_contract::stability::Outcome;
 use nvengine_actors::{FreeCamera, OwnBody};
 use nvengine_app::frames::{
-    Clock, Frame, Frames, FramesPlugin, Hang, Stutter, Watch, card_memory, memory, worked,
+    Clock, Frame, Frames, FramesPlugin, Hang, Happens, Stutter, Watch, card_memory, memory, worked,
 };
 use nvengine_assets::GameFiles;
 use nvengine_input::send;
 use nvengine_loop::RunningGame;
 use nvengine_render_wgpu::{RoomForCommands, Work, draw_after_the_game, draw_beside_the_game};
 use nvengine_settings::Settings;
+use nvengine_ui_bevy::LoadingScreen;
 use nvengine_world::axes::{to_bevy, to_plugin};
 use nvsim_core::Tick;
 use nvsim_time::TimeCommand;
@@ -89,10 +90,13 @@ pub struct Step {
 #[derive(Debug, Clone)]
 pub struct Measured {
     pub name: String,
+    /// Those that the player sees.
     pub frames: Vec<Frame>,
     /// Where each round of the run begins in `frames`: a run that begins again measures a place again, and the time between
     /// the rounds belongs to no slice.
     pub rounds: Vec<usize>,
+    /// Those behind the loading screen, where only the spinner has to turn.
+    pub hidden: Vec<Frame>,
     pub passes: Vec<Pass>,
     pub stutters: Vec<Stutter>,
     /// The systems that were slow in a stutter, by the number of its frame. Only a program with the feature `systems` knows them.
@@ -118,6 +122,7 @@ impl Measured {
     pub fn adds(&mut self, again: Self) {
         self.rounds.push(self.frames.len());
         self.frames.extend(again.frames);
+        self.hidden.extend(again.hidden);
         self.stutters.extend(again.stutters);
         self.slow.extend(again.slow);
         self.ticks += again.ticks;
@@ -380,7 +385,9 @@ impl Trip {
             frames.extend(self.watch.takes());
             stutters.extend(self.watch.stutters());
             if comes && there.is_none() {
-                let is_there = self.guide().is_there() && self.shown.has_all_files();
+                let screen = self.shown.app.world().get_resource::<LoadingScreen>();
+                let is_seen = screen.is_none_or(|screen| !screen.is_there());
+                let is_there = is_seen && self.guide().is_there() && self.shown.has_all_files();
                 quiet = if is_there { quiet + 1 } else { 0 };
                 there = (quiet == QUIET).then(|| begins.elapsed().as_secs_f64() * 1000.0);
             }
@@ -410,7 +417,9 @@ impl Trip {
         frames.extend(self.watch.takes());
         stutters.extend(self.watch.stutters());
         frames.retain(is_of_this);
-        stutters.retain(|stutter| is_of_this(&stutter.frame));
+        let is_hidden = |frame: &Frame| frame.happened(Happens::Hidden) > 0;
+        let (hidden, frames) = frames.into_iter().partition(is_hidden);
+        stutters.retain(|Stutter { frame, .. }| is_of_this(frame) && !is_hidden(frame));
         let slow = stutters.iter().map(|Stutter { frame, .. }| {
             let systems = self.keeps.slow.during(&self.clock, frame);
             (frame.number, systems)
@@ -422,6 +431,7 @@ impl Trip {
             name: step.name.clone(),
             frames,
             rounds: vec![0],
+            hidden,
             passes,
             stutters,
             slow,

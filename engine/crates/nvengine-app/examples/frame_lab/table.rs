@@ -113,7 +113,7 @@ fn over(frames: &[Frame], limit: f64) -> usize {
 /// The table of all places. All times are in milliseconds.
 pub fn of_frames(all: &[Measured]) -> String {
     let mut text = format!(
-        "| Place | Frames in a second | Half within, ms | 99 of 100 | The worst | Main world | Render world | The card | Without a tick: frame, main world | With one | A tick | Frames | Over {MOST} ms | Over {EVERY} ms | Stutters | Cells | All there, ms | Others, threads |\n| --- | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: |\n",
+        "| Place | Frames in a second | Half within, ms | 99 of 100 | The worst | Main world | Render world | The card | Without a tick: frame, main world | With one | A tick | Frames | Over {MOST} ms | Over {EVERY} ms | Stutters | Cells | All there, ms | Behind the loading screen: frames, the worst | Others, threads |\n| --- | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: |\n",
     );
     for place in all {
         let frames = &place.frames;
@@ -129,7 +129,7 @@ pub fn of_frames(all: &[Measured]) -> String {
         };
         let _ = writeln!(
             text,
-            "| {} | {:.0} | {:.2} | {:.2} | {:.1} | {:.2} | {:.2} | {} | {} | {} | {tick:.2} | {} | {} | {} | {} | {} | {} | {} |",
+            "| {} | {:.0} | {:.2} | {:.2} | {:.1} | {:.2} | {:.2} | {} | {} | {} | {tick:.2} | {} | {} | {} | {} | {} | {} | {} | {} |",
             place.name,
             took.per_second,
             took.half,
@@ -146,6 +146,7 @@ pub fn of_frames(all: &[Measured]) -> String {
             place.stutters.len(),
             cells(frames),
             there(place),
+            hidden(place),
             place
                 .others
                 .map_or("?".to_owned(), |others| format!("{others:.1}")),
@@ -178,6 +179,15 @@ fn there(place: &Measured) -> String {
         (true, Some(there)) => format!("{there:.0}"),
         (true, None) => "NEVER".to_owned(),
     }
+}
+
+/// How many frames nobody saw behind the loading screen, and how long the worst of them was.
+fn hidden(place: &Measured) -> String {
+    if place.hidden.is_empty() {
+        return String::new();
+    }
+    let worst = Took::of(&place.hidden).worst;
+    format!("{}, {worst:.0}", place.hidden.len())
 }
 
 /// The names of the places as the head of a table whose first column is this.
@@ -374,6 +384,7 @@ pub(crate) mod tests {
             name: name.to_owned(),
             frames: frames.collect(),
             rounds: vec![0],
+            hidden: Vec::new(),
             passes: vec![Pass {
                 name: "bloom".to_owned(),
                 took: 0.25,

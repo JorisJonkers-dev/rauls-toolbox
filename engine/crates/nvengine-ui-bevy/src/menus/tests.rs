@@ -4,6 +4,7 @@
 
 use std::time::Duration;
 
+use bevy::app::AppExit;
 use bevy::ecs::entity::Entity;
 use bevy::input::ButtonState;
 use bevy::input::gamepad::{GamepadButton, GamepadButtonChangedEvent, GamepadEvent};
@@ -171,6 +172,8 @@ fn a_setting_that_was_changed_on_the_page_is_there_after_a_restart() {
     assert_eq!(played.setting(SIZE.name()), SettingValue::Integer(105));
     let look = played.app.world().resource::<ThemeOfMenus>().0;
     assert_eq!(look.percent, 105);
+    // The end waits for the file.
+    played.app.world_mut().write_message(AppExit::Success);
     played.app.update();
     drop(played);
 

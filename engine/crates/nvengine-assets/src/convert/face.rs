@@ -2,6 +2,8 @@
 
 //! The shapes and the colours of faces. `nvdata-face` reads them.
 
+use std::sync::Arc;
+
 use nvdata_face::egm::Shapes;
 use nvdata_face::egt::Colours;
 
@@ -18,7 +20,7 @@ impl Converter for ShapesConverter {
 
     fn convert(bytes: &[u8], _: &ConvertCtx<()>) -> Result<FaceShapes, String> {
         let shapes = Shapes::read(bytes).map_err(|error| error.to_string())?;
-        Ok(FaceShapes(shapes))
+        Ok(FaceShapes(Arc::new(shapes)))
     }
 }
 
@@ -32,6 +34,6 @@ impl Converter for ColoursConverter {
 
     fn convert(bytes: &[u8], _: &ConvertCtx<()>) -> Result<FaceColours, String> {
         let colours = Colours::read(bytes).map_err(|error| error.to_string())?;
-        Ok(FaceColours(colours))
+        Ok(FaceColours(Arc::new(colours)))
     }
 }

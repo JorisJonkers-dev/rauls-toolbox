@@ -21,7 +21,7 @@ use nvdata_resolve::FormId;
 use nvengine_actors::{
     FIELD_OF_VIEW, FreeCamera, HEIGHT_OF_EYES, OwnBody, Wish, WishSystems, Wishes,
 };
-use nvengine_app::Notes;
+use nvengine_app::{Journey, Notes};
 use nvengine_input::send;
 use nvengine_loop::{Frame, RunningGame, Stage};
 use nvengine_render::CameraState;
@@ -204,10 +204,18 @@ pub fn go(
     own: Res<'_, OwnBody>,
     settings: Res<'_, Settings>,
     game: Option<ResMut<'_, RunningGame>>,
+    mut journey: Option<ResMut<'_, Journey>>,
 ) {
     let (Some(mut game), Some((stop, next))) = (game, guide.way) else {
         return;
     };
+    // The picture stays where it is until the place is ready.
+    if next == Step::Leave
+        && let Some(journey) = &mut journey
+        && !journey.is_ready_for(stop.space, stop.eye)
+    {
+        return;
+    }
     let tick = game.next_tick();
     let shown = game.world().stores().get(SHOWN);
     let is_known = own.id().is_some_and(|player| shown.get(player).is_some());

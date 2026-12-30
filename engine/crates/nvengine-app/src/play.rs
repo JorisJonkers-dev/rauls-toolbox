@@ -48,6 +48,7 @@ use crate::frames::tell_of_seen_memory;
 use crate::pointer::PointerPlugin;
 use crate::rest::RestPlugin;
 use crate::session::SessionPlugin;
+use crate::share::SharePlugin;
 use crate::talk::TalkPlugin;
 use crate::wrist::WristPlugin;
 use crate::{EnginePlugins, Names, OneThreadPlugin};
@@ -140,6 +141,7 @@ impl PluginGroup for GamePlugins {
         group
             .add(SessionPlugin)
             .add(ArrivePlugin)
+            .add(SharePlugin)
             .add(RestPlugin)
             .add(PointerPlugin)
             .add(TalkPlugin)
