@@ -300,7 +300,8 @@ fn find(
     let (Some(card), Some(has_shaders), Some(mut settings)) = (card, has_shaders, settings) else {
         return;
     };
-    let does_the_card = lights.lamps.len() > FEW || !has_shaders.0.load(Ordering::Relaxed);
+    let does_the_card =
+        crate::off("lamps") || lights.lamps.len() > FEW || !has_shaders.0.load(Ordering::Relaxed);
     if settings.gpu_clustering.is_some() != does_the_card {
         settings.gpu_clustering = does_the_card.then_some(card.0);
     }
