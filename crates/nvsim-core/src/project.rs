@@ -154,7 +154,7 @@ impl<E> WorldState<E> {
             delta.full = true;
             return delta;
         };
-        let mut delta = self.changes::<P>(since, beside);
+        let mut delta = self.delta_since::<P>(since, beside);
         if let Some(until) = subscription.until {
             // A form behind this one comes with the parts that are left, as it is then.
             delta.added.retain(|(id, _)| *id <= until);
@@ -223,7 +223,7 @@ impl<E> WorldState<E> {
     }
 
     /// What happened since this tick, which the store remembers. `beside` has the forms with a mark in a store beside it.
-    fn changes<P: Projection>(&self, since: Tick, beside: Vec<FormId>) -> ProjectionDelta<P::Row> {
+    fn delta_since<P: Projection>(&self, since: Tick, beside: Vec<FormId>) -> ProjectionDelta<P::Row> {
         let mut delta = self.nothing();
         let stores = self.stores();
         let store = stores.get(P::STORE);
