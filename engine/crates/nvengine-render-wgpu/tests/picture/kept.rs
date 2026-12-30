@@ -27,7 +27,7 @@ use nvengine_wgpu_seam::SceneCamera;
 use nvengine_world::axes::to_plugin;
 use nvsim_world::commands::place;
 
-use super::flow::{EachFrame, last};
+use super::flow::{self, EachFrame, last};
 use super::ground::{sky, to_the_west};
 use super::pages::late;
 use super::sky::civil;
@@ -41,7 +41,7 @@ pub fn bindings(shown: &mut Shown) {
     // The shadows are three more lists.
     shown.sky_at(0, civil(2281, 10, 19, 10.0));
     shown.picture();
-    shown.app.insert_resource(EachFrame);
+    flow::draw_each_frame(shown);
     let is_kept = nothing_new(shown);
 
     // The first time is for the shaders.
