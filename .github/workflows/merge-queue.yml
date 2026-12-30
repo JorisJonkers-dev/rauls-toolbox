@@ -105,7 +105,8 @@ jobs:
       # in this matrix too.
       fail-fast: true
       matrix:
-        # Windows needs the most time to build and run the root tests, so they have three parts there.
+        # Windows needs the most time to build and run the root tests, so they have three parts there. The engine
+        # draws in software there, and the queue gives up after 60 minutes, so it has two.
         include:
           - { os: ubuntu-latest, slice: { workspace: root, part: 1, parts: 2 } }
           - { os: ubuntu-latest, slice: { workspace: root, part: 2, parts: 2 } }
@@ -116,7 +117,8 @@ jobs:
           - { os: windows-latest, slice: { workspace: root, part: 1, parts: 3 } }
           - { os: windows-latest, slice: { workspace: root, part: 2, parts: 3 } }
           - { os: windows-latest, slice: { workspace: root, part: 3, parts: 3 } }
-          - { os: windows-latest, slice: { workspace: engine, part: 1, parts: 1 } }
+          - { os: windows-latest, slice: { workspace: engine, part: 1, parts: 2 } }
+          - { os: windows-latest, slice: { workspace: engine, part: 2, parts: 2 } }
           # The window itself: built with the front end on every system, and opened on Linux.
           - { os: ubuntu-latest, slice: { workspace: window } }
           - { os: macos-latest, slice: { workspace: window } }
@@ -169,7 +171,7 @@ jobs:
             --config-file "$GITHUB_WORKSPACE/.config/nextest.toml"
       - name: The tests that draw were not left out
         if: matrix.slice.workspace == 'engine'
-        run: bash .github/scripts/drawn.sh all
+        run: bash .github/scripts/drawn.sh ${{ matrix.slice.parts == 1 && 'all' || 'part' }}
 
   complete:
     # The same name as in pr.yml, so one required check covers both events.
