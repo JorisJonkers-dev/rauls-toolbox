@@ -203,6 +203,13 @@ fn written<C: Component>(shown: &mut Shown, since: Tick) -> usize {
         .count()
 }
 
+/// Whether many materials are in one draw. Without lists of buffers each is drawn by itself: on the systems of Apple (see `InPlace`),
+/// and with Direct3D 12.
+pub fn has_lists(shown: &Shown) -> bool {
+    let card = shown.app.world().resource::<RenderDevice>().features();
+    cfg!(not(target_vendor = "apple")) && card.contains(WgpuFeatures::BUFFER_BINDING_ARRAY)
+}
+
 /// 8,000 things are a few draws, and while the game goes on and the camera moves nobody writes to one of them.
 pub fn few_draws(shown: &mut Shown) {
     shown.sky_at(0, civil(2281, 10, 19, 10.0));
@@ -241,9 +248,7 @@ pub fn few_draws(shown: &mut Shown) {
     assert!(places <= WRITTEN && in_world <= WRITTEN);
     // Something is drawn at all.
     assert!(work.picture >= 5 && work.before >= 5 && work.shadows >= 5);
-    // Without lists of buffers each material is drawn by itself: on the systems of Apple (see `InPlace`), and with Direct3D 12.
-    let card = shown.app.world().resource::<RenderDevice>().features();
-    if cfg!(not(target_vendor = "apple")) && card.contains(WgpuFeatures::BUFFER_BINDING_ARRAY) {
+    if has_lists(shown) {
         assert!(work.picture <= FOR_A_PICTURE && work.before <= FOR_A_PICTURE);
         assert!(work.shadows <= FOR_A_PICTURE * DISTANCES);
     }
