@@ -5,6 +5,7 @@
 use std::collections::BTreeSet;
 
 use nvdata_testkit::plugin_file::{GroupSpec, PluginFile, RecordSpec};
+use nvengine_assets::Layers;
 use nvengine_render::{ModelChanges, PartsOf, SkinModel};
 use nvsim_actors::forms::looks::Slots;
 use nvsim_core::Grants;
@@ -12,9 +13,11 @@ use nvsim_game::{Setup, Simulation};
 use nvsim_testkit::looks::{
     CreatureSpec, GarmentSpec, PersonSpec, SexSpec, creature, garment, on_the_head, person, race,
 };
-use nvsim_testkit::{Plugins, id, schema};
+use nvsim_testkit::records::ground;
+use nvsim_testkit::{Plugins, id, placed, schema};
 
 use super::*;
+use crate::bystander::tests::{app, game_with, pass};
 use crate::pose::{Does, PersonFiles};
 
 const RACE: u32 = 0x10;
@@ -347,4 +350,24 @@ fn what_is_changed_in_each_file_follows_from_the_records() {
         (Some("hat"), there[4])
     );
     assert!(paths(&bare).contains(r"he\body.nif"));
+}
+
+#[test]
+fn nobody_of_the_old_game_is_looked_up_in_the_next_one() {
+    let stands = |local, x: f32| placed(local, 9, [x, 1500.0, ground([x, 1500.0, 0.0])]);
+    let mut app = app(game_with(vec![stands(0x60, 1000.0)], Vec::new()));
+    let files = AssetSource::mount(&Layers::default());
+    app.insert_resource(GameFiles(Arc::new(files)));
+    for milliseconds in [0, 17, 17, 17] {
+        pass(&mut app, milliseconds);
+    }
+    let is_known = |app: &App| {
+        let known = &app.world().resource::<Known>().people;
+        known.contains_key(&id(0, 0x60))
+    };
+    assert!(is_known(&app));
+    // The next one takes its place without a frame between them, as after a load in the pause. The same person is far away in it.
+    app.insert_resource(game_with(Vec::new(), vec![stands(0x60, 9000.0)]));
+    pass(&mut app, 17);
+    assert!(!is_known(&app));
 }
