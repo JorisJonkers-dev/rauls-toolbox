@@ -16,7 +16,8 @@ pub struct Limits {
     pub elements: usize,
     /// How deep elements may lie in each other, counted through the files.
     pub depth: usize,
-    /// How many files the menu may put in, those that were left out counted too.
+    /// How many files the menu may put in, those that were left out counted too. A file counts each time that it is put in:
+    /// the menus of the games put the same few small files, a line or a frame, in more than a hundred places.
     pub files: usize,
     /// How deep files may lie in each other.
     pub nested: usize,
@@ -44,7 +45,7 @@ impl Default for Limits {
             all_bytes: 16 << 20,
             elements: 20_000,
             depth: 64,
-            files: 64,
+            files: 1_000,
             nested: 8,
             notes: 100,
         }

@@ -35,6 +35,8 @@ pub use table::{Fault, Line, Table};
 
 /// The setting of `nvengine-world` for how many cells are shown. That crate does not know this one yet, so its line is here.
 const CELLS_AROUND: SettingKey<i64> = SettingKey::new("world.cells-around");
+/// The setting of `nvengine-ui-bevy` for a soft shade behind the display. That crate does not know this one either.
+const DISPLAY_SHADE: SettingKey<bool> = SettingKey::new("ui.display-shade");
 
 /// The look and the step that are shown now, and the table that says what they mean.
 #[derive(Resource, Debug, Clone, Default)]
@@ -162,6 +164,8 @@ impl Plugin for LooksPlugin {
         declare_actions(app, [key.told()]);
         // Four is what is shown without any look.
         add_line(app, Line::of(CELLS_AROUND).both([2, 3, 4, 6]));
+        // It costs nothing, so every step has it.
+        add_line(app, Line::of(DISPLAY_SHADE).beautiful([true; 4]));
         app.init_resource::<Acts>()
             .init_resource::<Costs>()
             .add_systems(PreStartup, follow)

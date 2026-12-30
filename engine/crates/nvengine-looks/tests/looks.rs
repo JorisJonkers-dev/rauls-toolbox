@@ -30,6 +30,8 @@ use nvengine_world::{CELLS_AROUND, CameraSpace, WorldPlugins};
 /// Two additions to the picture that nobody draws.
 const GLOW: SettingKey<i64> = SettingKey::new("example.glow");
 const RAYS: SettingKey<bool> = SettingKey::new("example.rays");
+/// The setting of a crate that this one has a line for and does not know.
+const SHADE: SettingKey<bool> = SettingKey::new("ui.display-shade");
 
 fn engine() -> App {
     let mut app = App::new();
@@ -47,7 +49,9 @@ fn app(folder: &Path) -> App {
     app.add_plugins(LooksPlugins);
     let glow = SettingDef::number(GLOW, "Glow", "How strong things glow.", 0..=100, 0);
     let rays = SettingDef::switch(RAYS, "Rays", "Whether light is seen.", false);
-    declare(&mut app, [glow, rays].map(SettingDef::graphics_addition));
+    let shade = SettingDef::switch(SHADE, "Shade", "Whether there is a shade.", false);
+    let additions = [glow, rays, shade].map(SettingDef::graphics_addition);
+    declare(&mut app, additions);
     add_line(&mut app, Line::of(GLOW).beautiful([30, 40, 50, 60]));
     add_line(
         &mut app,

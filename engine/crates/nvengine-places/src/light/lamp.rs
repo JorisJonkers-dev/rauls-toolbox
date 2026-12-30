@@ -6,8 +6,8 @@ use bevy::math::Vec3;
 use nvdata_resolve::FormId;
 use nvengine_render::place::{LampState, SpotState};
 use nvengine_world::axes::{direction_to_bevy, to_bevy, turn_to_bevy};
-use nvsim_light::LampMark;
 use nvsim_light::stores::near::HangingLamp;
+use nvsim_light::{Lamp, LampMark};
 
 use super::flicker;
 use super::room::{UNITS, linear};
@@ -18,17 +18,10 @@ const SPOT: [f32; 3] = [0.0, 0.0, -1.0];
 /// The cone of a spot whose record has none, in degrees. A choice of this engine.
 const CONE: f32 = 90.0;
 
-/// The lamp between its last two ticks, so many seconds after the start of the game. Nothing for one that gives no light, or
-/// whose radius or strength is no number: a damaged file must not spoil the rest of the picture.
-pub fn state(
-    id: FormId,
-    [previous, current]: [&HangingLamp; 2],
-    fraction: f32,
-    seconds: f64,
-) -> Option<LampState> {
-    let shines = &current.shines;
-    let reaches = shines.radius.is_finite() && shines.radius > 0.0;
-    if !current.is_on || !reaches {
+/// The light of a lamp that shines to all sides, in the middle of the scene and so many seconds after the start of the game. Nothing
+/// for one that gives no light, or whose radius or strength is no number: a damaged file must not spoil the rest of the picture.
+pub fn light(id: FormId, shines: &Lamp, seconds: f64) -> Option<LampState> {
+    if !shines.radius.is_finite() || shines.radius <= 0.0 {
         return None;
     }
     // Claim C15 of `specs/light/rooms-and-lamps.md` for the fade, and C16 for a lamp that takes light away.
@@ -42,6 +35,28 @@ pub fn state(
     if colour == Vec3::ZERO || !colour.is_finite() {
         return None;
     }
+    // With an exponent of 0 the curve of the backend gives no light at all. No page says what the game does then.
+    let exponent =
+        Some(shines.falloff_exponent).filter(|exponent| exponent.is_finite() && *exponent > 0.0);
+    Some(LampState {
+        place: Vec3::ZERO,
+        colour,
+        radius: shines.radius / UNITS,
+        exponent: exponent.unwrap_or(1.0),
+        shadow: false,
+        spot: None,
+    })
+}
+
+/// The lamp between its last two ticks. Nothing for one that is off or gives no light.
+pub fn state(
+    id: FormId,
+    [previous, current]: [&HangingLamp; 2],
+    fraction: f32,
+    seconds: f64,
+) -> Option<LampState> {
+    let shines = &current.shines;
+    let light = current.is_on.then(|| light(id, shines, seconds))??;
     // From one space to another there is no way in between.
     let previous = if previous.space == current.space {
         previous
@@ -49,9 +64,6 @@ pub fn state(
         current
     };
     let [from, to] = [previous, current].map(|lamp| to_bevy(lamp.position.xyz()));
-    // With an exponent of 0 the curve of the backend gives no light at all. No page says what the game does then.
-    let exponent = Some(shines.falloff_exponent)
-        .filter(|exponent| exponent.is_finite() && *exponent > 0.0);
     let shadow = LampMark::SpotShadow.is_in(shines.marks);
     let is_spot = shadow || LampMark::Spot.is_in(shines.marks);
     let spot = is_spot.then(|| {
@@ -64,11 +76,9 @@ pub fn state(
     });
     Some(LampState {
         place: from.lerp(to, fraction),
-        colour,
-        radius: shines.radius / UNITS,
-        exponent: exponent.unwrap_or(1.0),
         shadow,
         spot,
+        ..light
     })
 }
 

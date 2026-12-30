@@ -8,26 +8,26 @@ notes = "Facts, sources and tests: docs/research/engine-map-interface-and-mods-2
 [[item]]
 id = "bars"
 title = "Show health, action points and the condition of the weapon"
-status = "missing"
-notes = "First version. [documented] official manual page 4."
+status = "partial"
+notes = "First version. [documented] official manual page 4. Built: health and action points, in the display of the game or in our own. Missing: the condition of the weapon and the ammunition, which the simulation does not have."
 
 [[item]]
 id = "compass"
 title = "Show direction, places, enemies and targets on a compass"
-status = "missing"
-notes = "First version. [documented] official manual page 5; specs/tweaks/settings-hud-2.md C8."
+status = "partial"
+notes = "First version. [documented] official manual page 5; specs/tweaks/settings-hud-2.md C8. Built: the direction. Missing: places, enemies and targets."
 
 [[item]]
 id = "prompts"
 title = "Say what the player can do with the thing in front"
-status = "missing"
-notes = "First version. [documented] official manual pages 5, 20. [documented] specs/original-faults/engine-bugs-jip-jg-ttw.md C24."
+status = "partial"
+notes = "First version. [documented] official manual pages 5, 20. [documented] specs/original-faults/engine-bugs-jip-jg-ttw.md C24. Built: the key, what it does and the name of the thing, in the colour for something of somebody else when that is so. Missing: that it is his, which the simulation does not say, and its weight and value."
 
 [[item]]
 id = "messages"
 title = "Show short messages in a corner, one after another"
-status = "missing"
-notes = "First version. [documented] crates/nvdata-records/layouts/fnv/mesg.json INAM, TNAM, DNAM; specs/tweaks/settings-hud-2.md C6, C11, C20; specs/tweaks/settings-hud-1.md C5."
+status = "partial"
+notes = "First version. [documented] crates/nvdata-records/layouts/fnv/mesg.json INAM, TNAM, DNAM; specs/tweaks/settings-hud-2.md C6, C11, C20; specs/tweaks/settings-hud-1.md C5. Built: the last three, below each other. Missing: their pictures and sounds, and messages of scripts."
 
 [[item]]
 id = "objectives"
@@ -50,5 +50,5 @@ notes = "Later. [documented] official manual page 4; specs/tweaks/settings-hud-1
 [[item]]
 id = "hide_parts"
 title = "Hide the whole display or parts of it"
-status = "missing"
-notes = "Later. [documented] specs/tweaks/hotkeys-and-default-features.md C9; specs/tweaks/settings-hud-1.md C28."
+status = "partial"
+notes = "Later. [documented] specs/tweaks/hotkeys-and-default-features.md C9; specs/tweaks/settings-hud-1.md C28. Built: a setting for the crosshair, and one for how strong the display is, down to nothing. Missing: a key, and the other parts one by one."

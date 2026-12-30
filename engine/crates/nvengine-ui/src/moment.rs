@@ -63,6 +63,21 @@ impl When {
         format!("{:02}:{:02}", self.hour, self.minute)
     }
 
+    /// The day and the clock where there is little room: month, day, year, as claim C31 of `specs/menus/wrist-computer.md` has it.
+    #[must_use]
+    pub fn short(&self, texts: &Texts) -> String {
+        let words = [
+            ("month", self.month.to_string()),
+            ("day", self.day.to_string()),
+            ("year", self.year.to_string()),
+            ("clock", self.clock()),
+        ];
+        filled(
+            texts.wrist.when,
+            &words.each_ref().map(|(name, word)| (*name, word.as_str())),
+        )
+    }
+
     /// The day and the clock.
     #[must_use]
     pub fn date_and_clock(&self, texts: &Texts) -> String {

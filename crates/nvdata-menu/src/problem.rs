@@ -240,6 +240,8 @@ pub enum Fault {
     BareMark,
     /// Two hyphens in the middle of a comment; the comment was passed over.
     HyphensInComment,
+    /// The tag of an element lacks its last mark, and the element is closed right after it; it was read as an empty one.
+    NoLastMark(String),
 }
 
 impl Fault {
@@ -254,6 +256,7 @@ impl Fault {
         "bare attribute",
         "bare mark",
         "hyphens in comment",
+        "no last mark",
     ];
 
     /// The kind as a fixed word, without anything from the file.
@@ -269,6 +272,7 @@ impl Fault {
             Self::BareAttribute(_) => 6,
             Self::BareMark => 7,
             Self::HyphensInComment => 8,
+            Self::NoLastMark(_) => 9,
         }]
     }
 
@@ -282,6 +286,7 @@ impl Fault {
                 | Self::BareAttribute(_)
                 | Self::BareMark
                 | Self::HyphensInComment
+                | Self::NoLastMark(_)
         )
     }
 }
@@ -322,6 +327,9 @@ impl fmt::Display for Fault {
             }
             Self::BareMark => write!(f, "a mark of the format stands in a text"),
             Self::HyphensInComment => write!(f, "a comment has two hyphens in its middle"),
+            Self::NoLastMark(name) => {
+                write!(f, "the tag {} lacks its last mark", Short(name))
+            }
         }
     }
 }
@@ -333,7 +341,8 @@ impl fmt::Debug for Fault {
             Self::BesideMenu(name)
             | Self::NoOperator(name)
             | Self::TwiceGiven(name)
-            | Self::BareAttribute(name) => write!(f, "{}: {:?}", self.kind(), Length(name)),
+            | Self::BareAttribute(name)
+            | Self::NoLastMark(name) => write!(f, "{}: {:?}", self.kind(), Length(name)),
             Self::NoFileName | Self::LooseText | Self::BareMark | Self::HyphensInComment => {
                 f.write_str(self.kind())
             }
@@ -466,6 +475,7 @@ mod tests {
             (Fault::NoOperator(secret()), "no operator: 11 bytes"),
             (Fault::TwiceGiven(secret()), "attribute twice: 11 bytes"),
             (Fault::BareAttribute(secret()), "bare attribute: 11 bytes"),
+            (Fault::NoLastMark(secret()), "no last mark: 11 bytes"),
             (Fault::BareMark, "bare mark"),
         ] {
             assert_eq!(format!("{fault:?}"), is);

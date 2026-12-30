@@ -1,0 +1,288 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! The wrist computer from a key to its pages, without anything that draws.
+
+use std::time::Duration;
+
+use bevy::app::App;
+use bevy::ecs::message::Messages;
+use bevy::input::ButtonState;
+use bevy::input::keyboard::{Key, KeyCode, KeyboardInput};
+use bevy::time::TimeUpdateStrategy;
+use nvengine_input::InputPlugins;
+use nvengine_loop::LoopPlugins;
+use nvengine_settings::SettingsPlugins;
+use nvengine_testkit::MadeUpWorld;
+use nvengine_testkit::places::Hills;
+use nvengine_ui::screens::wrist::{List, Thing};
+use nvengine_ui::{Direction, Places, PlainText, PlayerId, Shown, Theme, UiRenderer};
+
+use super::*;
+use crate::menus::MenusPlugin;
+
+struct Player {
+    app: App,
+    screen: PlainText,
+    wanted: Vec<(String, Does)>,
+}
+
+impl Player {
+    fn new() -> Self {
+        let mut app = App::new();
+        let tenth = TimeUpdateStrategy::ManualDuration(Duration::from_millis(100));
+        app.insert_resource(tenth)
+            .add_plugins((SettingsPlugins, LoopPlugins, InputPlugins))
+            .add_plugins(MenusPlugin {
+                player: PlayerId(1),
+            });
+        app.insert_resource(RunningGame::new(MadeUpWorld::of(&[&Hills]).start()));
+        app.update();
+        app.update();
+        Self {
+            app,
+            screen: PlainText::default(),
+            wanted: Vec::new(),
+        }
+    }
+
+    fn sees(&mut self) -> String {
+        let mut menus = self.app.world_mut().resource_mut::<Menus>();
+        menus.0.show(&mut self.screen, &Theme::CALM);
+        self.screen.text().to_owned()
+    }
+
+    /// Presses a key and lets it go, and says what is seen then.
+    fn key(&mut self, name: KeyCode) -> String {
+        for state in [ButtonState::Pressed, ButtonState::Released] {
+            self.app.world_mut().write_message(KeyboardInput {
+                key_code: name,
+                logical_key: Key::Tab,
+                state,
+                text: None,
+                repeat: false,
+                window: bevy::ecs::entity::Entity::PLACEHOLDER,
+            });
+            self.app.update();
+            self.hears();
+        }
+        // What it wants follows in this frame, and what changed then is seen in the next one.
+        self.app.update();
+        self.sees()
+    }
+
+    /// Holds the key that opens it for so many tenths of a second.
+    fn holds(&mut self, tenths: u8) {
+        for state in [ButtonState::Pressed, ButtonState::Released] {
+            self.app.world_mut().write_message(KeyboardInput {
+                key_code: KeyCode::Tab,
+                logical_key: Key::Tab,
+                state,
+                text: None,
+                repeat: false,
+                window: bevy::ecs::entity::Entity::PLACEHOLDER,
+            });
+            let frames = if state == ButtonState::Pressed {
+                tenths
+            } else {
+                1
+            };
+            for _ in 0..frames {
+                self.app.update();
+            }
+        }
+        self.app.update();
+    }
+
+    fn wrist(&mut self) -> bevy::ecs::world::Mut<'_, Wrist> {
+        self.app.world_mut().resource_mut::<Wrist>()
+    }
+
+    /// Goes to this part with the directions: down, and then along the lowest row.
+    fn goes_to(&mut self, part: &str) {
+        let mut seen = Vec::new();
+        for direction in [Direction::Down, Direction::Left, Direction::Right] {
+            for _ in 0..8 {
+                let host = &mut self.app.world_mut().resource_mut::<Menus>().0;
+                let focus = host.focus().map_or_default(ToString::to_string);
+                if focus == part {
+                    return;
+                }
+                host.navigate(direction);
+                seen.push(focus);
+                self.app.update();
+                self.sees();
+            }
+        }
+        panic!("{part} is not on the way: {seen:?}");
+    }
+
+    fn uses(&mut self, part: &str) -> String {
+        self.goes_to(part);
+        self.app.world_mut().resource_mut::<Menus>().0.activate();
+        self.app.update();
+        self.app.update();
+        self.sees()
+    }
+
+    /// Takes what it wants now: a message is only there for two frames.
+    fn hears(&mut self) {
+        let mut wants = self.app.world_mut().resource_mut::<Messages<WithThing>>();
+        let wants = wants.drain().map(|want| (want.key, want.does));
+        self.wanted.extend(wants);
+    }
+
+    fn wants(&mut self) -> Vec<(String, Does)> {
+        self.hears();
+        std::mem::take(&mut self.wanted)
+    }
+}
+
+fn hammer() -> Known {
+    let thing = Thing {
+        key: "7 0".to_owned(),
+        list: List::Weapons,
+        name: "Hammer".to_owned(),
+        many: 1,
+        weight: Some(3.5),
+        value: Some(55),
+        condition: Some(80),
+        picture: None,
+    };
+    Known {
+        things: vec![thing],
+        ..Known::default()
+    }
+}
+
+#[test]
+fn one_key_opens_and_closes_it_and_it_is_where_it_was_closed() {
+    let mut player = Player::new();
+    assert_eq!(player.sees(), "");
+    let items = player.key(KeyCode::Tab);
+    assert!(items.contains("[Weapons*]"), "{items}");
+    player.app.world_mut().resource_mut::<Menus>().0.turn(true);
+    player.app.update();
+    assert!(player.sees().contains("[Apparel*]"));
+    let stats = player.uses("section stats");
+    assert!(stats.contains("[Status*]"), "{stats}");
+    assert_eq!(player.key(KeyCode::Tab), "");
+    assert!(!player.wrist().is_open());
+    assert!(player.key(KeyCode::Tab).contains("[Status*]"));
+    // The other section still has its page.
+    let items = player.uses("section items");
+    assert!(items.contains("[Apparel*]"), "{items}");
+    // The key for a step back closes it too, and opens no pause.
+    assert_eq!(player.key(KeyCode::Escape), "");
+}
+
+#[test]
+fn the_same_key_held_switches_the_light_and_opens_nothing() {
+    let mut player = Player::new();
+    for is_lit in [true, false, true] {
+        player.holds(8);
+        let wrist = player.wrist();
+        assert_eq!((wrist.is_lit(), wrist.is_open()), (is_lit, false));
+    }
+    // A short press opens it, and the light stays as it is. Held while it is open, the key closes it and does no more.
+    player.holds(1);
+    assert!(player.wrist().is_open());
+    player.holds(8);
+    let wrist = player.wrist();
+    assert_eq!((wrist.is_lit(), wrist.is_open()), (true, false));
+    // Without a game there is none.
+    player.app.world_mut().remove_resource::<RunningGame>();
+    player.app.update();
+    assert!(!player.wrist().is_lit());
+}
+
+#[test]
+fn what_is_known_is_seen_and_forgotten_when_it_closes() {
+    let mut player = Player::new();
+    player.key(KeyCode::Tab);
+    player.wrist().known = hammer();
+    player.app.update();
+    assert!(player.sees().contains("Hammer"));
+    player.goes_to("thing 7 0");
+    player.app.update();
+    let beside = player.sees();
+    assert!(beside.contains("3.5") && beside.contains("80%"), "{beside}");
+    player.key(KeyCode::Tab);
+    assert_eq!(player.wrist().known, Known::default());
+}
+
+#[test]
+fn a_thing_is_used_and_dropped_and_a_line_about_it_goes_with_the_next_row() {
+    let mut player = Player::new();
+    player.key(KeyCode::Tab);
+    player.wrist().known = hammer();
+    player.app.update();
+    player.uses("thing 7 0");
+    assert_eq!(player.wants(), [("7 0".to_owned(), Does::Use)]);
+    player.wrist().said = Some("Not now.".to_owned());
+    player.app.update();
+    assert!(player.sees().contains("Not now."));
+    player.key(KeyCode::KeyQ);
+    assert_eq!(player.wants(), [("7 0".to_owned(), Does::Drop)]);
+    let host = &mut player.app.world_mut().resource_mut::<Menus>().0;
+    host.navigate(Direction::Up);
+    player.app.update();
+    player.app.update();
+    assert!(!player.sees().contains("Not now."));
+}
+
+#[test]
+fn nothing_is_drawn_again_while_nothing_changes() {
+    let mut player = Player::new();
+    player.key(KeyCode::Tab);
+    player.wrist().known = hammer();
+    for _ in 0..3 {
+        player.app.update();
+    }
+    let mut counted = Counted::default();
+    let mut frames = |player: &mut Player, frames: usize| {
+        for _ in 0..frames {
+            player.app.update();
+            let mut menus = player.app.world_mut().resource_mut::<Menus>();
+            menus.0.show(&mut counted, &Theme::CALM);
+        }
+        std::mem::take(&mut counted.0)
+    };
+    // The first look at another screen counts.
+    assert!(frames(&mut player, 1) > 0);
+    assert_eq!(frames(&mut player, 5), 0);
+    player.wrist().known.caps = Some(3);
+    assert!(frames(&mut player, 2) > 0);
+    assert_eq!(frames(&mut player, 5), 0);
+}
+
+/// Counts how often a menu is drawn.
+#[derive(Debug, Default)]
+struct Counted(usize);
+
+impl UiRenderer for Counted {
+    fn draw(&mut self, _: Option<&Shown<'_>>, _: &Theme) {
+        self.0 += 1;
+    }
+
+    fn places(&mut self) -> Option<Places> {
+        None
+    }
+}
+
+#[test]
+fn it_opens_neither_without_a_game_nor_over_another_menu_and_closes_with_the_game() {
+    let mut player = Player::new();
+    player.key(KeyCode::Escape);
+    let pause = player.sees();
+    assert_eq!(player.key(KeyCode::Tab), pause);
+    player.key(KeyCode::Escape);
+    player.key(KeyCode::Tab);
+    assert!(player.wrist().is_open());
+    player.app.world_mut().remove_resource::<RunningGame>();
+    player.app.update();
+    assert_eq!(
+        (player.sees().as_str(), player.wrist().is_open()),
+        ("", false)
+    );
+    assert_eq!(player.key(KeyCode::Tab), "");
+}
