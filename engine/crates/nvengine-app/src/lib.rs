@@ -13,6 +13,7 @@
 
 mod arrive;
 mod beside;
+pub mod frames;
 mod menu;
 mod names;
 mod play;

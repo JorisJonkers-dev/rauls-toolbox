@@ -58,6 +58,7 @@ One line per page, sorted by title.
 - [The downloads library](downloads.md): list the archives in the downloads folder with their Mod Organizer 2 state, match them to Mods, install and tidy them.
 - [The far land in the engine](engine-far-land.md): behind the cells around you, the land, the buildings and the trees go on to the horizon.
 - [The films of the engine](engine-films.md): see the opening of the new engine, make a film of your own from pictures, words and a sound with one small text file, and end a film with two presses (`cargo run -p nvengine-video --example films`).
+- [The frame lab](engine-frame-lab.md): measure how fast the engine draws a town or your own game as it is played, and find what stutters or hangs (`cargo run --release -p nvengine-app --example frame_lab -- quick --town <folder>`).
 - [The loading screen](loading-screens.md): while a place loads you see a photograph, the name and the hour of the place, how far it is, a turning roulette wheel or one of eight other spinners, and hints that change every eight seconds.
 - [The menus of the engine](engine-menus.md): see the main menu, the pause menu, the settings and the loading screen of the new engine, go through them with a keyboard, a mouse or a controller, and see how the menu of a mod looks (`cargo run -p nvengine-ui-bevy --example menus`).
 - [The Mod list and its priority](mod-list-and-priority.md): list the Mods of a Profile, turn them on and off, move them, group them with separators, and manage their folders.

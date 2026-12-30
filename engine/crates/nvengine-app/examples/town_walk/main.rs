@@ -24,6 +24,7 @@ mod png;
 mod rays;
 mod shown;
 mod stage;
+mod systems;
 #[cfg(test)]
 mod tests;
 mod tour;
@@ -34,7 +35,7 @@ use std::process::ExitCode;
 
 use bevy::app::AppExit;
 use bevy::ecs::world::World;
-use bevy::window::{PresentMode, Window, WindowResolution};
+use bevy::window::{Window, WindowResolution};
 use nvengine_app::Play;
 use nvengine_looks::{LOOK, Look, Quality};
 use nvengine_render_wgpu::{Target, adapter};
@@ -68,9 +69,14 @@ With --game:
 --look <degrees>     where to look from there, clockwise from the north
 --sheet <folder>     writes the pictures with their numbers, and a page that shows them. --picture <file> writes one
 --what <x>,<y>       says which things are in this pixel of the first picture
---kinds              says how much of a picture each way to look makes, and writes it without each of them";
+--kinds              says how much of a picture each way to look makes, and writes it without each of them
+--systems            says how long each system takes in a frame. That needs a program built with `--features systems`";
 
 /// What the words on the command line say.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is a word that is there or not"
+)]
 #[derive(Debug, Clone, PartialEq)]
 struct Words {
     folder: PathBuf,
@@ -82,6 +88,7 @@ struct Words {
     what: Vec<[u32; 2]>,
     kinds: bool,
     menus: bool,
+    systems: bool,
     view: Option<String>,
     around: Option<String>,
     picture: Option<PathBuf>,
@@ -131,6 +138,7 @@ impl Words {
             what: Vec::new(),
             kinds: false,
             menus: false,
+            systems: false,
             view: None,
             around: None,
             picture: None,
@@ -146,6 +154,7 @@ impl Words {
             let switch = match word.as_str() {
                 "--numbers" => Some(&mut all.numbers),
                 "--menus" => Some(&mut all.menus),
+                "--systems" => Some(&mut all.systems),
                 "--kinds" => Some(&mut all.kinds),
                 _ => None,
             };
@@ -209,17 +218,20 @@ impl Words {
         match (&self.around, &self.view, &self.picture) {
             _ if self.menus => {
                 let is_of_something_else = self.around.is_some() || self.view.is_some();
-                let asks =
-                    self.numbers || self.kinds || self.tour.is_some() || !self.what.is_empty();
+                let asks = self.numbers
+                    || self.kinds
+                    || self.systems
+                    || self.tour.is_some()
+                    || !self.what.is_empty();
                 self.sheet.is_some() && !is_of_something_else && !asks
             }
             _ if self.game.is_some() => {
                 let is_of_a_town = self.around.is_some() || self.view.is_some() || self.numbers;
-                let asks = self.kinds || !self.what.is_empty();
+                let asks = self.kinds || self.systems || !self.what.is_empty();
                 !is_of_a_town && (writes || !asks) && (self.at.is_none() || self.tour.is_none())
             }
             _ if self.at.is_some() || self.tour.is_some() => false,
-            _ if self.kinds || !self.what.is_empty() => false,
+            _ if self.kinds || self.systems || !self.what.is_empty() => false,
             _ if self.numbers => self.around.is_none() && !writes,
             (Some(_), view, _) => view.is_none() && writes,
             (None, None, Some(_)) => false,
@@ -240,6 +252,12 @@ fn main() -> ExitCode {
         return ExitCode::FAILURE;
     };
     println!("Drawing with {adapter}.");
+    if words.systems
+        && let Err(why) = systems::listen()
+    {
+        eprintln!("{why}");
+        return ExitCode::FAILURE;
+    }
     match run(&words) {
         Ok(code) => code,
         Err(why) => {
@@ -293,7 +311,6 @@ fn window(mut town: Town, words: &Words, home: &Path) -> Result<ExitCode, String
     let window = Window {
         title: town.play.name.clone(),
         resolution: WindowResolution::new(width, height),
-        present_mode: PresentMode::AutoVsync,
         ..Window::default()
     };
     let mut app = shown::program(town.play.clone(), Target::Window(Box::new(window)));
@@ -356,7 +373,9 @@ mod words {
             (at.space, at.place, at.look),
             (space, [1.0, -2.0, 3.5], Some(90.0))
         );
-        let asks = words("--game folder --tour 3 --sheet out --what 960,540 --kinds").unwrap();
+        let asks = words("--game folder --tour 3 --sheet out --what 960,540 --kinds --systems");
+        let asks = asks.unwrap();
+        assert!(asks.kinds && asks.systems);
         assert_eq!((asks.tour, asks.what), (Some(3), vec![[960, 540]]));
         let menus = words("--game folder --mods one --menus --sheet out").unwrap();
         assert!(menus.menus && words("town --sheet out --menus").is_some());
@@ -377,6 +396,7 @@ mod words {
             "town --mods mod",
             "town --tour 3 --sheet out",
             "town --sheet out --kinds",
+            "town --sheet out --systems",
             "town --set graphics.bloom",
             "--game",
             "--game folder --view junction",

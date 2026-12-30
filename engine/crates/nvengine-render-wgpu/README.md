@@ -29,6 +29,30 @@ Bevy draws entities. The systems of this crate run after the stage `Present` and
 
 When another backend takes its place, everything that it drew goes.
 
+**What stands still costs nothing.** Bevy looks in each frame through everything that has a `Transform` or a parent to find what moved, and through everything that may be drawn to find what is in the picture. A town has tens of thousands of parts, and nearly none ever moves. So a part has its place in the world and no `Transform`, and it belongs to its thing by `PartOf` and not as a child. Who moves a thing writes the place of its parts. Where the graphics card can find out what is in the picture, which Bevy says, the solid parts are left to it. In a test with 6,300 things Bevy looks at 41 places in a frame.
+
+### What is mixed
+
+Glass, smoke, dust and beams of light are drawn from the farthest to the nearest, because one that is seen through another has to be there first. A place outside has some hundred of them, of about twenty kinds by turns, and two things share a draw call only when they follow each other and are of one kind.
+
+- **Things of one kind go together** (`src/grouped.rs`). The order matters only between things that cover each other in the picture. So a thing moves forward to the last one of its kind, unless it may cover one of those that it passes. The picture stays the same to the last bit. That takes the processor less than 0.2 ms for 600 things.
+- **The card gets them ready in one go** (`src/joined.rs`). It works out how many of each thing are seen, and Bevy starts that work once for every draw call of a list. The card finishes each part before it begins the next one, so in a place outside that took it longer than all drawing. Now a list is one part.
+
+`Work` counts the draw calls, and `Work::parts` those parts.
+
+### Beside the game or after it
+
+`src/flow.rs` has two ways to go from one frame to the next:
+
+- **Beside each other**: a thread draws the last frame while the next one is played, and the graphics card draws the one before. So a frame takes as long as the slowest of the three. A window always draws so.
+- **One after the other**: a picture is of the frame that was just played, and nothing goes on when `App::update` returns. So an app that draws into memory begins, and a `Picture` always goes back to it, because a check needs a picture that is the same in every run.
+
+A window waits for the screen as long as the setting `window.v-sync` is on, which it is at first. When it is off nothing limits the pictures, and the screen shows the newest whenever it is ready for one, so none is cut in two. Only where a card cannot do that a picture can be.
+
+A program that draws into memory and wants to know how fast a window would be calls `draw_beside_the_game`, then `App::update` as often as it likes, and at the end `draw_after_the_game`. Between the two nobody can look at the render world, because the other thread has it. The card may have two frames before it, as with a window of Bevy, and then the drawing waits. Without that the frames would pile up before the card, and the time of one would say nothing.
+
+**One thread does the drawing**, one step after the other. A frame has some hundred steps, and most take a few microseconds, so handing them to other threads takes longer than they do. Only copying from the game stays with many threads, because the game waits for it. On the systems of Apple nothing of this holds: there the main thread has to open a window, and Bevy can hand a step to it only when it has many threads.
+
 ## People
 
 `src/figures.rs` draws the `Figures` of the scene. Somebody is a plain figure or has a skin, and is always one of the two.
@@ -72,6 +96,8 @@ What is the engine's own choice here: the plain figure and its colour, the cube,
 Each quarter of a cell is one mesh with 512 triangles and one material. The material is Bevy's own with other colours and other directions (`src/ground.wesl`), so the ground takes the light of the sun and the lamps, the shadows and the fog like everything else.
 
 The colour of a pixel starts as the first texture of the quarter. Then each layer is mixed over it by its opacity at that place, in their order, and at the end it is multiplied by the colour of the points. The opacities of four layers are one picture with a pixel for each of the 17 by 17 points, which the graphics card mixes between them. So each point has what the plugin states. A layer that covers nothing at a pixel is not read there.
+
+**Drawn at once.** Quarters differ in nothing but their textures and their values, so Bevy keeps those of all quarters in shared lists (`bindless` at `Cover`) and draws every quarter in view with one call. Without the lists each quarter is a call of its own, in the picture, in the one before it and in every picture of a shadow. On the systems of Apple that is still so, because nothing is drawn there with a list of buffers (`src/surface.rs`). A material of your own has the same choice: when many different ones can be in the picture, give it `bindless` too.
 
 **Bumps and gloss.** A texture set can name a second file, with a direction for each spot in red, green and blue and the gloss in the alpha: claims C16 to C18 of [surfaces](../../../specs/nif/surfaces.md). They are mixed by the same opacities as the colours, and then they are the direction and the shine of the pixel for the sun and for every lamp. How strong and how wide a shine is, by the gloss and by the exponent of the land texture, is in `gloss.wesl` of [the seam](../nvengine-wgpu-seam#what-the-shaders-do). A set can say that it has no gloss, and then nothing of it shines. Nor does one whose file has no alpha ([surfaces](#surfaces)).
 
@@ -145,10 +171,11 @@ Both halls are drawn with two calls, because what differs in its textures alone 
 
 Things, people and the ground have Bevy's own material and shaders of this engine around it, `src/surface.wesl` and `src/ground.wesl`. Both call the pieces of [nvengine-wgpu-seam](../nvengine-wgpu-seam#what-the-shaders-do), and that page says what of the light is Bevy's and what is ours. A surface on which no light falls, by the mark in its file, is behind the fog too.
 
-**Lamps.** Each lamp of the scene is one light of Bevy, for as long as it is there. Bevy cuts the picture into 4,096 boxes, 24 deep, and says on the graphics card which lamps reach each box. A pixel goes through the lamps of its box alone, and none is left out for being one too many. Three things keep a lamp from popping:
+**Lamps.** Each lamp of the scene is one light of Bevy, for as long as it is there. Bevy cuts the picture into 4,096 boxes, 24 deep, and says which lamps reach each box: on the processor for up to 256 lamps, and on the graphics card for more. A pixel goes through the lamps of its box alone, and none is left out for being one too many. Four things keep a lamp from popping:
 
 - Bevy leaves out the lamps behind the last box, so the boxes go as far as the camera sees.
-- The two lists of lamps in boxes start with room for 1,000 lamps of which each reaches a quarter of all boxes. When that is too little Bevy makes the lists longer, and some lamps can be missing for the few frames until then.
+- On the card the two lists of lamps in boxes start with room for 1,000 lamps of which each reaches a quarter of all boxes. When that is too little Bevy makes the lists longer, and some lamps can be missing for the few frames until then.
+- Bevy asks for the shaders of the card only when the card finds the lamps, and without them no lamp shines. So the card does it from the start until they are there, and only then the processor begins.
 - A lamp that is switched off or on is so in the same frame.
 
 A lamp gives less light on its way by its radius and its exponent. White light from close by shows a white wall as white. A lamp with a colour below 0 takes light away, also from the light around, and never more than there is. A spot is a cone that gets darker on the last fifth of the way to its side, and is at most 170 degrees wide. A lamp with the mark for a shadow throws one, a spot as well as one that shines to all sides.
@@ -200,6 +227,10 @@ Under a real sky the one light throws shadows, from the sun by day and from the 
 
 People throw shadows like everything else, the plain figures too. The street of the example takes 0.7 ms more with them on the Radeon RX 7900 XTX at 1920 by 1080 pixels, and 12 ms more with llvmpipe. That is measured over the whole frame, with the work of the processor, and with a flat plate under the street in the place of the hills. It grows with the number of things that are close, because each is drawn again. The three pictures keep 50 MB on the card. A frame at 60 pictures in a second has 16.7 ms, and shadows may take up to 2 ms of them on such a card. Nothing makes them less detailed by itself when they take longer.
 
+**The three pictures take turns** (`src/turns.rs`) when the game is fast enough, which is while frames are drawn beside the game and take 5 ms or less. At 400 frames in a second and more a frame draws one of the three anew: the nearest in every second frame, each of the others in every fourth. Between 200 and 400 it draws two, the nearest always. A picture that is kept is looked at with the numbers with which it was drawn, so the shadow of what stands still is where it always was, however the camera moves. One that no longer holds all that the camera sees is drawn at once, and none gets older than 10 ms, the nearest 5 ms. With a second camera, such as that of a mirror in the water, all are drawn.
+
+**A thing loses a little of its height in its shadow.** So that a surface throws no shadow on itself, a place a little above it is looked up. With the 1.8 dots of Bevy that is about 10 cm where the second picture is used, so the foot of somebody had no shadow there, and that of the leg began beside it. Here it is 1.3 dots, or 7 cm. With less, plain walls and slopes far away get stripes: two points beside each other differ by up to 15 of 255 with 0.6 dots, by 7 with 1.0, by 3 with 1.3 and by 1 with 1.8. A step of the drawing test holds it from both sides.
+
 ## A picture in memory
 
 With `Target::Memory` nothing is drawn until `Picture::of` asks for it. It lets the app draw, copies that frame and waits for the copy. So a picture is always of a frame that began after the call, however far the graphics card is behind. A frame that asked for a shader which was not there yet does not count, and the next one is drawn.
@@ -230,7 +261,13 @@ Its steps with bumps and gloss are in `tests/picture/shapes.rs`, on a flat cell 
 
 Its steps with the surfaces of things are in `tests/picture/surfaces.rs`. Tiles lie, stand and hang in rows, some in a mirror and some without the directions of their corners, and each of eight leaning textures makes them as bright as the angle to the lamp says. In the dark each tile glows in the colours that are worked out by hand. Ten tiles without light lie over a grey one, each mixed in another way, and are compared with numbers too, some of them in a fog.
 
+Its step with many things is in `tests/picture/many.rs`: 8,000 things of 100 models with five kinds of surfaces, on 16 cells of land. It holds two counts and no time, because a time says something about one machine at one moment: how often the graphics card is told to draw (`Work`), and how many places are written while the camera moves. Neither may follow the number of things.
+
 Its steps with the normals and the movement are in `tests/picture/before.rs`. The yard, the hills, a room, the ground with bumps, the tiles that lean and a person are the same to the last bit when a part asks for both. A box that the game moves, an arm that bends and somebody who takes the place of somebody else have the movement that their places say, and the strips of the ground and the tiles face to the sides to which their textures lean.
+
+Its steps with what is mixed are in `tests/picture/mixed.rs`. Tiles of two kinds stand by turns, some before others, and each colour is one that is worked out by hand. They may take a few draw calls. 150 panes of three kinds, large and small, near and far, then make the same picture as in the order of Bevy, to the last bit and in fewer calls.
+
+Its steps with frames that follow each other are in `tests/picture/flow.rs`. 24 steps that take a while are all done by one thread. A frame that is drawn beside the game comes one later and is the same. While the maps of the shadows take turns the camera runs and turns and a box moves away, and at any moment the picture is the one with all maps drawn anew.
 
 Where there is no driver at all, this program has another test in its place, and the name says so: `all_left_out_because_there_is_no_graphics_driver`.
 
@@ -250,5 +287,5 @@ Where there is no driver at all, this program has another test in its place, and
 - A window does not wait for shaders. When everything needs other ones, as when the real sky is switched on, all that is drawn can be missing for some frames, and people too.
 - Somebody more than ten metres behind the camera keeps their last pose, and so does the shadow that they throw into the picture.
 - The compressed formats of textures need a graphics card that has them, as those of desktops do. What happens on one without them was not tried.
-- What an alpha mixes is drawn in the order of the distance of its middle, as Bevy does it.
+- What an alpha mixes is drawn in the order of the distance of its middle, as Bevy does it, wherever two things may cover each other. Two that go through each other are never both right.
 - A picture of a window is not checked by a test, because the machines of the checks have no screen.

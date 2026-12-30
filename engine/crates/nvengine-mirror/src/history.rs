@@ -27,6 +27,12 @@ pub struct RowHistory<M: Mirror> {
     going: BTreeMap<FormId, Row<M>>,
     /// The same for the frame that is shown.
     gone: BTreeMap<FormId, Row<M>>,
+    /// The forms that lost their entity since the last frame was shown.
+    leaving: Vec<FormId>,
+    /// The same for the frame that is shown.
+    left: Vec<FormId>,
+    /// The forms that are shown otherwise than in the last frame.
+    shown: Vec<FormId>,
 }
 
 struct Kept<R> {
@@ -43,6 +49,9 @@ impl<M: Mirror> Default for RowHistory<M> {
             fresh: Vec::new(),
             going: BTreeMap::new(),
             gone: BTreeMap::new(),
+            leaving: Vec::new(),
+            left: Vec::new(),
+            shown: Vec::new(),
         }
     }
 }
@@ -77,6 +86,21 @@ impl<M: Mirror> RowHistory<M> {
         self.gone.get(&id)
     }
 
+    /// The forms that lost their entity in this frame, also by a full delivery. One that came back in the same frame is
+    /// in [`shown`](Self::shown) too, so what somebody keeps of it goes first and is made anew then.
+    #[must_use]
+    pub fn left(&self) -> &[FormId] {
+        &self.left
+    }
+
+    /// The forms for which this frame has something to show that the last one did not: those that are new, that move, or
+    /// that came to rest, in the order of their ids. What is at rest is not here, so whoever goes by this list and
+    /// [`left`](Self::left) does not have to look at everything there is to find what changed.
+    #[must_use]
+    pub fn shown(&self) -> &[FormId] {
+        &self.shown
+    }
+
     /// Begins a tick: what the last one changed is at rest, unless this one changes it again.
     pub(crate) fn begin(&mut self) {
         for id in &self.moving {
@@ -104,6 +128,7 @@ impl<M: Mirror> RowHistory<M> {
         for id in gone {
             if let Some(kept) = self.rows.remove(&id) {
                 M::remove(kept.entity, &mut MirrorWriter::new(world));
+                self.leaving.push(id);
                 if M::IN_INDEX {
                     index.remove(id);
                 }
@@ -157,13 +182,15 @@ impl<M: Mirror> RowHistory<M> {
     /// that are new or came to rest.
     pub(crate) fn show(&mut self, fraction: f32, world: &mut World) {
         self.gone = std::mem::take(&mut self.going);
+        self.left = std::mem::take(&mut self.leaving);
         let mut due = std::mem::take(&mut self.fresh);
         due.extend(&self.moving);
         due.sort_unstable();
         due.dedup();
-        for id in due {
-            // A form can be gone again within the frame.
-            if let Some(kept) = self.rows.get(&id) {
+        // A form can be gone again within the frame.
+        due.retain(|id| self.rows.contains_key(id));
+        for id in &due {
+            if let Some(kept) = self.rows.get(id) {
                 let mut out = MirrorWriter::new(world);
                 M::between(
                     kept.entity,
@@ -174,5 +201,6 @@ impl<M: Mirror> RowHistory<M> {
                 );
             }
         }
+        self.shown = due;
     }
 }

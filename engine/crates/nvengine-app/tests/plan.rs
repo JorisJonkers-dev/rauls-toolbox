@@ -50,7 +50,7 @@ fn a_launch_plan_starts_a_game() {
         std::fs::write(path(name), archive.build()).unwrap();
     }
     let said =
-        "[Interface]\nuHUDColor=1090519295\n[Fonts]\nsFontFile_3=Textures\\Fonts\\Made_Up.fnt\n";
+        "[Interface]\nuHUDColor=1086390271\n[Fonts]\nsFontFile_3=Textures\\Fonts\\Made_Up.fnt\n";
     std::fs::write(path("made up.ini"), said).unwrap();
     let plan = LaunchPlan {
         archives: vec![path("weak.bsa"), path("strong.bsa")],
@@ -88,7 +88,7 @@ fn a_launch_plan_starts_a_game() {
     // The menus have the colour and the fonts that the settings files of the game say.
     let colours = hands.app.world().resource::<ColoursOfTheGame>();
     let main = colours.0.map(|palette| palette.main);
-    assert_eq!(main, Some(Colour::solid(0x41_00_00)));
+    assert_eq!(main, Some(Colour::solid(0x40_C0_FF)));
     let fonts = hands.app.world().resource::<FontsOfTheGame>();
     let third = fonts.0.iter().find(|(number, _)| *number == 3);
     assert_eq!(third, Some((3, "Textures/Fonts/Made_Up.fnt")));

@@ -24,6 +24,7 @@ use bevy::shader::ShaderCacheError;
 use nvengine_wgpu_seam::SceneCamera;
 
 use crate::figures;
+use crate::flow::draw_after_the_game;
 
 /// What was drawn into memory.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -36,12 +37,14 @@ impl Picture {
     /// Draws what the app shows now, and waits for the picture. It is of a frame that began after this
     /// call, however slow the graphics card is.
     ///
+    /// From then on the app draws after the game and not beside it ([`draw_after_the_game`]).
+    ///
     /// The app takes one update for it, and more when the frame needs a shader that is not there yet or somebody is seen in
     /// a skin for the first time. What the app has not loaded is not in the picture.
     ///
     /// # Panics
-    /// When the pictures of the app do not go to [`Target::Memory`](crate::Target::Memory), when it
-    /// draws in another thread (`PipelinedRenderingPlugin`), when a shader cannot be compiled, and when the graphics card stops.
+    /// When the pictures of the app do not go to [`Target::Memory`](crate::Target::Memory), when a shader cannot be compiled, and
+    /// when the graphics card stops.
     #[must_use]
     pub fn of(app: &mut App) -> Self {
         Self::after(app, |app| {
@@ -74,7 +77,7 @@ impl Picture {
     /// Copies a picture as the last update left it, such as one that a camera drew for a menu.
     ///
     /// # Panics
-    /// When it is not on the graphics card, when it has another format than four bytes for a pixel, and when the graphics card
+    /// When the app draws beside the game ([`draw_beside_the_game`](crate::draw_beside_the_game)), when it is not on the graphics card, when it has another format than four bytes for a pixel, and when the graphics card
     /// stops.
     #[must_use]
     pub fn copy_of(app: &App, image: &Handle<Image>) -> Self {
@@ -83,6 +86,7 @@ impl Picture {
 
     /// The picture that the last of these updates draws.
     fn after(app: &mut App, updates: impl FnOnce(&mut App)) -> Self {
+        draw_after_the_game(app);
         app.world_mut().resource_mut::<Paper>().wanted = true;
         updates(app);
         let mut paper = app.world_mut().resource_mut::<Paper>();

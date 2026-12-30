@@ -52,6 +52,8 @@ pub use command::{
     Answer, Answered, CommandBatch, CommandEnvelope, CommandSource, Gate, Inbox, NotTaken, Refusal,
 };
 pub use event::{EventLog, EventRecord, EventSeq, Expired, Origin};
+#[cfg(feature = "counted")]
+pub use form::forms_looked_at;
 pub use form::{
     ChangeableForm, Creator, Form, FormError, FormFault, FormKind, FormKinds, FormProblem,
     FormRecord, FormTable, Forms, KindTwice, Overrides, OverridesSection, RestoredOverrides,

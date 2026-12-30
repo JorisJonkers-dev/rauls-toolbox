@@ -12,7 +12,7 @@ use std::sync::Arc;
 
 use bevy::app::{App, Startup, Update};
 use bevy::asset::{AssetEvent, AssetId, Assets, Handle};
-use bevy::camera::visibility::Visibility;
+use bevy::camera::visibility::NoCpuCulling;
 use bevy::camera::{Camera, Camera3d, ClearColorConfig, PerspectiveProjection, Projection};
 use bevy::color::{Color, ColorToComponents, LinearRgba};
 use bevy::core_pipeline::tonemapping::{DebandDither, Tonemapping};
@@ -27,8 +27,10 @@ use bevy::light::NotShadowCaster;
 use bevy::math::Vec3;
 use bevy::mesh::{Mesh, Mesh3d};
 use bevy::pbr::MeshMaterial3d;
+use bevy::render::RenderApp;
+use bevy::render::batching::gpu_preprocessing::GpuPreprocessingSupport;
 use bevy::render::view::Msaa;
-use bevy::transform::components::Transform;
+use bevy::transform::components::{GlobalTransform, Transform};
 use nvengine_assets::{AssetLoader, Model, Part};
 use nvengine_loop::Stage;
 use nvengine_render::place::FogState;
@@ -54,15 +56,46 @@ struct Drawn {
     /// What the parts of each model are drawn with. Everything with one model shares it, so Bevy can
     /// draw many of them at once.
     models: HashMap<AssetId<Model>, Vec<DrawnPart>>,
+    /// The things that stand elsewhere since this frame.
+    placed: Vec<Entity>,
+    /// The graphics card finds out by itself what is in the picture, so the processor does not look at each part for that.
+    card_looks: bool,
 }
 
-/// The last one says whether it throws a shadow.
-type DrawnPart = (Handle<Mesh>, Handle<SurfaceMaterial>, bool);
+/// What a part of a model is drawn with.
+struct DrawnPart {
+    mesh: Handle<Mesh>,
+    material: Handle<SurfaceMaterial>,
+    throws_a_shadow: bool,
+    /// It is mixed with what is behind it, so it is drawn after everything else, the farthest first.
+    is_mixed: bool,
+}
 
 struct Thing {
     entity: Entity,
     model: Arc<str>,
 }
+
+/// The thing to which a part belongs. The part goes with it.
+///
+/// It is not the parent of the part. Bevy looks through everything that has a parent or a `Transform` in each frame, several
+/// times, to find what moved. A town has tens of thousands of parts and nearly none ever moves. So a part has its place in the
+/// world and nothing else, and who moves the thing writes it.
+#[derive(Component)]
+#[relationship(relationship_target = Parts)]
+// state: presentation
+struct PartOf(Entity);
+
+/// The parts of a thing.
+#[derive(Component)]
+#[relationship_target(relationship = PartOf, linked_spawn)]
+// state: presentation
+struct Parts(Vec<Entity>);
+
+/// Where a thing stands in this frame.
+#[derive(Component)]
+// state: presentation
+struct Stands(Transform);
 
 /// The model of a thing. This keeps it loaded.
 #[derive(Component)]
@@ -86,11 +119,23 @@ pub fn add(app: &mut App, backend: &WgpuBackend) {
         inbox: backend.inbox(),
         things: HashMap::new(),
         models: HashMap::new(),
+        placed: Vec::new(),
+        card_looks: false,
     })
     .add_systems(
         Update,
         (take, dress, glide, look).chain().after(Stage::Present),
     );
+}
+
+/// Lets the graphics card find out what is in the picture, when it can. That is known when Bevy knows the card.
+pub fn ask_the_card(app: &mut App) {
+    let support = app
+        .get_sub_app(RenderApp)
+        .and_then(|render| render.world().get_resource::<GpuPreprocessingSupport>());
+    if support.is_some_and(GpuPreprocessingSupport::is_culling_supported) {
+        app.world_mut().resource_mut::<Drawn>().card_looks = true;
+    }
 }
 
 /// Adds the camera.
@@ -115,8 +160,8 @@ fn spawn_view(mut commands: Commands<'_, '_>) {
     ));
 }
 
-/// Where a thing stands, how it is turned and how large it is. Its parts hang from it, so Bevy works out with the turned and
-/// grown box of each whether it is in the picture.
+/// Where a thing stands, how it is turned and how large it is. Its parts have the same place, so whether each is in the picture
+/// is worked out with its turned and grown box.
 fn stands(state: &MeshState) -> Transform {
     Transform {
         translation: state.place,
@@ -155,19 +200,20 @@ fn take(
                     commands.entity(thing.entity).despawn();
                 }
                 let shows = Shows(loader.load(&current.model, ()));
-                let entity = commands.spawn((shows, Waits, Visibility::default())).id();
+                let entity = commands.spawn((shows, Waits)).id();
                 let model = Arc::clone(&current.model);
                 Thing { entity, model }
             }
         };
         let mut entity = commands.entity(thing.entity);
         let [previous, current] = [&previous, &current].map(stands);
-        entity.insert(current);
+        entity.insert(Stands(current));
         if previous == current {
             entity.remove::<Moves>();
         } else {
             entity.insert(Moves([previous, current]));
         }
+        drawn.placed.push(thing.entity);
         drawn.things.insert(id, thing);
     }
 }
@@ -176,7 +222,7 @@ fn take(
 fn dress(
     mut commands: Commands<'_, '_>,
     mut drawn: ResMut<'_, Drawn>,
-    waiting: Query<'_, '_, (Entity, &Shows), With<Waits>>,
+    waiting: Query<'_, '_, (Entity, &Shows, &Stands), With<Waits>>,
     models: Res<'_, Assets<Model>>,
     mut materials: ResMut<'_, Assets<SurfaceMaterial>>,
     values: Res<'_, ViewBuffer>,
@@ -187,46 +233,83 @@ fn dress(
             drawn.models.remove(id);
         }
     }
-    for (entity, Shows(handle)) in &waiting {
+    let Drawn {
+        models: known,
+        card_looks,
+        ..
+    } = &mut *drawn;
+    for (entity, Shows(handle), Stands(place)) in &waiting {
         let Some(model) = models.get(handle) else {
             continue;
         };
-        let parts = drawn.models.entry(handle.id()).or_insert_with(|| {
+        let parts = known.entry(handle.id()).or_insert_with(|| {
             let part = |part: &Part| {
-                (
-                    part.mesh.clone(),
-                    materials.add(surface::of_part(part, &values)),
-                    surface::throws_a_shadow(part),
-                )
+                let material = surface::of_part(part, &values);
+                DrawnPart {
+                    mesh: part.mesh.clone(),
+                    is_mixed: surface::is_mixed(&material),
+                    material: materials.add(material),
+                    throws_a_shadow: surface::throws_a_shadow(part),
+                }
             };
             let seen = model.parts.iter().filter(|part| surface::is_seen(part));
             seen.map(part).collect()
         });
-        commands
-            .entity(entity)
-            .remove::<Waits>()
-            .with_children(|thing| {
-                for (mesh, material, throws_a_shadow) in parts {
-                    let part = (Mesh3d(mesh.clone()), MeshMaterial3d(material.clone()));
-                    let mut part = thing.spawn(part);
-                    if !*throws_a_shadow {
-                        part.insert(NotShadowCaster);
-                    }
-                }
-            });
+        commands.entity(entity).remove::<Waits>();
+        for part in parts {
+            let looks = (
+                Mesh3d(part.mesh.clone()),
+                MeshMaterial3d(part.material.clone()),
+            );
+            let place = GlobalTransform::from(*place);
+            let mut drawn = commands.spawn((PartOf(entity), looks, place));
+            // Bevy gives one to everything with a mesh.
+            drawn.remove::<Transform>();
+            if !part.throws_a_shadow {
+                drawn.insert(NotShadowCaster);
+            }
+            // What is mixed is put in order anew for every frame, part for part, so only what is in the picture is.
+            if *card_looks && !part.is_mixed {
+                drawn.insert(NoCpuCulling);
+            }
+        }
     }
 }
 
-/// Puts what moves between its last two places, and what turns between its last two turns, the short way round.
-fn glide(drawn: Res<'_, Drawn>, mut moving: Query<'_, '_, (&Moves, &mut Transform)>) {
+/// Puts what moves between its last two places, and what turns between its last two turns, the short way round. Then the parts
+/// of everything that stands elsewhere than in the last frame go there.
+fn glide(
+    mut drawn: ResMut<'_, Drawn>,
+    moving: Query<'_, '_, Entity, With<Moves>>,
+    mut things: Query<'_, '_, (&mut Stands, Option<&Moves>, Option<&Parts>)>,
+    mut parts: Query<'_, '_, &mut GlobalTransform, With<PartOf>>,
+) {
     let fraction = drawn.inbox.with(|news| news.fraction);
-    for (Moves([previous, current]), mut transform) in &mut moving {
-        *transform = Transform {
-            translation: previous.translation.lerp(current.translation, fraction),
-            rotation: previous.rotation.slerp(current.rotation, fraction),
-            scale: previous.scale.lerp(current.scale, fraction),
+    let mut placed = std::mem::take(&mut drawn.placed);
+    // What moves goes on in every frame, whether or not a tick just moved it.
+    placed.retain(|thing| !moving.contains(*thing));
+    placed.extend(&moving);
+    for thing in placed.drain(..) {
+        let Ok((mut stands, moves, all)) = things.get_mut(thing) else {
+            continue;
         };
+        if let Some(Moves([previous, current])) = moves {
+            stands.0 = Transform {
+                translation: previous.translation.lerp(current.translation, fraction),
+                rotation: previous.rotation.slerp(current.rotation, fraction),
+                scale: previous.scale.lerp(current.scale, fraction),
+            };
+        }
+        // One whose model is on its way has no parts yet.
+        let Some(Parts(all)) = all else { continue };
+        let place = GlobalTransform::from(stands.0);
+        for part in all {
+            if let Ok(mut now) = parts.get_mut(*part) {
+                *now = place;
+            }
+        }
     }
+    drawn.placed = placed;
 }
 
 /// Puts the camera where the frame is seen from. It sees as far as the place goes, and what is behind everything is its fog.
@@ -259,7 +342,6 @@ fn look(
 mod tests {
     use bevy::asset::AssetApp;
     use bevy::ecs::change_detection::{DetectChanges, Tick};
-    use bevy::ecs::hierarchy::Children;
     use bevy::ecs::world::Ref;
     use bevy::math::Quat;
     use nvdata_resolve::FormId;
@@ -304,14 +386,19 @@ mod tests {
             self.app.update();
         }
 
-        /// Everything that is drawn: where it stands, and how many parts it has.
+        /// Everything that is drawn: where it stands, and how many parts it has. Every part stands where the thing does.
         fn things(&mut self) -> Vec<(f32, usize)> {
             let world = self.app.world_mut();
-            let mut things = world.query::<(&Shows, &Transform, Option<&Children>)>();
+            let mut things = world.query::<(&Shows, &Stands, Option<&Parts>)>();
             let things = things.iter(world);
             let mut things: Vec<_> = things
-                .map(|(_, place, parts)| {
-                    (place.translation.x, parts.map_or(0, |parts| parts.len()))
+                .map(|(_, Stands(place), parts)| {
+                    let parts = parts.map_or(&[][..], |Parts(parts)| parts);
+                    for part in parts {
+                        let part = world.get::<GlobalTransform>(*part).unwrap();
+                        assert_eq!(*part, GlobalTransform::from(*place));
+                    }
+                    (place.translation.x, parts.len())
                 })
                 .collect();
             things.sort_by(|one, other| one.0.total_cmp(&other.0));
@@ -336,10 +423,11 @@ mod tests {
         fn written(&mut self) -> usize {
             let world = self.app.world_mut();
             let now = world.change_tick();
-            let mut places = world.query::<Ref<'_, Transform>>();
+            let mut places = world.query::<Ref<'_, GlobalTransform>>();
             let places = places.iter(world);
-            let new =
-                |place: &Ref<'_, Transform>| place.last_changed().is_newer_than(self.began, now);
+            let new = |place: &Ref<'_, GlobalTransform>| {
+                place.last_changed().is_newer_than(self.began, now)
+            };
             places.filter(new).count()
         }
     }
@@ -406,8 +494,8 @@ mod tests {
         };
         let shown = |drawing: &mut Drawing| {
             let world = drawing.app.world_mut();
-            let mut things = world.query_filtered::<&Transform, With<Shows>>();
-            *things.single(world).unwrap()
+            let mut things = world.query_filtered::<&Stands, With<Shows>>();
+            things.single(world).unwrap().0
         };
         let is = |shown: Transform, degrees: f32| {
             let MeshState { rotation, .. } = turned(degrees);

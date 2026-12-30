@@ -721,10 +721,12 @@ dependencies = [
  "indexmap",
  "log",
  "nonmax",
+ "rand",
  "serde",
  "slotmap",
  "smallvec",
  "thiserror 2.0.21",
+ "tracing",
  "variadics_please",
 ]
 
@@ -4303,6 +4305,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvdiag-core"
+version = "0.0.0"
+dependencies = [
+ "nvdiag-contract",
+ "regex",
+ "serde_json",
+ "workspace-hack",
+]
+
+[[package]]
 name = "nvdiag-log"
 version = "0.0.0"
 dependencies = [
@@ -4376,6 +4388,7 @@ dependencies = [
  "nvdata-resolve",
  "nvdata-testkit",
  "nvdiag-contract",
+ "nvdiag-core",
  "nvdiag-log",
  "nvengine-actors",
  "nvengine-assets",
@@ -4415,6 +4428,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tracing",
+ "wgpu",
 ]
 
 [[package]]

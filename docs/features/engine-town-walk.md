@@ -63,9 +63,9 @@ air has a number.
 ### The numbers
 
 `--numbers` writes a table for 2560x1440 and one for 1920x1080, or one for `--size`. A row has the time of a frame, that of the slowest
-of a hundred, how long the program waits for the graphics card, the triangles and the objects that the camera sees, and the memory
-of the textures. The last row has the most that the plan of the town allows, and below the table it says
-which view needs more.
+of a hundred, how long [the game, the drawing and the graphics card](#where-the-time-goes) take by themselves, the triangles and the
+objects that the camera sees, and the memory of the textures. The last row has the most that the plan of the town allows on a Radeon RX 7900 XTX with a Ryzen 7
+5800X3D at 1920x1080, which is 2.0 ms for a frame, and below the table it says which view needs more.
 
 ## A game
 
@@ -89,13 +89,14 @@ Without `--sheet` or `--picture` a window opens at the first place, and Page Dow
 | `--what <x>,<y>` | Says which things are in this pixel of the first picture, the nearest first, with the part of the model and how far they are. |
 | `--menus` | Writes the menus instead, over the place of `--at` or over one that is found: the main menu, the loading screen, the pause menu, the saved games and every page of the settings. What it saves on the way goes with it. For a written town too. |
 | `--kinds` | Leaves out everything with one way to look, such as a mixture or a light of its own, one after the other, and says how much of the picture changes. So a kind that is drawn wrong is found. |
+| `--systems` | Says [how long each system takes](#where-the-time-goes) in a frame. |
 
 `--hour`, `--size`, `--quality`, `--style` and `--set` work here too. The places of a tour have six hours in turn, four by day, one at a
 low sun and one at night.
 
 The folder then has one picture for each place and beside it a text with the same name: where it is, how high the sun is, what
-stands there and what of it is not shown and why, by its kind, how much of the picture is black, white or magenta, its brightness, the time of a frame
-and the memory. A picture in which something looks wrong, such as much white or magenta, is marked in its text. `files.txt`
+stands there and what of it is not shown and why, by its kind, how much of the picture is black, white or magenta, its brightness, the time of a frame,
+the draw calls and the memory. A picture in which something looks wrong, such as much white or magenta, is marked in its text. `files.txt`
 has the files that could not be used or not wholly, and `index.html` shows the pictures one by one with their texts, with the arrow keys.
 
 **These pictures are made from the files of the game. Keep them for yourself**: they belong into no repository, no issue and no
@@ -103,6 +104,32 @@ pull request ([LEGAL.md](../../LEGAL.md#the-copyright-rules)).
 
 A place is one where somebody can stand: something is under the feet and nothing over the head, nothing solid in the middle of the view
 is nearer than four metres, and outside a third of the view is the sky or farther than twenty metres.
+
+### Where the time goes
+
+`--systems` lists what each system of the engine and of Bevy takes in a frame, and writes the list beside the picture as
+`<name>-systems.txt`. Bevy says that only in a program that is built for it:
+
+```sh
+mise exec -- cargo run --release -p nvengine-app --example town_walk --features systems -- --game "<folder>" --at <id> <x> <y> <z> --systems --picture <file>
+```
+
+Systems run beside each other. A system's **share** is the time in which it ran alone, and its part of the time in which several did, so
+all shares and what lies between the systems are the whole frame. **What it took** is its own time from begin to end. Listening takes
+time too, so compare a frame without the word.
+
+The **draw calls** in the text of a place say how often the graphics card is told to draw: for the picture, for the pictures before it
+that hold the depths, for all shadows, and for what is mixed with what is behind it. One call can be for thousands of things. The count is
+the same in each run, so it shows what a time on a busy machine hides.
+
+The text of a place has two times of a frame. **A frame** is how long one takes as in play, where the game, the drawing and the
+graphics card work beside each other: the one in the middle of 500, and that which only one of a hundred is slower than. **Each by
+itself** has the three one after the other, with the time of each, so it says which of them a frame waits for. The times of `--systems`
+are from that round. Two milliseconds of the game pass in a frame, because 500 frames in a second are the aim, so a tick comes in one
+of eight.
+
+Build with `--release`, for looking and for measuring. Players get the engine as `--profile play` makes it, which is optimized as a
+whole. A frame takes about 5 % less with that, and it takes several times as long to build.
 
 ## The file of the views
 
@@ -141,9 +168,10 @@ world. Ids are the numbers of records in the first plugin.
 - The camera of the flight knows no walls. It rises over the roofs between two views and can go through a canopy or a wire.
 - [People](engine-people.md) have their faces and their clothes and [creatures](engine-creatures.md) their bodies, and they stand
   where they are.
-- A picture of a game is not always the same to the byte. In two rounds through ten places of each game, 17 of 20 were. The others
-  differed in at most 0.7 % of their pixels, by at most 19 of 255. The first place of a run, made twice, differed in 1.3 %. Why is not
-  known yet.
+- A picture of a game is not always the same to the byte, because the eye that adapts can end a little brighter in one run than in
+  another. Then up to a third of the pixels are off by 1 of 255, and the smoothing of edges, which has a threshold, turns out another way
+  at some ten of them, by up to 24. To compare two pictures, add `--set graphics.auto-exposure=false`. In two of three places three runs
+  were then the same to the byte, and in the third a single pixel was off by 3.
 - The place where a player begins gives no view in either game, so the tour begins at a mark of the map.
 
 ## Where it lives

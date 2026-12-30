@@ -3,9 +3,8 @@
 //! From the light of a frame to the lights of Bevy, and to the values that every surface shares.
 //!
 //! There is one light from one side, which is that of the sun, of the moon or of a room, and one light of Bevy for each lamp.
-//! Bevy sorts the lamps into the small boxes of the picture that each one reaches, on the graphics card, so a surface goes
-//! through few of them and none is left out for being one too many. What a lamp does to a surface is `light.wesl` of the
-//! seam.
+//! Bevy sorts the lamps into the small boxes of the picture that each one reaches, so a surface goes through few of them and
+//! none is left out for being one too many. What a lamp does to a surface is `light.wesl` of the seam.
 
 #![allow(
     clippy::needless_pass_by_value,
@@ -14,6 +13,8 @@
 
 use std::collections::HashMap;
 use std::f32::consts::{FRAC_PI_4, PI};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use bevy::app::{App, Startup, Update};
 use bevy::color::{Color, LinearRgba};
@@ -22,12 +23,18 @@ use bevy::ecs::query::With;
 use bevy::ecs::resource::Resource;
 use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::system::{Commands, Query, Res, ResMut};
-use bevy::light::cluster::{ClusterConfig, ClusterFarZMode, ClusterZConfig, GlobalClusterSettings};
+use bevy::light::cluster::{
+    ClusterConfig, ClusterFarZMode, ClusterZConfig, GlobalClusterGpuSettings, GlobalClusterSettings,
+};
 use bevy::light::{
     CascadeShadowConfig, CascadeShadowConfigBuilder, DirectionalLight, GlobalAmbientLight,
     PointLight, SpotLight,
 };
 use bevy::math::{EulerRot, Quat, Vec3};
+use bevy::pbr::gpu_clustering_is_enabled;
+use bevy::render::render_resource::PipelineCache;
+use bevy::render::view::ExtractedView;
+use bevy::render::{Render, RenderApp, RenderSystems};
 use bevy::transform::components::Transform;
 use nvengine_looks::{Line, add_line};
 use nvengine_loop::Stage;
@@ -47,6 +54,11 @@ pub const NATURAL_SHADING: SettingKey<bool> = SettingKey::new("graphics.natural-
 /// nearly white.
 const SUN: f32 = 2000.0;
 pub const SKY: f32 = 300.0;
+/// So far above a surface the shadow on it is looked up, in dots of its map times the square root of two. A thing loses so much
+/// of its height in its shadow, which takes a foot from somebody far away. With too little of it a surface throws shadows on
+/// itself: two points of a plain wall beside each other differ by up to 15 of 255 with 0.6, by 7 with 1.0 and by 3 with this.
+/// Bevy has 1.8.
+const ABOVE: f32 = 1.3;
 
 /// The widest cone that Bevy can have, in radians from its middle to its side. That is 170 degrees from side to side.
 const WIDEST: f32 = 85.0 / 180.0 * PI;
@@ -64,7 +76,12 @@ const BOXES: ClusterConfig = ClusterConfig::FixedZ {
     },
     dynamic_resizing: false,
 };
-/// How many places there are in the two lists of lamps in boxes. Bevy makes them larger when they are too small, and until
+/// With at most so many lamps the processor finds the boxes that each of them reaches. That takes it a few microseconds for each
+/// lamp. The card does it with any number, and then Bevy fills the two lists of [`PLACES`] with zeros and sends them to the card
+/// anew for every picture. The places of the games have some tens of lamps, and at most about a hundred. A place with more than this
+/// looks the same and takes the time of the lists.
+const FEW: usize = 256;
+/// How many places there are in the two lists of lamps in boxes, when the card finds them. Bevy makes them larger when they are too small, and until
 /// then some lamps are missing for a few frames. So they begin with enough for 1,000 lamps in the picture of which each reaches
 /// a quarter of all boxes, and that is 4 MB.
 const PLACES: [usize; 2] = [1 << 15, 1 << 20];
@@ -80,6 +97,18 @@ struct Lights {
     lamps: HashMap<SourceId, (Entity, bool)>,
 }
 
+/// How the card finds the boxes of the lamps, where it can.
+#[derive(Resource)]
+// state: presentation
+struct ByTheCard(GlobalClusterGpuSettings);
+
+/// Whether the shaders are there with which the card finds the lamps. The part of Bevy that draws says so. Bevy asks for them in
+/// the first picture for which the card does it, and until they are compiled no lamp shines at all. So the card does it from
+/// the start until they are there, and later a place with many lamps is lit in its first picture.
+#[derive(Resource, Clone, Default)]
+// state: presentation
+struct HasShaders(Arc<AtomicBool>);
+
 /// Adds the systems that keep the lights up to date with this backend.
 pub fn add(app: &mut App, backend: &WgpuBackend) {
     declare(app, [def()]);
@@ -91,7 +120,7 @@ pub fn add(app: &mut App, backend: &WgpuBackend) {
     })
     .add_systems(
         Update,
-        (shine, hang, share)
+        (shine, (hang, find).chain(), share)
             .after(Stage::Present)
             .before(PartSystems),
     );
@@ -118,15 +147,38 @@ pub fn boxes() -> ClusterConfig {
     BOXES
 }
 
-/// Makes room for many lamps. The resource is there when Bevy knows the graphics card.
-pub fn make_room(app: &mut App) {
-    if let Some(mut settings) = app.world_mut().get_resource_mut::<GlobalClusterSettings>()
-        && let Some(places) = &mut settings.gpu_clustering
-    {
-        [
-            places.initial_z_slice_list_capacity,
-            places.initial_index_list_capacity,
-        ] = PLACES;
+/// Notes whether the card can find the lamps, and makes room for many of them. The resource is there when Bevy knows the graphics
+/// card.
+pub fn ask_the_card(app: &mut App) {
+    let Some(mut settings) = app.world_mut().get_resource_mut::<GlobalClusterSettings>() else {
+        return;
+    };
+    let Some(card) = &mut settings.gpu_clustering else {
+        return;
+    };
+    [
+        card.initial_z_slice_list_capacity,
+        card.initial_index_list_capacity,
+    ] = PLACES;
+    let card = ByTheCard(*card);
+    let has_shaders = HasShaders::default();
+    if let Some(drawing) = app.get_sub_app_mut(RenderApp) {
+        let look = look_at_shaders.run_if(gpu_clustering_is_enabled);
+        drawing
+            .insert_resource(has_shaders.clone())
+            .add_systems(Render, look.in_set(RenderSystems::Cleanup));
+    }
+    app.insert_resource(has_shaders).insert_resource(card);
+}
+
+/// Notes when the card found the lamps for a picture and no shader was missing.
+fn look_at_shaders(
+    cache: Res<'_, PipelineCache>,
+    views: Query<'_, '_, (), With<ExtractedView>>,
+    has_shaders: Res<'_, HasShaders>,
+) {
+    if !views.is_empty() && cache.waiting_pipelines().next().is_none() {
+        has_shaders.0.store(true, Ordering::Relaxed);
     }
 }
 
@@ -137,6 +189,7 @@ fn plain_sun() -> (DirectionalLight, Transform) {
     let light = DirectionalLight {
         illuminance: SUN,
         shadow_maps_enabled: false,
+        shadow_normal_bias: ABOVE,
         ..DirectionalLight::default()
     };
     (light, Transform::from_rotation(down))
@@ -234,6 +287,22 @@ fn hang(
             None => entity.insert(bulb(&state, bulbs.get(lamp).copied().unwrap_or_default())),
         };
         lights.lamps.insert(id, (lamp, is_spot));
+    }
+}
+
+/// Lets the processor find the boxes of [`FEW`] lamps, and the card those of more.
+fn find(
+    lights: Res<'_, Lights>,
+    card: Option<Res<'_, ByTheCard>>,
+    has_shaders: Option<Res<'_, HasShaders>>,
+    settings: Option<ResMut<'_, GlobalClusterSettings>>,
+) {
+    let (Some(card), Some(has_shaders), Some(mut settings)) = (card, has_shaders, settings) else {
+        return;
+    };
+    let does_the_card = lights.lamps.len() > FEW || !has_shaders.0.load(Ordering::Relaxed);
+    if settings.gpu_clustering.is_some() != does_the_card {
+        settings.gpu_clustering = does_the_card.then_some(card.0);
     }
 }
 

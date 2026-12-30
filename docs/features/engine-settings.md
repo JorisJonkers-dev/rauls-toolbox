@@ -35,6 +35,7 @@ The settings that are there now:
 | --- | --- | --- | --- |
 | `loop.ticks-per-second`: how often the game works out what happens in a second | 20 to 240 | 60 | after you save and load; it is saved with the game and not in this file |
 | `loop.most-ticks-per-frame`: how many of those steps it may catch up on between two pictures | 1 to 60 | 5 | at once |
+| `window.v-sync`, "V-Sync" on the page Display: whether every picture waits for the screen, so that none is cut in two and there are no more of them than the screen can show. When it is off there is no limit: the engine makes as many pictures as the machine can, and the screen shows the newest one | on or off | on | at once |
 | `world.cells-around`: how many cells of the ground, and the things on it, are shown on each side of the camera | 1 to 16 | 4 | at once |
 | `graphics.light-distance`: how many metres away lamps still light what is around them. A lamp gets darker on the last part of the way and never goes out at once. With 0 every lamp gives light | 0 to 500 | 0 | at once |
 | `graphics.specular`: whether things and people shine where their textures have gloss: light makes spots on what is polished or wet | on or off | off, and on in the style Enhanced | at once |

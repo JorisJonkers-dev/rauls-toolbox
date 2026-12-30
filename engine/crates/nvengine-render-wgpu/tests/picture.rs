@@ -19,12 +19,20 @@
 
 #[path = "picture/before.rs"]
 mod before;
+#[path = "picture/flow.rs"]
+mod flow;
+#[path = "picture/foot.rs"]
+mod foot;
 #[path = "picture/ground.rs"]
 mod ground;
 #[path = "picture/light.rs"]
 mod light;
 #[path = "../examples/first_picture/lit.rs"]
 mod lit;
+#[path = "picture/many.rs"]
+mod many;
+#[path = "picture/mixed.rs"]
+mod mixed;
 #[path = "../examples/first_picture/moon.rs"]
 mod moon;
 #[path = "picture/people.rs"]
@@ -53,7 +61,7 @@ use bevy::render::renderer::RenderAdapterInfo;
 use bevy::time::TimeUpdateStrategy;
 use nvdata_testkit::TempDir;
 use nvengine_assets::{AssetReport, FaceColours, FaceShapes, Loads, Model, Skeleton, SkinnedModel};
-use nvengine_loop::RunningGame;
+use nvengine_loop::{Frame, RunningGame};
 use nvengine_render::{CameraState, RenderBackend, RenderCaps, Renderer, SceneFrame, Sky};
 use nvengine_render_wgpu::{Picture, Target, adapter};
 use nvengine_settings::Settings;
@@ -133,6 +141,10 @@ fn world_steps() {
         ("there is no hole between two cells", ground::no_hole),
         ("a cell that is far away is gone", ground::far_is_gone),
         ("a hill throws its shadow on the ground", ground::shadows),
+        (
+            "a low foot has its shadow, and a wall no stripes",
+            foot::shadow,
+        ),
         ("each point mixes the textures by itself", ground::mixed),
         ("the room has only what is in it", ground::room),
         ("an arrow points where it is solid", turned::arrows),
@@ -168,6 +180,18 @@ fn people_steps() {
         ),
         ("who is not seen has nothing on the card", people::forty),
         ("people throw shadows", people::shadows),
+        ("a place with 8,000 things is a few draws", many::few_draws),
+        (
+            "many things that are mixed are a few draws in their order",
+            mixed::few_calls,
+        ),
+        (
+            "smoke behind glass and before it is as it was",
+            mixed::smoke_and_glass,
+        ),
+        ("one thread draws", flow::one_thread),
+        ("what is drawn beside the game is the same", flow::beside),
+        ("so are shadows that are kept", flow::kept_shadows),
         (
             "a lamp gets darker by its radius and its exponent",
             light::falls_off,
@@ -175,6 +199,10 @@ fn people_steps() {
         (
             "no lamp goes out because of another one",
             light::none_goes_out,
+        ),
+        (
+            "many lamps light a place as few do",
+            light::on_the_card_and_not,
         ),
         (
             "a lamp that is switched off is out at once",
@@ -288,9 +316,14 @@ impl Shown {
         let made_up = made_up.and("Light.esp", light::plugin());
         let made_up = made_up.and("Shape.esp", shapes::plugin());
         let made_up = made_up.and("Surface.esp", surfaces::plugin());
+        let made_up = made_up.and("Many.esp", many::plugin());
+        let made_up = made_up.and("Mixed.esp", mixed::plugin());
+        let made_up = made_up.and("Foot.esp", foot::plugin());
         let files = people::files().into_iter().chain(turned::files());
         let files = files.chain(light::files()).chain(lit::files());
         let files = files.chain(shapes::files()).chain(surfaces::files());
+        let files = files.chain(many::files()).chain(mixed::files());
+        let files = files.chain(foot::files());
         let made_up = made_up.with_files(files);
         let folder = world::show(&mut app, target, &made_up, &Yard);
         // Else the picture stays empty on a card that refuses something, and nobody reads why.
@@ -299,6 +332,7 @@ impl Shown {
             RenderErrorPolicy::StopRendering
         }));
         app.add_plugins(PanePlugin);
+        mixed::orders(&mut app);
         // What `App::run` does before the first frame.
         app.finish();
         app.cleanup();
@@ -320,6 +354,31 @@ impl Shown {
         self.app.update();
         self.app
             .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::ZERO));
+    }
+
+    /// Lets the rest of the tick pass that the frames of a step left on the clock of the loop, so
+    /// that the next step finds a whole tick. A frame may take less time than a tick, and what is
+    /// left of it moves what the next step draws. Does nothing when nothing is left.
+    fn finish_tick(&mut self) {
+        if self.app.world().resource::<Frame>().fraction == 0.0 {
+            return;
+        }
+        let left = {
+            let world = self.app.world();
+            let game = world.resource::<RunningGame>();
+            // The smallest wall time that makes due the tick that the clock is in.
+            let (mut low, mut high) = (0_u64, 1_000_000_000_u64);
+            while low < high {
+                let mid = low.midpoint(high);
+                if game.ticks_due(Duration::from_nanos(mid)) > 0 {
+                    high = mid;
+                } else {
+                    low = mid + 1;
+                }
+            }
+            low
+        };
+        self.pass(Duration::from_nanos(left));
     }
 
     fn send(&mut self, command: WorldCommand) {

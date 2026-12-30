@@ -24,6 +24,8 @@ Everything is in the stage `Mirror`, after all ticks of the frame. The ticks are
 
 After the last tick, `Mirror::between` gets the last two rows of every form that moves, and how far the frame is between the two. That is also so in a frame without a tick. A form that is at rest costs nothing.
 
+`RowHistory` lists what that was: `shown` has the forms that this frame shows otherwise than the last one, and `left` those that lost their entity. Whoever follows a mirror goes by these two lists and looks at nothing else. To ask Bevy which components changed looks at all of them, and a game has some hundred thousand references.
+
 A full delivery, as after a load, removes every entity of the mirror and makes new ones. Nothing glides from where it stood in the game before.
 
 ## How to show one more kind of row

@@ -1,0 +1,414 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! The numbers of a run as somebody reads them.
+
+use std::collections::BTreeMap;
+use std::fmt::Write as _;
+
+use nvengine_app::frames::{Cause, Frame, Happens, Part, Stutter};
+
+use crate::trip::Measured;
+
+/// What the engine has to reach, in milliseconds: half of all frames, 99 of 100, and every one.
+pub const HALF: f64 = 2.0;
+pub const MOST: f64 = 3.0;
+pub const EVERY: f64 = 8.0;
+/// So many threads of the processor other programs may have in a run that counts.
+const QUIET: f64 = 2.0;
+/// So many passes are in the table.
+const LISTED: usize = 16;
+/// So many stutters of a place have a line of their own.
+const WORST: usize = 5;
+
+/// The one in the middle.
+pub fn middle(times: &mut [f64]) -> f64 {
+    part_of(times, 0.5)
+}
+
+/// The time that this share of all does not pass.
+fn part_of(times: &mut [f64], share: f64) -> f64 {
+    if times.is_empty() {
+        return 0.0;
+    }
+    times.sort_by(f64::total_cmp);
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        clippy::cast_precision_loss,
+        reason = "a run has some ten thousand frames"
+    )]
+    let place = (times.len() as f64 * share) as usize;
+    times[place.min(times.len() - 1)]
+}
+
+/// How long the frames of a place were.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Took {
+    pub per_second: f64,
+    pub half: f64,
+    pub most: f64,
+    pub worst: f64,
+}
+
+impl Took {
+    pub fn of(frames: &[Frame]) -> Self {
+        let mut took: Vec<_> = frames.iter().map(|frame| frame.took).collect();
+        let sum: f64 = took.iter().sum();
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "a run has some ten thousand frames"
+        )]
+        let per_second = if sum > 0.0 {
+            took.len() as f64 * 1000.0 / sum
+        } else {
+            0.0
+        };
+        Self {
+            per_second,
+            half: part_of(&mut took, 0.5),
+            most: part_of(&mut took, 0.99),
+            worst: part_of(&mut took, 1.0),
+        }
+    }
+
+    /// The value of the frame in the middle.
+    pub fn half(frames: &[Frame], what: impl Fn(&Frame) -> f64) -> f64 {
+        middle(&mut frames.iter().map(what).collect::<Vec<_>>())
+    }
+
+    /// What the card worked on the frame in the middle, if it says so.
+    pub fn card(frames: &[Frame]) -> Option<f64> {
+        let mut card: Vec<_> = frames.iter().filter_map(|frame| frame.card).collect();
+        (!card.is_empty()).then(|| middle(&mut card))
+    }
+
+    /// The frame in the middle among those with a tick or without one, and what the main world takes of it. How many frames have
+    /// a tick depends on how fast they are, so the middle of all of them jumps when they get faster.
+    pub fn by_ticks(frames: &[Frame], with: bool) -> Option<[f64; 2]> {
+        let is_one = |frame: &&Frame| (frame.happened(Happens::Tick) > 0) == with;
+        let of: Vec<_> = frames.iter().filter(is_one).copied().collect();
+        let half = || {
+            [
+                Self::half(&of, |frame| frame.took),
+                Self::half(&of, Frame::main),
+            ]
+        };
+        (!of.is_empty()).then(half)
+    }
+
+    fn is_good(&self) -> bool {
+        self.half <= HALF && self.most <= MOST && self.worst <= EVERY
+    }
+}
+
+/// The value that 99 of 100 frames do not pass.
+fn most(frames: &[Frame], what: impl Fn(&Frame) -> f64) -> f64 {
+    part_of(&mut frames.iter().map(what).collect::<Vec<_>>(), 0.99)
+}
+
+fn over(frames: &[Frame], limit: f64) -> usize {
+    frames.iter().filter(|frame| frame.took > limit).count()
+}
+
+/// The table of all places. All times are in milliseconds.
+pub fn of_frames(all: &[Measured]) -> String {
+    let mut text = format!(
+        "| Place | Frames in a second | Half within, ms | 99 of 100 | The worst | Main world | Render world | The card | Without a tick: frame, main world | With one | A tick | Frames | Over {MOST} ms | Over {EVERY} ms | Stutters | Cells | All there, ms | Others, threads |\n| --- | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: |\n",
+    );
+    for place in all {
+        let frames = &place.frames;
+        let took = Took::of(frames);
+        let ticks: Vec<_> = frames.iter().map(|frame| frame.part(Part::Ticks)).collect();
+        #[expect(clippy::cast_precision_loss, reason = "a run has some thousand ticks")]
+        let tick = ticks.iter().sum::<f64>() / place.ticks.max(1) as f64;
+        let by_ticks = |with| {
+            let of = Took::by_ticks(frames, with);
+            of.map_or(String::new(), |[took, main]| {
+                format!("{took:.2}, {main:.2}")
+            })
+        };
+        let _ = writeln!(
+            text,
+            "| {} | {:.0} | {:.2} | {:.2} | {:.1} | {:.2} | {:.2} | {} | {} | {} | {tick:.2} | {} | {} | {} | {} | {} | {} | {} |",
+            place.name,
+            took.per_second,
+            took.half,
+            took.most,
+            took.worst,
+            Took::half(frames, Frame::main),
+            Took::half(frames, Frame::render),
+            Took::card(frames).map_or("?".to_owned(), |card| format!("{card:.2}")),
+            by_ticks(false),
+            by_ticks(true),
+            frames.len(),
+            over(frames, MOST),
+            over(frames, EVERY),
+            place.stutters.len(),
+            cells(frames),
+            there(place),
+            place
+                .others
+                .map_or("?".to_owned(), |others| format!("{others:.1}")),
+        );
+    }
+    text
+}
+
+/// How many cells came near or were left.
+fn cells(frames: &[Frame]) -> u32 {
+    let cells = frames.iter().map(|frame| frame.happened(Happens::Cell));
+    cells.sum()
+}
+
+/// How long somebody who came had to wait for everything.
+fn there(place: &Measured) -> String {
+    match (place.comes, place.there) {
+        (false, _) => String::new(),
+        (true, Some(there)) => format!("{there:.0}"),
+        (true, None) => "NEVER".to_owned(),
+    }
+}
+
+/// The names of the places as the head of a table whose first column is this.
+fn head(first: &str, all: &[Measured]) -> String {
+    let mut text = format!("| {first} |");
+    let mut line = String::from("| --- |");
+    for place in all {
+        let _ = write!(text, " {} |", place.name);
+        line.push_str(" --: |");
+    }
+    format!("{text}\n{line}\n")
+}
+
+/// What each part of a frame takes at each place: the frame in the middle, and what 99 of 100 do not pass.
+pub fn of_parts(all: &[Measured]) -> String {
+    let mut text = head("Part, ms: half, 99 of 100", all);
+    for part in Part::ALL {
+        let cells = all.iter().map(|place| {
+            let of = |frame: &Frame| frame.part(part);
+            [Took::half(&place.frames, of), most(&place.frames, of)]
+        });
+        let cells: Vec<_> = cells.collect();
+        if cells.iter().all(|[_, most]| *most < 0.005) {
+            continue;
+        }
+        let _ = write!(text, "| {} |", part.says());
+        for [half, most] in cells {
+            let _ = write!(text, " {half:.2}, {most:.2} |");
+        }
+        text.push('\n');
+    }
+    if all.iter().any(|place| place.work.is_some()) {
+        text.push_str("| draw calls |");
+        for place in all {
+            let calls = place.work.map_or(0, |work| work.all());
+            let _ = write!(text, " {calls} |");
+        }
+        text.push('\n');
+    }
+    text
+}
+
+/// What each pass of the card takes at each place, the longest first.
+pub fn of_passes(all: &[Measured]) -> String {
+    let mut most: BTreeMap<&str, f64> = BTreeMap::new();
+    for pass in all.iter().flat_map(|place| &place.passes) {
+        let time = most.entry(&pass.name).or_default();
+        *time = time.max(pass.took);
+    }
+    let mut names: Vec<_> = most.into_iter().collect();
+    names.sort_by(|one, other| other.1.total_cmp(&one.1));
+    let mut text = head("Pass of the card, ms", all);
+    let took = |place: &Measured, name: &str| {
+        let pass = place.passes.iter().find(|pass| pass.name == name);
+        pass.map(|pass| pass.took)
+    };
+    for (name, _) in names.iter().take(LISTED) {
+        let _ = write!(text, "| {name} |");
+        for place in all {
+            match took(place, name) {
+                Some(time) => {
+                    let _ = write!(text, " {time:.2} |");
+                }
+                None => text.push_str(" |"),
+            }
+        }
+        text.push('\n');
+    }
+    text.push_str("| *all that has no name* |");
+    for place in all {
+        let known = place.passes.iter().filter(|pass| !pass.is_inside());
+        let known: f64 = known.map(|pass| pass.took).sum();
+        let rest = Took::card(&place.frames).unwrap_or_default() - known;
+        let _ = write!(text, " {rest:.2} |");
+    }
+    text.push('\n');
+    text
+}
+
+/// The systems that were slow in a stutter, when somebody knows them.
+fn systems(place: &Measured, stutter: &Stutter) -> String {
+    let systems = place.slow.get(&stutter.frame.number);
+    systems.map_or(String::new(), |systems| {
+        format!("; slow systems: {systems}")
+    })
+}
+
+/// The worst stutters of each place in a line each, and how much of the time each cause took.
+pub fn of_stutters(all: &[Measured]) -> String {
+    let mut text = String::new();
+    for place in all.iter().filter(|place| !place.stutters.is_empty()) {
+        let _ = writeln!(text, "{}: {} stutters", place.name, place.stutters.len());
+        for cause in Cause::ALL {
+            let of_this = place.stutters.iter().filter(|one| one.cause == cause);
+            let (count, time) =
+                of_this.fold((0, 0.0), |(count, time), one| (count + 1, time + one.above));
+            if count > 0 {
+                let _ = writeln!(text, "  {count} by {}, {time:.0} ms in all", cause.says());
+            }
+        }
+        let mut worst: Vec<_> = place.stutters.iter().collect();
+        worst.sort_by(|one, other| other.above.total_cmp(&one.above));
+        for stutter in worst.iter().take(WORST) {
+            let _ = writeln!(text, "  {stutter}{}", systems(place, stutter));
+        }
+    }
+    text
+}
+
+/// Every stutter with what each part of its frame took, for the folder of the run.
+pub fn every_stutter(all: &[Measured]) -> String {
+    let mut text = String::new();
+    for place in all {
+        for stutter in &place.stutters {
+            let _ = write!(text, "{}: {stutter}; of it", place.name);
+            for part in Part::ALL {
+                let took = stutter.frame.part(part);
+                if took >= 0.1 {
+                    let _ = write!(text, " {} {took:.1},", part.says());
+                }
+            }
+            let card = stutter.frame.card.unwrap_or_default();
+            let _ = writeln!(text, " the card {card:.1}{}", systems(place, stutter));
+        }
+    }
+    text
+}
+
+/// Whether other programs had so much of the processor that the numbers say little, and where they had most.
+pub fn is_loud(all: &[Measured]) -> Option<String> {
+    let others = all
+        .iter()
+        .filter_map(|place| Some((place.others?, &place.name)));
+    let (most, place) = others.max_by(|one, other| one.0.total_cmp(&other.0))?;
+    (most > QUIET).then(|| format!("NOT QUIET: other programs had {most:.1} threads at {place}"))
+}
+
+/// What is said of a run in one line.
+pub struct Verdict {
+    pub is_good: bool,
+    pub text: String,
+}
+
+/// Whether all places are as fast as they have to be, and the slowest of them.
+pub fn verdict(all: &[Measured]) -> Verdict {
+    let of_all = all.iter().map(|place| (place, Took::of(&place.frames)));
+    let slowest = of_all
+        .clone()
+        .max_by(|one, other| one.1.half.total_cmp(&other.1.half));
+    let is_good = of_all.clone().all(|(_, took)| took.is_good());
+    let worst = of_all.max_by(|one, other| one.1.worst.total_cmp(&other.1.worst));
+    let (Some((slow, half)), Some((bad, worst))) = (slowest, worst) else {
+        return Verdict {
+            is_good: false,
+            text: "NOTHING was measured".to_owned(),
+        };
+    };
+    let frames: usize = all.iter().map(|place| place.frames.len()).sum();
+    let late: usize = all.iter().map(|place| over(&place.frames, EVERY)).sum();
+    let stutters: usize = all.iter().map(|place| place.stutters.len()).sum();
+    let word = if is_good { "OK" } else { "TOO SLOW" };
+    Verdict {
+        is_good,
+        text: format!(
+            "{word}: {:.0} frames in a second at {}, half within {:.2} ms ({HALF}), 99 of 100 within {:.2} ({MOST}), the worst {:.1} at {} ({EVERY}); {late} of {frames} over {EVERY} ms; {stutters} stutters",
+            half.per_second, slow.name, half.half, half.most, worst.worst, bad.name
+        ),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::passes::Pass;
+
+    use super::*;
+
+    /// A place with frames that took so long.
+    fn place(name: &str, took: &[f64]) -> Measured {
+        let mut begins = 0.0;
+        let frames = took.iter().map(|took| {
+            let frame = Frame::new(0, begins, *took);
+            begins += took;
+            frame
+        });
+        Measured {
+            name: name.to_owned(),
+            frames: frames.collect(),
+            rounds: vec![0],
+            passes: vec![Pass {
+                name: "bloom".to_owned(),
+                took: 0.25,
+            }],
+            stutters: Vec::new(),
+            slow: BTreeMap::new(),
+            ticks: 1,
+            work: None,
+            comes: true,
+            there: None,
+            others: None,
+            memory: [0; 2],
+        }
+    }
+
+    #[test]
+    fn a_run_is_good_when_every_place_is_within_the_aim() {
+        let fast = place("hill", &[1.5; 200]);
+        let good = verdict(std::slice::from_ref(&fast));
+        assert!(good.is_good && good.text.starts_with("OK: 667 frames in a second at hill"));
+
+        // One frame of 200 that is too long is enough.
+        let mut took = [1.5; 200];
+        took[70] = 12.0;
+        let bad = verdict(&[fast.clone(), place("door", &took)]);
+        assert!(!bad.is_good);
+        let text = "the worst 12.0 at door (8); 1 of 400 over 8 ms";
+        assert!(bad.text.contains(text), "{}", bad.text);
+        assert!(!verdict(&[place("slow", &[2.5; 200])]).is_good);
+        assert!(!verdict(&[]).is_good);
+    }
+
+    #[test]
+    fn a_run_beside_busy_programs_is_said_to_be_one() {
+        let mut all = [place("hill", &[1.5; 9]), place("door", &[2.0; 9])];
+        assert_eq!(is_loud(&all), None);
+        all[0].others = Some(1.9);
+        assert_eq!(is_loud(&all), None);
+        all[1].others = Some(12.25);
+        let text = "NOT QUIET: other programs had 12.2 threads at door";
+        assert_eq!(is_loud(&all).as_deref(), Some(text));
+    }
+
+    #[test]
+    fn the_tables_have_a_column_or_a_row_for_each_place() {
+        let all = [place("hill", &[1.5; 9]), place("door", &[2.0; 9])];
+        let frames = of_frames(&all);
+        let width = |line: &str| line.matches('|').count();
+        let mut widths = frames.lines().map(width);
+        let head = widths.next();
+        assert_eq!(frames.lines().count(), 4);
+        assert!(widths.all(|width| Some(width) == head), "{frames}");
+        // Not everything was loaded when the time was over.
+        assert!(frames.contains("| NEVER |"), "{frames}");
+        assert!(of_passes(&all).contains("| bloom | 0.25 | 0.25 |"));
+    }
+}

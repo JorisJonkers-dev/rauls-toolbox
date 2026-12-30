@@ -115,6 +115,12 @@ debug = "line-tables-only"
 incremental = false
 inherits = "dev"
 
+# What players get, as in `engine/Cargo.toml`, which says more about it.
+[profile.play]
+codegen-units = 1
+inherits = "release"
+lto = "fat"
+
 # Every crate depends on `workspace-hack` for its features and never uses it in code.
 [workspace.metadata.cargo-machete]
 ignored = ["workspace-hack"]

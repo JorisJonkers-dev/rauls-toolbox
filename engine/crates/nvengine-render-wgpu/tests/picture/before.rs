@@ -32,7 +32,7 @@ const MOST: f32 = 0.25;
 
 impl Shown {
     /// Whether the camera has both pictures from now on.
-    fn ask(&mut self, both: bool) {
+    pub(super) fn ask(&mut self, both: bool) {
         let world = self.app.world_mut();
         let mut needs = world.resource_mut::<CameraNeeds>();
         (needs.normals, needs.movement) = (both, both);

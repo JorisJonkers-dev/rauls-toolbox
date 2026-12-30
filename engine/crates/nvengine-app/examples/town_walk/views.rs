@@ -13,6 +13,8 @@ use nvdata_resolve::FormId;
 use nvsim_world::Space;
 use serde::Deserialize;
 
+use crate::guide::Stop;
+
 /// The name of the file.
 pub const FILE: &str = "views.json";
 
@@ -102,6 +104,21 @@ pub struct Person {
 pub fn form(number: u32) -> Result<FormId, String> {
     FormId::from_parts(0, number)
         .map_err(|_| format!("{number:#x} is no number of a record in one plugin"))
+}
+
+impl View {
+    /// The place from which it is seen.
+    pub fn stop(&self, views: &Views) -> Result<Stop, String> {
+        let weather = views.weathers.get(&self.weather);
+        Ok(Stop {
+            eye: self.eye.into(),
+            looks_at: self.looks_at.into(),
+            lens: None,
+            space: self.space.space()?,
+            hour: self.hour,
+            weather: weather.map(|weather| form(*weather)).transpose()?,
+        })
+    }
 }
 
 impl Where {
