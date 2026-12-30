@@ -14,6 +14,7 @@ pub struct Luck {
 
 impl Luck {
     /// The numbers that follow from these three.
+    #[must_use]
     pub const fn new(from: [u64; 3]) -> Self {
         Self { from, count: 0 }
     }

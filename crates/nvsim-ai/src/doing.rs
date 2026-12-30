@@ -178,7 +178,7 @@ impl Writer<'_, '_> {
         self.out.form(&self.keys.to_stable(id)?)
     }
 
-    fn maybe(&mut self, id: Option<FormId>) -> Result<(), SaveError> {
+    pub fn maybe(&mut self, id: Option<FormId>) -> Result<(), SaveError> {
         self.out.bool(id.is_some());
         id.map_or(Ok(()), |id| self.form(id))
     }
@@ -272,7 +272,7 @@ impl<'i, 'a, 'k> Reader<'i, 'a, 'k> {
         Ok(id.unwrap_or(FormId::MAX))
     }
 
-    fn maybe(&mut self) -> Result<Option<FormId>, SaveError> {
+    pub fn maybe(&mut self) -> Result<Option<FormId>, SaveError> {
         self.input.bool()?.then(|| self.form()).transpose()
     }
 

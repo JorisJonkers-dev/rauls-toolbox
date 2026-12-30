@@ -30,6 +30,17 @@ their way when they walk, or to a player who is so near that they notice them. T
 goes over from the animation to the fall within 0.3 seconds. In that time the person already sinks, and the eye takes the two
 for one movement.
 
+**Whoever sits or lies is in a pose that every machine knows** ([places of people](../features/engine-people-on-places.md)): the
+simulation has chosen the animation, and it is the same moment of it for all. So the fall of such a person begins with the bones
+as the animation has them in its first moment. When that cannot be read, or nobody knows a pose for the place, they start like
+somebody who stands there.
+
+A body in such a pose is in its chair already: the pose has the thighs in the seat and the back in the rest, by a few units. So
+its own chair only holds: a part goes no deeper into it, and is not brought out of it either. For a part that comes from outside
+that is the same as every other thing does. A limit of half a second was tried first. Whoever still sat there after it was
+thrown up by the whole of these units in one tick, so there is no limit. Which thing it is belongs to the state, and a save has
+it.
+
 ```mermaid
 flowchart LR
   hit["a death, a key, a script, a mod"] -->|"command fall: who, push, where"| fallen
@@ -50,7 +61,8 @@ They come from the file of the skeleton: [the spec](../../specs/nif/joints.md) s
 is. A part has the shapes, the weight, the middle of the weight and the friction of its body. A joint has the two parts, the
 point that they share and how far they turn against each other: an elbow about one line between two angles, a shoulder within a
 cone, within two angles towards one side, and with a twist. `Limbs` is made once for a skeleton and a size of a person. It
-follows from the files alone, so it is no state.
+follows from the files alone, so it is no state. It is made before somebody dies, beside the game, for everybody around a player:
+the [README of the game](../../crates/nvsim-game/README.md#what-holds-a-body) says how.
 
 The solver does not take everything as it stands:
 

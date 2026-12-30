@@ -11,6 +11,7 @@ use parry3d::math::{Rotation, Vector};
 
 use super::fallen::{Fallen, Stands};
 use super::limbs::Limbs;
+use super::posture::On;
 use super::{fall_on, step};
 use crate::PhysicsEvent;
 use crate::around::{Around, Move};
@@ -35,6 +36,8 @@ pub struct Limp {
     /// What their body consists of. Nothing when nothing can move it, or when nobody can read its skeleton: then it stays as it
     /// is.
     pub limbs: Option<Arc<Limbs>>,
+    /// What they sit or lie on, when they do not stand. It counts only in the tick in which they begin to fall.
+    pub on: Option<On>,
 }
 
 /// Moves every body that has fallen, until it lies still.
@@ -107,7 +110,9 @@ impl<E: From<PhysicsEvent>, A: Around<E>> SimSystem<E> for Fall<A> {
             };
             let is_new = fallen.begins.is_some() && fallen.parts.is_empty();
             if is_new {
-                fallen.begin(limbs, &limp.stands);
+                let posture = limp.on.as_ref().and_then(|on| on.posture.as_deref());
+                fallen.begin_in(limbs, &limp.stands, posture);
+                fallen.off = limp.on.as_ref().map(|on| on.thing);
             }
             let Some(cell) = CellKey::at(limp.space, limp.room, fallen.origin) else {
                 continue;

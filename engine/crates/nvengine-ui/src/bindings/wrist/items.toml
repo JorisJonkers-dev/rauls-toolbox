@@ -1,0 +1,194 @@
+# SPDX-License-Identifier: GPL-3.0-only
+
+# The section of the wrist computer with the things, of both games (specs/menus/wrist-computer.md, C18 to C23, C43). Which tile is
+# for what follows from its name and from what is beside it in the file.
+file = "menus/main/inventory_menu.xml"
+around = "everything"
+veil = true
+only = true
+
+# Everything is in this tile, whose size is that of the screen of the device: 1024 by 768 (C43). Here it is in the middle of the
+# screen of the player, a little higher, so that there is room below it.
+[[stand]]
+tile = "GLOW_BRANCH"
+across = { from = "middle", by = -512 }
+down = { from = "start", by = 72 }
+
+[[given]]
+tile = "GLOW_BRANCH"
+sets = { locus = 1 }
+
+[[part]]
+part = "title"
+tile = "GLOW_BRANCH/IM_MainRect/IM_HeadlineRect/IM_Headline_Title"
+needed = false
+sets = { text = "string" }
+
+[[part]]
+part = "caps"
+tile = "#0"
+needed = false
+sets = { text = "_title", value = "_value" }
+
+[[part]]
+part = "health"
+tile = "#1"
+needed = false
+sets = { text = "_title", value = "_value" }
+
+[[part]]
+part = "weight"
+tile = "#3"
+needed = false
+sets = { text = "_title", value = "_value" }
+
+# The two figures of the armour have one place, so only one of them can be seen: that of New Vegas.
+[[part]]
+part = "threshold"
+tile = "#21"
+needed = false
+sets = { text = "_title", value = "_value" }
+
+[[absent]]
+name = "how much of the damage the armour takes"
+tile = "#2"
+
+[[list]]
+part = "list *"
+into = "#4"
+box = "some"
+rows.any = { template = "IM_InventoryListTemplate", sets = { text = "string" } }
+
+[[list]]
+part = "pages"
+into = "#13"
+beside = { place = "_x", gap = "_leftlinelength" }
+rows.any = { template = "TabButtonTemplate", sets = { text = "string" } }
+
+[[number]]
+pages = "pages"
+into = "#13/_currenttab"
+
+# What there is to say about the thing with the focus. The program shows each of these when the thing has it.
+[[part]]
+part = "picture"
+tile = "#11"
+needed = false
+sets = { picture = "filename", there = "visible" }
+
+[[part]]
+part = "thing-weight"
+tile = "#12/WeightInfo"
+needed = false
+sets = { text = "_title", value = "_value", there = "visible" }
+
+[[part]]
+part = "thing-value"
+tile = "#12/ValueInfo"
+needed = false
+sets = { text = "_title", value = "_value", there = "visible" }
+
+# The condition is a bar, and the text beside it stays empty.
+[[given]]
+tile = "#12/ConditionInfo"
+sets = { _value = "" }
+
+[[part]]
+part = "thing-condition"
+tile = "#12/ConditionInfo"
+needed = false
+sets = { text = "_title", amount = "user5", there = "visible" }
+
+[[ours]]
+part = "said"
+like = "GLOW_BRANCH"
+across = { from = "middle", by = -77 }
+down = { from = "start", by = 620 }
+width = 460
+
+# The words that lead to the other sections, below the names of the pages. The games have three buttons of the device for them,
+# which are no tiles of the file.
+[[ours]]
+part = "section stats"
+like = "GLOW_BRANCH"
+across = { from = "middle", by = -462 }
+down = { from = "start", by = 767 }
+width = 120
+set = "middle"
+
+[[ours]]
+part = "section items"
+like = "GLOW_BRANCH"
+across = { from = "middle", by = -322 }
+down = { from = "start", by = 767 }
+width = 120
+set = "middle"
+
+[[ours]]
+part = "section data"
+like = "GLOW_BRANCH"
+across = { from = "middle", by = -182 }
+down = { from = "start", by = 767 }
+width = 120
+set = "middle"
+
+[[ours]]
+part = "sort"
+like = "GLOW_BRANCH"
+across = { from = "middle", by = 130 }
+down = { from = "start", by = 767 }
+width = 280
+set = "end"
+
+# What the file has a place for and the simulation of this engine cannot say yet.
+[[absent]]
+name = "wearing a thing"
+tile = "#6"
+
+[[absent]]
+name = "dropping a thing with a button on the screen"
+tile = "#7"
+
+[[absent]]
+name = "repairing a thing"
+tile = "#8"
+
+[[absent]]
+name = "a hotkey for a thing"
+tile = "#9"
+
+[[absent]]
+name = "the wheel of the hotkeys"
+tile = "#5"
+
+[[absent]]
+name = "the parts of a weapon"
+tile = "#19"
+
+[[absent]]
+name = "the ring of keys"
+tile = "#10"
+
+[[absent]]
+name = "whether a thing belongs to somebody"
+tile = "#20"
+
+[[absent]]
+name = "what a weapon asks for"
+tile = "#22"
+
+[[absent]]
+name = "the damage of a thing"
+tile = "#12/DPSInfo"
+
+[[absent]]
+name = "the armour of a thing"
+tile = "#12/DamageResistInfo"
+
+[[absent]]
+name = "how strong one has to be for a weapon"
+tile = "#12/StrengthReqInfo"
+
+[[absent]]
+name = "whether a thing is in a better condition than the one in the hand"
+tile = "#12/ConditionInfo/CNDArrows"

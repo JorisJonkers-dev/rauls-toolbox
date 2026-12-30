@@ -6,11 +6,14 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use nvdata_resolve::FormId;
+use nvsim_ai::Seat;
 use nvsim_ai::forms::placed;
-use nvsim_core::{Access, FormKind, Forms, Projection as _, Tick};
+use nvsim_ai::stores::seats::SEATS;
+use nvsim_core::{Access, Change, FormKind, Forms, Projection as _, SimSystem, SystemId, Tick};
 use nvsim_items::CARRIED;
-use nvsim_physics::limp::Limbs;
+use nvsim_physics::limp::{Limbs, On};
 use nvsim_physics::{CellKey, Contents, Rules, Solids, SolidsCache, Thing};
+use nvsim_script::runs_in_a_tick;
 use nvsim_world::forms::cell::CellForm;
 use nvsim_world::forms::land::LandForm;
 use nvsim_world::forms::reference::find;
@@ -23,9 +26,11 @@ use nvsim_world::stores::spaces::{SPACES, space_of};
 use nvsim_world::stores::turns::{TURNS, turn_of};
 use nvsim_world::{CellPlace, Position, Space};
 
+use crate::Event;
+use crate::domains::script::References;
 use crate::models::Models;
 use crate::reads::Reads;
-use crate::skeletons::Skeletons;
+use crate::skeletons::{Bodies, Falls};
 
 /// What is solid in the cells of a game, for everybody who moves a body: the mover, and whoever works out beforehand how a
 /// body will move. All of them share one, so they have the same solids.
@@ -37,18 +42,48 @@ pub struct Ground {
     lands: BTreeMap<CellKey, Contents>,
     models: Arc<Models>,
     cache: Arc<SolidsCache>,
-    skeletons: Skeletons,
+    bodies: Arc<Bodies>,
     rules: Rules,
     index: Mutex<Index>,
 }
 
-/// Which things and which people are in which cell.
+/// Looks at the end of every tick, also while the world rests and none of the others looks.
+///
+/// The stores remember their changes for a second. Whoever looks later goes through everything that is placed, which takes
+/// hundreds of milliseconds in a large game, and a pause or a conversation is longer than a second. While the world rests
+/// next to nothing changes, so a look costs nothing.
+#[derive(Debug)]
+pub struct Looks(pub Arc<Ground>);
+
+impl Looks {
+    /// Its name.
+    pub const ID: SystemId = SystemId("world.who-is-where");
+}
+
+impl SimSystem<Event> for Looks {
+    fn id(&self) -> SystemId {
+        Self::ID
+    }
+
+    fn access(&self) -> Access {
+        Ground::reads(Access::new())
+    }
+
+    fn run(&self, change: &mut Change<'_, Event>) {
+        self.0.look(change);
+    }
+}
+
+/// Which things, which people and which scripts are in which cell.
 #[derive(Debug, Default)]
 struct Index {
     /// Up to the end of this tick everything is known. Nothing before the first look.
     seen: Option<Tick>,
     at: HashMap<FormId, CellKey>,
     cells: HashMap<CellKey, Residents>,
+    /// For whom all is made that their fall needs of the files, and with which pose. It is asked after every tick, and to find
+    /// out who somebody is takes much longer than this.
+    ready: HashMap<FormId, Option<FormId>>,
 }
 
 #[derive(Debug, Default)]
@@ -56,12 +91,20 @@ struct Residents {
     /// What could be solid.
     things: BTreeSet<FormId>,
     people: BTreeSet<FormId>,
+    /// Those of any kind whose script has something to run in a tick.
+    scripted: BTreeSet<FormId>,
     /// The solid things as the mover wants them, until one of them is different. It is cheap to compare a list with
     /// itself, so the mover gets the same one every tick.
     list: Option<Arc<[Thing]>>,
 }
 
-/// Which list of a cell a reference is in.
+/// In which lists of a cell a reference is. It follows from the forms, so it never changes.
+#[derive(Debug, Clone, Copy)]
+struct Lists {
+    kind: Option<Kind>,
+    has_script: bool,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Kind {
     Thing,
@@ -71,11 +114,12 @@ enum Kind {
 impl Ground {
     /// That of these plugins. No thing is solid before the [`Models`] know where the files are.
     pub fn of(forms: Forms<'_>) -> Self {
+        let models = Arc::<Models>::default();
         Self {
             lands: lands(forms),
-            models: Arc::default(),
+            bodies: Arc::new(Bodies::new(Arc::clone(&models))),
+            models,
             cache: Arc::default(),
-            skeletons: Skeletons::default(),
             rules: Rules::default(),
             index: Mutex::default(),
         }
@@ -91,9 +135,23 @@ impl Ground {
         &self.cache
     }
 
+    /// What the files say of whoever falls down.
+    pub const fn bodies(&self) -> &Arc<Bodies> {
+        &self.bodies
+    }
+
     /// What the body of somebody consists of when they fall down.
     pub fn limbs(&self, forms: Forms<'_>, id: FormId) -> Option<Arc<Limbs>> {
-        self.skeletons.of(&self.models, forms, id)
+        self.bodies.limbs(&Falls::of(forms, id, None)?)
+    }
+
+    /// What somebody has fallen off who had this seat, and how they were bent there.
+    pub fn fell_off(&self, forms: Forms<'_>, id: FormId, seat: &Seat) -> On {
+        let falls = Falls::of(forms, id, Some(seat));
+        On {
+            thing: seat.furniture,
+            posture: falls.and_then(|falls| self.bodies.posture(falls)),
+        }
     }
 
     /// How a body moves.
@@ -112,10 +170,25 @@ impl Ground {
         self.index().look(now);
     }
 
-    /// Forgets who is where, and with it every list of what is solid that was worked out. The stores are others now, or
-    /// the models are readable now, and neither says what is different.
-    pub fn forget(&self) {
-        *self.index() = Index::default();
+    /// Forgets what the models were asked for: every list of what is solid, and for whom all is there to fall. The models
+    /// are readable now, and nothing before says so. Who is where stays, because that is not in the files.
+    pub fn forget_solids(&self) {
+        let mut index = self.index();
+        for cell in index.cells.values_mut() {
+            cell.list = None;
+        }
+        index.ready.clear();
+    }
+
+    /// Finds out anew who is where, which goes through everything that is placed. That is for a game that starts and for stores
+    /// that are others now, because they do not say what is different. No tick has to do it then. It is called between two
+    /// ticks.
+    pub fn begin_again(&self, now: &impl Reads) {
+        let mut index = self.index();
+        *index = Index::default();
+        index.look(now);
+        // Nothing more changes in the last tick, and after a load the stores remember nothing before its end.
+        index.seen = Some(now.now());
     }
 
     /// The people and the creatures in a cell who are switched on, players too, in the order of the ids.
@@ -125,6 +198,19 @@ impl Ground {
         let there = there.flat_map(|cell| cell.people.iter().copied());
         let disabled = now.store(DISABLED);
         there.filter(|id| is_enabled(disabled, *id)).collect()
+    }
+
+    /// Everything near a player whose script runs in a tick, in the order of the ids. What is switched off is there too, and
+    /// so are the players themselves. How long this takes does not depend on how many there are elsewhere.
+    pub fn scripted(&self, near: &Near) -> Vec<FormId> {
+        let index = self.index();
+        let cells = near.places().filter_map(|it| index.cells.get(&key_of(it)));
+        // A reference is in one cell.
+        let mut there: Vec<_> = cells
+            .flat_map(|cell| cell.scripted.iter().copied())
+            .collect();
+        there.sort_unstable();
+        there
     }
 
     /// The solids of a cell and of those around it.
@@ -177,6 +263,31 @@ impl Ground {
         unread.into_iter().collect()
     }
 
+    /// What the people of this cell need of the files to fall down, each on the place where they are now, and nobody has made
+    /// yet. That counts for those who are switched off too: a script can switch somebody on who dies in the next moment.
+    pub fn unmade(&self, now: &impl Reads, cell: CellKey) -> Vec<Falls> {
+        let mut index = self.index();
+        let Index { cells, ready, .. } = &mut *index;
+        let people = cells.get(&cell).into_iter().flat_map(|cell| &cell.people);
+        let mut unmade = BTreeSet::new();
+        for id in people {
+            let seat = now.store(SEATS).get(*id);
+            let pose = seat.and_then(|seat| seat.pose);
+            if ready.get(id) == Some(&pose) {
+                continue;
+            }
+            match Falls::of(now.forms(), *id, seat) {
+                Some(falls) if self.bodies.lacks(&falls) => {
+                    unmade.insert(falls);
+                }
+                _ => {
+                    ready.insert(*id, pose);
+                }
+            }
+        }
+        unmade.into_iter().collect()
+    }
+
     /// The cells into which the doors of this cell lead.
     pub fn behind_doors(&self, now: &impl Reads, cell: CellKey) -> Vec<CellKey> {
         let index = self.index();
@@ -226,46 +337,68 @@ impl Index {
         if cell.is_none() && before.is_none() {
             return;
         }
-        let Some(kind) = kind_of(now.forms(), id) else {
+        let lists = Lists::of(now.forms(), id);
+        if lists.are_none() {
             return;
-        };
+        }
         if let Some(before) = before.filter(|before| cell != Some(*before)) {
             self.at.remove(&id);
             if let Some(cell) = self.cells.get_mut(&before) {
-                cell.leaves(kind, id);
+                cell.leaves(lists, id);
             }
         }
         let Some(cell) = cell else {
             return;
         };
         self.at.insert(id, cell);
-        self.cells.entry(cell).or_default().comes(kind, id);
+        self.cells.entry(cell).or_default().comes(lists, id);
+    }
+}
+
+impl Lists {
+    fn of(forms: Forms<'_>, id: FormId) -> Self {
+        Self {
+            kind: kind_of(forms, id),
+            has_script: runs_in_a_tick::<References>(forms, id),
+        }
+    }
+
+    const fn are_none(self) -> bool {
+        self.kind.is_none() && !self.has_script
     }
 }
 
 impl Residents {
     /// It is here, and may have been before.
-    fn comes(&mut self, kind: Kind, id: FormId) {
-        match kind {
-            Kind::Person => {
+    fn comes(&mut self, lists: Lists, id: FormId) {
+        match lists.kind {
+            Some(Kind::Person) => {
                 self.people.insert(id);
             }
-            Kind::Thing => {
+            Some(Kind::Thing) => {
                 self.things.insert(id);
                 self.list = None;
             }
+            None => {}
+        }
+        if lists.has_script {
+            self.scripted.insert(id);
         }
     }
 
-    fn leaves(&mut self, kind: Kind, id: FormId) {
-        match kind {
-            Kind::Person => {
+    fn leaves(&mut self, lists: Lists, id: FormId) {
+        match lists.kind {
+            Some(Kind::Person) => {
                 self.people.remove(&id);
             }
-            Kind::Thing => {
+            Some(Kind::Thing) => {
                 self.things.remove(&id);
                 self.list = None;
             }
+            None => {}
+        }
+        if lists.has_script {
+            self.scripted.remove(&id);
         }
     }
 }

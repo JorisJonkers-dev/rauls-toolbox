@@ -13,5 +13,6 @@ fn main() -> io::Result<()> {
     modules(&src.join("stores"), "register", "nvsim_core::Start<'_>")?.emit("stores.rs")?;
     let events = src.join("events");
     let joined = joined_enum(&events, "AiEvent", "Event")?;
-    declared(&events)?.and(&joined).emit("events.rs")
+    declared(&events)?.and(&joined).emit("events.rs")?;
+    declared(&src.join("rows"))?.emit("rows.rs")
 }

@@ -75,6 +75,8 @@ pub(crate) enum From {
     Me,
     Parent,
     Before,
+    /// The first tile directly inside.
+    Inside,
     Sibling(NameId),
     Child(NameId),
     Screen,
@@ -91,6 +93,7 @@ impl From {
             Self::Me
             | Self::Parent
             | Self::Before
+            | Self::Inside
             | Self::Screen
             | Self::Io
             | Self::Grandparent
@@ -235,18 +238,28 @@ impl Maker<'_> {
             Some(wanted) => Operand::Source(sources.place(wanted)),
             None => self.value(element.content()),
         };
-        let steps: Vec<_> = element
-            .children()
-            .filter_map(|child| match child.kind() {
-                Kind::Operator(operator) => {
-                    *count += 1;
-                    let with = self.series(child, sources, count);
-                    let with = with.unwrap_or_else(|| self.operand(child, sources, count));
-                    Some((operator, with))
-                }
-                _ => None,
-            })
-            .collect();
+        let mut steps = Vec::new();
+        for child in element.children() {
+            let Kind::Operator(operator) = child.kind() else {
+                continue;
+            };
+            *count += 1;
+            let with = self.series(child, sources, count);
+            let with = with.unwrap_or_else(|| self.operand(child, sources, count));
+            let rounds = matches!(
+                operator,
+                Operator::Floor | Operator::Ceil | Operator::Round | Operator::Abs
+            );
+            let is_first = steps.is_empty() && matches!(start, Operand::Nothing);
+            if rounds && is_first && !matches!(with, Operand::Nothing) {
+                // Nothing is there yet that it could round, so it is its own content (C75).
+                *count += 1;
+                steps.push((Operator::Copy, with));
+                steps.push((operator, Operand::Nothing));
+            } else {
+                steps.push((operator, with));
+            }
+        }
         if steps.is_empty() {
             start
         } else {
@@ -296,7 +309,8 @@ impl Maker<'_> {
             Source::Parent => From::Parent,
             Source::Sibling(None) => From::Before,
             Source::Sibling(Some(tile)) => From::Sibling(name(tile)),
-            Source::Child(tile) => From::Child(name(tile)),
+            Source::Child(None) => From::Inside,
+            Source::Child(Some(tile)) => From::Child(name(tile)),
             Source::Screen => From::Screen,
             Source::Io => From::Io,
             Source::Grandparent => From::Grandparent,

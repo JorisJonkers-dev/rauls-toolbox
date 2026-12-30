@@ -115,6 +115,7 @@ pub struct Solids {
 /// What is solid of a thing.
 #[derive(Debug, Clone)]
 struct Solid {
+    id: FormId,
     /// Where the thing stands.
     at: [f32; 3],
     turn: Rotation,
@@ -182,6 +183,17 @@ impl Solids {
     ///
     /// Neighbours have the points on their border both, and both get the same bits here. So there is no gap between them.
     pub(crate) fn near<'a>(&'a self, eye: [f32; 3], area: &Aabb, into: &mut Vec<Piece<'a>>) {
+        self.near_apart(eye, area, None, [into, &mut Vec::new()]);
+    }
+
+    /// The same with the pieces of one thing apart: they come into the second list.
+    pub(crate) fn near_apart<'a>(
+        &'a self,
+        eye: [f32; 3],
+        area: &Aabb,
+        thing: Option<FormId>,
+        [into, apart]: [&mut Vec<Piece<'a>>; 2],
+    ) {
         let [west, south] = self.cell.corner();
         let from_corner = Vector::new(eye[0] - west, eye[1] - south, eye[2]);
         // One unit more on each side, for what is lost in the rounding of numbers.
@@ -189,8 +201,11 @@ impl Solids {
         self.ground(eye, &here, area, into);
         let mut found: Vec<u32> = self.tree.intersect_aabb(&here).collect();
         found.sort_unstable();
-        for number in 0..found.len() {
-            let solid = &self.things[found[number] as usize];
+        for at in 0..found.len() {
+            let number = found[at];
+            let solid = &self.things[number as usize];
+            let is_apart = thing.is_some_and(|thing| solid.id == thing);
+            let into = if is_apart { &mut *apart } else { &mut *into };
             let pose = solid.seen_from(eye);
             match &solid.form {
                 Form::Block { half, .. } => into.push(Piece::Block(pose, Cuboid::new(*half))),
@@ -298,7 +313,12 @@ impl Solid {
         };
         let at = thing.at;
         let is_sound = turn.is_finite() && Vector::from_array(at).is_finite();
-        is_sound.then_some(Self { at, turn, form })
+        is_sound.then_some(Self {
+            id: thing.id,
+            at,
+            turn,
+            form,
+        })
     }
 
     /// Where its shapes stand, or the middle of its box.

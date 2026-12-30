@@ -127,9 +127,12 @@ impl Lies {
     }
 }
 
-/// The tiles whose material differs: their textures, one for each slot, whether they have the flag for a spot of light, and
-/// their numbers.
-fn different() -> [Vec<([&'static str; 3], bool, Material)>; 2] {
+/// A tile whose material differs: its textures, one for each slot, whether it has the flag for a spot of light, and its
+/// numbers.
+type Tile = ([&'static str; 3], bool, Material);
+
+/// The tiles whose material differs, in two rows.
+fn different() -> [Vec<Tile>; 2] {
     let spot = |glossiness, specular| Material {
         glossiness,
         specular,
@@ -180,6 +183,10 @@ const GREY: Vec3 = Vec3::splat(HALF_STORED);
 const HALF_STORED: f32 = 0.215_861;
 
 /// A tile without light that is mixed with what is under it.
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "each bool is one switch of a tile"
+)]
 struct Mixed {
     /// The number of what it is multiplied with, and that of what is behind it.
     factors: [u16; 2],

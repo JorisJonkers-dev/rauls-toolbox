@@ -3,7 +3,8 @@
 use nvdata_testkit::menu::screens::{self, Hand};
 
 use super::*;
-use crate::screens::{pause, settings, start};
+use crate::screens::wrist::Section;
+use crate::screens::{display, pause, settings, start};
 use crate::tiles::tests::{Folder, bindings};
 
 /// Every part of the menus of ours that a player can use has to be named, or nobody asks for its tile.
@@ -11,7 +12,37 @@ use crate::tiles::tests::{Folder, bindings};
 fn every_file_names_the_parts_of_its_menu_and_invents_no_tile() {
     for game in [Game::NewVegas, Game::Fallout3] {
         let all = Bindings::of(game);
-        assert_eq!(all.menus().count(), 3);
+        assert_eq!(all.menus().count(), 7);
+        // Nothing in the display can be used. Every part of it has a tile, and some of what the file shows is not there yet.
+        let binding = all.get(&display::id()).unwrap();
+        assert_eq!(binding.file, "menus/main/hud_main_menu.xml");
+        let model = survey::as_at_first(game, &display::id()).unwrap();
+        for node in model.nodes.iter().skip(1) {
+            let id = node.id.as_str();
+            assert!(binding.parts.iter().any(|bound| bound.part == id), "{id}");
+        }
+        assert!(binding.absent.len() > 10);
+        for section in Section::ALL {
+            let binding = all.get(&section.id()).unwrap();
+            assert!(binding.file.starts_with("menus/main/"));
+            assert_eq!(binding.unknown(), 0, "{section:?}");
+            // Whatever a player can use there has a tile, or a place that the engine gives it.
+            let model = survey::as_at_first(game, &section.id()).unwrap();
+            for node in model
+                .nodes
+                .iter()
+                .skip(1)
+                .filter(|node| node.action.is_some())
+            {
+                let id = node.id.as_str();
+                let is_row = binding.lists.iter().any(|list| {
+                    let mut around = model.nodes.iter().filter(|node| list.is(node.id.as_str()));
+                    around.any(|node| node.children.iter().any(|child| child.as_str() == id))
+                });
+                let is_ours = binding.ours.iter().any(|ours| ours.part == id);
+                assert!(is_row || is_ours, "{section:?}: {id}");
+            }
+        }
         for menu in [start::id(), pause::id(), settings::id()] {
             let binding = all.get(&menu).unwrap();
             assert_eq!(binding.file, "menus/options/start_menu.xml");
@@ -99,6 +130,34 @@ fn the_survey_of_a_made_up_game_counts_what_is_in_its_files() {
 }
 
 #[test]
+fn the_survey_says_what_a_file_has_and_nobody_can_say_yet() {
+    let menu = screens::display(Hand::Right);
+    let folder = Folder::of(std::slice::from_ref(&menu));
+    let model = survey::as_at_first(Game::NewVegas, &display::id()).unwrap();
+    let binding = Binding::read(&menu.binding).unwrap();
+    let survey = survey_of(Game::NewVegas, &model, &binding, folder.as_ref());
+    assert_eq!(survey.absent, ["how loud the bell is"]);
+    assert_eq!((survey.refused, survey.given_in_vain), (None, 0));
+}
+
+#[test]
+fn the_survey_opens_every_section_of_the_wrist_computer() {
+    for hand in [Hand::Left, Hand::Right] {
+        let menus = screens::wrist(hand);
+        let folder = Folder::of(&menus);
+        let all = bindings(&menus);
+        for section in Section::ALL {
+            let id = section.id();
+            let model = survey::as_at_first(Game::NewVegas, &id).unwrap();
+            let binding = all.get(&id).unwrap();
+            let survey = survey_of(Game::NewVegas, &model, binding, folder.as_ref());
+            assert_eq!(survey.refused, None, "{section:?}");
+            assert!(survey.parts_known > 0, "{section:?}: {survey:?}");
+        }
+    }
+}
+
+#[test]
 fn the_survey_finds_parts_that_are_nowhere_or_over_each_other() {
     let mut menu = screens::start(Hand::Right);
     menu.binding = menu.binding.replace("#103", "#102").replace("#105", "#999");
@@ -112,8 +171,8 @@ fn the_survey_finds_parts_that_are_nowhere_or_over_each_other() {
     let folder = Folder::of(&[menu.clone()]);
     folder.put(menu.file, text.into_bytes());
     let model = survey::as_at_first(Game::NewVegas, &start::id()).unwrap();
-    // Two of the three have no tile. A path goes from the menu down, and leaves nothing out.
-    for tile in ["entries/entry", "entry", "#998"] {
+    // Two of the three have no tile. A path can begin one step below the menu, and leaves nothing out after that.
+    for tile in ["entry", "entries/nobody/entry", "#998"] {
         let given = format!("\n[[given]]\ntile = \"{tile}\"\nsets = {{ alpha = 0 }}\n");
         menu.binding.push_str(&given);
     }
@@ -143,4 +202,17 @@ fn a_folder_without_the_file_and_one_with_another_menu_in_it_are_refused() {
         (found.refused, found.targets),
         (Some("a part has no tile"), 7)
     );
+}
+
+#[test]
+fn a_page_of_the_wrist_computer_without_contents_says_so_at_one_place_and_in_one_font() {
+    let mut places = Vec::new();
+    for section in [Section::Stats, Section::Data] {
+        let all = Bindings::of(Game::NewVegas);
+        let ours = &all.get(&section.id()).unwrap().ours;
+        let empty = ours.iter().filter(|ours| ours.part.starts_with("none "));
+        places.extend(empty.map(|ours| (ours.across, ours.down, ours.width, ours.font)));
+    }
+    assert_eq!(places.len(), 7);
+    assert!(places.iter().all(|place| *place == places[0]), "{places:?}");
 }

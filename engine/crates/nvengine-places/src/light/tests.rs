@@ -4,6 +4,7 @@
 
 use bevy::math::Vec3;
 use bevy::time::TimeUpdateStrategy;
+use nvdata_testkit::plugin_file::RecordSpec;
 use nvengine_actors::ActorPlugins;
 use nvengine_assets::AssetPlugins;
 use nvengine_input::InputPlugins;
@@ -349,7 +350,12 @@ fn the_first_frame_behind_a_door_has_the_light_of_the_room() {
 
 /// A game without a lamp: only its ticks count here.
 fn game() -> RunningGame {
-    let plugins = Plugins::new(&[("Base.esm", &[], &[])]);
+    game_with(&[])
+}
+
+/// A game with these records.
+fn game_with(records: &[RecordSpec]) -> RunningGame {
+    let plugins = Plugins::new(&[("Base.esm", &[], records)]);
     let setup = Setup {
         order: plugins.order().clone(),
         records: plugins.records(),
@@ -360,6 +366,31 @@ fn game() -> RunningGame {
     };
     let started = Simulation::start(setup, |plugin| plugins.open(plugin));
     RunningGame::new(started.unwrap().0)
+}
+
+#[test]
+fn a_lamp_that_somebody_carries_shines_where_he_is_and_to_all_sides() {
+    // It lasts for ever, reaches ten metres and marks nothing. After its colour come the marks, the exponent and the field of view.
+    let numbers = [
+        (-1_i32).to_le_bytes(),
+        700_u32.to_le_bytes(),
+        [255, 0, 255, 0],
+        [0; 4],
+        1.0_f32.to_le_bytes(),
+        90.0_f32.to_le_bytes(),
+        [0; 4],
+        [0; 4],
+    ];
+    let lamp = RecordSpec::new(b"LIGH", 0x20).sub(b"DATA", &numbers.concat());
+    let lamp = lamp.sub(b"FNAM", &0.5_f32.to_le_bytes());
+    let game = game_with(&[lamp]);
+    let forms = game.world().stores().forms();
+    let at = Vec3::new(3.0, 1.5, -2.0);
+    let light = carried(forms, id(0, 0x20), at).expect("it is a lamp");
+    assert_eq!((light.place, light.radius), (at, 10.0));
+    assert_eq!(light.colour, Vec3::new(0.5, 0.0, 0.5));
+    assert!(!light.shadow && light.spot.is_none());
+    assert!(carried(forms, id(0, 0x21), at).is_none());
 }
 
 #[test]

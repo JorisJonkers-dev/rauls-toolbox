@@ -216,7 +216,6 @@ impl Laid {
 
 /// A text on the screen.
 #[derive(Debug)]
-#[expect(dead_code, reason = "a test that fails says what it is and where")]
 struct Written {
     text: String,
     place: Rect,
@@ -546,5 +545,6 @@ fn only_what_is_other_than_before_is_touched() {
 }
 
 mod arranged;
+mod display;
 mod from_files;
 mod saves;

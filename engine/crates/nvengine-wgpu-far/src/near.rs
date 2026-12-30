@@ -17,7 +17,7 @@ use bevy::image::Image;
 use bevy::math::{Vec2, Vec3Swizzles};
 use bevy::render::storage::ShaderBuffer;
 use nvengine_assets::{AssetLoader, TextureKind};
-use nvengine_render::{CellId, GroundState, LandTexture, QuarterState, Scene};
+use nvengine_render::{CellId, GroundState, LandTexture, OnTheCard, QuarterState, Scene};
 
 /// The fields of the map along one side, as in `look.wesl`. The largest `world.cells-around` needs 70.
 const SIDE: usize = 96;
@@ -159,6 +159,7 @@ pub fn follow(
     mut near: ResMut<'_, NearGround>,
     mut images: ParamSet<'_, '_, (AssetLoader<'_, Image>, Res<'_, Assets<Image>>)>,
     mut buffers: ResMut<'_, Assets<ShaderBuffer>>,
+    mut card: Option<ResMut<'_, OnTheCard>>,
 ) {
     let ground = &scene.frame().ground;
     let changed = ground.changed().len() > 0;
@@ -181,7 +182,13 @@ pub fn follow(
     *waits = false;
     let there = images.p1();
     for quarter in cells.values_mut().flat_map(|cell| &mut cell.waits) {
-        quarter.retain(|picture| !there.contains(picture));
+        // The card has to have a picture too: until then the backend draws nothing of the quarter, and the far land stays.
+        quarter.retain(|picture| {
+            // The card is asked in every case, because `has` takes in what the backend said. Without a backend that says what
+            // the card has, a picture that is there counts as on the card, as before.
+            let on_card = card.as_mut().is_none_or(|card| card.has(picture));
+            !there.contains(picture) || !on_card
+        });
         *waits |= !quarter.is_empty();
     }
     let now = Map::of(cells.values());
@@ -195,6 +202,12 @@ pub fn follow(
 
 #[cfg(test)]
 mod tests {
+    use std::sync::mpsc;
+
+    use bevy::ecs::system::RunSystemOnce;
+    use nvdata_resolve::FormId;
+    use nvengine_assets::{GameFiles, Loads};
+
     use super::*;
 
     /// A cell of 60 metres whose south-west corner is there: east and south, as so many cells.
@@ -248,5 +261,77 @@ mod tests {
     fn without_ground_the_far_land_is_whole() {
         let map = Map::of(std::iter::empty());
         assert_eq!(map.rows, [[0; WORDS]; SIDE]);
+    }
+
+    /// A world with what `follow` reads, and an empty near ground.
+    fn world() -> World {
+        let mut world = World::new();
+        world.insert_resource(Scene::default());
+        world.insert_resource(GameFiles::default());
+        world.init_resource::<Assets<Image>>();
+        world.init_resource::<Loads<Image>>();
+        world.init_resource::<Assets<ShaderBuffer>>();
+        let near = NearGround::from_world(&mut world);
+        world.insert_resource(near);
+        world
+    }
+
+    /// The one cell of these tests.
+    fn cell_id() -> CellId {
+        CellId(FormId::from_parts(0, 1).expect("it is a small number"))
+    }
+
+    /// Puts the cell, whose first quarter waits for these pictures, into the near ground, and runs `follow` once.
+    fn follow_one(world: &mut World, pictures: &[Handle<Image>]) {
+        let cell = Cell {
+            corners: [Vec2::ZERO, Vec2::new(60.0, -60.0)],
+            waits: [pictures.to_vec(), Vec::new(), Vec::new(), Vec::new()],
+        };
+        {
+            let mut near = world.resource_mut::<NearGround>();
+            near.cells.insert(cell_id(), cell);
+            near.waits = true;
+        }
+        world.run_system_once(follow).unwrap();
+    }
+
+    /// What the first quarter of the cell still waits for.
+    fn waits_of(world: &World) -> &[Handle<Image>] {
+        let near = world.resource::<NearGround>();
+        &near.cells.get(&cell_id()).expect("the cell is there").waits[0]
+    }
+
+    #[test]
+    fn a_quarter_waits_until_the_card_has_its_pictures() {
+        let mut world = world();
+        let (there, on_card, neither) = {
+            let mut images = world.resource_mut::<Assets<Image>>();
+            let there = images.add(Image::default());
+            let on_card = images.add(Image::default());
+            let neither = images.reserve_handle();
+            (there, on_card, neither)
+        };
+        let (said, hears) = mpsc::channel();
+        world.insert_resource(OnTheCard::hears(hears));
+        said.send(on_card.id()).expect("the other end hears");
+        follow_one(&mut world, &[there.clone(), on_card, neither.clone()]);
+
+        // There and not on the card, and neither: both wait still. Only what the card has is drawn.
+        assert_eq!(waits_of(&world), [there, neither].as_slice());
+        assert_eq!(world.resource::<NearGround>().waiting(), 1);
+    }
+
+    #[test]
+    fn without_a_backend_being_there_counts_as_on_the_card() {
+        let mut world = world();
+        let (there, neither) = {
+            let mut images = world.resource_mut::<Assets<Image>>();
+            (images.add(Image::default()), images.reserve_handle())
+        };
+        follow_one(&mut world, &[there, neither.clone()]);
+
+        // As before the card was asked: what is there is drawn, and what is not there waits.
+        assert_eq!(waits_of(&world), [neither].as_slice());
+        assert_eq!(world.resource::<NearGround>().waiting(), 1);
     }
 }

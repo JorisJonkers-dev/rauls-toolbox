@@ -13,6 +13,9 @@
 //! What a mod adds is a tile that can be clicked and that no part is bound to. [`FileMenus::with_added`] makes a button of the
 //! menu for each, and [`FileMenus::press`] tells the tile that it was clicked.
 //!
+//! Mods also add pieces to a file of somebody else, and say in lists which piece goes where. The pieces are put in while the
+//! file is read, and [`FileMenus::of_mods`] says of each that is not there why.
+//!
 //! When the file is not there, is damaged, or lacks what the menu needs, the menu has our own face, and [`FileMenus::notes`]
 //! says so once.
 
@@ -22,6 +25,7 @@ mod colours;
 mod face;
 mod find;
 mod fonts;
+mod joined;
 mod letters;
 mod read;
 
@@ -31,6 +35,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use nvdata_menu::{MenuDoc, Source};
 use nvplay_contract::game::Game;
+use nvsim_menu::Value;
+use nvsim_menu::join::Joined;
 
 use crate::arrange::{Arrangement, Asked, Faces, Placed};
 use crate::bindings::{Binding, Bindings};
@@ -44,11 +50,13 @@ use face::{Face, TILE};
 
 pub(crate) use art::{Art, Known};
 pub(crate) use face::{Face as FaceOfMenu, Placing, units};
+pub(crate) use joined::plan as joined_by;
 pub(crate) use read::{menu as read_menu, pieces, shared as read_shared};
 
 pub use atlas::{Atlas, InAtlas};
 pub use colours::palette;
 pub use fonts::{FontFiles, GameFont, GameFonts, Read as FontsRead, StandsIn};
+pub use joined::{LIST_OF_THE_ORGANIZER, OfMods};
 pub use read::{MenuFiles, NoFile, Refused};
 
 /// Which face the menus of the engine have.
@@ -140,6 +148,11 @@ impl fmt::Display for Note {
     }
 }
 
+/// Whether there is a tile at this path, as a binding writes it.
+pub(crate) fn has_tile(tree: &nvsim_menu::TileTree, from: nvsim_menu::TileId, path: &str) -> bool {
+    find::tile(tree, from, path).is_some()
+}
+
 /// The problem that a tree of tiles has, as a fixed word.
 pub(crate) const fn tree_problem(problem: nvsim_menu::TreeProblem) -> &'static str {
     match problem {
@@ -150,10 +163,7 @@ pub(crate) const fn tree_problem(problem: nvsim_menu::TreeProblem) -> &'static s
 }
 
 /// The values that all menus share, when this one reads any.
-pub(crate) fn shared_by<'a, E>(
-    doc: &MenuDoc,
-    shared: Result<&'a MenuDoc, E>,
-) -> Result<Option<&'a MenuDoc>, E> {
+pub(crate) fn shared_by<T, E>(doc: &MenuDoc, shared: Result<T, E>) -> Result<Option<T>, E> {
     let mut elements = doc.elements();
     if elements.any(|element| element.source() == Some(Source::Globals)) {
         shared.map(Some)
@@ -185,10 +195,20 @@ fn wears(menu: &MenuId) -> bool {
 #[derive(Debug, Default)]
 struct State {
     which: WhichFace,
+    /// What mods add to the menus, once the first one was read.
+    joined: Option<Arc<Joined>>,
+    /// The pieces that went into a menu or were tried there, by their numbers.
+    went_in: BTreeSet<usize>,
+    /// What is to be said of it and was not yet.
+    of_mods: Vec<OfMods>,
+    /// What was said of it. A file that several menus put in is said once.
+    said_of_mods: Vec<OfMods>,
     /// The menu files that were read, by their path. A menu that opens again is not read again.
     read: BTreeMap<String, read::Read>,
     /// The values that they share.
     shared: Option<read::Read>,
+    /// What a menu reads of another one that was not open, by the names of the menu and the value.
+    beside: BTreeMap<(String, String), Option<Value>>,
     known: Known,
     /// The menus that are open or were.
     faces: BTreeMap<MenuId, Face>,
@@ -213,6 +233,16 @@ impl State {
         self.note(asked.menu, file, why.cloned(), false);
     }
 
+    /// Keeps what is to be said of what mods bring, each thing once.
+    fn say_of_mods(&mut self, all: &[OfMods]) {
+        for what in all {
+            if !self.said_of_mods.contains(what) {
+                self.said_of_mods.push(what.clone());
+                self.of_mods.push(what.clone());
+            }
+        }
+    }
+
     fn note(&mut self, menu: &MenuId, file: &str, why: Option<Why>, is_dressed: bool) {
         let now = (why, is_dressed);
         if self.said.get(menu) != Some(&now) {
@@ -226,6 +256,9 @@ impl State {
         }
     }
 }
+
+/// The file of a menu, and the one that it shares with others.
+type FilesOfMenu = (Arc<MenuDoc>, Option<Arc<MenuDoc>>);
 
 /// The menus of the engine out of the menu files of a game, beside our own.
 ///
@@ -345,6 +378,12 @@ impl FileMenus {
         std::mem::take(&mut self.state().notes)
     }
 
+    /// What mods bring to the menus that were read since the last call, and that is not there as its author meant it.
+    #[must_use]
+    pub fn of_mods(&self) -> Vec<OfMods> {
+        std::mem::take(&mut self.state().of_mods)
+    }
+
     /// Whether this menu is to have the face of its file.
     fn wants_the_file(&self, binding: &Binding, state: &mut State) -> bool {
         match state.which {
@@ -353,14 +392,42 @@ impl FileMenus {
             WhichFace::Auto => {
                 // What a file puts in is only known when it was read. One whose tiles nobody knows is read too: whoever
                 // wonders where the mod is finds the reason in the log.
-                self.read(&binding.file, &mut state.read).is_of_a_mod
+                self.read(&binding.file, state).is_of_a_mod
             }
         }
     }
 
-    fn read<'s>(&self, file: &str, all: &'s mut BTreeMap<String, read::Read>) -> &'s read::Read {
-        let read = all.entry(file.to_owned());
-        read.or_insert_with_key(|file| read::menu(self.files.as_ref(), file))
+    fn read<'s>(&self, file: &str, state: &'s mut State) -> &'s read::Read {
+        if !state.read.contains_key(file) {
+            let joined = self.joined(state);
+            let read = read::menu(self.files.as_ref(), file, &joined);
+            state.say_of_mods(&read.of_mods);
+            let added = read.doc.iter().flat_map(|doc| doc.added());
+            state.went_in.extend(added.map(|added| added.number));
+            state.read.insert(file.to_owned(), read);
+            if self
+                .bindings
+                .files()
+                .all(|file| state.read.contains_key(file))
+            {
+                let files = self.files.as_ref();
+                state.say_of_mods(&joined::of_all_menus(&joined, files, &state.went_in));
+            }
+        }
+        &state.read[file]
+    }
+
+    /// What mods add to the menus. It is worked out once.
+    fn joined(&self, state: &mut State) -> Arc<Joined> {
+        if let Some(joined) = &state.joined {
+            return Arc::clone(joined);
+        }
+        let files = self.files.as_ref();
+        let joined = Arc::new(joined::plan(files));
+        let drawn: Vec<_> = self.bindings.files().collect();
+        state.say_of_mods(&joined::of_the_plan(&joined, files, &drawn));
+        state.joined = Some(Arc::clone(&joined));
+        joined
     }
 
     /// A menu in our arrangement and in the look of the file with the settings, as long as the player has the modern look. Nothing
@@ -372,7 +439,7 @@ impl FileMenus {
         }
         let binding = self.bindings.get(&settings::id())?;
         let wears = binding.outfit.as_ref()?;
-        let read = self.read(&binding.file, &mut state.read);
+        let read = self.read(&binding.file, state);
         if read.is_of_a_mod && *asked.menu == settings::id() {
             return None;
         }
@@ -399,15 +466,60 @@ impl FileMenus {
 
     /// The tiles of a menu file as they are when its menu opens.
     fn new_face(&self, binding: &Arc<Binding>, state: &mut State) -> Result<Face, Why> {
-        let read = self.read(&binding.file, &mut state.read);
-        let doc = Arc::clone(read.doc.as_ref().map_err(|why| Why::File(*why))?);
-        let shared = state
-            .shared
-            .get_or_insert_with(|| read::shared(self.files.as_ref()));
-        let shared = shared.doc.as_deref();
-        let shared = shared_by(&doc, shared).map_err(|why| Why::Shared(*why))?;
-        let face = Face::new(&doc, shared, Arc::clone(binding));
+        let mut others = BTreeMap::new();
+        let (doc, shared) = self.files_of(binding, state)?;
+        let mut beside =
+            |menu: &str, name: &str| self.of_another_menu(menu, name, &mut others, state);
+        let face = Face::new(&doc, shared.as_deref(), &mut beside, Arc::clone(binding));
         face.map_err(|problem| Why::Tiles(tree_problem(problem)))
+    }
+
+    /// The file of a menu, and the one that it shares with all others when it reads something of it.
+    fn files_of(&self, binding: &Binding, state: &mut State) -> Result<FilesOfMenu, Why> {
+        let read = self.read(&binding.file, state);
+        let doc = Arc::clone(read.doc.as_ref().map_err(|why| Why::File(*why))?);
+        if state.shared.is_none() {
+            let joined = self.joined(state);
+            let shared = read::shared(self.files.as_ref(), &joined);
+            state.say_of_mods(&shared.of_mods);
+            state.shared = Some(shared);
+        }
+        let missing = Err(&Refused::NoFile(NoFile::Missing));
+        let shared = state.shared.as_ref();
+        let shared = shared.map_or(missing, |shared| shared.doc.as_ref());
+        let shared = shared_by(&doc, shared).map_err(|why| Why::Shared(*why))?;
+        let shared = shared.map(Arc::clone);
+        Ok((doc, shared))
+    }
+
+    /// What another menu of the game has under this name (C73 of `specs/menus/menu-files.md`): as it is there when that menu was
+    /// open, and otherwise as its file says. `built` has the tiles of such files while a menu is made.
+    fn of_another_menu(
+        &self,
+        menu: &str,
+        name: &str,
+        built: &mut BTreeMap<String, Option<Face>>,
+        state: &mut State,
+    ) -> Option<Value> {
+        let key = (menu.to_owned(), name.to_owned());
+        let is_it =
+            |(_, binding): &(&MenuId, &Arc<Binding>)| joined::menu_of(&binding.file) == menu;
+        let (id, binding) = self.bindings.iter().find(is_it)?;
+        if let Some(face) = state.faces.get_mut(id) {
+            return face.of_the_menu(name);
+        }
+        // What was kept of the file counts only while the menu has no face of its own.
+        if let Some(value) = state.beside.get(&key) {
+            return value.clone();
+        }
+        let face = built.entry(menu.to_owned()).or_insert_with(|| {
+            let (doc, shared) = self.files_of(binding, state).ok()?;
+            let none = &mut |_: &str, _: &str| None;
+            Face::new(&doc, shared.as_deref(), none, Arc::clone(binding)).ok()
+        });
+        let value = face.as_mut().and_then(|face| face.of_the_menu(name));
+        state.beside.insert(key, value.clone());
+        value
     }
 
     /// The arrangement out of the file.

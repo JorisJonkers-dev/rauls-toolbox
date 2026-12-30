@@ -11,13 +11,16 @@ use nvsim_menu::{TileId, TileTree, What};
 use super::{Binding, Bindings};
 use crate::arrange::Asked;
 use crate::looks::GameLook;
-use crate::model::{MenuId, Owner, UiAction, UiModel};
+use crate::model::{MenuId, NodeId, Owner, UiAction, UiModel};
+use crate::moment::When;
 use crate::outfit::Outfit;
 use crate::places::Rect;
+use crate::screens::display::{self, Display};
 use crate::screens::pause::May;
+use crate::screens::wrist::{self, Figure, Known, List, Section, Sort, Thing};
 use crate::screens::{pause, settings, start};
-use crate::texts::ENGLISH;
-use crate::tiles::{self, Art, FaceOfMenu, MenuFiles, Placing, Refused, Why};
+use crate::texts::{ENGLISH, Texts};
+use crate::tiles::{self, Art, FaceOfMenu, MenuFiles, OfMods, Placing, Refused, Why};
 use crate::tree::{Limits, UiTree};
 
 /// What the menu file of one menu of ours has. It holds only numbers and fixed words, so whoever gets it can write it down.
@@ -29,6 +32,14 @@ pub struct Survey {
     pub pieces: usize,
     /// Those that it names and that are not there, or were left out for another reason.
     pub pieces_missing: usize,
+    /// The pieces that mods add to it and that its own files do not name.
+    pub added_by_mods: usize,
+    /// Those that mods name for this menu and that are not in it.
+    pub left_out_of_mods: usize,
+    /// How often the pieces of several mods set the same thing of one tile.
+    pub set_by_two_mods: usize,
+    /// The files of the menu that several mods bring whole.
+    pub brought_by_two_mods: usize,
     /// Its elements, those of the pieces included.
     pub elements: usize,
     /// Its tiles.
@@ -77,6 +88,8 @@ pub struct Survey {
     pub circles: usize,
     /// The fonts, the pictures of bars and arrows, and the lines that our arrangement wears and that are not there.
     pub outfit_missing: usize,
+    /// What the file shows and this engine cannot say yet, in the words of the binding.
+    pub absent: Vec<String>,
     /// Why the menu cannot be shown out of the file, or nothing when it can.
     pub refused: Option<&'static str>,
 }
@@ -84,10 +97,14 @@ pub struct Survey {
 impl Survey {
     /// Every number with its name, for a table.
     #[must_use]
-    pub const fn numbers(&self) -> [(&'static str, usize); 25] {
+    pub const fn numbers(&self) -> [(&'static str, usize); 29] {
         [
             ("pieces", self.pieces),
             ("pieces missing", self.pieces_missing),
+            ("pieces added by mods", self.added_by_mods),
+            ("pieces of mods left out", self.left_out_of_mods),
+            ("values set by several mods", self.set_by_two_mods),
+            ("files of several mods", self.brought_by_two_mods),
             ("elements", self.elements),
             ("tiles", self.tiles),
             ("tiles that hear a click", self.targets),
@@ -157,7 +174,38 @@ pub(super) fn as_at_first(game: Game, menu: &MenuId) -> Option<UiModel> {
         },
         ..pause::Pause::default()
     };
+    let display = Display {
+        health: Some([1, 1]),
+        action_points: Some([1, 1]),
+        has_compass: true,
+        has_crosshair: true,
+        line: Some(display::Line {
+            key: "E".to_owned(),
+            does: texts.use_it.to_owned(),
+            name: texts.somebody.to_owned(),
+            is_owned: false,
+        }),
+        messages: vec![texts.all_is_saved.to_owned()],
+    };
+    let known = somebody(texts);
+    let focus = NodeId::from("thing 1");
+    let wrist = |section| {
+        let focus = (section == Section::Items).then_some(&focus);
+        let wrist = wrist::Wrist {
+            section,
+            page: None,
+            focus,
+            sort: Sort::Name,
+            said: Some(texts.wrist.cannot_use),
+            known: &known,
+        };
+        wrist::menu(texts, &wrist)
+    };
     let all = [
+        wrist(Section::Stats),
+        wrist(Section::Items),
+        wrist(Section::Data),
+        display::menu(texts, &display),
         start::menu(texts, &start),
         pause::menu(texts, &pause),
         settings::menu(
@@ -168,6 +216,54 @@ pub(super) fn as_at_first(game: Game, menu: &MenuId) -> Option<UiModel> {
         ),
     ];
     all.into_iter().find(|model| model.id == *menu)
+}
+
+/// Somebody of whom everything is known that the wrist computer can show, except for a map, which is a picture of a game.
+fn somebody(texts: &Texts) -> Known {
+    let name = || texts.somebody.to_owned();
+    let figure = |key: &str| Figure {
+        key: key.to_owned(),
+        name: name(),
+        value: 1,
+        about: name(),
+        picture: None,
+    };
+    let thing = Thing {
+        key: "1".to_owned(),
+        list: List::Weapons,
+        name: name(),
+        many: 1,
+        weight: Some(1.0),
+        value: Some(1),
+        condition: Some(100),
+        picture: None,
+    };
+    Known {
+        name: Some(name()),
+        place: Some(name()),
+        when: Some(When {
+            year: 2000,
+            month: 1,
+            day: 1,
+            weekday: None,
+            hour: 8,
+            minute: 0,
+        }),
+        health: Some([1, 1]),
+        action_points: Some([1, 1]),
+        weight: Some([1, 1]),
+        caps: Some(1),
+        resistance: Some(1),
+        threshold: Some(1),
+        limbs: Some([100; 6]),
+        radiation: Some(1),
+        radiation_resistance: Some(1),
+        // Two figures never have one key, also when one is an attribute and the other a skill.
+        attributes: vec![figure("1")],
+        skills: vec![figure("2")],
+        things: vec![thing],
+        map: None,
+    }
 }
 
 /// What the file of this menu has, by this binding.
@@ -212,17 +308,36 @@ fn look(
     files: &dyn MenuFiles,
     survey: &mut Survey,
 ) -> Result<(), Why> {
-    let doc = tiles::read_menu(files, &binding.file).doc;
-    let doc = doc.map_err(Why::File)?;
+    let joined = tiles::joined_by(files);
+    let read = tiles::read_menu(files, &binding.file, &joined);
+    let doc = read.doc.map_err(Why::File)?;
+    survey.added_by_mods = doc
+        .added()
+        .iter()
+        .filter(|added| added.why.is_none())
+        .count();
+    for what in &read.of_mods {
+        *match what {
+            OfMods::LeftOut(_) | OfMods::NotHere { .. } => &mut survey.left_out_of_mods,
+            OfMods::Both(_) => &mut survey.set_by_two_mods,
+            OfMods::SameFile { .. } => &mut survey.brought_by_two_mods,
+            // They are among the pieces that are missing.
+            OfMods::Lacks { .. } => continue,
+        } += 1;
+    }
     survey.read = true;
     [survey.pieces, survey.pieces_missing] = tiles::pieces(&doc);
     survey.elements = doc.len();
-    let shared = tiles::read_shared(files).doc;
+    let shared = tiles::read_shared(files, &joined).doc;
     let shared = shared.as_deref().map_err(|why| Why::Shared(*why));
     let shared = tiles::shared_by(&doc, shared)?;
-    let face = FaceOfMenu::new(&doc, shared, Arc::new(binding.clone()));
+    let face = FaceOfMenu::new(&doc, shared, &mut |_, _| None, Arc::new(binding.clone()));
     let mut face = face.map_err(|problem| Why::Tiles(tiles::tree_problem(problem)))?;
     survey.given_in_vain = face.in_vain();
+    let menu = face.tree().menu();
+    let absent = binding.absent.iter();
+    let absent = absent.filter(|absent| tiles::has_tile(face.tree(), menu, &absent.tile));
+    survey.absent = absent.map(|absent| absent.name.clone()).collect();
     let mut own = face.tree().clone();
     survey.circles = own.settle().circles.len();
     let all = all_tiles(&own);

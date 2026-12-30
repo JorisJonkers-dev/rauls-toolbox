@@ -22,7 +22,7 @@ fn traits(name: &str, bytes: &[u8]) -> Result<usize, MenuProblem> {
 | `Element` | One element: its `Kind`, its name, the attributes `name`, `src` and `trait`, its content and its line |
 | `Kind` | Object, trait, operator, or unknown. The place decides: directly in an object, a word is an object or a trait, and in a trait it is an operator |
 | `Content` | A number as it is written, a text, or an entity by its name. Which number an entity stands for is not decided here |
-| `Source` | The forms of `src`: a name, `me()`, `parent()`, `sibling()`, `child()`, `screen()`, `io()`, and `grandparent()` and `globals()`, which only the files of the games have |
+| `Source` | The forms of `src`: a name, `me()`, `parent()`, `sibling()`, `child()`, `screen()`, `io()`, and `grandparent()` and `globals()`, which only the files of the games have. Empty brackets can be left out |
 | `Includes` | Where the files come from that a menu puts in |
 | `Limits` | See below |
 | `MenuProblem`, `Note` | Why a file is refused, and what was found in one that is not. `Display` is for the person who can mend the file: it names the file and the element, as one line. `Debug` of every type gives numbers and lengths only, so no text of a game gets into a log |
@@ -30,13 +30,19 @@ fn traits(name: &str, bytes: &[u8]) -> Result<usize, MenuProblem> {
 
 ## What happens with a fault
 
-Files of mods are written by hand. [The spec](../../specs/menus/menu-files.md) says what a right file is. What the original does with a wrong one is not published, so everything here except the first two rows is `[hypothesis]`: whatever has one meaning is read, and what has none is left out alone where that is possible.
+Files of mods are written by hand. [The spec](../../specs/menus/menu-files.md) says what a right file is. What the original does with a wrong one is not published, so everything here except the first two rows and those with a claim is `[hypothesis]`: whatever has one meaning is read, and what has none is left out alone where that is possible.
 
 | Fault | What happens |
 | --- | --- |
-| An element is not closed, is closed while another one is open, or was never opened (C1) | The file is refused, with the line |
+| An object is not closed (C1) | The file is refused, with the line |
 | No `menu` at the top (C4) | The file is refused, unless a piece was asked for |
 | A tag, a comment or a quotation mark has no end | The file is refused: nobody can say where it was meant to end |
+| The first tag of an element has no last mark, and the element is closed right after it, as in `<x</x>` | It is an empty element: that is the only thing it can mean, and the display of New Vegas has one |
+| A closing tag has another name than the element that is open (C67) | That of an object closes the innermost object, with the traits in it that are still open. Any other one closes the innermost trait or operator, or the one with its name |
+| A closing tag has nothing of its sort to close | It is passed over |
+| A trait is closed by its first tag once more, without the slash, as in `<x> 1 <x>` | It is closed there: no trait stands in a trait |
+| A trait has no closing tag | It ends before the first element that cannot stand in it. At most 2,000 tags and texts are looked at to find that out |
+| An element that puts a file in is not closed | It ends where it stands: it never holds anything |
 | Beyond a limit | The file is refused |
 | A file that is put in is missing, refused, would put itself in, or is beyond a limit | That piece is left out, with the reason and the line in it. The menu is read on |
 | More elements at the top beside the menu | The first menu counts. The others stay in the document beside it and belong to nothing |
@@ -62,9 +68,9 @@ Aims of this engine, which say nothing about the original games. Each is checked
 | --- | --- |
 | One file | 2 MiB |
 | All files of a menu together, those that were left out too | 16 MiB |
-| Elements of a menu with all its files | 20,000 |
+| Elements of a menu with all its files | 80,000: the first screen has 38,000 with two well known menu mods |
 | Elements in each other | 64 |
-| Files that a menu puts in | 64, and 8 in each other |
+| Files that a menu puts in, one counted each time | 1,000, and 8 in each other |
 | Notes | 100; further ones are counted |
 
 16 MiB of what costs the most, attributes without a value, are read in 0.4 s on one thread of a Ryzen 7 5800X3D.

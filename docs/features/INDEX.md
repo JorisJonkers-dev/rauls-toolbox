@@ -26,6 +26,7 @@ One line per page, sorted by title.
 - [Generating LOD](lod-generation.md): build the distant view (terrain, water, objects, trees) for a Profile, or for plugins in a folder, with `raul lod`.
 - [Graphics of the engine](graphics.md): see what the new engine draws today, what it will draw, and how its two looks, Original and Enhanced, are meant.
 - [Grass and trees in the engine](engine-plants.md): grass grows where the files of the game say it, gusts of wind run through it, and trees sway.
+- [HUD and menu mods, several at once](hud-and-menu-mods.md): play with several mods that change the display or the menus at the same time, without joining their files by hand, and read in the run log what of each mod is not there and why.
 - [Import from Mod Organizer 2](mo2-import.md): build a new Instance from one Mod Organizer 2 profile, and bring over its custom executables, without writing to the MO2 instance.
 - [Installer packages](installer-packages.md): install an MPI package with `raul ttw install`, in a safe order, with a check before the first write and a marker for an unfinished install.
 - [Installing a Mod from an archive](mod-install.md): install a Mod from a zip, 7z, rar or tar archive (or a folder) into a Profile, with FOMOD installers, and undo it.
@@ -36,6 +37,7 @@ One line per page, sorted by title.
 - [Mod lists and Nexus collections](mod-lists-and-collections.md): read, plan, export, get and install a Mod list or a Nexus collection with `raul modlist`.
 - [Names in an archive](archive-names.md): one rule spells the path of every file of a BSA archive, in every reader of `nvdata-bsa`, and `get_bsa_file_sizes` reads through the same reader.
 - [Overwrite and sweep](overwrite-folder.md): take what a program wrote into the Staging tree into the Overwrite folder, then keep it, give it to a Mod or delete it.
+- [People who are at their places](engine-people-on-places.md): a person whose task is at a chair, a bed or another piece of furniture sits or lies there from the moment that a game begins.
 - [People who look as their records say](engine-people.md): a person of a plugin has the face, the hair, the eyes, the clothes and the height of the records, in the engine.
 - [Pinned tools](pinned-tools.md): list, fetch, verify, trust and run the external tools and data files that `tools.lock.toml` pins, each checked by SHA-256, with `raul tools`; make the small add-on Mods of Raul with `raul addons`.
 - [Placing a profile for a launch](profile-launch.md): place a Profile in a Wine prefix before a launch, collect afterwards, edit its switches.
@@ -54,6 +56,7 @@ One line per page, sorted by title.
 - [The clickable design demo](front-end-demo.md): the Vue front end of Raul, built as a clickable demo with mock data: every page and dialog of the design is shown, and the sidebar, the dialogs and the gallery work, but the actions only partly do what the real app does.
 - [The conflicts view and the virtual Data tree](mod-conflicts-view.md): see which Mod wins each contested file of a Profile, and which Mod provides each path of the Data folder.
 - [The demo town](demo-town.md): make Tamarisk Junction, a made-up desert town of the 1950s with its plugin, archive and views, from code alone (`cargo run -p nvdev-town -- write`).
+- [The display while you play](engine-display.md): see your health, your action points, a compass, a crosshair, what you can use and short messages while you play, in the display of your game or of a mod that changes it.
 - [The Doctor](doctor.md): check a base copy, an Instance or a Mod Organizer 2 folder for what is wrong, read only, and say it as findings with a severity and an id (`raul doctor`).
 - [The downloads library](downloads.md): list the archives in the downloads folder with their Mod Organizer 2 state, match them to Mods, install and tidy them.
 - [The far land in the engine](engine-far-land.md): behind the cells around you, the land, the buildings and the trees go on to the horizon.
@@ -71,6 +74,7 @@ One line per page, sorted by title.
 - [The real-file lane](game-data-lane.md): see how far the engine gets with every file of your own games, and run every reader on them; you get counts and no content.
 - [The site of the project](site.md): see how far Raul and the Engine are, what comes next, how to use it all, a live demo and what there is to download, on a site that is built from this repository.
 - [The water of your game files in the engine](engine-water-of-the-files.md): lakes, rivers and ponds are where your game files put them, at their height and with their own colours, waves and mirror.
+- [The wrist computer](engine-wrist-computer.md): look at what you carry, how you are and where you are, drop things and light your way, in the wrist computer of your game or of a mod that changes it.
 - [Undo and the trash](undo-and-trash.md): undo the last change to an Instance with `raul instance undo`, and see or empty the trash that makes undo possible.
 - [Updating Raul](self-update.md): look for a newer Raul release, download and verify it, install it with a check and a way back (`raul update`).
 - [Upstream scan](upstream-scan.md): fetch a source project into a cache outside the repository, and sort its files into clear, review or excluded.

@@ -21,7 +21,7 @@ use std::sync::Arc;
 
 use parry3d::math::{Rotation, Vector};
 
-use self::contact::{NearBall, area, keep_apart, near, pairs, touch, touch_again};
+use self::contact::{Near, NearBall, area, keep_apart, near, pairs, touch, touch_again};
 use self::joint::{Held, Way, both, calm_down, hold, limit};
 use self::now::{Now, Taken, WHIRL, at_most, length};
 use super::fallen::{Fallen, Part};
@@ -68,14 +68,14 @@ pub(super) fn step(
     solids: &[Arc<Solids>],
 ) {
     let now = nows(fallen, limbs, rules);
-    let mut pieces = Vec::new();
+    let (mut pieces, mut own) = (Vec::new(), Vec::new());
     let area = area(&now, limbs, rules, seconds);
     for solids in solids {
-        solids.near(fallen.origin, &area, &mut pieces);
+        solids.near_apart(fallen.origin, &area, fallen.off, [&mut pieces, &mut own]);
     }
-    let pieces: Vec<_> = pieces
-        .iter()
-        .map(|piece| (piece, piece.bounds(), Face::of(piece)))
+    let others = pieces.iter().map(|piece| Near::of(piece, false));
+    let pieces: Vec<_> = others
+        .chain(own.iter().map(|piece| Near::of(piece, true)))
         .collect();
     let mut body = Body {
         near: near(&now, limbs, rules, seconds, &pieces),

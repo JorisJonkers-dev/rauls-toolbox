@@ -404,6 +404,31 @@ mod tests {
     }
 
     #[test]
+    fn a_part_without_a_shader_is_not_there_and_the_report_counts_it() {
+        let mut figure = arm();
+        let mut bare = figure.parts[0].clone();
+        bare.name = "Made Hull".to_owned();
+        bare.part.surface = Some(Surface::default());
+        let mut hidden = bare.clone();
+        hidden.hidden = true;
+        figure.parts.extend([bare, hidden]);
+
+        let mut expected = Gaps::default();
+        expected.add("a shape without a shader");
+        let worn = skinned(&figure);
+        assert_eq!(
+            (worn.drafts.len(), &worn.names[..]),
+            (1, &[String::new()][..])
+        );
+        assert_eq!(worn.gaps(), Some(&expected));
+
+        let ctx = ConvertCtx::new(());
+        let mut stands = NifConverter::convert(&made::file(&figure), &ctx).unwrap();
+        assert_eq!(stands.gaps(), Some(&expected));
+        assert_eq!(stands.take_drafts().len(), 1);
+    }
+
+    #[test]
     fn the_file_shown_as_a_model_stands_as_its_bones_do() {
         // Its elbow is bent since it was bound: a quarter turn about Y, so that X goes down.
         let mut figure = arm();

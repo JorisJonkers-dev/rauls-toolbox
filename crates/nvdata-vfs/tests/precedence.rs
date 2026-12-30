@@ -57,6 +57,35 @@ fn among_loose_folders_the_one_added_last_wins() {
     assert_eq!(vfs.problems(), []);
 }
 
+#[test]
+fn what_lies_below_a_folder_is_there_with_all_its_copies() {
+    let temp = tempfile::tempdir().unwrap();
+    let game = ModFolder::new(temp.path().join("game"))
+        .file("Uio/Public/B.txt", b"game")
+        .file("uio/public.txt", b"beside it")
+        .file("uio/publicly/c.txt", b"beside it")
+        .write();
+    let other = ModFolder::new(temp.path().join("other"))
+        .file("uio/public/b.txt", b"other")
+        .file("uio/public/a/deeper.txt", b"other")
+        .write();
+    let vfs = VfsBuilder::new()
+        .loose_folder("game", &game)
+        .loose_folder("other", &other)
+        .build();
+    let below = |folder| -> Vec<(&str, usize)> {
+        let all = vfs.below(folder);
+        all.map(|(path, copies)| (path.as_str(), copies.len()))
+            .collect()
+    };
+    assert_eq!(
+        below("uio/public/"),
+        [("uio/public/a/deeper.txt", 1), ("uio/public/b.txt", 2)]
+    );
+    assert_eq!(below("uio/").len(), 4);
+    assert!(below("a/").is_empty() && below("z/").is_empty());
+}
+
 // Requirement 1: the archive loaded first wins, inside a tier and between tiers.
 
 #[test]

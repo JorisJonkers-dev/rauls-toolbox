@@ -382,7 +382,7 @@ static THE_RENDERER_HAS_A_FAULT: AtomicBool = AtomicBool::new(false);
 /// A thread of one of the pools cannot reach the thread that waits for it, so without this a fault of the renderer in it
 /// would only stop the pictures and the program would wait for its answer forever. Only the renderer ends the program: the
 /// engine catches the panics of other parts on purpose (of a converter of assets, for example) and makes an error of them,
-/// so a panic ends nothing until the renderer has said its fault. The hook that was there before writes it, and then the
+/// so any other panic ends nothing until the renderer has said its fault. The hook that was there before writes it, and then the
 /// program ends at once instead of hanging.
 fn end_at_a_fault() {
     END_AT_A_FAULT.call_once(|| {
@@ -392,7 +392,12 @@ fn end_at_a_fault() {
             let is_main = std::thread::current()
                 .name()
                 .is_some_and(|name| name == "main");
-            if !is_main && THE_RENDERER_HAS_A_FAULT.load(Ordering::Relaxed) {
+            // wgpu panics itself, before anybody is told, when it is to fill a buffer that the card had no memory for.
+            let is_of_wgpu = fault.location().is_some_and(|place| {
+                let mut folders = place.file().split(['/', '\\']);
+                folders.any(|folder| folder.starts_with("wgpu-"))
+            });
+            if !is_main && (is_of_wgpu || THE_RENDERER_HAS_A_FAULT.load(Ordering::Relaxed)) {
                 std::process::abort();
             }
         }));

@@ -22,10 +22,10 @@ pub mod place;
 mod sky;
 
 use bevy::app::{App, Plugin, PluginGroup, PluginGroupBuilder, Update};
-use bevy::ecs::schedule::IntoScheduleConfigs;
+use bevy::ecs::schedule::{IntoScheduleConfigs, SystemSet};
 use nvengine_loop::Stage;
 
-pub use backend::{MaterialModel, RenderBackend, RenderCaps, Renderer};
+pub use backend::{MaterialModel, OnTheCard, RenderBackend, RenderCaps, Renderer};
 pub use builder::{Scene, SceneStage};
 pub use figure::{
     FaceNumbers, FigureState, Figures, ModelChanges, PartsOf, PlainPart, Shape, SkinModel,
@@ -33,13 +33,19 @@ pub use figure::{
 };
 pub use frame::{CameraState, InstanceId, MeshState, SceneFrame, Tracked};
 pub use ground::{
-    CellId, GroundPoint, GroundState, LandDirections, LandTexture, LayerState, QuarterState,
+    CellId, DefaultGround, GroundPoint, GroundState, LandDirections, LandTexture, LayerState,
+    QuarterState,
 };
 pub use place::{Place, PlaceFrame};
 pub use sky::{
     AirState, LightState, MilkyWayState, MoonState, Sky, SkyState, StarState, StarlightState,
     SunState,
 };
+
+/// Makes the [`Scene`] of a frame out of the game, in [`Stage::Present`]. Whoever begins, ends or stops the game in that stage comes
+/// before it.
+#[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct SceneSystems;
 
 /// Makes the [`Scene`] of every frame and hands it to the [`Renderer`].
 #[derive(Debug, Clone, Copy, Default)]
@@ -49,12 +55,14 @@ impl Plugin for ScenePlugin {
     fn build(&self, app: &mut App) {
         let present = (builder::build, backend::submit).chain();
         app.init_resource::<CameraState>()
+            .init_resource::<DefaultGround>()
             .init_resource::<Figures>()
             .init_resource::<Place>()
             .init_resource::<Scene>()
             .init_resource::<Sky>()
             .init_resource::<Renderer>()
-            .add_systems(Update, present.in_set(Stage::Present));
+            .configure_sets(Update, SceneSystems.in_set(Stage::Present))
+            .add_systems(Update, present.in_set(SceneSystems));
     }
 }
 

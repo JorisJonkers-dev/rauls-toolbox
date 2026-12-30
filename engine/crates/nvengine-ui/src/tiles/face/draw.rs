@@ -4,20 +4,20 @@
 
 use std::collections::{HashMap, HashSet};
 
-use nvsim_menu::{Justify, Rect as TileRect, Seen, Tint as TileTint, What, Zoom};
+use nvsim_menu::{Justify, Rect as TileRect, Seen, Tint as TileTint, Value, What, Zoom};
 
 use super::{
     Added, Area, Clicked, Face, Filled, Held, TILE, TileId, find, ground, high, is_target, preview,
     units,
 };
 use crate::arrange::{
-    Arrangement, Asked, Cut, Decor, Drawn, Font, Letters, Paint, Picture, Placed, Side, Source,
-    Tint, Within,
+    Arrangement, Asked, Band, Cut, Decor, Drawn, Font, Letters, Paint, Picture, Placed, Side,
+    Source, Tint, Within,
 };
-use crate::bindings::Sets;
+use crate::bindings::{Sets, Turns};
 use crate::looks::REST;
 use crate::model::NodeId;
-use crate::parts::Kind;
+use crate::parts::{Kind, Look};
 use crate::places::{Rect, usable};
 use crate::screens::settings::name_of_part;
 use crate::stand_in;
@@ -28,6 +28,9 @@ use crate::tree::Part;
 
 /// The words for the colours of the interface. The first one is `[documented]`, claim C12 of `specs/menus/menu-files.md`. The
 /// others are those that the files of both games have, and which colour each means follows from its name `[observed]` (C51).
+///
+/// Files of mods also calculate with them, taking one away and adding it again, so each has a number: its place here, from 1 on. What
+/// the numbers of the original are nobody published, and nothing depends on them as long as they differ `[hypothesis]` (C74).
 const TINTS: [(&str, Tint); 6] = [
     ("hudmain", Tint::Main),
     ("hudalt", Tint::Second),
@@ -84,8 +87,9 @@ struct Drawings {
     /// What is seen of each list.
     areas: Vec<Rect>,
     /// What cuts off the rows of each list. A list of the games cuts them at its ends and not at its sides: its file says so
-    /// for the rows and not for the text in them.
-    windows: Vec<Rect>,
+    /// for the rows and not for the text in them. The second one is for all else in it, such as its arrows: only whole rows are
+    /// seen, and the arrows stand at the ends of the list.
+    windows: Vec<[Rect; 2]>,
     /// How far each list reaches, with the marks beside it and the frame around its entries.
     reach: Vec<Rect>,
     /// What was drawn of each part that has a tile.
@@ -151,7 +155,7 @@ const fn is_drawn_by_us(kind: &Kind, sets: &Sets) -> bool {
 
 fn paint(seen: &Seen, alpha: u8) -> Paint {
     let tint = match &seen.tint {
-        TileTint::System(word) => named(&word.text()),
+        TileTint::System(colour) => named(colour),
         TileTint::Own([red, green, blue]) => {
             Tint::Own(crate::Colour([*red, *green, *blue, u8::MAX]))
         }
@@ -163,11 +167,21 @@ fn paint(seen: &Seen, alpha: u8) -> Paint {
     }
 }
 
-fn named(word: &str) -> Tint {
-    TINTS
-        .into_iter()
-        .find(|(name, _)| word.eq_ignore_ascii_case(name))
-        .map_or(Tint::Main, |(_, tint)| tint)
+/// The words for the colours of the interface with their numbers.
+pub fn numbers_of_colours() -> impl Iterator<Item = (&'static str, f32)> {
+    let names = TINTS.iter().map(|(name, _)| *name);
+    names.zip((1_u8..).map(f32::from))
+}
+
+fn named(colour: &Value) -> Tint {
+    let (name, number) = (colour.text(), colour.number());
+    let colours = numbers_of_colours().zip(TINTS);
+    let mut colours = colours.map(|((name, number), (_, tint))| (name, number, tint));
+    colours
+        .find(|(its_name, its_number, _)| {
+            name.eq_ignore_ascii_case(its_name) || (number - its_number).abs() < 0.5
+        })
+        .map_or(Tint::Main, |(_, _, tint)| tint)
 }
 
 fn letters_of(words: &nvsim_menu::Words, paint: Paint, font: Option<&GameFont>) -> Letters {
@@ -204,15 +218,15 @@ pub fn drawn(seen: &Seen, solid: u8, art: &mut Art<'_>) -> Option<(Drawn, Rect, 
         }
         What::Picture(picture) => {
             let texture = art.texture(picture)?;
-            let cut = match (texture.part, picture.zoom, picture.repeat) {
+            let cut = match (texture.part, texture.zoom(picture), picture.repeat) {
                 // No percent hides it.
                 (_, Zoom::Percent(percent), _) if percent <= 0.0 => return None,
-                (Some(part), Zoom::Fit, _) => Cut::Share(part, Within::Whole),
+                (Some(part), Zoom::Fit | Zoom::Unsaid, _) => Cut::Share(part, Within::Whole),
                 (Some(part), Zoom::Percent(percent), _) => {
                     Cut::Share(part, Within::Part(picture.from, percent))
                 }
                 (None, _, true) => Cut::Repeat,
-                (None, Zoom::Fit, false) => Cut::Whole,
+                (None, Zoom::Fit | Zoom::Unsaid, false) => Cut::Whole,
                 (None, Zoom::Percent(percent), false) => Cut::Part(picture.from, percent),
             };
             let is_white =
@@ -234,13 +248,46 @@ pub fn drawn(seen: &Seen, solid: u8, art: &mut Art<'_>) -> Option<(Drawn, Rect, 
     }
 }
 
+/// The picture of a tile as a band that goes past, with all of it in its own size.
+fn band(seen: &Seen, what: &Drawn, turns: Turns, art: &mut Art<'_>) -> Drawn {
+    let (What::Picture(tile), Drawn::Picture(shown)) = (&seen.what, what) else {
+        return what.clone();
+    };
+    #[expect(clippy::cast_precision_loss, reason = "no picture is so high")]
+    let high = match (tile.zoom, art.size(tile)) {
+        (Zoom::Percent(percent), Some([_, high])) => high as f32 * percent / 100.0,
+        _ => seen.rect.height,
+    };
+    let strip = art.strip(tile).filter(|_| tile.zoom == Zoom::Fit);
+    let (cut, wide) = match (strip, &shown.cut) {
+        (Some((all, times)), _) => (Cut::Share(all, Within::Whole), seen.rect.width * times),
+        (None, Cut::Share(part, _)) => (Cut::Share(*part, Within::Whole), turns.whole),
+        _ => (Cut::Whole, turns.whole),
+    };
+    let whole = Rect {
+        width: wide,
+        height: high,
+        ..Rect::default()
+    };
+    let picture = Picture {
+        cut,
+        ..shown.clone()
+    };
+    Drawn::Band(Band {
+        things: vec![(whole, Drawn::Picture(picture))],
+        whole: wide,
+        ahead: turns.ahead,
+    })
+}
+
 /// What is seen beyond the end of a picture that is smaller than its place: its last dots go on. The files of both games make
 /// lines and grounds of any size out of a picture of a few dots without a zoom `[observed]` (C57).
 fn edges(seen: &Seen, what: &Drawn, place: Rect, art: &mut Art<'_>) -> Vec<(Rect, Drawn)> {
     let (What::Picture(tile), Drawn::Picture(shown)) = (&seen.what, what) else {
         return Vec::new();
     };
-    let (Zoom::Percent(percent), false) = (tile.zoom, tile.repeat) else {
+    let zoom = art.texture(tile).map(|texture| texture.zoom(tile));
+    let (Some(Zoom::Percent(percent)), false) = (zoom, tile.repeat) else {
         return Vec::new();
     };
     let Some(size) = art.size(tile) else {
@@ -308,6 +355,25 @@ fn edges(seen: &Seen, what: &Drawn, place: Rect, art: &mut Art<'_>) -> Vec<(Rect
 /// A picture that is less than this smaller than its place has its size.
 const GAP: f32 = 0.5;
 
+/// How much smaller the letters are made at once when there is more to read than the file has room for, and how small they get.
+const SMALLER: [f32; 5] = [1.0, 0.92, 0.84, 0.76, 0.7];
+
+/// How large the letters of a text are, as a share of what the file says, so that all of it is in the window of its tile. The games
+/// have a bar beside it that the player moves, and here nobody has to.
+fn share_that_fits(words: &nvsim_menu::Words, seen: &Seen, font: Option<&GameFont>) -> f32 {
+    let Some(cut) = seen.cut else { return 1.0 };
+    let room = cut.y + cut.height - seen.rect.y;
+    let mut shares = SMALLER.into_iter();
+    let fits = |share: &f32| {
+        let words = nvsim_menu::Words {
+            wrap: words.wrap.map(|wrap| wrap / share),
+            ..words.clone()
+        };
+        letters::extent(&words, font)[1] * share <= room
+    };
+    shares.find(fits).unwrap_or(SMALLER[SMALLER.len() - 1])
+}
+
 /// Where the text about the part with the focus goes, when the file has a tile for it.
 fn place_of_about(
     asked: &Asked<'_>,
@@ -322,11 +388,55 @@ fn place_of_about(
             let font = art.font(words.font);
             let font = font.as_deref();
             let place = rect(letters::place(words, seen.rect, font));
-            Placed::at(place).with(letters_of(words, paint(seen, solid), font))
+            let about = asked.focus.map(|part| &asked.tree.parts()[part]);
+            let about = about.and_then(|part| part.about.as_deref());
+            let says = nvsim_menu::Words {
+                text: about.unwrap_or_default().into(),
+                ..words.clone()
+            };
+            let letters = letters_of(words, paint(seen, solid), font);
+            Placed::at(place).with(Letters {
+                size: letters.size * share_that_fits(&says, seen, font),
+                ..letters
+            })
         }
         _ => Placed::at(rect(seen.rect)).with(about_letters(asked, unit, art)),
     };
     Placed { depth, ..placed }
+}
+
+/// How much of the screen a picture fills at least that is the backdrop of a menu.
+const LARGE: f32 = 0.25;
+
+/// How deep the tiles of a menu lie, by their place in the order from back to front.
+struct Depths {
+    /// The place of the first tile that belongs to a part. What lies below it is the backdrop, which is also seen around a menu
+    /// above this one.
+    first: usize,
+    /// The place of the uppermost large picture below that.
+    picture: Option<usize>,
+    /// How many tiles there are.
+    all: usize,
+}
+
+#[expect(clippy::cast_precision_loss, reason = "no menu has so many tiles")]
+impl Depths {
+    /// The depth of the tile at this place. What is in a list is no backdrop, such as the frame around a row, which a mod has a
+    /// little below the names. So it lies between the backdrop and the parts, unless the picture of the menu covers it.
+    fn of(&self, at: usize, is_in_a_list: bool) -> f32 {
+        if at >= self.first {
+            (at - self.first + 1) as f32
+        } else if is_in_a_list && self.picture.is_none_or(|picture| at > picture) {
+            at as f32 / self.all as f32
+        } else {
+            at as f32 - self.first as f32
+        }
+    }
+
+    /// The depth of what makes everything behind a menu dark, its picture too, and nothing else of it.
+    fn above_the_backdrop(&self) -> f32 {
+        self.picture.map_or(-0.5, |picture| picture as f32 + 0.5) - self.first as f32
+    }
 }
 
 impl Face {
@@ -406,8 +516,15 @@ impl Face {
             })
             .collect();
         let windows = filled.areas.iter().zip(&areas).map(|(area, view)| {
-            let is_box = made(area).is_some_and(|made| made.list_box.is_some());
-            if is_box {
+            let made = made(area);
+            let rows = if made.is_some_and(|made| made.beside.is_some()) {
+                // They do not go past each other, and the files of the games let them stand half above their tile.
+                Rect {
+                    top: 0.0,
+                    height: tall,
+                    ..*view
+                }
+            } else if made.is_some_and(|made| made.list_box.is_some()) {
                 Rect {
                     left: 0.0,
                     width: wide,
@@ -415,7 +532,12 @@ impl Face {
                 }
             } else {
                 *view
-            }
+            };
+            let all_of_it = Rect {
+                height: rows.height.max(self.view(area.into, screen).height),
+                ..rows
+            };
+            [rows, all_of_it]
         });
         let mut drawings = Drawings {
             owners,
@@ -434,6 +556,7 @@ impl Face {
         all.decor.extend(self.behind(screen, art));
         let mut placing = self.draw_tiles(asked, filled, art, &mut drawings, &mut all);
         self.place_parts(asked, filled, &drawings, (&mut all, &mut placing), art);
+        self.place_ours(asked, unit, art, &mut all);
         let lists = lists(asked, &all);
         self.find_added(asked, &free, &drawings, &lists, &mut all);
         if all.about.is_none() {
@@ -443,7 +566,8 @@ impl Face {
         }
         let preview = Self::show_preview(asked, &drawings.reach, &mut all, art);
         let of_ours = our_letters(unit, art);
-        let is_whole = put_aside(asked, &self.binding.parts, unit, of_ours, &mut all);
+        let is_whole =
+            self.binding.only || put_aside(asked, &self.binding.parts, unit, of_ours, &mut all);
         // The directions lead into a list only when it is somewhere.
         for (list, place) in self::lists(asked, &all) {
             all.placed.insert(list, Placed::shown_by_decor(place));
@@ -497,6 +621,28 @@ impl Face {
         })
     }
 
+    /// How deep the tiles lie that are drawn in this order.
+    fn depths(&self, order: &[TileId], screen: Rect, drawings: &Drawings) -> Depths {
+        let owner = |tile: &TileId| drawings.owners.get(tile).copied().unwrap_or_default();
+        let is_of_a_part = |tile: &TileId| owner(tile).held.is_some();
+        let first = order.iter().position(is_of_a_part).unwrap_or(order.len());
+        let is_large = |tile: &TileId| {
+            let seen = self.tree.seen(*tile);
+            seen.is_some_and(|seen| {
+                let size = seen.rect.width * seen.rect.height;
+                let is_a_picture = matches!(seen.what, What::Picture(_));
+                is_a_picture && size >= LARGE * screen.width * screen.height
+            })
+        };
+        let mut below = order[..first].iter();
+        let picture = below.rposition(|tile| owner(tile).area.is_none() && is_large(tile));
+        Depths {
+            first,
+            picture,
+            all: order.len(),
+        }
+    }
+
     /// Draws every tile, those behind first, and counts what is seen of the pictures and the models.
     fn draw_tiles(
         &mut self,
@@ -514,12 +660,14 @@ impl Face {
         };
         let parts = asked.tree.parts();
         let order = self.tree.back_to_front();
-        // What lies below all parts is the backdrop, which is also seen around a menu above this one.
-        let is_of_a_part = |tile: &TileId| {
-            let of = drawings.owners.get(tile);
-            of.is_some_and(|of| of.held.is_some())
-        };
-        let first = order.iter().position(is_of_a_part).unwrap_or(order.len());
+        let depths = self.depths(&order, screen, drawings);
+        if self.binding.veil {
+            let paint = stand_in::modern::paint_of_a_veil(asked.theme);
+            all.decor.push(Decor {
+                depth: depths.above_the_backdrop(),
+                ..Decor::below(screen, Drawn::Veil(paint))
+            });
+        }
         let about = self.binding.about.as_deref();
         let about = about.and_then(|path| find::tile(&self.tree, self.tree.menu(), path));
         let mut placing = Placing::default();
@@ -527,8 +675,7 @@ impl Face {
             let (Some(seen), Some(of)) = (self.tree.seen(*tile), drawings.owners.get(tile)) else {
                 continue;
             };
-            #[expect(clippy::cast_precision_loss, reason = "no menu has so many tiles")]
-            let depth = at as f32 - first as f32;
+            let depth = depths.of(at, of.area.is_some());
             let held = of.held.map(|at| &filled.held[at]);
             let part = held.map(|held| held.part);
             if part == Some(None) {
@@ -557,7 +704,9 @@ impl Face {
                 continue;
             }
             let clip = seen.cut.map(rect);
-            let clip = match (clip, of.area.map(|area| drawings.windows[area])) {
+            let which = usize::from(of.held.is_none());
+            let area = of.area.map(|area| drawings.windows[area][which]);
+            let clip = match (clip, area) {
                 (Some(clip), Some(area)) => Some(common(clip, area).unwrap_or_default()),
                 (clip, area) => clip.or(area),
             };
@@ -565,6 +714,9 @@ impl Face {
             let Some((what, rect, there)) = drawn(seen, solid, art) else {
                 continue;
             };
+            let turns = held.filter(|held| held.tile == *tile);
+            let turns = turns.and_then(|held| held.sets.turns);
+            let what = turns.map_or_else(|| what.clone(), |turns| band(seen, &what, turns, art));
             let drawing = match of.held {
                 Some(held) => Some(&mut drawings.parts[held]),
                 None => drawings.free.get_mut(tile),
@@ -679,7 +831,7 @@ impl Face {
                 if let Some(line) = self.line(held) {
                     all.lines.insert(id.clone(), line);
                 }
-                let clip = area.map(|area| drawings.windows[area]);
+                let clip = area.map(|area| drawings.windows[area][0]);
                 let number = self.number(held, &parts[part], place, art);
                 all.decor.extend(number.map(|(rect, what)| Decor {
                     rect,
@@ -690,11 +842,57 @@ impl Face {
                 Placed::shown_by_decor(place)
             };
             let placed = Placed {
-                clip: area.map(|area| drawings.windows[area]),
+                clip: area.map(|area| drawings.windows[area][0]),
                 depth: drawing.top.max(0.0),
                 ..placed
             };
             all.placed.insert(id.clone(), placed);
+        }
+    }
+
+    /// Puts the parts for which the file has no tile where the binding says, in letters of the game.
+    fn place_ours(&self, asked: &Asked<'_>, unit: f32, art: &mut Art<'_>, all: &mut Arrangement) {
+        if self.binding.ours.is_empty() {
+            return;
+        }
+        let height = stand_in::line(asked, stand_in::ENTRY) * unit;
+        for ours in &self.binding.ours {
+            let part = asked.tree.find(&ours.part.as_str().into());
+            let Some(part) = part.filter(|part| asked.tree.is_shown(*part)) else {
+                continue;
+            };
+            let place = Rect {
+                left: ours.across.on(all.units[0]),
+                top: ours.down.on(all.units[1]),
+                width: ours.width,
+                height,
+            };
+            let letters = numbered_letters(ours.font.unwrap_or(OF_OURS), unit, art);
+            let like = find::tile(&self.tree, self.tree.menu(), &ours.like);
+            let like = like.and_then(|tile| self.tree.seen(tile));
+            let tint = like.map_or(letters.paint.tint, |seen| paint(seen, u8::MAX).tint);
+            let letters = Letters {
+                paint: Paint {
+                    tint,
+                    ..letters.paint
+                },
+                set: ours.set,
+                lines: 1,
+                ..letters
+            };
+            #[expect(clippy::cast_precision_loss, reason = "no menu has so many parts")]
+            let placed = Placed {
+                depth: all.decor.len() as f32,
+                ..Placed::at(place).with(letters)
+            };
+            let part = &asked.tree.parts()[part];
+            // What was said is a sentence. The others are the buttons for the sections, and the name of the one where the player is.
+            let is_a_sentence = matches!(part.kind, Kind::Text { look, .. } if look != Look::Plain);
+            let placed = Placed {
+                in_a_row: !is_a_sentence,
+                ..placed
+            };
+            all.placed.insert(part.id.clone(), placed);
         }
     }
 
@@ -796,7 +994,7 @@ impl Face {
                 list: lists
                     .iter()
                     .find(|(_, around)| around.has(middle(place)))
-                    .map(|(list, _)| list.clone()),
+                    .and_then(|(list, _)| holds(asked, list)),
                 tile: *tile,
             };
             if added.iter().all(|(other, ..)| other.node != of.node) {
@@ -921,6 +1119,18 @@ fn lists(asked: &Asked<'_>, all: &Arrangement) -> Vec<(NodeId, Rect)> {
     around.collect()
 }
 
+/// The part into which something goes that stands among the entries of this list. Tabs hold pages and nothing else, so what
+/// stands beside their names goes into the part around them.
+fn holds(asked: &Asked<'_>, list: &NodeId) -> Option<NodeId> {
+    let parts = asked.tree.parts();
+    let at = parts.iter().position(|part| part.id == *list)?;
+    let is_tabs = |at: &usize| matches!(parts[*at].kind, Kind::Tabs { .. });
+    let mut outwards = std::iter::once(at).chain(asked.tree.around(at));
+    outwards
+        .find(|at| !is_tabs(at))
+        .map(|at| parts[at].id.clone())
+}
+
 /// Puts the parts that the file does not have below each other at the lower left end, in letters of ours. Says whether there
 /// was room for them. A text that the binding knows and has no tile for is one that the file says in its own way, and one that
 /// only stands beside our own menu is left out.
@@ -1013,13 +1223,18 @@ fn put_aside(
 /// The letters of what the engine writes beside the tiles of a file: those of the game, so that all of the menu looks the
 /// same, and free ones when the player does not have them.
 pub fn our_letters(unit: f32, art: &mut Art<'_>) -> Letters {
+    numbered_letters(OF_OURS, unit, art)
+}
+
+/// Letters of the font with this number, or free ones where the player does not have it.
+fn numbered_letters(number: u8, unit: f32, art: &mut Art<'_>) -> Letters {
     let letters = Letters {
         paint: Paint::new(Tint::FirstScreen, REST),
         ..stand_in::letters(stand_in::ENTRY * unit, REST, Side::Start)
     };
-    match art.font(OF_OURS.into()) {
+    match art.font(number.into()) {
         Some(font) => Letters {
-            font: Font::Game(OF_OURS),
+            font: Font::Game(number),
             size: font.table().height(),
             ..letters
         },

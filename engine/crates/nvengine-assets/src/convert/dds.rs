@@ -6,6 +6,7 @@ use bevy::image::Image;
 use nvdata_dds::{BlockKind, DdsError, Layout, Sides, Texture, decode_image, read_texture_header};
 use wgpu_types::TextureFormat;
 
+use super::shade::shaded;
 use super::{ConvertCtx, Converter};
 use crate::texture::{SIDES, TextureKind, image};
 
@@ -138,6 +139,13 @@ impl Converter for DdsConverter {
         if ctx.kind == TextureKind::Surroundings {
             return surroundings(bytes);
         }
+        if ctx.kind == TextureKind::Shaded {
+            let level = decode_image(bytes).map_err(|error| error.to_string())?;
+            let (width, height) = (level.width(), level.height());
+            let pixels = shaded(level.into_rgba(), width as usize);
+            let format = plain_format(true);
+            return Ok(image(ctx.kind, width, height, 1, format, pixels));
+        }
         convert(bytes, ctx.kind).map_err(|error| error.to_string())
     }
 }
@@ -167,6 +175,17 @@ mod tests {
             quality: Quality::Fast,
         };
         encode(&picture, &options).unwrap()
+    }
+
+    #[test]
+    fn one_with_a_shade_is_unpacked_and_does_not_repeat() {
+        let file = packed(16, 8, Format::Bc3, true);
+        let image = DdsConverter::convert(&file, &ConvertCtx::new(TextureKind::Shaded)).unwrap();
+        let texture = &image.texture_descriptor;
+        assert_eq!(texture.format, TextureFormat::Rgba8UnormSrgb);
+        assert_eq!((image.width(), image.height()), (16, 8));
+        assert_eq!(texture.mip_level_count, 1);
+        assert_eq!(image.data.map(|data| data.len()), Some(16 * 8 * 4));
     }
 
     #[test]

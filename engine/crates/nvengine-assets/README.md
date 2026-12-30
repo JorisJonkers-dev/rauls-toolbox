@@ -13,7 +13,7 @@ Files of the game as engine assets. The engine gets every file from here, and no
 | `Model`, `Part`, `Look` | What is seen of a model: parts with a mesh, a texture and the way they are drawn |
 | `Material` | All that a file says of how a part looks, in plain fields. See [below](#the-material-of-the-game) |
 | `DrawnFeatures` | Resource: what the backend draws of it beyond a plain picture |
-| `TextureKind`, `Edges` | What a texture is read as: colours or values, repeating or not, or six sides, or the letters of a font for a title that is much larger than they are |
+| `TextureKind`, `Edges` | What a texture is read as: colours or values, repeating or not, or six sides, or the letters of a font for a title that is much larger than they are, or with a soft dark shade behind everything for what is seen over any place |
 | `AssetReport` | Resource: every file that is missing or refused, with the mod and the reason, and what the models have that is not shown |
 
 ## How it behaves
@@ -62,7 +62,7 @@ Design: [docs/design/engine-side.md](../../../docs/design/engine-side.md), secti
 | An alpha that changes with the angle | `fade` | C7, C9 |
 | Nodes that turn with the camera | `facing` | C44 to C46 |
 | What changes with the time | `motions`, with `SurfaceMotion::at` for a value | C40 to C43 |
-| No shader at all | The shape is no part of the model, and `AssetReport::gaps` counts it | C53 |
+| No shader at all | The shape is no part of a `Model` or a `SkinnedModel`, and `AssetReport::gaps` counts it | C53 |
 
 The claims are those of [specs/nif/surfaces.md](../../../specs/nif/surfaces.md). What a field means for the picture is a `[hypothesis]` in most cases, because no page says how the game mixes light and textures.
 

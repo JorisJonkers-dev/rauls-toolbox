@@ -44,6 +44,7 @@ use nvsim_world::stores::spaces::{SPACES, space_of};
 use crate::arrive::Answers;
 use crate::beside::Notes;
 use crate::menu::close;
+use crate::names::{Said, learn};
 use crate::play::Enters;
 use crate::rest::is_paused;
 use crate::{Names, Play, talk};
@@ -70,6 +71,9 @@ impl Plugin for SessionPlugin {
         declare_actions(app, keys::actions());
         app.init_resource::<Session>()
             .init_resource::<Acts>()
+            .init_resource::<Names>()
+            .init_resource::<Said>()
+            .add_systems(Update, learn.before(MenuSystems::Follow))
             .add_systems(Startup, |mut saves: ResMut<'_, Saves>| saves.look())
             .add_systems(
                 Update,
@@ -125,6 +129,16 @@ impl Way {
 }
 
 impl Session {
+    /// The name of whoever plays, while a game runs.
+    pub(crate) fn name(&self) -> Option<&str> {
+        self.played.as_ref().map(|played| played.name.as_str())
+    }
+
+    /// The number of whoever plays, while a game runs. It says which session it is: another save has another one.
+    pub(crate) fn number(&self) -> Option<CharacterId> {
+        self.played.as_ref().map(|played| played.id)
+    }
+
     /// Another game runs from now on.
     fn begins(&mut self, played: Played, from: Option<SaveName>) {
         *self = Self {
@@ -147,6 +161,8 @@ impl Session {
 fn alone() -> Grants {
     grant_here(Grants::new(), |grants, player| {
         let grants = plays(grants, player).with(player.clone(), nvsim_actors::RUN);
+        // He looks into his own pockets and drops what is in them.
+        let grants = grants.with(player.clone(), nvsim_items::WRITE);
         grants.with(player.clone(), nvsim_time::RUN)
     })
 }

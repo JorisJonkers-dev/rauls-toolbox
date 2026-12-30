@@ -19,12 +19,14 @@ use nvsim_script::stores::globals::take_constants_back;
 use nvsim_script::{Around, CallError, GameMode, Players, ScriptSection};
 use nvsim_weather::ScriptWeather;
 use nvsim_world::forms::reference::{all, all_made, find};
+use nvsim_world::stores::attended::{CENTRES, Near, SIDE};
 use nvsim_world::stores::disabled::{FAMILIES, enable_reference};
 use nvsim_world::stores::positions::{POSITIONS, move_reference};
 use nvsim_world::stores::spaces::{SPACES, space_of};
 use nvsim_world::{Family, Space};
 
 use crate::Parts;
+use crate::ground::Ground;
 use crate::parts::{Kept, Phase};
 
 /// The world, for the scripts of its references.
@@ -115,6 +117,16 @@ fn place(
     Some((stands.xyz(), space))
 }
 
+/// The references with a script that are loaded in this tick: those in the cells near any of the players, and so the same ones
+/// on every machine of a session.
+///
+/// That a cell near a player, as [`ATTENDED`](nvsim_world::stores::attended::ATTENDED) has them, is what the game calls
+/// loaded is a `[hypothesis]`: no page that was read says how far away that ends.
+fn loaded(ground: &Ground, change: &Change<'_, crate::Event>) -> Vec<FormId> {
+    ground.look(change);
+    ground.scripted(&Near::of(change.read(CENTRES), change.read(SIDE)))
+}
+
 /// What a save keeps of the scripts of this world.
 type Section = ScriptSection<References>;
 
@@ -123,7 +135,10 @@ pub fn register(parts: &mut Parts) {
     nvsim_script::forms::register(&mut parts.kinds);
     parts.stores.push(nvsim_script::stores::register);
     parts.systems_from.push((Phase::Scripts, |given| {
-        let scripts = GameMode::<References>::new(Arc::clone(given.functions), given.forms)?;
+        let (functions, ground) = (Arc::clone(given.functions), Arc::clone(given.ground));
+        let scripts = GameMode::<References>::of_loaded(functions, given.forms, move |change| {
+            loaded(&ground, change)
+        })?;
         Some(Box::new(scripts))
     }));
     parts.sections.push(Kept {

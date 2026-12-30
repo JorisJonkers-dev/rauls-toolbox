@@ -31,9 +31,17 @@ fn one_frame(doc: &MenuDoc) -> Result<(), TreeProblem> {
 | `find`, `read`, `write`, `by_id`, `path` | The paths of scripts and mods: `Menu/list/*:2/string`, `Menu#5`. `path` gives only one that leads back to the tile |
 | `at`, `point`, `click`, `next_frame` | The pointer and clicks: `mouseover` and `clicked` |
 | `picture_size` | How large a texture is, for `filewidth` and `fileheight` |
-| `settle` | Works out what depends on a change. `Settled` names the tiles that look different, and traits that go round in a circle |
+| `settle` | Works out what depends on a change. `Settled` names the tiles that look different, traits that go round in a circle, and hidden texts whose size another tile reads |
+| `words` | What a text says and with which font, also when it is hidden, so that somebody can measure it |
+| `join` | Which pieces of which mods go into which menu, out of the text files that mods bring for it: `join::Joined::new` once, then `joining` for each menu that `nvdata-menu` reads, and `left_out` says what is not in it and why |
 | `Debug` of every type | Numbers and lengths only, so no text of a game gets into a log |
 | `seen`, `back_to_front` | Where a tile is, its depth, its colour, what cuts it and what is drawn in it; and which tile lies above which |
+
+## What mods add
+
+`join` reads no file itself: it gets the bytes of the lists, in the order of the mods, and somebody to ask which files and plugins are there. The plan is worked out once. Reading a menu then asks it which pieces belong at the end of a file and of a tile, and the reader puts them in like a file that the menu names itself, with the same limits. A piece that is damaged costs itself. Afterwards `left_out` compares the plan with the menu: a condition that does not hold, a tile or a file that is not there, a piece that the menu has already. Where two pieces set the same trait of one tile, `both` names the mods, and the last one counts.
+
+A player without such mods has an empty plan, and nothing is asked.
 
 ## How values follow
 
@@ -55,20 +63,20 @@ Aims of this engine, which say nothing about the original games: 200,000 tiles, 
 | --- | --- | --- | --- |
 | A display of 1,000 tiles, 10 of them set in each frame | 8 µs | 13 µs | 167 µs |
 | The same, and 9 tiles follow each of the 10 | 61 µs | 98 µs | 252 µs |
-| The largest menu, 20,000 elements, with one value set in each frame, which 9 tiles follow | 8 µs | 13 µs | 20 µs |
+| A menu of 20,000 elements, with one value set in each frame, which 9 tiles follow | 8 µs | 13 µs | 20 µs |
 | The same menu, and all its tiles move in each frame | 0.9 ms | 1.0 ms | 1.1 ms |
 | The same menu, and nothing is set | below 0.1 µs | 0.1 µs | 0.2 µs |
-| The largest menu, read, made into tiles and settled for the first time | 7 ms | 13 ms | 13 ms |
+| That menu, read, made into tiles and settled for the first time | 7 ms | 13 ms | 13 ms |
 | A list, 1,999 rows made and settled | 2.4 ms | 2.9 ms | 3.8 ms |
 | One row more in that list | 0.25 ms | 0.31 ms | 0.31 ms |
 
-The machine was doing other work in every measurement. When all its cores were busy, the middles of the frames stayed within a tenth of these, 99 of 100 in the second row stayed below 330 µs, single frames took up to 3 ms, and the largest menu opened in 15 ms. The worst shapes of 20,000 elements are all of them in one tile or in one trait: traits that read nothing, that form one chain or one circle, or one trait that reads 19,998 others. They are the last lines of the benchmark. The worst one is opened in 12 ms, 15 ms at the longest, and put into the same tile twice more in 11 ms.
+The machine was doing other work in every measurement. When all its cores were busy, the middles of the frames stayed within a tenth of these, 99 of 100 in the second row stayed below 330 µs, single frames took up to 3 ms, and that menu opened in 15 ms. The worst shapes of 20,000 elements are all of them in one tile or in one trait: traits that read nothing, that form one chain or one circle, or one trait that reads 19,998 others. They are the last lines of the benchmark. The worst one is opened in 12 ms, 15 ms at the longest, and put into the same tile twice more in 11 ms.
 
-The menus are made up by `nvdata-testkit` and as large as the limits of `nvdata-menu` allow. The menus of the games were not measured.
+The menus are made up by `nvdata-testkit`. The reader takes four times as many elements. The menus of the games were not measured.
 
 ## What it takes from the claims
 
-The claims are those of [the spec](../../specs/menus/menu-files.md). `tests/claims.rs` has one test for each from C6 to C24, and for C45 to C48, C50 and C53 to C55, which are counts over the files of the games.
+The claims are those of [the spec](../../specs/menus/menu-files.md). `tests/claims.rs` has one test for each from C6 to C24, and for C45 to C48, C50, C53 to C55, C62 and C63, which are counts over the files of the games.
 
 | Claim | Where |
 | --- | --- |
@@ -76,12 +84,17 @@ The claims are those of [the spec](../../specs/menus/menu-files.md). `tests/clai
 | C9 to C12, C14, C15 | `src/look.rs` |
 | C13, C14 (the size of a picture), C17 | `src/pointer.rs` |
 | C18, C34, and `specs/script/xnvse-ui.md` C1 to C3 | `src/path.rs` |
-| C20, C45 (the values that all menus share: `TileTree::share`) | `src/link.rs` |
+| C20, C45 (the values that all menus share: `TileTree::build_with`) | `src/link.rs` |
 | C46 | `src/value.rs` |
-| C47, C50 | `src/look.rs` |
+| C66 (`child` without a name), C68 | `src/link.rs`, `src/settle.rs` |
+| C69 to C71 | `src/join.rs` and its folder, with tests beside it |
+| C73 | `TileTree::reads_beside` and `set_beside` in `src/tree.rs` |
+| C75 | `Maker::operand` in `src/pattern.rs` |
+| C47, C50, C76, C77 (whether a file says a zoom) | `src/look.rs` |
 | C53 (what a condition decides about) | `Machine::run` in `src/settle.rs` |
 | C54 (yes is 1 and no is 0) | `src/value.rs` |
 | C55 (one of a series of traits) | `Maker::series` in `src/pattern.rs`, `Machine` in `src/settle.rs` |
+| C62 (the font of a text that names none) | `standard` in `src/names.rs`, `src/look.rs` |
 | C48 | `TileTree::set_of_the_screen` in `src/tree.rs` |
 | C23 | `nvdata-menu` |
 | C24, C27 | `src/tree.rs` |
@@ -93,6 +106,7 @@ Each stands in one place, so a measurement changes one line.
 | Guess | Where |
 | --- | --- |
 | A value means yes when it is any number but 0 (C41) | `Value::holds` |
+| A text that is no number, such as the name of a key, means yes (C63) | `Value::holds` |
 | A division by zero, a number that is too large, and a step that reads a tile which is not there leave the value as it was. A tile that is not there does not hold as a condition | `apply` in `src/value.rs`, `Machine` in `src/settle.rs` |
 | `io()` means the menu itself for a trait that the file writes there, and else what a script set (C45) | `find_tile` in `src/link.rs` |
 | `floor`, `ceil`, `round` and `abs` do nothing with their content (C46) | `apply` |

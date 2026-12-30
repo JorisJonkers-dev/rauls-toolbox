@@ -31,15 +31,20 @@ impl MenuFiles for Folder {
 
 /// The font with letters that are each half as wide as this engine draws a line high, and a free letter that is 10 wide.
 pub(crate) fn font(maker: &FontMaker) -> Arc<GameFont> {
+    font_with(maker, NUMBER)
+}
+
+/// The same under this number.
+fn font_with(maker: &FontMaker, number: u8) -> Arc<GameFont> {
     let table = nvdata_font::Font::read(&maker.table()).unwrap();
     let file = "fonts/made_up.fnt";
     let files = Folder(HashMap::from([
         (table.sheet(file), maker.sheet()),
         (file.to_owned(), maker.table()),
     ]));
-    let of = FontFiles::default().with(NUMBER, file);
+    let of = FontFiles::default().with(number, file);
     let mut read = FontsRead::new(of, |_, _| 0.5);
-    let font = read.get(NUMBER.into(), &files).cloned();
+    let font = read.get(number.into(), &files).cloned();
     assert_eq!(read.refused, []);
     font.unwrap()
 }
@@ -112,4 +117,36 @@ fn what_the_font_lacks_is_written_in_free_letters_between_the_others() {
     let (place, words) = &all.lacking[0];
     assert_eq!(words.text, "\u{17e}\u{17e}");
     assert!(place.left > all.letters[0].1.left && place.left < all.letters[1].1.left);
+}
+
+/// The files of both games put a word into a frame that is higher than it by some room, and move it down by 7 units from the
+/// middle with font 7 and by 10 with font 2 (C17 of `specs/menus/fonts.md`). A row of a list has font 2 at 20 of 51.
+#[test]
+fn a_word_in_a_frame_of_the_games_has_as_much_free_space_above_as_below() {
+    let made = |height, capital, edge| FontMaker {
+        height,
+        capital,
+        edge,
+        ..FontMaker::new("made_up")
+    };
+    let frames = [
+        (2, made(31.0, 22, 2), 51.0, 20.0),
+        (2, made(31.0, 22, 2), 46.0, 17.5),
+        (7, made(36.0, 24, 6), 56.0, 17.0),
+    ];
+    for (number, maker, frame, top) in frames {
+        let how = setting(400.0, 1.0, Side::Start, 1);
+        let font = font_with(&maker, number);
+        let all = Written::new("abc", &font, nvengine_ui::Font::Game(number), how);
+        let edge = f32::from(maker.edge);
+        for (_, place) in &all.letters {
+            let above = top + place.top + edge;
+            let below = frame - (above + place.height - 2.0 * edge);
+            assert!((above - below).abs() <= 2.0, "{number}: {above} {below}");
+        }
+        // Whoever puts a word into a frame of ours has it in the middle too.
+        let place = &all.letters[0].1;
+        let middle = font.to_the_middle() + place.top + place.height / 2.0;
+        assert!((middle - maker.height / 2.0).abs() < 0.01, "{middle}");
+    }
 }

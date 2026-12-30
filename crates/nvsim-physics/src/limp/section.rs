@@ -8,6 +8,7 @@ use nvdata_resolve::FormId;
 use nvsim_core::{DomainSection, Place, Sharding, Start, StoreKey, Stores, Tick};
 use nvsim_save::{
     SaveError, SaveSection, SectionId, SectionReader, SectionWriter, SessionKeys, StableKey,
+    Upgrade,
 };
 
 use super::fallen::Fallen;
@@ -45,31 +46,35 @@ impl DomainSection for FallenSection {
     }
 }
 
-/// Version 1 is the list of the bodies. Each has its origin, whether it lies still, its parts (place and turn, and the speed and
-/// the spin only when it does not lie still), how it begins, and its two counts of ticks. All numbers are `f32`.
+/// Version 2 is the list of the bodies. Each has its origin, whether it lies still, its parts (place and turn, and the speed and
+/// the spin only when it does not lie still), how it begins, its two counts of ticks, and whether it fell off something, and then
+/// that thing. All other numbers are `f32`.
+///
+/// Version 1 did not have what a body falls off.
 impl SaveSection for FallenSection {
     type State = Self;
     const ID: SectionId = SectionId::new("fallen");
-    const VERSION: u32 = 1;
+    const VERSION: u32 = 2;
+    const UPGRADES: &'static [Upgrade] = &[off_nothing];
     // Without it everybody who lay there stands again.
     const CAN_START_EMPTY: bool = true;
 
     fn write(
         state: &Self,
-        _keys: &SessionKeys<'_>,
+        keys: &SessionKeys<'_>,
         out: &mut SectionWriter,
     ) -> Result<(), SaveError> {
         out.list(&state.bodies, |out, (body, fallen)| {
             out.form(body)?;
-            fallen.write(out)
+            fallen.write(*keys, out)
         })
     }
 
-    fn read(input: &mut SectionReader<'_>, _keys: &SessionKeys<'_>) -> Result<Self, SaveError> {
+    fn read(input: &mut SectionReader<'_>, keys: &SessionKeys<'_>) -> Result<Self, SaveError> {
         let mut bodies = BTreeMap::new();
         input.list(|input| {
             let body = input.form()?;
-            let fallen = Fallen::read(input)?;
+            let fallen = Fallen::read(input, *keys)?;
             if bodies.contains_key(&body) {
                 return Err(input.wrong(format!("{body} has fallen twice")));
             }
@@ -78,6 +83,18 @@ impl SaveSection for FallenSection {
         })?;
         Ok(Self { bodies })
     }
+}
+
+/// From version 1 to 2. Until then nobody knew any more what somebody had fallen off.
+fn off_nothing(
+    input: &mut SectionReader<'_>,
+    keys: SessionKeys<'_>,
+    out: &mut SectionWriter,
+) -> Result<(), SaveError> {
+    input.list_into(out, |input, out| {
+        out.form(&input.form()?)?;
+        Fallen::read_first(input)?.write(keys, out)
+    })
 }
 
 /// How the fallen bodies are cut, so that two machines of a session find and repair what differs. It is one shard, as for
@@ -96,13 +113,13 @@ impl Sharding for FallenBodies {
 
     fn write(
         fallen: &Fallen,
-        _: &SessionKeys<'_>,
+        keys: &SessionKeys<'_>,
         out: &mut SectionWriter,
     ) -> Result<(), SaveError> {
-        fallen.write(out)
+        fallen.write(*keys, out)
     }
 
-    fn read(input: &mut SectionReader<'_>, _: &SessionKeys<'_>) -> Result<Fallen, SaveError> {
-        Fallen::read(input)
+    fn read(input: &mut SectionReader<'_>, keys: &SessionKeys<'_>) -> Result<Fallen, SaveError> {
+        Fallen::read(input, *keys)
     }
 }

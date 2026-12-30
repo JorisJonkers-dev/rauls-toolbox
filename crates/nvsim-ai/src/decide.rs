@@ -21,6 +21,7 @@ use crate::events::{chosen, done, gave_up};
 use crate::forms::person::tasks;
 use crate::forms::placed::{Creature, Human, Thing};
 use crate::grounds::{Grounds, Spot};
+use crate::idles::Idles;
 use crate::lines::{length, length_over, point};
 use crate::luck::Luck;
 use crate::marks::Round;
@@ -29,6 +30,7 @@ use crate::numbers::{
 };
 use crate::steer::{steer, turned_to};
 use crate::stores::routes::ROUTES;
+use crate::stores::seats::SEATS;
 use crate::stores::tasks::TASKS;
 use crate::task::{Choice, Kind, Near, Task, choose};
 use crate::way::{NoWay, Search, Stop};
@@ -44,6 +46,8 @@ pub enum Why {
     Stuck,
     /// He cannot go through this door.
     Door(FormId),
+    /// There is no room for him on this piece of furniture.
+    NoMark(FormId, WhyNoMark),
 }
 
 impl fmt::Display for Why {
@@ -53,9 +57,14 @@ impl fmt::Display for Why {
             Self::NoWay(why) => why.fmt(f),
             Self::Stuck => f.write_str("something is in the way"),
             Self::Door(door) => write!(f, "nobody gets through the door {door}"),
+            Self::NoMark(piece, why) => write!(f, "{why}: {piece}"),
         }
     }
 }
+
+mod furniture;
+use furniture::Free;
+pub use furniture::WhyNoMark;
 
 /// What comes next in a task.
 enum Next {
@@ -65,6 +74,10 @@ enum Next {
     Waits(u32),
     /// He goes there, and this near is near enough.
     Goes(Spot, f32),
+    /// He is at this mark and sits down.
+    Sits(Free),
+    /// He sits where he has to.
+    Stays,
 }
 
 /// Lets everybody who is no player choose a task, find his way and walk.
@@ -77,6 +90,8 @@ pub struct Decide<A> {
     grounds: Arc<Grounds>,
     /// The first marker that is linked to a marker.
     before: BTreeMap<FormId, FormId>,
+    /// The poses of those who sit and lie.
+    idles: Idles,
     /// The searches that are not at their end. They are no state: each is made again from the route when it is not here.
     open: Mutex<BTreeMap<FormId, Open>>,
 }
@@ -105,6 +120,7 @@ impl<A> Decide<A> {
             around,
             grounds,
             before,
+            idles: Idles::of(forms),
             open: Mutex::default(),
         }
     }
@@ -125,7 +141,8 @@ impl<E: From<AiEvent>, A: Around<E>> SimSystem<E> for Decide<A> {
 
     fn access(&self) -> Access {
         let access = Access::new().reads(CLOCK).writes(WISHES);
-        self.around.access(access.writes(TASKS).writes(ROUTES))
+        self.around
+            .access(access.writes(TASKS).writes(ROUTES).writes(SEATS))
     }
 
     fn run(&self, change: &mut Change<'_, E>) {
@@ -194,14 +211,18 @@ impl<A> Decide<A> {
                 None => doing.now = Now::Begins,
                 Some(route) if is_there(route, person.spot) => {
                     change.write(ROUTES).remove(person.id);
+                    self.sits_at_marker(change, person, &doing);
                     doing.now = arrived(change, person.id, &doing);
                 }
                 Some(_) => {}
             },
             _ => {}
         }
+        if doing.task.is_none() {
+            self.gets_up(change, person);
+        }
         if let (Now::Begins, Some(id)) = (doing.now, doing.task) {
-            self.begin(change, person, id, &mut doing);
+            self.begin(change, person, id, &mut doing, known.is_none());
             let was_there = known.is_some_and(|it| it.task == doing.task && it.now == Now::Rests);
             let journey = change.forms().get::<Task>(id);
             let is_journey = journey.is_some_and(|task| task.kind == Kind::Travel);
@@ -277,19 +298,26 @@ impl<A> Decide<A> {
         mark.is_some_and(|mark| self.around.spot(change, mark).is_some())
     }
 
-    /// Takes the next step of a task.
+    /// Takes the next step of a task. Whoever is new begins at his place, when that is a piece of furniture.
     fn begin<E: From<AiEvent>>(
         &self,
         change: &mut Change<'_, E>,
         person: &Person,
         id: FormId,
         doing: &mut Doing,
+        is_new: bool,
     ) where
         A: Around<E>,
     {
         let now = change.tick();
-        match self.next(change, person, id, doing) {
-            Ok(Next::Rests) => doing.now = Now::Rests,
+        let next = self.next(change, person, id, doing, is_new);
+        let spot = match next {
+            Ok(Next::Stays | Next::Sits(_)) => person.spot,
+            _ => self.gets_up(change, person),
+        };
+        let person = &Person { spot, ..*person };
+        match next {
+            Ok(Next::Rests | Next::Stays) => doing.now = Now::Rests,
             Ok(Next::Waits(ticks)) => doing.now = Now::Waits(Tick(now.0 + u64::from(ticks))),
             Ok(Next::Goes(goal, radius)) => {
                 doing.now = Now::Goes;
@@ -302,6 +330,10 @@ impl<A> Decide<A> {
                 };
                 change.write(ROUTES).insert(person.id, route);
             }
+            Ok(Next::Sits(free)) => {
+                self.sits(change, person, free);
+                doing.now = arrived(change, person.id, doing);
+            }
             Err(why) => *doing = gives_up(change, person.id, *doing, why),
         }
     }
@@ -312,6 +344,7 @@ impl<A> Decide<A> {
         person: &Person,
         id: FormId,
         doing: &mut Doing,
+        is_new: bool,
     ) -> Result<Next, Why>
     where
         A: Around<E>,
@@ -319,13 +352,22 @@ impl<A> Decide<A> {
         let forms = change.forms();
         let task = forms.get::<Task>(id).ok_or(Why::NoPlace)?;
         if task.kind == Kind::Patrol {
-            return self.next_marker(change, person, doing);
+            return self.next_marker(change, person, doing, is_new);
         }
         let place = |id: Option<FormId>| {
             let spot = id.and_then(|id| self.around.spot(change, id));
             spot.ok_or(Why::NoPlace)
         };
         let radius = task.place.radius;
+        // One with a width is an area around the piece, and nobody has to be on it.
+        let named = match task.place.near {
+            Near::Reference(id) if radius <= 0.0 => Some(id),
+            Near::Linked if radius <= 0.0 => link(forms, person.id),
+            _ => None,
+        };
+        if let Some(next) = named.and_then(|id| self.next_on(change, person, id, is_new)) {
+            return next;
+        }
         let round = |middle| Area::round(&self.grounds, middle, radius);
         let area = match task.place.near {
             Near::Reference(id) => round(place(Some(id))?),
@@ -355,6 +397,7 @@ impl<A> Decide<A> {
         change: &Change<'_, E>,
         person: &Person,
         doing: &mut Doing,
+        is_new: bool,
     ) -> Result<Next, Why>
     where
         A: Around<E>,
@@ -379,6 +422,12 @@ impl<A> Decide<A> {
         );
         let stays = doing.mark.is_some_and(|(before, _)| before == mark);
         doing.mark = Some((mark, back));
+        // Nobody sits down on a chair that he only passes.
+        if (round.marks().len() == 1 || waits_at(forms, mark) > 0)
+            && let Some(next) = self.next_on(change, person, mark, is_new)
+        {
+            return next;
+        }
         let middle = spot(mark).ok_or(Why::NoPlace)?;
         let area = Area::round(&self.grounds, middle, 0.0);
         if stays && area.holds(&self.grounds, person.spot) {
@@ -564,12 +613,8 @@ fn arrived<E>(change: &Change<'_, E>, person: FormId, doing: &Doing) -> Now {
     let ticks = match kind {
         Some(Kind::Wander) => pause(&mut luck(now, person, task)),
         Some(Kind::Patrol) => {
-            let marker = doing
-                .mark
-                .and_then(|(mark, _)| change.forms().get::<Thing>(mark));
-            marker
-                .and_then(|marker| marker.wait)
-                .map_or(0, |wait| wait.ticks)
+            let marker = doing.mark;
+            marker.map_or(0, |(mark, _)| waits_at(change.forms(), mark))
         }
         _ => 0,
     };
@@ -580,8 +625,17 @@ fn arrived<E>(change: &Change<'_, E>, person: FormId, doing: &Doing) -> Now {
     }
 }
 
-/// Which way somebody turns while he waits at a marker.
+/// For how many ticks somebody waits at this marker of a patrol.
+fn waits_at(forms: Forms<'_>, marker: FormId) -> u32 {
+    let wait = forms.get::<Thing>(marker).and_then(|marker| marker.wait);
+    wait.map_or(0, |wait| wait.ticks)
+}
+
+/// Which way somebody turns while he waits at a marker. Whoever sits there is turned already.
 fn waits_turned<E>(change: &Change<'_, E>, person: FormId) -> Option<u16> {
+    if change.read(SEATS).get(person).is_some() {
+        return None;
+    }
     let doing = change.read(TASKS).get(person)?;
     let (mark, _) = doing.mark.filter(|_| matches!(doing.now, Now::Waits(_)))?;
     Some(change.forms().get::<Thing>(mark)?.wait?.turn)
