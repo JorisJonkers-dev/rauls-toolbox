@@ -35,6 +35,15 @@ fn draw(mut eye: Single<'_, '_, &mut Camera, With<SceneCamera>>) {
     eye.is_active = true;
 }
 
+/// From now on the camera draws in every frame, for as long as [`EachFrame`] is there, and whoever asks for it first brings the
+/// step that does it.
+pub(super) fn draw_each_frame(shown: &mut Shown) {
+    shown
+        .app
+        .insert_resource(EachFrame)
+        .add_systems(PreUpdate, draw.run_if(resource_exists::<EachFrame>));
+}
+
 /// The first frames made room for the commands of a frame, and the later ones do nothing for it.
 pub fn room(shown: &mut Shown) {
     let room = shown.app.world().resource::<RoomForCommands>().clone();
@@ -62,10 +71,7 @@ pub fn beside(shown: &mut Shown) {
     shown.pass(frame);
     assert_eq!(shown.picture(), at_rest);
 
-    shown
-        .app
-        .insert_resource(EachFrame)
-        .add_systems(PreUpdate, draw.run_if(resource_exists::<EachFrame>));
+    draw_each_frame(shown);
     for _ in 0..2 {
         draw_beside_the_game(&mut shown.app);
         draw_beside_the_game(&mut shown.app);
