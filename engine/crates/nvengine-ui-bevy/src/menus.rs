@@ -23,7 +23,7 @@ use nvengine_ui::tiles::FileMenus;
 use nvengine_ui::{Owner, PlayerId, StandIns, Theme, UiAnswer, UiHost, UiModel, UiRequest};
 
 use crate::engine_menus::{self, Playing};
-use crate::files::{self, BindingsOfMenus, ColoursOfTheGame, FontsOfTheGame};
+use crate::files::{self, BindingsOfMenus, ColoursOfTheGame, FontsOfTheGame, PluginsOfTheGame};
 use crate::keys::{apply_action, preview_action, put_back_action};
 use crate::loading::{self, LoadingScreen};
 use crate::{OptionPreview, hear, load_menus, settings, wrist};
@@ -86,6 +86,7 @@ impl Plugin for MenusPlugin {
             .insert_resource(OptionPreview::new())
             .init_resource::<BindingsOfMenus>()
             .init_resource::<FontsOfTheGame>()
+            .init_resource::<PluginsOfTheGame>()
             .init_resource::<ColoursOfTheGame>()
             .init_resource::<LoadingScreen>()
             .init_resource::<wrist::Wrist>()

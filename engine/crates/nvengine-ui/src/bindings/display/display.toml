@@ -26,35 +26,31 @@ sets = { locus = 1 }
 [[put]]
 template = "template_left_bracket"
 into = "HitPoints"
-name = "bracket"
 
 [[put]]
 template = "template_meter"
 into = "HitPoints"
-name = "meter"
 gives = { x = 18, y = 45, width = 0 }
 
 [[put]]
 template = "template_justify_left_text"
 into = "HitPoints"
-name = "label"
 gives = { x = 28, y = 8, visible = 1, alpha = 255 }
 
 [[put]]
 template = "template_compass_window"
 into = "HitPoints"
-name = "compass"
 
 [[part]]
 part = "health"
 tile = "HitPoints"
 needed = false
-sets = { text = "label/string", amount = "meter/width", most = 296, step = 8 }
+sets = { text = "justify_left_text/string", amount = "meter/width", most = 296, step = 8 }
 
 # So many units of the file is the picture once around, and under the mark in the frame is where the player looks.
 [[part]]
 part = "compass"
-tile = "HitPoints/compass"
+tile = "HitPoints/compass_window"
 needed = false
 sets = { turns = { whole = 1024, ahead = 145 } }
 
@@ -71,25 +67,22 @@ sets = { locus = 1 }
 [[put]]
 template = "template_right_bracket"
 into = "ActionPoints"
-name = "bracket"
 
 [[put]]
 template = "template_meter"
 into = "ActionPoints"
-name = "meter"
 gives = { y = 45, width = 0 }
 
 [[put]]
 template = "template_justify_right_text"
 into = "ActionPoints"
-name = "label"
 gives = { x = 352, y = 8 }
 
 [[part]]
 part = "action-points"
 tile = "ActionPoints"
 needed = false
-sets = { text = "label/string", amount = "meter/width", most = 296, step = 8, back = { begins = "meter/x", ends = 362 } }
+sets = { text = "justify_right_text/string", amount = "meter/width", most = 296, step = 8, back = { begins = "meter/x", ends = 362 } }
 
 # The crosshair has two pictures, and the program shows the second one when something there can be used.
 [[stand]]
@@ -104,20 +97,18 @@ sets = { locus = 1 }
 [[put]]
 template = "template_reticle_center"
 into = "ReticleCenter"
-name = "empty"
 takes = { filename = "user0" }
 
 [[put]]
 template = "template_reticle_center"
 into = "ReticleCenter"
-name = "filled"
 takes = { filename = "user1" }
 
 [[part]]
 part = "crosshair"
 tile = "ReticleCenter"
 needed = false
-sets = { off = "empty/visible", usable = "filled/visible", tint = "systemcolor" }
+sets = { off = "reticle_center:0/visible", usable = "reticle_center:1/visible", tint = "systemcolor" }
 
 # What can be used: what the key does, with the key before it, and the name below.
 [[stand]]
@@ -136,7 +127,6 @@ sets = { visible = 1, target = 0, _box_visible = 0 }
 [[put]]
 template = "template_justify_center_text"
 into = "Info"
-name = "name"
 gives = { x = 0, y = -5 }
 
 [[part]]
@@ -153,7 +143,7 @@ sets = { text = "string", tint = "systemcolor" }
 
 [[part]]
 part = "name"
-tile = "Info/name"
+tile = "Info/justify_center_text"
 needed = false
 sets = { text = "string", tint = "systemcolor" }
 
@@ -166,20 +156,18 @@ down = { from = "start", by = 50 }
 [[put]]
 template = "template_message_bracket"
 into = "Messages"
-name = "bracket"
 gives = { alpha = 255 }
 
 [[put]]
 template = "template_justify_left_text"
 into = "Messages"
-name = "text"
 gives = { x = 48, y = 10, visible = 1, alpha = 255, wrapwidth = 400 }
 
 [[part]]
 part = "messages"
 tile = "Messages"
 needed = false
-sets = { text = "text/string" }
+sets = { text = "justify_left_text/string" }
 
 # What the file has a place for and the simulation of this engine cannot say yet. None of it is on the screen, and the report on
 # the files of a player counts it by these names.

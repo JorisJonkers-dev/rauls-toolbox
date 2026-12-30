@@ -30,7 +30,8 @@ use nvengine_settings::{SettingValue, Settings, SettingsFile, use_file};
 use nvengine_ui::tiles::{self, FontFiles};
 use nvengine_ui::{Game, PlayerId};
 use nvengine_ui_bevy::{
-    ColoursOfTheGame, FontsOfTheGame, Menus, MenusPlugin, Pictures, Playing, UiPlugins, open_start,
+    ColoursOfTheGame, FontsOfTheGame, Menus, MenusPlugin, Pictures, Playing, PluginsOfTheGame,
+    UiPlugins, open_start,
 };
 use nvengine_wgpu_far::FarPlugins;
 use nvengine_wgpu_particles::ParticlesPlugins;
@@ -201,6 +202,10 @@ fn give(app: &mut App, play: Play) {
         app.insert_resource(ColoursOfTheGame(Some(colours)))
             .insert_resource(FontsOfTheGame(FontFiles::of(&said)))
             .insert_resource(DefaultGround(default_ground(&said)));
+    }
+    if let Some(plugins) = &play.plugins {
+        let plugins = plugins.names().map(str::to_owned).collect();
+        app.insert_resource(PluginsOfTheGame(plugins));
     }
     app.insert_resource(GameFiles(Arc::new(AssetSource::mount(&play.files))))
         .insert_resource(Saves::in_folder(&play.saves))

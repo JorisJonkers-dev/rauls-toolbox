@@ -116,7 +116,7 @@ The tests need no graphics card but two. `src/menus/tests.rs` goes from a key to
 | Its boxes go, 500 in a frame | 0.8 and 1.0 | 3.1 and 6.3 | 2.5 and 7.8 | |
 | They are gone | 0.8 and 2.4 | 0.8 and 1.5 | 0.8 and 1.0 | |
 
-20,000 elements are the most that the reader of menu files takes.
+20,000 elements are as many as the largest page of the wrist computer has with a mod that makes all menus anew. The reader of menu files takes up to 80,000.
 
 The first time varies most from run to run: 6 to 17 for the pause and 108 to 179 for the made-up menu.
 

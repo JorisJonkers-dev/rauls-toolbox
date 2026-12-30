@@ -171,8 +171,8 @@ fn the_survey_finds_parts_that_are_nowhere_or_over_each_other() {
     let folder = Folder::of(&[menu.clone()]);
     folder.put(menu.file, text.into_bytes());
     let model = survey::as_at_first(Game::NewVegas, &start::id()).unwrap();
-    // Two of the three have no tile. A path goes from the menu down, and leaves nothing out.
-    for tile in ["entries/entry", "entry", "#998"] {
+    // Two of the three have no tile. A path can begin one step below the menu, and leaves nothing out after that.
+    for tile in ["entry", "entries/nobody/entry", "#998"] {
         let given = format!("\n[[given]]\ntile = \"{tile}\"\nsets = {{ alpha = 0 }}\n");
         menu.binding.push_str(&given);
     }

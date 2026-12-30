@@ -21,6 +21,8 @@ pub struct Settled {
     /// The tiles that look different now, each once and in no order that means something: [`TileTree::seen`] says how.
     /// One that is hidden or gone is in the list too.
     pub changed: Vec<TileId>,
+    /// Hidden texts whose size another tile reads (C68), when their words may be others now: ask [`TileTree::words`].
+    pub hidden: Vec<TileId>,
     /// Which tile lies above which may be another one now: ask [`TileTree::back_to_front`] again.
     pub order: bool,
     /// How many steps were worked out.
@@ -37,16 +39,17 @@ impl fmt::Debug for Settled {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let Self {
             changed,
+            hidden,
             order,
             steps,
             unfinished,
             circles,
         } = self;
-        let changed = changed.len();
+        let (changed, hidden) = (changed.len(), hidden.len());
         let circles: Vec<_> = circles.iter().map(|(tile, _)| tile).collect();
         write!(
             f,
-            "Settled({changed} changed, order {order}, {steps} steps, unfinished {unfinished}, circles {circles:?})"
+            "Settled({changed} changed, {hidden} hidden, order {order}, {steps} steps, unfinished {unfinished}, circles {circles:?})"
         )
     }
 }
@@ -265,9 +268,9 @@ struct Machine<'a> {
 
 impl Machine<'_> {
     fn run(&mut self, work: &Work) -> Value {
-        let mut so_far = self
-            .operand(&work.start, &Value::ZERO)
-            .unwrap_or(Value::ZERO);
+        let start = self.operand(&work.start, &Value::ZERO);
+        let mut is_there = start.is_some();
+        let mut so_far = start.unwrap_or(Value::ZERO);
         for (operator, operand) in &work.steps {
             self.steps += 1;
             let with = self.operand(operand, &so_far);
@@ -282,6 +285,7 @@ impl Machine<'_> {
             if let Some(counts_if) = counts_if {
                 if with.is_some_and(|with| with.holds()) != counts_if {
                     so_far = Value::ZERO;
+                    is_there = true;
                 }
                 continue;
             }
@@ -289,9 +293,11 @@ impl Machine<'_> {
             let next = apply(*operator, &so_far, with.as_ref(), || part_of_one(chance));
             if let Some(next) = next {
                 so_far = next;
+                is_there = true;
             }
         }
-        so_far
+        // A copy of what is not there is not there either (C6).
+        if is_there { so_far } else { Value::nothing() }
     }
 
     /// What a step works with, or nothing when the operator is empty or the tile that it names is not there.

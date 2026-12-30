@@ -64,7 +64,7 @@ fn nothing_that_a_file_says_is_in_what_comes_out() {
     let counted = count(&[
         ("secret.xml", MENU),
         ("secret piece.xml", PIECE),
-        ("secret bad.xml", "<menu><secret></menu>"),
+        ("secret bad.xml", "<menu><rect name=\"secret\"></menu>"),
         ("secret other.xml", "<menu name=secret/><secret/>"),
     ]);
     let text = counted.to_string();
@@ -72,7 +72,7 @@ fn nothing_that_a_file_says_is_in_what_comes_out() {
     assert!(!text.contains("uncle"));
     assert_eq!(format!("{counted:?}"), text);
     assert!(text.contains("object\timage\tuses 2\tfiles 1\t"));
-    assert!(text.contains("refused\tcrossed\t1\n"));
+    assert!(text.contains("refused\tnot closed\t1\n"));
     assert!(text.contains("against_xml\t1\n"));
     assert!(text.contains("src\tother\t1\n"));
 }

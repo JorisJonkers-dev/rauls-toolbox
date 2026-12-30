@@ -6,6 +6,9 @@
 //! `specs/menus/menu-files.md`. `#12/label` is the tile `label` in it. `list/label` is the tile `label` in the tile `list`,
 //! counted from the menu, or in a row from the row. `label:2` is the third one of that name, and an empty path is the tile
 //! itself. A path that begins with `/` is counted from the menu wherever it stands. Upper and lower case do not matter.
+//!
+//! Mods put a tile of the game into one of their own to move it, and the program finds it there `[observed]` (C45 of
+//! `specs/menus/display-while-playing.md`). So what does not stand in the menu itself is looked for one step deeper.
 
 use nvsim_menu::{TileId, TileTree, Value};
 
@@ -22,6 +25,15 @@ pub fn tile(tree: &TileTree, from: TileId, path: &str) -> Option<TileId> {
         let (number, rest) = path.split_once('/').unwrap_or((path, ""));
         return tile(tree, tree.by_id(number.trim().parse().ok()?)?, rest);
     }
+    in_it(tree, from, path).or_else(|| {
+        let groups = (from == tree.menu()).then(|| tree.children(from));
+        let mut groups = groups.into_iter().flatten();
+        groups.find_map(|group| in_it(tree, group, path))
+    })
+}
+
+/// The tile to which these names lead from this one.
+fn in_it(tree: &TileTree, from: TileId, path: &str) -> Option<TileId> {
     let (first, rest) = path.split_once('/').unwrap_or((path, ""));
     let (name, number) = first
         .rsplit_once(':')

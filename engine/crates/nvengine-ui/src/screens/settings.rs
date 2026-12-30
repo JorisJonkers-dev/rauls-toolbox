@@ -371,7 +371,10 @@ pub fn menu_with_preview(
         }
         // The id of a mod can be longer than the name of a part.
         let id = name_of_part(&name);
-        let added: Vec<_> = take(&|setting| page_of(setting) == name).collect();
+        // How far and how wide one sees is changed more often than the stars, which begin with an earlier letter.
+        let is_usual = |setting: &str| page_of(setting) == name && !setting.starts_with("sky.");
+        let mut added: Vec<_> = take(&is_usual).collect();
+        added.extend(take(&|setting| page_of(setting) == name));
         if !rows.is_empty() && !added.is_empty() {
             let id = format!("additions {id}");
             rows.push(text(&id, Look::Heading, texts.additions));

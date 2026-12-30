@@ -7,7 +7,7 @@ use nvdata_testkit::font::FontMaker;
 
 use super::*;
 use crate::Keys;
-use crate::arrange::Font;
+use crate::arrange::{Decor, Font};
 use crate::tiles::fonts::FontFiles;
 
 const FILE: &str = "menus/made/up.xml";
@@ -211,6 +211,39 @@ fn a_list_of_the_games_follows_its_rows_and_scrolls_with_the_focus() {
     assert_eq!((behind.rect.left, behind.rect.width), (0.0, seen.units[0]));
 }
 
+/// A mod has the frame around a row a little below the names. That is no backdrop. The dark place of a menu lies above its
+/// picture and below all else that it has.
+#[test]
+fn the_dark_place_covers_the_picture_of_a_menu_and_nothing_else_of_it() {
+    let image = |name: &str, depth: &str, [x, y, width, height]: [i32; 4]| {
+        Part::called("image", name)
+            .with("filename", "made/frame.dds")
+            .with("depth", depth)
+            .with("x", x)
+            .with("y", y)
+            .with("width", width)
+            .with("height", height)
+    };
+    let below = image("below", "-0.1", [0, 0, 499, 48]);
+    let folder = Arc::default();
+    folder_with_shared(&folder);
+    let mut menu = menu_with(list().put(below), 48, "some");
+    menu.binding = format!("veil = true\n{}", menu.binding);
+    menu.part = menu
+        .part
+        .put(image("picture", "-2", [0, 0, 1200, 900]))
+        .put(image("line", "-1", [40, 40, 333, 2]));
+    let front = front_with(menu, &folder);
+    let seen = front.seen();
+    let deep =
+        |is: &dyn Fn(&Decor) -> bool| seen.decor.iter().find(|decor| is(decor)).unwrap().depth;
+    let wide = |width: f32| move |decor: &Decor| (decor.rect.width - width).abs() < 0.1;
+    let [picture, line, frame] = [1200.0, 333.0, 499.0].map(|width| deep(&wide(width)));
+    let veil = deep(&|decor| matches!(decor.what, Drawn::Veil(_)));
+    assert!(picture < veil && veil < line && line < 0.0);
+    assert!((0.0..1.0).contains(&frame), "{frame}");
+}
+
 /// The file works the height of the list out from how many rows there are and how high they are, and both come from the program.
 #[test]
 fn a_list_with_room_for_all_its_rows_begins_at_its_top() {
@@ -264,6 +297,36 @@ fn a_list_of_the_games_shows_only_whole_rows() {
             assert!(!is_cut);
             front.go(way);
         }
+    }
+}
+
+/// The list of things in both games says how high it is and not how many rows that are. The lower arrow stands at its end, where
+/// only a part of a row would have room, and is not cut off with that.
+#[test]
+fn a_list_without_a_number_of_rows_shows_its_arrows_when_not_all_have_room() {
+    let arrows = Part::called("image", "arrows")
+        .with("filename", "made/frame.dds")
+        .with("width", 321)
+        .with("height", 20)
+        .works("y", [copy("parent()", "height"), Part::step("sub", 20)])
+        .works(
+            "visible",
+            [
+                copy("sibling(lb_scrollbar)", "_number_of_items"),
+                Part::from("gt", "sibling(lb_scrollbar)", "_number_of_visible_items"),
+            ],
+        );
+    for (rows, shows) in [(4, true), (10, false)] {
+        let folder = Arc::default();
+        folder_with_shared(&folder);
+        let list = list()
+            .put(arrows.clone())
+            .with("_number_of_visible_items", 0)
+            .with("height", rows * 48 + 24);
+        let front = front_with(menu_with(list, 48, "some"), &folder);
+        let mut decor = front.seen().decor.iter();
+        let is_there = decor.any(|decor| (decor.rect.width - 321.0).abs() < 0.1);
+        assert_eq!(is_there, shows, "{rows}");
     }
 }
 

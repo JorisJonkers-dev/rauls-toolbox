@@ -3,12 +3,30 @@
 //! From the bytes of a file to a document, with the files that it puts in.
 
 use std::collections::{BTreeMap, HashSet};
+use std::fmt;
 
 use crate::Limits;
-use crate::doc::{ContentAt, FileOfMenu, Kind, MenuDoc, Node, Span, number};
+use crate::doc::{Added, ContentAt, FileOfMenu, Kind, MenuDoc, Node, Span, number};
 use crate::names::{Object, Operator};
-use crate::problem::{Fault, MenuProblem, Notes, Why};
+use crate::problem::{Fault, Length, MenuProblem, Notes, Why};
 use crate::scan::{self, Attributes, Piece, Scanner, blank};
+
+/// A file that was opened: its bytes, and the path under which it was found.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Opened {
+    /// The bytes of the file.
+    pub bytes: Vec<u8>,
+    /// The path under which it was found: the path of the file that was opened, and not the name as the element
+    /// writes it, unless the reader does not resolve names.
+    pub path: String,
+}
+
+impl fmt::Debug for Opened {
+    /// Without the path, so that no text of a game gets into a log.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "Opened({} bytes)", self.bytes.len())
+    }
+}
 
 /// The files that a menu can put into itself (C23). What reads the player's files implements it.
 pub trait Includes {
@@ -16,6 +34,67 @@ pub trait Includes {
     /// file in which the element stands: where the path counts from is not published. More than `most` bytes are
     /// refused, so a reader may stop after one more.
     fn open(&mut self, name: &str, from: &str, most: usize) -> Option<Vec<u8>>;
+
+    /// The bytes of the file `name` and the path under which it was found, or nothing when it is not there. Whoever
+    /// resolves the name in several folders overrides this, because only it knows which file it opened; what does not
+    /// says the name as the element writes it.
+    fn opened(&mut self, name: &str, from: &str, most: usize) -> Option<Opened> {
+        self.open(name, from, most).map(|bytes| Opened {
+            bytes,
+            path: name.to_owned(),
+        })
+    }
+
+    /// The files that somebody adds at this place although no file of the menu names them, in the order in which they are put
+    /// in (C71). What comes last counts.
+    fn more(&mut self, place: &Place<'_>) -> Vec<More> {
+        let _ = place;
+        Vec::new()
+    }
+}
+
+/// The end of a tile or of a file, where more files can be put in.
+#[derive(Clone, Copy)]
+pub struct Place<'a> {
+    /// The name of the menu, or nothing in a file that holds none.
+    pub menu: &'a str,
+    /// The file that is being read, by the name under which it was put in, and its place in [`MenuDoc::files`].
+    pub file: (&'a str, usize),
+    /// The path under which that file was opened, which is the file itself and not the name under which it was put in.
+    pub path: &'a str,
+    /// The tile that ends, by its name. Nothing: the file ends.
+    pub tile: Option<&'a str>,
+    /// Whether that is the menu itself.
+    pub is_menu: bool,
+    /// The files that were read up to here.
+    pub files: &'a [FileOfMenu],
+}
+
+impl fmt::Debug for Place<'_> {
+    /// Without the names, so that no text of a game gets into a log.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let what = match self.tile {
+            None => "a file",
+            Some(_) if self.is_menu => "the menu",
+            Some(_) => "a tile",
+        };
+        write!(f, "Place(the end of {what} in file {})", self.file.1)
+    }
+}
+
+/// A file that somebody adds to a menu.
+#[derive(Clone, PartialEq, Eq)]
+pub struct More {
+    /// What whoever adds it calls it. [`MenuDoc::added`] gives it back.
+    pub number: usize,
+    /// The file, by a name as a menu file would write it.
+    pub file: String,
+}
+
+impl fmt::Debug for More {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "More({}, {:?})", self.number, Length(&self.file))
+    }
 }
 
 /// No file can be put in.
@@ -34,6 +113,8 @@ impl Includes for BTreeMap<String, Vec<u8>> {
         self.get(name).cloned()
     }
 }
+
+mod ends;
 
 const INCLUDE: &str = "include";
 
@@ -54,12 +135,14 @@ pub(crate) fn read(
             ..Notes::default()
         },
         files: Vec::new(),
+        added: Vec::new(),
+        menu: None,
         chain: Vec::new(),
         bytes: 0,
         other_attributes: 0,
         deepest: 0,
     };
-    reader.file(name, bytes, Around::Object, 0)?;
+    reader.file(name, name, bytes, Around::Object, 0)?;
     let menu = if menu {
         Some(reader.the_menu().ok_or_else(|| MenuProblem {
             file: name.to_owned(),
@@ -74,6 +157,7 @@ pub(crate) fn read(
         text: reader.text,
         menu,
         files: reader.files,
+        added: reader.added,
         notes: reader.notes.list,
         more_notes: reader.notes.more,
         other_attributes: reader.other_attributes,
@@ -109,6 +193,10 @@ struct Open<'t> {
     node: Option<usize>,
     /// Where its text begins, as long as its text can go on.
     text: Option<usize>,
+    /// Whether it has no closing tag, once somebody looked.
+    is_not_closed: Option<bool>,
+    /// How deep it lies in others.
+    depth: usize,
 }
 
 struct Reader<'l> {
@@ -118,6 +206,9 @@ struct Reader<'l> {
     text: String,
     notes: Notes,
     files: Vec<FileOfMenu>,
+    added: Vec<Added>,
+    /// The first menu at the top.
+    menu: Option<usize>,
     /// The files that are being read, each in the one before it.
     chain: Vec<usize>,
     /// The bytes that were read, also those of files that were left out.
@@ -127,10 +218,12 @@ struct Reader<'l> {
 }
 
 impl Reader<'_> {
-    /// Reads one file to its end. What it holds stands `depth` elements deep.
+    /// Reads one file to its end. What it holds stands `depth` elements deep. `path` is the path under which it was
+    /// opened, which for the file of the menu itself is its name.
     fn file(
         &mut self,
         name: &str,
+        path: &str,
         bytes: &[u8],
         around: Around,
         depth: usize,
@@ -143,6 +236,7 @@ impl Reader<'_> {
         let file = self.files.len();
         self.files.push(FileOfMenu {
             name: name.to_owned(),
+            path: path.to_owned(),
             bytes: bytes.len(),
             from: self.chain.last().copied(),
             nested: self.chain.len(),
@@ -170,6 +264,9 @@ impl Reader<'_> {
         let mut scanner = Scanner::new(&text, file);
         self.chain.push(file);
         let read = self.elements(&mut scanner, around, depth);
+        if read.is_ok() && self.chain.len() > 1 {
+            self.add_more(None, around, depth, (file, scanner.line));
+        }
         self.chain.pop();
         read.map_err(|why| problem(scanner.line, why))
     }
@@ -185,24 +282,22 @@ impl Reader<'_> {
             match piece {
                 Piece::Text(text) => self.add_text(open.last(), text, scanner, false),
                 Piece::Plain(text) => self.add_text(open.last(), text, scanner, true),
-                Piece::Close { name } => {
-                    let Some(last) = open.pop() else {
-                        return Err(Why::NeverOpened { name: name.into() });
-                    };
-                    if last.name != name {
-                        return Err(Why::Crossed {
-                            closed: name.into(),
-                            open: last.name.into(),
-                            line: last.line,
-                        });
-                    }
-                    self.close(last);
-                }
+                Piece::Close { name } => self.end(name, &mut open, scanner),
                 Piece::Open {
                     name,
                     attributes,
                     empty,
                 } => {
+                    if !empty && ends::closes_itself(name, attributes) {
+                        let same = open.pop_if(|last| last.name == name && self.is_trait(last));
+                        if let Some(last) = same {
+                            let fault = Fault::NoSlash(name.into());
+                            self.notes.add(scanner.file, scanner.line, fault);
+                            self.close(last, scanner);
+                            continue;
+                        }
+                    }
+                    self.end_a_trait(name, empty, &mut open, scanner);
                     let around = match open.last_mut() {
                         Some(last) => {
                             Self::end_text(&mut self.nodes, &mut self.text, last);
@@ -220,8 +315,9 @@ impl Reader<'_> {
                     } else {
                         self.element(name, attributes, around, depth, scanner)?
                     };
-                    if empty {
-                        self.close(element);
+                    // What puts a file in holds nothing, so it ends where it stands, also without a slash (C67).
+                    if empty || element.node.is_none() {
+                        self.close(element, scanner);
                     } else {
                         open.push(element);
                     }
@@ -237,6 +333,61 @@ impl Reader<'_> {
             }
             None => Ok(()),
         }
+    }
+
+    /// Ends what a closing tag ends.
+    fn end(&mut self, name: &str, open: &mut Vec<Open<'_>>, scanner: &Scanner<'_>) {
+        // An element that puts a file in was closed at its first tag.
+        if name == INCLUDE && open.last().is_none_or(|last| last.name != name) {
+            return;
+        }
+        let Some(count) = ends::how_many(open, &self.nodes, name) else {
+            let fault = Fault::NothingToClose(name.into());
+            self.notes.add(scanner.file, scanner.line, fault);
+            return;
+        };
+        for left in (0..count).rev() {
+            let Some(last) = open.pop() else {
+                break;
+            };
+            if left > 0 {
+                let fault = Fault::NotClosed(last.name.into());
+                self.notes.add(scanner.file, last.line, fault);
+            } else if last.name != name {
+                let fault = Fault::OtherName(name.into());
+                self.notes.add(scanner.file, scanner.line, fault);
+            }
+            self.close(last, scanner);
+        }
+    }
+
+    /// Ends the trait that is open when it has no closing tag and an element begins that cannot stand in it.
+    fn end_a_trait(
+        &mut self,
+        name: &str,
+        empty: bool,
+        open: &mut Vec<Open<'_>>,
+        scanner: &Scanner<'_>,
+    ) {
+        if name == INCLUDE || Operator::of(name).is_some() {
+            return;
+        }
+        let missing = open.pop_if(|last| {
+            self.is_trait(last)
+                && *last
+                    .is_not_closed
+                    .get_or_insert_with(|| ends::is_missing(scanner, (!empty).then_some(name)))
+        });
+        if let Some(last) = missing {
+            let fault = Fault::NotClosed(last.name.into());
+            self.notes.add(scanner.file, last.line, fault);
+            self.close(last, scanner);
+        }
+    }
+
+    fn is_trait(&self, open: &Open<'_>) -> bool {
+        open.node
+            .is_some_and(|node| self.nodes[node].kind == Kind::Trait)
     }
 
     fn element<'t>(
@@ -284,6 +435,9 @@ impl Reader<'_> {
             *place = Some(span(start, self.text.len()));
         }
         let start = self.text.len();
+        if self.menu.is_none() && depth == 1 && kind == Kind::Object(Object::Menu) {
+            self.menu = Some(self.nodes.len());
+        }
         self.nodes.push(node);
         Ok(Open {
             name,
@@ -295,6 +449,8 @@ impl Reader<'_> {
             },
             node: Some(self.nodes.len() - 1),
             text: matches!(kind, Kind::Trait | Kind::Operator(_)).then_some(start),
+            is_not_closed: None,
+            depth,
         })
     }
 
@@ -340,25 +496,8 @@ impl Reader<'_> {
             self.notes
                 .add(scanner.file, scanner.line, Fault::NoFileName);
         } else {
-            let before = (
-                self.nodes.len(),
-                self.text.len(),
-                self.notes.list.len(),
-                self.notes.more,
-                self.other_attributes,
-                self.deepest,
-            );
-            let file = self.files.len();
-            if let Err(problem) = self.put_in(&name, around, depth, scanner.file) {
-                self.nodes.truncate(before.0);
-                self.text.truncate(before.1);
-                self.notes.list.truncate(before.2);
-                self.notes.more = before.3;
-                self.other_attributes = before.4;
-                self.deepest = before.5;
-                for file in &mut self.files[file..] {
-                    file.left_out = true;
-                }
+            let place = (scanner.file, scanner.line);
+            if let Err(problem) = self.put_in_whole(&name, around, depth, place) {
                 let fault = Fault::LeftOut(Box::new(problem));
                 self.notes.add(scanner.file, scanner.line, fault);
             }
@@ -369,7 +508,68 @@ impl Reader<'_> {
             around: Around::Nothing,
             node: None,
             text: None,
+            is_not_closed: None,
+            depth,
         }
+    }
+
+    /// Puts in what somebody adds at the end of a tile, or of the file when no tile is given. What is wrong with such a file
+    /// costs the menu this one.
+    fn add_more(&mut self, tile: Option<usize>, around: Around, depth: usize, place: (usize, u32)) {
+        let name = |node: usize| {
+            let (from, to) = self.nodes[node].called?;
+            Some(&self.text[from as usize..to as usize])
+        };
+        let more = self.includes.more(&Place {
+            menu: self.menu.and_then(name).unwrap_or_default(),
+            file: (&self.files[place.0].name, place.0),
+            path: &self.files[place.0].path,
+            tile: tile.map(|tile| name(tile).unwrap_or_default()),
+            is_menu: tile.is_some() && tile == self.menu,
+            files: &self.files,
+        });
+        for More { number, file } in more {
+            let at = self.files.len();
+            let why = self.put_in_whole(&file, around, depth, place).err();
+            self.added.push(Added {
+                number,
+                file: at,
+                why,
+            });
+        }
+    }
+
+    /// Puts a file in whole, or nothing of it.
+    fn put_in_whole(
+        &mut self,
+        name: &str,
+        around: Around,
+        depth: usize,
+        from: (usize, u32),
+    ) -> Result<(), MenuProblem> {
+        let before = (
+            self.nodes.len(),
+            self.text.len(),
+            self.notes.list.len(),
+            self.notes.more,
+            self.other_attributes,
+            self.deepest,
+            self.added.len(),
+        );
+        let file = self.files.len();
+        self.put_in(name, around, depth, from.0).inspect_err(|_| {
+            self.nodes.truncate(before.0);
+            self.text.truncate(before.1);
+            self.notes.list.truncate(before.2);
+            self.notes.more = before.3;
+            self.other_attributes = before.4;
+            self.deepest = before.5;
+            self.added.truncate(before.6);
+            self.menu = self.menu.filter(|menu| *menu < before.0);
+            for file in &mut self.files[file..] {
+                file.left_out = true;
+            }
+        })
     }
 
     fn put_in(
@@ -399,10 +599,11 @@ impl Reader<'_> {
         let from = &self.files[from].name;
         let left = self.limits.all_bytes.saturating_sub(self.bytes);
         let most = self.limits.file_bytes.min(left);
-        let bytes = self.includes.open(name, from, most);
-        let Some(bytes) = bytes else {
+        let opened = self.includes.opened(name, from, most);
+        let Some(opened) = opened else {
             self.files.push(FileOfMenu {
                 name: name.to_owned(),
+                path: String::new(),
                 bytes: 0,
                 from: self.chain.last().copied(),
                 nested: self.chain.len(),
@@ -410,7 +611,8 @@ impl Reader<'_> {
             });
             return Err(problem(Why::Missing));
         };
-        self.file(name, &bytes, around, depth)
+        let Opened { bytes, path } = opened;
+        self.file(name, &path, &bytes, around, depth)
     }
 
     /// Text belongs to the trait or operator that it stands in, up to the first element in that.
@@ -435,9 +637,20 @@ impl Reader<'_> {
         }
     }
 
-    fn close(&mut self, mut open: Open<'_>) {
+    fn close(&mut self, mut open: Open<'_>, scanner: &Scanner<'_>) {
         Self::end_text(&mut self.nodes, &mut self.text, &mut open);
         if let Some(node) = open.node {
+            // A template is kept for use elsewhere and not shown where it stands `[documented]` (C24), so nothing is
+            // added at its end: what was added there would stand in every use of the template and be kept from the
+            // tile that the list names.
+            if matches!(self.nodes[node].kind, Kind::Object(object) if object != Object::Template) {
+                self.add_more(
+                    Some(node),
+                    open.around,
+                    open.depth,
+                    (scanner.file, scanner.line),
+                );
+            }
             self.nodes[node].end = u32::try_from(self.nodes.len()).unwrap_or(u32::MAX);
         }
     }
