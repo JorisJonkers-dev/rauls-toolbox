@@ -32,7 +32,7 @@ use bevy::mesh::MeshPlugin;
 
 pub use convert::{
     ColoursConverter, ConvertCtx, Converter, DdsConverter, EngineAsset, KfConverter, NifConverter,
-    ShapesConverter, SkeletonConverter, SkinConverter,
+    SEGMENT, ShapesConverter, SkeletonConverter, SkinConverter,
 };
 pub use face::{FaceColours, FaceShapes};
 pub use figure::{

@@ -33,6 +33,7 @@ use bevy::ui::{GlobalZIndex, IsDefaultUiCamera, Node, PositionType, UiScale, UiT
 use nvdata_resolve::FormId;
 use nvengine_assets::{AssetLoader, Model};
 use nvengine_loop::{RunningGame, Stage};
+use nvengine_places::far::FarSystems;
 use nvengine_places::light::settings::{DISTANCE, share};
 use nvengine_render::place::{GrassId, GrassState};
 use nvengine_render::{CameraState, LightState, Place, SceneStage, Sky, SkyState};
@@ -86,6 +87,7 @@ pub fn add(app: &mut App) {
                 .in_set(PreviewSystems)
                 .after(Stage::Mirror)
                 .after(CameraSystems)
+                .after(FarSystems)
                 .before(Stage::Present),
         );
     app.world_mut().resource_mut::<OptionPreview>().is_drawn = true;
@@ -620,7 +622,7 @@ impl Set<'_, '_> {
     /// there at night.
     fn put_up(
         &mut self,
-        landing: &Landing,
+        landing: &mut Landing,
         seen: &mut Option<(Spot, u32)>,
         view: &View,
         eye: Vec3,
@@ -646,6 +648,10 @@ impl Set<'_, '_> {
                 things: things.map(|(id, thing)| (*id, thing.clone())).collect(),
                 ground: ground.map(|(id, cell)| (*id, cell.clone())).collect(),
             });
+        }
+        if let Some(spot) = spot {
+            let place = &mut self.place;
+            landing.far.show(&self.settings, spot.grid, around, place);
         }
         if self.place.waters != landing.waters {
             self.place.waters.clone_from(&landing.waters);
@@ -693,10 +699,11 @@ impl Set<'_, '_> {
     /// Takes away what was put up, and nothing else. In a game that just began there are lamps already, and it writes each of them
     /// only when that changes.
     fn take_away(&mut self, built: &mut Built) {
-        let Some(landing) = built.landing.take() else {
+        let Some(mut landing) = built.landing.take() else {
             return;
         };
         let place = &mut self.place;
+        landing.far.hide(place);
         place
             .waters
             .retain(|id, _| !landing.waters.contains_key(id));

@@ -73,10 +73,10 @@ pub struct View {
     pub reach: Reach,
 }
 
-/// The blocks of a worldspace on their one grid.
+/// The blocks of a worldspace. Those of trees and of things can lie on another grid than the land.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Blocks {
-    /// The cell at which the grid begins.
+    /// The cell at which the grid of the land begins.
     pub corner: [i32; 2],
     /// Which blocks there are.
     pub files: WorldFiles,

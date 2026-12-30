@@ -95,6 +95,10 @@ pub struct ModelPart {
     /// The node above it that turns with the camera, when there is one. A [`Figure`](crate::figure::Figure) names
     /// such a node instead.
     pub billboard: Option<Billboard>,
+    /// How many of its triangles each segment has, when its shape has a table of them. They are in that order. In a block of far
+    /// things a segment is a cell, so what stands there can be left out: row `game-object-block-segments` of
+    /// `notices/lodwright-rs/provenance/rows/`.
+    pub segments: Vec<u32>,
 }
 
 /// The directions of a vertex that a normal map needs besides the normal (claims C19 and C20 of
@@ -628,6 +632,7 @@ impl<'a> Walk<'a> {
             }
             sound
         });
+        let segments = self.segments(block, triangles.len());
         let look = self.look(block, shape)?;
         let short = look.surface.short();
         Ok(Some(ModelPart {
@@ -644,7 +649,28 @@ impl<'a> Walk<'a> {
             tangents,
             surface: Some(look.surface),
             billboard: None,
+            segments,
         }))
+    }
+
+    /// How many triangles each segment of a shape has, when it has a table of them that covers them all.
+    fn segments(&mut self, block: usize, triangles: usize) -> Vec<u32> {
+        let Body::Opaque(bytes) = self.links.body(block) else {
+            return Vec::new();
+        };
+        if self.links.kind(block) != SEGMENTED_SHAPE {
+            return Vec::new();
+        }
+        let mut table = Reader::new(bytes);
+        let read = read_tri_shape(&mut table, self.links.profile());
+        let segments = read.and_then(|_| read_segments(&mut table));
+        let segments = segments.unwrap_or_default();
+        let covered: u64 = segments.iter().copied().map(u64::from).sum();
+        if covered == triangles as u64 {
+            segments
+        } else {
+            Vec::new()
+        }
     }
 
     /// What the properties of a shape say.
@@ -675,6 +701,28 @@ pub(crate) fn finite(block: usize, transform: Transform) -> Result<Transform> {
 
 pub(crate) const fn misfit(block: usize) -> ModelError {
     wrong(block, "does not have the fields of its type")
+}
+
+/// The table after a segmented shape: a flag, where the segment begins among the corners of the triangles, and how many triangles it
+/// has. An empty one begins nowhere (row `game-object-block-segments`). Nothing when they are not one after the other.
+fn read_segments(table: &mut Reader<'_>) -> crate::error::Result<Vec<u32>> {
+    let count = table.count32("segments", 9)?;
+    // A segment is a cell of a block, of which there are sixteen: row `game-object-block-segments`. A longer table is
+    // damaged, and an empty one leaves the part undivided, like the other malformed tables below.
+    if count > crate::object::SEGMENTS {
+        return Ok(Vec::new());
+    }
+    let mut segments = Vec::with_capacity(count);
+    let mut before = 0_u32;
+    for _ in 0..count {
+        let (_, begins, triangles) = (table.u8()?, table.u32()?, table.u32()?);
+        if triangles > 0 && Some(begins) != before.checked_mul(3) {
+            return Ok(Vec::new());
+        }
+        before = before.saturating_add(triangles);
+        segments.push(triangles);
+    }
+    Ok(segments)
 }
 
 /// Whether the geometry can be drawn as it is.

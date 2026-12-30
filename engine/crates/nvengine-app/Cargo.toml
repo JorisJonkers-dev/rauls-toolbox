@@ -35,6 +35,7 @@ nvengine-settings = { path = "../nvengine-settings" }
 nvengine-sky = { path = "../nvengine-sky" }
 nvengine-ui = { path = "../nvengine-ui" }
 nvengine-ui-bevy = { path = "../nvengine-ui-bevy" }
+nvengine-wgpu-far = { path = "../nvengine-wgpu-far" }
 nvengine-wgpu-particles = { path = "../nvengine-wgpu-particles" }
 nvengine-wgpu-plants = { path = "../nvengine-wgpu-plants" }
 nvengine-wgpu-water = { path = "../nvengine-wgpu-water" }
@@ -58,6 +59,7 @@ bevy = { workspace = true, features = ["bevy_post_process", "gamepad", "keyboard
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 nvdata-esm = { path = "../../../crates/nvdata-esm" }
 nvdata-ini = { path = "../../../crates/nvdata-ini" }
+nvdata-lod = { path = "../../../crates/nvdata-lod" }
 nvdata-nif = { path = "../../../crates/nvdata-nif" }
 nvdata-testkit = { path = "../../../crates/nvdata-testkit" }
 nvdiag-contract = { path = "../../../crates/nvdiag-contract" }

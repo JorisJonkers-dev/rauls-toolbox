@@ -66,10 +66,8 @@ impl Worlds {
         let corner = files.corner(settings.flatten().as_ref());
         let strays = files.take_strays(corner);
         if let Some(path) = strays.first().and_then(|file| file.path(name).ok()) {
-            let [x, y] = corner;
-            let (all, reason) = (strays.len(), "is not on the grid of its worldspace");
-            let reason =
-                format!("the block {reason}, which begins at {x} and {y}; blocks like it: {all}");
+            let reason = "the block is on another grid than the others of its worldspace";
+            let reason = format!("{reason}; blocks like it: {}", strays.len());
             self.problems
                 .push(refused(source, &path, AssetError::Format(reason)));
         }

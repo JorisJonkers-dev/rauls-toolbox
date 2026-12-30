@@ -33,6 +33,7 @@ use nvengine_testkit::places::{Hills, Place, Street};
 use nvengine_ui::screens::settings::{is_seen, page_of};
 use nvengine_ui::{Direction, PlayerId};
 use nvengine_ui_bevy::{Menus, OptionPreview, Playing, UiPlugins, open_pause, open_start};
+use nvengine_wgpu_far::FarPlugins;
 use nvengine_wgpu_particles::ParticlesPlugins;
 use nvengine_wgpu_plants::PlantsPlugins;
 use nvengine_wgpu_preview::views::view;
@@ -335,7 +336,7 @@ fn engine([width, height]: [u32; 2], more: impl FnOnce(&mut App)) -> App {
     }));
     app.add_plugins((EnginePlugins, AssetPlugins))
         .add_plugins(WgpuPlugins(Target::Memory { width, height }))
-        .add_plugins((ParticlesPlugins, PlantsPlugins))
+        .add_plugins((FarPlugins, ParticlesPlugins, PlantsPlugins))
         .add_plugins(UiPlugins {
             player: PlayerId(0),
         });

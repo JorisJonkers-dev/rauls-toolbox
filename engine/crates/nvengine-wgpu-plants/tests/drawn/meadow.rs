@@ -45,6 +45,8 @@ pub const TREES: &str = "textures/made/trees.dds";
 pub const SLOPE: &str = "textures/made/slope.dds";
 /// The picture of a tree in red whose middle half is no higher than three eighths of it, while both sides go up to its edge.
 pub const CLEFT: &str = "textures/made/cleft.dds";
+/// The picture of a tree in red that gets wider from its top down, by one point to each side for each two.
+pub const CONE: &str = "textures/made/cone.dds";
 
 pub struct Meadow {
     pub app: App,
@@ -118,6 +120,13 @@ fn files(folder: &TempDir) -> AssetSource {
         .file(
             SLOPE,
             &picture(|x, y| if y + x / 2 < 8 { 0 } else { 0xffff_0000 }),
+        )
+        .file(
+            CONE,
+            &picture(|x, y| {
+                let from_middle = if x < 8 { 7 - x } else { x - 8 };
+                if from_middle > y / 2 { 0 } else { 0xffff_0000 }
+            }),
         )
         .file(
             CLEFT,

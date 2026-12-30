@@ -82,6 +82,8 @@ steps on your card, five rounds.
 - Without anti-aliasing the edges of blades crawl while you walk. MSAA makes them smooth.
 - Grass throws no shadow, and it does not bend under a foot.
 - The bushes of the games have a dark brown picture and dark brown leaves, so they are dark beside yellow grass.
+- The most common bush of Fallout 3 looks speckled from close by. That is its picture: 256 points wide, with black in nearly half of its
+  leaves. The game has no finer one of it.
 - The way grass is spread was not compared with the game yet. What the fields of the files mean is known, and how the game chooses the spots
   is not.
 

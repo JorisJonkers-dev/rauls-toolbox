@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! Somebody plays the made-up village, and it is in the picture: the first screen, the people, the conversation and the open
-//! house.
+//! Somebody plays the made-up village, and it is in the picture: the first screen, the people, the conversation, the open house
+//! and the land to the horizon.
 //!
-//! `tests/walk.rs` plays the whole quest without a picture. Only this test shows that what [`nvengine_app::play`] wires for a
+//! `tests/walk.rs` plays the whole quest without a picture. Only these tests show that what [`nvengine_app::play`] wires for a
 //! picture is seen. A driver rounds in its own way, so nothing here compares one pixel with a number.
 //!
 //! A machine without a graphics driver has nothing to draw with. This program then has another test, whose name says that
-//! everything is left out.
+//! all of them are left out.
 
+#[path = "drawn/far.rs"]
+mod far;
 #[path = "../examples/first_walk/hands.rs"]
 #[expect(dead_code, reason = "this test does only a part of what hands can do")]
 mod hands;
@@ -31,8 +33,11 @@ use saltwell::saltwell;
 
 type Test = (&'static str, fn());
 
-const DRAWN: Test = ("the_made_up_world_is_in_the_picture", all_steps);
-const LEFT_OUT: Test = ("all_left_out_because_there_is_no_graphics_driver", say_why);
+const DRAWN: &[Test] = &[
+    ("the_made_up_world_is_in_the_picture", all_steps),
+    ("the_far_land_goes_on_to_the_horizon", far::to_the_horizon),
+];
+const LEFT_OUT: &[Test] = &[("all_left_out_because_there_is_no_graphics_driver", say_why)];
 const SIZE: [u32; 2] = [480, 270];
 
 fn say_why() {
@@ -111,21 +116,19 @@ fn all_steps() {
 
 /// The part of the interface of Rust's test programs that a test runner uses.
 fn main() -> ExitCode {
-    let (name, test) = adapter().map_or(LEFT_OUT, |_| DRAWN);
+    let tests = adapter().map_or(LEFT_OUT, |_| DRAWN);
     let words: Vec<String> = std::env::args().skip(1).collect();
     let has = |word: &str| words.iter().any(|one| one == word);
     if has("--list") {
-        // It is not one that has to be asked for.
-        if !has("--ignored") {
+        // None is one that has to be asked for.
+        for (name, _) in tests.iter().filter(|_| !has("--ignored")) {
             println!("{name}: test");
         }
         return ExitCode::SUCCESS;
     }
-    let mut names = words
-        .iter()
-        .filter(|word| !word.starts_with('-'))
-        .peekable();
-    if names.peek().is_none() || names.any(|one| name.contains(one.as_str())) {
+    let names: Vec<_> = words.iter().filter(|word| !word.starts_with('-')).collect();
+    let is_wanted = |test: &str| names.is_empty() || names.iter().any(|one| test.contains(*one));
+    for (_, test) in tests.iter().filter(|(name, _)| is_wanted(name)) {
         test();
     }
     ExitCode::SUCCESS

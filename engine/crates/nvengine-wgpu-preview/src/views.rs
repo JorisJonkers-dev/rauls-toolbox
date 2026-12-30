@@ -174,9 +174,14 @@ const HOUSE: ([f32; 2], At) = ([2.6, -10.0], place(-11.5, 2.4, -17.0));
 const LAMP: ([f32; 2], At) = ([2.2, 14.0], place(3.4, 3.3, 6.0));
 /// A lamp with its wires against the sky.
 const WIRES: ([f32; 2], At) = ([-0.4, -7.0], place(4.35, 5.55, -18.0));
+/// From the edge of a flat hill over the plain to the mountains behind it.
+const HILL: ([f32; 2], At) = ([82.0, -296.0], place(230.0, 55.0, -760.0));
 
 /// Every option of the picture with its view, in the order of their names.
 pub const VIEWS: &[View] = &[
+    View::of("far.land", HILL.0, HILL.1, AFTERNOON),
+    View::of("far.things", HILL.0, HILL.1, AFTERNOON),
+    View::of("far.trees", HILL.0, HILL.1, AFTERNOON),
     // Far down the road, where one step on the screen is some metres of it.
     View::of(
         "graphics.anisotropic-filtering",

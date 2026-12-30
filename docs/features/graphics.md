@@ -31,7 +31,7 @@ too. They are counted anew with every change.
 | Plants | nothing | Grass and trees, moving in the wind; later light through leaves |
 | Effects | nothing | Fire, smoke, sparks and marks of shots; later smoke that takes the light of the place |
 | The eye | nothing | The look of each place as the game has it; the eye that adapts; bloom; night skies and fog without bands; your own brightness, warmth, saturation and contrast; depth of field, blur of motion and grain, each with a switch |
-| Far land | nothing | Land, buildings and trees to the horizon, from the files that Raul makes |
+| Far land | [Land, buildings and trees to the horizon](engine-far-land.md), from the files of the game or those that Raul makes | Lit windows at night, and shadows of far hills |
 | Ray tracing | nothing | Later, and never needed for a good picture |
 
 ## How to use it

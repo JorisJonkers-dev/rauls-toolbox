@@ -4310,6 +4310,7 @@ dependencies = [
  "flate2",
  "nvdata-esm",
  "nvdata-ini",
+ "nvdata-lod",
  "nvdata-nif",
  "nvdata-resolve",
  "nvdata-testkit",
@@ -4331,6 +4332,7 @@ dependencies = [
  "nvengine-testkit",
  "nvengine-ui",
  "nvengine-ui-bevy",
+ "nvengine-wgpu-far",
  "nvengine-wgpu-particles",
  "nvengine-wgpu-plants",
  "nvengine-wgpu-screen",
@@ -4797,6 +4799,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvengine-wgpu-far"
+version = "0.0.0"
+dependencies = [
+ "bevy",
+ "nvdata-lod",
+ "nvdata-nif",
+ "nvdata-resolve",
+ "nvdata-testkit",
+ "nvengine-assets",
+ "nvengine-render",
+ "nvengine-render-wgpu",
+ "nvengine-wgpu-seam",
+ "nvengine-world",
+]
+
+[[package]]
 name = "nvengine-wgpu-particles"
 version = "0.0.0"
 dependencies = [
@@ -4855,6 +4873,7 @@ name = "nvengine-wgpu-preview"
 version = "0.0.0"
 dependencies = [
  "bevy",
+ "nvdata-lod",
  "nvdata-nif",
  "nvdata-resolve",
  "nvdata-testkit",
@@ -4871,6 +4890,7 @@ dependencies = [
  "nvengine-testkit",
  "nvengine-ui",
  "nvengine-ui-bevy",
+ "nvengine-wgpu-far",
  "nvengine-wgpu-particles",
  "nvengine-wgpu-plants",
  "nvengine-wgpu-screen",

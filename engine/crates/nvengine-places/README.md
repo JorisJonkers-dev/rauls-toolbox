@@ -40,7 +40,7 @@ The emitters are those of the things of the last frame. So they are there exactl
 
 ## The far land
 
-`src/far/` follows the camera through the files of far land that a game has. Nothing of it is drawn yet. The head of [`mod.rs`](src/far/mod.rs) says what whoever draws can count on.
+`src/far/` follows the camera through the files of far land that a game has. [nvengine-wgpu-far](../nvengine-wgpu-far) draws it. The head of [`mod.rs`](src/far/mod.rs) says what whoever draws can count on.
 
 **Which block.** `View::choose` is a function of plain values: the cell of the camera, the near cells, how far the player wants to see, and the blocks that are there. It gives a list in one order on every machine. Land is finer the nearer it is. The block of a square gives way to the four finer ones when the square is near enough and all four are there. A block that lies wholly under the near cells is not in the list, and one that lies under them in part is marked, because it is cut there. Which way the camera looks is no value of it, so a turn changes nothing.
 
@@ -49,13 +49,13 @@ The emitters are those of the things of the last frame. So they are there exactl
 | Setting | Says | Default |
 | --- | --- | --- |
 | `far.land` | How many cells away the finest land is seen. Each coarser level is seen twice as far, the coarsest one to the end of the world | 8 |
-| `far.things` | How many cells away far things are seen, and three times as far those that are marked for it | 24 |
+| `far.things` | How many cells away far things are seen, and three times as far those that are marked for it | 20 |
 | `far.trees` | How many cells away far trees are seen | 24 |
 | `far.memory` | The most memory of the graphics card, in megabytes: meshes, and each picture once | 350 |
 
 All of them count while playing. The numbers, and that the finer land is the nearer one, are choices of this engine. How the game chooses is not known.
 
-**Whose files.** `nvsim-scenery` says of which worldspace they are: one can take the far land of its parent. In a room nothing of it is seen, and the blocks stay in memory for the way back. A worldspace without files has no far land. The run log says so once and names `raul lod generate`, which makes them. The resource `FarLand` has every file that is left out, with its reason and the mod that it is from.
+**Whose files.** `nvsim-scenery` says of which worldspace they are: one can take the far land of its parent. In a room nothing of it is seen, and the blocks stay in memory for the way back. A worldspace without files has no far land. The run log says so once and names `raul lod generate`, which makes them. It says the same of one that has files but no list of far trees. The resource `FarLand` has every file that is left out, with its reason and the mod that it is from.
 
 | What | Tag |
 | --- | --- |

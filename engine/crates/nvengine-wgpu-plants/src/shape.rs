@@ -120,15 +120,28 @@ const NO_EDGES: Rect = Rect {
 
 impl Part {
     /// The part of the picture that it shows. One that shows its picture several times side by side needs what is beyond the edges.
+    ///
+    /// The tips of some grass lie above the upper edge of their picture. A picture that repeats has its lower edge there, and with it
+    /// the roots of a grass. So whatever is no higher than one picture ends with it.
     pub fn edges(&self) -> Rect {
+        /// A file can be off by a little.
+        const OFF: f32 = 0.01;
         let uvs = self.corners.iter().map(|corner| corner.uv);
         let ends = uvs.fold(None, |ends: Option<Rect>, uv| {
             Some(ends.map_or(Rect { min: uv, max: uv }, |ends| ends.union_point(uv)))
         });
-        // A file can be off by a little.
-        let whole = Rect::new(-0.01, -0.01, 1.01, 1.01);
-        ends.filter(|ends| whole.contains(ends.min) && whole.contains(ends.max))
-            .unwrap_or(NO_EDGES)
+        let mut edges = NO_EDGES;
+        let Some(Rect { min, max }) = ends else {
+            return edges;
+        };
+        if min.x >= -OFF && max.x <= 1.0 + OFF {
+            (edges.min.x, edges.max.x) = (min.x, max.x);
+        }
+        if max.y - min.y <= 1.0 + 2.0 * OFF {
+            let upper = f32::midpoint(min.y, max.y).floor();
+            (edges.min.y, edges.max.y) = (min.y.max(upper), max.y.min(upper + 1.0));
+        }
+        edges
     }
 
     /// So many copies of the part in one mesh. Each has the number of its plant and is otherwise the same.
@@ -273,8 +286,22 @@ mod tests {
         let part = Rect::new(0.25, 0.5, 0.5, 1.0);
         let mut shape = Shape::crossed(Handle::default(), part);
         assert_eq!(shape.parts[0].edges(), part);
-        shape.parts[0].corners[0].uv.x = 2.0;
+        shape.parts[0].corners[0].uv = Vec2::splat(2.0);
         assert_eq!(shape.parts[0].edges(), NO_EDGES);
+    }
+
+    #[test]
+    fn tips_above_the_picture_do_not_show_its_lower_edge() {
+        let tips = Rect::new(-0.05, -0.1, 0.3, 0.25);
+        let shape = Shape::crossed(Handle::default(), tips);
+        let edges = shape.parts[0].edges();
+        assert_eq!([edges.min.y, edges.max.y], [0.0, 0.25]);
+        // To the sides it goes on.
+        assert_eq!([edges.min.x, edges.max.x], [NO_EDGES.min.x, NO_EDGES.max.x]);
+        // It is the same picture when the file counts from another one.
+        let lower = Rect::from_corners(tips.min + Vec2::Y, tips.max + Vec2::Y);
+        let edges = Shape::crossed(Handle::default(), lower).parts[0].edges();
+        assert_eq!([edges.min.y, edges.max.y], [1.0, 1.25]);
     }
 
     #[test]
