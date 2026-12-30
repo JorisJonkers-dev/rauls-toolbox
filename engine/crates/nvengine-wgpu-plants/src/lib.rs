@@ -28,9 +28,8 @@ mod wind;
 use bevy::app::{App, Plugin, PluginGroup, PluginGroupBuilder, Update};
 use bevy::asset::embedded_asset;
 use bevy::ecs::schedule::IntoScheduleConfigs;
-use bevy::pbr::MaterialPlugin;
 use bevy::shader::load_shader_library;
-use nvengine_wgpu_seam::PartSystems;
+use nvengine_wgpu_seam::{PartSystems, ReadyMaterialPlugin};
 
 pub use field::Field;
 pub use settings::{FOLIAGE_QUALITY, GRASS_DENSITY, GRASS_DISTANCE};
@@ -47,7 +46,7 @@ impl Plugin for PlantsPlugin {
         load_shader_library!(app, "stand.wesl");
         embedded_asset!(app, "plants.wesl");
         embedded_asset!(app, "before.wesl");
-        app.add_plugins(MaterialPlugin::<material::PlantMaterial>::default())
+        app.add_plugins(ReadyMaterialPlugin::<material::PlantMaterial>::default())
             .init_resource::<Field>()
             .add_systems(
                 Update,

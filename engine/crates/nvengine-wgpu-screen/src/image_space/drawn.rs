@@ -9,7 +9,7 @@ use bevy::asset::{Asset, Assets, Handle, uuid_handle};
 use bevy::material::AlphaMode;
 use bevy::math::Vec2;
 use bevy::mesh::{Mesh, Mesh3d, MeshVertexBufferLayoutRef};
-use bevy::pbr::{Material, MaterialPipeline, MaterialPipelineKey, MaterialPlugin, MeshMaterial3d};
+use bevy::pbr::{Material, MaterialPipeline, MaterialPipelineKey, MeshMaterial3d};
 use bevy::reflect::TypePath;
 use bevy::render::render_resource::{
     AsBindGroup, RenderPipelineDescriptor, SpecializedMeshPipelineError,
@@ -22,6 +22,7 @@ use nvengine_render::place::{CoverState, Place, ScreenState};
 use nvengine_settings::SettingValue;
 use nvengine_wgpu_screen::eye::{AUTO_EXPOSURE, BLOOM, SATURATION};
 use nvengine_wgpu_screen::image_space::COLOUR_FILTER;
+use nvengine_wgpu_seam::ReadyMaterialPlugin;
 use nvengine_wgpu_seam::mixture;
 
 use super::eye::{Shown, differ, light, of_a_place};
@@ -78,7 +79,7 @@ fn is(shown: Numbers, expected: Numbers, what: &str) {
 
 pub fn drawn() {
     let mut shown = Shown::beside(|app| {
-        app.add_plugins(MaterialPlugin::<Glass>::default());
+        app.add_plugins(ReadyMaterialPlugin::<Glass>::default());
     });
     // The pass asks for its shader while it draws, so its first picture is without it.
     shown.looks(Some(ScreenState {

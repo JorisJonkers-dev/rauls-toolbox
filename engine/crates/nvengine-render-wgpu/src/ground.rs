@@ -23,7 +23,7 @@ use bevy::math::{UVec4, Vec3, Vec4};
 use bevy::mesh::{Indices, Mesh, Mesh3d, MeshVertexBufferLayoutRef, PrimitiveTopology};
 use bevy::pbr::{
     ExtendedMaterial, MaterialExtension, MaterialExtensionKey, MaterialExtensionPipeline,
-    MaterialPlugin, MeshMaterial3d, StandardMaterial,
+    MeshMaterial3d, StandardMaterial,
 };
 use bevy::reflect::TypePath;
 use bevy::render::render_resource::{
@@ -39,7 +39,7 @@ use nvengine_render::{
     CellId, GroundState, LandTexture, LayerState, QuarterState, light_of_number,
 };
 use nvengine_settings::{SettingDef, SettingKey, Settings, declare};
-use nvengine_wgpu_seam::{ROOFS, ViewBuffer, WALLS, normals};
+use nvengine_wgpu_seam::{ROOFS, ReadyMaterialPlugin, ViewBuffer, WALLS, normals};
 
 use crate::backend::{Inbox, WgpuBackend};
 use crate::pages::{Here, OnPages, Picture, bind_on_pages};
@@ -358,7 +358,7 @@ struct Laid {
 /// Adds the shader and the system that keeps the ground up to date with this backend.
 pub fn add(app: &mut App, backend: &WgpuBackend) {
     surface::name_shader(app, &SHADER, "ground.wesl", include_str!("ground.wesl"));
-    app.add_plugins(MaterialPlugin::<GroundMaterial>::default());
+    app.add_plugins(ReadyMaterialPlugin::<GroundMaterial>::default());
     add_line(app, Line::of(SPECULAR).beautiful([true; 4]));
     add_systems(app, backend);
 }

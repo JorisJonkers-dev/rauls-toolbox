@@ -37,9 +37,8 @@ mod effects;
 use bevy::app::{App, Plugin, PluginGroup, PluginGroupBuilder, Update};
 use bevy::asset::embedded_asset;
 use bevy::ecs::schedule::IntoScheduleConfigs;
-use bevy::pbr::MaterialPlugin;
 use nvengine_assets::ConverterPlugin;
-use nvengine_wgpu_seam::PartSystems;
+use nvengine_wgpu_seam::{PartSystems, ReadyMaterialPlugin};
 
 pub use draw::Drawn;
 pub use file::Effects;
@@ -53,7 +52,7 @@ impl Plugin for ParticlesPlugin {
     fn build(&self, app: &mut App) {
         settings::add(app);
         embedded_asset!(app, "particles.wesl");
-        app.add_plugins(MaterialPlugin::<material::ParticleMaterial>::default())
+        app.add_plugins(ReadyMaterialPlugin::<material::ParticleMaterial>::default())
             .add_plugins(ConverterPlugin::<file::EffectsConverter>::default())
             .init_resource::<Drawn>()
             .init_resource::<draw::Shared>()

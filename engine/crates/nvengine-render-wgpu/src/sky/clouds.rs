@@ -25,7 +25,7 @@ use bevy::image::Image;
 use bevy::material::AlphaMode;
 use bevy::math::{Vec2, Vec4};
 use bevy::mesh::{Mesh, Mesh3d, MeshVertexBufferLayoutRef};
-use bevy::pbr::{Material, MaterialPipeline, MaterialPipelineKey, MaterialPlugin, MeshMaterial3d};
+use bevy::pbr::{Material, MaterialPipeline, MaterialPipelineKey, MeshMaterial3d};
 use bevy::reflect::TypePath;
 use bevy::render::render_resource::{
     AsBindGroup, ColorWrites, RenderPipelineDescriptor, ShaderType, SpecializedMeshPipelineError,
@@ -35,7 +35,7 @@ use bevy::shader::ShaderRef;
 use bevy::transform::components::Transform;
 use nvengine_assets::{AssetLoader, GameFiles, Model, TextureKind};
 use nvengine_render::place::{CloudState, CloudsState};
-use nvengine_wgpu_seam::{ViewBuffer, mixture};
+use nvengine_wgpu_seam::{ReadyMaterialPlugin, ViewBuffer, mixture};
 
 use super::Overhead;
 use crate::backend::{Inbox, WgpuBackend};
@@ -148,7 +148,7 @@ struct Drawn {
 /// Adds the shader and the systems that keep the clouds up to date with this backend.
 pub fn add(app: &mut App, backend: &WgpuBackend) {
     embedded_asset!(app, "clouds.wesl");
-    app.add_plugins(MaterialPlugin::<CloudMaterial>::default())
+    app.add_plugins(ReadyMaterialPlugin::<CloudMaterial>::default())
         .insert_resource(Drawn {
             inbox: backend.inbox(),
             clouds: None,

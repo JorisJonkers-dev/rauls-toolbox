@@ -16,6 +16,8 @@ mod far;
 mod hands;
 #[path = "drawn/lamp.rs"]
 mod lamp;
+#[path = "drawn/materials.rs"]
+mod materials;
 #[path = "../examples/first_walk/saltwell.rs"]
 mod saltwell;
 #[path = "../examples/first_walk/walk.rs"]
@@ -118,6 +120,9 @@ fn all_steps() {
     hands.looks_at(ILSE.feet + Vec3::Y);
     let inside = whole(&mut hands);
     assert!(inside.length() < outside.length(), "{inside} {outside}");
+
+    println!("every material is made after its textures");
+    materials::come_after_their_textures(&mut hands.app);
 }
 
 /// The part of the interface of Rust's test programs that a test runner uses.
