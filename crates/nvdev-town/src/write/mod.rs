@@ -51,6 +51,7 @@ pub(crate) fn sound_kit(name: &str, number: usize, parts: usize) {
     };
     let made = town::made(&kits, &with);
     let mut found = made.wrong;
+    found.extend(town::wrong_among_all(name, &made.pieces));
     for (_, piece) in &made.pieces {
         found.extend(kit.sound_piece(piece));
     }

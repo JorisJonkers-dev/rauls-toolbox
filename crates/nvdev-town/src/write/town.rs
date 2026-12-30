@@ -340,6 +340,46 @@ fn wrong_records(
     found
 }
 
+/// What stands in the town and is none of these pieces, or a piece that cannot stand. Only the names that somebody asks for.
+fn wrong_stands(
+    town: &Town,
+    pieces: &[(u32, Piece)],
+    asks_for: impl Fn(&Name) -> bool,
+) -> Vec<String> {
+    let made: BTreeMap<_, _> = pieces
+        .iter()
+        .map(|(_, piece)| (&piece.name, &piece.kind))
+        .collect();
+    let stands: BTreeSet<_> = town.puts.iter().map(|put| &put.piece).collect();
+    let stands = stands.into_iter().filter(|name| asks_for(name));
+    let wrong = stands.filter_map(|name| {
+        let why = match made.get(name) {
+            None => "it stands in the town and nobody makes it",
+            // What people have on them: files without a record.
+            Some(kind) if !recorded(kind) => "it stands in the town and has no record",
+            Some(kind) if is_sown(kind) => "it is put there, and it grows by itself",
+            Some(_) => return None,
+        };
+        Some(format!("{}: {why}", name.file()))
+    });
+    wrong.collect()
+}
+
+/// What is wrong with the pieces of one kit that stand in the whole town. Another kit can put them there, and does it only
+/// when both are asked for, so the kit alone does not show it. These are all the pieces of the kit, or of a part of it: then
+/// nothing of the kit may stand anywhere but what is in this part, because no part knows the others.
+#[cfg(test)]
+pub(super) fn wrong_among_all(kit: &str, pieces: &[(u32, Piece)]) -> Vec<String> {
+    let map = Map::tamarisk();
+    let mut town = Town::new(map.clone());
+    let all = crate::kits::all();
+    town.asked = all.iter().map(|(_, kit)| kit.name()).collect();
+    for (_, kit) in &all {
+        kit.place(&map, &mut town);
+    }
+    wrong_stands(&town, pieces, |name| name.kit == kit)
+}
+
 /// Asks each kit once for all that it has, and looks at it.
 pub(super) fn made(kits: &[&dyn Kit], with: &With) -> Made {
     let map = Map::tamarisk();
@@ -349,9 +389,6 @@ pub(super) fn made(kits: &[&dyn Kit], with: &With) -> Made {
     let mut found = Vec::new();
     let mut ids: BTreeMap<u32, &str> = BTreeMap::new();
     let mut names = BTreeSet::new();
-    // What people have on them: files without a record, so nothing can stand somewhere as one of them.
-    let mut files_only = BTreeSet::new();
-    let mut by_itself = BTreeSet::new();
     let mut editor_ids = EditorIds::default();
     for record in first(&[], &mut Pictures::default()) {
         if let Some(id) = own_id(&record) {
@@ -382,12 +419,6 @@ pub(super) fn made(kits: &[&dyn Kit], with: &With) -> Made {
             } else {
                 found.extend(editor_ids.take(&piece.name.editor_id(), &file));
             }
-            if !recorded(&piece.kind) {
-                files_only.insert(piece.name.clone());
-            }
-            if is_sown(&piece.kind) {
-                by_itself.insert(piece.name.clone());
-            }
             if !piece.far.is_empty() {
                 paths.insert(piece.name.far_file());
             }
@@ -409,17 +440,7 @@ pub(super) fn made(kits: &[&dyn Kit], with: &With) -> Made {
         ));
     }
     found.extend(wrong_people(&town, &mut editor_ids));
-    let stands: BTreeSet<_> = town.puts.iter().map(|put| &put.piece).collect();
-    for name in stands {
-        let file = name.file();
-        if !names.contains(name) {
-            found.push(format!("{file}: it stands in the town and nobody makes it"));
-        } else if files_only.contains(name) {
-            found.push(format!("{file}: it stands in the town and has no record"));
-        } else if by_itself.contains(name) {
-            found.push(format!("{file}: it is put there, and it grows by itself"));
-        }
-    }
+    found.extend(wrong_stands(&town, &all, |_| true));
     found.extend(wrong_rooms(&town, &mut editor_ids));
     Made {
         pieces: all,
@@ -527,11 +548,9 @@ mod tests {
         assert_eq!(said(&[&Empty::default()]), "");
     }
 
-    /// Each kit is tested by itself in the test that the build writes for it; this test asks what only shows between
-    /// kits: that their ids do not collide, and that the records, the people and the rooms that they put together do
-    /// not collide. The pieces are not made here, so nothing is asked about what stands or about the files: a kit
-    /// that put a piece of another kit, or brought a path of another kit, fails its own test, which asks both of
-    /// itself alone.
+    /// Each kit is tested by itself in the test that the build writes for it, which also asks for its pieces in the whole
+    /// town. This one asks what only shows between kits: that their ids, their records, the people and the rooms that they
+    /// put together do not collide, and that whatever stands is a piece of one of them. The pieces are not made here.
     #[test]
     fn every_kit_that_the_build_found_is_sound() {
         let all = crate::kits::all();
@@ -568,6 +587,9 @@ mod tests {
         }
         found.extend(wrong_people(&town, &mut editor_ids));
         found.extend(wrong_rooms(&town, &mut editor_ids));
+        let of_no_kit = |put: &&Put| !town.has_kit(put.piece.kit);
+        let of_no_kit = town.puts().iter().filter(of_no_kit);
+        found.extend(of_no_kit.map(|put| format!("{}: no kit has it", put.piece.file())));
         assert!(found.is_empty(), "{found:#?}");
     }
 
