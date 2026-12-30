@@ -166,8 +166,17 @@ fn show(
     let reach = Vec4::splat(reach);
     if let Some((material, mut visibility)) = panes.iter_mut().next() {
         *visibility = Visibility::Visible;
-        if let Some(mut pane) = materials.get_mut(&material.0) {
-            pane.reach = reach;
+        // Only when it is another one. A material that is marked as changed is prepared anew and leaves the phase
+        // of the view, and comes back only when that has happened. Who puts the same `Shows` in again would drop
+        // the pane out of one picture by chance.
+        if materials
+            .get(&material.0)
+            .is_some_and(|pane| pane.reach != reach)
+        {
+            materials
+                .get_mut(&material.0)
+                .expect("the pane is there")
+                .reach = reach;
         }
         return;
     }
@@ -188,4 +197,86 @@ fn whole() -> Mesh {
         RenderAssetUsages::RENDER_WORLD,
     )
     .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, corners)
+}
+
+#[cfg(test)]
+mod tests {
+    use bevy::app::{App, Update};
+    use bevy::asset::{AssetApp, AssetEvent, AssetPlugin};
+    use bevy::ecs::message::MessageReader;
+    use bevy::ecs::resource::Resource;
+    use bevy::ecs::schedule::IntoScheduleConfigs;
+    use bevy::ecs::schedule::common_conditions::resource_changed;
+    use bevy::ecs::system::ResMut;
+
+    use super::*;
+
+    /// How often the material of the pane has been marked as changed since the test began.
+    #[derive(Resource, Default)]
+    struct Changes(usize);
+
+    fn count(
+        mut events: MessageReader<'_, '_, AssetEvent<Pane>>,
+        mut changes: ResMut<'_, Changes>,
+    ) {
+        for event in events.read() {
+            if matches!(event, AssetEvent::Modified { .. }) {
+                changes.0 += 1;
+            }
+        }
+    }
+
+    fn app() -> App {
+        let mut app = App::new();
+        app.add_plugins(AssetPlugin::default());
+        app.init_asset::<Pane>()
+            .init_asset::<Mesh>()
+            .init_resource::<CameraNeeds>()
+            .init_resource::<Shows>()
+            .init_resource::<Changes>()
+            .add_systems(
+                Update,
+                (count, show.run_if(resource_changed::<Shows>)).chain(),
+            );
+        let mut app = app;
+        // The pane, as `show` leaves it after it has made it.
+        let pane = Pane {
+            reach: Vec4::splat(0.0),
+        };
+        let material = app.world_mut().resource_mut::<Assets<Pane>>().add(pane);
+        let pane = (
+            IsPane,
+            Mesh3d(Handle::<Mesh>::default()),
+            MeshMaterial3d(material),
+            Visibility::Visible,
+        );
+        app.world_mut().spawn(pane);
+        app
+    }
+
+    /// Whoever puts the same `Shows` in again leaves the pane alone. A material that is marked as changed is
+    /// prepared anew and leaves the phase of the view, and is back only in the picture after that.
+    #[test]
+    fn the_same_shows_again_leaves_the_material_of_the_pane_alone() {
+        let mut app = app();
+        // The events of one picture are read in the next one, so each one has two pictures.
+        let shows = |app: &mut App, shows: Shows| {
+            app.world_mut().insert_resource(shows);
+            app.update();
+            app.update();
+        };
+        let changes = |app: &App| app.world().resource::<Changes>().0;
+        shows(&mut app, Shows::Movement(0.25));
+        assert_eq!(changes(&app), 1, "it says what it shows");
+        shows(&mut app, Shows::Movement(0.25));
+        assert_eq!(
+            changes(&app),
+            1,
+            "the same `Shows` marks nothing as changed"
+        );
+        shows(&mut app, Shows::Movement(0.5));
+        assert_eq!(changes(&app), 2, "another one does");
+        shows(&mut app, Shows::Normals);
+        assert_eq!(changes(&app), 3, "so does the normals");
+    }
 }
