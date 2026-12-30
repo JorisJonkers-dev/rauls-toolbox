@@ -364,51 +364,53 @@ fn both_pictures_are_right() {
     a_material_moves_its_corners(&mut shown);
 }
 
-/// Only for a trial: which pictures after a change of the samples are black, with and without a mark on the same material.
+/// Only for a trial: what each form of the pane gives with one sample and with four.
 fn trial() {
-    use bevy::render::render_resource::{CachedPipelineState, PipelineCache};
+    use bevy::render::renderer::RenderAdapterInfo;
     use std::fmt::Write as _;
-    let mut out = String::from("black pixels of all / frames / pipelines, waiting, broken\n");
-    for round in 0..16 {
-        let always = round % 2 == 0;
-        nvengine_wgpu_seam::pane::ALWAYS.store(always, std::sync::atomic::Ordering::Relaxed);
+    let mut out = String::new();
+    for (form, name) in [
+        "as it is",
+        "plain",
+        "no index",
+        "plain, no index",
+        "in the middle",
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let form = u32::try_from(form).unwrap();
+        nvengine_wgpu_seam::pane::FORM.store(form, std::sync::atomic::Ordering::Relaxed);
         let mut shown = Shown::new();
+        if form == 0 {
+            let info = shown.app.world().resource::<RenderAdapterInfo>();
+            let _ = writeln!(
+                out,
+                "TRIAL drawn with {} ({}), {} {}",
+                info.name, info.backend, info.driver, info.driver_info
+            );
+        }
         let start = shown.last;
-        let _ = write!(out, "round {round} always {always}:");
-        for samples in [Msaa::Off, Msaa::Sample4] {
+        for samples in [Msaa::Off, Msaa::Sample2, Msaa::Sample4] {
+            if samples == Msaa::Sample2 {
+                continue;
+            }
             let camera = shown.camera;
             shown.app.world_mut().entity_mut(camera).insert(samples);
-            let _ = write!(out, " | {samples:?}");
-            for shows in [
-                Shows::Normals,
-                Shows::Movement(MOST),
-                Shows::Movement(MOST),
-                Shows::Movement(MOST),
-                Shows::Normals,
-                Shows::Movement(MOST),
-                Shows::Movement(MOST),
-            ] {
-                let frames = |app: &App| app.world().resource::<FrameCount>().0;
-                let before = frames(&shown.app);
+            for shows in [Shows::Normals, Shows::Movement(MOST), Shows::Nothing] {
+                let what = format!("{shows:?}");
                 let pixels = shown.picture(start, shows);
-                let black = pixels.iter().filter(|(_, one)| one[0] == 0 && one[1] == 0);
-                let black = black.count();
-                let drawn = frames(&shown.app) - before;
-                let world = shown.app.sub_app_mut(RenderApp).world_mut();
-                let cache = world.resource::<PipelineCache>();
-                let waiting = cache.waiting_pipelines().count();
-                let broken = cache
-                    .pipelines()
-                    .filter(|one| matches!(one.state, CachedPipelineState::Err(_)));
-                let _ = write!(
+                let side = SIDE as usize;
+                let at = |x: usize, y: usize| pixels[y * side + x].1;
+                let _ = writeln!(
                     out,
-                    " {black}/{drawn}/{},{waiting},{}",
-                    cache.pipelines().count(),
-                    broken.count()
+                    "TRIAL {name}, {samples:?}, {what}: sky {:?} box {:?} edge {:?}",
+                    at(2, 2),
+                    at(side / 2, side / 2),
+                    at(side / 2, 2)
                 );
             }
         }
-        out.push('\n');
     }
     panic!("{out}");
 }

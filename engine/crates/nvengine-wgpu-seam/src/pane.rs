@@ -126,6 +126,20 @@ impl Material for Pane {
     ) -> Result<(), SpecializedMeshPipelineError> {
         let corner = Mesh::ATTRIBUTE_POSITION.at_shader_location(0);
         descriptor.vertex.buffers = vec![layout.0.get_layout(&[corner])?];
+        let form = FORM.load(std::sync::atomic::Ordering::Relaxed);
+        let defs: &[&str] = match form {
+            1 => &["TRIAL_PLAIN"],
+            2 => &["TRIAL_NO_INDEX"],
+            3 => &["TRIAL_PLAIN", "TRIAL_NO_INDEX"],
+            4 => &["TRIAL_MIDDLE"],
+            _ => &[],
+        };
+        for name in defs {
+            descriptor.vertex.shader_defs.push((*name).into());
+            if let Some(fragment) = &mut descriptor.fragment {
+                fragment.shader_defs.push((*name).into());
+            }
+        }
         if let Some(depth) = &mut descriptor.depth_stencil {
             depth.depth_compare = Some(CompareFunction::Always);
             depth.bias = DepthBiasState::default();
@@ -136,6 +150,8 @@ impl Material for Pane {
 
 /// Only for a trial: marks the material as changed each time.
 pub static ALWAYS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+/// Only for a trial: which form of the pane is drawn.
+pub static FORM: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
 /// The mark of the pane.
 #[derive(Component)]

@@ -14,6 +14,9 @@ import nvengine_wgpu_seam::normals::stored::from_picture;
 
 @vertex
 fn vertex(@location(0) corner: vec3<f32>) -> @builtin(position) vec4<f32> {
+    @if(TRIAL_MIDDLE)
+    return vec4(corner.xy, 0.5, 1.0);
+    @else
     return vec4(corner.xy, 1.0, 1.0);
 }
 
@@ -26,7 +29,14 @@ fn as_shown(numbers: vec3<f32>) -> vec4<f32> {
 
 /// It is drawn for each sample of a pixel, so a pixel has the middle of what its samples have.
 @fragment
-fn fragment(@builtin(position) at: vec4<f32>, @builtin(sample_index) number: u32) -> @location(0) vec4<f32> {
+fn fragment(@builtin(position) at: vec4<f32>, @if(!TRIAL_NO_INDEX) @builtin(sample_index) number: u32) -> @location(0) vec4<f32> {
+    @if(TRIAL_NO_INDEX)
+    let number = 0u;
+    @if(TRIAL_PLAIN) {
+        if reach.w > -1.0 {
+            return vec4(0.2, 0.4, 0.6, 1.0);
+        }
+    }
     @if(MOTION_VECTOR_PREPASS) {
         if reach.x > 0.0 {
             let movement = prepass_motion_vector(at, number) / reach.x;
