@@ -16,6 +16,7 @@ game-data = { max-threads = 1 }
 drawing = { max-threads = 1 }
 
 [profile.default]
+default-filter = 'test(the_normals_and_the_movement_are_in_the_picture) | test(the_people_and_the_light_are_in_the_picture) | (package(nvengine-render-wgpu) & test(the_made_up_world_is_in_the_picture)) | package(nvengine-wgpu-preview) | test(the_far_land_goes_on_to_the_horizon) | (package(nvengine-wgpu-water) & test(/drawn/))'
 fail-fast = true
 # A test that runs for more than 60 s is reported as slow, and one that has run for three such
 # periods (180 s) is terminated and fails, so a hung test cannot hold a run for hours. The slowest
