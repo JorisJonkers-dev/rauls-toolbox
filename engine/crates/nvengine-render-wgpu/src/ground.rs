@@ -72,7 +72,7 @@ pub type GroundMaterial = ExtendedMaterial<StandardMaterial, Cover>;
 /// wide land: once for the depth, once for the shadows of each distance and once for the colours.
 #[derive(Asset, TypePath, AsBindGroup, Debug, Clone)]
 #[cfg_attr(
-    not(target_vendor = "apple"),
+    not(any(target_vendor = "apple", windows)),
     bindless(index_table(range(100..125), binding(125)))
 )]
 #[data(115, Shines, binding_array(126))]
@@ -110,10 +110,10 @@ pub struct Cover {
     opacity_4: Handle<Image>,
     /// The values of the view.
     #[cfg_attr(
-        not(target_vendor = "apple"),
+        not(any(target_vendor = "apple", windows)),
         storage(114, read_only, binding_array(127))
     )]
-    #[cfg_attr(target_vendor = "apple", storage(114, read_only))]
+    #[cfg_attr(any(target_vendor = "apple", windows), storage(114, read_only))]
     values: Handle<ShaderBuffer>,
     /// What the records say. A file without a gloss is found when the graphics card has it.
     shines: Shines,
