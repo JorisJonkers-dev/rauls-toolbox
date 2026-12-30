@@ -72,7 +72,7 @@ Commands apply first, in the order of their players and numbers. Then the system
 | `Moves` | Bodies move | stands still |
 | `Quests` | What the stages of quests start, and the conversations | goes on |
 | `Refill` | Containers that are filled again | goes on. It does only what `Near` has begun in the same tick, so it does nothing in a tick that rests from its start |
-| `End` | What shows the state after all others, such as the rows of the people, the light near a player and the globals of the time | goes on |
+| `End` | What shows the state after all others, such as the rows of the people, the light near a player and the globals of the time. And who is in which cell now, for the systems of the next tick | goes on |
 
 The systems in `Setup`, which only a test has, run last and do not rest. `tests/tick.rs` has the names of all systems in their order, once.
 
@@ -80,14 +80,14 @@ How long a whole tick takes, from three runs of `cargo bench -p nvsim-game --ben
 
 | Who is there | In the middle | 99 of 100 below |
 | --- | --- | --- |
-| Nobody | 0.08 ms | 0.14 ms |
-| One player who runs | 0.09 ms | 0.11 ms |
-| Four players who run | 0.12 ms | 0.16 ms |
-| 50 players who run | 0.5 ms | 0.8 ms |
+| Nobody | 0.007 ms | 0.012 ms |
+| One player who runs | 0.07 ms | 0.11 ms |
+| Four players who run | 0.09 ms | 0.17 ms |
+| 50 players who run | 0.6 ms | 0.7 ms |
 | 50 players who stand | 0.4 ms | 0.7 ms |
 | One player who runs, and 50 people of the plugin who wander near them | 0.33 ms | 0.8 ms |
 
-The first tick after a start or a load works out which thing is in which cell. With these 2,000 things and 50 people that tick takes 2 ms, and no larger game was measured. A player who stands costs nearly as much here as one who runs, and the design wants a body at rest to cost nothing. The crates of the domains measure their own systems; nothing measures yet how a joined tick is split between them.
+A player who stands costs nearly as much here as one who runs, and the design wants a body at rest to cost nothing. The crates of the domains measure their own systems; nothing measures yet how a joined tick is split between them.
 
 ## The world at rest
 
@@ -105,7 +105,7 @@ Whoever runs the session sends `Join` and `Leave` of [`nvsim-actors`](../nvsim-a
 
 - `src/domains/actors.rs` tells the quests, so a reward goes to everybody who is here, and lets somebody look into what a new player has.
 - `src/domains/world.rs` tells which cells are near a player, and `src/domains/time.rs` that somebody is in them. So a cell can expire only while nobody is near it, and it is reset in the tick in which somebody comes near it again.
-- `src/domains/ai.rs` lets the people of the plugins do their tasks, and `src/domains/physics.rs` moves the bodies. Both are for those who are near a player. Whoever is far from every player stands still and goes on from there later. So somebody who goes through a door behind which no player is waits there.
+- `src/domains/ai.rs` lets the people of the plugins do their tasks, `src/domains/physics.rs` moves the bodies, and `src/domains/script.rs` runs the scripts. All three are for those who are near a player. Whoever is far from every player stands still and goes on from there later. So somebody who goes through a door behind which no player is waits there.
 
 Somebody whom no player plays and who has not walked yet stands where the plugin has put them, and the mover leaves them alone. A place a little above the floor, or a seat, is meant like that. So is whoever sits or lies on a piece of furniture, for as long as he does. The dead and those who are switched off do nothing.
 
@@ -136,7 +136,10 @@ The bones of a skeleton hold nobody. `src/skeletons.rs` finds the skeleton of so
 
 **No tick opens a file for a death.** What a fall needs is the limbs of the skeleton in the size of the person, and for whoever sits or lies the posture of that place too. `NeededSoon` gives both for everybody in the cells above as soon as they are there or have sat down, also for those who are switched off, because a script can switch somebody on and kill him in the same moment. After that a look at them after each tick takes one question of a table for a person. Whoever comes and dies before the other thread is done with him makes that tick slow and never different, and `Models::late` counts it. No tick waits for a file that the other thread reads: then both read it, and the first one that is done counts.
 
-Which thing is in which cell is worked out from the stores once and then kept up with what they say has changed. It is no state: a save does not have it, and it is forgotten when the stores are replaced by a load.
+Which thing is in which cell is worked out from the stores when the game starts and after a load, and then kept up with what they say has changed. It is no state, so a save does not have it.
+
+- **No tick works all of it out.** In a game with hundreds of thousands of placed things that takes more than half a second.
+- **The system `world.who-is-where` looks at the end of every tick**, also while the world rests and none of those who ask does. The stores remember their changes for 60 ticks, and a pause or a conversation is longer than that. `tests/rest.rs` counts how many forms the tick after a long rest looks at.
 
 ## What a player can use
 
@@ -163,6 +166,25 @@ Nobody acts for another. `Use` and `Steer` name no body: `in_reach` in `nvsim-ac
 `src/domains/script.rs` joins the scripts of [`nvsim-script`](../nvsim-script/README.md) and the other domains. It says which object a thing or a person stands for and who plays, and it lets a script move and switch what is in the world and change the things and the quests with the functions of the commands.
 
 `src/domains/quests.rs` runs the script of a stage and of a line when the quest or the conversation comes to it, with the same functions. Such a script means everyone who is here when it gives something to the player, and the one who acted when it takes something (P9).
+
+The block `GameMode` of a script runs only while its reference is near a player, in the cells that `src/domains/world.rs` tells. `src/ground.rs` keeps for every cell which of the references in it have such a script, in the same list as the people and the solid things. So a tick asks for the cells near the players and not for the scripts of the whole game, of which a large one has more than 10,000.
+
+- It is enough to be near any of the players of a session, and every machine finds the same ones. Two players at one place let a script run once.
+- A person or a creature is a reference like any other, and so is the body of a player.
+- A reference that no plugin has in a cell is near nobody, so its script does not run.
+
+The claims are those of `specs/script/language-script-types-and-blocks.md`:
+
+| Who has the script | When its `GameMode` runs | By what |
+| --- | --- | --- |
+| A thing, a person or a creature in a cell near a player | In every tick, also when it is switched off | Once in a frame while it is loaded: `[documented]`, claim C9. Switched off too: `[documented]`, claim C12. That "loaded" means the cells near a player is a `[hypothesis]` |
+| The same far from every player | Not at all | `[documented]`, claim C9. That a persistent reference makes no exception is a `[hypothesis]`, and so is that one which is switched off makes none. The request is `observation:script-disabled-reference-unloaded-cell` |
+| Something that a person or a container has | Not yet | It counts as loaded when its holder is: `[documented]`, claim C9. Here an inventory holds numbers of things and no reference with variables of its own |
+| A quest | Not yet | While the quest runs, once in its delay: `[documented]`, claims C16 and C17. They name no place, so it does not depend on where the players are |
+
+A script far away counts nothing, moves and switches nothing, and starts no quest until a player is near. Other scripts can still read and set its variables, and the script of a quest stage can still change its reference.
+
+**A timer in such a script** depends on how it counts. One that adds up in a variable of its own stands still and goes on from the number that it had. That the variables stay while the cell is not loaded is a `[hypothesis]` (`observation:script-disabled-reference-unloaded-cell`). One that has kept `GameDaysPassed` or `GameHour` and compares sees all the time that has passed, in the first tick in which a player is near again. `GetSecondsPassed` is not built yet.
 
 A script that sets a stage puts the script of that stage behind itself, in the same tick. That goes 100 deep; then the stage is refused, and the script stops there. So stages that set each other end, and they end at the same place on every machine. Each of these scripts has the 50,000 steps of any script, and none of them counts towards the 100,000 that the scripts of the world share in a tick. A chain of long ones therefore makes one long tick.
 
