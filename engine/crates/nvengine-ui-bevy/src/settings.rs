@@ -15,7 +15,7 @@ pub const CLEAR_COLOURS: SettingKey<bool> = SettingKey::new("ui.clear-colours");
 pub const LOOK: SettingKey<String> = SettingKey::new("ui.look");
 /// The colour of the display and of the menus. The original has it on the page for the display.
 pub const COLOUR: SettingKey<String> = SettingKey::new("ui.colour.display");
-/// Which face the first screen, the pause and the settings have: our own, or that of the menu files of the game and its mods.
+/// Which face the first screen, the pause and the settings have: that of the menu files of the game and its mods, or our own.
 pub const MENU_FILES: SettingKey<String> = SettingKey::new("ui.menu-files");
 /// Whether nothing on the screen moves by itself.
 pub const LESS_MOTION: SettingKey<bool> = SettingKey::new("ui.less-motion");
@@ -35,10 +35,11 @@ const COLOURS: [(&str, DisplayColour); 4] = [
     ("white", DisplayColour::White),
 ];
 
+/// The first one is the default.
 const FACES: [(&str, WhichFace); 3] = [
-    (OF_THE_GAME, WhichFace::Auto),
+    ("game", WhichFace::Files),
+    ("mods", WhichFace::Auto),
     ("ours", WhichFace::Ours),
-    ("files", WhichFace::Files),
 ];
 
 pub fn defs() -> [SettingDef; 8] {
@@ -50,6 +51,13 @@ pub fn defs() -> [SettingDef; 8] {
     let colours: Vec<_> = [OF_THE_GAME]
         .into_iter()
         .chain(COLOURS.map(|(word, _)| word))
+        .collect();
+    // The words of the first schema stay options, so that a file with one of them is not left
+    // aside before `face` sees it.
+    let faces: Vec<_> = FACES
+        .map(|(word, _)| word)
+        .into_iter()
+        .chain(OLD_FACES.map(|(word, _)| word))
         .collect();
     let spinners: Vec<_> = WhichSpinner::words().collect();
     [
@@ -69,7 +77,7 @@ pub fn defs() -> [SettingDef; 8] {
         SettingDef::choice(
             LOOK,
             "Menu style",
-            "Auto follows the game that you play. Original is closer to the menus of that game. A menu from a mod keeps its own style.",
+            "Auto follows the game that you play. Original is closer to the menus of that game, also in the settings. A menu from a mod keeps its own style.",
             &looks,
             OF_THE_GAME,
         ),
@@ -82,10 +90,10 @@ pub fn defs() -> [SettingDef; 8] {
         ),
         SettingDef::choice(
             MENU_FILES,
-            "Menus from mods",
-            "Auto uses the menu of a mod that has one, and the built-in menus otherwise. Files also uses the menu files of the game.",
-            &FACES.map(|(word, _)| word),
-            OF_THE_GAME,
+            "Menus",
+            "Game uses the menus of the game and of its mods, when their files are there. Mods uses only those of mods. Ours uses the built-in menus.",
+            &faces,
+            FACES[0].0,
         ),
         SettingDef::switch(
             LESS_MOTION,
@@ -109,10 +117,17 @@ pub fn defs() -> [SettingDef; 8] {
     ]
 }
 
-/// The face that this word means.
+/// The words of the first schema of the settings file, which one can still say: `auto` meant what `mods` means now, and
+/// `files` what `game` means now.
+const OLD_FACES: [(&str, WhichFace); 2] = [("auto", WhichFace::Auto), ("files", WhichFace::Files)];
+
+/// The face that this word means. A word that nobody knows means the first one above.
 pub fn face(word: &str) -> WhichFace {
-    let face = FACES.iter().find(|(one, _)| *one == word);
-    face.map_or_default(|(_, face)| *face)
+    let face = FACES
+        .iter()
+        .chain(OLD_FACES.iter())
+        .find(|(one, _)| *one == word);
+    face.map_or(FACES[0].1, |(_, face)| *face)
 }
 
 /// The theme that the player chose, while this game is played. The settings files of that game can say its colours.
@@ -130,12 +145,52 @@ pub fn theme(settings: &Settings, game: Game, colours: Option<Palette>) -> Theme
     let clear = settings.get(CLEAR_COLOURS);
     let is_of_the_game = look == game.into() || look == GameLook::Original(game);
     let own = colours.filter(|_| colour.is_none() && is_of_the_game);
+    let chosen = colour.unwrap_or(DisplayColour::OfTheLook);
     Theme {
+        of_files: GameLook::from(game).of_files(chosen, clear, colours),
         percent: u16::try_from(settings.get(SIZE)).unwrap_or(100),
         still: settings.get(LESS_MOTION),
         ..own.map_or_else(
-            || look.theme(colour.unwrap_or(DisplayColour::OfTheLook), clear),
+            || look.theme(chosen, clear),
             |own| look.theme_in(own, clear),
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use nvdata_testkit::TempDir;
+    use nvengine_settings::SettingsFile;
+
+    use super::*;
+
+    #[test]
+    fn the_words_of_the_first_schema_still_mean_the_same_faces() {
+        assert_eq!(face("auto"), WhichFace::Auto);
+        assert_eq!(face("files"), WhichFace::Files);
+        // The words of this schema, and what an unknown word means.
+        assert_eq!(face("game"), WhichFace::Files);
+        assert_eq!(face("mods"), WhichFace::Auto);
+        assert_eq!(face("ours"), WhichFace::Ours);
+        assert_eq!(face("nobody"), WhichFace::Files);
+    }
+
+    #[test]
+    fn a_file_with_a_word_of_the_first_schema_still_means_the_same_face() {
+        // The whole way from the file of the player: a value that does not fit the setting is
+        // left aside before `face` sees it, so the old words have to be options of the setting.
+        for (word, want) in [("auto", WhichFace::Auto), ("files", WhichFace::Files)] {
+            let folder = TempDir::new("menu-files-old-word");
+            let file = SettingsFile::new(folder.path());
+            let text = format!("schema_version = 1\n\"ui.menu-files\" = \"{word}\"\n");
+            std::fs::write(file.path(), text).unwrap();
+            let mut settings = Settings::default();
+            for def in defs() {
+                settings.declare(def).unwrap();
+            }
+            file.read(&mut settings).unwrap();
+            assert_eq!(face(&settings.get(MENU_FILES)), want, "{word}");
+            assert_eq!(settings.left_aside(), Vec::new(), "{word}");
+        }
     }
 }

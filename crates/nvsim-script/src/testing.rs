@@ -51,6 +51,10 @@ impl Around for Places {
         forms.ids_of::<Place>()
     }
 
+    fn made(forms: Forms<'_>) -> impl Iterator<Item = FormId> {
+        forms.made_ids_of::<Place>()
+    }
+
     /// Those with an even id are.
     fn is_placed(_: &Change<'_, ScriptEvent>, reference: FormId) -> bool {
         reference.local().get().is_multiple_of(2)

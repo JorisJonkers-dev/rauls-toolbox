@@ -9,14 +9,16 @@ notes = "How the set is tested, its numbers, its order and its sources: docs/res
 id = "dead_bodies"
 title = "Lets a killed character fall as a body with joints"
 aliases = ["physics.features.ragdoll"]
-status = "missing"
-notes = "Original: the data of a body names its ragdoll [documented] fopdoc, BPTD, and GECK Wiki, GetBodyPartDataRagdoll. Rapier: names ball joints for the shoulders of a ragdoll [documented] Rapier documentation. Needs: physics.bodies.loose_objects, the Animation capability (skeletons)."
+status = "partial"
+notes = "Original: the data of a body names its ragdoll [documented] fopdoc, BPTD, and GECK Wiki, GetBodyPartDataRagdoll. The joints are in the skeleton file [documented] specs/nif/joints.md. Built: whoever loses the last of their health falls with the bodies and the joints of their skeleton file. Missing: creatures of the games, which have no looks yet, and what a dead player sees."
+evidence = ["crates/nvsim-physics/src/limp/tests.rs#fn a_person_comes_to_rest_everywhere_and_stays_in_one_piece", "crates/nvsim-game/tests/living/falls.rs#fn who_loses_the_last_health_falls_once"]
 
 [[item]]
 id = "last_push"
 title = "Throws a body by the force of the last hit"
-status = "missing"
-notes = "Original: a weapon has a push for the kill [documented] GECK Wiki, GetWeaponKillImpulse. Needs: physics.ragdoll.dead_bodies."
+status = "partial"
+notes = "Original: a weapon has a push for the kill [documented] GECK Wiki, GetWeaponKillImpulse. Built: a fall takes a push and the place that it hits. Missing: weapons that give one."
+evidence = ["crates/nvsim-physics/src/limp/tests.rs#fn a_push_moves_the_part_that_it_hits_the_most"]
 
 [[item]]
 id = "knockdown"
@@ -27,15 +29,16 @@ notes = "Original: an explosion can always knock down or decide by a formula [do
 [[item]]
 id = "bodies_come_to_rest"
 title = "Brings bodies to rest and keeps them there after a reload"
-status = "missing"
-notes = "Original: [hypothesis]; settled by comparing the pose of a body before and after a reload. Needs: physics.ragdoll.dead_bodies, world_streaming.changes.changed_objects."
+status = "implemented"
+notes = "Original: [hypothesis]; settled by comparing the pose of a body before and after a reload."
+evidence = ["crates/nvsim-physics/src/limp/tests.rs#fn a_person_comes_to_rest_everywhere_and_stays_in_one_piece", "crates/nvsim-physics/src/limp/tests/game.rs#fn a_save_in_the_middle_of_a_fall_changes_nothing"]
 
 [[item]]
 id = "soft_start"
 title = "Blends from the animation into the fall"
-status = "deferred"
-reason = "Later: a hard start is readable."
-notes = "Original: models have a kind of collision object that blends [documented] NifTools nif.xml. Needs: physics.ragdoll.dead_bodies, the Animation capability."
+status = "implemented"
+notes = "Original: models have a kind of collision object that blends [documented] NifTools nif.xml."
+evidence = ["engine/crates/nvengine-actors/src/limp/tests.rs#fn a_fall_begins_with_the_last_pose_of_the_animation_and_ends_with_the_body"]
 
 [[item]]
 id = "torn_limbs"

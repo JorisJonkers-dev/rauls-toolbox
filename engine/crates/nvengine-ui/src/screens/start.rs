@@ -85,9 +85,11 @@ pub struct Start<'a> {
 /// What somebody knows about the last save. What he does not know is left out.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct LastSave {
+    /// Whose it is. It is empty when nobody knows.
+    pub name: String,
     /// The role of a picture of the place.
     pub picture: Option<String>,
-    /// Where the player is in it.
+    /// Where the player is in it. It can be empty.
     pub place: String,
     /// The day and the clock of the game in it.
     pub when: Option<When>,
@@ -112,12 +114,22 @@ pub struct SavedAt {
 
 impl SavedAt {
     fn say(self, texts: &Texts) -> String {
+        let all = [texts.saved_today, texts.saved_yesterday, texts.saved_before];
+        self.in_words(all)
+    }
+
+    /// The same without the word for saving, as beside a list.
+    pub(crate) fn day(self, texts: &Texts) -> String {
+        self.in_words([texts.today, texts.yesterday, texts.days_ago])
+    }
+
+    fn in_words(self, [today, yesterday, before]: [&str; 3]) -> String {
         let [hour, minute] = self.clock;
         let clock = format!("{hour:02}:{minute:02}");
         let text = match self.days_ago {
-            0 => texts.saved_today,
-            1 => texts.saved_yesterday,
-            _ => texts.saved_before,
+            0 => today,
+            1 => yesterday,
+            _ => before,
         };
         let days = self.days_ago.to_string();
         filled(text, &[("clock", &clock), ("days", &days)])
@@ -282,10 +294,13 @@ fn last_save(texts: &Texts, save: &LastSave) -> Branch {
         .into_iter()
         .filter_map(|(id, fact)| Some(text(id, Look::Quiet, &fact?)))
         .collect();
+    // Whose it is stands above the place, and alone there is only one of them.
+    let heads = [("save-name", &save.name), ("save-place", &save.place)];
+    let heads = heads.into_iter().filter(|(_, words)| !words.is_empty());
     let all = picture
         .map(|role| parts::picture("save-picture", role))
         .into_iter()
-        .chain([text("save-place", Look::Plain, &save.place)])
+        .chain(heads.map(|(id, words)| text(id, Look::Plain, words)))
         .chain(when.map(|when| text("save-when", Look::Quiet, &when)))
         .chain(save.moon.map(|moon| moon.part("save-moon", texts)))
         .chain((!facts.is_empty()).then(|| row("save-facts", facts)));
@@ -389,7 +404,7 @@ fn modern(menu: &Asked<'_>) -> Arrangement {
         let rect = Page::at(page.side, top + 18.0, wide, 39.0);
         place("line", Placed::at(rect).with(quiet(theme, 28.0)));
         top += 56.0;
-        of_entries = of_entries.max(modern::about_as_wide(&line, 28.0).min(wide));
+        of_entries = of_entries.max(modern::about_as_wide(theme, &line, 28.0).min(wide));
     }
     let top = (top + 40.0).max(highest + 40.0);
     place("entries", modern::entries(menu, top, Side::End));
@@ -440,9 +455,12 @@ fn panel_of_the_save(menu: &Asked<'_>, page: Page, all: &mut Arrangement) {
         Some(&menu.tree.parts()[part].kind)
     };
     let has = |id: &str| kind(id).is_some();
-    if !has("save-place") || page.beside() < WIDE {
+    if !has("save") || page.beside() < WIDE {
         return;
     }
+    // The first line has large letters. Below it is the place, when that has a line of its own.
+    let has_both = has("save-name") && has("save-place");
+    let lower = if has_both { 34.0 } else { 0.0 };
     let picture = match kind("save-picture") {
         Some(Kind::Picture {
             from: Source::Free(role),
@@ -453,13 +471,20 @@ fn panel_of_the_save(menu: &Asked<'_>, page: Page, all: &mut Arrangement) {
     let of_picture = if picture.is_some() { 236.0 } else { 0.0 };
     let facts = has("save-facts");
     let below = if facts { 183.0 } else { 116.0 };
-    let below = if has("save-when") { below } else { below - 32.0 };
+    let below = if has("save-when") {
+        below
+    } else {
+        below - 32.0
+    };
+    let below = below + lower;
     let high = of_picture + below;
     let left = page.wide - page.side - WIDE;
     let top = page.foot() - 46.0 - high;
     let decor = |rect, what| Decor::among(rect, what);
-    all.decor
-        .push(decor(Page::at(left, top, WIDE, high), Drawn::Panel(px(8.0))));
+    all.decor.push(decor(
+        Page::at(left, top, WIDE, high),
+        Drawn::Panel(px(8.0)),
+    ));
     if let Some(role) = picture {
         let picture = Picture {
             round: [px(7.0), 0.0],
@@ -473,17 +498,23 @@ fn panel_of_the_save(menu: &Asked<'_>, page: Page, all: &mut Arrangement) {
     let mut words = wide;
     if let Some(Kind::Moon { moon, .. }) = kind("save-moon") {
         const MOON: f32 = 44.0;
-        let rect = Page::at(left + WIDE - INSIDE - MOON, top + 33.0, MOON, MOON);
+        let down = 33.0 + 0.5 * lower;
+        let rect = Page::at(left + WIDE - INSIDE - MOON, top + down, MOON, MOON);
         all.decor.push(decor(rect, Drawn::Moon(*moon)));
         words -= MOON + 20.0;
     }
     let mut place = |id: &str, from: f32, wide: f32, high: f32, letters: Letters| {
         let rect = Page::at(left + INSIDE, top + from, wide, high);
-        all.placed
-            .insert(id.into(), Placed::at(rect).with(letters));
+        all.placed.insert(id.into(), Placed::at(rect).with(letters));
     };
-    place("save-place", 22.0, words, 42.0, strong(theme, 30.0));
-    place("save-when", 64.0, words, 31.0, quiet(theme, 22.0));
+    place("save-name", 22.0, words, 42.0, strong(theme, 30.0));
+    let (from, high, letters) = if has_both {
+        (64.0, 31.0, quiet(theme, 22.0))
+    } else {
+        (22.0, 42.0, strong(theme, 30.0))
+    };
+    place("save-place", from, words, high, letters);
+    place("save-when", 64.0 + lower, words, 31.0, quiet(theme, 22.0));
     if facts {
         let from = below - 54.0;
         place("save-facts", from, wide, 31.0, quiet(theme, 22.0));

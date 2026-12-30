@@ -41,15 +41,14 @@ struct Note {
 }
 
 impl Notes {
-    /// Tells the player this.
+    /// Tells the player this. When it is there already, it is there once and stays as long as a new one.
     pub fn tell(&mut self, text: impl Into<String>) {
+        let text = text.into();
+        self.0.retain(|note| note.text != text);
         if self.0.len() == MOST {
             self.0.remove(0);
         }
-        self.0.push(Note {
-            text: text.into(),
-            left: STAYS,
-        });
+        self.0.push(Note { text, left: STAYS });
     }
 
     /// Forgets all of them: another game goes on now, or none.
@@ -163,5 +162,17 @@ mod tests {
             notes.tell(number.to_string());
         }
         assert_eq!(notes.texts().collect::<Vec<_>>(), ["0", "1", "2", "3", "4"]);
+    }
+
+    #[test]
+    fn a_note_that_comes_again_is_there_once_and_stays_as_long_as_a_new_one() {
+        let mut notes = Notes::default();
+        notes.tell("saved");
+        notes.tell("two");
+        notes.pass(STAYS / 2);
+        notes.tell("saved");
+        assert_eq!(notes.texts().collect::<Vec<_>>(), ["two", "saved"]);
+        notes.pass(STAYS / 2);
+        assert_eq!(notes.texts().collect::<Vec<_>>(), ["saved"]);
     }
 }

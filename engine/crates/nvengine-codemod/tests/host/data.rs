@@ -114,7 +114,6 @@ impl Game {
             order: plugins.order().clone(),
             records: plugins.records(),
             schema: schema(),
-            plan_digest: [0; 32].into(),
             mods: host.ids().cloned().collect(),
             grants,
             systems: Vec::new(),

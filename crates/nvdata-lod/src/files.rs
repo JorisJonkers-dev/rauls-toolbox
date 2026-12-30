@@ -141,57 +141,44 @@ impl WorldFiles {
             .all(BTreeSet::is_empty)
     }
 
-    /// The cell at which the grid of the blocks begins. All blocks of a worldspace begin at one cell and repeat with their
-    /// own side (row `game-lod-block-grid`). When two tools with two grids made files for it, the grid counts whose blocks
-    /// cover the most cells, all levels together: so neither one old block nor many small ones decide. Of two that are equal it
-    /// is that of the settings, and then the one that begins nearer to zero, so that it is the same on every machine.
+    /// The cell at which the grid of the blocks of land and of things begins. They begin at one cell and repeat with their
+    /// own side (row `game-lod-block-grid`). When two tools with two grids made files for a worldspace, the grid counts whose
+    /// blocks cover the most cells, all levels together: so neither one old block nor many small ones decide. Of two that are
+    /// equal it is that of the settings, and then the one that begins nearer to zero, so that it is the same on every machine.
+    ///
+    /// The lists of trees have no say, because they can have a grid of their own. Things can have one too, and there is mostly
+    /// far less of them than of the land (see [`Self::take_strays`]).
     #[must_use]
     pub fn corner(&self, settings: Option<&LodSettings>) -> [i32; 2] {
-        fn grid(cell: [i32; 2], level: u32) -> [i32; 2] {
-            let side = i32::try_from(level).unwrap_or(i32::MAX).max(1);
-            cell.map(|along| along.rem_euclid(side))
-        }
         // A square with things that are seen from very far has them in its other block too, so the two are one voice.
         let things = self.things.union(&self.high_things);
-        // One that is out of reach is taken out in any case, so it has no say.
-        let blocks = self.land.iter().chain(&self.trees).chain(things);
-        let blocks = blocks.filter(|id| id.is_in_reach());
-        let mut covered = BTreeMap::<(u32, [i32; 2]), u64>::new();
-        let mut begins = BTreeMap::<[i32; 2], [i32; 2]>::new();
-        for id in blocks {
-            let cell = [id.x, id.y];
-            *covered.entry((id.level, grid(cell, id.level))).or_default() +=
-                u64::from(id.level).pow(2);
-            begins.entry(grid(cell, LEVELS[3])).or_insert(cell);
-        }
-        let cells = |corner: [i32; 2]| -> u64 {
-            let on = LEVELS.map(|level| covered.get(&(level, grid(corner, level))));
-            on.into_iter().flatten().sum()
-        };
         let own = settings.map(|settings| {
             let (x, y) = settings.south_west;
             [i32::from(x), i32::from(y)]
         });
-        let mut all = own.into_iter().chain(begins.into_values());
-        let first = all.next().unwrap_or_default();
-        let most = all.fold((cells(first), first), |most, corner| {
-            let cells = cells(corner);
-            if cells > most.0 {
-                (cells, corner)
-            } else {
-                most
-            }
-        });
-        most.1
+        corner_of(self.land.iter().chain(things), own)
     }
 
     /// Takes out what lies on another grid than the one that begins at `corner`, and gives it back. Such a block covers a part
     /// of two others, so with it something would be seen twice. That happens when two tools with two grids made files for one
     /// worldspace.
+    ///
+    /// The lists of trees are held against their own grid, and that is the one of the others only when no other has more of
+    /// them: in some worldspaces of Fallout 3 all lists begin at other cells than the land (`[observed]`, "Grids" in the README).
+    ///
+    /// Things of which none is on the grid of the land have a grid of their own too. When one is, the others are taken out,
+    /// however many they are: Tale of Two Wastelands has the same things on two grids, and more of them on the wrong one.
     pub fn take_strays(&mut self, corner: [i32; 2]) -> Vec<FarFile> {
         type File = fn(BlockId) -> FarFile;
+        let of_trees = corner_of(self.trees.iter(), Some(corner));
+        let things = || self.things.union(&self.high_things);
+        let of_things = if things().any(|id| id.is_in_reach() && id.is_on(corner)) {
+            corner
+        } else {
+            corner_of(things(), Some(corner))
+        };
         let mut strays = Vec::new();
-        let mut take = |blocks: &mut BTreeSet<BlockId>, file: File| {
+        let mut take = |blocks: &mut BTreeSet<BlockId>, corner, file: File| {
             blocks.retain(|id| {
                 let fits = id.is_in_reach() && id.is_on(corner);
                 if !fits {
@@ -200,14 +187,46 @@ impl WorldFiles {
                 fits
             });
         };
-        take(&mut self.land, FarFile::Land);
-        take(&mut self.colours, FarFile::Colours);
-        take(&mut self.normals, FarFile::Normals);
-        take(&mut self.things, FarFile::Things);
-        take(&mut self.high_things, FarFile::HighThings);
-        take(&mut self.trees, FarFile::Trees);
+        take(&mut self.land, corner, FarFile::Land);
+        take(&mut self.colours, corner, FarFile::Colours);
+        take(&mut self.normals, corner, FarFile::Normals);
+        take(&mut self.things, of_things, FarFile::Things);
+        take(&mut self.high_things, of_things, FarFile::HighThings);
+        take(&mut self.trees, of_trees, FarFile::Trees);
         strays
     }
+}
+
+/// The cell at which the grid begins whose blocks cover the most cells. Of two that are equal it is `own`, and then the one
+/// that begins nearer to zero.
+fn corner_of<'a>(blocks: impl Iterator<Item = &'a BlockId>, own: Option<[i32; 2]>) -> [i32; 2] {
+    fn grid(cell: [i32; 2], level: u32) -> [i32; 2] {
+        let side = i32::try_from(level).unwrap_or(i32::MAX).max(1);
+        cell.map(|along| along.rem_euclid(side))
+    }
+    let mut covered = BTreeMap::<(u32, [i32; 2]), u64>::new();
+    let mut begins = BTreeMap::<[i32; 2], [i32; 2]>::new();
+    // One that is out of reach is taken out in any case, so it has no say.
+    for id in blocks.filter(|id| id.is_in_reach()) {
+        let cell = [id.x, id.y];
+        *covered.entry((id.level, grid(cell, id.level))).or_default() += u64::from(id.level).pow(2);
+        begins.entry(grid(cell, LEVELS[3])).or_insert(cell);
+    }
+    let cells = |corner: [i32; 2]| -> u64 {
+        let on = LEVELS.map(|level| covered.get(&(level, grid(corner, level))));
+        on.into_iter().flatten().sum()
+    };
+    let mut all = own.into_iter().chain(begins.into_values());
+    let first = all.next().unwrap_or_default();
+    let most = all.fold((cells(first), first), |most, corner| {
+        let cells = cells(corner);
+        if cells > most.0 {
+            (cells, corner)
+        } else {
+            most
+        }
+    });
+    most.1
 }
 
 #[cfg(test)]
@@ -322,12 +341,11 @@ mod tests {
             [-9, 1]
         );
         // What is in the blocks does not matter: on the grid of 8 is no place for -1 when land begins at 3.
-        let finer_land = [FarFile::Land(at(4, 3, 3)), FarFile::Trees(at(8, -1, 7))];
+        let finer_land = [FarFile::Land(at(4, 3, 3)), FarFile::Land(at(8, -1, 7))];
         assert_eq!(world(&finer_land).corner(None), [-1, 7]);
         // Blocks at cells that no worldspace has move nothing, however many they are.
         let nowhere = [40_005, 40_037, 40_069].map(|x| FarFile::Land(at(32, x, 5)));
         assert_eq!(world_of(&nowhere).corner(None), [-5, 3]);
-        assert_eq!(world(&[FarFile::Trees(at(8, 3, 3))]).corner(None), [3, 3]);
         // Three squares of things are 48 cells and not 96, also when each has a second block for very far.
         let both = (0..3).flat_map(|x| {
             let id = at(4, x * 4, 0);
@@ -345,6 +363,7 @@ mod tests {
             FarFile::Land(at(8, 0, 0)),
             FarFile::Land(at(8, 4, 0)),
             FarFile::Things(at(4, 4, 0)),
+            FarFile::Trees(at(8, 0, 0)),
             FarFile::Trees(at(8, 2, 0)),
             far,
         ]);
@@ -355,6 +374,55 @@ mod tests {
         assert_eq!(strays, expected);
         assert_eq!(world.land, [at(8, 0, 0)].into());
         assert_eq!(world.things, [at(4, 4, 0)].into());
-        assert!(world.trees.is_empty());
+        // Of two grids with one list each it is that of the land.
+        assert_eq!(world.trees, [at(8, 0, 0)].into());
+    }
+
+    #[test]
+    fn things_of_which_none_is_on_the_grid_of_the_land_have_their_own() {
+        let land = [at(16, 4, 7), at(4, 4, -25)].map(FarFile::Land);
+        let beside = [at(4, 3, -25), at(4, 7, -25), at(4, -1, 3)];
+        let high = FarFile::HighThings(at(4, 7, -25));
+        let files = [&land[..], &beside.map(FarFile::Things), &[high]].concat();
+        let mut alone = world(&files);
+        let corner = alone.corner(None);
+        assert!(at(16, 4, 7).is_on(corner) && !beside[0].is_on(corner));
+        assert_eq!(alone.take_strays(corner), []);
+        assert_eq!(alone.things, beside.into());
+        assert_eq!(alone.high_things, [at(4, 7, -25)].into());
+        // One of another tool that lies on neither would be seen twice.
+        let stray = FarFile::Things(at(4, 5, -25));
+        let mut mixed = world(&[&files[..], &[stray]].concat());
+        assert_eq!(mixed.take_strays(corner), [stray]);
+        // As soon as one is on the grid of the land the same things are there twice, and those beside it go. It counts as one
+        // also when it is for very far alone, and not when no worldspace has such a cell.
+        let nowhere = FarFile::Things(at(4, 40_000, -25));
+        let mut lost = world(&[&files[..], &[nowhere]].concat());
+        assert_eq!(lost.take_strays(corner), [nowhere]);
+        let fits = at(4, 8, -25);
+        let mut twice = world(&[&files[..], &[FarFile::HighThings(fits)]].concat());
+        assert_eq!(twice.take_strays(corner).len(), 4);
+        assert!(twice.things.is_empty() && twice.high_things == [fits].into());
+    }
+
+    #[test]
+    fn the_lists_of_trees_have_a_grid_of_their_own() {
+        let trees = [at(8, 3, 1), at(8, 11, 1), at(8, -5, 9)];
+        let land = at(16, 0, 0);
+        let files = [&trees.map(FarFile::Trees)[..], &[FarFile::Land(land)]].concat();
+        let mut alone = world(&files);
+        let corner = alone.corner(None);
+        // Many lists do not move the land, and the land takes none of them out.
+        assert_eq!(corner, [0, 0]);
+        assert_eq!(alone.take_strays(corner), []);
+        assert_eq!((alone.trees, alone.land), (trees.into(), [land].into()));
+        // One list of another tool would show trees twice, also when it lies on the grid of the land.
+        let stray = FarFile::Trees(at(8, 8, 0));
+        let mut mixed = world(&[&files[..], &[stray]].concat());
+        assert_eq!(mixed.take_strays(corner), [stray]);
+        assert_eq!(mixed.trees, trees.into());
+        // Where nothing else is, they say themselves where they begin.
+        let mut only = world(&trees.map(FarFile::Trees));
+        assert_eq!(only.take_strays(only.corner(None)), []);
     }
 }

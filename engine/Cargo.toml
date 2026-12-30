@@ -53,3 +53,11 @@ inherits = "dev"
 debug = "line-tables-only"
 incremental = false
 inherits = "dev"
+
+# What players get: `cargo build --profile play`. The whole program is made at once, so it takes several times as long to build as
+# `release`, up to an hour on a busy machine. A frame takes about 5 % less with it. So measure with `release`: a change that
+# matters is seen there too.
+[profile.play]
+codegen-units = 1
+inherits = "release"
+lto = "fat"

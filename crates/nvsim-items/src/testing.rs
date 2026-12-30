@@ -222,11 +222,7 @@ impl Game {
             .with_everything(CommandSource::Lab);
         let schedule = Schedule::new(systems()).unwrap();
         let world = SimWorld::new(stores(&table), schedule, apply, gate, 4).unwrap();
-        let header = SaveHeader {
-            plan_digest: [0; 32].into(),
-            plugins: plugins.order().iter().cloned().collect(),
-            tick: 0,
-        };
+        let header = SaveHeader::new(plugins.order().iter().cloned().collect(), 0);
         Self {
             plugins,
             table,

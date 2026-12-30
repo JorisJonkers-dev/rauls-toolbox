@@ -136,7 +136,7 @@ impl<A: Around> SimSystem<A::Event> for GameMode<A> {
 
     fn run(&self, change: &mut Change<'_, A::Event>) {
         let forms = change.forms();
-        let made = A::references(forms).filter(|id| id.is_run_time());
+        let made = A::made(forms);
         let made: Vec<Scripted> = made.filter_map(|id| Scripted::of::<A>(forms, id)).collect();
         let mut all: Vec<&Scripted> = self.placed.iter().chain(&made).collect();
         all.sort_by_key(|it| it.reference);

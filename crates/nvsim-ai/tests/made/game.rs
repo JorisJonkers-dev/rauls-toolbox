@@ -428,11 +428,10 @@ impl Game {
     /// The bytes of a save. Where the bodies are is not in it, because no domain of this game owns that.
     pub fn save(&self) -> Vec<u8> {
         let keys = self.keys();
-        let mut save = SaveFile::new(SaveHeader {
-            plan_digest: [0; 32].into(),
-            plugins: self.plugins.order().iter().cloned().collect(),
-            tick: self.now(),
-        });
+        let mut save = SaveFile::new(SaveHeader::new(
+            self.plugins.order().iter().cloned().collect(),
+            self.now(),
+        ));
         save.put::<CoreSection<Order>>(&self.sim.core(), &keys)
             .unwrap();
         self.put::<TimeSection>(&mut save);

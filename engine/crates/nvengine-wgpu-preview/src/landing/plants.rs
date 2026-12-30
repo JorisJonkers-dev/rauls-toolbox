@@ -24,7 +24,7 @@ use super::{CUT, Piece, file, height, id, on, smooth};
 /// The names of the model and of the two pictures.
 pub const TUFT: &str = "tuft";
 const BLADES: &str = "blades";
-const LEAVES: &str = "leaves";
+pub const LEAVES: &str = "leaves";
 
 /// How dense the grass is at most, in percent of what is usual here. The setting goes no further.
 const DENSEST: u8 = 200;

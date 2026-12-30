@@ -36,14 +36,14 @@ notes = "Original: one cell of each world holds them [documented] GECK Wiki, Get
 [[item]]
 id = "cell_settings"
 title = "Gives each cell its water, light, weather, music and echo"
-status = "missing"
-notes = "Original: a cell can name water and its height, a light template, a climate, an image space, music, an acoustic space and its regions [documented] fopdoc, CELL; a room can be marked to behave like the outdoors [documented] GECK Wiki, GetCellFlag. Needs: world_streaming.worlds.world_cells."
+status = "partial"
+notes = "Original: a cell can name water and its height, a light template, a climate, an image space, music, an acoustic space and its regions [documented] fopdoc, CELL; a room can be marked to behave like the outdoors [documented] GECK Wiki, GetCellFlag. Built: the water of a cell with its height, its kind and its noise texture, and the light of a room with its template. Missing: climate, image space, music, acoustic space and regions. Needs: world_streaming.worlds.world_cells."
 
 [[item]]
 id = "parent_worlds"
 title = "Lets a small world use the land, water, map and climate of a larger one"
-status = "missing"
-notes = "Original: a world names its parent, and a flag for each kind of data says that the parent's is used [documented] fopdoc, WRLD, and GECK Wiki, GetWorldspaceParentWorldspace. Needs: world_streaming.worlds.world_cells."
+status = "partial"
+notes = "Original: a world names its parent, and a flag for each kind of data says that the parent's is used [documented] fopdoc, WRLD, and GECK Wiki, GetWorldspaceParentWorldspace. Built: the heights of land and water and the kind of water of the parent. Missing: map and climate. Needs: world_streaming.worlds.world_cells."
 
 [[item]]
 id = "load_doors"

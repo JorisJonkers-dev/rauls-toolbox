@@ -32,7 +32,9 @@ nvdata-bsa = { path = "../nvdata-bsa" }
 nvdata-dds = { path = "../nvdata-dds" }
 nvdata-esm = { path = "../nvdata-esm" }
 nvdata-face = { path = "../nvdata-face" }
+nvdata-font = { path = "../nvdata-font" }
 nvdata-inflate = { path = "../nvdata-inflate" }
+nvdata-land = { path = "../nvdata-land" }
 nvdata-menu = { path = "../nvdata-menu" }
 nvdata-nif = { path = "../nvdata-nif" }
 nvdata-records = { path = "../nvdata-records" }
@@ -43,6 +45,7 @@ nvdata-tree = { path = "../nvdata-tree" }
 nvdev-synth = { path = "../nvdev-synth" }
 nvplay-install = { path = "../nvplay-install" }
 nvplay-ownership = { path = "../nvplay-ownership" }
+nvsim-physics = { path = "../nvsim-physics" }
 nvsim-scenery = { path = "../nvsim-scenery" }
 
 serde_json.workspace = true

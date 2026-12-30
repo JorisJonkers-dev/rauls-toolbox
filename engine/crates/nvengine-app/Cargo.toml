@@ -16,9 +16,12 @@ role = "app"
 controller = ["bevy/bevy_gilrs"]
 # The sound device of the machine. On Linux it is built against ALSA, for the same reason.
 sound = ["nvengine-audio/device"]
+# Bevy says when each system begins and ends, and its name. `town_walk --systems` makes a table of it.
+systems = ["bevy/debug", "bevy/detailed_trace"]
 
 [dependencies]
 bevy = { workspace = true, features = ["bevy_ui_render", "bevy_winit", "x11"] }
+jiff = "1.1"
 nvdata-resolve = { path = "../../../crates/nvdata-resolve" }
 nvdiag-log = { path = "../../../crates/nvdiag-log" }
 nvengine-actors = { path = "../nvengine-actors" }
@@ -35,8 +38,10 @@ nvengine-settings = { path = "../nvengine-settings" }
 nvengine-sky = { path = "../nvengine-sky" }
 nvengine-ui = { path = "../nvengine-ui" }
 nvengine-ui-bevy = { path = "../nvengine-ui-bevy" }
+nvengine-wgpu-far = { path = "../nvengine-wgpu-far" }
 nvengine-wgpu-particles = { path = "../nvengine-wgpu-particles" }
 nvengine-wgpu-plants = { path = "../nvengine-wgpu-plants" }
+nvengine-wgpu-water = { path = "../nvengine-wgpu-water" }
 nvengine-world = { path = "../nvengine-world" }
 nvplay-contract = { path = "../../../crates/nvplay-contract" }
 nvsim-actors = { path = "../../../crates/nvsim-actors" }
@@ -44,22 +49,26 @@ nvsim-core = { path = "../../../crates/nvsim-core" }
 nvsim-dialogue = { path = "../../../crates/nvsim-dialogue" }
 nvsim-game = { path = "../../../crates/nvsim-game" }
 nvsim-items = { path = "../../../crates/nvsim-items" }
+nvsim-physics = { path = "../../../crates/nvsim-physics" }
 nvsim-quests = { path = "../../../crates/nvsim-quests" }
 nvsim-save = { path = "../../../crates/nvsim-save" }
 nvsim-time = { path = "../../../crates/nvsim-time" }
 nvsim-world = { path = "../../../crates/nvsim-world" }
 tracing.workspace = true
+wgpu.workspace = true
 
 [dev-dependencies]
-# The devices, as the tests stand in for them, and the eye that adapts, for the pictures of `town_walk`.
-bevy = { workspace = true, features = ["bevy_post_process", "gamepad", "keyboard", "mouse"] }
+# The devices, as the tests stand in for them.
+bevy = { workspace = true, features = ["gamepad", "keyboard", "mouse"] }
 # Packs the pictures that the example `town_walk` writes.
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 nvdata-esm = { path = "../../../crates/nvdata-esm" }
 nvdata-ini = { path = "../../../crates/nvdata-ini" }
+nvdata-lod = { path = "../../../crates/nvdata-lod" }
 nvdata-nif = { path = "../../../crates/nvdata-nif" }
 nvdata-testkit = { path = "../../../crates/nvdata-testkit" }
 nvdiag-contract = { path = "../../../crates/nvdiag-contract" }
+nvdiag-core = { path = "../../../crates/nvdiag-core" }
 nvengine-looks = { path = "../nvengine-looks" }
 nvengine-testkit = { path = "../nvengine-testkit" }
 # The looks and the effects, which the example adds by itself until the engine does.
@@ -77,6 +86,11 @@ test = true
 # A written town, its views and its pieces. Its tests make a small one.
 [[example]]
 name = "town_walk"
+test = true
+
+# The frames of a town or of a game as they are played, and what is too slow in them.
+[[example]]
+name = "frame_lab"
 test = true
 
 # Whether there is a graphics driver is known when it runs, and then it says which test it has.

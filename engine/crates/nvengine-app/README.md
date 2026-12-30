@@ -12,14 +12,18 @@ Each engine crate exports one plugin group. `EnginePlugins` lists the groups, so
 
 | File | Does |
 | --- | --- |
-| `src/session.rs` | Begins, saves, loads and leaves a game, as the player wants it in the first screen and in the pause. There is one save. |
+| `src/session.rs` | Begins, saves, loads and leaves a game, as the player wants it in the menus and with his keys. A new character gets its number here, and nowhere else. `session/card.rs` says what a save tells about the game, `session/shelf.rs` makes the saves into what the menus show, and `session/keys.rs` has the keys and the settings. |
 | `src/arrive.rs` | Opens the loading screen when a game begins or is loaded, at a door and after a fast journey, and says how many of the files of the place are read. What begins a game waits until the player sees the screen. |
 | `src/rest.rs` | Lets the world rest while whoever plays alone is in a menu, by the command of the simulation for it. A conversation rests the world by itself. |
 | `src/pointer.rs` | Holds the pointer of the mouse in the window while somebody plays, and lets it go in a menu and when they go to another window. |
 | `src/talk.rs` | Shows a conversation, and hands on what the player says. |
 | `src/beside.rs` | What is on the screen beside the world without a menu: the point in the middle, the name of what is in front of the player, and the notes. The menu files of the original game will take its place. |
 
+A save waits up to 30 frames for its picture, which `Shots` of `nvengine-render-wgpu` makes, and goes on without it when nothing is drawn. The time of a save is shown by the clock of the player, for which the crate `jiff` reads the time zone of the system.
+
 What is in front of the player is found by his look and a rough size for everything of one kind, up to three metres away. A wall does not stop the look yet. The size, the distance, the six seconds of a note and the key are choices of this engine.
+
+`LetFallPlugin` is for programs that show something and for no game: with the key K the person or creature in the middle of the picture falls down limp, up to 40 metres away, with a push away from the player. The two walks of `examples/` have it. It gives the player at this machine the permission `physics.write`, which `GamePlugins` does not.
 
 ## The run log
 

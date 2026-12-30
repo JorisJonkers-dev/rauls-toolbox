@@ -143,11 +143,10 @@ mod tests {
     }
 
     fn file(plugins: &Plugins, section: &PhysicsSection) -> SaveFile {
-        let mut file = SaveFile::new(SaveHeader {
-            plan_digest: [0; 32].into(),
-            plugins: plugins.order().iter().cloned().collect(),
-            tick: 7,
-        });
+        let mut file = SaveFile::new(SaveHeader::new(
+            plugins.order().iter().cloned().collect(),
+            7,
+        ));
         let keys = SessionKeys::new(plugins.order());
         file.put::<PhysicsSection>(section, &keys).unwrap();
         file

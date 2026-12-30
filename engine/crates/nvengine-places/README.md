@@ -13,6 +13,7 @@ Each kind has a folder of its own, so that several can be built side by side wit
 | [`light`](#the-light) | `light`, `fog` and `lamps` of the place |
 | [`plants`](#grass-and-trees) | `grasses` and `trees` of the place |
 | [`time`](src/time/mod.rs) | `time` of the place: how long the game ran, by which everything moves that moves by itself. It stands still while the world rests, and the other kinds run after it |
+| [`water`](#the-water) | `waters` of the place |
 | [`wind`](#the-wind) | `wind` of the place |
 
 ## One kind of thing
@@ -39,7 +40,7 @@ The emitters are those of the things of the last frame. So they are there exactl
 
 ## The far land
 
-`src/far/` follows the camera through the files of far land that a game has. Nothing of it is drawn yet. The head of [`mod.rs`](src/far/mod.rs) says what whoever draws can count on.
+`src/far/` follows the camera through the files of far land that a game has. [nvengine-wgpu-far](../nvengine-wgpu-far) draws it. The head of [`mod.rs`](src/far/mod.rs) says what whoever draws can count on.
 
 **Which block.** `View::choose` is a function of plain values: the cell of the camera, the near cells, how far the player wants to see, and the blocks that are there. It gives a list in one order on every machine. Land is finer the nearer it is. The block of a square gives way to the four finer ones when the square is near enough and all four are there. A block that lies wholly under the near cells is not in the list, and one that lies under them in part is marked, because it is cut there. Which way the camera looks is no value of it, so a turn changes nothing.
 
@@ -48,13 +49,13 @@ The emitters are those of the things of the last frame. So they are there exactl
 | Setting | Says | Default |
 | --- | --- | --- |
 | `far.land` | How many cells away the finest land is seen. Each coarser level is seen twice as far, the coarsest one to the end of the world | 8 |
-| `far.things` | How many cells away far things are seen, and three times as far those that are marked for it | 24 |
+| `far.things` | How many cells away far things are seen, and three times as far those that are marked for it | 20 |
 | `far.trees` | How many cells away far trees are seen | 24 |
 | `far.memory` | The most memory of the graphics card, in megabytes: meshes, and each picture once | 350 |
 
 All of them count while playing. The numbers, and that the finer land is the nearer one, are choices of this engine. How the game chooses is not known.
 
-**Whose files.** `nvsim-scenery` says of which worldspace they are: one can take the far land of its parent. In a room nothing of it is seen, and the blocks stay in memory for the way back. A worldspace without files has no far land. The run log says so once and names `raul lod generate`, which makes them. The resource `FarLand` has every file that is left out, with its reason and the mod that it is from.
+**Whose files.** `nvsim-scenery` says of which worldspace they are: one can take the far land of its parent. In a room nothing of it is seen, and the blocks stay in memory for the way back. A worldspace without files has no far land. The run log says so once and names `raul lod generate`, which makes them. It says the same of one that has files but no list of far trees. The resource `FarLand` has every file that is left out, with its reason and the mod that it is from.
 
 | What | Tag |
 | --- | --- |
@@ -98,3 +99,15 @@ A tree with neither is left out and named once in the run log, and in `Plants::t
 `src/wind/` tells the scene how the wind of the weather blows. Its strength is the speed in the record of the weather, from nothing to the most that a record can state. While one weather goes and another one comes, it is between both. The direction is that of [nvsim-weather](../../../crates/nvsim-weather), which has a new one from one tick to the next, so here the wind takes some seconds to turn. In a room there is none.
 
 What is a choice of this engine: that the wind turns within some seconds, and that it is that of the player with the lowest id when several are in one worldspace.
+
+## The water
+
+`src/water/` shows the water of the cells around the camera and that far away. Where water is says `water_of_cell` of [nvsim-world](../../../crates/nvsim-world), and how a kind of it looks `WaterForm` of [nvsim-scenery](../../../crates/nvsim-scenery). What the fields mean is in [water.md](../../../specs/records/water.md), and most of it is a `[hypothesis]`. Here the numbers become metres and the axes of the scene, and nothing else is decided.
+
+**Cells beside each other with the same water have one sheet**, in as few rectangles as they fit in, because each sheet is drawn by itself: Bevy puts none of the things together that bend what is behind them. The view over the lake of New Vegas had 40 such draws with a sheet for each cell, a third of all that was drawn, and has 29 now. Sheets of one kind and one picture of waves share the look, so a lake has no seam. A cell whose land lies above its water all over has no sheet: nearly every cell of the two games has the mark for water, and hills are full of it. A cell without a land record keeps its water.
+
+**When something is done.** The cells of the shown square are asked when the camera comes into another cell, and only those that are new in the square. In all other frames nothing is, whatever the size of the world. Cells stay two farther than they are shown, as the ground does.
+
+**A room** has its water as a square that goes 8 cells to each side of the cell of the camera, because no record says how large a room is.
+
+**The far water** is that of all other cells of the worldspace whose water is over their land. When a game starts, all of them are looked at once and put together in the same way: 767 cells of New Vegas are 87 rectangles, and 3,217 of Fallout 3 are 385 [observed] (`specs/observations/water-of-the-files.md`). The square of the near cells is cut out of them, so no water is there twice. A cell that says nothing has the far height and the far kind of its worldspace. A cell without land is left out, and so are a worldspace and a cell that say that they have none.

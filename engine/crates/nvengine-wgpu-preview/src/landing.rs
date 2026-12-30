@@ -5,7 +5,8 @@
 //! It is a made-up ferry landing at a lake of which a pond is left, with lime-washed walls, teal wood and tiled roofs between sand
 //! and flat hills. All of it is made here by code: no file is read, and nothing is taken from a game. It has something for each
 //! option: a road at a slant, thin wires and a fence, a barn with gaps in its wall, lamps beside the road that one sees from a
-//! rise at its south end, a flat west for a low sun, grass and bushes beside the road, a camp fire that smokes, and hills far away.
+//! rise at its south end, a flat west for a low sun, grass and bushes beside the road, a camp fire that smokes, hills, and mountains
+//! far away.
 //!
 //! [`Landing::make`] is the one place where a larger town can take over: it gives the things, the ground, the lamps, the plants
 //! and the fire, and the views of [`crate::views`] say from where they are seen.
@@ -15,6 +16,7 @@
     reason = "corners, colours and places in a plane have the names that they have in a drawing"
 )]
 
+mod far;
 pub mod fire;
 mod paint;
 mod plants;
@@ -41,6 +43,7 @@ use nvengine_render::{
 use nvengine_wgpu_particles::Effects;
 use nvengine_world::axes::to_bevy;
 
+use far::Far;
 use paint::between;
 use plants::Meadow;
 use shape::Shape;
@@ -71,6 +74,7 @@ pub struct Landing {
     pub waters: BTreeMap<WaterId, WaterState>,
     pub emitters: BTreeMap<SourceId, EmitterState>,
     pub meadow: Meadow,
+    pub far: Far,
     /// They keep what was made here, because the loader forgets what nobody holds.
     kept: Kept,
 }
@@ -82,6 +86,17 @@ struct Kept {
     images: Vec<Handle<Image>>,
     effects: Vec<Handle<Effects>>,
 }
+
+/// The dead trees: to the east and to the south, and how each is turned.
+const SNAGS: [[f32; 3]; 7] = [
+    [19.0, -14.0, 0.4],
+    [-24.0, -2.0, 2.2],
+    [15.0, -58.0, 1.1],
+    [-19.0, -71.0, 3.0],
+    [-31.0, 27.0, 0.9],
+    [66.0, -17.0, 0.7],
+    [74.0, -41.0, 2.6],
+];
 
 /// Goes from 0 to 1 between two numbers, soft at both ends.
 fn smooth(from: f32, to: f32, at: f32) -> f32 {
@@ -251,16 +266,7 @@ impl Landing {
             &[(on(-6.6, -11.0), 0.4), (on(6.9, -22.0), 1.1)],
         );
         add("bush", bush(), &dry_bushes());
-        let snags = [
-            (19.0, -14.0, 0.4),
-            (-24.0, -2.0, 2.2),
-            (15.0, -58.0, 1.1),
-            (-19.0, -71.0, 3.0),
-            (-31.0, 27.0, 0.9),
-            (66.0, -17.0, 0.7),
-            (74.0, -41.0, 2.6),
-        ];
-        let snags: Vec<_> = snags.map(|(x, z, turn)| (on(x, z), turn)).into();
+        let snags: Vec<_> = SNAGS.map(|[x, z, turn]| (on(x, z), turn)).into();
         add("snag", snag(), &snags);
         // The model of a tuft stands nowhere by itself: the grass has it.
         add(plants::TUFT, plants::tuft(), &[]);
@@ -275,6 +281,14 @@ impl Landing {
         };
         landing.emitters = BTreeMap::from([(fire, fire::emitter(burns))]);
         landing.meadow = Meadow::new();
+        landing.far = Far::make(meshes, &known, |name, part| {
+            let mut model = Model::default();
+            model.parts.push(part);
+            landing
+                .kept
+                .models
+                .push(models.put(&self::model(name), (), model));
+        });
         landing.ground = ground();
         let pond = WaterId::Placed(InstanceId(id(number + 1)));
         landing.waters = BTreeMap::from([(pond, water::pond())]);

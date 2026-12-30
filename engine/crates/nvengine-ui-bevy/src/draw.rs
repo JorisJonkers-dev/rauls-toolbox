@@ -12,6 +12,8 @@ use std::time::Duration;
 use bevy::app::{App, PostUpdate, Update};
 use bevy::camera::Camera;
 use bevy::camera::visibility::Visibility;
+use bevy::ecs::bundle::Bundle;
+use bevy::ecs::change_detection::DetectChanges;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::hierarchy::ChildOf;
@@ -24,17 +26,21 @@ use bevy::text::{FontSize, Justify, LineBreak, LineHeight, TextColor, TextFont, 
 use bevy::time::{Real, Time};
 use bevy::ui::widget::{ImageNode, Text};
 use bevy::ui::{
-    BackgroundColor, BackgroundGradient, BorderColor, ColorStop, ComputedNode, GlobalZIndex,
-    LinearGradient, ScrollPosition, UiGlobalTransform, UiScale, UiSystems,
+    BackgroundColor, BackgroundGradient, BorderColor, BoxShadow, ColorStop, ComputedNode,
+    GlobalZIndex, LinearGradient, ScrollPosition, UiGlobalTransform, UiScale, UiSystems, Val, px,
 };
+use nvengine_assets::GameFiles;
 use nvengine_loop::Stage;
-use nvengine_ui::{Places, Rect, Shown, Side, Theme, UiRenderer};
+use nvengine_ui::screens::settings;
+use nvengine_ui::{Owner, Places, Rect, Shown, Side, Theme, UiRenderer};
 
+use crate::OptionPreview;
 use crate::art::{self, Fitted};
 use crate::free::{self, Fonts};
+use crate::letters::{self, Sheets};
 use crate::loading;
 use crate::menus::{MenuSystems, Menus, ThemeOfMenus};
-use crate::pieces::{Piece, Spot, pieces};
+use crate::pieces::{Piece, Spot, Words, pieces, whole_lines};
 use crate::spinner::{self, Spinning};
 
 /// The menus are drawn over everything else.
@@ -50,6 +56,8 @@ const GO: usize = 500;
 struct Drawing {
     /// How wide and how high the screen is, in the unit of the theme.
     screen: Option<[f32; 2]>,
+    /// How large one of its dots is in that unit.
+    dot: f32,
     /// The boxes that are there, each with its entity. Those of the menu that was closed last stay for a while.
     there: Vec<(Entity, Piece)>,
     /// How long nobody sees them already.
@@ -69,8 +77,9 @@ impl UiRenderer for Drawing {
 
     fn draw(&mut self, shown: Option<&Shown<'_>>, theme: &Theme) {
         let screen = self.screen.unwrap_or([Theme::SCREEN; 2]);
-        let wanted = shown.map(|shown| pieces(shown, theme, screen));
-        self.wanted = Some(wanted.unwrap_or_default());
+        let mut wanted = shown.map_or_else(Vec::new, |shown| pieces(shown, theme, screen));
+        whole_lines(&mut wanted, self.dot);
+        self.wanted = Some(wanted);
         self.places = None;
         self.is_new = true;
     }
@@ -91,6 +100,7 @@ pub fn add(app: &mut App) {
     loading::draw(app);
     app.init_resource::<Drawing>()
         .init_resource::<Spinning>()
+        .init_resource::<Sheets>()
         .add_systems(
             Update,
             (
@@ -98,6 +108,7 @@ pub fn add(app: &mut App) {
                 show,
                 bring_up_to_date,
                 let_go,
+                letters::systems(),
                 art::systems(),
                 spinner::systems(),
             )
@@ -115,8 +126,14 @@ fn scale(
     mut scale: ResMut<'_, UiScale>,
     mut drawing: ResMut<'_, Drawing>,
 ) {
-    let sizes = cameras.iter().filter_map(Camera::logical_target_size);
-    let Some(size) = sizes.max_by(|one, other| one.y.total_cmp(&other.y)) else {
+    let sizes = cameras.iter().filter_map(|camera| {
+        Some((
+            camera.logical_target_size()?,
+            camera.target_scaling_factor()?,
+        ))
+    });
+    let largest = sizes.max_by(|(one, _), (other, _)| one.y.total_cmp(&other.y));
+    let Some((size, dots)) = largest else {
         return;
     };
     if size.x <= 0.0 || size.y <= 0.0 {
@@ -127,8 +144,10 @@ fn scale(
         scale.0 = new;
     }
     let screen = Some((size / scale.0).to_array());
-    if drawing.screen != screen {
+    let dot = 1.0 / (scale.0 * dots);
+    if (drawing.screen, drawing.dot) != (screen, dot) {
         drawing.screen = screen;
+        drawing.dot = dot;
     }
 }
 
@@ -136,8 +155,22 @@ fn show(
     mut menus: ResMut<'_, Menus>,
     mut drawing: ResMut<'_, Drawing>,
     theme: Res<'_, ThemeOfMenus>,
+    mut preview: ResMut<'_, OptionPreview>,
 ) {
     menus.0.show(&mut *drawing, &theme.0);
+    // Another menu above the settings, or the keyboard on the screen, says nothing about their place for the preview.
+    let is_page = menus.0.top() == Some((&Owner::Engine, &settings::id()));
+    let shown = menus
+        .0
+        .shown()
+        .filter(|_| is_page && !menus.0.takes_letters());
+    let (Some(shown), Some(screen)) = (shown, drawing.screen) else {
+        return;
+    };
+    let place = shown.arrangement.map(|all| all.size_of_the_preview(screen));
+    if let Some(place) = place.filter(|place| *place != preview.place) {
+        preview.place = place;
+    }
 }
 
 /// Makes the entities what they have to be. As long as the boxes are in each other as before, only
@@ -171,6 +204,7 @@ fn bring_up_to_date(
     let shape = |piece: &Piece| {
         let has = [
             piece.words.is_some(),
+            piece.written.is_some(),
             piece.shows.is_some(),
             piece.spins.is_some(),
         ];
@@ -180,12 +214,7 @@ fn bring_up_to_date(
     if there.eq(wanted.iter().map(shape)) {
         for ((entity, old), new) in drawing.there.iter_mut().zip(wanted) {
             if *old != new {
-                dress(
-                    &mut commands.entity(*entity),
-                    &new,
-                    old.fade.is_some(),
-                    &fonts,
-                );
+                dress(&mut commands.entity(*entity), &new, Some(&*old), &fonts);
                 *old = new;
             }
         }
@@ -201,26 +230,30 @@ fn bring_up_to_date(
             Some(outer) => entity.insert(ChildOf(there[outer].0)),
             None => entity.insert(GlobalZIndex(ON_TOP)),
         };
-        dress(&mut entity, &piece, false, &fonts);
+        dress(&mut entity, &piece, None, &fonts);
         there.push((entity.id(), piece));
     }
     drawing.there = there;
 }
 
-/// Lets the boxes of a menu go that is closed for a while. They cost time in every frame, and then the player plays.
+/// Lets the boxes of a menu go that is closed for a while. They cost time in every frame, and then the player plays. When the game
+/// has other files they go at once, because their pictures are out of the ones before.
 fn let_go(
     mut commands: Commands<'_, '_>,
     mut drawing: ResMut<'_, Drawing>,
     time: Option<Res<'_, Time<Real>>>,
+    files: Option<Res<'_, GameFiles>>,
 ) {
     let drawing = &mut *drawing;
     let Some(hidden_for) = &mut drawing.hidden_for else {
         return;
     };
     *hidden_for += time.map_or(STAY, |time| time.delta());
-    if *hidden_for >= STAY {
+    let has_other_files = files.is_some_and(|files| files.is_changed());
+    if has_other_files || *hidden_for >= STAY {
+        let most = if has_other_files { usize::MAX } else { GO };
         // Those that are in another one come after it, so they go before it.
-        let left = drawing.there.len().saturating_sub(GO);
+        let left = drawing.there.len().saturating_sub(most);
         for (entity, _) in drawing.there.drain(left..).rev() {
             commands.entity(entity).despawn();
         }
@@ -228,7 +261,7 @@ fn let_go(
 }
 
 /// Makes an entity this box, whatever it was before.
-fn dress(entity: &mut EntityCommands<'_>, piece: &Piece, had_a_fade: bool, fonts: &Fonts) {
+fn dress(entity: &mut EntityCommands<'_>, piece: &Piece, before: Option<&Piece>, fonts: &Fonts) {
     entity.insert((
         piece.node.clone(),
         BackgroundColor(piece.ground),
@@ -236,29 +269,10 @@ fn dress(entity: &mut EntityCommands<'_>, piece: &Piece, had_a_fade: bool, fonts
         ScrollPosition(Vec2::new(0.0, piece.down)),
     ));
     if let Some(words) = &piece.words {
-        entity.insert((
-            Text(words.text.clone()),
-            TextFont {
-                font: fonts.source(words.font),
-                font_size: FontSize::Px(words.size),
-                weight: words.weight,
-                ..TextFont::default()
-            },
-            LineHeight::RelativeToFont(words.line),
-            TextColor(words.colour),
-            TextLayout {
-                justify: match words.set {
-                    Side::Start => Justify::Left,
-                    Side::Middle => Justify::Center,
-                    Side::End => Justify::Right,
-                },
-                linebreak: if words.breaks {
-                    LineBreak::WordBoundary
-                } else {
-                    LineBreak::NoWrap
-                },
-            },
-        ));
+        entity.insert(text(words, fonts));
+    }
+    if let Some(written) = &piece.written {
+        entity.insert(written.clone());
     }
     if let Some((fade, across)) = &piece.fade {
         let stop = |(at, colour): &(f32, _)| ColorStop::percent(*colour, 100.0 * at);
@@ -269,8 +283,19 @@ fn dress(entity: &mut EntityCommands<'_>, piece: &Piece, had_a_fade: bool, fonts
             LinearGradient::to_bottom(stops)
         };
         entity.insert(BackgroundGradient::from(fade));
-    } else if had_a_fade {
+    } else if before.is_some_and(|before| before.fade.is_some()) {
         entity.remove::<BackgroundGradient>();
+    }
+    if let Some((colour, soft)) = piece.soft {
+        entity.insert(BoxShadow::new(
+            colour,
+            Val::ZERO,
+            Val::ZERO,
+            Val::ZERO,
+            px(soft),
+        ));
+    } else if before.is_some_and(|before| before.soft.is_some()) {
+        entity.remove::<BoxShadow>();
     }
     // Its box has the size that it has without the picture, so that is put into it again.
     if let Some(shows) = &piece.shows {
@@ -283,6 +308,33 @@ fn dress(entity: &mut EntityCommands<'_>, piece: &Piece, had_a_fade: bool, fonts
         Some(spot) => entity.insert(Where(spot.clone())),
         None => entity.remove::<Where>(),
     };
+}
+
+/// A text in letters of a file.
+pub fn text(words: &Words, fonts: &Fonts) -> impl Bundle + use<> {
+    (
+        Text(words.text.clone()),
+        TextFont {
+            font: fonts.source(words.font),
+            font_size: FontSize::Px(words.size),
+            weight: words.weight,
+            ..TextFont::default()
+        },
+        LineHeight::RelativeToFont(words.line),
+        TextColor(words.colour),
+        TextLayout {
+            justify: match words.set {
+                Side::Start => Justify::Left,
+                Side::Middle => Justify::Center,
+                Side::End => Justify::Right,
+            },
+            linebreak: if words.breaks {
+                LineBreak::WordBoundary
+            } else {
+                LineBreak::NoWrap
+            },
+        },
+    )
 }
 
 /// A box that is somewhere else or of another size.

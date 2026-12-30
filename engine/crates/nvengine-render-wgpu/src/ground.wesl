@@ -7,9 +7,16 @@
 //
 // The light, the shadows and the fog are those of `surface.wesl`. With `PREPASS_PIPELINE` this draws the picture of the normals
 // instead, so the ground faces there where it does in the light.
+//
+// With `BINDLESS` the textures of every quarter are in one list, and a quarter has the places of its own in it. So all of the
+// ground is drawn at once.
 
 @if(PREPASS_PIPELINE)
 import bevy_pbr::prepass::io::{FragmentOutput, VertexOutput};
+@if(BINDLESS)
+import bevy_pbr::render::mesh_bindings::mesh;
+@if(BINDLESS)
+import bevy_render::bindless::{bindless_samplers_filtering, bindless_textures_2d};
 @if(!PREPASS_PIPELINE)
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
@@ -25,6 +32,21 @@ import nvengine_wgpu_seam::normals::stored::to_picture;
 @if(MOTION_VECTOR_PREPASS)
 import nvengine_wgpu_seam::movement::corners::moved;
 
+/// For the first texture and the eight on it: 1 if it has directions, 1 if they have a gloss, and the exponent of the shine.
+/// `strength` is 1 when the ground may shine at all, and 0 when it is as dull as in the game.
+struct Shines {
+    each: array<vec4<f32>, 9>,
+    strength: f32,
+}
+
+@if(BINDLESS) {
+/// Where the textures, the samplers and the values of a quarter are in the lists. Each stands here at its number in `Cover`, counted
+/// from 100.
+@group(constants::MATERIAL_BIND_GROUP) @binding(125) var<storage> numbers: array<array<u32, 25>>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(126) var<storage> all_shines: array<Shines>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(127) var<storage> all_values: binding_array<ViewValues>;
+}
+@else {
 /// It is the one with which every texture of the ground is read.
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var tiles: sampler;
 @group(constants::MATERIAL_BIND_GROUP) @binding(101) var base: texture_2d<f32>;
@@ -50,12 +72,6 @@ import nvengine_wgpu_seam::movement::corners::moved;
 @group(constants::MATERIAL_BIND_GROUP) @binding(122) var way_5: texture_2d<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(123) var way_6: texture_2d<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(124) var way_7: texture_2d<f32>;
-
-/// For the first texture and the eight on it: 1 if it has directions, 1 if they have a gloss, and the exponent of the shine.
-/// `strength` is 1 when the ground may shine at all, and 0 when it is as dull as in the game.
-struct Shines {
-    each: array<vec4<f32>, 9>,
-    strength: f32,
 }
 
 /// How often a texture is there along a side, and the points along it.
@@ -70,13 +86,100 @@ struct Place {
     down: vec2<f32>,
 }
 
-/// Lays a texture on what is there. One that covers nothing here is not read.
-fn on(below: vec3<f32>, layer: texture_2d<f32>, opacity: f32, place: Place) -> vec3<f32> {
+/// The numbers of the first texture, with its colours and with its directions. Those of the layers follow each.
+const COLOURS: u32 = 101u;
+const WAYS: u32 = 116u;
+
+/// Which material this pixel has.
+fn material_of(in: VertexOutput) -> u32 {
+    @if(BINDLESS)
+    return mesh[in.instance_index].material_and_lightmap_bind_group_slot & 0xffffu;
+    @else
+    return 0u;
+}
+
+@if(BINDLESS) {
+/// A texture of the ground, by its number.
+fn read(material: u32, number: u32, place: Place) -> vec4<f32> {
+    let texture = numbers[material][number - 100u];
+    let tiles = numbers[material][0];
+    return textureSampleGrad(bindless_textures_2d[texture], bindless_samplers_filtering[tiles], place.uv, place.across, place.down);
+}
+
+/// The colours of the first texture, which is everywhere.
+fn first_colours(material: u32, uv: vec2<f32>) -> vec3<f32> {
+    let texture = numbers[material][1];
+    let tiles = numbers[material][0];
+    return textureSample(bindless_textures_2d[texture], bindless_samplers_filtering[tiles], uv).rgb;
+}
+
+/// How much each layer covers there: the first four, or the last four.
+fn opacities(material: u32, number: u32, at: vec2<f32>) -> vec4<f32> {
+    let texture = numbers[material][number - 100u];
+    let points = numbers[material][11];
+    return textureSampleLevel(bindless_textures_2d[texture], bindless_samplers_filtering[points], at, 0.0);
+}
+
+fn shine_of(material: u32, layer: u32) -> vec4<f32> {
+    return all_shines[numbers[material][15]].each[layer];
+}
+
+fn strength_of(material: u32) -> f32 {
+    return all_shines[numbers[material][15]].strength;
+}
+}
+@else {
+fn read(material: u32, number: u32, place: Place) -> vec4<f32> {
+    let uv = place.uv;
+    let across = place.across;
+    let down = place.down;
+    switch number {
+        case 102u: { return textureSampleGrad(layer_0, tiles, uv, across, down); }
+        case 103u: { return textureSampleGrad(layer_1, tiles, uv, across, down); }
+        case 104u: { return textureSampleGrad(layer_2, tiles, uv, across, down); }
+        case 105u: { return textureSampleGrad(layer_3, tiles, uv, across, down); }
+        case 106u: { return textureSampleGrad(layer_4, tiles, uv, across, down); }
+        case 107u: { return textureSampleGrad(layer_5, tiles, uv, across, down); }
+        case 108u: { return textureSampleGrad(layer_6, tiles, uv, across, down); }
+        case 109u: { return textureSampleGrad(layer_7, tiles, uv, across, down); }
+        case 116u: { return textureSampleGrad(base_way, tiles, uv, across, down); }
+        case 117u: { return textureSampleGrad(way_0, tiles, uv, across, down); }
+        case 118u: { return textureSampleGrad(way_1, tiles, uv, across, down); }
+        case 119u: { return textureSampleGrad(way_2, tiles, uv, across, down); }
+        case 120u: { return textureSampleGrad(way_3, tiles, uv, across, down); }
+        case 121u: { return textureSampleGrad(way_4, tiles, uv, across, down); }
+        case 122u: { return textureSampleGrad(way_5, tiles, uv, across, down); }
+        case 123u: { return textureSampleGrad(way_6, tiles, uv, across, down); }
+        default: { return textureSampleGrad(way_7, tiles, uv, across, down); }
+    }
+}
+
+fn first_colours(material: u32, uv: vec2<f32>) -> vec3<f32> {
+    return textureSample(base, tiles, uv).rgb;
+}
+
+fn opacities(material: u32, number: u32, at: vec2<f32>) -> vec4<f32> {
+    if number == 110u {
+        return textureSampleLevel(opacity_0, points, at, 0.0);
+    }
+    return textureSampleLevel(opacity_4, points, at, 0.0);
+}
+
+fn shine_of(material: u32, layer: u32) -> vec4<f32> {
+    return shines.each[layer];
+}
+
+fn strength_of(material: u32) -> f32 {
+    return shines.strength;
+}
+}
+
+/// Lays the colours of a layer on what is there. One that covers nothing here is not read.
+fn on(below: vec3<f32>, material: u32, layer: u32, opacity: f32, place: Place) -> vec3<f32> {
     if opacity <= 0.0 {
         return below;
     }
-    let colour = textureSampleGrad(layer, tiles, place.uv, place.across, place.down).rgb;
-    return mix(below, colour, opacity);
+    return mix(below, read(material, COLOURS + layer, place).rgb, opacity);
 }
 
 /// Where a spot faces and how it shines. The direction is seen from the ground: red, green and blue of a file.
@@ -89,22 +192,22 @@ struct Shape {
 /// The shape of a texture. One without directions is as flat and as dull as the ground without textures.
 ///
 /// The gloss is the alpha of the directions: claim C17 of `specs/nif/surfaces.md`, `[documented]`.
-fn shape(number: u32, ways: texture_2d<f32>, place: Place) -> Shape {
-    let shine = shines.each[number];
+fn shape(material: u32, layer: u32, place: Place) -> Shape {
+    let shine = shine_of(material, layer);
     if shine.x == 0.0 {
         return Shape(vec3(0.0, 0.0, 1.0), 0.0, 1.0);
     }
-    let read = textureSampleGrad(ways, tiles, place.uv, place.across, place.down);
-    let strength = shine.y * shines.strength;
-    return Shape(way_of(read.rgb), read.a * strength, mix(1.0, roughness_of(shine.z), strength));
+    let stored = read(material, WAYS + layer, place);
+    let strength = shine.y * strength_of(material);
+    return Shape(way_of(stored.rgb), stored.a * strength, mix(1.0, roughness_of(shine.z), strength));
 }
 
 /// Lays the shape of a texture on what is there, as [`on`] does it with its colour.
-fn shape_on(below: Shape, number: u32, ways: texture_2d<f32>, opacity: f32, place: Place) -> Shape {
+fn shape_on(below: Shape, material: u32, layer: u32, opacity: f32, place: Place) -> Shape {
     if opacity <= 0.0 {
         return below;
     }
-    let above = shape(number, ways, place);
+    let above = shape(material, layer, place);
     return Shape(
         mix(below.way, above.way, opacity),
         mix(below.gloss, above.gloss, opacity),
@@ -133,16 +236,16 @@ fn among_points(uv: vec2<f32>) -> vec2<f32> {
 }
 
 /// The shape of all textures on each other. The opacities are those of the first four and of the last four on the quarter.
-fn mixed_shape(place: Place, first: vec4<f32>, last: vec4<f32>) -> Shape {
-    var mixed = shape(0u, base_way, place);
-    mixed = shape_on(mixed, 1u, way_0, first.r, place);
-    mixed = shape_on(mixed, 2u, way_1, first.g, place);
-    mixed = shape_on(mixed, 3u, way_2, first.b, place);
-    mixed = shape_on(mixed, 4u, way_3, first.a, place);
-    mixed = shape_on(mixed, 5u, way_4, last.r, place);
-    mixed = shape_on(mixed, 6u, way_5, last.g, place);
-    mixed = shape_on(mixed, 7u, way_6, last.b, place);
-    return shape_on(mixed, 8u, way_7, last.a, place);
+fn mixed_shape(material: u32, place: Place, first: vec4<f32>, last: vec4<f32>) -> Shape {
+    var mixed = shape(material, 0u, place);
+    mixed = shape_on(mixed, material, 1u, first.r, place);
+    mixed = shape_on(mixed, material, 2u, first.g, place);
+    mixed = shape_on(mixed, material, 3u, first.b, place);
+    mixed = shape_on(mixed, material, 4u, first.a, place);
+    mixed = shape_on(mixed, material, 5u, last.r, place);
+    mixed = shape_on(mixed, material, 6u, last.g, place);
+    mixed = shape_on(mixed, material, 7u, last.b, place);
+    return shape_on(mixed, material, 8u, last.a, place);
 }
 
 @if(PREPASS_PIPELINE)
@@ -150,11 +253,12 @@ fn mixed_shape(place: Place, first: vec4<f32>, last: vec4<f32>) -> Shape {
 fn fragment(in: VertexOutput) -> FragmentOutput {
     let place = Place(in.uv, dpdx(in.uv), dpdy(in.uv));
     let at = among_points(in.uv);
-    let first = textureSampleLevel(opacity_0, points, at, 0.0);
-    let last = textureSampleLevel(opacity_4, points, at, 0.0);
+    let material = material_of(in);
+    let first = opacities(material, 110u, at);
+    let last = opacities(material, 112u, at);
 
     var out: FragmentOutput;
-    out.normal = to_picture(in_world(mixed_shape(place, first, last).way, normalize(in.world_normal)));
+    out.normal = to_picture(in_world(mixed_shape(material, place, first, last).way, normalize(in.world_normal)));
     @if(MOTION_VECTOR_PREPASS)
     out.motion_vector = moved(in.world_position.xyz, in.previous_world_position.xyz);
     return out;
@@ -167,30 +271,35 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
 
     let place = Place(in.uv, dpdx(in.uv), dpdy(in.uv));
     let at = among_points(in.uv);
-    let first = textureSampleLevel(opacity_0, points, at, 0.0);
-    let last = textureSampleLevel(opacity_4, points, at, 0.0);
+    let material = material_of(in);
+    let first = opacities(material, 110u, at);
+    let last = opacities(material, 112u, at);
 
-    var colour = textureSample(base, tiles, in.uv).rgb;
-    colour = on(colour, layer_0, first.r, place);
-    colour = on(colour, layer_1, first.g, place);
-    colour = on(colour, layer_2, first.b, place);
-    colour = on(colour, layer_3, first.a, place);
-    colour = on(colour, layer_4, last.r, place);
-    colour = on(colour, layer_5, last.g, place);
-    colour = on(colour, layer_6, last.b, place);
-    colour = on(colour, layer_7, last.a, place);
+    var colour = first_colours(material, in.uv);
+    colour = on(colour, material, 1u, first.r, place);
+    colour = on(colour, material, 2u, first.g, place);
+    colour = on(colour, material, 3u, first.b, place);
+    colour = on(colour, material, 4u, first.a, place);
+    colour = on(colour, material, 5u, last.r, place);
+    colour = on(colour, material, 6u, last.g, place);
+    colour = on(colour, material, 7u, last.b, place);
+    colour = on(colour, material, 8u, last.a, place);
     // The colour of the points is there already.
     pbr_input.material.base_color = vec4(pbr_input.material.base_color.rgb * colour, 1.0);
 
     @if(DIRECTIONS) {
-        let mixed = mixed_shape(place, first, last);
+        let mixed = mixed_shape(material, place, first, last);
         pbr_input.N = in_world(mixed.way, pbr_input.N);
         pbr_input.material.reflectance = vec3(reflectance_of(mixed.gloss));
         pbr_input.material.perceptual_roughness = mixed.roughness;
     }
 
     var out: FragmentOutput;
-    let seen = in_place(lit(pbr_input, values), view.world_position, values);
+    @if(BINDLESS)
+    let now = all_values[numbers[material][14]];
+    @else
+    let now = values;
+    let seen = in_place(lit(pbr_input, now), view.world_position, now);
     out.color = main_pass_post_lighting_processing(pbr_input, vec4(seen, 1.0));
     return out;
 }

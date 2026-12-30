@@ -5,13 +5,15 @@
 use std::io;
 
 use nvdata_land::write::{Heights, encode_vhgt};
+use nvdata_nif::figure::{Figure, Node};
+use nvdata_nif::model::Transform;
 use nvdata_testkit::plugin_file::RecordSpec;
 use nvsim_actors::commands::{join, steer};
 use nvsim_actors::{ActorCommand, CharacterId, Walk};
 use nvsim_core::{CommandSource, PeerId};
-use nvsim_testkit::Plugins;
 use nvsim_testkit::records::healthy;
 use nvsim_testkit::village::functions;
+use nvsim_testkit::{Plugins, UPRIGHT, limbs};
 use nvsim_world::Space;
 use nvsim_world::stores::spaces::{SPACES, space_of};
 
@@ -58,11 +60,39 @@ pub fn model(path: &str) -> io::Result<Vec<u8>> {
         "meshes\\fence.nif" => one(RAIL),
         "meshes\\floor.nif" => one(([-2000.0, -2000.0, -20.0], [2000.0, 2000.0, 0.0])),
         "meshes\\door.nif" => one(([-40.0, -3.0, 0.0], [40.0, 3.0, 130.0])),
+        "meshes\\characters\\_male\\skeleton.nif" => {
+            limbs(&UPRIGHT).to_file().unwrap().write().unwrap()
+        }
+        "meshes\\bare.nif" => bare(),
+        "meshes\\rooted.nif" => {
+            let mut rooted = limbs(&UPRIGHT);
+            rooted.bones.iter_mut().for_each(|body| body.mass = 0.0);
+            rooted.to_file().unwrap().write().unwrap()
+        }
         "meshes\\light.nif" => drawn(RAIL).to_file().unwrap().write().unwrap(),
         "meshes\\odd.nif" => unknown(&blocks(&[RAIL], STATIC), Some(&drawn(RAIL))),
         _ => return Err(io::ErrorKind::NotFound.into()),
     };
     Ok(bytes)
+}
+
+/// A skeleton of three bones without any body.
+fn bare() -> Vec<u8> {
+    let bone = |(name, up): (&str, f32)| Node {
+        name: name.to_owned(),
+        parent: None,
+        transform: Transform {
+            translation: [0.0, 0.0, up],
+            ..Transform::default()
+        },
+        hidden: false,
+    };
+    let bones = [("Made Foot", 0.0), ("Made Hip", 60.0), ("Made Head", 115.0)];
+    let figure = Figure {
+        nodes: bones.map(bone).to_vec(),
+        ..Figure::default()
+    };
+    figure.to_file().unwrap().write().unwrap()
 }
 
 fn objects() -> Vec<RecordSpec> {

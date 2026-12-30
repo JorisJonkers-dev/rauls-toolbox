@@ -32,6 +32,8 @@ const OVER_THE_MENUS: i32 = 1_001;
 const POINT: f32 = 4.0;
 /// How far the notes are from the edges of the screen, and the line from its lower end.
 const EDGE: f32 = 40.0;
+/// How far they are from the upper edge while a menu is open. Below that is its title.
+const ABOVE_A_TITLE: f32 = 12.0;
 const FROM_BELOW: f32 = 150.0;
 
 /// A box of what stands beside the world.
@@ -43,6 +45,7 @@ pub struct Beside;
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Drawn {
     has_point: bool,
+    has_menu: bool,
     line: Option<(String, bool)>,
     notes: Vec<String>,
     theme: Option<Theme>,
@@ -65,8 +68,10 @@ pub fn draw(
     mut boxes: Local<'_, Vec<Entity>>,
 ) {
     let front = front.0.as_ref();
+    let has_menu = menus.0.is_open();
     let now = Drawn {
-        has_point: game.is_some() && !menus.0.is_open(),
+        has_point: game.is_some() && !has_menu,
+        has_menu,
         line: front.map(|front| (front.line.clone(), front.is_owned)),
         notes: notes.texts().map(str::to_owned).collect(),
         theme: Some(theme.0),
@@ -123,7 +128,7 @@ pub fn draw(
         boxes.push(below);
     }
     if !now.notes.is_empty() {
-        let list = Node {
+        let below_each_other = Node {
             position_type: PositionType::Absolute,
             left: Val::Px(EDGE),
             top: Val::Px(EDGE),
@@ -131,6 +136,18 @@ pub fn draw(
             flex_direction: FlexDirection::Column,
             row_gap: Val::Px(theme.gap),
             ..Node::default()
+        };
+        let list = if now.has_menu {
+            // In one line there is room for them above everything that a menu has.
+            Node {
+                top: Val::Px(ABOVE_A_TITLE),
+                max_width: Val::Percent(90.0),
+                flex_direction: FlexDirection::Row,
+                column_gap: Val::Px(2.0 * theme.gap),
+                ..below_each_other
+            }
+        } else {
+            below_each_other
         };
         let list = (Beside, list, GlobalZIndex(OVER_THE_MENUS));
         let list = commands.spawn(list).id();

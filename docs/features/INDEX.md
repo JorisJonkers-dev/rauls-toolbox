@@ -10,9 +10,11 @@ One line per page, sorted by title.
 - [Asset groups and picks](asset-groups-and-picks.md): choose parts of mods per Profile (partly built).
 - [Backups of a profile](backups.md): snapshots of a Profile's lists and INIs, made by yourself or by Raul before a change, with restore and prune.
 - [Bug report bundle](bug-report.md): write one zip with the versions, system, folders, Mod and plugin lists, Doctor report and recent logs for a bug report, and see where to report it (`raul report bundle`, `raul report bug`).
+- [Characters and their saves](characters-and-saves.md): every character you play in the engine has its own saves: load any of them from the main menu or the pause menu, save by key, let the game save at a door, name a save, and delete one or a whole character.
 - [Checking a launch plan with the engine](engine-check.md): ask the engine whether it can start a game from a launch plan, and which plugins or records it would leave out, with `nvengine check`.
 - [Checking generated LOD](lod-inspection.md): check a generated LOD folder against the game's formats and inspect single files with `raul lod verify`, `probe`, `landmarks`, `bands` and `heightmap`.
 - [Contributor checks](contributor-checks.md): the `cargo xtask` commands that check a change to this repository before and in a pull request.
+- [Creatures that look as their records say](engine-creatures.md): a dog, an insect, a robot or a giant of a plugin has the body, the size and the movements of its kind, in the engine.
 - [Damaged files](damaged-files.md): what the readers of game files, plugins, saves, textures, meshes and lists do with a file that is damaged, cut off or made to do harm.
 - [Development lab](lab.md): commands (`cargo xtask lab`) and tools for contributors that make synthetic plugins and check an engine, keeping results outside the repository.
 - [Editing the Plugin list by hand](plugin-order.md): list the Plugins of a Profile, turn them on and off, move one, or hold one at a place in the Load order.
@@ -54,7 +56,9 @@ One line per page, sorted by title.
 - [The demo town](demo-town.md): make Tamarisk Junction, a made-up desert town of the 1950s with its plugin, archive and views, from code alone (`cargo run -p nvdev-town -- write`).
 - [The Doctor](doctor.md): check a base copy, an Instance or a Mod Organizer 2 folder for what is wrong, read only, and say it as findings with a severity and an id (`raul doctor`).
 - [The downloads library](downloads.md): list the archives in the downloads folder with their Mod Organizer 2 state, match them to Mods, install and tidy them.
+- [The far land in the engine](engine-far-land.md): behind the cells around you, the land, the buildings and the trees go on to the horizon.
 - [The films of the engine](engine-films.md): see the opening of the new engine, make a film of your own from pictures, words and a sound with one small text file, and end a film with two presses (`cargo run -p nvengine-video --example films`).
+- [The frame lab](engine-frame-lab.md): measure how fast the engine draws a town or your own game as it is played, and find what stutters or hangs (`cargo run --release -p nvengine-app --example frame_lab -- quick --town <folder>`).
 - [The loading screen](loading-screens.md): while a place loads you see a photograph, the name and the hour of the place, how far it is, a turning roulette wheel or one of eight other spinners, and hints that change every eight seconds.
 - [The menus of the engine](engine-menus.md): see the main menu, the pause menu, the settings and the loading screen of the new engine, go through them with a keyboard, a mouse or a controller, and see how the menu of a mod looks (`cargo run -p nvengine-ui-bevy --example menus`).
 - [The Mod list and its priority](mod-list-and-priority.md): list the Mods of a Profile, turn them on and off, move them, group them with separators, and manage their folders.
@@ -66,10 +70,12 @@ One line per page, sorted by title.
 - [The real sky](engine-sky.md): the engine shows the sun, the moon, the planets and the stars where they really stand at a date and a place, such as Las Vegas in October 2281.
 - [The real-file lane](game-data-lane.md): see how far the engine gets with every file of your own games, and run every reader on them; you get counts and no content.
 - [The site of the project](site.md): see how far Raul and the Engine are, what comes next, how to use it all, a live demo and what there is to download, on a site that is built from this repository.
+- [The water of your game files in the engine](engine-water-of-the-files.md): lakes, rivers and ponds are where your game files put them, at their height and with their own colours, waves and mirror.
 - [Undo and the trash](undo-and-trash.md): undo the last change to an Instance with `raul instance undo`, and see or empty the trash that makes undo possible.
 - [Updating Raul](self-update.md): look for a newer Raul release, download and verify it, install it with a check and a way back (`raul update`).
 - [Upstream scan](upstream-scan.md): fetch a source project into a cache outside the repository, and sort its files into clear, review or excluded.
 - [Verify an install](verify-install.md): confirm that an Instance is sound with `raul verify`, and look at one program file, the plugin catalogue and extender use with `raul inspect`.
 - [Water in the engine](engine-water.md): lakes and rivers move, are clear at the shore, and mirror the sky, the hills and the houses.
 - [What swings in the wind](wind-marks.md): which flags, signs, ropes and plants the wind moves, and a small text file with which a player or a mod says it for a model.
+- [Who dies falls limp](engine-falling-bodies.md): a person or a creature without health falls down as a limp body, with the weight and the joints of their skeleton file, and comes to rest.
 - [Writing a code mod](code-mods.md): write a program in Rust that the engine runs in a sandbox: it calls functions of the game, keeps values in the save and hears what happened.

@@ -12,6 +12,7 @@ paths = [
   "crates/nvdata-dds",
   "crates/nvdata-esm",
   "crates/nvdata-face",
+  "crates/nvdata-font",
   "crates/nvdata-fos",
   "crates/nvdata-inflate",
   "crates/nvdata-ini",
@@ -42,6 +43,7 @@ name = "File readers"
 "formats.data_files.save_game" = "saves"
 "formats.data_files.script_scan" = "scripts"
 "formats.faces" = "meshes"
+"formats.fonts" = "textures"
 "formats.inflate" = "loading"
 "formats.meshes_and_images.dds_cube_sides" = "textures"
 "formats.meshes_and_images.dds_hostile_input" = "textures"
@@ -51,6 +53,8 @@ name = "File readers"
 "formats.meshes_and_images.mip_chains_and_resize" = "textures"
 "formats.meshes_and_images.nif_animations" = "meshes"
 "formats.meshes_and_images.nif_hostile_input" = "meshes"
+"formats.meshes_and_images.nif_jointed_bones" = "meshes"
+"formats.meshes_and_images.nif_jointed_bones_hostile_input" = "meshes"
 "formats.meshes_and_images.nif_motion_hostile_input" = "meshes"
 "formats.meshes_and_images.nif_object_blocks" = "meshes"
 "formats.meshes_and_images.nif_particles" = "meshes"

@@ -13,6 +13,7 @@
 
 mod arrive;
 mod beside;
+pub mod frames;
 mod menu;
 mod names;
 mod play;
@@ -33,7 +34,7 @@ use nvengine_settings::SettingsPlugins;
 use nvengine_sky::SkyPlugins;
 use nvengine_world::WorldPlugins;
 
-pub use beside::{BesidePlugins, Front, InFront, Notes, USE};
+pub use beside::{BesidePlugins, Front, InFront, LetFallPlugin, Notes, USE};
 pub use names::Names;
 pub use play::{Enters, GamePlugins, Play, Starts, play};
 

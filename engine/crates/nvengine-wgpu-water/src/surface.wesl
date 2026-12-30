@@ -8,6 +8,7 @@ import bevy_pbr::render::mesh_view_types::DIRECTIONAL_LIGHT_FLAGS_SHADOWS_ENABLE
 import bevy_pbr::render::shadows::fetch_directional_shadow;
 import bevy_pbr::render::view_transformations::{position_ndc_to_world, uv_to_ndc};
 import bevy_pbr::prepass::utils::prepass_depth;
+import nvengine_wgpu_seam::light::{OF_BEVY, TO_LIGHT};
 import nvengine_wgpu_seam::place::{Pixel, ViewValues, in_place};
 import nvengine_wgpu_water::sky::{Sky, colour_of_sky};
 import nvengine_wgpu_water::water::{CLEAR, DEEPEST, PI, Ruffle, Water, around_in_water, depth_of, hides, light_on_level, ruffle};
@@ -38,8 +39,12 @@ struct Mirror {
 /// What is mirrored is so far away, in metres. For flat water it makes no difference. In waves it is right for what is that far, and
 /// what is closer is bent too much.
 const FAR: f32 = 40.0;
+/// The same for what stands before the sun. What is closer throws a shadow, and what is that far away does not.
+const FAR_BEFORE_SUN: f32 = 400.0;
 /// How much of the way is made slower in water than in air.
 const DENSE: f32 = 1.33;
+/// A pixel in which much of the mirror image lies looks into it so many times more often.
+const MOST: f32 = 4.0;
 /// The mirror image comes in over so many metres of water, because it would have an edge at the shore otherwise.
 const EDGE: f32 = 0.04;
 /// What is over the water, and not more than this over the light in it, belongs to the shore, in metres. A long step goes far under
@@ -187,10 +192,50 @@ fn below_the_moon(light: vec3<f32>) -> vec3<f32> {
     return weak * most / max(most + max(weak.r, max(weak.g, weak.b)), 1.0e-6);
 }
 
+/// What the mirror image has in one place.
+struct Shown {
+    colour: vec3<f32>,
+    /// 1 where a thing is seen, and 0 where the sky is.
+    things: f32,
+    /// How much the image counts here: 0 where there is none. Past its sides there is the sky again, and it comes in slowly.
+    share: f32,
+}
+
+/// What the mirror image shows in one direction from a place on the water, when that is so far away.
+fn in_image(place: vec3<f32>, to: vec3<f32>, far: f32) -> Shown {
+    if mirror.is_there == 0.0 || abs(place.y - mirror.height) > 0.01 {
+        return Shown(vec3(0.0), 0.0, 0.0);
+    }
+    let at = mirror.picture_from_world * vec4(place + to * far, 1.0);
+    let on_picture = vec2(at.x, -at.y) / max(at.w, 1.0e-3) * 0.5 + 0.5;
+    let inside = min(on_picture, 1.0 - on_picture);
+    let share = smoothstep(0.0, 0.02, min(inside.x, inside.y));
+    let shown = textureSampleLevel(mirror_image, mirror_sampler, on_picture, 0.0);
+    return Shown(shown.rgb, clamp(shown.a, 0.0, 1.0), share);
+}
+
+/// What of the light of a sun is seen in a mirror. In a weather of the game the light of the sun is what a surface gets more than it
+/// has in the shade, when the numbers of both are added: `light.wesl` of the seam. Before a mirror there is no such sum, so there it
+/// has its number alone, and with that it is about half as strong.
+fn of_itself(light: vec3<f32>) -> vec3<f32> {
+    if values.wind.z == OF_BEVY {
+        return light;
+    }
+    let white = view.exposure;
+    let around = values.around.rgb;
+    let number = pow((around + light / PI) * white, vec3(1.0 / TO_LIGHT)) - pow(around * white, vec3(1.0 / TO_LIGHT));
+    return PI * pow(max(number, vec3(0.0)), vec3(TO_LIGHT)) / white;
+}
+
+/// How bright a wave with the sun in it is at most, in whites. With all of the light it would be hundreds of times as bright. Then a
+/// wave that turns it aside would be white too, and by day the water under a high sun would be one white field.
+const SUN_AT_MOST: f32 = 2.5;
+
 /// What the sun and the moon add: on each of the many small slopes one sees them where the slope fits.
 fn glitter(place: vec4<f32>, pixel: vec2<f32>, normal: vec3<f32>, to_eye: vec3<f32>, unseen: f32) -> vec3<f32> {
-    // The narrower the light, the smoother is the water between the waves that are seen.
-    let rough = unseen + 2.0 / (water.deep.a + 2.0);
+    // The narrower the light, the smoother is the water between the waves that are seen. The number belongs to the angle between the sun
+    // and where the mirror looks. A slope turns that by twice its own angle, so for the slope the number is four times as large.
+    let rough = unseen + 2.0 / (4.0 * water.deep.a + 2.0);
     let ahead = (view.view_from_world * place).z;
     var sum = vec3(0.0);
     for (var i = 0u; i < lights.n_directional_lights; i++) {
@@ -204,16 +249,22 @@ fn glitter(place: vec4<f32>, pixel: vec2<f32>, normal: vec3<f32>, to_eye: vec3<f
         let fits = max(dot(normal, half_way), 1.0e-3);
         let square = fits * fits;
         // How many of the slopes lie so, when they are spread as those of water are.
-        let slopes = exp((square - 1.0) / (square * rough)) / (PI * rough * square * square);
+        let slopes = exp((square - 1.0) / (square * rough)) / (square * square);
         let from_side = max(up, max(dot(normal, to_eye), 0.0));
         let share = share_of_mirror(max(dot(half_way, to_eye), 0.0));
-        var light = slopes * share * up / (4.0 * from_side);
+        // What a slope mirrors that fits.
+        let most = share * up / (4.0 * PI * rough * from_side);
+        var light = slopes;
         if ((*one).flags & DIRECTIONAL_LIGHT_FLAGS_SHADOWS_ENABLED_BIT) != 0u {
             light *= fetch_directional_shadow(i, place, vec3(0.0, 1.0, 0.0), ahead, pixel);
         }
-        let sparks = (*one).color.rgb * light * view.exposure;
+        let before = in_image(place.xyz, to_light, FAR_BEFORE_SUN);
+        light *= 1.0 - before.things * before.share;
+        let of_light = of_itself((*one).color.rgb) * most * view.exposure;
+        let brightest = max(of_light.r, max(of_light.g, of_light.b));
+        let of_sun = of_light * min(1.0, SUN_AT_MOST / max(brightest, 1.0e-6));
         let is_moon = sky.moon.w > 0.0 && dot(to_light, sky.moon.xyz) > dot(to_light, sky.sun.xyz);
-        sum += select(sparks, below_the_moon(sparks), is_moon);
+        sum += select(of_sun * light, below_the_moon(of_light * light), is_moon);
     }
     return sum;
 }
@@ -221,30 +272,39 @@ fn glitter(place: vec4<f32>, pixel: vec2<f32>, normal: vec3<f32>, to_eye: vec3<f
 /// What is seen in one direction from a place on the water: the mirror image, or the sky where there is none.
 fn seen_in(place: vec3<f32>, to: vec3<f32>) -> vec3<f32> {
     let sky = from_here(colour_of_sky(sky, to), place);
-    if mirror.is_there == 0.0 || abs(place.y - mirror.height) > 0.01 {
-        return sky;
-    }
-    let at = mirror.picture_from_world * vec4(place + to * FAR, 1.0);
-    let on_picture = vec2(at.x, -at.y) / max(at.w, 1.0e-3) * 0.5 + 0.5;
-    // Past the sides of the picture there is the sky again, and it comes in slowly.
-    let inside = min(on_picture, 1.0 - on_picture);
-    let share = smoothstep(0.0, 0.02, min(inside.x, inside.y));
     // It has the fog of the whole way in it already.
-    let things = textureSampleLevel(mirror_image, mirror_sampler, on_picture, 0.0).rgb;
-    return mix(sky, things, share);
+    let image = in_image(place, to, FAR);
+    return mix(sky, image.colour, image.share);
 }
 
 /// What a pixel of the surface mirrors, with all the waves that are too small to be seen in it. They are taken in the direction in
 /// which one looks, because there they draw the image out.
-fn mirrored_in(place: vec3<f32>, to_eye: vec3<f32>, surface: Ruffle) -> vec3<f32> {
+///
+/// `right` and `down` are how much the slope changes to the next pixels, and `pixel` how far apart their directions are. One step can
+/// turn the light past a whole house. So the looks of a pixel are spread over all of it, and there are more of them the more of the
+/// image lies in it, or the edges there would fall apart into dots.
+fn mirrored_in(
+    place: vec3<f32>,
+    to_eye: vec3<f32>,
+    surface: Ruffle,
+    right: vec2<f32>,
+    down: vec2<f32>,
+    pixel: f32,
+) -> vec3<f32> {
+    // A slope turns the light by twice as much. One look sees two pixels of the image, because it mixes those around it.
+    let many = (length(right) + length(down)) / max(pixel, 1.0e-6);
+    let most = select(1.0, MOST, mirror.is_there > 0.0);
+    let looks = clamp(ceil(many), mirror.looks, most * mirror.looks);
     let along = to_eye.xz / max(length(to_eye.xz), 1.0e-3);
     let steep = sqrt(0.5 * surface.unseen);
     var sum = vec4(0.0);
-    for (var i = 0.5; i < mirror.looks; i += 1.0) {
+    for (var i = 0.5; i < looks; i += 1.0) {
         // Slopes of the same number each, when they are spread as those of water are.
-        let part = i / mirror.looks;
+        let part = i / looks;
         let more = steep * log(part / (1.0 - part)) / 1.7;
-        let slope = surface.slope + along * more;
+        // The first look is in the middle of the pixel, and these steps never come back to the same place.
+        let aside = fract(vec2(0.7549, 0.5698) * (i - 0.5) + 0.5) - 0.5;
+        let slope = surface.slope + along * more + right * aside.x + down * aside.y;
         let normal = normalize(vec3(-slope.x, 1.0, -slope.y));
         var to_sky = reflect(-to_eye, normal);
         // What a wave throws down comes up again from the next one.
@@ -277,6 +337,9 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let down = dpdy(place.xz);
     let to_eye = normalize(view.world_position - place);
     let surface = ruffle(water, noise, noise_sampler, place.xz, right, down);
+    let slope_right = dpdx(surface.slope);
+    let slope_down = dpdy(surface.slope);
+    let pixel = length(dpdx(to_eye));
     if to_eye.y < 0.0 {
         return from_below(place, to_eye, surface);
     }
@@ -284,15 +347,18 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let ground = ground_below(place, in.position, refract(-to_eye, normal, 1.0 / DENSE));
     let hidden = hides(water.shallow.a, water.above, ground.way);
     let colour = mix(water.shallow.rgb, water.deep.rgb, depth_of(water.above, ground.way));
-    let lit = from_here(colour * light_on_level(values.around.rgb), place);
+    let light = light_on_level(values.around.rgb);
+    let lit = from_here(colour * light, place);
 
     // From far away one looks at the sides of waves that turn to the eye, and not along the water.
     let across = max(dot(normal, to_eye), 0.0);
     let share = share_of_mirror(min(sqrt(across * across + 0.5 * surface.unseen), 1.0));
     let at_shore = 1.0 - exp(-ground.deep / EDGE);
     let mirrored = share * at_shore;
-    let above = mirrored_in(place, to_eye, surface) * water.mirror.rgb;
-    let sparks = glitter(in.world_position, in.position.xy, normal, to_eye, surface.unseen);
+    // A record can say that a part of what it mirrors is one colour of its own. The sun belongs to the other part.
+    let image = mirrored_in(place, to_eye, surface, slope_right, slope_down, pixel);
+    let above = mix(from_here(water.mirror.rgb * light, place), image, water.below.w);
+    let sparks = glitter(in.world_position, in.position.xy, normal, to_eye, surface.unseen) * water.below.w;
     let sparks_here = from_here(sparks, place) - from_here(vec3(0.0), place);
 
     let seen = above * mirrored + sparks_here * at_shore + lit * hidden * (1.0 - mirrored);

@@ -18,7 +18,9 @@ The documentation, the contracts and the licensing map are in the repository. GP
 
 What the reader does not know is never guessed. It is left out and named in `Model::left_out` with its block and the reason: shapes that a skeleton moves, particles and every other type of block that is not known, hidden parts, movement, the bodies of the physics, properties that are not known, and those of nodes. A part whose movement or property is left out is there without it.
 
-A file can come from any mod, so nothing about it is trusted. Refused are links to blocks that are not there or of another type, a tree that has a block twice (it could be a circle), numbers that are not finite, triangles without their vertices, and more than 8,192 parts, 2,097,152 vertices or 4,194,304 triangles in one model.
+**A broken corner costs its triangles and nothing else.** A corner of which the place, the direction or the place in the texture is no number is in no triangle, and `Why::Broken` says of the block of the geometry how many triangles are less. The corner keeps its number, because others count by it, and is the same as a sound one in everything, also in the bones that move it, so limits and boxes are those of the others. A part of which no triangle is left is left out as an empty one. A colour that is no number costs no triangle: it is 1, and the block is named with `Why::Damaged`.
+
+A file can come from any mod, so nothing about it is trusted. Refused are links to blocks that are not there or of another type, a tree that has a block twice (it could be a circle), a node or a shape whose place is no number, triangles without their vertices, and more than 8,192 parts, 2,097,152 vertices or 4,194,304 triangles in one model.
 
 What it reads that way rests on these claims. The rows are those of [notices/lodwright-rs/provenance](../../notices/lodwright-rs/provenance).
 
@@ -33,6 +35,7 @@ What it reads that way rests on these claims. The rows are those of [notices/lod
 | M7 | The front of a triangle is where its corners go round counter-clockwise. Bits 10 and 11 of the flags of `NiStencilProperty` say which sides are drawn, and 3 means both. | `[documented]` for the library: [PyFFI, NiStencilProperty](https://pyffi.sourceforge.net/apidocs/pyffi.formats.nif.NifFormat.NiStencilProperty-class.html) and [MWSE, niStencilProperty](https://mwse.github.io/MWSE/types/niStencilProperty/), read 2026-12-25. For this game it is a `[hypothesis]`. |
 | M8 | Bit 0 of the flags of `NiAlphaProperty` mixes a part with what is behind it, bit 9 tests its alpha, and bits 10 to 12 say how: from 0 on always, less, equal, less or equal, greater, not equal, greater or equal, never. | `[documented]`: row `nif-alpha-flags` for the bits; [PyFFI, NiAlphaProperty](https://pyffi.sourceforge.net/apidocs/pyffi.formats.nif.NifFormat.NiAlphaProperty-class.html), read 2026-12-25, for the comparisons |
 | M9 | Bit 5 of `BSXFlags` says that the file has symbols for the editor, and each of them is a node or a shape whose name begins with `EditorMarker`. The game does not show them. | `[documented]` for the bit: [NifTools, BSXFlags](https://github.com/niftools/nifxml/blob/292bb9403cbf4052c58d66e80906b6bde1700779/nif.xml), read 2026-12-27. `[observed]` for the names, by reading all models in the archives of both games, 2026-12-27: 396 of 20,542 in New Vegas and 394 of 17,163 in Fallout 3 have such a name, every one of them has the bit, and of those with the bit 9 and 8 have no such name. That the game does not show them is a `[hypothesis]`. |
+| M10 | Files of the games have corners with something that is no number. What is drawn without them: the triangles with such a corner, and of a colour the number itself, which is 1. | `[observed]` for the files, by reading all models in the archives of both games, 2026-12-27: 17 of 20,542 in New Vegas and 6 of 17,163 in Fallout 3. In 13 and 1 of them it is a colour, once at 564 of 1,116 corners, and in 6 and 5 a place in the texture, of at most 10 of 194 triangles. It is never the place or the direction of a corner. What the game makes of them is a `[hypothesis]`. |
 
 ## How a surface looks
 
@@ -114,6 +117,12 @@ What moves by itself is there at rest: a controller on a node is named with `Why
 What it reads rests on the claims C1 to C44 of the spec. 19 of them are hypotheses with thirteen observation requests: the unit, which way turns go, whether the thin skin of a box lies outside of it, which of several materials counts, and others.
 
 `SolidModel::to_file` makes a file from shapes that were made in code. It is for tests: a hull is written without its planes and a mesh with an empty search tree, and nobody has tried such a file in the game.
+
+## The bodies of bones
+
+`joints::JointedBones::read` gives the bodies on the bones of a skeleton and what holds two of them together, with which a person or a creature falls down limp. A body has the name of its bone, its place at rest, its weight and the middle of it, its shapes, and how it slides, springs back and slows down. A joint names its two bones, the lower one first, and has for each the point, the line and the direction from which angles count, all in the space of the model at rest, and how far the two can turn: about one line, about a point within a lean, a plane and a twist, or every way. A joint that is damaged, or that names a body which is not read, is left out by name. `JointedBones::or_one_for_all` gives a skeleton without bodies one box around all of its bones, so that somebody who has it falls over in one piece. The simulation and the picture both ask for it, so that they have the same parts.
+
+What it reads rests on [the spec of the joints](../../specs/nif/joints.md) and on the claims of the solid shapes. `JointedBones::to_file_with` writes made-up bodies onto the bones of a made-up figure, for tests.
 
 ## Limits
 

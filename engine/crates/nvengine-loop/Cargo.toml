@@ -12,7 +12,6 @@ role = "adapter"
 
 [dependencies]
 bevy.workspace = true
-nvbase-digest = { path = "../../../crates/nvbase-digest" }
 nvbase-files = { path = "../../../crates/nvbase-files" }
 nvdata-bsa = { path = "../../../crates/nvdata-bsa" }
 nvdata-records = { path = "../../../crates/nvdata-records" }
@@ -28,6 +27,7 @@ nvsim-time = { path = "../../../crates/nvsim-time" }
 tracing.workspace = true
 
 [dev-dependencies]
+nvbase-digest = { path = "../../../crates/nvbase-digest" }
 nvdata-testkit = { path = "../../../crates/nvdata-testkit" }
 nvsim-coop = { path = "../../../crates/nvsim-coop" }
 nvsim-testkit = { path = "../../../crates/nvsim-testkit" }

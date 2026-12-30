@@ -6,11 +6,10 @@
 //! its claims. [`Model`](crate::model::Model) is for what stands still: it gives the parts in the space of the model.
 
 mod skin;
-mod write;
+pub(crate) mod write;
 
 use std::collections::HashMap;
 
-use crate::block::Body;
 use crate::file::NifFile;
 use crate::links::{Result, wrong};
 use crate::model::{LeftOut, ModelPart, Shown, Transform, Walk, Why};
@@ -150,19 +149,20 @@ impl Figure {
         } else if let Some(shape) = walk.shape(block)? {
             let (_, shown) = walk.whole(block, &shape.av, &next.outer, next.shown)?;
             let transform = Transform::of(&shape.av);
-            let Some(mut part) = walk.part(block, &shape, transform)? else {
+            let Some((mut part, broken)) = walk.part(block, &shape, transform)? else {
                 return Ok(());
             };
             walk.show(block, &mut part, shown)?;
             let skin = match walk.links.link(block, shape.skin_instance)? {
                 None => None,
                 Some(skin) => {
-                    let skin = skin::read(&mut walk.links, skin, part.positions.len())?;
-                    if skin.is_none() {
+                    let vertices = part.positions.len();
+                    let Some(mut skin) = skin::read(&mut walk.links, skin, vertices)? else {
                         walk.links.leave_out(block, Why::Skin);
                         return Ok(());
-                    }
-                    skin
+                    };
+                    skin.put_right(&mut walk.links, block, &broken, vertices)?;
+                    Some(skin)
                 }
             };
             self.parts.push(FigurePart {
@@ -199,11 +199,9 @@ impl Figure {
 /// The name of the text at the root of a file that says from which bone it hangs.
 const FASTENED: &str = "Prn";
 
-/// The text of this name at a node. One that is damaged says nothing: the model is as whole without it.
+/// The text of this name at a node of any type. One that is damaged says nothing: the model is as whole without it.
 fn fastened(walk: &Walk<'_>, node: usize) -> Option<String> {
-    let Body::Node(node) = walk.links.body(node) else {
-        return None;
-    };
+    let node = walk.node(node).ok()??;
     let mut extra = node.av.net.extra_data.iter();
     extra.find_map(|extra| {
         let block = usize::try_from(*extra).ok()?;

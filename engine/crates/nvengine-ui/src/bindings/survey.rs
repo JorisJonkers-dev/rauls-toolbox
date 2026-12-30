@@ -12,6 +12,7 @@ use super::{Binding, Bindings};
 use crate::arrange::Asked;
 use crate::looks::GameLook;
 use crate::model::{MenuId, Owner, UiAction, UiModel};
+use crate::outfit::Outfit;
 use crate::places::Rect;
 use crate::screens::pause::May;
 use crate::screens::{pause, settings, start};
@@ -46,6 +47,8 @@ pub struct Survey {
     pub parts_without_a_tile: usize,
     /// Those of them without which the menu is not shown.
     pub needed_without_a_tile: usize,
+    /// The values that are given to a tile that is not in the file.
+    pub given_in_vain: usize,
     /// The parts whose tile stands outside of the screen.
     pub parts_outside: usize,
     /// The parts whose tile is hidden or has no size.
@@ -56,6 +59,12 @@ pub struct Survey {
     pub added: usize,
     /// The pictures that are seen.
     pub pictures: usize,
+    /// The models that would be seen, which this engine does not draw in a menu yet.
+    pub models: usize,
+    /// The fonts that were asked for.
+    pub fonts: usize,
+    /// Those of them that are not there or cannot be read.
+    pub fonts_missing: usize,
     /// The textures that they name.
     pub textures: usize,
     /// Those of them that are not there.
@@ -66,6 +75,8 @@ pub struct Survey {
     pub atlases_missing: usize,
     /// The traits that depend on themselves.
     pub circles: usize,
+    /// The fonts, the pictures of bars and arrows, and the lines that our arrangement wears and that are not there.
+    pub outfit_missing: usize,
     /// Why the menu cannot be shown out of the file, or nothing when it can.
     pub refused: Option<&'static str>,
 }
@@ -73,7 +84,7 @@ pub struct Survey {
 impl Survey {
     /// Every number with its name, for a table.
     #[must_use]
-    pub const fn numbers(&self) -> [(&'static str, usize); 20] {
+    pub const fn numbers(&self) -> [(&'static str, usize); 25] {
         [
             ("pieces", self.pieces),
             ("pieces missing", self.pieces_missing),
@@ -86,15 +97,20 @@ impl Survey {
             ("parts whose tile nobody knows", self.parts_unknown),
             ("parts without a tile", self.parts_without_a_tile),
             ("needed parts without a tile", self.needed_without_a_tile),
+            ("values for a tile that is not there", self.given_in_vain),
             ("parts outside the screen", self.parts_outside),
             ("parts without a size", self.parts_without_a_size),
             ("parts over each other", self.parts_over_each_other),
             ("tiles that become a button", self.added),
             ("pictures", self.pictures),
+            ("models not drawn", self.models),
+            ("fonts", self.fonts),
+            ("fonts missing", self.fonts_missing),
             ("textures", self.textures),
             ("textures missing", self.textures_missing),
             ("atlases missing", self.atlases_missing),
             ("circles", self.circles),
+            ("pieces of the outfit missing", self.outfit_missing),
         ]
     }
 }
@@ -107,6 +123,7 @@ const fn word_for(why: &Why) -> &'static str {
         Why::File(Refused::NoFile(tiles::NoFile::Unreadable)) => "file cannot be read",
         Why::File(Refused::Damaged(kind, _)) | Why::Tiles(kind) => kind,
         Why::Lacks(_) => "a part has no tile",
+        Why::Shared(_) => "no shared values",
         Why::NoRoom => "no room",
     }
 }
@@ -200,8 +217,12 @@ fn look(
     survey.read = true;
     [survey.pieces, survey.pieces_missing] = tiles::pieces(&doc);
     survey.elements = doc.len();
-    let face = FaceOfMenu::new(&doc, Arc::new(binding.clone()));
+    let shared = tiles::read_shared(files).doc;
+    let shared = shared.as_deref().map_err(|why| Why::Shared(*why));
+    let shared = tiles::shared_by(&doc, shared)?;
+    let face = FaceOfMenu::new(&doc, shared, Arc::new(binding.clone()));
     let mut face = face.map_err(|problem| Why::Tiles(tiles::tree_problem(problem)))?;
+    survey.given_in_vain = face.in_vain();
     let mut own = face.tree().clone();
     survey.circles = own.settle().circles.len();
     let all = all_tiles(&own);
@@ -257,12 +278,18 @@ fn look(
     survey.added = face.added().len();
     of_the_places(&placing, survey);
     survey.pictures = placing.pictures;
+    survey.models = placing.models;
+    [survey.fonts, survey.fonts_missing] = art.known.fonts.count();
     [
         survey.textures,
         survey.textures_missing,
         survey.atlases,
         survey.atlases_missing,
     ] = of_the_pictures(face.tree(), &mut art);
+    if let Some(wears) = &binding.outfit {
+        let outfit = face.outfit(binding, wears, &asked, &mut art);
+        survey.outfit_missing = Outfit::missing(outfit.as_ref(), wears.fonts);
+    }
     if let Some((part, _)) = needed.next() {
         return Err(Why::Lacks(part.clone()));
     }

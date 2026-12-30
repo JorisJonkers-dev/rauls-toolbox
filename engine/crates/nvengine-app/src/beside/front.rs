@@ -118,8 +118,9 @@ pub struct Around<'w> {
 }
 
 impl Around<'_> {
-    /// The things that can be in reach, each with its place and what using it does.
-    fn in_reach(&self) -> Vec<(FormId, ReferenceRow, Using, f32)> {
+    /// The things that are this near, each with its place and what using it does. A cell is the most that it looks at on each
+    /// side.
+    fn in_reach(&self, reach: f32) -> Vec<(FormId, ReferenceRow, Using, f32)> {
         let own = self.body.id();
         let row = own.and_then(|own| self.references.current(own));
         let (Some(game), Some(row)) = (&self.game, row) else {
@@ -130,23 +131,29 @@ impl Around<'_> {
         };
         let corner = |[east, north]: [f32; 2]| [feet[0] + east, feet[1] + north, feet[2]];
         let corners = [[-1.0, -1.0], [-1.0, 1.0], [1.0, -1.0], [1.0, 1.0]];
-        let spots = corners.map(|side| Spot::of(space, corner(side.map(|side| side * REACH))));
+        let spots = corners.map(|side| Spot::of(space, corner(side.map(|side| side * reach))));
         let spots: BTreeSet<_> = spots.into_iter().flatten().collect();
         let forms = game.world().stores().forms();
         let ids = spots.into_iter().flat_map(|spot| self.usable.0.at(spot));
         let there = ids.filter(|id| Some(*id) != own).filter_map(|id| {
             let row = self.references.current(id)?;
-            let using = using(forms, row.base)?;
             let far = Vec3::from(row.position.xyz()).distance(feet.into());
-            (far <= REACH).then(|| (id, row.clone(), using, far))
+            // The cells around have many things, and only for the few in reach somebody looks for the record.
+            let using = (far <= reach).then(|| using(forms, row.base))??;
+            Some((id, row.clone(), using, far))
         });
         there.collect()
     }
 
+    /// Where the player looks from, and which way.
+    pub fn look(&self) -> (Vec3, Vec3) {
+        (self.camera.place, self.camera.rotation * Vec3::NEG_Z)
+    }
+
     /// The one that the player looks at: the first that the middle of the picture hits.
-    fn looked_at(&self) -> Option<(FormId, ReferenceRow, Using, f32)> {
-        let (eyes, ahead) = (self.camera.place, self.camera.rotation * Vec3::NEG_Z);
-        let hits = self.in_reach().into_iter().filter_map(|found| {
+    pub fn looked_at(&self, reach: f32) -> Option<(FormId, ReferenceRow, Using, f32)> {
+        let (eyes, ahead) = self.look();
+        let hits = self.in_reach(reach).into_iter().filter_map(|found| {
             let (high, wide) = size_of(found.2);
             let foot = to_bevy(found.1.position.xyz());
             let (far, gap) = passes(eyes, ahead, foot, foot + Vec3::Y * high);
@@ -193,7 +200,7 @@ fn passes(eyes: Vec3, ahead: Vec3, low: Vec3, high: Vec3) -> (f32, f32) {
 pub fn find(around: Around<'_>, menus: Res<'_, Menus>, mut front: ResMut<'_, InFront>) {
     let looked_at = Some(())
         .filter(|()| !menus.0.is_open())
-        .and_then(|()| around.looked_at());
+        .and_then(|()| around.looked_at(REACH));
     let line = looked_at.and_then(|(thing, row, using, distance)| {
         let own_name = around.names.of(thing);
         let name = if own_name.is_empty() {

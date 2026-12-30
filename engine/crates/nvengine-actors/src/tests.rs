@@ -42,6 +42,7 @@ use nvsim_core::{
 };
 use nvsim_game::{Command, Setup, Simulation};
 use nvsim_physics::Rules;
+use nvsim_physics::limp::FallenRow;
 use nvsim_testkit::{Plugins, id, object, placed, schema};
 use nvsim_world::commands::move_;
 use nvsim_world::rows::reference::ReferenceRow;
@@ -72,7 +73,7 @@ pub fn played(player: PeerId, (id, row): (FormId, PersonRow)) -> (FormId, Person
     (id, row)
 }
 
-fn delta<R>(added: Vec<(FormId, R)>, changed: Vec<(FormId, R)>) -> ProjectionDelta<R> {
+pub fn delta<R>(added: Vec<(FormId, R)>, changed: Vec<(FormId, R)>) -> ProjectionDelta<R> {
     ProjectionDelta {
         tick: Tick(0),
         events: EventSeq(0),
@@ -112,6 +113,7 @@ pub fn load(rows: Rows) -> Delta {
 // state: presentation
 struct Next {
     people: Vec<Delta>,
+    fallen: Vec<ProjectionDelta<FallenRow>>,
     references: Vec<ProjectionDelta<ReferenceRow>>,
     fraction: f32,
 }
@@ -120,10 +122,12 @@ fn hand_in(
     mut next: ResMut<'_, Next>,
     mut people: ResMut<'_, Deltas<PersonRow>>,
     mut references: ResMut<'_, Deltas<ReferenceRow>>,
+    mut fallen: ResMut<'_, Deltas<FallenRow>>,
     mut frame: ResMut<'_, Frame>,
 ) {
     people.ticks = std::mem::take(&mut next.people);
     references.ticks = std::mem::take(&mut next.references);
+    fallen.ticks = std::mem::take(&mut next.fallen);
     frame.fraction = next.fraction;
 }
 
@@ -152,6 +156,17 @@ fn app_with(add: impl FnOnce(&mut App)) -> App {
 pub fn frame(app: &mut App, people: Vec<Delta>, fraction: f32) {
     app.insert_resource(Next {
         people,
+        fraction,
+        ..Next::default()
+    });
+    app.update();
+}
+
+/// Shows a frame after a tick in which nobody walked and this is where the bodies are.
+pub fn frame_with_fallen(app: &mut App, fallen: ProjectionDelta<FallenRow>, fraction: f32) {
+    app.insert_resource(Next {
+        people: vec![go_on(Vec::new())],
+        fallen: vec![fallen],
         fraction,
         ..Next::default()
     });
@@ -287,6 +302,7 @@ fn a_person_needs_no_reference_and_stands_beside_the_one_that_is_there() {
         people,
         references: vec![delta(vec![(id(0, ANNA), reference)], Vec::new())],
         fraction: 0.0,
+        ..Next::default()
     });
     app.update();
     is_at(&mut app, BEN, [METRE; 3]);
@@ -422,6 +438,7 @@ fn who_asks_where_the_camera_is_knows_it_in_the_frame_of_a_door() {
             people: vec![come(mine(0.0))],
             references: vec![delta(vec![(id(0, ANNA), reference(street))], Vec::new())],
             fraction: 0.0,
+            ..Next::default()
         });
         app.update();
         let asked = |app: &App| {
@@ -433,6 +450,7 @@ fn who_asks_where_the_camera_is_knows_it_in_the_frame_of_a_door() {
             people: vec![go_on(mine(50.0))],
             references: vec![delta(Vec::new(), vec![(id(0, ANNA), reference(room))])],
             fraction: 0.5,
+            ..Next::default()
         });
         app.update();
         assert_eq!(asked(&app), (Some(room), 50.0), "first: {actors_first}");
@@ -540,7 +558,6 @@ fn game() -> RunningGame {
         order: plugins.order().clone(),
         records: plugins.records(),
         schema: schema(),
-        plan_digest: [7; 32].into(),
         mods: Vec::new(),
         grants: Grants::new().with_everything(CommandSource::Input),
         systems: Vec::new(),

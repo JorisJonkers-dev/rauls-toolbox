@@ -16,7 +16,7 @@ use bevy::ecs::system::{Commands, Query, Res};
 use bevy::ecs::world::World;
 use bevy::image::Image as Texture;
 use bevy::time::TimeUpdateStrategy;
-use nvengine_app::{Play, play};
+use nvengine_app::{LetFallPlugin, Play, play};
 use nvengine_assets::{
     Animation, EngineAsset, FaceColours, FaceShapes, Loads, Model, Skeleton, SkinnedModel,
 };
@@ -56,7 +56,7 @@ pub fn program(game: Play, target: Target) -> App {
     let mut app = play(game, Some(target));
     // The engine does not list these two yet (#649).
     app.add_plugins((LooksPlugins, ScreenPlugins))
-        .add_plugins((GuidePlugin, TourPlugin))
+        .add_plugins((GuidePlugin, TourPlugin, LetFallPlugin))
         .insert_resource(Guide::new(base));
     app
 }
@@ -160,13 +160,20 @@ pub struct Shown {
 
 impl Shown {
     /// Starts it, in this look. Nobody is in it yet.
-    pub fn new(
+    pub fn new(game: Play, size: [u32; 2], look: Look, quality: Quality) -> Result<Self, String> {
+        Self::with(game, size, look, quality, |_| ())
+    }
+
+    /// Starts it like [`Shown::new`], with what somebody adds before the first frame.
+    pub fn with(
         game: Play,
         [width, height]: [u32; 2],
         look: Look,
         quality: Quality,
+        adds: impl FnOnce(&mut App),
     ) -> Result<Self, String> {
         let mut app = program(game, Target::Memory { width, height });
+        adds(&mut app);
         choose(app.world_mut(), look, quality)?;
         app.insert_resource(TimeUpdateStrategy::ManualDuration(FRAME))
             .insert_resource(Draws(false))
@@ -235,19 +242,23 @@ impl Shown {
         let mut quiet = 0;
         while quiet < QUIET {
             self.app.update();
-            let world = self.app.world();
-            let pending = pending::<Texture>(world)
-                + pending::<Model>(world)
-                + pending::<Skeleton>(world)
-                + pending::<Animation>(world)
-                + pending::<SkinnedModel>(world)
-                + pending::<FaceShapes>(world)
-                + pending::<FaceColours>(world);
-            let is_far_there = world.resource::<FarLand>().is_settled();
-            let is_there = pending == 0 && is_far_there;
+            let is_there = self.has_all_files();
             quiet = if is_there { quiet + 1 } else { 0 };
             std::thread::sleep(Duration::from_millis(u64::from(!is_there)));
         }
+    }
+
+    /// Whether no file is on its way in this frame. The next one can ask for more.
+    pub fn has_all_files(&self) -> bool {
+        let world = self.app.world();
+        let pending = pending::<Texture>(world)
+            + pending::<Model>(world)
+            + pending::<Skeleton>(world)
+            + pending::<Animation>(world)
+            + pending::<SkinnedModel>(world)
+            + pending::<FaceShapes>(world)
+            + pending::<FaceColours>(world);
+        pending == 0 && world.resource::<FarLand>().is_settled()
     }
 
     /// What is seen now. No time passes for it.

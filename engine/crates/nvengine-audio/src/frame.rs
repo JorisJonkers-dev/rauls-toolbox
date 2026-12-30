@@ -7,14 +7,13 @@ use std::collections::BTreeMap;
 use bevy::asset::Assets;
 use bevy::ecs::system::{Local, Query, Res, ResMut};
 use bevy::time::{Real, Time};
-use bevy::transform::components::Transform;
 use nvdata_resolve::FormId;
 use nvengine_loop::{Deltas, Frame};
 use nvengine_mirror::{MirrorIndices, RowHistory};
 use nvengine_render::CameraState;
 use nvengine_settings::Settings;
-use nvengine_world::ReferenceMirror;
 use nvengine_world::axes::to_bevy;
+use nvengine_world::{ReferenceMirror, Stands};
 use nvsim_game::Event;
 use nvsim_script::ScriptEvent;
 use nvsim_script::capabilities::SoundPlayed;
@@ -98,7 +97,7 @@ pub fn hear(
     settings: Res<'_, Settings>,
     assets: Res<'_, Assets<SoundFile>>,
     shown: Res<'_, MirrorIndices>,
-    places: Query<'_, '_, &Transform>,
+    places: Query<'_, '_, &Stands>,
     references: Res<'_, RowHistory<ReferenceMirror>>,
     mut shelf: ResMut<'_, Shelf>,
     mut sounds: ResMut<'_, Sounds>,
@@ -106,7 +105,7 @@ pub fn hear(
 ) {
     let place_of = |id| {
         let place = shown.entity(id).and_then(|entity| places.get(entity).ok());
-        let place = place.map(|place| place.translation);
+        let place = place.map(|Stands(place)| place.translation);
         place.or_else(|| Some(to_bevy(references.gone(id)?.position.xyz())))
     };
     let around = Surroundings {

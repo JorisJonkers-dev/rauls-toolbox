@@ -11,6 +11,10 @@ readme = "README.md"
 [package.metadata.raul]
 role = "domain"
 
+[features]
+# Counts how many forms are looked at, for the tests of other crates that hold a tick to a limit.
+counted = []
+
 [dependencies]
 nvbase-digest = { path = "../nvbase-digest" }
 nvdata-esm = { path = "../nvdata-esm" }

@@ -9,7 +9,9 @@ use nvengine_render::{ModelChanges, PartsOf, SkinModel};
 use nvsim_actors::forms::looks::Slots;
 use nvsim_core::Grants;
 use nvsim_game::{Setup, Simulation};
-use nvsim_testkit::looks::{GarmentSpec, PersonSpec, SexSpec, garment, on_the_head, person, race};
+use nvsim_testkit::looks::{
+    CreatureSpec, GarmentSpec, PersonSpec, SexSpec, creature, garment, on_the_head, person, race,
+};
 use nvsim_testkit::{Plugins, id, schema};
 
 use super::*;
@@ -33,7 +35,6 @@ fn game(records: Vec<RecordSpec>) -> RunningGame {
         order: plugins.order().clone(),
         records: plugins.records(),
         schema: schema(),
-        plan_digest: [7; 32].into(),
         mods: Vec::new(),
         grants: Grants::new(),
         systems: Vec::new(),
@@ -117,6 +118,7 @@ fn files(game: &RunningGame, local: u32, there: &[&str]) -> Option<PersonFiles> 
         forms: game.world().stores().forms(),
         has: &has,
         moves: &mut HashMap::new(),
+        missing: &mut BTreeSet::new(),
     };
     records.files(id(0, local), 0)
 }
@@ -219,6 +221,41 @@ fn a_person_has_the_files_that_the_records_name() {
     let usual = files(&game, 0x54, &[names::SKELETON]).unwrap();
     assert_eq!(usual.moves.skeleton, names::SKELETON);
     assert_eq!(paths(&usual), paths(&his));
+}
+
+#[test]
+fn a_creature_has_the_models_beside_its_skeleton_as_their_files_say() {
+    let spec = |skeleton: &str, template| CreatureSpec {
+        skeleton: skeleton.to_owned(),
+        models: vec!["body.nif".to_owned(), "eyes.nif".to_owned()],
+        size: 1.5,
+        template,
+    };
+    let game = game(vec![
+        creature(0x10, &spec("made\\hound\\bones.nif", None)),
+        // The model comes from the template, and what this one names itself is no skeleton.
+        creature(0x11, &spec("marker_creature.nif", Some((0x10, 64)))),
+        creature(0x12, &spec("marker_creature.nif", None)),
+    ]);
+    let there = [
+        r"meshes\made\hound\mtidle.kf",
+        r"meshes\made\hound\locomotion\mtforward.kf",
+        names::SKELETON,
+    ];
+    let of = files(&game, 0x10, &there).unwrap();
+    let set = [r"hound\body.nif", r"hound\eyes.nif"].map(str::to_owned);
+    assert_eq!(paths(&of), set.into());
+    assert!(of.models.iter().all(|model| model.changes.is_none()));
+    assert_eq!(of.moves.skeleton, r"meshes\made\hound\bones.nif");
+    assert_eq!(of.moves.animations.len(), 2);
+    assert!((of.size - 1.5).abs() < 1e-6);
+    assert_eq!(files(&game, 0x11, &there), Some(of));
+    assert_eq!(files(&game, 0x12, &there), None);
+
+    // One of the models is there and the other one is not, so the creature does without that. Above none is there, and
+    // both are asked for: something stands in the place of a creature without any.
+    let of = files(&game, 0x10, &[r"meshes\made\hound\body.nif"]).unwrap();
+    assert_eq!(paths(&of), [r"hound\body.nif".to_owned()].into());
 }
 
 #[test]

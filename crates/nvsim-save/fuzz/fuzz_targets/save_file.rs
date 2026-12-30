@@ -35,7 +35,8 @@ fn leave_out(bytes: &[u8], mut error: SaveError) {
 }
 
 // The first byte picks the mode. Even: the rest is a file. Odd: the next two bytes are the length of a head, which gets
-// the frame of a file and the right digest, and what follows it are the bodies of the sections.
+// the frame of a file and the right digest, and what follows it are the bodies of the sections. The file has the present
+// version then, or version 1 for every second odd number.
 fuzz_target!(|data: &[u8]| {
     let Some((&pick, rest)) = data.split_first() else {
         return;
@@ -49,7 +50,9 @@ fuzz_target!(|data: &[u8]| {
         };
         let length = usize::from(u16::from_le_bytes(*length)).min(rest.len());
         let (head, bodies) = rest.split_at(length);
-        bytes.extend_from_slice(b"NVENSAVE\x01\0\0\0");
+        let version: u32 = if pick % 4 == 1 { 2 } else { 1 };
+        bytes.extend_from_slice(b"NVENSAVE");
+        bytes.extend_from_slice(&version.to_le_bytes());
         bytes.extend_from_slice(&u32::try_from(length).unwrap_or(0).to_le_bytes());
         bytes.extend_from_slice(head);
         let digest = Sha256::of(&bytes);
@@ -57,7 +60,14 @@ fuzz_target!(|data: &[u8]| {
         bytes.extend_from_slice(bodies);
     }
     match SaveFile::read(&bytes) {
-        Ok(save) => assert!(save.to_bytes().as_deref() == Ok(&bytes[..])),
+        Ok(save) => {
+            let written = save.to_bytes().expect("it was read");
+            if bytes[8] == 1 {
+                assert!(SaveFile::read(&written).as_ref() == Ok(&save));
+            } else {
+                assert!(written == bytes);
+            }
+        }
         Err(error) => {
             assert!(!error.to_string().is_empty());
             leave_out(&bytes, error);

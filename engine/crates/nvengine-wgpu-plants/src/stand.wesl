@@ -4,7 +4,7 @@
 // with its foot in the middle of the ground will do.
 
 import bevy_pbr::render::{mesh_functions::get_tag, mesh_view_bindings::view};
-import nvengine_wgpu_plants::wind::{Wind, bend, flutter, sway, wind_at};
+import nvengine_wgpu_plants::wind::{Wind, bend, flutter, hills, sway, wind_at};
 import nvengine_wgpu_seam::place::ViewValues;
 
 /// One plant. The order is that of `Stand` in `stand.rs`.
@@ -76,6 +76,8 @@ struct Standing {
     high: f32,
     /// How far the crown reaches to the sides, in metres. Grass has none.
     crown_reach: f32,
+    /// How much is left of a flat picture that turns its edge to the eye, from 0 to 1. It is 1 for everything else.
+    left: f32,
 }
 
 /// `LARGEST` and `BRIGHTEST` of `stand.rs`.
@@ -85,19 +87,27 @@ const BRIGHTEST: f32 = 2.0;
 const FULL: f32 = 0.2;
 const SOFT: f32 = 0.15;
 const WIDEST: f32 = 1.8;
+/// How far the leaves reach in and out at the side where a picture is cut, how many clumps of them are side by side in it, and how many
+/// twigs in a clump.
+const RAGGED: f32 = 0.6;
+const CLUMPS: f32 = 9.0;
+const TWIGS: f32 = 3.0;
 
 /// The corner in this frame.
-fn standing(corner: Corner) -> Standing {
-    return at_moment(corner, moment.now, kind.swing.y);
+///
+/// The number of the instance is given by itself: with Direct3D 12 the compiler of the shaders adds the first number of a draw only
+/// where the entry point reads it, and a function that takes the whole corner has the number of another thing (naga 30.0.2).
+fn standing(corner: Corner, instance: u32) -> Standing {
+    return at_moment(corner, instance, moment.now, kind.swing.y);
 }
 
 /// Where the corner was in the frame before.
-fn stood(corner: Corner) -> vec3<f32> {
-    return at_moment(corner, moment.before, kind.swing.z).place;
+fn stood(corner: Corner, instance: u32) -> vec3<f32> {
+    return at_moment(corner, instance, moment.before, kind.swing.z).place;
 }
 
-fn at_moment(corner: Corner, wind: Wind, turn: f32) -> Standing {
-    let stand = stands[get_tag(corner.instance) + corner.number];
+fn at_moment(corner: Corner, instance: u32, wind: Wind, turn: f32) -> Standing {
+    let stand = stands[get_tag(instance) + corner.number];
     let own = unpack2x16unorm(stand.own);
 
     // How much is left of the grass this far away. The plants that are too many get smaller until they are gone, and the others a
@@ -114,6 +124,7 @@ fn at_moment(corner: Corner, wind: Wind, turn: f32) -> Standing {
     let back = vec4(-rotation.xyz, rotation.w);
     var at = corner.place * scale;
     var uv = corner.uv;
+    var left_of_it = 1.0;
     if kind.form.z > 0.0 {
         // A flat picture that is seen from its edge is a line that nobody would take for a tree. So it is cut from both sides until it is
         // gone. What is left is the middle of the same tree that the other one, which crosses it, shows from the front then. That goes by
@@ -122,9 +133,11 @@ fn at_moment(corner: Corner, wind: Wind, turn: f32) -> Standing {
         let front = turned(rotation, corner.normal).xz;
         let seen = abs(dot(front, to_eye)) / max(length(to_eye), 0.001);
         let is_of_sun = view.clip_from_view[3][3] == 1.0;
-        let left_of_it = select(smoothstep(0.5, 0.7, seen), 1.0, is_of_sun);
-        at = vec3(at.x * left_of_it, at.y, at.z * left_of_it);
-        uv.x = mix((kind.edges.x + kind.edges.z) * 0.5, uv.x, left_of_it);
+        left_of_it = select(smoothstep(0.5, 0.7, seen), 1.0, is_of_sun);
+        // `leaf` cuts it along its leaves. Here goes only what no leaf reaches.
+        let reached = min(left_of_it * (1.0 + RAGGED), 1.0);
+        at = vec3(at.x * reached, at.y, at.z * reached);
+        uv.x = mix((kind.edges.x + kind.edges.z) * 0.5, uv.x, reached);
     }
     // A card has many blades side by side, and each of them bends from a root of its own. So the card is not turned as a board is.
     let bent = bend(
@@ -147,6 +160,7 @@ fn at_moment(corner: Corner, wind: Wind, turn: f32) -> Standing {
         corner.colour.rgb * tint * tint * BRIGHTEST,
         high,
         kind.form.z * size.x * 0.5,
+        left_of_it,
     );
 }
 
@@ -178,9 +192,11 @@ struct Leaf {
 /// The smaller copies are also why the picture is not read right up to its edges. Beyond them it goes on from the other side, or with
 /// another tree, and then the roots of the blades would be seen above their tips.
 ///
+/// A picture that is cut from its sides ends there in clumps of leaves (`is_left`).
+///
 /// MSAA alone makes no edge smooth that is cut out of a picture, because the card asks once for each pixel. So the alpha says in how many
 /// of the samples the leaf is. Both shaders of a plant ask here, so what stands before the others is the same in both.
-fn leaf(uv: vec2<f32>) -> Leaf {
+fn leaf(uv: vec2<f32>, left: f32) -> Leaf {
     let size = vec2<f32>(textureDimensions(picture));
     let right = dpdx(uv);
     let down = dpdy(uv);
@@ -193,6 +209,9 @@ fn leaf(uv: vec2<f32>) -> Leaf {
     let near = 1.0 - smoothstep(0.5, 1.0, step);
     if kind.form.z > 0.0 && near > 0.0 {
         alpha = mix(alpha, rounded(inside, size), near);
+    }
+    if left < 1.0 {
+        alpha = min(alpha, kind.look.x + is_left(uv, left, step / size.x));
     }
     var samples = 0xffffffffu;
     @if(SEVERAL_SAMPLES) {
@@ -208,6 +227,23 @@ fn leaf(uv: vec2<f32>) -> Leaf {
         discard;
     }
     return Leaf(colour.rgb, samples);
+}
+
+/// Whether this point is left of a picture that is cut from both sides: below 0 it is gone.
+///
+/// A straight cut runs down through the whole crown, and close to a tree everybody sees it. So each clump goes at a moment of its own,
+/// the outer ones first, and each twig of it too: clumps alone are now and then level with the ones above and below them. `step` is how
+/// much of the picture a pixel has. What is no larger than that all goes at the same moment, or it would flicker.
+fn is_left(uv: vec2<f32>, left: f32, step: f32) -> f32 {
+    let part = kind.edges.zw - kind.edges.xy;
+    let from_middle = abs((uv.x - kind.edges.x) / part.x * 2.0 - 1.0);
+    // The clumps are as high as they are wide.
+    let size = part.x / CLUMPS;
+    let high = f32(textureDimensions(picture).y) / f32(textureDimensions(picture).x);
+    let at = (uv - kind.edges.xy) * vec2(1.0, high) / size;
+    let seen = saturate(size / (vec2(1.0, TWIGS) * max(step, 0.00001)) - 1.0);
+    let own = mix(vec2(0.5), vec2(hills(at, 64), hills(at * TWIGS + 17.3, 64)), seen);
+    return left * (1.0 + RAGGED) - (own.x + own.y) * 0.5 * RAGGED - from_middle;
 }
 
 /// The alpha of the largest copy, along a curve.

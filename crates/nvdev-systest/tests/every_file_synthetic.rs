@@ -25,6 +25,7 @@ use nvdata_nif::{Block, Body, NifFile};
 use nvdata_testkit::dds::{
     Layout, bc7_block, blocks_of_levels, mark_cube, masked_file, newer_header,
 };
+use nvdata_testkit::font::FontMaker;
 use nvdata_testkit::game_data::{Findings, RootKind, Roots, Table};
 use nvdata_testkit::lod_bsa::BsaBuilder;
 use nvdata_testkit::menu::{Inside, Part};
@@ -489,6 +490,38 @@ fn a_menu_is_read_and_what_is_left_out_of_it_is_counted() {
     assert_eq!(left(attribute, bare), 1);
     let text = "a text outside of a trait";
     assert_eq!(left(text, "it belongs to nothing"), 2);
+    assert_eq!(findings.failures(), []);
+}
+
+#[test]
+fn a_font_and_its_picture_are_read_and_a_damaged_one_is_counted_with_its_reason() {
+    let world = TempDir::new("every-file-fonts");
+    let data = world.path().join("fnv").join("Data");
+    let maker = FontMaker::new("made_up");
+    let (table, sheet) = (maker.table(), maker.sheet());
+    let mut without_height = table.clone();
+    without_height[..4].fill(0);
+    let archive = BsaBuilder::new()
+        .file("textures\\fonts\\made_up.fnt", &table)
+        .file("textures\\fonts\\made_up.tex", &sheet)
+        .file("textures\\fonts\\cut.fnt", &table[..table.len() - 1])
+        .file("textures\\fonts\\cut.tex", &sheet[..sheet.len() - 1])
+        .file("textures\\fonts\\flat.fnt", &without_height)
+        .build();
+    write_file(&data, "made.bsa", &archive);
+
+    let (findings, table) = looked_at(world.path());
+    let of = |extension, what| {
+        let row = [KIND_ROWS, extension, what, "nvdata-font"];
+        ["packed", "whole", "refused"].map(|column| table.number(GAME, row, column))
+    };
+    assert_eq!(of("fnt", "font"), [3, 1, 2], "{}", table.text());
+    assert_eq!(of("tex", "picture of a font"), [2, 1, 1]);
+    let refused = |kind, why| table.number(GAME, [REFUSED_ROWS, kind, why, ""], "files");
+    assert_eq!(refused("fnt", "it is cut off"), 1);
+    assert_eq!(refused("tex", "it is cut off"), 1);
+    let height = "a number in it is none, or far too large";
+    assert_eq!(refused("fnt", height), 1);
     assert_eq!(findings.failures(), []);
 }
 

@@ -165,6 +165,21 @@ fn a_figure_comes_back_from_its_file_with_all_that_it_had() {
     assert_eq!(Figure::of(&file).unwrap(), plain);
 }
 
+/// Parts of robots have such a node at the root, and hang from the bone that it names.
+#[test]
+fn a_figure_whose_nodes_are_of_another_type_is_the_same_figure() {
+    let made = figure();
+    let mut file = made.to_file().unwrap().write().unwrap();
+    // The writer has no such nodes. In the header a type is its length and its name.
+    let [before, after] = [&b"\x06\0\0\0NiNode"[..], b"\x0a\0\0\0BSFadeNode"];
+    let place = file.windows(before.len()).position(|part| part == before);
+    let place = place.unwrap();
+    file.splice(place..place + before.len(), after.iter().copied());
+    let read = Figure::read(&file).unwrap();
+    assert_eq!(read.hangs_from, made.hangs_from);
+    assert_eq!(read, made);
+}
+
 #[test]
 fn a_skeleton_is_a_figure_without_parts_and_the_order_is_that_of_the_tree() {
     let made = Figure {
@@ -570,4 +585,43 @@ fn a_damaged_file_never_stops_the_program_and_gives_only_what_is_there() {
             Err(ModelError::File(_))
         ));
     }
+}
+
+#[test]
+fn a_broken_corner_of_a_skin_goes_with_a_sound_one() {
+    // The bones share the last corner, of which the second triangle is.
+    let mut whole = figure();
+    whole.parts.truncate(1);
+    let square = &mut whole.parts[0];
+    square.skin.as_mut().unwrap().bones[0]
+        .weights
+        .push((3, 0.5));
+    let mut damaged = whole.clone();
+    damaged.parts[0].part.positions[3][1] = f32::NAN;
+    let read = Figure::of(&damaged.to_file().unwrap()).unwrap();
+    let told: Vec<_> = read.left_out.iter().map(|one| one.why).collect();
+    assert_eq!(told, [Why::Broken(1)]);
+
+    let part = &read.parts[0];
+    assert_eq!(part.part.triangles, [[0, 1, 2]]);
+    assert_eq!(part.part.positions[3], [0.0; 3]);
+    let skin = part.skin.as_ref().unwrap();
+    // The piece of the other triangle has none now, and its corners keep their places.
+    let mut expected = whole.parts[0].skin.clone().unwrap();
+    expected.partitions[1].triangles.clear();
+    assert_eq!(skin.partitions, expected.partitions);
+    let weights = |bone: usize| &skin.bones[bone].weights[..];
+    assert_eq!(weights(0), [(0, 1.0), (1, 0.25), (2, 0.5), (3, 1.0)]);
+    assert_eq!(weights(1), [(1, 0.75), (2, 0.5)]);
+    let influences = skin.influences(4);
+    assert_eq!(influences[3], influences[0]);
+
+    // The same when only the pieces have weights.
+    for bone in &mut damaged.parts[0].skin.as_mut().unwrap().bones {
+        bone.weights.clear();
+    }
+    let read = Figure::of(&damaged.to_file().unwrap()).unwrap();
+    let influences = read.parts[0].skin.as_ref().unwrap().influences(4);
+    assert_eq!(influences[3], [(0, 1.0)]);
+    assert_eq!(influences[1], [(0, 0.25), (1, 0.75)]);
 }

@@ -11,7 +11,7 @@ use nvdata_lod::files::FarFiles;
 use nvdata_lod::kinds::TreeKinds;
 use nvdata_lod::names::{BlockId, FarFile, parse};
 use nvdata_lod::settings::LodSettings;
-use nvdata_lod::trees::{parse_block, write_block};
+use nvdata_lod::trees::{TreeList, parse_block, write_block};
 
 /// Longer names would only slow the run down.
 const NAMES: usize = 64;
@@ -79,8 +79,14 @@ fn trees(file: &[u8]) {
     };
     let (kinds, list) = rest.split_at(usize::from(*length).min(rest.len()));
     let kinds = TreeKinds::read(kinds).unwrap_or_default();
-    if let Ok(block) = parse_block(list) {
-        let found = kinds.trees(&block);
+    if let Ok(read) = TreeList::read(list) {
+        assert_eq!(read.to_bytes(), list);
+        let block = read.block();
+        assert_eq!(
+            parse_block(list).as_ref().map(|again| again.len()),
+            Ok(block.len())
+        );
+        let found = kinds.trees(block);
         assert_eq!(found.trees.len() + found.left_out, block.len());
         assert!(
             found
@@ -89,7 +95,7 @@ fn trees(file: &[u8]) {
                 .all(|tree| tree.width > 0.0 && tree.height.is_finite())
         );
         assert_eq!(
-            parse_block(&write_block(&block)).map(|again| again.len()),
+            parse_block(&write_block(block)).map(|again| again.len()),
             Ok(block.len())
         );
     }

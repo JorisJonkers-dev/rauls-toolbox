@@ -2,20 +2,86 @@
 
 # The settings of Fallout 3.
 #
-# A public function opens the pause at the settings (specs/menus/list-of-menus.md, C9), so they are taken to be in its file:
-# [hypothesis]. Which tiles the pages and the options are, and from which template a row is made, is in no public page.
-# Request menu-bound-traits asks for them.
+# They are in the file of the first screen: the list with the id 1 has the names of the pages, and the one with the id 2 the
+# options of a page (specs/menus/menu-files.md, C52). The entries of the first screen are not seen beside them here, because
+# the settings of this engine are a menu of their own, which other menus open too.
 file = "menus/options/start_menu.xml"
+around = "backdrop"
+ground = true
+# The file shows the picture of a button only on a console, but with a controller in the hand it leaves room for it everywhere.
+pad = ["user5", "#5/xbox_button/_360Controller"]
 
+# The page of this engine has more on it than a file of the game has room for: a preview, what each option costs and what it was
+# before. So it keeps its arrangement, and its letters, bars, arrows and lines are those of the file.
+[outfit]
+fonts = { title = 8, names = 1, text = 3, filled = 2 }
+notch = "lb_meter_hotrect/lb_meter_image/meterimage"
+arrows = ["lb_toggle_left", "lb_toggle_right"]
+line = "#2/lb_highlight_box/top"
+
+[[given]]
+tile = "#3"
+sets = { visible = 0 }
+
+# The other lists count from this one. So high are nine options, and so wide it is that the names of the pages stand where the
+# entries of the first screen stood.
+[[given]]
+tile = "#0"
+sets = { _number_of_visible_items = 9, width = 0 }
+
+# The names of the pages are longer too.
+[[given]]
+tile = "#1"
+sets = { width = 200 }
+
+# The way back to what a page was before is a row of the page here.
+[[given]]
+tile = "#4"
+sets = { user0 = 0 }
+
+# The file has a shade from the upper to the lower end of the screen, only behind the options. The ground is in its place: it lies
+# behind all that is read, it is as dark as that needs, and the picture is seen above and below it.
+[[given]]
+tile = "NOGLOW_BRANCH/container_background"
+sets = { alpha = 0 }
+
+# The options of this engine have longer names and longer values than those of the game.
+[[given]]
+tile = "#2"
+sets = { width = 820 }
+
+# The middle of the values, from the left side of the options.
+[[given]]
+tile = ""
+sets = { _center_x = 604 }
+
+[[given]]
+tile = "#5"
+sets = { _alpha = 255, _enabled = 1 }
+
+# The file has no name for the menu.
 [[part]]
 part = "title"
 needed = false
 
 [[part]]
 part = "back"
+tile = "#5"
+sets = { text = "string" }
 
 [[list]]
 part = "pages"
+into = "#1"
+box = "all"
+rows.any = { template = "lb_item_template", sets = { text = "string", chosen = "_selected" } }
 
 [[list]]
 part = "list *"
+into = "#2"
+box = "some"
+rows.slider = { template = "lb_meter_template", gives = { user3 = 25 }, sets = { text = "string", amount = "user0", most = 25, ways = "user2", line = "lb_meter_hotrect", number = 70, usable = "_enabled" } }
+rows.switch = { template = "lb_toggle_template", sets = { text = "string", value = "user0", ways = "user2", usable = "_enabled" } }
+rows.choice = { template = "lb_toggle_template", sets = { text = "string", value = "user0", aside = "user4", ways = "user2", usable = "_enabled" } }
+# The row in which the games show a key. Its text has room for one letter of a controller, and here it ends where the row does.
+rows.field = { template = "lb_item_template", gives = { user0 = 1, "lb_item_button_text/justify" = 4, "lb_item_button_text/x" = 770 }, sets = { text = "string", value = "user1", usable = "_enabled" } }
+rows.any = { template = "lb_item_template", sets = { text = "string", usable = "_enabled" } }

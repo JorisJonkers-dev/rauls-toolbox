@@ -2,7 +2,7 @@
 //! The static geometry of a model as plain data: its parts with their place, their triangles and the paths of their
 //! textures.
 //!
-//! The README of this crate has the claims behind it (M1 to M8). What this reader does not know is never guessed: it is
+//! The README of this crate has the claims behind it (M1 to M10). What this reader does not know is never guessed: it is
 //! left out, and [`Model::left_out`] names it.
 
 pub(crate) mod write;
@@ -11,7 +11,7 @@ use std::borrow::Cow;
 use std::collections::HashSet;
 use std::fmt;
 
-use crate::block::{Body, GeometryData, NiNode, NiTriShape, read_node, read_tri_shape};
+use crate::block::{Body, NiNode, NiTriShape, read_node, read_tri_shape};
 use crate::error::NifError;
 use crate::file::NifFile;
 use crate::io::Reader;
@@ -95,6 +95,10 @@ pub struct ModelPart {
     /// The node above it that turns with the camera, when there is one. A [`Figure`](crate::figure::Figure) names
     /// such a node instead.
     pub billboard: Option<Billboard>,
+    /// How many of its triangles each segment has, when its shape has a table of them. They are in that order. In a block of far
+    /// things a segment is a cell, so what stands there can be left out: row `game-object-block-segments` of
+    /// `notices/lodwright-rs/provenance/rows/`.
+    pub segments: Vec<u32>,
 }
 
 /// The directions of a vertex that a normal map needs besides the normal (claims C19 and C20 of
@@ -234,6 +238,9 @@ pub enum Why {
     /// Something of a surface that has more or less than the fields of its type, or a number that is none. What reads
     /// of it is there, and the rest is as usual. A joint of two bodies is not there, or not all of it.
     Damaged,
+    /// So many triangles, because of a corner of theirs a place, a direction or a place in the texture is no number. The
+    /// others are there.
+    Broken(u32),
     /// The body of a bone, with which a person or a creature falls down.
     Ragdoll,
     /// A body that nothing bumps into: it only notices what comes into it.
@@ -304,7 +311,7 @@ impl Model {
     /// # Errors
     /// [`ModelError::LaterGame`] for a file of a later game. [`ModelError::Block`] when a block is in the tree twice,
     /// which could be a circle, names one that is not there or is of another type, is too short, has a number that is
-    /// not finite, or a triangle without its vertices, and when the model has more than [`MAX_PARTS`], [`MAX_VERTICES`] or [`MAX_TRIANGLES`].
+    /// not finite where a node or a shape is, or a triangle without its vertices, and when the model has more than [`MAX_PARTS`], [`MAX_VERTICES`] or [`MAX_TRIANGLES`].
     pub fn of(file: &NifFile) -> Result<Self> {
         let mut walk = Walk::new(file)?;
         // The next one is at the end.
@@ -343,6 +350,14 @@ impl Above {
         let turning = self.billboard.as_ref();
         turning.map_or(self.transform, |(_, place, _)| place.after(&self.transform))
     }
+}
+
+/// The corners of a part that are broken. No triangle has one, and each is now the same as a sound one, so that nobody who
+/// looks at all corners finds them anywhere else.
+#[derive(Default)]
+pub(crate) struct Broken {
+    pub corners: Vec<u16>,
+    pub same_as: u16,
 }
 
 /// The way through the tree of a file.
@@ -482,7 +497,7 @@ impl<'a> Walk<'a> {
                 };
                 if self.links.link(block, shape.skin_instance)?.is_some() {
                     self.links.leave_out(block, Why::Skin);
-                } else if let Some(mut part) =
+                } else if let Some((mut part, _)) =
                     self.part(block, &shape, finite(block, own.in_model())?)?
                 {
                     part.billboard = own.billboard.map(|(kind, place, _)| Billboard {
@@ -581,13 +596,14 @@ impl<'a> Walk<'a> {
             .filter(|own| !matches!(own, BillboardKind::Value(flags) if flags & 1 == 0)))
     }
 
-    /// What can be drawn of a shape, whatever moves it. Nothing when it has no triangle.
+    /// What can be drawn of a shape, whatever moves it, and which of its corners are broken. Nothing when it has no triangle,
+    /// or none without such a corner.
     pub(crate) fn part(
         &mut self,
         block: usize,
         shape: &NiTriShape,
         transform: Transform,
-    ) -> Result<Option<ModelPart>> {
+    ) -> Result<Option<(ModelPart, Broken)>> {
         let Some(data) = self.links.link(block, shape.data)? else {
             self.links.leave_out(block, Why::Empty);
             return Ok(None);
@@ -614,37 +630,108 @@ impl<'a> Walk<'a> {
         if self.vertices > MAX_VERTICES || self.triangles > MAX_TRIANGLES {
             return Err(wrong(block, "gives the model more geometry than is read"));
         }
-        check(data, geometry, positions, &triangles)?;
-        // Claim C20 of `specs/nif/surfaces.md`: the file has the second number of a place first.
-        let tangents = geometry.tangents.as_ref().map(|(down, across)| Tangents {
-            across: across.clone(),
-            down: down.clone(),
-        });
-        let tangents = tangents.filter(|both| {
-            let mut all = both.across.iter().chain(&both.down).flatten();
-            let sound = all.all(|number| number.is_finite());
-            if !sound {
-                self.links.leave_out(data, Why::Damaged);
-            }
-            sound
-        });
-        let look = self.look(block, shape)?;
-        let short = look.surface.short();
-        Ok(Some(ModelPart {
+        let corners = triangles.as_flattened().iter();
+        if corners.copied().max().map_or(0, usize::from) >= positions.len() {
+            return Err(wrong(
+                data,
+                "has a triangle with a vertex that is not there",
+            ));
+        }
+        let mut part = ModelPart {
             transform,
             positions: positions.to_vec(),
             normals: geometry.normals.clone(),
             uv: geometry.uv_sets.first().cloned(),
             colours: geometry.vertex_colors.clone(),
             triangles: triangles.into_owned(),
-            textures: look.textures,
-            unlit: short.unlit,
-            double_sided: short.double_sided,
-            alpha: short.alpha,
-            tangents,
-            surface: Some(look.surface),
-            billboard: None,
-        }))
+            // Claim C20 of `specs/nif/surfaces.md`: the file has the second number of a place first.
+            tangents: geometry.tangents.as_ref().map(|(down, across)| Tangents {
+                across: across.clone(),
+                down: down.clone(),
+            }),
+            ..ModelPart::default()
+        };
+        let Some(broken) = self.mend(data, &mut part) else {
+            self.links.leave_out(block, Why::Empty);
+            return Ok(None);
+        };
+        // The numbers of the segments are those of the file, which counts the triangles as they were written; they must
+        // fit the triangles that are left, or the part is undivided.
+        part.segments = self.segments(block, part.triangles.len());
+        let look = self.look(block, shape)?;
+        let short = look.surface.short();
+        part.textures = look.textures;
+        part.unlit = short.unlit;
+        part.double_sided = short.double_sided;
+        part.alpha = short.alpha;
+        part.surface = Some(look.surface);
+        Ok(Some((part, broken)))
+    }
+
+    /// Leaves out the triangles with a broken corner, and gives those corners. Nothing when no triangle is left. The data block
+    /// is named when something of it is not there.
+    ///
+    /// A colour that is no number is no reason to leave a triangle out: it becomes 1, as if the corner had no colour. That is a
+    /// choice, claim M10 in the README. Both games have such files, one of them with half of its corners.
+    fn mend(&mut self, data: usize, part: &mut ModelPart) -> Option<Broken> {
+        let mut marks = vec![false; part.positions.len()];
+        mark(&mut marks, Some(&part.positions));
+        mark(&mut marks, part.normals.as_ref());
+        mark(&mut marks, part.uv.as_ref());
+        let mut broken = Broken::default();
+        if marks.contains(&true) {
+            let before = part.triangles.len();
+            part.triangles
+                .retain(|corners| corners.iter().all(|corner| !marks[usize::from(*corner)]));
+            let less = before - part.triangles.len();
+            // A corner without a triangle is seen nowhere, so nothing is missing without it.
+            if less > 0 {
+                let less = u32::try_from(less).unwrap_or(u32::MAX);
+                self.links.leave_out(data, Why::Broken(less));
+            }
+            broken.same_as = part.triangles.first()?[0];
+            let numbers = (0..=u16::MAX).zip(&marks);
+            broken.corners = numbers.filter(|(_, is)| **is).map(|(at, _)| at).collect();
+            broken.put_right(part);
+        }
+
+        let mut is_damaged = false;
+        for number in part.colours.iter_mut().flatten().flatten() {
+            if !number.is_finite() {
+                *number = 1.0;
+                is_damaged = true;
+            }
+        }
+        part.tangents = part.tangents.take().filter(|both| {
+            let mut all = both.across.iter().chain(&both.down).flatten();
+            let is_sound = all.all(|number| number.is_finite());
+            is_damaged |= !is_sound;
+            is_sound
+        });
+        if is_damaged {
+            self.links.leave_out(data, Why::Damaged);
+        }
+        Some(broken)
+    }
+
+    /// How many triangles each segment of a shape has, when it has a table of them that covers them all.
+    fn segments(&mut self, block: usize, triangles: usize) -> Vec<u32> {
+        let Body::Opaque(bytes) = self.links.body(block) else {
+            return Vec::new();
+        };
+        if self.links.kind(block) != SEGMENTED_SHAPE {
+            return Vec::new();
+        }
+        let mut table = Reader::new(bytes);
+        let read = read_tri_shape(&mut table, self.links.profile());
+        let segments = read.and_then(|_| read_segments(&mut table));
+        let segments = segments.unwrap_or_default();
+        let covered: u64 = segments.iter().copied().map(u64::from).sum();
+        if covered == triangles as u64 {
+            segments
+        } else {
+            Vec::new()
+        }
     }
 
     /// What the properties of a shape say.
@@ -677,35 +764,60 @@ pub(crate) const fn misfit(block: usize) -> ModelError {
     wrong(block, "does not have the fields of its type")
 }
 
-/// Whether the geometry can be drawn as it is.
-fn check(
-    block: usize,
-    geometry: &GeometryData,
-    positions: &[[f32; 3]],
-    triangles: &[[u16; 3]],
-) -> Result<()> {
-    let finite = |numbers: &[f32]| numbers.iter().all(|number| number.is_finite());
-    let normals = geometry.normals.as_deref().unwrap_or_default();
-    let uv = geometry.uv_sets.first().map_or(&[][..], Vec::as_slice);
-    let colours = geometry.vertex_colors.as_deref().unwrap_or_default();
-    let all = finite(positions.as_flattened())
-        && finite(normals.as_flattened())
-        && finite(uv.as_flattened())
-        && finite(colours.as_flattened());
-    if !all {
-        return Err(wrong(
-            block,
-            "has a vertex with something that is no number",
-        ));
+/// The table after a segmented shape: a flag, where the segment begins among the corners of the triangles, and how many triangles it
+/// has. An empty one begins nowhere (row `game-object-block-segments`). Nothing when they are not one after the other.
+fn read_segments(table: &mut Reader<'_>) -> crate::error::Result<Vec<u32>> {
+    let count = table.count32("segments", 9)?;
+    // A segment is a cell of a block, of which there are sixteen: row `game-object-block-segments`. A longer table is
+    // damaged, and an empty one leaves the part undivided, like the other malformed tables below.
+    if count > crate::object::SEGMENTS {
+        return Ok(Vec::new());
     }
-    let corners = triangles.as_flattened().iter();
-    if corners.copied().max().map_or(0, usize::from) >= positions.len() {
-        return Err(wrong(
-            block,
-            "has a triangle with a vertex that is not there",
-        ));
+    let mut segments = Vec::with_capacity(count);
+    let mut before = 0_u32;
+    for _ in 0..count {
+        let (_, begins, triangles) = (table.u8()?, table.u32()?, table.u32()?);
+        if triangles > 0 && Some(begins) != before.checked_mul(3) {
+            return Ok(Vec::new());
+        }
+        before = before.saturating_add(triangles);
+        segments.push(triangles);
     }
-    Ok(())
+    Ok(segments)
+}
+
+/// Marks the corners of which something is no number.
+fn mark<const N: usize>(marks: &mut [bool], corners: Option<&Vec<[f32; N]>>) {
+    for (mark, corner) in marks.iter_mut().zip(corners.into_iter().flatten()) {
+        *mark |= !corner.iter().all(|number| number.is_finite());
+    }
+}
+
+impl Broken {
+    /// Makes each of these corners the same as the sound one.
+    fn put_right(&self, part: &mut ModelPart) {
+        self.put(Some(&mut part.positions));
+        self.put(part.normals.as_mut());
+        self.put(part.uv.as_mut());
+        self.put(part.colours.as_mut());
+        let tangents = part.tangents.as_mut();
+        if let Some(Tangents { across, down }) = tangents {
+            self.put(Some(across));
+            self.put(Some(down));
+        }
+    }
+
+    fn put<T: Copy>(&self, corners: Option<&mut Vec<T>>) {
+        let Some(corners) = corners else { return };
+        let Some(sound) = corners.get(usize::from(self.same_as)).copied() else {
+            return;
+        };
+        for corner in &self.corners {
+            if let Some(corner) = corners.get_mut(usize::from(*corner)) {
+                *corner = sound;
+            }
+        }
+    }
 }
 
 #[cfg(test)]

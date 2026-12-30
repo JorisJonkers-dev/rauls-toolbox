@@ -13,11 +13,11 @@ use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use every_asset::{
-    FAR_ROWS, MADE_ROWS, PART_ROWS, PEOPLE_ROWS, PROBLEM_ROWS, Part, RECORD_ROWS, REFUSED_ROWS,
-    START_ROWS, Seen, UNUSED_ROWS,
+    CREATURE_ROWS, FAR_ROWS, MADE_ROWS, PART_ROWS, PEOPLE_ROWS, PROBLEM_ROWS, Part, RECORD_ROWS,
+    REFUSED_ROWS, START_ROWS, Seen, UNUSED_ROWS,
 };
 use nvdata_land::heights::SIDE;
-use nvdata_land::write::{Heights, encode_btxt, encode_vhgt};
+use nvdata_land::write::{Heights, encode_btxt, encode_vhgt, encode_xclw};
 use nvdata_lod::block::CELL_UNITS;
 use nvdata_lod::names::{BlockId, FarFile};
 use nvdata_lod::trees::{TreeBlock, write_block};
@@ -31,7 +31,9 @@ use nvdata_testkit::lod_bsa::BsaBuilder;
 use nvdata_testkit::menu::{Inside, Part as Element};
 use nvdata_testkit::plugin_file::{GroupSpec, PluginFile, RecordSpec};
 use nvdata_testkit::{TempDir, write_file};
-use nvsim_testkit::looks::{GarmentSpec, PersonSpec, SexSpec, garment, on_the_head, person, race};
+use nvsim_testkit::looks::{
+    CreatureSpec, GarmentSpec, PersonSpec, SexSpec, creature, garment, on_the_head, person, race,
+};
 use nvsim_testkit::{CellSpec, cell, inner_cells, land_texture, object, placed, worldspace};
 
 const GAME: RootKind = RootKind::Game;
@@ -161,7 +163,15 @@ fn menus() -> [Vec<u8>; 2] {
     [faulty.bytes(), small.bytes()]
 }
 
-/// A plugin with a cell outside that has land, and a room.
+/// This cell with the mark that it has water.
+fn wet(mut cell: RecordSpec) -> RecordSpec {
+    for data in cell.subs.iter_mut().filter(|sub| &sub.sig == b"DATA") {
+        data.data[0] |= 0x02;
+    }
+    cell
+}
+
+/// A plugin with a cell outside that has land and water, and a room with the mark for water and no height.
 fn plugin() -> Vec<u8> {
     let named =
         |id: u32, file: &str| object(id).sub(b"MODL", format!("{SECRET}\\{file}.nif\0").as_bytes());
@@ -172,6 +182,9 @@ fn plugin() -> Vec<u8> {
         placed(0x14, 0x22, [0.0; 3]),
         placed(0x15, 0x23, [0.0; 3]),
         placed(0x17, 0x24, [0.0; 3]),
+        // Nobody reads what a weather looks like, and no plugin has the other object.
+        placed(0x18, 0x50, [0.0; 3]),
+        placed(0x19, 0x99, [0.0; 3]),
         // It does not say of what it is one.
         RecordSpec::new(b"REFR", 0x16),
     ];
@@ -180,7 +193,15 @@ fn plugin() -> Vec<u8> {
         .sub(b"VHGT", &encode_vhgt(&heights))
         .sub(b"BTXT", &encode_btxt(0x40, 0, 0));
     let stand_in = CellSpec::new(RecordSpec::new(b"CELL", 2), Vec::new());
-    let outside = CellSpec::new(cell(3, Some([0, 0])), vec![land]);
+    let outside = wet(cell(3, Some([0, 0])))
+        .sub(b"XCLW", &encode_xclw(4.0))
+        .sub(b"XCWT", &0x60_u32.to_le_bytes());
+    let outside = CellSpec::new(outside, vec![land]);
+    // The first of its numbers is one that nobody knows.
+    let look = [1.0_f32.to_le_bytes().as_slice(), &[0; 192]].concat();
+    let water = RecordSpec::new(b"WATR", 0x60)
+        .sub(b"NNAM", format!("{SECRET}\\waves.dds\0").as_bytes())
+        .sub(b"DNAM", &look);
     let [land_texture, texture_set] = land_texture(0x40, &format!("{SECRET}\\nowhere.dds"));
     let weather = |id| RecordSpec::new(b"WTHR", id).sub(b"EDID", SECRET.as_bytes());
     let file = PluginFile::new()
@@ -199,7 +220,12 @@ fn plugin() -> Vec<u8> {
                 .record(weather(0x50))
                 .record(weather(0x51)),
         )
-        .group(inner_cells(vec![CellSpec::new(cell(4, None), things)]))
+        .group(
+            GroupSpec::top(b"WATR")
+                .record(water)
+                .record(RecordSpec::new(b"WATR", 0x61)),
+        )
+        .group(inner_cells(vec![CellSpec::new(wet(cell(4, None)), things)]))
         .group(worldspace(
             RecordSpec::new(b"WRLD", 1),
             stand_in,
@@ -417,6 +443,30 @@ fn a_texture_that_a_part_mirrors_needs_six_sides() {
     );
 }
 
+/// The three menus of the engine that are filled with its entries, and why one is not there.
+#[test]
+fn a_menu_that_the_engine_shows_is_counted_with_the_reason_for_which_it_is_not() {
+    let world = TempDir::new("every-asset-shown");
+    let data = world.path().join("fnv").join("Data");
+    let damaged = format!("<menu name=\"{SECRET}\"><{SECRET}></menu>");
+    write_file(&data, "menus/options/start_menu.xml", damaged.as_bytes());
+    let shared = Element::called("menu", SECRET);
+    write_file(&data, "menus/globals.xml", &shared.bytes());
+    let Seen { findings, table } = looked_at(&Roots {
+        game: data,
+        fallout3: None,
+        mods: None,
+    });
+    assert_eq!(findings.failures(), []);
+    let first = "the first screen, out of its file";
+    let row = [MADE_ROWS, first, "xml", ""];
+    let made = ["made", "refused"].map(|column| table.number(GAME, row, column));
+    assert_eq!(made, [0, 1], "{}", table.text());
+    let row = [REFUSED_ROWS, first, "crossed", ""];
+    assert_eq!(table.number(GAME, row, "files"), 1);
+    assert!(!table.text().contains(SECRET), "{}", table.text());
+}
+
 #[test]
 fn every_menu_is_worked_out_and_what_is_left_out_of_it_is_counted() {
     let world = TempDir::new("every-asset-menus");
@@ -528,9 +578,18 @@ fn the_start_says_what_became_of_the_records_and_what_stands_in_the_world() {
     let Seen { table, .. } = looked_at(&install(world.path()));
     let start = |what| table.number(GAME, [START_ROWS, what, "", ""], "number");
     assert_eq!(start("plugins"), 1);
-    assert_eq!(start("things placed in the world"), 6);
+    assert_eq!(start("things placed in the world"), 8);
     assert_eq!(start("things placed whose model is of another kind"), 1);
-    assert_eq!(start("things placed that have no model"), 1);
+    let without = "things placed that have no model";
+    assert_eq!(start(without), 3);
+    for (why, kind) in [
+        ("their object names no model", "STAT"),
+        ("nobody reads what such a thing looks like", "WTHR"),
+        ("no plugin has their object", ""),
+    ] {
+        let row = [START_ROWS, without, why, kind];
+        assert_eq!(table.number(GAME, row, "number"), 1, "{why}");
+    }
     assert_eq!(start("things placed whose model no file has"), 1);
     assert_eq!(start("things placed whose model the engine makes"), 2);
     assert_eq!(start("things placed whose model the engine refuses"), 1);
@@ -542,7 +601,7 @@ fn the_start_says_what_became_of_the_records_and_what_stands_in_the_world() {
     };
     assert_eq!(record("STAT"), [5, 5, 0]);
     assert_eq!(record("WTHR"), [2, 0, 2]);
-    assert_eq!(record("REFR"), [7, 6, 1]);
+    assert_eq!(record("REFR"), [9, 8, 1]);
     let missing = [
         PROBLEM_ROWS,
         "REFR",
@@ -552,6 +611,26 @@ fn the_start_says_what_became_of_the_records_and_what_stands_in_the_world() {
     assert_eq!(table.number(GAME, missing, "number"), 1);
     // The mods have no load order here, so no game starts with them.
     assert_eq!(table.rows(RootKind::Mods, START_ROWS).count(), 0);
+}
+
+#[test]
+fn the_start_says_where_water_is_and_what_of_it_is_not_used() {
+    let world = TempDir::new("every-asset-water");
+    let Seen { table, .. } = looked_at(&install(world.path()));
+    let start = |what| table.number(GAME, [START_ROWS, what, "", ""], "number");
+    assert_eq!(start("kinds of water"), 2);
+    assert_eq!(start("kinds of water that some cell has"), 1);
+    assert_eq!(start("cells that are marked as having water"), 2);
+    assert_eq!(
+        start("cells that say themselves how high their water stands"),
+        1
+    );
+    assert_eq!(start("cells outside with water"), 1);
+    assert_eq!(start("marked rooms without water"), 1);
+    assert_eq!(start("pictures of waves in cells"), 1);
+    assert_eq!(start("pictures of waves that no file of the game has"), 1);
+    let unknown = "kinds of water with a first number that nobody knows";
+    assert_eq!(start(unknown), 1);
 }
 
 #[test]
@@ -742,5 +821,73 @@ fn everybody_is_counted_with_what_they_lack() {
     assert_eq!(missing("a movement to stand", no_name), 0);
     assert_eq!(missing("a movement to walk", no_name), 1);
     assert_eq!(missing("a movement to run", no_name), 1);
+    assert!(!table.text().contains(SECRET));
+}
+
+#[test]
+fn a_creature_is_counted_with_what_it_lacks() {
+    let world = TempDir::new("every-asset-creatures");
+    let data = world.path().join("fnv").join("Data");
+    let named = |models: &[&str]| CreatureSpec {
+        skeleton: format!("{SECRET}\\bones.nif"),
+        models: models.iter().map(|name| (*name).to_owned()).collect(),
+        ..CreatureSpec::default()
+    };
+    let stands_in = CreatureSpec {
+        skeleton: "marker_creature.nif".to_owned(),
+        ..CreatureSpec::default()
+    };
+    let from_a_template = CreatureSpec {
+        // What comes from the template is its model.
+        template: Some((0x60, 64)),
+        ..stands_in.clone()
+    };
+    let nowhere = CreatureSpec {
+        skeleton: "elsewhere\\bones.nif".to_owned(),
+        ..named(&["body.nif"])
+    };
+    let records = [
+        creature(0x60, &named(&["body.nif"])),
+        creature(0x61, &from_a_template),
+        creature(0x62, &named(&["body.nif", "nowhere.nif"])),
+        creature(0x63, &named(&[])),
+        creature(0x64, &stands_in),
+        creature(0x65, &nowhere),
+        creature(0x66, &CreatureSpec::default()),
+    ];
+    let records = records.into_iter();
+    let records = records.fold(GroupSpec::top(b"CREA"), GroupSpec::record);
+    let plugin = PluginFile::new().group(records);
+    write_file(&data, &format!("{SECRET}.esm"), &plugin.build());
+    let folder = format!("meshes/{SECRET}");
+    for name in ["bones", "body"] {
+        write_file(&data, &format!("{folder}/{name}.nif"), &figure());
+    }
+    for name in ["mtidle", "locomotion/mtforward"] {
+        write_file(&data, &format!("{folder}/{name}.kf"), &animations());
+    }
+    let Seen { findings, table } = looked_at(&Roots {
+        game: data,
+        fallout3: None,
+        mods: None,
+    });
+    assert_eq!(findings.failures(), []);
+    let count = |what, how, fine| {
+        let row = [CREATURE_ROWS, what, how, fine];
+        table.number(GAME, row, "creatures")
+    };
+    let missing = |what, how| count(what, how, "missing");
+    assert_eq!(count("all of them", "whole", ""), 2, "{}", table.text());
+    assert_eq!(count("all of them", "something is missing", ""), 5);
+    assert_eq!(missing("skeleton", "what is named is no skeleton"), 1);
+    assert_eq!(missing("skeleton", "no record names one"), 1);
+    let gone = "the record names a file that is not there";
+    assert_eq!(missing("skeleton", gone), 1);
+    // The one without a skeleton has none of its models either.
+    assert_eq!(missing("models", gone), 2);
+    assert_eq!(missing("models", "no record names one"), 1);
+    let goes = "a movement to walk or to run";
+    assert_eq!(count(goes, "as the records say", ""), 4);
+    assert_eq!(count(goes, "it stands while it goes", ""), 1);
     assert!(!table.text().contains(SECRET));
 }

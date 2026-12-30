@@ -2,38 +2,24 @@
 
 # The pause of Fallout: New Vegas.
 #
-# The path of the file is [documented], and the menu in it is both the first screen and the pause (specs/mcm/menu-
-# protocol.md, C11; specs/menus/list-of-menus.md, C7). Which tile an entry is, is in no public page, so every part
-# here is still without one. Request menu-bound-traits asks for them.
+# It is the menu of the first screen without the name of the game (start.toml says where that is known from). In its place
+# the file has a model, which this engine does not draw in a menu yet.
 file = "menus/options/start_menu.xml"
 around = "nothing"
+ground = true
+pad = ["user5"]
 
-[[part]]
-part = "go-on"
+[[given]]
+tile = "#3"
+sets = { visible = 0 }
 
+# The file has no name for the menu.
 [[part]]
-part = "save"
-
-[[part]]
-part = "load"
-
-[[part]]
-part = "multiplayer"
+part = "title"
 needed = false
 
-[[part]]
-part = "settings"
-
-[[part]]
-part = "help"
-needed = false
-
-[[part]]
-part = "added-content"
-needed = false
-
-[[part]]
-part = "first-screen"
-
-[[part]]
-part = "end"
+[[list]]
+part = "entries"
+into = "#0"
+box = "all"
+rows.any = { template = "lb_item_template", sets = { text = "string", usable = "_enabled" } }

@@ -35,13 +35,14 @@ The settings that are there now:
 | --- | --- | --- | --- |
 | `loop.ticks-per-second`: how often the game works out what happens in a second | 20 to 240 | 60 | after you save and load; it is saved with the game and not in this file |
 | `loop.most-ticks-per-frame`: how many of those steps it may catch up on between two pictures | 1 to 60 | 5 | at once |
+| `window.v-sync`, "V-Sync" on the page Display: whether every picture waits for the screen, so that none is cut in two and there are no more of them than the screen can show. When it is off there is no limit: the engine makes as many pictures as the machine can, and the screen shows the newest one | on or off | on | at once |
 | `world.cells-around`: how many cells of the ground, and the things on it, are shown on each side of the camera | 1 to 16 | 4 | at once |
 | `graphics.light-distance`: how many metres away lamps still light what is around them. A lamp gets darker on the last part of the way and never goes out at once. With 0 every lamp gives light | 0 to 500 | 0 | at once |
 | `graphics.specular`: whether things and people shine where their textures have gloss: light makes spots on what is polished or wet | on or off | off, and on in the style Enhanced | at once |
 | `graphics.terrain-specular`: whether the ground shines where its textures have gloss. In the original game it is dull | on or off | off, and on in the style Enhanced | at once |
 | `graphics.natural-shading`: whether by day, in the light of a weather of the game, a side that the sun only grazes is as light as in the real world. Without it such a side is darker | on or off | off, and on in the style Enhanced | at once |
 | `far.land`: how many cells away the finest land of the far view is seen. Each coarser one is seen twice as far | 1 to 32 | 8 | at once |
-| `far.things`, `far.trees`: how many cells away far things and far trees are seen. Things that are marked for it are seen three times as far | 0 to 128 | 24 | at once |
+| `far.things`, `far.trees`: how many cells away far things and far trees are seen. Things that are marked for it are seen three times as far | 0 to 128 | 20 for things, 24 for trees | at once |
 | `far.memory`: the most memory of the graphics card for the far view, in megabytes | 32 to 4096 | 350 | at once |
 | `sky.real`: whether the sky is [the real one](engine-sky.md) | on or off | on | at once |
 | `sky.place`: from where the real sky is seen. `game` is where the game is set | `game`, `las-vegas`, `washington` | `game` | at once |

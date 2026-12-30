@@ -170,6 +170,41 @@ pub fn person(local: u32, of: &PersonSpec) -> RecordSpec {
     record
 }
 
+/// The look of a made-up creature.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct CreatureSpec {
+    /// The path of the skeleton.
+    pub skeleton: String,
+    /// The names of the models, in the folder of the skeleton.
+    pub models: Vec<String>,
+    /// How large it is. 0 says nothing.
+    pub size: f32,
+    /// The template, and the marks of what comes from it.
+    pub template: Option<(u32, u16)>,
+}
+
+/// The record of a creature that looks like this.
+#[must_use]
+pub fn creature(local: u32, of: &CreatureSpec) -> RecordSpec {
+    let (template, marks) = of.template.unwrap_or_default();
+    let mut configuration = [0; 24];
+    configuration[22..].copy_from_slice(&marks.to_le_bytes());
+    let mut record = text(RecordSpec::new(b"CREA", local), *b"MODL", &of.skeleton);
+    if !of.models.is_empty() {
+        let names = of.models.iter().map(|name| format!("{name}\0"));
+        let names = names.chain(["\0".to_owned()]).collect::<String>();
+        record = record.sub(b"NIFZ", names.as_bytes());
+    }
+    record = record.sub(b"ACBS", &configuration);
+    if template != 0 {
+        record = record.sub(b"TPLT", &template.to_le_bytes());
+    }
+    if of.size > 0.0 {
+        record = record.sub(b"BNAM", &of.size.to_le_bytes());
+    }
+    record
+}
+
 /// The record of a hair, a beard or eyes with these files: `HAIR`, `HDPT` or `EYES`.
 #[must_use]
 pub fn on_the_head(kind: &[u8; 4], local: u32, model: &str, texture: &str) -> RecordSpec {

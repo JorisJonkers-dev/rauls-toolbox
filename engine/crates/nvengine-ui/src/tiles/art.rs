@@ -3,10 +3,12 @@
 //! The pictures of a menu file: which texture a tile shows, and which part of it.
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use nvsim_menu::Picture;
 
 use super::atlas::{Atlas, InAtlas};
+use super::fonts::{self, GameFont};
 use super::read::{MenuFiles, folder_of, spelled};
 
 /// The folder of textures. A menu file counts from it: `[documented]`, claim C14 of `specs/menus/menu-files.md`.
@@ -17,6 +19,7 @@ const TEXTURES: &str = "textures/";
 pub struct Known {
     atlases: HashMap<String, Option<Atlas>>,
     sizes: HashMap<String, Option<[u32; 2]>>,
+    pub fonts: fonts::Read,
 }
 
 impl Known {
@@ -42,6 +45,11 @@ pub struct Texture {
 }
 
 impl Art<'_> {
+    /// A font of the game, when the player has it.
+    pub fn font(&mut self, number: u16) -> Option<Arc<GameFont>> {
+        self.known.fonts.get(number, self.files).cloned()
+    }
+
     fn atlas(&mut self, path: &str) -> Option<&Atlas> {
         let files = self.files;
         let atlas = self.known.atlases.entry(path.to_owned());
@@ -94,7 +102,7 @@ impl Art<'_> {
 }
 
 /// The path of a texture in the data folder. Somebody can have written the folder of textures too.
-fn below_textures(name: &str) -> String {
+pub fn below_textures(name: &str) -> String {
     let has = name
         .get(..TEXTURES.len())
         .is_some_and(|start| start.eq_ignore_ascii_case(TEXTURES));

@@ -255,3 +255,17 @@ fn pictures_that_take_turns_share_a_number_only_with_those_of_their_place() {
     assert_eq!(places[3..], [places[3]; 2]);
     assert_ne!(places[0], places[3]);
 }
+
+#[test]
+fn dim_letters_of_the_game_are_as_strong_as_where_the_numbers_are_mixed() {
+    let solid = |number: u8, solid: u8| {
+        let Colour(mixed) = placed::as_the_game_mixes(Colour([number, number, number, solid]));
+        assert_eq!(mixed[..3], [number; 3]);
+        mixed[3]
+    };
+    // Dark ones need more of themselves here, and light ones less.
+    assert!(solid(0, 128) > 180 && solid(255, 128) < 128);
+    for number in [0, 100, 255] {
+        assert_eq!((solid(number, 0), solid(number, 255)), (0, 255));
+    }
+}

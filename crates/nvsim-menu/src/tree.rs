@@ -225,7 +225,7 @@ pub struct TileTree {
     templates: HashMap<NameId, Template>,
     /// How many parts the templates hold.
     template_parts: usize,
-    words: Words,
+    pub(crate) words: Words,
     pub(crate) fonts: Vec<u16>,
     pub(crate) first_child: usize,
     pub(crate) limits: TreeLimits,
@@ -245,6 +245,8 @@ pub struct TileTree {
     pub(crate) settled: Settled,
     pub(crate) pointed: Option<TileId>,
     pub(crate) clicked: Vec<TileId>,
+    /// The tile with the values that all menus share.
+    pub(crate) globals: Option<u32>,
 }
 
 impl fmt::Debug for TileTree {
@@ -296,6 +298,7 @@ impl TileTree {
             settled: Settled::default(),
             pointed: None,
             clicked: Vec::new(),
+            globals: None,
         };
         for place in [SCREEN, IO] {
             let slot = tree.new_tile(Object::Rect, None, NONE);
@@ -367,6 +370,35 @@ impl TileTree {
     pub fn set_screen(&mut self, width: f32, height: f32) {
         self.set_slot(SCREEN, WIDTH, width.into());
         self.set_slot(SCREEN, HEIGHT, height.into());
+    }
+
+    /// Sets another trait of the screen, such as `cropx`. The files of both games read some, and what gives them is the
+    /// program (C48).
+    ///
+    /// Returns whether it was set: the tree has room for a trait that is new.
+    pub fn set_of_the_screen(&mut self, name: &str, value: Value) -> bool {
+        self.set_named(SCREEN, name, value)
+    }
+
+    /// Puts the values into the menu that all menus share, out of the file that has them. Tiles read them with `globals()`
+    /// (C45). They are those of its first tile.
+    ///
+    /// # Errors
+    ///
+    /// Why nothing was put in.
+    pub fn share(&mut self, globals: &MenuDoc) -> Result<(), TreeProblem> {
+        let made = self.insert(self.menu(), globals)?;
+        self.globals = made.first().and_then(|tile| self.slot(*tile));
+        self.links_old = true;
+        Ok(())
+    }
+
+    /// Sets one of the values that all menus share, as the program does.
+    ///
+    /// Returns whether it was set: [`share`](Self::share) put them in, and the tree has room for one that is new.
+    pub fn set_shared(&mut self, name: &str, value: Value) -> bool {
+        self.globals
+            .is_some_and(|globals| self.set_named(globals, name, value))
     }
 
     /// Sets a value that files read with `io()` `[documented]` (C20). The file need not declare it.

@@ -9,30 +9,35 @@ use std::path::Path;
 use std::time::Duration;
 
 use bevy::ecs::world::World;
-use nvdata_resolve::RecordKind;
+use nvengine_actors::FilesOfPeople;
 use nvengine_assets::{AssetError, AssetReport};
 use nvengine_loop::RunningGame;
 use nvengine_places::far::FarLand;
 use nvengine_render::{Scene, Sky};
+use nvengine_render_wgpu::Work;
 use nvengine_world::axes::to_plugin;
 use nvengine_world::{Near, Spot};
 use nvsim_core::Projection;
 use nvsim_time::stores::clock::clock_in;
 use nvsim_world::forms::reference::all;
-use nvsim_world::rows::reference::ReferenceRow;
+use nvsim_world::rows::reference::{ReferenceRow, Unseen};
 
 use crate::album::Pixels;
 use crate::numbers::Numbers;
 use crate::pictures::clock;
-use crate::places::{Place, Why, is_on};
+use crate::places::{Place, Why};
 
 /// What the game has around the camera.
 #[derive(Debug, Default)]
 pub struct Around {
     /// Things that have a model.
     with_model: usize,
-    /// Things that are on and have none that is known, by the kind of their object.
+    /// People and creatures that are on, who are put together from many models, and how many of them have none.
+    people: [usize; 2],
+    /// Things that are on and whose object names none, by its kind.
     without: BTreeMap<String, usize>,
+    /// Things that are on and of whose object nobody reads what it looks like, by its kind.
+    unread: BTreeMap<String, usize>,
     /// Things that are on and whose model is missing or refused.
     not_shown: usize,
     /// Those that are switched off.
@@ -42,8 +47,10 @@ pub struct Around {
 impl Around {
     pub fn of(world: &World) -> Self {
         let mut around = Self::default();
-        let forms = world.resource::<RunningGame>().world().stores().forms();
+        let stores = world.resource::<RunningGame>().world().stores();
+        let forms = stores.forms();
         let near = world.resource::<Near>();
+        let files = world.resource::<FilesOfPeople>();
         let report = world.resource::<AssetReport>();
         let wrong: HashSet<_> = report
             .problems()
@@ -55,21 +62,29 @@ impl Around {
             if spot.is_none() || !near.shows(spot) {
                 continue;
             }
-            if !is_on(forms, one) {
+            // What switches another thing can itself be switched by a third one, and the simulation knows them all.
+            let row = ReferenceRow::row_beside(id, &one.position, stores);
+            if row.is_disabled {
                 around.off += 1;
                 continue;
             }
-            if let Some(model) = ReferenceRow::row(id, &one.position, forms).model {
+            if let Some(model) = &row.model {
                 around.with_model += 1;
-                around.not_shown += usize::from(wrong.contains(&plain(&model)));
-            } else {
-                let kind = forms.kind(one.base).map(RecordKind::signature);
-                let kind = kind.map_or_else(
-                    || "????".to_owned(),
-                    |kind| String::from_utf8_lossy(&kind).into_owned(),
-                );
-                *around.without.entry(kind).or_default() += 1;
+                around.not_shown += usize::from(wrong.contains(&plain(model)));
             }
+            let (counts, kind) = match row.unseen(forms) {
+                Some(Unseen::NoModel(kind)) => (&mut around.without, kind.to_string()),
+                Some(Unseen::NotRead(kind)) => (&mut around.unread, kind.to_string()),
+                Some(Unseen::NoObject) => (&mut around.unread, "????".to_owned()),
+                Some(Unseen::Somebody) => {
+                    around.people[0] += 1;
+                    around.people[1] += usize::from(files.of(id).is_none());
+                    continue;
+                }
+                // The scene has them as plants.
+                Some(Unseen::Tree) | None => continue,
+            };
+            *counts.entry(kind).or_default() += 1;
         }
         around
     }
@@ -139,6 +154,7 @@ pub struct Lines<'a> {
     pub pixels: Pixels,
     pub around: Around,
     pub costs: Numbers,
+    pub work: Work,
     /// How long it took until all files were there.
     pub came_after: Duration,
 }
@@ -190,8 +206,14 @@ impl Lines<'_> {
         let [with_model, not_shown, off] = [around.with_model, around.not_shown, around.off];
         text.line("things with a model in the near cells", with_model);
         text.line("of them with a missing or refused model", not_shown);
-        let without = listed(&around.without);
-        text.line("things without a known model, by kind", without);
+        let [people, plain] = around.people;
+        text.line(
+            "people and creatures",
+            format!("{people}, and {plain} of them have no files"),
+        );
+        let [without, unread] = [&around.without, &around.unread].map(listed);
+        text.line("things whose record names no model, by kind", without);
+        text.line("things of a kind that nobody reads", unread);
         text.line("things that are switched off", off);
         let frame = world.resource::<Scene>().frame();
         let there = [
@@ -233,8 +255,15 @@ impl Lines<'_> {
         text.line(
             "a frame",
             format!(
-                "{:.1} ms, one of a hundred {:.1} ms, of it the card {:.1} ms",
-                costs.frame, costs.slow, costs.card
+                "{:.2} ms, one of a hundred {:.2} ms",
+                costs.frame, costs.slow
+            ),
+        );
+        text.line(
+            "each by itself",
+            format!(
+                "the game {:.2} ms, drawing {:.2} ms, the card {:.2} ms",
+                costs.game, costs.drawing, costs.card
             ),
         );
         text.line(
@@ -243,6 +272,16 @@ impl Lines<'_> {
                 "{} objects, {} triangles, {:.0} MiB of textures",
                 costs.drawn, costs.triangles, costs.textures
             ),
+        );
+        let Work {
+            picture,
+            before,
+            shadows,
+            mixed,
+        } = self.work;
+        text.line(
+            "draw calls",
+            format!("{picture} for the picture, {before} before it, {shadows} for shadows, {mixed} for what is mixed"),
         );
         let seconds = self.came_after.as_secs_f64();
         text.line("until everything was there", format!("{seconds:.1} s"));

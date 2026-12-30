@@ -7,10 +7,9 @@
 //! When the player makes the menus larger, there is less room in that unit: the title gets smaller first, then a list
 //! scrolls, and what stands beside the entries is left out.
 
-use crate::arrange::{
-    Arrangement, Asked, Decor, Drawn, Font, Hint, Letters, Paint, Placed, Side, Tint,
-};
+use crate::arrange::{Arrangement, Asked, Decor, Drawn, Hint, Letters, Paint, Placed, Side, Tint};
 use crate::looks::drawn as px;
+use crate::outfit::Outfit;
 use crate::places::Rect;
 use crate::stand_in::Shares;
 use crate::theme::{Colour, Theme};
@@ -113,8 +112,8 @@ impl Page {
 /// Letters as the theme has them, this large.
 pub fn letters(theme: &Theme, size: f32) -> Letters {
     Letters {
-        font: Font::Display,
-        size: px(size),
+        font: theme.font,
+        size: px(size * theme.letter),
         paint: ours(theme.letters),
         set: Side::Start,
         lines: 1,
@@ -132,7 +131,7 @@ pub fn quiet(theme: &Theme, size: f32) -> Letters {
 /// Heavier ones, for a name or a value.
 pub fn strong(theme: &Theme, size: f32) -> Letters {
     Letters {
-        font: Font::Strong,
+        font: theme.strong,
         ..letters(theme, size)
     }
 }
@@ -140,7 +139,7 @@ pub fn strong(theme: &Theme, size: f32) -> Letters {
 /// Those of a title or of a large number.
 pub fn title(theme: &Theme, size: f32) -> Letters {
     Letters {
-        font: Font::Heading,
+        font: theme.title_font,
         ..letters(theme, size)
     }
 }
@@ -163,6 +162,12 @@ pub fn title_in(theme: &Theme, text: &str, most: f32, [wide, high]: [f32; 2]) ->
     /// How high a line is, as the letters are.
     const LINE: f32 = 0.95;
     const LEAST: f32 = 40.0;
+    // The capitals of a game are wider `[observed]`, in pictures of its menus that this engine drew.
+    let (widest, usual, line) = if theme.worn {
+        (0.68, 0.62, theme.letter)
+    } else {
+        (WIDEST, LETTER, LINE)
+    };
     let words: Vec<_> = text
         .split_whitespace()
         .map(|word| word.chars().count())
@@ -185,12 +190,12 @@ pub fn title_in(theme: &Theme, text: &str, most: f32, [wide, high]: [f32; 2]) ->
     let letters = |count: usize| f32::from(u16::try_from(count).unwrap_or(u16::MAX));
     let mut size = most;
     let lines_of = loop {
-        let room = wide / (WIDEST * size);
+        let room = wide / (widest * size);
         let fits = |count: usize| letters(count) <= room;
         let room = (longest..200).take_while(|count| fits(*count)).last();
         let lines = room.map(lines);
         match lines {
-            Some(lines) if lines <= 3 && letters(lines) * LINE * size <= high => break lines,
+            Some(lines) if lines <= 3 && letters(lines) * line * size <= high => break lines,
             // A word that is longer than a line is cut there.
             _ if size <= LEAST => break lines.unwrap_or(1).min(3),
             _ => size -= 2.0,
@@ -198,14 +203,14 @@ pub fn title_in(theme: &Theme, text: &str, most: f32, [wide, high]: [f32; 2]) ->
     };
     // What draws makes the lines about as long as each other.
     let longest = (longest..200).find(|room| lines(*room) <= lines_of);
-    let longest = letters(longest.unwrap_or(200)) * LETTER * size;
+    let longest = letters(longest.unwrap_or(200)) * usual * size;
     Title {
         letters: Letters {
             lines: u16::try_from(lines_of).unwrap_or(1),
             ..title(theme, size)
         },
         wide: longest.min(wide),
-        high: letters(lines_of) * LINE * size,
+        high: letters(lines_of) * line * size,
     }
 }
 
@@ -233,6 +238,16 @@ pub fn dark(theme: &Theme, share: f32) -> Paint {
 /// Something dark over the whole screen.
 pub fn veil(menu: &Asked<'_>, share: f32) -> Decor {
     Decor::below(Page::of(menu).all(), Drawn::Fill(dark(menu.theme, share)))
+}
+
+/// What lies between a page that fills the screen and what is behind it.
+pub fn veil_of_a_page(menu: &Asked<'_>) -> Decor {
+    let paint = if menu.theme.worn {
+        Outfit::veil(menu.theme)
+    } else {
+        dark(menu.theme, 0.90)
+    };
+    Decor::below(Page::of(menu).all(), Drawn::Veil(paint))
 }
 
 /// It gets darker and lighter over the whole screen: at each share of the way so much of the light is gone.
@@ -333,10 +348,12 @@ pub fn height_of(entries: usize) -> f32 {
     ENTRY * entries - 3.0
 }
 
-/// How wide a text is about, when nobody measured it: never less than it is with the letters of this project.
-pub fn about_as_wide(text: &str, size: f32) -> f32 {
+/// How wide a text is about, when nobody measured it: never less than it is with the letters of this project, and with those of
+/// a game about `[observed]`, in pictures of its menus that this engine drew.
+pub fn about_as_wide(theme: &Theme, text: &str, size: f32) -> f32 {
     let letters = text.chars().count();
-    0.52 * size * f32::from(u16::try_from(letters).unwrap_or(u16::MAX))
+    let wide = if theme.worn { 0.65 } else { 0.52 };
+    wide * size * f32::from(u16::try_from(letters).unwrap_or(u16::MAX))
 }
 
 #[cfg(test)]

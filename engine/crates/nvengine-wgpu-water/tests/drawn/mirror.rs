@@ -278,6 +278,87 @@ pub fn in_waves() {
     assert!(little > 20 && much > 2 * little, "{little} {much}");
 }
 
+/// A row of posts stands across the picture, each as wide as the gap to the next one. Steep waves bring many of them into one pixel,
+/// so it shows a mix of the red posts and the black between them, which is nearly the same in the next pixel.
+pub fn of_a_fence_in_steep_waves() {
+    let mut lake = Lake::new();
+    for post in -60_i16..=60 {
+        let right = f32::from(post) * 0.3;
+        lake.block(
+            Vec3::new(0.15, 6.0, 0.01),
+            Transform::from_xyz(right, 3.0, -8.0),
+            RED,
+        );
+    }
+    lake.set(REFLECTIONS, "land-and-buildings");
+    lake.set(QUALITY, "high");
+    let wave = |direction| WaveState {
+        direction,
+        speed: 0.0,
+        scale: 1.5,
+        height: 0.05,
+    };
+    let look = WaterLook {
+        waves: [Vec2::Y, Vec2::X, Vec2::NEG_X].map(wave),
+        ..mirror()
+    };
+    lake.place().waters.insert(id(1), level(0.0, look));
+    let picture = lake.picture(Vec3::Y * 2.0, down());
+    let (mut steps, mut count) = (0, 0);
+    for row in 60..100 {
+        for column in 10..118 {
+            let [one, next] = [column, column + 1].map(|column| at(&picture, column, row)[0]);
+            steps += u32::from(one.abs_diff(next));
+            count += 1;
+        }
+    }
+    // It is 25 of 255, and 43 when a pixel looks into the image only as often as in still water.
+    let step = steps / count;
+    assert!(step < 33, "from pixel to pixel it changes by {step}");
+}
+
+/// The sun is as high as the eye looks down, so the water is white in the middle of the picture. A hill that is far behind the lake
+/// takes that away when it is higher than the sun, and is seen there itself. It throws no shadow here, as nothing does so far away.
+/// Without a mirror image the water knows of no hill.
+pub fn of_a_hill_before_the_sun() {
+    let mut lake = Lake::new();
+    lake.place().waters.insert(
+        id(1),
+        level(
+            0.0,
+            WaterLook {
+                sun: 5000.0,
+                ..mirror()
+            },
+        ),
+    );
+    let sun = DirectionalLight {
+        illuminance: 100_000.0,
+        ..DirectionalLight::default()
+    };
+    let to_sun = down() * Vec3::NEG_Z * Vec3::new(1.0, -1.0, 1.0);
+    let sun = (sun, Transform::default().looking_to(-to_sun, Vec3::Y));
+    lake.0.world_mut().spawn(sun);
+    lake.set(QUALITY, "high");
+    let middle = |lake: &mut Lake| {
+        let picture = lake.picture(Vec3::Y * 2.0, down());
+        at(&picture, SIDE / 2, SIDE / 2)
+    };
+    // From the lake the sun stands over a place that is 150 m away and 55 m high.
+    let hill = |lake: &mut Lake, height: f32, colour| {
+        let at = Transform::from_xyz(0.0, height / 2.0, -150.0);
+        lake.block(Vec3::new(60.0, height, 1.0), at, colour);
+    };
+    lake.set(REFLECTIONS, "land-and-buildings");
+    hill(&mut lake, 30.0, BLUE);
+    assert_eq!(middle(&mut lake), [255; 3], "the hill is lower");
+    hill(&mut lake, 90.0, GREEN);
+    let seen = middle(&mut lake);
+    assert!(is(GREEN)(seen), "the hill is higher: {seen:?}");
+    lake.set(REFLECTIONS, "sky-only");
+    assert_eq!(middle(&mut lake), [255; 3], "nothing is mirrored");
+}
+
 /// The newest time of the graphics card for the mirror image.
 fn newest(lake: &Lake) -> Option<Instant> {
     let times = lake.0.world().resource::<DiagnosticsStore>();

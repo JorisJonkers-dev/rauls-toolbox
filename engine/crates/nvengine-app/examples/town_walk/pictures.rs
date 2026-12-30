@@ -16,20 +16,7 @@ use crate::png::Image;
 use crate::shown::Shown;
 use crate::stage::{Stage, find};
 use crate::tour::Sight;
-use crate::views::{FILE, View, Views, form};
-
-/// The place of a view.
-fn stop_of(views: &Views, view: &View) -> Result<Stop, String> {
-    let weather = views.weathers.get(&view.weather);
-    Ok(Stop {
-        eye: view.eye.into(),
-        looks_at: view.looks_at.into(),
-        lens: None,
-        space: view.space.space()?,
-        hour: view.hour,
-        weather: weather.map(|weather| form(*weather)).transpose()?,
-    })
-}
+use crate::views::{FILE, View, Views};
 
 fn views(town: &Town) -> Result<&Views, String> {
     let views = town.views.as_ref();
@@ -39,7 +26,7 @@ fn views(town: &Town) -> Result<&Views, String> {
 /// The place of the view with this name.
 pub fn stop(town: &Town, name: &str) -> Result<Stop, String> {
     let views = views(town)?;
-    stop_of(views, &views.all[views.find(name)?])
+    views.all[views.find(name)?].stop(views)
 }
 
 fn shown(town: &Town, words: &Words) -> Result<Shown, String> {
@@ -59,7 +46,7 @@ pub fn sights(town: &Town) -> Result<Vec<Sight>, String> {
         Ok(Sight {
             name: view.name.clone(),
             shows: view.shows.clone(),
-            stop: stop_of(views, view)?,
+            stop: view.stop(views)?,
         })
     };
     views.all.iter().map(sight).collect()
@@ -83,8 +70,8 @@ pub fn numbers(town: &Town, words: &Words) -> Result<(), String> {
             }
             let mut shown = words.shown(town.play.clone(), size, quality)?;
             let before = textures(&mut shown);
-            shown.goes_to(stop_of(views, view)?)?;
-            all.push((view.name.clone(), measure(&mut shown, &before)));
+            shown.goes_to(view.stop(views)?)?;
+            all.push((view.name.clone(), measure(&mut shown, &before).0));
         }
         println!("\n{}", table(size, quality.name(), &all));
     }
@@ -104,7 +91,7 @@ pub fn of_views(town: &Town, words: &Words) -> Result<(), String> {
         for (number, view) in (1..).zip(&views.all) {
             // Each view has a game of its own, so its picture is the one that it has by itself.
             let mut shown = shown(town, words)?;
-            shown.goes_to(stop_of(views, view)?)?;
+            shown.goes_to(view.stop(views)?)?;
             let picture = shown.picture();
             write(&picture, &folder.join(format!("{}.png", view.name)))?;
             let text = format!(

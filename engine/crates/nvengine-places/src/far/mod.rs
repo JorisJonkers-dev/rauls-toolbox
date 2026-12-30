@@ -5,7 +5,7 @@
 //! They are files of the player's installation, which `nvdata-lod` reads. `nvsim-scenery` says of which worldspace they are.
 //! Which block belongs in the picture is [`View::choose`](choose::View::choose), a function of plain values. This module
 //! follows the camera, keeps the blocks in memory that are needed from there, and writes four fields of [`Place`]:
-//! `far_land`, `far_things`, `far_trees` and `near`. It draws nothing.
+//! `far_land`, `far_things`, `far_trees` and `near`. It draws nothing: that is what `nvengine-wgpu-far` does.
 //!
 //! Whoever draws can count on this:
 //!
@@ -37,7 +37,7 @@ use std::sync::Arc;
 use bevy::app::{App, Update};
 use bevy::asset::Assets;
 use bevy::ecs::resource::Resource;
-use bevy::ecs::schedule::IntoScheduleConfigs;
+use bevy::ecs::schedule::{IntoScheduleConfigs, SystemSet};
 use bevy::ecs::schedule::common_conditions::resource_exists;
 use bevy::ecs::system::{Res, ResMut, SystemParam};
 use bevy::image::Image;
@@ -173,6 +173,13 @@ impl FarLand {
                     "no file of the game has far land for this worldspace. `raul lod generate` makes it"
                 );
             }
+            if found.is_some_and(|world| world.blocks.files.trees.is_empty()) {
+                tracing::info!(
+                    world = &**name,
+                    "no file of the game has far trees for this worldspace, so it has none beyond the near cells. `raul lod \
+                     generate` makes them"
+                );
+            }
             let loaded = found.map(|world| Loaded::new(files, Arc::clone(name), world.clone()));
             self.hide(place);
             self.world = Some((Arc::clone(name), loaded));
@@ -283,6 +290,10 @@ fn follow(
     far.middle = Some(middle);
 }
 
+/// Writes the far land and the square of the near cells into the scene.
+#[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct FarSystems;
+
 /// Whether the app has a scene in which something can be shown.
 fn has_scene(near: Option<Res<'_, Near>>, place: Option<Res<'_, Place>>) -> bool {
     near.is_some() && place.is_some()
@@ -302,6 +313,7 @@ pub fn register(app: &mut App) {
                 .run_if(has_scene)
                 .run_if(resource_exists::<Loads<Model>>),
         )
+            .in_set(FarSystems)
             .after(Stage::Mirror)
             .after(CameraSystems)
             .before(Stage::Present),

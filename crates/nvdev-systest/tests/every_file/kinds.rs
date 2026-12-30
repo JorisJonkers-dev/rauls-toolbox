@@ -53,6 +53,7 @@ const fn kind(extension: &'static str, what: &'static str, by: By) -> Kind {
 const ESM: By = By::Data("nvdata-esm");
 const NIF: By = By::Data("nvdata-nif");
 const FACE: By = By::Data("nvdata-face");
+const FONT: By = By::Data("nvdata-font");
 const SOUND: By = By::Engine("nvengine-audio");
 const PE: By = By::Tool("nvdata-pe, for the mod manager");
 const FAR: By = By::Tool("lodwright, for distant land");
@@ -77,8 +78,8 @@ pub const KINDS: &[Kind] = &[
     kind("spt", "tree", By::Data("nvdata-tree")),
     kind("bik", "film", By::Nobody),
     kind("xml", "text outside the folder of menus", By::Nobody),
-    kind("fnt", "font", By::Nobody),
-    kind("tex", "picture of a font", By::Nobody),
+    kind("fnt", "font", FONT),
+    kind("tex", "picture of a font", FONT),
     kind("sdp", "shaders", By::Nobody),
     kind("vso", "shader", By::Nobody),
     kind("pso", "shader", By::Nobody),

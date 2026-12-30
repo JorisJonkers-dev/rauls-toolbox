@@ -92,7 +92,6 @@ fn start(plays: &[(u64, u32, Option<u32>)]) -> (RunningGame, SoundForms) {
         order: plugins.order().clone(),
         records: plugins.records(),
         schema: schema(),
-        plan_digest: [7; 32].into(),
         mods: Vec::new(),
         grants: Grants::new().with_everything(CommandSource::Lab),
         systems: vec![Box::new(script)],

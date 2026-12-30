@@ -22,8 +22,8 @@ In a checkout, in the folder `engine`:
 mise exec -- cargo run -p nvengine-app --example first_walk
 ```
 
-The first time it builds Bevy's renderer, which takes some minutes. Then a window opens with the first screen. **New game** leads
-into the village.
+The first time it builds Bevy's renderer, which takes some minutes. Then a window opens with the first screen. **New game**
+asks for the name of your character, and **Start** leads into the village.
 
 | | Keyboard and mouse | Controller |
 | --- | --- | --- |
@@ -34,7 +34,9 @@ into the village.
 | Talk to somebody, or take a thing | E | left button |
 | Go on in a conversation, use a part of a menu | Enter, or the left mouse button | lower button |
 | Go to another answer or part | arrows, or the mouse | directions or left stick |
+| Let whoever you look at fall down (see [falling bodies](engine-falling-bodies.md)) | K | |
 | Leave a conversation, open or leave the pause | Escape | right button; Start for the pause |
+| Save without a menu, load the newest save | F5, F9 | |
 
 The mouse stays in the window while you play, and is free in every menu and when you go to another window.
 
@@ -51,7 +53,8 @@ Words after `--` change the run:
 | `--look new-vegas`, `--look fallout-3`, `--look plain` | The menus have this look. In such a run no setting is kept. |
 | `--hour 19` | A new game begins at this hour, from 0 to 24, and not at nine in the morning. |
 | `--pictures <folder>` | Writes pictures of a walk through the village into a folder, without a window. |
-| `--measure` | Says how long a frame takes at 1920x1080, without a window: about 11 ms on a Radeon RX 7900 XTX, of which 4 ms wait for the graphics card. |
+| `--falls <folder>` | Writes how a person and a hound fall down into a folder, each as a row of pictures, without a window. |
+| `--measure` | Says how long a frame takes at 1920x1080, without a window: about 2.8 ms on a Radeon RX 7900 XTX with a Ryzen 7 5800X3D, of which 0.8 ms wait for the graphics card. The slowest of a hundred is 3.4 ms. |
 
 ### The way through the quest
 
@@ -67,8 +70,9 @@ You can find the clapper first and bring it later. In the evening two people at 
 - While you are in the pause, in the settings or in a conversation, the world rests: the clock stands, nobody walks, and
   nothing falls. It is the simulation that rests, and not only the picture. A game that was saved in the pause goes on when it is
   loaded.
-- **Save game** in the pause menu writes one save, and the next one takes its place. **Load game** leads to it, and so does **Continue**
-  in the main menu, also after the program was closed. **Resume** in the pause menu only leaves it. The save and the settings
+- **Save game** in the pause menu saves the game, and F5 does it without a menu. **Load game** shows
+  [your characters and their saves](characters-and-saves.md), and **Continue** in the main menu goes on with the last one, also after the
+  program was closed. **Resume** in the pause menu only leaves it. The saves and the settings
   lie in the folder `nvengine-first-walk` in the folder for temporary files, and the program names it.
 - A new game begins on 1 January 2000, the day of a world to which nobody gave one. An original game begins on its own day. An
   hour of the village passes in two minutes, and the sun, the moon and the stars stand where they really stand at that hour; see
@@ -82,7 +86,7 @@ You can find the clapper first and bring it later. In the evening two people at 
   them count.
 - The people of the village stand. They do not walk, and doors that lead into another room come with #568 too.
 - A thing behind a wall can be meant when it is near enough.
-- There is one save and no list of saves, no journal and no list of what you carry.
+- There is no journal and no list of what you carry.
 - While a game begins or is loaded the picture stands still for a moment on [the loading screen](loading-screens.md): what makes the
   game does not let the window draw in between.
 - An original game cannot be started yet. The launch plan gives its plugins, its files, its settings and

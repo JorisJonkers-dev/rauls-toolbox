@@ -27,7 +27,7 @@ const SIZE: [u32; 2] = [1600, 900];
 const MEASURED: usize = 600;
 
 /// The player in the village after the first screen, with everything that is seen from the gate.
-fn enters(village: &Saltwell, [width, height]: [u32; 2]) -> Hands {
+pub fn enters(village: &Saltwell, [width, height]: [u32; 2]) -> Hands {
     let mut hands = Hands::on(village.play.clone(), Some(Target::Memory { width, height }));
     shows_the_menus(&mut hands.app);
     walk::begins(&mut hands, "new-game");

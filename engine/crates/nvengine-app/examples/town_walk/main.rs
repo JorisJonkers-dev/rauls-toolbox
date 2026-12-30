@@ -9,10 +9,14 @@ mod album;
 mod folder;
 mod game;
 mod guide;
+#[path = "../first_walk/hands.rs"]
+#[expect(dead_code, reason = "some of it is for a walk")]
+mod hands;
 mod index;
 mod kinds;
 mod letters;
 mod lines;
+mod menus;
 mod numbers;
 mod pictures;
 mod places;
@@ -20,6 +24,7 @@ mod png;
 mod rays;
 mod shown;
 mod stage;
+mod systems;
 #[cfg(test)]
 mod tests;
 mod tour;
@@ -30,7 +35,7 @@ use std::process::ExitCode;
 
 use bevy::app::AppExit;
 use bevy::ecs::world::World;
-use bevy::window::{PresentMode, Window, WindowResolution};
+use bevy::window::{Window, WindowResolution};
 use nvengine_app::Play;
 use nvengine_looks::{LOOK, Look, Quality};
 use nvengine_render_wgpu::{Target, adapter};
@@ -50,6 +55,7 @@ Without words: a window that begins with the first screen.
 --sheet <folder>     writes every view, and a sheet with all of them; with --around every side of the piece, and a sheet
 --around <piece>     one piece of the town on a grey ground, from eight sides and from near. A piece is the name of its file, such as
                      houses/wall_2_window_worn. Without a state it is every state, and part of a name is all that have it
+--menus              writes the menus into the folder of --sheet, from the first screen to the settings
 --numbers            says what a frame of every view costs, or of the one of --view, at 2560x1440 and at 1920x1080
 --hour <0 to 24>     the hour of the pictures of a piece, instead of 10
 --size <1920x1080>   the size of each picture, or the one at which the numbers are made
@@ -63,9 +69,14 @@ With --game:
 --look <degrees>     where to look from there, clockwise from the north
 --sheet <folder>     writes the pictures with their numbers, and a page that shows them. --picture <file> writes one
 --what <x>,<y>       says which things are in this pixel of the first picture
---kinds              says how much of a picture each way to look makes, and writes it without each of them";
+--kinds              says how much of a picture each way to look makes, and writes it without each of them
+--systems            says how long each system takes in a frame. That needs a program built with `--features systems`";
 
 /// What the words on the command line say.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is a word that is there or not"
+)]
 #[derive(Debug, Clone, PartialEq)]
 struct Words {
     folder: PathBuf,
@@ -76,6 +87,8 @@ struct Words {
     /// Pixels of which somebody wants to know what is in them.
     what: Vec<[u32; 2]>,
     kinds: bool,
+    menus: bool,
+    systems: bool,
     view: Option<String>,
     around: Option<String>,
     picture: Option<PathBuf>,
@@ -124,6 +137,8 @@ impl Words {
             tour: None,
             what: Vec::new(),
             kinds: false,
+            menus: false,
+            systems: false,
             view: None,
             around: None,
             picture: None,
@@ -136,12 +151,15 @@ impl Words {
             set: Vec::new(),
         };
         while let Some(word) = words.next() {
-            if word == "--numbers" {
-                all.numbers = true;
-                continue;
-            }
-            if word == "--kinds" {
-                all.kinds = true;
+            let switch = match word.as_str() {
+                "--numbers" => Some(&mut all.numbers),
+                "--menus" => Some(&mut all.menus),
+                "--systems" => Some(&mut all.systems),
+                "--kinds" => Some(&mut all.kinds),
+                _ => None,
+            };
+            if let Some(switch) = switch {
+                *switch = true;
                 continue;
             }
             let value = words.next()?;
@@ -190,22 +208,35 @@ impl Words {
                 _ => return None,
             }
         }
-        let writes = all.picture.is_some() || all.sheet.is_some();
+        all.is_whole().then_some(all)
+    }
+
+    /// Whether these words belong together.
+    fn is_whole(&self) -> bool {
+        let writes = self.picture.is_some() || self.sheet.is_some();
         // A piece is only seen in pictures, a picture is of a piece or of a view, and only views have numbers.
-        let is_whole = match (&all.around, &all.view, &all.picture) {
-            _ if is_game => {
-                let is_of_a_town = all.around.is_some() || all.view.is_some() || all.numbers;
-                let asks = all.kinds || !all.what.is_empty();
-                !is_of_a_town && (writes || !asks) && (all.at.is_none() || all.tour.is_none())
+        match (&self.around, &self.view, &self.picture) {
+            _ if self.menus => {
+                let is_of_something_else = self.around.is_some() || self.view.is_some();
+                let asks = self.numbers
+                    || self.kinds
+                    || self.systems
+                    || self.tour.is_some()
+                    || !self.what.is_empty();
+                self.sheet.is_some() && !is_of_something_else && !asks
             }
-            _ if all.at.is_some() || all.tour.is_some() => false,
-            _ if all.kinds || !all.what.is_empty() => false,
-            _ if all.numbers => all.around.is_none() && !writes,
+            _ if self.game.is_some() => {
+                let is_of_a_town = self.around.is_some() || self.view.is_some() || self.numbers;
+                let asks = self.kinds || self.systems || !self.what.is_empty();
+                !is_of_a_town && (writes || !asks) && (self.at.is_none() || self.tour.is_none())
+            }
+            _ if self.at.is_some() || self.tour.is_some() => false,
+            _ if self.kinds || self.systems || !self.what.is_empty() => false,
+            _ if self.numbers => self.around.is_none() && !writes,
             (Some(_), view, _) => view.is_none() && writes,
             (None, None, Some(_)) => false,
             _ => true,
-        };
-        is_whole.then_some(all)
+        }
     }
 }
 
@@ -221,6 +252,12 @@ fn main() -> ExitCode {
         return ExitCode::FAILURE;
     };
     println!("Drawing with {adapter}.");
+    if words.systems
+        && let Err(why) = systems::listen()
+    {
+        eprintln!("{why}");
+        return ExitCode::FAILURE;
+    }
     match run(&words) {
         Ok(code) => code,
         Err(why) => {
@@ -235,6 +272,10 @@ fn run(words: &Words) -> Result<ExitCode, String> {
     std::fs::create_dir_all(&home).map_err(|error| format!("{}: {error}", home.display()))?;
     if let Some(mods) = &words.game {
         let town = Town::of_game(&words.folder, mods, &home)?;
+        if words.menus {
+            menus::write(&town, words)?;
+            return Ok(ExitCode::SUCCESS);
+        }
         if words.picture.is_some() || words.sheet.is_some() {
             album::of_game(&town, words)?;
             return Ok(ExitCode::SUCCESS);
@@ -242,7 +283,9 @@ fn run(words: &Words) -> Result<ExitCode, String> {
         return window(town, words, &home);
     }
     let town = Town::open(&words.folder, &home)?;
-    if let Some(piece) = &words.around {
+    if words.menus {
+        menus::write(&town, words)?;
+    } else if let Some(piece) = &words.around {
         pictures::around(&town, piece, words)?;
     } else if words.numbers {
         pictures::numbers(&town, words)?;
@@ -268,7 +311,6 @@ fn window(mut town: Town, words: &Words, home: &Path) -> Result<ExitCode, String
     let window = Window {
         title: town.play.name.clone(),
         resolution: WindowResolution::new(width, height),
-        present_mode: PresentMode::AutoVsync,
         ..Window::default()
     };
     let mut app = shown::program(town.play.clone(), Target::Window(Box::new(window)));
@@ -331,11 +373,17 @@ mod words {
             (at.space, at.place, at.look),
             (space, [1.0, -2.0, 3.5], Some(90.0))
         );
-        let asks = words("--game folder --tour 3 --sheet out --what 960,540 --kinds").unwrap();
+        let asks = words("--game folder --tour 3 --sheet out --what 960,540 --kinds --systems");
+        let asks = asks.unwrap();
+        assert!(asks.kinds && asks.systems);
         assert_eq!((asks.tour, asks.what), (Some(3), vec![[960, 540]]));
+        let menus = words("--game folder --mods one --menus --sheet out").unwrap();
+        assert!(menus.menus && words("town --sheet out --menus").is_some());
         for wrong in [
             "",
             "--view junction",
+            "town --menus",
+            "town --menus --sheet out --view junction",
             "town --view",
             "town --picture file.png",
             "town --around houses/wall_2",
@@ -348,6 +396,7 @@ mod words {
             "town --mods mod",
             "town --tour 3 --sheet out",
             "town --sheet out --kinds",
+            "town --sheet out --systems",
             "town --set graphics.bloom",
             "--game",
             "--game folder --view junction",

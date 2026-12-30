@@ -721,10 +721,12 @@ dependencies = [
  "indexmap",
  "log",
  "nonmax",
+ "rand",
  "serde",
  "slotmap",
  "smallvec",
  "thiserror 2.0.21",
+ "tracing",
  "variadics_please",
 ]
 
@@ -3393,6 +3395,58 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
 
 [[package]]
+name = "jiff"
+version = "1.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9d5393684dfd5427b4d4082e58d89fcbf1d7ed781ccb099fa4abd2274a77c2ec"
+dependencies = [
+ "jiff-core",
+ "jiff-static",
+ "jiff-tzdb-platform",
+ "log",
+ "portable-atomic",
+ "portable-atomic-util",
+ "serde_core",
+ "windows-link 0.2.1",
+]
+
+[[package]]
+name = "jiff-core"
+version = "1.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b1f918f02a7e79250969f68b51dd20caaf737427f9d48d66067690338cbce62c"
+dependencies = [
+ "log",
+]
+
+[[package]]
+name = "jiff-static"
+version = "1.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b59343d353d716f83000dd6cb7aad197cdb44001e4ada78d71f93d4e57bb851b"
+dependencies = [
+ "jiff-core",
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
+]
+
+[[package]]
+name = "jiff-tzdb"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "12e71a1b68a875a44a33bb7a1dd84392cb77145a3367a552a3cfe6a4f5cf3afc"
+
+[[package]]
+name = "jiff-tzdb-platform"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "dc65b284afcfa8f6cf189c7274c805505314a7ab975c60e1f548bff56525420e"
+dependencies = [
+ "jiff-tzdb",
+]
+
+[[package]]
 name = "jni"
 version = "0.22.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4122,6 +4176,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvdata-font"
+version = "0.0.0"
+dependencies = [
+ "nvdata-text",
+ "workspace-hack",
+]
+
+[[package]]
 name = "nvdata-inflate"
 version = "0.0.0"
 dependencies = [
@@ -4243,6 +4305,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "nvdiag-core"
+version = "0.0.0"
+dependencies = [
+ "nvdiag-contract",
+ "regex",
+ "serde_json",
+ "workspace-hack",
+]
+
+[[package]]
 name = "nvdiag-log"
 version = "0.0.0"
 dependencies = [
@@ -4308,12 +4380,15 @@ version = "0.0.0"
 dependencies = [
  "bevy",
  "flate2",
+ "jiff",
  "nvdata-esm",
  "nvdata-ini",
+ "nvdata-lod",
  "nvdata-nif",
  "nvdata-resolve",
  "nvdata-testkit",
  "nvdiag-contract",
+ "nvdiag-core",
  "nvdiag-log",
  "nvengine-actors",
  "nvengine-assets",
@@ -4331,9 +4406,11 @@ dependencies = [
  "nvengine-testkit",
  "nvengine-ui",
  "nvengine-ui-bevy",
+ "nvengine-wgpu-far",
  "nvengine-wgpu-particles",
  "nvengine-wgpu-plants",
  "nvengine-wgpu-screen",
+ "nvengine-wgpu-water",
  "nvengine-world",
  "nvplay-contract",
  "nvsim-actors",
@@ -4341,6 +4418,7 @@ dependencies = [
  "nvsim-dialogue",
  "nvsim-game",
  "nvsim-items",
+ "nvsim-physics",
  "nvsim-quests",
  "nvsim-save",
  "nvsim-testkit",
@@ -4350,6 +4428,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tracing",
+ "wgpu",
 ]
 
 [[package]]
@@ -4360,6 +4439,7 @@ dependencies = [
  "nvdata-bsa",
  "nvdata-dds",
  "nvdata-face",
+ "nvdata-font",
  "nvdata-nif",
  "nvdata-testkit",
  "nvdata-vfs",
@@ -4693,6 +4773,7 @@ dependencies = [
  "nvengine-mirror",
  "nvengine-render",
  "nvengine-settings",
+ "nvengine-ui",
  "nvengine-world",
  "nvplay-contract",
  "nvsim-actors",
@@ -4733,6 +4814,7 @@ name = "nvengine-ui"
 version = "0.0.0"
 dependencies = [
  "nvbase-discover",
+ "nvdata-font",
  "nvdata-ini",
  "nvdata-menu",
  "nvdata-resolve",
@@ -4753,6 +4835,7 @@ dependencies = [
  "bevy",
  "image",
  "nvbase-digest",
+ "nvdata-font",
  "nvdata-testkit",
  "nvengine-app",
  "nvengine-assets",
@@ -4793,6 +4876,22 @@ dependencies = [
  "serde",
  "toml",
  "tracing",
+]
+
+[[package]]
+name = "nvengine-wgpu-far"
+version = "0.0.0"
+dependencies = [
+ "bevy",
+ "nvdata-lod",
+ "nvdata-nif",
+ "nvdata-resolve",
+ "nvdata-testkit",
+ "nvengine-assets",
+ "nvengine-render",
+ "nvengine-render-wgpu",
+ "nvengine-wgpu-seam",
+ "nvengine-world",
 ]
 
 [[package]]
@@ -4854,6 +4953,7 @@ name = "nvengine-wgpu-preview"
 version = "0.0.0"
 dependencies = [
  "bevy",
+ "nvdata-lod",
  "nvdata-nif",
  "nvdata-resolve",
  "nvdata-testkit",
@@ -4870,6 +4970,7 @@ dependencies = [
  "nvengine-testkit",
  "nvengine-ui",
  "nvengine-ui-bevy",
+ "nvengine-wgpu-far",
  "nvengine-wgpu-particles",
  "nvengine-wgpu-plants",
  "nvengine-wgpu-screen",
@@ -4922,6 +5023,7 @@ name = "nvengine-wgpu-water"
 version = "0.0.0"
 dependencies = [
  "bevy",
+ "nvdata-dds",
  "nvdata-land",
  "nvdata-resolve",
  "nvdata-testkit",
@@ -5085,7 +5187,6 @@ dependencies = [
 name = "nvsim-game"
 version = "0.0.0"
 dependencies = [
- "nvbase-digest",
  "nvbase-discover",
  "nvdata-nif",
  "nvdata-records",
@@ -5244,6 +5345,7 @@ version = "0.0.0"
 dependencies = [
  "nvbase-digest",
  "nvdata-land",
+ "nvdata-nif",
  "nvdata-records",
  "nvdata-resolve",
  "nvdata-script",

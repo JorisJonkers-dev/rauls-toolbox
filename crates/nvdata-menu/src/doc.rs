@@ -175,12 +175,12 @@ impl MenuDoc {
 
     /// The elements at the top, in the order of the file. In a menu they include those beside it, which belong to
     /// nothing: begin at [`menu`](Self::menu) there.
-    pub fn top(&self) -> impl Iterator<Item = Element<'_>> {
+    pub fn top(&self) -> impl Iterator<Item = Element<'_>> + Clone {
         self.between(0, self.size())
     }
 
     /// Every element, each before those in it.
-    pub fn elements(&self) -> impl Iterator<Item = Element<'_>> {
+    pub fn elements(&self) -> impl Iterator<Item = Element<'_>> + Clone {
         (0..self.size()).map(|at| Element { doc: self, at })
     }
 
@@ -230,7 +230,7 @@ impl MenuDoc {
         u32::try_from(self.nodes.len()).unwrap_or(u32::MAX)
     }
 
-    fn between(&self, first: u32, end: u32) -> impl Iterator<Item = Element<'_>> {
+    fn between(&self, first: u32, end: u32) -> impl Iterator<Item = Element<'_>> + Clone {
         let mut at = first;
         std::iter::from_fn(move || {
             (at < end).then(|| {
@@ -325,7 +325,7 @@ impl<'a> Element<'a> {
     }
 
     /// The elements directly in it.
-    pub fn children(self) -> impl Iterator<Item = Element<'a>> {
+    pub fn children(self) -> impl Iterator<Item = Element<'a>> + Clone {
         self.doc.between(self.at + 1, self.node().end)
     }
 

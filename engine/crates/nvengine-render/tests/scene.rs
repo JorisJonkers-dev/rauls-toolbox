@@ -12,7 +12,6 @@ use bevy::ecs::resource::Resource;
 use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::system::ResMut;
 use bevy::math::{Quat, Vec3};
-use bevy::transform::components::Transform;
 use nvdata_resolve::FormId;
 use nvengine_loop::{Deltas, Frame, LoopPlugins, Stage};
 use nvengine_mirror::{MirrorIndices, MirrorPlugins};
@@ -23,7 +22,7 @@ use nvengine_render::{
 };
 use nvengine_testkit::person::{ARMS, Stance, person};
 use nvengine_testkit::{DigestBackend, Digests, made_up_sky};
-use nvengine_world::{CameraSpace, WorldPlugins};
+use nvengine_world::{CameraSpace, Stands, WorldPlugins};
 use nvsim_core::{EventSeq, ProjectionDelta, Tick};
 use nvsim_world::rows::reference::ReferenceRow;
 use nvsim_world::{Position, Size, Space, Turn};
@@ -258,7 +257,7 @@ fn a_mesh_is_drawn_where_the_entity_of_its_reference_stands() {
     let drawn = from.unwrap().place.lerp(to.unwrap().place, scene.fraction);
     assert_eq!(drawn, Vec3::X * 1.5);
     let entity = app.world().resource::<MirrorIndices>().entity(id.0);
-    let place = app.world().get::<Transform>(entity.unwrap()).unwrap();
+    let Stands(place) = app.world().get::<Stands>(entity.unwrap()).unwrap();
     assert_eq!(place.translation, drawn);
 }
 
@@ -294,7 +293,7 @@ fn a_mesh_is_turned_and_as_large_as_the_entity_of_its_reference() {
     let half = from.rotation.slerp(to.rotation, scene.fraction);
     assert!(half.abs_diff_eq(Quat::from_rotation_y(-45_f32.to_radians()), 1e-6));
     let entity = app.world().resource::<MirrorIndices>().entity(id(1));
-    let place = app.world().get::<Transform>(entity.unwrap()).unwrap();
+    let Stands(place) = app.world().get::<Stands>(entity.unwrap()).unwrap();
     assert!(place.rotation.abs_diff_eq(half, 1e-6), "{place:?}");
     assert_eq!(place.scale, Vec3::splat(2.5));
 }

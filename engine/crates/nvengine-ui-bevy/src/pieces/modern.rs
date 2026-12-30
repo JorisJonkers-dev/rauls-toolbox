@@ -26,13 +26,16 @@ pub const INSIDE: f32 = drawn(24.0);
 /// The room between two entries below each other.
 pub const BETWEEN: f32 = drawn(3.0);
 /// The frame around a row with the focus.
-const FRAME: f32 = drawn(2.0);
+pub const FRAME: f32 = drawn(2.0);
 /// The line around a box and between what is in it.
-const LINE: f32 = drawn(1.0);
+pub const LINE: f32 = drawn(1.0);
+/// The line between what is said about a part and what is known about it. On a screen that is 720 high it is one whole pixel, because a
+/// thinner one is gone wherever its two ends come onto the same pixel.
+const RULE: f32 = drawn(1.5);
 /// How high a line of text is, as a part of its letters.
 const LINE_OF_TEXT: f32 = 1.35;
 /// The room between a label and its control.
-const GAP: f32 = drawn(24.0);
+pub const GAP: f32 = drawn(24.0);
 
 impl Build<'_> {
     /// Words with these letters. More than so many lines of this length end with three dots. With no lines there are as many
@@ -45,10 +48,15 @@ impl Build<'_> {
         lines: u16,
         (font, letters): (Font, Colour),
     ) -> usize {
-        // A title is in large letters, whoever wrote it.
-        let is_title = font == Font::Heading;
+        // A title is in large letters, whoever wrote it. In the look of a game its names can have the same font.
+        let theme = self.theme;
+        let is_worn = theme.worn && font == theme.title_font && size > 1.5 * theme.heading;
+        let is_title = font == Font::Heading || is_worn;
         let large = is_title.then(|| text.to_uppercase());
         let text = large.as_deref().unwrap_or(text);
+        if let Some(at) = self.in_its_letters(within, text, [size, room], lines, (font, letters)) {
+            return at;
+        }
         let knows = room.is_finite();
         let text = if !knows {
             text.into()
@@ -75,13 +83,39 @@ impl Build<'_> {
         at
     }
 
-    /// The letters of a part that has no focus.
-    fn letters_at_rest(&self, at: usize) -> Colour {
+    /// The letters of the name of a part.
+    pub(super) fn letters_at_rest(&self, at: usize) -> Colour {
         let part = &self.shown.tree.parts()[at];
-        if part.off || part.locked {
+        // The ground of the row with the focus is lighter in the look of a game, and so are all letters on it.
+        if self.theme.worn && self.shown.focus == Some(at) {
+            self.theme.bright
+        } else if part.off || part.locked {
             self.theme.faint
         } else {
             self.theme.letters
+        }
+    }
+
+    /// The letters of the value of a part. In the look of a game they are a little brighter than its name.
+    pub(super) fn letters_of_a_value(&self, at: usize) -> Colour {
+        /// So much, in percent of the way to white.
+        const BRIGHTER: u8 = 20;
+        let part = &self.shown.tree.parts()[at];
+        let is_plain = !self.theme.worn || part.off || part.locked;
+        if is_plain || self.shown.focus == Some(at) {
+            self.letters_at_rest(at)
+        } else {
+            self.theme.accent.lighter(BRIGHTER)
+        }
+    }
+
+    /// The letters of the name and the value of a part. In the look of a game those of one that cannot be used have no glow.
+    pub(super) fn font_of(&self, at: usize) -> Font {
+        let part = &self.shown.tree.parts()[at];
+        if self.theme.worn && (part.off || part.locked) {
+            self.theme.filled
+        } else {
+            self.theme.strong
         }
     }
 
@@ -102,6 +136,9 @@ impl Build<'_> {
             border_radius: BorderRadius::all(px(theme.round)),
             ..beside(GAP)
         };
+        if theme.worn {
+            return self.worn_entry(within, at, text, node);
+        }
         let ground = match (has_focus, is_quiet) {
             (true, false) => theme.accent,
             // Nothing happens with it, and it is seen where the player is.
@@ -129,7 +166,7 @@ impl Build<'_> {
         let of_note = [drawn(20.0), f32::INFINITY];
         let mut room = self.room - 2.0 * INSIDE;
         if let Some(note) = &part.note {
-            room -= GAP + measure::width(theme.strong, of_note[0], note);
+            room -= GAP + self.wide(theme.strong, of_note[0], note);
         }
         // A sentence that somebody says goes on in the next line, so all of it is read.
         let words = self.written(row, text, [theme.plain, room.max(0.0)], 0, (font, letters));
@@ -150,7 +187,7 @@ impl Build<'_> {
 
     /// The row of a part with a value: its label, whether the value is another one than at first, and the box for the value on the
     /// right, which is so wide.
-    fn row(&mut self, within: usize, at: usize, wide: f32) -> usize {
+    pub(super) fn row(&mut self, within: usize, at: usize, wide: f32) -> usize {
         let theme = self.theme;
         let part = &self.shown.tree.parts()[at];
         let has_focus = self.shown.focus == Some(at);
@@ -173,6 +210,12 @@ impl Build<'_> {
             (true, true) => theme.faint,
         };
         self.pieces[row].border = colour(line);
+        if theme.worn {
+            self.pieces[row].border = Color::NONE;
+            if has_focus {
+                self.lines(row, FRAME, line);
+            }
+        }
         let label = Node {
             flex_grow: 1.0,
             flex_shrink: 1.0,
@@ -188,7 +231,11 @@ impl Build<'_> {
         } else {
             room
         };
-        let font = if has_focus { theme.strong } else { theme.font };
+        let font = if has_focus || theme.worn {
+            self.font_of(at)
+        } else {
+            theme.font
+        };
         let letters = self.letters_at_rest(at);
         let size = [theme.plain, room.max(0.0)];
         let words = self.written(label, part.kind.text(), size, 1, (font, letters));
@@ -218,23 +265,35 @@ impl Build<'_> {
 
     /// The value of a part, which is never longer than its room.
     fn value_of(&mut self, within: usize, at: usize, text: &str, room: f32) -> usize {
-        let letters = self.letters_at_rest(at);
-        let (size, font) = ([self.theme.plain, room], self.theme.strong);
+        let letters = self.letters_of_a_value(at);
+        let (size, font) = ([self.theme.plain, room], self.font_of(at));
         self.written(within, text, size, 1, (font, letters))
     }
 
     /// How wide a line in a row is.
     fn line_in_a_row(&self) -> f32 {
-        drawn(300.0).min(0.36 * self.room)
+        let share = if self.theme.worn { 0.32 } else { 0.36 };
+        drawn(300.0).min(share * self.room)
     }
 
     /// A line with a value beside it.
     pub fn row_with_a_line(&mut self, within: usize, at: usize, range: [i64; 3], text: &str) {
         let long = self.line_in_a_row();
-        let number = drawn(62.0).max(measure::width(self.theme.strong, self.theme.plain, text));
-        let control = self.row(within, at, long + drawn(24.0) + number);
-        self.pieces[control].node.column_gap = px(drawn(24.0));
-        self.slides(control, at, range, long);
+        // Beside a bar of a game there is room for its arrow, and its digits are wider.
+        let [gap, number] = if self.theme.worn {
+            [38.0, 58.0]
+        } else {
+            [24.0, 62.0]
+        }
+        .map(drawn);
+        let number = number.max(self.wide(self.theme.strong, self.theme.plain, text));
+        let control = self.row(within, at, long + gap + number);
+        self.pieces[control].node.column_gap = px(gap);
+        if self.theme.worn {
+            self.notches(control, at, range, long);
+        } else {
+            self.slides(control, at, range, long);
+        }
         let holder = Node {
             min_width: px(number),
             justify_content: JustifyContent::End,
@@ -303,6 +362,9 @@ impl Build<'_> {
         let [wide, high, knob] = [64.0, 34.0, 26.0].map(drawn);
         let theme = self.theme;
         let part = &self.shown.tree.parts()[at];
+        if theme.worn {
+            return self.worn_switch(within, at, on);
+        }
         let control = self.row(within, at, wide);
         let hole = Node {
             width: px(wide),
@@ -342,7 +404,7 @@ impl Build<'_> {
         let [arrow, high] = [18.0, 40.0].map(drawn);
         let widths = options
             .iter()
-            .map(|option| measure::width(theme.strong, theme.plain, option));
+            .map(|option| self.wide(theme.strong, theme.plain, option));
         // As wide as the longest one, so that the arrows stay where they are.
         let most = (0.42 * self.room).max(drawn(170.0));
         let wide = widths
@@ -356,17 +418,21 @@ impl Build<'_> {
             overflow: Overflow::visible(),
             ..beside(0.0)
         };
-        let paint = |is_there: bool| {
-            if is_there && is_used {
-                theme.quiet_letters
-            } else {
-                theme.track
-            }
+        let has_focus = self.shown.focus == Some(at);
+        let paint = |is_there: bool| match (is_there && is_used, theme.worn) {
+            (true, true) if has_focus => theme.bright,
+            (true, true) => theme.accent,
+            (true, false) => theme.quiet_letters,
+            (false, _) => theme.track,
         };
         let size = [drawn(30.0), f32::INFINITY];
         let before = self.put(Some(control), hits.clone());
-        let letters = (Font::Strong, paint(chosen > 0));
-        self.written(before, "\u{2039}", size, 1, letters);
+        if theme.worn {
+            self.arrow(before, false, None, paint(chosen > 0));
+        } else {
+            let letters = (Font::Strong, paint(chosen > 0));
+            self.written(before, "\u{2039}", size, 1, letters);
+        }
         let middle = Node {
             width: px(wide),
             justify_content: JustifyContent::Center,
@@ -375,8 +441,12 @@ impl Build<'_> {
         let middle = self.put(Some(control), middle);
         self.value_of(middle, at, &options[chosen], wide);
         let after = self.put(Some(control), hits);
-        let letters = (Font::Strong, paint(chosen + 1 < options.len()));
-        self.written(after, "\u{203a}", size, 1, letters);
+        let is_there = chosen + 1 < options.len();
+        if theme.worn {
+            self.arrow(after, true, None, paint(is_there));
+        } else {
+            self.written(after, "\u{203a}", size, 1, (Font::Strong, paint(is_there)));
+        }
         if !self.is_below {
             self.pieces[before].spot = Some(Spot::Before(part.id.clone()));
         }
@@ -405,6 +475,14 @@ impl Build<'_> {
             theme.line
         };
         self.pieces[hole].border = colour(line);
+        if theme.worn {
+            self.pieces[hole].border = Color::NONE;
+            self.lines(
+                hole,
+                LINE,
+                if has_focus { theme.accent } else { theme.line },
+            );
+        }
         let room = wide - drawn(30.0);
         match writing {
             // All of it, however long it is: he sees what he writes.
@@ -446,7 +524,7 @@ impl Build<'_> {
         let large = [drawn(54.0), f32::INFINITY];
         self.written(numbers, &number, large, 1, (Font::Heading, theme.letters));
         let of = self.shown.texts.out_of.replace("{number}", &grouped(most));
-        let wide = measure::width(Font::Heading, large[0], &number);
+        let wide = self.wide(Font::Heading, large[0], &number);
         let size = [drawn(24.0), room - wide - drawn(9.0)];
         self.written(numbers, &of, size, 1, (theme.font, theme.quiet_letters));
         let line = self.put(Some(tile), beside(0.0));
@@ -486,11 +564,15 @@ impl Build<'_> {
     pub fn text_in_a_box(&mut self, within: usize, at: usize, text: &str, look: Look) {
         let theme = self.theme;
         let dressed = self.is_dressed(at);
+        if theme.worn && look == Look::Heading && !dressed {
+            self.worn_heading(within, text);
+            return;
+        }
         let inside = if dressed { 0.0 } else { INSIDE };
         let room = (self.room - 2.0 * inside).max(0.0);
         let (size, font, letters) = match look {
             Look::Written => (theme.title, theme.strong, theme.letters),
-            Look::Title => (theme.title, Font::Heading, theme.letters),
+            Look::Title => (theme.title, theme.title_font, theme.letters),
             Look::Heading => (theme.heading, theme.strong, theme.accent),
             Look::Quiet if !dressed => (theme.quiet, theme.font, theme.quiet_letters),
             Look::Warning => (theme.plain, theme.font, theme.warning),
@@ -511,12 +593,19 @@ impl Build<'_> {
             _ if self.is_before_a_button(at) => [drawn(6.0), drawn(22.0)],
             _ => [drawn(6.0); 2],
         };
-        self.pieces[words].node.padding = UiRect {
+        let around = UiRect {
             left: px(INSIDE),
             right: px(INSIDE),
             top: px(above),
             bottom: px(under),
         };
+        let words = &mut self.pieces[words];
+        if words.written.is_some() {
+            // This box is as large as its letters.
+            words.node.margin = around;
+        } else {
+            words.node.padding = around;
+        }
     }
 
     /// Whether the next part below this one is a button, or begins with one as the answers of a conversation do.
@@ -538,11 +627,11 @@ impl Build<'_> {
     }
 
     /// The name of a page. That of the one that is shown is full of the accent.
-    pub fn tab(&mut self, within: usize, at: usize, is_shown: bool, room: f32) {
+    fn tab(&mut self, within: usize, at: usize, is_shown: bool, [room, inside]: [f32; 2]) {
         let theme = self.theme;
         let has_focus = self.shown.focus == Some(at);
         let node = Node {
-            padding: UiRect::axes(px(TAB_INSIDE - FRAME), px(drawn(10.0))),
+            padding: UiRect::axes(px(inside - FRAME), px(drawn(10.0))),
             border: UiRect::all(px(FRAME)),
             border_radius: BorderRadius::all(px(theme.round)),
             ..beside(0.0)
@@ -555,7 +644,11 @@ impl Build<'_> {
         let name = self.filled(within, node, ground);
         // The frame says that the focus is up here and not on the page.
         let line = if has_focus { theme.bright } else { ground };
-        self.pieces[name].border = colour(line);
+        if theme.worn && has_focus {
+            self.lines(name, FRAME, line);
+        } else {
+            self.pieces[name].border = colour(line);
+        }
         self.told(name, at);
         let letters = if is_shown {
             theme.on_accent
@@ -564,7 +657,8 @@ impl Build<'_> {
         };
         let text = self.shown.tree.parts()[at].kind.text();
         let size = [theme.plain, room];
-        self.written(name, text, size, 1, (theme.strong, letters));
+        let font = if is_shown { theme.filled } else { theme.strong };
+        self.written(name, text, size, 1, (font, letters));
     }
 
     /// The names of the pages beside each other, between the keys that lead to the one before and to the next. When there is no
@@ -585,15 +679,23 @@ impl Build<'_> {
         let mut room = self.room;
         for key in [&keys.previous, &keys.next] {
             if is_seen(key) {
-                room -= key_width(key) + drawn(18.0) + BETWEEN;
+                room -= self.key_width(key) + drawn(18.0) + BETWEEN;
             }
         }
         let widths = names.iter().map(|&name| {
             let text = parts[name].kind.text();
-            let text = measure::width(theme.strong, theme.plain, text);
-            text.min(LONGEST) + 2.0 * TAB_INSIDE + BETWEEN
+            self.wide(theme.strong, theme.plain, text).min(LONGEST)
         });
-        let widths: Vec<_> = widths.collect();
+        let mut widths: Vec<_> = widths.collect();
+        // On a narrow screen they come closer to each other before one of them is left out.
+        #[expect(clippy::cast_precision_loss, reason = "a menu has not so many pages")]
+        let many = names.len().max(1) as f32;
+        // A little less than there is, or the last one has no room when the numbers are rounded.
+        let free = room - widths.iter().sum::<f32>() - many * BETWEEN - 0.1;
+        let inside = (free / many / 2.0).clamp(LEAST_TAB_INSIDE, TAB_INSIDE);
+        for width in &mut widths {
+            *width += 2.0 * inside + BETWEEN;
+        }
         let shown = names.iter().position(|&name| name == page);
         let seen = around(&widths, shown.unwrap_or_default(), room);
         if is_seen(&keys.previous) {
@@ -601,7 +703,7 @@ impl Build<'_> {
             self.pieces[cap].node.margin = UiRect::right(px(drawn(18.0)));
         }
         for &name in &names[seen] {
-            self.tab(row, name, name == page, LONGEST);
+            self.tab(row, name, name == page, [LONGEST, inside]);
         }
         if is_seen(&keys.next) {
             let cap = self.cap(row, &keys.next);
@@ -622,10 +724,30 @@ impl Build<'_> {
             ..beside(drawn(6.0))
         };
         let cap = self.filled(within, node, theme.focus);
-        self.pieces[cap].border = colour(theme.track);
-        let size = [CAP_LETTERS, f32::INFINITY];
-        self.written(cap, name, size, 1, (font_of_a_key(name), theme.letters));
+        if theme.worn {
+            self.pieces[cap].node.border_radius = BorderRadius::ZERO;
+            self.lines(cap, LINE, theme.line);
+        } else {
+            self.pieces[cap].border = colour(theme.track);
+        }
+        let (font, size) = self.letters_of_a_key(name);
+        self.written(cap, name, [size, f32::INFINITY], 1, (font, theme.letters));
         cap
+    }
+
+    /// Which letters are on a key, and how large they are: the arrows look better in one than beside others.
+    fn letters_of_a_key(&self, name: &str) -> (Font, f32) {
+        match (name.is_ascii(), self.theme.worn) {
+            (true, false) => (Font::Strong, CAP_LETTERS),
+            (true, true) => (self.theme.font, CAP_LETTERS * self.theme.letter),
+            (false, _) => (Font::Plain, CAP_LETTERS),
+        }
+    }
+
+    fn key_width(&self, name: &str) -> f32 {
+        let (font, size) = self.letters_of_a_key(name);
+        let words = self.wide(font, size, name);
+        (words + 2.0 * (CAP_INSIDE + LINE)).max(CAP)
     }
 
     /// Keys and what they do, beside each other. Those for which there is no room are left out.
@@ -644,9 +766,9 @@ impl Build<'_> {
             let keys: Vec<_> = hint.keys.iter().filter(|key| !key.is_empty()).collect();
             let caps: f32 = keys
                 .iter()
-                .map(|key| key_width(key) + drawn(5.0))
+                .map(|key| self.key_width(key) + drawn(5.0))
                 .sum::<f32>();
-            let words = measure::width(theme.font, size, &hint.does);
+            let words = self.wide(theme.font, size, &hint.does);
             left -= caps + drawn(6.0) + words + drawn(36.0);
             if keys.is_empty() || left < -drawn(36.0) {
                 continue;
@@ -661,16 +783,44 @@ impl Build<'_> {
         }
     }
 
+    /// The colour of the line around a box. The look like the original has one colour for everything.
+    pub(super) const fn line_of_a_box(&self) -> Colour {
+        if self.theme.modern {
+            self.theme.line
+        } else {
+            self.theme.accent
+        }
+    }
+
     /// A box with a thin line around it.
     pub(super) fn panel(&mut self, within: usize, node: Node, round: f32, ground: Colour) -> usize {
+        let panel = self.panel_without_lines(within, node, round, ground);
+        self.lines_of_a_panel(panel);
+        panel
+    }
+
+    fn panel_without_lines(
+        &mut self,
+        within: usize,
+        node: Node,
+        round: f32,
+        ground: Colour,
+    ) -> usize {
+        let round = if self.theme.worn { 0.0 } else { round };
         let node = Node {
             border: UiRect::all(px(LINE)),
             border_radius: BorderRadius::all(px(round)),
             ..node
         };
-        let panel = self.filled(within, node, ground);
-        self.pieces[panel].border = colour(self.theme.line);
-        panel
+        self.filled(within, node, ground)
+    }
+
+    fn lines_of_a_panel(&mut self, panel: usize) {
+        if self.theme.worn {
+            self.lines(panel, FRAME, self.theme.line);
+        } else {
+            self.pieces[panel].border = colour(self.line_of_a_box());
+        }
     }
 
     /// The box that says everything about the part with the focus.
@@ -687,7 +837,8 @@ impl Build<'_> {
             ..at_place(place)
         };
         let round = about.round * unit.size;
-        let panel = self.panel(root, node, round, theme.ground);
+        let round = if theme.worn { 0.0 } else { round };
+        let panel = self.panel_without_lines(root, node, round, theme.ground);
         if let Some((picture, high)) = &about.picture {
             let rect = Rect {
                 left: 0.0,
@@ -704,6 +855,8 @@ impl Build<'_> {
             let holder = self.filled(panel, holder, theme.focus);
             self.picture(holder, rect, picture, unit, None);
         }
+        // Those of a game lie on the picture, and so they come after it.
+        self.lines_of_a_panel(panel);
         let inside = about.inside * unit.size;
         let node = Node {
             padding: UiRect {
@@ -737,12 +890,16 @@ impl Build<'_> {
             return;
         }
         let rule = Node {
-            height: px(LINE),
-            margin: UiRect::vertical(px(drawn(22.0))),
+            height: px(RULE),
+            margin: UiRect::vertical(px(0.6875 * inside)),
             flex_shrink: 0.0,
             ..Node::DEFAULT
         };
-        self.filled(all, rule, theme.line);
+        if theme.worn {
+            self.rule(all, rule);
+        } else {
+            self.filled(all, rule, self.line_of_a_box());
+        }
         let row = Node {
             align_items: AlignItems::Start,
             // Facts that have no room beside the others go on below them.
@@ -766,24 +923,12 @@ impl Build<'_> {
 
 /// How far the name of a page is from the ends of its bar.
 const TAB_INSIDE: f32 = drawn(26.0);
+/// The same where there is hardly enough room for all of them.
+const LEAST_TAB_INSIDE: f32 = drawn(10.0);
 /// How high a key is, and how wide at least.
 const CAP: f32 = drawn(34.0);
 const CAP_INSIDE: f32 = drawn(9.0);
 const CAP_LETTERS: f32 = drawn(18.0);
-
-/// Which letters are on a key: the arrows look better in one than beside others.
-fn font_of_a_key(name: &str) -> Font {
-    if name.is_ascii() {
-        Font::Strong
-    } else {
-        Font::Plain
-    }
-}
-
-fn key_width(name: &str) -> f32 {
-    let words = measure::width(font_of_a_key(name), CAP_LETTERS, name);
-    (words + 2.0 * (CAP_INSIDE + LINE)).max(CAP)
-}
 
 /// The value that a part has now, as the player reads it.
 fn now(kind: &Kind, on: &str, off: &str) -> Option<String> {

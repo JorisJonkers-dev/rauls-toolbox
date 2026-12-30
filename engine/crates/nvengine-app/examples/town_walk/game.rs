@@ -15,8 +15,6 @@ use nvdata_ini::Ini;
 use nvplay_contract::game::{DEFAULT_INI, Game, Played};
 use nvplay_contract::plan::LaunchPlan;
 
-use crate::folder::{files_in, plan};
-
 /// The launch plan of a game and of the mods over it, of which the last one wins.
 pub fn plan_of(folder: &Path, mods: &[PathBuf], home: &Path) -> Result<LaunchPlan, String> {
     let absolute = |path: &Path| std::path::absolute(path).map_err(|error| error.to_string());
@@ -47,9 +45,10 @@ pub fn plan_of(folder: &Path, mods: &[PathBuf], home: &Path) -> Result<LaunchPla
         files.next().unwrap_or_default()
     });
 
-    let listed = data
-        .parent()
-        .map(|folder| listed(&folder.join(DEFAULT_INI)));
+    // The menus have their fonts and their colours from it too.
+    let ini = data.parent().map(|folder| folder.join(DEFAULT_INI));
+    let ini = ini.filter(|ini| ini.is_file());
+    let listed = ini.as_deref().map(listed);
     let mut found = Vec::new();
     for folder in folders() {
         found.extend(
@@ -63,7 +62,55 @@ pub fn plan_of(folder: &Path, mods: &[PathBuf], home: &Path) -> Result<LaunchPla
     let games = Played::with(game, &plugins).games.to_vec();
     let folders = folders().cloned().collect();
     let plan = plan(folders, archives, plugins, home);
-    Ok(LaunchPlan { games, ..plan }.sealed())
+    let inis = ini.iter().map(|ini| ini.to_string_lossy().into_owned());
+    let inis = inis.collect();
+    Ok(LaunchPlan {
+        games,
+        inis,
+        ..plan
+    }
+    .sealed())
+}
+
+/// The launch plan of these folders. The archives come before the loose files, as in a game, and are here in the order in which
+/// it loads them. Of two with the same file the one that is loaded first wins, and a plan has the weakest first.
+pub fn plan(
+    folders: Vec<PathBuf>,
+    archives: Vec<PathBuf>,
+    plugins: Vec<String>,
+    home: &Path,
+) -> LaunchPlan {
+    let text = |path: PathBuf| path.to_string_lossy().into_owned();
+    let plan = LaunchPlan {
+        data_folders: folders.into_iter().map(text).collect(),
+        archives: archives.into_iter().rev().map(text).collect(),
+        plugins,
+        saves_folder: text(home.join("saves")),
+        overwrite_folder: text(home.join("overwrite")),
+        ..LaunchPlan::default()
+    };
+    plan.sealed()
+}
+
+/// The names of the files in a folder that end like this: first all with the first ending, and those in their order.
+pub fn files_in(folder: &Path, endings: &[&str]) -> Result<Vec<String>, String> {
+    let mut found = Vec::new();
+    let entries =
+        std::fs::read_dir(folder).map_err(|error| format!("{}: {error}", folder.display()))?;
+    for entry in entries {
+        let name = entry.map_err(|error| error.to_string())?.file_name();
+        let name = name.to_string_lossy().into_owned();
+        let ending = Path::new(&name).extension();
+        let ending = ending.map(|ending| ending.to_string_lossy().to_lowercase());
+        let place = endings
+            .iter()
+            .position(|one| Some(*one) == ending.as_deref());
+        if let Some(place) = place {
+            found.push((place, name));
+        }
+    }
+    found.sort();
+    Ok(found.into_iter().map(|(_, name)| name).collect())
 }
 
 fn has(names: &[String], name: &str) -> bool {

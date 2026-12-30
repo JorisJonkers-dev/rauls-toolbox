@@ -3,8 +3,10 @@
 //! A menu as boxes with a colour and text in them, which is what Bevy draws. It is plain data, so a
 //! test can read it, and only what is other than before goes to Bevy.
 
+mod dots;
 mod modern;
 mod placed;
+mod worn;
 
 use bevy::color::Color;
 use bevy::text::FontWeight;
@@ -12,15 +14,19 @@ use bevy::ui::{
     AlignItems, BorderRadius, FlexDirection, JustifyContent, Node, Overflow, PositionType, UiRect,
     Val, percent, px,
 };
+use nvengine_ui::tiles::GameFonts;
 use nvengine_ui::{
-    Arrangement, Colour, Dress, Font, Kind, Look, NodeId, Part, Scroll, Shown, Side, Theme,
+    Arrangement, Colour, Dress, Font, Kind, Look, NodeId, Outfit, Part, Scroll, Shown, Side, Theme,
 };
 
 use crate::art::Shows;
+use crate::letters::Written;
 use crate::measure;
 use crate::spinner::Spins;
 
+pub use dots::whole_lines;
 pub use modern::Fade;
+pub use placed::at;
 
 /// One box.
 #[derive(Debug, Clone, PartialEq)]
@@ -33,12 +39,17 @@ pub struct Piece {
     pub border: Color,
     /// The colours from its top to its bottom, or from its left to its right, instead of one ground.
     pub fade: Option<(Fade, bool)>,
+    /// A field of this colour as large as it, with edges that are this soft: how far they go over into nothing is five and a half
+    /// times as much.
+    pub soft: Option<(Color, f32)>,
     /// The picture in it.
     pub shows: Option<Shows>,
     /// What turns in it.
     pub spins: Option<Spins>,
     /// The text in it. Such a box holds no other.
     pub words: Option<Words>,
+    /// The text in it in letters of the game. Such a box holds no other either.
+    pub written: Option<Written>,
     /// How far what is in it is scrolled.
     pub down: f32,
     /// What it is of the menu, when somebody asks where that is.
@@ -69,6 +80,26 @@ pub enum Spot {
     Line(NodeId),
     /// The arrow of a choice that leads to the word before.
     Before(NodeId),
+}
+
+impl Piece {
+    /// A box of which nothing is seen yet.
+    fn new(within: Option<usize>, node: Node) -> Self {
+        Self {
+            within,
+            node,
+            ground: Color::NONE,
+            border: Color::NONE,
+            fade: None,
+            soft: None,
+            shows: None,
+            spins: None,
+            words: None,
+            written: None,
+            down: 0.0,
+            spot: None,
+        }
+    }
 }
 
 /// The boxes of what is on the screen. `screen` is how wide and how high that is, in the unit of the theme.
@@ -111,6 +142,10 @@ struct Build<'a> {
     theme: Theme,
     /// Where the parts stand, when they have places.
     arrangement: Option<&'a Arrangement>,
+    /// The fonts of the game that its letters can have.
+    fonts: Option<&'a GameFonts>,
+    /// What it wears of the game.
+    outfit: Option<&'a Outfit>,
     /// Whether nobody asks where the parts are, because nobody can use them.
     is_below: bool,
     /// How wide it is where the next part goes. It has no end as long as nobody knows that.
@@ -135,6 +170,8 @@ impl<'a> Build<'a> {
             shown,
             theme: *theme,
             arrangement: None,
+            fonts: None,
+            outfit: None,
             is_below: false,
             room: f32::INFINITY,
             has_list,
@@ -144,18 +181,7 @@ impl<'a> Build<'a> {
     }
 
     fn put(&mut self, within: Option<usize>, node: Node) -> usize {
-        self.pieces.push(Piece {
-            within,
-            node,
-            ground: Color::NONE,
-            border: Color::NONE,
-            fade: None,
-            shows: None,
-            spins: None,
-            words: None,
-            down: 0.0,
-            spot: None,
-        });
+        self.pieces.push(Piece::new(within, node));
         self.pieces.len() - 1
     }
 

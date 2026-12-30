@@ -2,7 +2,8 @@
 
 //! The world itself: some places, as one plugin and one archive.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
+use std::io;
 
 use nvdata_testkit::lod_bsa::BsaBuilder;
 use nvdata_testkit::plugin_file::{Entry, GroupSpec, PluginFile, RecordSpec};
@@ -12,7 +13,7 @@ use nvsim_testkit::{CellSpec, Plugins, inner_cells, schema, worldspace};
 
 use crate::models::File;
 use crate::places::{ALL, Place, Records, Size};
-use crate::things;
+use crate::{hound, person, things};
 
 /// A world with some places, which code makes: a plugin and an archive, and a game that starts from them.
 pub struct MadeUpWorld {
@@ -106,7 +107,8 @@ impl MadeUpWorld {
     }
 
     /// A game in it before its first tick, with these permissions. Its scripts can call the functions of
-    /// [`nvsim_testkit::village`], as those of the [`Village`](crate::places::Village) do.
+    /// [`nvsim_testkit::village`], as those of the [`Village`](crate::places::Village) do. It gets the files of the bones, so
+    /// that everybody in it can fall down, and no other model: nothing but the ground is solid in it.
     ///
     /// # Errors
     ///
@@ -121,8 +123,14 @@ impl MadeUpWorld {
         let functions = nvsim_testkit::village::functions();
         let started = Simulation::start_with(functions, setup, |plugin| plugins.open(plugin));
         let (simulation, problems) = started.map_err(|why| why.to_string())?;
+        let bones = [person::skeleton()].into_iter().chain(hound::files());
+        let bones: BTreeMap<_, _> = bones.collect();
+        let read = move |path: &str| {
+            let bytes = bones.get(&path.replace('\\', "/")).cloned();
+            bytes.ok_or_else(|| io::ErrorKind::NotFound.into())
+        };
         match problems.first() {
-            None => Ok(simulation),
+            None => Ok(simulation.with_models(read)),
             Some(problem) => Err(format!("a record is wrong: {problem:?}")),
         }
     }
@@ -191,7 +199,6 @@ fn setup(plugins: &Plugins, grants: Grants) -> Setup<'_> {
         order: plugins.order().clone(),
         records: plugins.records(),
         schema: schema(),
-        plan_digest: [7; 32].into(),
         mods: Vec::new(),
         grants,
         systems: Vec::new(),

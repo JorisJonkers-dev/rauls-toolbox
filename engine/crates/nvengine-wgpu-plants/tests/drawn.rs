@@ -58,6 +58,10 @@ const TESTS: &[(&str, fn())] = &[
         trees::with_nothing_in_the_air,
     ),
     (
+        "drawn::a_picture_that_goes_has_no_straight_side",
+        trees::without_a_straight_side,
+    ),
+    (
         "drawn::a_crown_near_the_player_has_no_stairs",
         trees::without_stairs,
     ),

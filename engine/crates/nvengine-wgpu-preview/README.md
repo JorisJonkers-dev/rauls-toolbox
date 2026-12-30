@@ -44,3 +44,5 @@ A new option of the picture needs a line in `VIEWS` in `src/views.rs`. Without o
 cd engine
 mise exec -- cargo run -p nvengine-wgpu-preview --example previews -- <folder> only=graphics.god-rays pages=yes
 ```
+
+With `new-vegas=<data folder>` or `fallout-3=<data folder>` the page is that of your own game. Such pictures show the work of others, so keep them for yourself.

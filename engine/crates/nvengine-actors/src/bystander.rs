@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! People whom a plugin put somewhere and whom the simulation does not move yet.
+//! People and creatures whom a plugin put somewhere and whom the simulation does not move.
 //!
-//! The simulation gives a row of a person for the players alone. Everybody else has only their reference, whose object is
-//! a person. So they stand at its place here, for as long as they have no row of their own.
+//! The simulation gives a row to the players, and near them to everybody in a game in which somebody has a task. Everybody
+//! else has only their reference, whose object is a person or a creature. So they stand at its place here, for as long as
+//! they have no row of their own.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -19,9 +20,10 @@ use nvengine_mirror::RowHistory;
 use nvengine_render::CameraState;
 use nvengine_world::axes::{to_bevy, to_plugin};
 use nvengine_world::{Near, ReferenceMirror, Spot, Things};
-use nvsim_actors::Look;
+use nvsim_actors::forms::looks::CreatureLook;
 use nvsim_actors::forms::person::Person as PersonForm;
 use nvsim_actors::rows::person::PersonRow;
+use nvsim_actors::{Look, NOTICES};
 use nvsim_world::Position;
 use nvsim_world::rows::reference::ReferenceRow;
 
@@ -30,15 +32,14 @@ use crate::person::{LooksUp, Person, PersonMirror, PlayedBy};
 use crate::pose::go_on;
 use crate::view::View;
 
-/// How near somebody has to come, in units of a plugin file along the ground, so that a bystander turns to them: 5 metres.
-const NOTICES: f32 = 350.0;
 /// How far a bystander turns in one tick, in the steps of a [`Look`]: half a turn in a little more than half a second.
 const TURNS: i16 = 900;
 
 /// Everybody who stands where a plugin put them.
 ///
 /// Only who is near the camera has an entity, because a game has thousands of people. They are turned as their plugin has
-/// them, and whoever comes near is looked at, which is a choice of this engine.
+/// them. A person looks at whoever comes near, which is a choice of this engine. A creature does not: a gun on a wall or a
+/// screen would turn away from what holds it.
 #[derive(Resource, Debug, Default)]
 // state: presentation
 pub struct Bystanders {
@@ -50,6 +51,8 @@ pub struct Bystanders {
 #[derive(Debug, Clone, Copy)]
 struct Bystander {
     entity: Entity,
+    /// Whether it turns to whoever comes near.
+    notices: bool,
     position: Position,
     /// How they were turned before the last tick, and after it.
     around: [u16; 2],
@@ -102,19 +105,29 @@ pub struct Said<'w> {
 }
 
 impl Said<'_> {
+    /// Whether this object is a creature.
+    fn is_creature(&self, base: FormId) -> bool {
+        let game = self.game.as_ref();
+        game.is_some_and(|game| CreatureLook::is_of(game.world().stores().forms(), base))
+    }
+
     /// Finds out who is new or somewhere else, and who is gone.
     fn hear(&self, everybody: &mut Things) {
         if self.deltas.start.is_some() {
             *everybody = Things::default();
         }
         let forms = self.game.as_ref().map(|game| game.world().stores().forms());
-        let is_person = |id| forms.is_some_and(|forms| forms.get::<PersonForm>(id).is_some());
+        let is_somebody = |id| {
+            forms.is_some_and(|forms| {
+                forms.get::<PersonForm>(id).is_some() || CreatureLook::is_of(forms, id)
+            })
+        };
         for delta in self.deltas.start.iter().chain(&self.deltas.ticks) {
             for id in &delta.removed {
                 everybody.put(*id, None);
             }
             let there = delta.added.iter().chain(&delta.changed);
-            for (id, row) in there.filter(|(_, row)| is_person(row.base)) {
+            for (id, row) in there.filter(|(_, row)| is_somebody(row.base)) {
                 // Somebody who is switched off, or of whom nobody says where they are, is nowhere.
                 let spot = row
                     .space
@@ -162,16 +175,22 @@ pub fn stand(
         };
         let at = row.position.xyz();
         let own = steps(row.turn.radians()[2]);
-        let to = looks_at(at, eyes).unwrap_or(own);
+        let to = |notices| {
+            let seen = looks_at(at, eyes).filter(|_| notices);
+            seen.unwrap_or(own)
+        };
         let bystander = shown.entry(*id).or_insert_with(|| {
             let person = (Person(*id), PlayedBy(None), LooksUp(0.0));
+            let notices = !said.is_creature(row.base);
             Bystander {
                 entity: commands.spawn(person).id(),
+                notices,
                 position: row.position,
-                around: [to; 2],
+                around: [to(notices); 2],
             }
         });
         bystander.position = row.position;
+        let to = to(bystander.notices);
         for _ in 0..frame.ticks {
             bystander.turn(to);
         }

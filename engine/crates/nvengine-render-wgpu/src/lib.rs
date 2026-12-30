@@ -19,11 +19,17 @@ mod adapter;
 mod backend;
 mod draw;
 mod figures;
+mod flow;
 mod ground;
+mod grouped;
+mod joined;
 mod light;
 mod picture;
+mod shot;
 mod sky;
 mod surface;
+mod turns;
+mod work;
 
 use bevy::app::{App, Plugin, PluginGroup, PluginGroupBuilder, TaskPoolOptions, TaskPoolPlugin};
 use bevy::camera::CameraPlugin;
@@ -32,6 +38,8 @@ use bevy::diagnostic::FrameCountPlugin;
 use bevy::light::LightPlugin;
 use bevy::pbr::PbrPlugin;
 use bevy::render::RenderPlugin;
+use bevy::render::pipelined_rendering::PipelinedRenderingPlugin;
+use bevy::tasks::available_parallelism;
 use bevy::transform::TransformPlugin;
 use bevy::window::{ExitCondition, Window, WindowPlugin};
 use nvengine_render::Renderer;
@@ -39,8 +47,11 @@ use nvengine_wgpu_seam::SeamPlugin;
 
 pub use adapter::adapter;
 pub use backend::WgpuBackend;
+pub use flow::{draw_after_the_game, draw_beside_the_game};
 pub use light::NATURAL_SHADING;
 pub use picture::Picture;
+pub use shot::{Shot, Shots, TakesShot};
+pub use work::Work;
 
 /// Where the pictures go.
 #[derive(Debug, Clone)]
@@ -49,7 +60,8 @@ pub enum Target {
     /// program adds before this group.
     Window(Box<Window>),
     /// To memory, and there is no window. That is for checks: nothing is drawn until
-    /// [`Picture::of`] asks for it.
+    /// [`Picture::of`] asks for it, and the picture is drawn after the frame of the game and not beside the next one
+    /// ([`draw_beside_the_game`]).
     Memory {
         /// Pixels from left to right.
         width: u32,
@@ -77,8 +89,12 @@ impl PluginGroup for WgpuPlugins {
             // core compiles them.
             tasks.async_compute.max_threads = usize::MAX;
             tasks.async_compute.percent = 1.0;
+            // Bevy gives the systems the threads that are left, which would be a single one. They get as many as they have
+            // beside a window, so a frame takes as long as it does there.
+            tasks.compute.min_threads = available_parallelism().div_ceil(2);
         }
-        PluginGroupBuilder::start::<Self>()
+        let has_window = window.is_some();
+        let group = PluginGroupBuilder::start::<Self>()
             .add(TaskPoolPlugin {
                 task_pool_options: tasks,
             })
@@ -90,12 +106,20 @@ impl PluginGroup for WgpuPlugins {
                 ..WindowPlugin::default()
             })
             .add(RenderPlugin::default())
+            // Takes the drawing out of the app at the very end, so every other plugin finds it.
+            .add(PipelinedRenderingPlugin)
             .add(CameraPlugin)
             .add(LightPlugin)
             .add(CorePipelinePlugin)
             .add(PbrPlugin::default())
             .add(SeamPlugin)
-            .add(BackendPlugin(self.0))
+            .add(BackendPlugin(self.0));
+        if has_window {
+            group
+        } else {
+            // A picture is of the frame that was just played. Whoever measures frames switches it on.
+            group.disable::<PipelinedRenderingPlugin>()
+        }
     }
 }
 
@@ -113,8 +137,15 @@ impl Plugin for BackendPlugin {
         figures::add(app, &backend);
         sky::add(app, &backend);
         ground::add(app, &backend);
+        shot::add(app);
+        flow::add(app);
+        grouped::add(app);
+        joined::add(app);
+        turns::add(app);
         if let Target::Memory { width, height } = self.0 {
             picture::add(app, width, height);
+            // The frames cannot be handed over faster than the card draws, so their memory cannot pile up.
+            flow::keep_the_card_near(app);
         }
         app.init_resource::<Renderer>();
         app.world_mut()
@@ -123,6 +154,8 @@ impl Plugin for BackendPlugin {
     }
 
     fn finish(&self, app: &mut App) {
-        light::make_room(app);
+        light::ask_the_card(app);
+        draw::ask_the_card(app);
+        flow::draw_on_one_thread(app);
     }
 }

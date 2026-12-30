@@ -8,7 +8,8 @@ Role: `adapter`. The design is in [engine-extension.md](../../../docs/design/eng
 | --- | --- |
 | `WorldPlugins` | The one plugin group of this crate |
 | `PlacedReference` | Component: which reference an entity shows, and its base object |
-| `ReferenceMirror` | The mirror. It writes `PlacedReference` and Bevy's `Transform`. |
+| `Stands` | Component: where a reference is in this frame, how it is turned and how large it is |
+| `ReferenceMirror` | The mirror. It writes `PlacedReference` and `Stands`. |
 | `Cells` | Resource: the land of every cell that has one, by its place |
 | `Near`, `Things`, `Spot` | Which cells are shown, what is in each of them, and the place of a cell |
 | `CameraSpace` | Resource: the worldspace or the inner cell in which the camera is |
@@ -16,7 +17,9 @@ Role: `adapter`. The design is in [engine-extension.md](../../../docs/design/eng
 | `CELLS_AROUND` | The setting `world.cells-around`: how many cells are shown on each side of the camera, 1 to 16, at first 4 |
 | `axes` | `to_bevy`, `direction_to_bevy` and `to_plugin`: from the axes and the unit of a plugin file to those of Bevy, and back. `turn_to_bevy`: the same for the three angles of a thing |
 
-The `Transform` stands between the last two places of the reference, as far as the frame is between the last two ticks, and it is turned between the last two turns, the short way round. Its scale is the size of the reference, which nothing in play changes yet. One that went into another space in that tick, as through a door, is there at once. In Bevy X points to the right, Y up and Z towards the viewer. One unit is one metre here.
+`Stands` is between the last two places of the reference, as far as the frame is between the last two ticks, and it is turned between the last two turns, the short way round. Its scale is the size of the reference, which nothing in play changes yet. One that went into another space in that tick, as through a door, is there at once. In Bevy X points to the right, Y up and Z towards the viewer. One unit is one metre here.
+
+`Stands` holds a `Transform` and is not one. Bevy looks through every bare `Transform` in each frame, several times, to find what moved. A game has some hundred thousand references, of which a few thousand are near and nearly none ever moves, so that took a quarter of what the processor did in a frame. Only what is drawn has a `Transform`. Who wants to know which references are elsewhere than in the last frame asks `RowHistory` of [nvengine-mirror](../nvengine-mirror).
 
 ## Where the camera is
 

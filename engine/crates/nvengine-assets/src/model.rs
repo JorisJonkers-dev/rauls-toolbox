@@ -139,6 +139,16 @@ impl ModelParts<'_> {
             if let Some(tangents) = tangents.filter(|_| needed) {
                 mesh.insert_attribute(Mesh::ATTRIBUTE_TANGENT, tangents);
             }
+            let has = |role| {
+                material
+                    .texture(role)
+                    .is_some_and(|one| one.image.is_some())
+            };
+            let missing = Missing {
+                places: !material.textures.iter().any(|one| one.image.is_some()),
+                tangents: needed && !has(TextureRole::Direction),
+            };
+            fill_up(&mut mesh, missing);
             Part {
                 mesh: self.meshes.add(mesh),
                 colour: material
@@ -149,6 +159,31 @@ impl ModelParts<'_> {
             }
         });
         parts.collect()
+    }
+}
+
+/// What the corners of a mesh may get besides a colour. Each is safe only when the shader does not look at it.
+#[derive(Debug, Clone, Copy)]
+struct Missing {
+    /// A place in the texture: only without a texture, or its first pixel would be seen where nothing of it was.
+    places: bool,
+    /// The way in which the texture goes: only without directions, which are drawn in another way where the file has none.
+    tangents: bool,
+}
+
+/// Gives the corners of a mesh what those of most others have and its file does not. Nobody sees it. But a backend draws many
+/// things at once only when their corners are of one kind.
+fn fill_up(mesh: &mut Mesh, missing: Missing) {
+    let corners = mesh.count_vertices();
+    if !mesh.contains_attribute(Mesh::ATTRIBUTE_COLOR) {
+        mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, vec![[1.0_f32; 4]; corners]);
+    }
+    if missing.places && !mesh.contains_attribute(Mesh::ATTRIBUTE_UV_0) {
+        mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, vec![[0.0_f32; 2]; corners]);
+    }
+    if missing.tangents && !mesh.contains_attribute(Mesh::ATTRIBUTE_TANGENT) {
+        let along = [1.0_f32, 0.0, 0.0, 1.0];
+        mesh.insert_attribute(Mesh::ATTRIBUTE_TANGENT, vec![along; corners]);
     }
 }
 
@@ -169,5 +204,53 @@ impl EngineAsset for Model {
 
     fn gaps(&self) -> Option<&Gaps> {
         Some(&self.gaps)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use bevy::mesh::VertexAttributeValues;
+
+    use super::*;
+
+    /// Whether the corners have a colour, a place in the texture and a way along it, when these may be filled up.
+    fn filled(mut mesh: Mesh, places: bool, tangents: bool) -> [bool; 3] {
+        fill_up(&mut mesh, Missing { places, tangents });
+        [
+            Mesh::ATTRIBUTE_COLOR,
+            Mesh::ATTRIBUTE_UV_0,
+            Mesh::ATTRIBUTE_TANGENT,
+        ]
+        .map(|kind| mesh.contains_attribute(kind))
+    }
+
+    #[test]
+    fn corners_get_only_what_nobody_can_see() {
+        let bare = || {
+            let mut mesh = Mesh::from(Cuboid::from_length(1.0));
+            mesh.remove_attribute(Mesh::ATTRIBUTE_UV_0);
+            mesh
+        };
+        assert_eq!(filled(bare(), true, true), [true; 3]);
+        // A texture that no corner has a place in stays unseen, and directions without a way are worked out in the picture.
+        assert_eq!(filled(bare(), false, false), [true, false, false]);
+    }
+
+    #[test]
+    fn what_the_file_says_of_a_corner_stays() {
+        let mut mesh = Draft::cube().mesh;
+        let before = mesh.clone();
+        let missing = Missing {
+            places: true,
+            tangents: true,
+        };
+        fill_up(&mut mesh, missing);
+        for kind in [Mesh::ATTRIBUTE_COLOR, Mesh::ATTRIBUTE_UV_0] {
+            let [was, is] = [&before, &mesh].map(|mesh| mesh.attribute(kind));
+            assert_eq!(
+                was.map(VertexAttributeValues::get_bytes),
+                is.map(VertexAttributeValues::get_bytes)
+            );
+        }
     }
 }

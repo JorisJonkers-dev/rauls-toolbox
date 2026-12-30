@@ -12,6 +12,7 @@ cargo +nightly fuzz run --fuzz-dir crates/nvdata-nif/fuzz model -- -max_total_ti
 | `figure` | `Figure::read` and `Skin::influences`, in the same two ways | Every number of a node, a bone, a vertex or a corner is one that is there, and the figure comes back the same from a file of its own |
 | `motion` | `Motion::read` and `Track::at`, in the same two ways | Every value is finite at every time and the same when it is asked for again, and the animations come back the same from a file of their own |
 | `solid` | `SolidModel::read`, in the same two ways | Every number is finite, no size is below 0, every corner is one that is there, and the shapes come back from a file of their own, but for the last digits of a length |
+| `joints` | `JointedBones::read`, in the same two ways | Every number is finite, every joint names two bodies that are there, its directions have the length 1 and are square to each other, its angles are in order, and the bodies come back from a file of their own |
 | `particles` | `Particles::read`, in the same two ways, on the made-up model of `nvdata_testkit::particle` in a new and in an older file | Every number of an object or a modifier is one that is there, every number is finite, and the particles come back the same from a file of their own |
 
 The container itself and the reader of LOD blocks have their targets in `fuzz/lodwright`.

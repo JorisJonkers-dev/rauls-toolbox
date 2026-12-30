@@ -22,7 +22,7 @@ fn traits(name: &str, bytes: &[u8]) -> Result<usize, MenuProblem> {
 | `Element` | One element: its `Kind`, its name, the attributes `name`, `src` and `trait`, its content and its line |
 | `Kind` | Object, trait, operator, or unknown. The place decides: directly in an object, a word is an object or a trait, and in a trait it is an operator |
 | `Content` | A number as it is written, a text, or an entity by its name. Which number an entity stands for is not decided here |
-| `Source` | The forms of `src`: a name, `me()`, `parent()`, `sibling()`, `child()`, `screen()`, `io()` |
+| `Source` | The forms of `src`: a name, `me()`, `parent()`, `sibling()`, `child()`, `screen()`, `io()`, and `grandparent()` and `globals()`, which only the files of the games have |
 | `Includes` | Where the files come from that a menu puts in |
 | `Limits` | See below |
 | `MenuProblem`, `Note` | Why a file is refused, and what was found in one that is not. `Display` is for the person who can mend the file: it names the file and the element, as one line. `Debug` of every type gives numbers and lengths only, so no text of a game gets into a log |

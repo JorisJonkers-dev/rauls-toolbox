@@ -1,0 +1,230 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! How the picture goes from an animation into a fall. The person is the made-up one of `nvsim-testkit`.
+
+use bevy::app::App;
+use bevy::math::Vec3;
+use nvdata_nif::figure::{Figure, Node};
+use nvdata_nif::model::Transform as FileTransform;
+use nvdata_nif::motion::{Motion, Sequence};
+use nvdata_testkit::TempDir;
+use nvdata_testkit::modfolder::ModFolder;
+use nvengine_assets::{Animation, AssetSource, GameFiles, Layers, Loads, Place, Skeleton};
+use nvsim_core::ProjectionDelta;
+use nvsim_physics::limp::{Begins, Fallen, Stands, fall_on};
+use nvsim_physics::{Rules, seconds_per_tick};
+use nvsim_testkit::{UPRIGHT, id, limbs};
+
+use super::*;
+use crate::Does;
+use crate::pose::{FilesOfPeople, MoveFiles, PersonFiles, made};
+use crate::tests::{BEN, METRE, app, come, delta, entity, frame, frame_with_fallen, load, person};
+
+const SKELETON: &str = "meshes/made/upright.nif";
+const STANDS: &str = "meshes/made/waves.kf";
+const HAND: &str = "Made Left Hand";
+/// A finger, on which there is no body.
+const FINGER: &str = "Made Finger";
+
+/// Somebody whose hand is a third of a metre further out than in the file of the skeleton, and one finger more.
+fn app_with_a_person(dir: &TempDir) -> App {
+    let node = |name: &str, parent, at: [f32; 3]| Node {
+        name: name.to_owned(),
+        parent,
+        transform: FileTransform {
+            translation: at,
+            ..FileTransform::default()
+        },
+        hidden: false,
+    };
+    // All bones hang from the root, so that the animation of one moves no other.
+    let bones = UPRIGHT.into_iter().enumerate();
+    let mut nodes: Vec<_> = bones
+        .map(|(number, (name, at))| node(name, (number > 0).then_some(0), at))
+        .collect();
+    let hand = UPRIGHT.iter().position(|(name, _)| *name == HAND).unwrap();
+    nodes.push(node(FINGER, Some(hand), [0.0, 0.0, -7.0]));
+    // A bone comes before what hangs from it, and all of that before the next one beside it.
+    let finger = nodes.pop().unwrap();
+    nodes.insert(hand + 1, finger);
+    let figure = Figure {
+        nodes,
+        ..Figure::default()
+    };
+    let bones = limbs(&UPRIGHT).to_file_with(&figure).unwrap();
+    let at = UPRIGHT[hand].1.map(|along| along / METRE);
+    let out = [at[0] - 0.3, at[1], at[2]];
+    let waves: Sequence =
+        made::sequence(1.0, vec![made::way(HAND, 1.0, &[(0.0, out), (1.0, out)])]);
+    let waves = Motion {
+        sequences: vec![waves],
+        left_out: Vec::new(),
+    };
+    let folder = ModFolder::new(dir.path().join("Made Mod"))
+        .file(SKELETON, &bones.write().unwrap())
+        .file(STANDS, &waves.to_file().unwrap().write().unwrap());
+    let source = AssetSource::mount(&Layers {
+        folders: vec![("Made Mod".to_owned(), folder.write())],
+        ..Layers::default()
+    });
+    let files = PersonFiles {
+        moves: Arc::new(MoveFiles {
+            skeleton: SKELETON.to_owned(),
+            animations: [(Does::Stands, STANDS.to_owned())].into(),
+            ..MoveFiles::default()
+        }),
+        ..PersonFiles::default()
+    };
+    let mut app = app();
+    app.insert_resource(GameFiles(Arc::new(source)))
+        .insert_resource(FilesOfPeople {
+            others: Some(Arc::new(files)),
+            ..FilesOfPeople::default()
+        });
+    frame(&mut app, vec![come(vec![person(BEN, AT, AROUND)])], 0.0);
+    let pending = |app: &App| {
+        let skeletons = app.world().resource::<Loads<Skeleton>>().pending();
+        skeletons + app.world().resource::<Loads<Animation>>().pending()
+    };
+    while pending(&app) > 0 {
+        std::thread::yield_now();
+        frame(&mut app, Vec::new(), 0.0);
+    }
+    frame(&mut app, Vec::new(), 0.0);
+    app
+}
+
+const AT: [f32; 3] = [1000.0, 2000.0, 70.0];
+/// To the east.
+const AROUND: u16 = 16_384;
+
+/// The place of a bone in the world.
+fn bone(app: &mut App, name: &str) -> Place {
+    let entity = entity(app, BEN).unwrap();
+    let posed = app.world().get::<Posed>(entity).unwrap();
+    let feet = app.world().get::<Transform>(entity).unwrap();
+    let skeleton = posed.rig.skeleton();
+    let number = usize::from(skeleton.find(name).unwrap().bone);
+    figure_of(feet, posed.files.size).after(&skeleton.places(&posed.pose)[number])
+}
+
+fn row(fallen: &Fallen) -> FallenRow {
+    FallenRow {
+        origin: fallen.origin,
+        parts: fallen.parts.as_slice().into(),
+        rests: fallen.rests,
+    }
+}
+
+fn tick(fallen: &Fallen, is_new: bool) -> ProjectionDelta<FallenRow> {
+    let rows = vec![(id(0, BEN), row(fallen))];
+    if is_new {
+        delta(rows, Vec::new())
+    } else {
+        delta(Vec::new(), rows)
+    }
+}
+
+/// Somebody who begins to fall where the person stands.
+fn begun() -> (Limbs, Fallen) {
+    let limbs = Limbs::of(&limbs(&UPRIGHT), 1.0).unwrap();
+    let mut fallen = Fallen {
+        begins: Some(Begins::default()),
+        ..Fallen::default()
+    };
+    fallen.begin(&limbs, &Stands::turned(AT, std::f32::consts::FRAC_PI_2));
+    (limbs, fallen)
+}
+
+#[test]
+fn a_fall_begins_with_the_last_pose_of_the_animation_and_ends_with_the_body() {
+    let dir = TempDir::new("limp");
+    let mut app = app_with_a_person(&dir);
+    let names = [HAND, FINGER, "Made Head", "Made Right Foot"];
+    let before = names.map(|name| bone(&mut app, name));
+    // It is the animation that holds the hand out, to the north of somebody who looks east.
+    assert!((before[0].translation.z - (-2000.0 - 14.375 - 21.0) / METRE).abs() < 1e-3);
+
+    let (limbs, mut fallen) = begun();
+    frame_with_fallen(&mut app, tick(&fallen, true), 0.0);
+    let first = names.map(|name| bone(&mut app, name));
+    for ((name, before), first) in names.iter().zip(&before).zip(&first) {
+        let way = before.translation.distance(first.translation);
+        assert!(way < 1e-3, "{name} jumps by {way}");
+        assert!(
+            before.rotation.angle_between(first.rotation) < 1e-2,
+            "{name}"
+        );
+    }
+
+    // The body is in the air, so all of it falls. No frame of it jumps, and at the end the bones are where the parts are.
+    let mut last = first;
+    for number in 0..30 {
+        fall_on(
+            &mut fallen,
+            &limbs,
+            &Rules::default(),
+            seconds_per_tick(),
+            &[],
+        );
+        for fraction in [0.0, 0.5] {
+            if fraction > 0.0 {
+                frame(&mut app, Vec::new(), fraction);
+            } else {
+                frame_with_fallen(&mut app, tick(&fallen, false), fraction);
+            }
+            let now = names.map(|name| bone(&mut app, name));
+            for ((name, last), now) in names.iter().zip(&last).zip(&now) {
+                let way = last.translation.distance(now.translation);
+                assert!(
+                    way < 0.1,
+                    "{name} goes {way} in the frame after tick {number}"
+                );
+            }
+            last = now;
+        }
+    }
+    let entity = entity(&mut app, BEN).unwrap();
+    let posed = app.world().get::<Posed>(entity).unwrap();
+    let limp = Limp::new(posed, 1.0, &row(&fallen)).unwrap();
+    frame(&mut app, Vec::new(), 1.0);
+    let places = limp.places(&row(&fallen), &row(&fallen), 1.0, 0.0);
+    for (part, place) in limbs.parts().iter().zip(places) {
+        let shown = bone(&mut app, &part.bone);
+        let way = shown.translation.distance(place.translation);
+        assert!(way < 1e-3, "{} is {way} from its part", part.bone);
+        assert!(shown.rotation.angle_between(place.rotation) < 1e-2);
+    }
+    // The finger goes with its hand.
+    let [hand, finger] = [HAND, FINGER].map(|name| bone(&mut app, name).translation);
+    assert!((hand.distance(finger) - 0.1).abs() < 1e-3);
+}
+
+#[test]
+fn who_lay_there_before_is_seen_lying_at_once_and_who_is_taken_out_stands_again() {
+    let dir = TempDir::new("limp-load");
+    let mut app = app_with_a_person(&dir);
+    let stands = bone(&mut app, "Made Head").translation;
+    let (_, mut fallen) = begun();
+    for part in &mut fallen.parts {
+        part.at[2] -= 70.0;
+    }
+    let all = ProjectionDelta {
+        full: true,
+        ..tick(&fallen, true)
+    };
+    frame_with_fallen(&mut app, all, 0.0);
+    let lies = bone(&mut app, "Made Head").translation;
+    assert!(lies.distance(stands - Vec3::Y) < 1e-3, "{lies}");
+
+    // Another game, in which nobody has fallen.
+    frame(&mut app, vec![load(vec![person(BEN, AT, AROUND)])], 0.0);
+    let gone = ProjectionDelta {
+        full: true,
+        ..delta(Vec::new(), Vec::new())
+    };
+    frame_with_fallen(&mut app, gone, 0.0);
+    frame(&mut app, Vec::new(), 0.0);
+    let again = bone(&mut app, "Made Head").translation;
+    assert!(again.distance(stands) < 1e-3, "{again}");
+}

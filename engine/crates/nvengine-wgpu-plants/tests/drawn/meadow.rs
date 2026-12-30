@@ -13,6 +13,9 @@ use bevy::ecs::world::Mut;
 use bevy::image::Image;
 use bevy::light::PointLight;
 use bevy::math::{Quat, Rect, Vec2, Vec3};
+use bevy::render::RenderApp;
+use bevy::render::render_resource::PollType;
+use bevy::render::renderer::RenderDevice;
 use bevy::transform::components::Transform;
 use nvdata_nif::model::{Alpha, Model as ModelFile, ModelPart};
 use nvdata_resolve::FormId;
@@ -42,6 +45,8 @@ pub const TREES: &str = "textures/made/trees.dds";
 pub const SLOPE: &str = "textures/made/slope.dds";
 /// The picture of a tree in red whose middle half is no higher than three eighths of it, while both sides go up to its edge.
 pub const CLEFT: &str = "textures/made/cleft.dds";
+/// The picture of a tree in red that gets wider from its top down, by one point to each side for each two.
+pub const CONE: &str = "textures/made/cone.dds";
 
 pub struct Meadow {
     pub app: App,
@@ -115,6 +120,13 @@ fn files(folder: &TempDir) -> AssetSource {
         .file(
             SLOPE,
             &picture(|x, y| if y + x / 2 < 8 { 0 } else { 0xffff_0000 }),
+        )
+        .file(
+            CONE,
+            &picture(|x, y| {
+                let from_middle = if x < 8 { 7 - x } else { x - 8 };
+                if from_middle > y / 2 { 0 } else { 0xffff_0000 }
+            }),
         )
         .file(
             CLEFT,
@@ -237,7 +249,7 @@ impl Meadow {
     pub fn picture(&mut self, from: Vec3) -> Vec<[u8; 4]> {
         self.app.world_mut().resource_mut::<CameraState>().place = from;
         loop {
-            self.app.update();
+            self.frame();
             let world = self.app.world();
             let files = world.resource::<Loads<Model>>().pending()
                 + world.resource::<Loads<Image>>().pending();
@@ -247,8 +259,20 @@ impl Meadow {
             std::thread::yield_now();
         }
         // What was laid in the last frame is seen from the next one on.
-        self.app.update();
+        self.frame();
         alone::picture(&mut self.app)
+    }
+
+    /// One frame, and the graphics card is done with it when this returns. The card works out how far away the lamps are, and Bevy sets
+    /// up their light with that two frames later. With a driver that is behind, a new lamp has no light in the picture.
+    fn frame(&mut self) {
+        self.app.update();
+        let device = self
+            .app
+            .sub_app(RenderApp)
+            .world()
+            .resource::<RenderDevice>();
+        device.poll(PollType::wait_indefinitely()).unwrap();
     }
 }
 

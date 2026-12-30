@@ -3,7 +3,9 @@
 //! The settings of the first screen with the preview, drawn into memory. The example writes what it sees into files, and the
 //! tests that draw compare it.
 
-use std::sync::Arc;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Once};
 use std::time::Duration;
 
 use bevy::app::{App, Last, PluginGroup};
@@ -31,8 +33,9 @@ use nvengine_sky::{Civil, SkyTime};
 use nvengine_testkit::MadeUpWorld;
 use nvengine_testkit::places::{Hills, Place, Street};
 use nvengine_ui::screens::settings::{is_seen, page_of};
-use nvengine_ui::{Direction, PlayerId};
+use nvengine_ui::{Device, Direction, Game, PlayerId};
 use nvengine_ui_bevy::{Menus, OptionPreview, Playing, UiPlugins, open_pause, open_start};
+use nvengine_wgpu_far::FarPlugins;
 use nvengine_wgpu_particles::ParticlesPlugins;
 use nvengine_wgpu_plants::PlantsPlugins;
 use nvengine_wgpu_preview::views::view;
@@ -50,11 +53,39 @@ pub struct OnThePage {
     _folder: Option<TempDir>,
 }
 
+/// A game that the player has: which one it is, and its data folder. The menus come out of its files then.
+pub type OfAGame = (Game, PathBuf);
+
+/// These files, and below them those of the game.
+fn files_with(mut layers: Layers, of: Option<&OfAGame>) -> GameFiles {
+    if let Some((_, data)) = of {
+        let all = std::fs::read_dir(data).into_iter().flatten().flatten();
+        let is_archive = |path: &PathBuf| {
+            let kind = path.extension();
+            kind.is_some_and(|kind| kind.eq_ignore_ascii_case("bsa"))
+        };
+        let mut all: Vec<_> = all.map(|file| file.path()).filter(is_archive).collect();
+        all.sort();
+        layers.archives.splice(0..0, all);
+        layers.folders.insert(0, ("Game".to_owned(), data.clone()));
+    }
+    GameFiles(Arc::new(AssetSource::mount(&layers)))
+}
+
+fn playing(of: Option<&OfAGame>) -> Playing {
+    let plain = Playing::default();
+    let game = of.map_or(plain.game, |(game, _)| *game);
+    Playing { game, ..plain }
+}
+
 impl OnThePage {
     /// At the first screen, where no game runs.
-    pub fn new(screen: [u32; 2]) -> Self {
+    pub fn new(screen: [u32; 2], of: Option<&OfAGame>) -> Self {
         let app = engine(screen, |app| {
-            app.add_plugins(ActorPlugins);
+            app.add_plugins(ActorPlugins).insert_resource(playing(of));
+            if of.is_some() {
+                app.insert_resource(files_with(Layers::default(), of));
+            }
         });
         let mut page = Self { app, _folder: None };
         let playing = page.app.world().resource::<Playing>().clone();
@@ -64,7 +95,7 @@ impl OnThePage {
     }
 
     /// In a street that code made up, by day. No menu is open, and no time passes.
-    pub fn in_a_game(screen: [u32; 2]) -> Self {
+    pub fn in_a_game(screen: [u32; 2], of: Option<&OfAGame>) -> Self {
         let folder = TempDir::new("option-previews");
         let archive = folder.path().join("Made Up.bsa");
         let world = MadeUpWorld::of(&[&Hills, &Street]);
@@ -81,7 +112,8 @@ impl OnThePage {
             app.add_plugins(ActorPlugins.build().disable::<OwnBodyPlugin>())
                 .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::ZERO))
                 .insert_resource(RunningGame::new(game))
-                .insert_resource(GameFiles(Arc::new(AssetSource::mount(&layers))))
+                .insert_resource(files_with(layers, of))
+                .insert_resource(playing(of))
                 .insert_resource(CameraSpace(Some(Street.space())))
                 .insert_resource(Street.stands()[0].camera())
                 .insert_resource(SkyTime(Some(noon)));
@@ -117,6 +149,12 @@ impl OnThePage {
         let playing = self.app.world().resource::<Playing>().clone();
         open_pause(&mut self.menus(), &playing);
         self.app.update();
+    }
+
+    /// From now on the player has a controller in the hand.
+    #[allow(dead_code, reason = "the tests of the page have a keyboard")]
+    pub fn takes_a_controller(&mut self) {
+        self.menus().0.use_device(Device::Pad);
     }
 
     pub fn menus(&mut self) -> Mut<'_, Menus> {
@@ -256,6 +294,15 @@ impl OnThePage {
         panic!("the preview never came");
     }
 
+    /// Waits for the pictures of the page itself. Nobody says when those are there.
+    #[allow(dead_code, reason = "the tests wait for a preview")]
+    pub fn rests(&mut self) {
+        for _ in 0..200 {
+            self.frame();
+            std::thread::sleep(Duration::from_millis(2));
+        }
+    }
+
     /// One frame of the screen. The picture is not taken: no one looks at it, and taking it
     /// would wait for the graphics card and copy every pixel for nothing.
     pub fn frame(&mut self) {
@@ -326,16 +373,45 @@ fn stop_the_page(
     }
 }
 
+/// Ends the program when a fault of the renderer happens in a thread of one of the pools, which is set once.
+static END_AT_A_FAULT: Once = Once::new();
+
+/// Says that the renderer has told its fault, which only the program itself does before it ends at the panic of the fault.
+static THE_RENDERER_HAS_A_FAULT: AtomicBool = AtomicBool::new(false);
+
+/// A thread of one of the pools cannot reach the thread that waits for it, so without this a fault of the renderer in it
+/// would only stop the pictures and the program would wait for its answer forever. Only the renderer ends the program: the
+/// engine catches the panics of other parts on purpose (of a converter of assets, for example) and makes an error of them,
+/// so a panic ends nothing until the renderer has said its fault. The hook that was there before writes it, and then the
+/// program ends at once instead of hanging.
+fn end_at_a_fault() {
+    END_AT_A_FAULT.call_once(|| {
+        let hook = std::panic::take_hook();
+        std::panic::set_hook(Box::new(move |fault| {
+            hook(fault);
+            let is_main = std::thread::current()
+                .name()
+                .is_some_and(|name| name == "main");
+            if !is_main && THE_RENDERER_HAS_A_FAULT.load(Ordering::Relaxed) {
+                std::process::abort();
+            }
+        }));
+    });
+}
+
 /// Everything of the engine that is in a picture of a menu.
 fn engine([width, height]: [u32; 2], more: impl FnOnce(&mut App)) -> App {
+    end_at_a_fault();
     let mut app = App::new();
     // A fault of the renderer ends it here, and says what it is. Without this the pictures would only stop.
     app.insert_resource(RenderErrorHandler(|error, _, _| {
+        // The fault is said first, so that the program ends at its panic and at no other.
+        THE_RENDERER_HAS_A_FAULT.store(true, Ordering::Relaxed);
         panic!("the renderer has a fault: {}", error.description)
     }));
     app.add_plugins((EnginePlugins, AssetPlugins))
         .add_plugins(WgpuPlugins(Target::Memory { width, height }))
-        .add_plugins((ParticlesPlugins, PlantsPlugins))
+        .add_plugins((FarPlugins, ParticlesPlugins, PlantsPlugins))
         .add_plugins(UiPlugins {
             player: PlayerId(0),
         });

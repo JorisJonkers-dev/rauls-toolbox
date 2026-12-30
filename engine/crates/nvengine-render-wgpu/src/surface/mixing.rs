@@ -14,6 +14,8 @@ use bevy::render::render_resource::{
 use nvengine_assets::material::{Compare, Factor, Mixture};
 use nvengine_assets::{AlphaUse, Part};
 
+use super::SurfaceMaterial;
+
 /// What of a mixture needs a shader or a pipeline of its own. By default it is nothing.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 #[repr(C)]
@@ -149,10 +151,24 @@ pub fn mix(base: &mut StandardMaterial, part: &Part) {
 /// - Something without light whose colour comes from the place in the world, which is not known here. Drawn in white it hides a
 ///   town: the dome of light over a city is one.
 /// - Something without light, a texture or colours. It has nothing to show.
+/// - Something that moves the view of what is behind it (claim C47 of `specs/nif/surfaces.md`). Nothing moves it yet. All such
+///   shapes of both games are hot air, waves and the like, whose texture is plain white, a dot of light or one of directions
+///   (`specs/observations/creature-files-counted.md`), so drawn as a thing each is a white lump.
 pub fn is_seen(part: &Part) -> bool {
     let material = &part.material;
+    if material.refraction.is_some() {
+        return false;
+    }
     let has_colours = part.colour.is_some() || material.vertices.is_some();
     !part.look.unlit || (has_colours && !material.glow.from_outside)
+}
+
+/// Whether something is mixed with what is behind it. Bevy draws that after everything else, the farthest first.
+pub const fn is_mixed(material: &SurfaceMaterial) -> bool {
+    !matches!(
+        material.base.alpha_mode,
+        AlphaMode::Opaque | AlphaMode::Mask(_)
+    )
 }
 
 /// Whether a part throws a shadow: light does not, and nor does a shadow that is painted.
@@ -162,4 +178,33 @@ pub fn throws_a_shadow(part: &Part) -> bool {
         .mixture
         .map(|mixture| [mixture.own, mixture.behind]);
     !mixture.is_some_and(|factors| part.look.unlit || adds(factors) || multiplies(factors))
+}
+
+#[cfg(test)]
+mod tests {
+    use bevy::asset::Handle;
+    use nvengine_assets::Look;
+    use nvengine_assets::material::{Material, Refraction};
+
+    use super::*;
+
+    #[test]
+    fn what_moves_the_view_behind_it_is_left_out() {
+        let part = |refraction| Part {
+            mesh: Handle::default(),
+            colour: Some(Handle::default()),
+            look: Look::default(),
+            material: Material {
+                refraction,
+                ..Material::default()
+            },
+        };
+        assert!(is_seen(&part(None)));
+        let hot_air = Refraction {
+            strength: 0.0,
+            flicker: Some(17),
+            tinted: false,
+        };
+        assert!(!is_seen(&part(Some(hot_air))));
+    }
 }

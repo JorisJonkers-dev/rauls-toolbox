@@ -17,13 +17,15 @@ use std::sync::Arc;
 use bevy::ecs::change_detection::DetectChanges;
 use bevy::ecs::resource::Resource;
 use bevy::ecs::system::{Local, Res, ResMut};
+use nvdata_font::Sheet;
 use nvengine_assets::{AssetError, AssetSource, GameFiles};
 use nvengine_settings::Settings;
 use nvengine_ui::bindings::Bindings;
-use nvengine_ui::tiles::{FileMenus, MenuFiles, NoFile, Note};
+use nvengine_ui::tiles::{FileMenus, FontFiles, MenuFiles, NoFile, Note};
 use nvengine_ui::{Game, MenuId, Palette, StandIns, UiModel};
 
 use crate::engine_menus::Playing;
+use crate::measure;
 use crate::menus::Menus;
 use crate::settings::{MENU_FILES, face};
 
@@ -32,6 +34,12 @@ use crate::settings::{MENU_FILES, face};
 #[derive(Resource, Debug, Clone, Copy, Default, PartialEq)]
 // state: presentation
 pub struct ColoursOfTheGame(pub Option<Palette>);
+
+/// The files of the fonts that the settings files of the game name, which [`FontFiles::of`] reads. Whoever knows where those
+/// files are puts them here.
+#[derive(Resource, Debug, Clone, Default, PartialEq)]
+// state: presentation
+pub struct FontsOfTheGame(pub FontFiles);
 
 /// Which part of a menu is which tile, in place of what this engine says about its two games. A made-up game has its own.
 #[derive(Resource, Debug, Clone, Default)]
@@ -55,7 +63,13 @@ impl MenuFiles for Mounted {
     }
 
     fn picture_size(&self, path: &str) -> Option<[u32; 2]> {
-        size_of_a_dds(&self.0.open(path).ok()?)
+        let file = self.0.open(path).ok()?;
+        // Letters of a font come in a file of their own kind.
+        if path.to_ascii_lowercase().ends_with(".tex") {
+            let sheet = Sheet::read(&file).ok()?;
+            return Some([sheet.width, sheet.height]);
+        }
+        size_of_a_dds(&file)
     }
 }
 
@@ -76,6 +90,7 @@ pub fn follow_the_files(
     files: Option<Res<'_, GameFiles>>,
     playing: Res<'_, Playing>,
     bindings: Res<'_, BindingsOfMenus>,
+    fonts: Res<'_, FontsOfTheGame>,
     settings: Res<'_, Settings>,
     mut menus: ResMut<'_, Menus>,
     mut last: Local<'_, Option<Game>>,
@@ -85,13 +100,14 @@ pub fn follow_the_files(
     let source = source.filter(|files| menus.1.is_some() || files.paths().next().is_some());
     let has_other_files = files.as_ref().is_some_and(DetectChanges::is_changed);
     let is_other = last.replace(playing.game) != Some(playing.game);
-    if has_other_files || is_other || bindings.is_changed() {
+    if has_other_files || is_other || bindings.is_changed() || fonts.is_changed() {
         let own = source.map(|files| {
             let bindings = bindings.0.clone();
             let bindings = bindings.unwrap_or_else(|| Bindings::of(playing.game));
             let files = Arc::new(Mounted(Arc::clone(files)));
             let ours = Arc::new(StandIns::default());
             let own = FileMenus::new(playing.game, files, bindings, ours);
+            let own = own.with_fonts(fonts.0.clone(), measure::letter);
             own.choose(face(&settings.get(MENU_FILES)));
             Arc::new(own)
         });
@@ -107,6 +123,9 @@ pub fn follow_the_files(
 pub fn follow_the_tiles(settings: Res<'_, Settings>, mut menus: ResMut<'_, Menus>) {
     let Some(own) = menus.1.clone() else { return };
     own.notes().iter().for_each(log);
+    for (file, why) in own.refused_fonts() {
+        tracing::warn!(file, %why, "a font of the game is left out, and free letters stand for it");
+    }
     let has_other_face = own.choose(face(&settings.get(MENU_FILES)));
     if own.tick() || has_other_face {
         menus.0.use_faces(own);
@@ -114,11 +133,24 @@ pub fn follow_the_tiles(settings: Res<'_, Settings>, mut menus: ResMut<'_, Menus
 }
 
 fn log(note: &Note) {
-    let Note { menu, file, why } = note;
-    if let Some(why) = why {
-        tracing::warn!(%menu, file, %why, "a menu is our own and not that of its file");
-    } else {
-        tracing::info!(%menu, file, "a menu comes from its file");
+    let Note {
+        menu,
+        file,
+        why,
+        is_dressed,
+    } = note;
+    match why {
+        None if *is_dressed => {
+            tracing::info!(%menu, file, "a menu is arranged by us, in the look of its file");
+        }
+        None => tracing::info!(%menu, file, "a menu comes from its file"),
+        // A made-up world has none, and nothing is wrong with it.
+        Some(why) if why.is_no_file() => {
+            tracing::debug!(%menu, file, "a menu is our own, because there is no file for it");
+        }
+        Some(why) => {
+            tracing::warn!(%menu, file, %why, "a menu is our own and not that of its file");
+        }
     }
 }
 

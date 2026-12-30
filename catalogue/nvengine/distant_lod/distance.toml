@@ -9,20 +9,21 @@ notes = "How the set is tested, its numbers, its order and its sources: docs/res
 id = "level_by_distance"
 title = "Picks how fine each block is by its distance"
 aliases = ["distant_lod.features.lod_selection"]
-status = "missing"
-notes = "Original: sliders in the launcher set the distances for land, objects and trees [documented] NVIDIA tweak guide, Distant LOD. Needs: distant_lod.distance.start_of_the_grid."
+status = "partial"
+notes = "Original: sliders in the launcher set the distances for land, objects and trees [documented] NVIDIA tweak guide, Distant LOD. Built: by the distance in cells and a setting. Missing: the distances of the original. Needs: distant_lod.distance.start_of_the_grid."
 
 [[item]]
 id = "start_of_the_grid"
 title = "Reads where the distant blocks of a world begin"
-status = "missing"
-notes = "Original: one settings file for each world gives the south-west cell [documented] Nexus wiki, LOD Generation; its other fields are not described, see ticket #36 [hypothesis]. Needs: world_streaming.worlds.world_cells."
+status = "partial"
+notes = "Original: one settings file for each world gives the south-west cell [documented] Nexus wiki, LOD Generation; its other fields are not described, see ticket #36 [hypothesis]. Built: the corner is read from the settings file of each world. Missing: its other fields. Needs: world_streaming.worlds.world_cells."
 
 [[item]]
 id = "never_twice"
 title = "Never shows an object together with its distant copy"
-status = "missing"
-notes = "Original: trees vanish for a moment as the player comes closer [documented] Nexus wiki, LOD Generation. Needs: distant_lod.objects.merged_objects, distant_lod.objects.flat_trees, world_streaming.loading.cells_around_the_player."
+status = "partial"
+notes = "Original: trees vanish for a moment as the player comes closer [documented] Nexus wiki, LOD Generation. Built: far land ends where near ground is drawn, and far things and trees go with their cell. Missing: a far copy that waits for a near model that is still being read. Needs: distant_lod.objects.merged_objects, distant_lod.objects.flat_trees, world_streaming.loading.cells_around_the_player."
+evidence = ["engine/crates/nvengine-app/tests/drawn/far.rs#fn to_the_horizon", "engine/crates/nvengine-wgpu-far/tests/drawn/things.rs#fn by_their_cells"]
 
 [[item]]
 id = "steady_horizon"
@@ -34,8 +35,9 @@ notes = "Original: distant objects flickered, because depth was stored too coars
 [[item]]
 id = "far_sliders"
 title = "Lets the player set how far land, objects and trees are drawn"
-status = "missing"
-notes = "Original: a change needs a restart [documented] NVIDIA tweak guide, Distant LOD. Ours: works while playing. Needs: distant_lod.distance.level_by_distance, rendering.settings.draw_distances."
+status = "implemented"
+notes = "Original: a change needs a restart [documented] NVIDIA tweak guide, Distant LOD. Ours: works while playing. Built: `far.land`, `far.things` and `far.trees`, each with a preview. Needs: distant_lod.distance.level_by_distance, rendering.settings.draw_distances."
+evidence = ["engine/crates/nvengine-app/tests/drawn/far.rs#fn to_the_horizon", "engine/crates/nvengine-wgpu-preview/tests/drawn.rs#fn changes"]
 
 [[item]]
 id = "simpler_models_nearby"

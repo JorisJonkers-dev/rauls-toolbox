@@ -18,7 +18,7 @@ use nvsim_script::capabilities::{Inventory, Light, Quests, Weather, World};
 use nvsim_script::stores::globals::take_constants_back;
 use nvsim_script::{Around, CallError, GameMode, Players, ScriptSection};
 use nvsim_weather::ScriptWeather;
-use nvsim_world::forms::reference::{all, find};
+use nvsim_world::forms::reference::{all, all_made, find};
 use nvsim_world::stores::disabled::{FAMILIES, enable_reference};
 use nvsim_world::stores::positions::{POSITIONS, move_reference};
 use nvsim_world::stores::spaces::{SPACES, space_of};
@@ -39,6 +39,10 @@ impl Around for References {
 
     fn references(forms: Forms<'_>) -> impl Iterator<Item = FormId> {
         all(forms).map(|(id, _)| id)
+    }
+
+    fn made(forms: Forms<'_>) -> impl Iterator<Item = FormId> {
+        all_made(forms)
     }
 
     fn is_placed(change: &Change<'_, crate::Event>, reference: FormId) -> bool {

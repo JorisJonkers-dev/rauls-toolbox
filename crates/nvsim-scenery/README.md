@@ -10,6 +10,7 @@ Role: `domain`. No file, no clock, no process. The design is in [original-places
 | [`moving`](src/moving/mod.rs) | What swings in the wind. `what_moves` says of a model whether it moves, how, which parts, where it is fastened and why, from its file and from the files with marks of players and mods (`Marks`). It has no forms. The page is [wind-marks.md](../../docs/features/wind-marks.md). |
 | [`addon`](src/addon/mod.rs) | Addon nodes: a model with particles that other models fasten (`AddonForm`), its limit of particles, and which one a model means by a number (`addon`). |
 | [`plants`](src/plants/mod.rs) | What the records of grass, of the textures of the land and of trees say of plants (`GrassForm`, `GrassesForm`, `TreeForm`). [`grow`](src/plants/grow.rs) makes the grass of a cell from its land: a function, so the same cell has the same grass on every machine. How the game reads the numbers is a `[hypothesis]`. |
+| [`water`](src/water/mod.rs) | How a kind of water looks (`WaterForm`): its colours, how much it hides and mirrors, its fog for above and below, its three layers of waves and their picture. Each number is as the record has it or worked out in one place there. What it means is in [water.md](../../specs/records/water.md). A number that was never set, or is none, has a usual one in its place, so a damaged record gives water and no problem. |
 
 The other kinds that the first line names are not built yet. Each has a folder of its own, so that they can be built side by side without a file that all of them change.
 

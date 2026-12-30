@@ -16,6 +16,11 @@ const WOOD: Material = Material(9);
 
 /// The file of a model that a body bumps into: `parts` are what is seen, and each of `bumps` is a solid block between two
 /// corners.
+///
+/// # Panics
+///
+/// Panics when a part or a block has a number that no file takes.
+#[must_use]
 pub fn model(name: &str, parts: Vec<ModelPart>, bumps: &[[Vec3; 2]]) -> File {
     let seen = Model {
         parts,

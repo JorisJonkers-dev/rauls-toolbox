@@ -2,7 +2,7 @@
 
 //! Which files a person consists of, and what is different in them on this one.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 
 use nvdata_resolve::FormId;
@@ -26,6 +26,8 @@ pub struct Records<'a> {
     pub has: &'a dyn Fn(&str) -> bool,
     /// What was worked out before, so that people who move alike have the same.
     pub moves: &'a mut HashMap<(Arc<str>, Who), Arc<MoveFiles>>,
+    /// The models without a file that creatures do without. The run log has each of them once.
+    pub missing: &'a mut BTreeSet<Arc<str>>,
 }
 
 /// What everything that is on one person goes by.
@@ -39,10 +41,16 @@ struct On<'a> {
 }
 
 impl Records<'_> {
-    /// The files of the person with this record. Whoever has no race has none, because the body comes from it. `luck` says
-    /// what the levelled lists give, see [`Look::of`].
+    /// The files of the person or the creature with this record. `luck` says what the levelled lists give, see [`Look::of`].
     pub fn files(&mut self, base: FormId, luck: u64) -> Option<PersonFiles> {
-        let look = Look::of(self.forms, base, luck)?;
+        match Look::of(self.forms, base, luck) {
+            Some(look) => self.of_person(&look),
+            None => self.of_creature(base, luck),
+        }
+    }
+
+    /// The files of somebody who looks like this. Whoever has no race has none, because the body comes from it.
+    fn of_person(&mut self, look: &Look<'_>) -> Option<PersonFiles> {
         let person = look.person;
         let race: &RaceLook = self.forms.get(person.race?)?;
         let parts = race.of(person.is_female);
@@ -101,11 +109,15 @@ impl Records<'_> {
     fn moves(&mut self, skeleton: Option<&Arc<str>>, who: Who) -> Option<Arc<MoveFiles>> {
         let usual = || Some(names::SKELETON.into()).filter(|path: &Arc<str>| (self.has)(path));
         let skeleton = skeleton.filter(|model| names::is_skeleton(model));
-        let skeleton = skeleton.cloned().or_else(usual)?;
+        Some(self.moves_of(skeleton.cloned().or_else(usual)?, who))
+    }
+
+    /// What moves everybody like this with one skeleton.
+    pub fn moves_of(&mut self, skeleton: Arc<str>, who: Who) -> Arc<MoveFiles> {
         let has = self.has;
-        let key = (Arc::clone(&skeleton), who);
-        let new = || Arc::new(names::moves(&skeleton, who, has));
-        Some(Arc::clone(self.moves.entry(key).or_insert_with(new)))
+        let new = Arc::clone(&skeleton);
+        let new = || Arc::new(names::moves(&new, who, has));
+        Arc::clone(self.moves.entry((skeleton, who)).or_insert_with(new))
     }
 
     /// The shape of a face for a model, when a file says something of it. The first of the names that is there counts.

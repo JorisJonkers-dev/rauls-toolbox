@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
+use std::collections::BTreeMap;
+
 use super::*;
+use crate::arrange::Faces;
+use crate::looks::DisplayColour;
+use crate::model::Owner;
 use crate::parts::switch;
 use crate::places::Direction::Down;
 use crate::testing::{Screen, as_text};
@@ -79,9 +84,8 @@ fn an_option_that_the_engine_does_not_have_is_there_and_says_so() {
         "{seen}"
     );
     assert!(!seen.contains(ENGLISH.normal), "{seen}");
-    // The names of the pages are first, and the first page is behind the first name.
-    assert_eq!(screen.focus(), "page play");
-    assert_eq!(screen.go(&[Down]), "game.kill-camera");
+    // Nothing on this page can be changed or put back, so it begins with its first row, which says why nothing happens.
+    assert_eq!(screen.focus(), "game.kill-camera");
     assert_eq!(screen.press(), []);
     assert!(screen.sees().contains(ENGLISH.not_built));
     assert_eq!(screen.go(&[Down, Down]), "game.difficulty");
@@ -180,6 +184,20 @@ fn everything_is_reached_and_every_page_goes_back_to_its_defaults() {
         let action = tree.parts()[part].action.as_ref().unwrap();
         assert_eq!(action.args.text("page"), Some(page));
     }
+}
+
+#[test]
+fn the_first_option_that_can_be_changed_has_the_focus_and_a_step_back_leads_out() {
+    let mut screen = Screen::with_lists_of(99);
+    screen.show(of(Game::NewVegas, &["save.on-rest", "audio.music"]));
+    assert_eq!(screen.focus(), "save.on-rest");
+    screen.turn();
+    screen.turn();
+    assert_eq!(screen.focus(), "audio.music");
+    let mut screen = Screen::with_lists_of(99);
+    screen.show(of(Game::NewVegas, &["save.on-rest"]));
+    screen.go(&[Down]);
+    assert_eq!(screen.back().len(), 1, "nobody turned a page yet");
 }
 
 #[test]
@@ -294,6 +312,7 @@ fn what_one_sees_of_the_world_has_a_preview_and_nothing_else_does() {
     for name in [
         "graphics.god-rays",
         "sky.stars",
+        "far.land",
         "world.cells-around",
         "view.field-of-view",
     ] {
@@ -302,12 +321,33 @@ fn what_one_sees_of_the_world_has_a_preview_and_nothing_else_does() {
     for name in [
         "ui.size",
         "audio.volume",
+        "far.memory",
         "view.mouse-speed",
         "game.needs",
         "preview split",
     ] {
         assert!(!is_seen(name), "{name}");
     }
+}
+
+/// The place of the preview in our own look on a screen of this size.
+fn place_of_the_preview(screen: [f32; 2]) -> Option<Rect> {
+    let menu = of(Game::NewVegas, &["graphics.god-rays"]);
+    let tree = tree(&menu);
+    let theme = GameLook::NewVegas.theme(DisplayColour::OfTheLook, false);
+    let all = StandIns::default().arrange(&Asked {
+        owner: &Owner::Engine,
+        menu: &menu.id,
+        tree: &tree,
+        theme: &theme,
+        screen,
+        focus: None,
+        writing: None,
+        keys: &crate::Keys::new(),
+        scroll: &BTreeMap::new(),
+        texts: &ENGLISH,
+    });
+    all?.preview
 }
 
 #[test]

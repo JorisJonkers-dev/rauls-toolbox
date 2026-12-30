@@ -5,6 +5,7 @@
 //!
 //! Run it in `engine/`: `mise exec -- cargo run -p nvengine-app --example first_walk`. [`HELP`] has the words after `--`.
 
+mod falls;
 mod hands;
 mod pictures;
 mod saltwell;
@@ -15,7 +16,7 @@ use std::process::ExitCode;
 
 use bevy::app::AppExit;
 use bevy::window::Window;
-use nvengine_app::play;
+use nvengine_app::{LetFallPlugin, play};
 use nvengine_render_wgpu::{Target, adapter};
 use nvengine_settings::SettingValue;
 use nvengine_testkit::places::{Size, Village};
@@ -30,6 +31,7 @@ Without words: a window that begins with the first screen.
                                    you chose in the settings, and first that of New Vegas
 --hour <0 to 24>                   the hour at which a new game begins, instead of nine in the morning
 --pictures <folder>                pictures of a walk through the village instead of a window
+--falls <folder>                   pictures of a person and a hound who fall down, instead of a window
 --measure                          how long a frame takes at 1920x1080 instead of a window";
 
 /// The looks by the words of the setting, and which game they are of.
@@ -51,6 +53,7 @@ struct Words {
     look: Option<(&'static str, Game)>,
     hour: Option<f32>,
     pictures: Option<PathBuf>,
+    falls: Option<PathBuf>,
     measures: bool,
 }
 
@@ -72,6 +75,7 @@ impl Words {
                     all.hour?;
                 }
                 "--pictures" => all.pictures = Some(words.next()?.into()),
+                "--falls" => all.falls = Some(words.next()?.into()),
                 "--measure" => all.measures = true,
                 _ => return None,
             }
@@ -93,7 +97,7 @@ fn main() -> ExitCode {
     };
     println!("Drawing with {adapter}.");
     // What a run of the pictures saves is nobody's.
-    let name = if words.pictures.is_some() || words.measures {
+    let name = if words.pictures.is_some() || words.falls.is_some() || words.measures {
         "nvengine-first-walk-pictures"
     } else {
         "nvengine-first-walk"
@@ -125,12 +129,15 @@ fn main() -> ExitCode {
     if let Some(folder) = &words.pictures {
         return pictures::write(folder, village);
     }
+    if let Some(folder) = &words.falls {
+        return falls::write(folder, &village(Village::MORNING));
+    }
     if words.measures {
         pictures::measure(&village(Village::MORNING));
         return ExitCode::SUCCESS;
     }
     println!(
-        "Walk with W, A, S and D, look with the mouse, run with Shift, and use what is in front of you with E. Escape opens the pause.{} The save{} in {}.",
+        "Walk with W, A, S and D, look with the mouse, run with Shift, use what is in front of you with E, and let whoever you look at fall down with K. Escape opens the pause.{} The save{} in {}.",
         if cfg!(feature = "controller") {
             ""
         } else {
@@ -152,6 +159,7 @@ fn window(village: &Saltwell) -> ExitCode {
         ..Window::default()
     };
     let mut app = play(village.play.clone(), Some(Target::Window(Box::new(window))));
+    app.add_plugins(LetFallPlugin);
     match app.run() {
         AppExit::Success => ExitCode::SUCCESS,
         AppExit::Error(code) => ExitCode::from(code.get()),

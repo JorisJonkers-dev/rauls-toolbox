@@ -14,6 +14,7 @@ use nvdata_nif::motion::{Motion, Movement};
 use nvdata_nif::surface::{Changes, SurfaceMotion};
 use nvengine_world::axes::{direction_to_bevy, to_bevy};
 
+use super::segments::{self, SEGMENT};
 use super::{ConvertCtx, Converter, material, skin};
 use crate::material::{Material, Shading};
 use crate::model::{AlphaUse, Draft, Look, Model};
@@ -37,15 +38,18 @@ impl Converter for NifConverter {
             Ok((file, model))
         };
         let (file, model) = read().map_err(|error: ModelError| error.to_string())?;
-        let mut drafts = model
-            .parts
-            .iter()
-            .map(draft)
-            .collect::<Result<Vec<_>, _>>()?;
         let mut gaps = Gaps::default();
+        let mut drafts = Vec::with_capacity(model.parts.len());
+        for part in &model.parts {
+            if is_seen(part) {
+                drafts.push(draft(part)?);
+            } else {
+                gaps.add(WITHOUT_A_SHADER);
+            }
+        }
         if model.left_out.iter().any(|one| one.why == Why::Skin) {
             // That reader comes by everything again, and by the parts with a skin.
-            let (standing, left_out) = skin::standing(&file)?;
+            let (standing, left_out) = skin::standing(&file, &mut gaps)?;
             drafts.extend(standing);
             gaps.left_out(&left_out);
         } else {
@@ -59,6 +63,15 @@ impl Converter for NifConverter {
         }
         Ok(Model::of(drafts, gaps))
     }
+}
+
+/// The name under which a shape without a shader is counted in the report, with a skin or without one.
+pub(super) const WITHOUT_A_SHADER: &str = "a shape without a shader";
+
+/// Whether a shape has a shader. One without any has no texture either, and would be white: claim C53.
+pub(super) fn is_seen(part: &ModelPart) -> bool {
+    let surface = part.surface.as_ref();
+    surface.is_none_or(|surface| surface.shader.is_some())
 }
 
 pub(super) fn draft(part: &ModelPart) -> Result<Draft, String> {
@@ -103,6 +116,9 @@ pub(super) fn draft(part: &ModelPart) -> Result<Draft, String> {
     }
     if let Some(uv) = &part.uv {
         mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, uv.clone());
+    }
+    if let Some(segments) = segments::of_corners(part) {
+        mesh.insert_attribute(SEGMENT, segments);
     }
     let material = material(part);
     // What the corners of a hair store are no colours: claim C26 of `specs/actors/looks-of-a-person.md`.
@@ -207,6 +223,7 @@ mod tests {
     use nvdata_nif::surface::{self, Shader, ShaderFlag, ShaderKind, Surface, Timing};
 
     use super::*;
+    use crate::convert::EngineAsset as _;
     use crate::material::TextureRole;
 
     /// A triangle that lies flat in the file, with its front up, a metre along each side.
@@ -405,6 +422,7 @@ mod tests {
     fn a_special_idle_that_keeps_an_alpha_gives_it_to_the_parts_that_wait_for_it() {
         let part = |flags| ModelPart {
             surface: Some(Surface {
+                shader: Some(Shader::default()),
                 material: Some(surface::Material {
                     alpha: 0.0,
                     ..surface::Material::default()
@@ -478,6 +496,28 @@ mod tests {
                 assert_eq!(alpha.to_bits(), expected.to_bits(), "{flags} {count}");
             }
         }
+    }
+
+    #[test]
+    fn a_shape_without_a_shader_is_not_there_and_the_report_counts_it() {
+        let with = |shader| ModelPart {
+            surface: Some(Surface {
+                shader,
+                material: Some(surface::Material::default()),
+                ..Surface::default()
+            }),
+            ..flat()
+        };
+        let model = model::Model {
+            parts: vec![with(None), with(Some(Shader::default())), with(None)],
+            left_out: Vec::new(),
+        };
+        let bytes = model.to_file().unwrap().write().unwrap();
+        let mut model = NifConverter::convert(&bytes, &ConvertCtx::new(())).unwrap();
+        let mut expected = Gaps::default();
+        (0..2).for_each(|_| expected.add("a shape without a shader"));
+        assert_eq!(model.gaps(), Some(&expected));
+        assert_eq!(model.take_drafts().len(), 1);
     }
 
     #[test]

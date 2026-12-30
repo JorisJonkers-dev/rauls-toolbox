@@ -1,0 +1,82 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! What a frame asks of the graphics card, counted. A time says something about one machine at one moment, and these numbers are
+//! the same on every machine that draws in the same way.
+
+use bevy::app::{App, SubApp};
+use bevy::core_pipeline::core_3d::{AlphaMask3d, Opaque3d, Transparent3d};
+use bevy::core_pipeline::prepass::{AlphaMask3dPrepass, Opaque3dPrepass};
+use bevy::pbr::Shadow;
+use bevy::render::RenderApp;
+use bevy::render::batching::gpu_preprocessing::BuildIndirectParametersMetadata;
+use bevy::render::render_phase::{
+    BinnedPhaseItem, SortedPhaseItem, ViewBinnedRenderPhases, ViewSortedRenderPhases,
+};
+
+use crate::joined::calls;
+
+/// How often the last frame told the graphics card to draw something. One time can be for many things with many meshes and
+/// materials: all of them that have the same shader, and whose data lie together.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Work {
+    /// For the picture itself, without what is mixed with what is behind it.
+    pub picture: usize,
+    /// For the pictures of the depth, the normals and the movement before it.
+    pub before: usize,
+    /// For the shadows, all their pictures together.
+    pub shadows: usize,
+    /// For what is mixed with what is behind it.
+    pub mixed: usize,
+}
+
+impl Work {
+    /// The work of the last frame. Nothing when the app draws nothing.
+    #[must_use]
+    pub fn of(app: &App) -> Self {
+        let Some(app) = app.get_sub_app(RenderApp) else {
+            return Self::default();
+        };
+        let world = app.world();
+        Self {
+            picture: binned::<Opaque3d>(world.get_resource())
+                + binned::<AlphaMask3d>(world.get_resource()),
+            before: binned::<Opaque3dPrepass>(world.get_resource())
+                + binned::<AlphaMask3dPrepass>(world.get_resource()),
+            shadows: binned::<Shadow>(world.get_resource()),
+            mixed: sorted::<Transparent3d>(world.get_resource()),
+        }
+    }
+
+    /// All of it.
+    #[must_use]
+    pub const fn all(&self) -> usize {
+        self.picture + self.before + self.shadows + self.mixed
+    }
+
+    /// In how many parts the card got the draws of the last frame ready. It finishes each part before it begins the next one, so a
+    /// part for each draw takes longer than the drawing. It is nothing when the processor does that work.
+    #[must_use]
+    pub fn parts(app: &App) -> usize {
+        let world = app.get_sub_app(RenderApp).map(SubApp::world);
+        let views = world.and_then(|world| world.get_resource::<BuildIndirectParametersMetadata>());
+        let lists = views.into_iter().flat_map(|views| views.values());
+        let lists = lists.flat_map(|lists| lists.values());
+        let parts = lists.flat_map(|list| list.indexed.iter().chain(&list.non_indexed));
+        parts.filter(|part| part.batch_count > 0).count()
+    }
+}
+
+fn binned<P: BinnedPhaseItem>(phases: Option<&ViewBinnedRenderPhases<P>>) -> usize {
+    let phases = phases.into_iter().flat_map(|phases| phases.values());
+    let calls = phases.map(|phase| {
+        let alone = phase.unbatchable_meshes.values();
+        let alone: usize = alone.map(|bin| bin.entities.len()).sum();
+        phase.multidrawable_meshes.len() + phase.batchable_meshes.len() + alone
+    });
+    calls.sum()
+}
+
+fn sorted<P: SortedPhaseItem>(phases: Option<&ViewSortedRenderPhases<P>>) -> usize {
+    let phases = phases.into_iter().flat_map(|phases| phases.values());
+    phases.map(|phase| calls(phase).count()).sum()
+}

@@ -6,14 +6,14 @@ use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::io;
 
-use nvbase_digest::Sha256;
 use nvdata_resolve::{FormId, LoadOrder, LocalId, PluginSlot};
 use proptest::collection::vec;
 use proptest::prelude::*;
 
 use crate::{
-    Packed, SaveError, SaveFile, SaveHeader, SaveSection, SaveStore, Section, SectionId,
-    SectionReader, SectionWriter, SessionKeys, Upgrade,
+    Packed, SaveCard, SaveError, SaveFile, SaveHeader, SaveKind, SaveSection, SaveStore,
+    SavedCharacter, SavedClock, Section, SectionId, SectionReader, SectionWriter, SessionKeys,
+    StoredFile, Upgrade,
 };
 
 /// The plugins of the made-up game.
@@ -164,11 +164,7 @@ pub fn sample() -> SaveFile {
         drawing: vec![0xDE, 0xAD],
         items: vec![id(1, 0x802), id(255, 9), id(3, 0xFF_FFFF)],
     };
-    let mut save = SaveFile::new(SaveHeader {
-        plan_digest: Sha256::of(b"the launch plan of a test"),
-        plugins: order.iter().cloned().collect(),
-        tick: 3_600,
-    });
+    let mut save = SaveFile::new(SaveHeader::new(order.iter().cloned().collect(), 3_600));
     save.put::<Journey>(&vec![stop], &SessionKeys::new(&order))
         .unwrap();
     save.insert(Section::new(
@@ -176,6 +172,36 @@ pub fn sample() -> SaveFile {
         9,
         b"nobody here knows what this means".to_vec(),
     ));
+    save
+}
+
+/// The same one with everything that the head can say.
+pub fn sample_with_card() -> SaveFile {
+    let mut save = sample();
+    let character = |id, name: &str, level| SavedCharacter {
+        id,
+        name: name.to_owned(),
+        level,
+    };
+    save.header.card = Some(SaveCard {
+        characters: vec![
+            character(0x0123_4567_89AB_CDEF, "Größe", Some(7)),
+            character(2, "Ada", None),
+        ],
+        kind: SaveKind::Quick,
+        title: "Before the dam".to_owned(),
+        saved: 1_798_000_000,
+        played: 3_600,
+        game: "made-up".to_owned(),
+        place: "Saltwell".to_owned(),
+        clock: Some(SavedClock {
+            year: 1987,
+            month: 10,
+            day: 19,
+            hour: 9,
+            minute: 30,
+        }),
+    });
     save
 }
 
@@ -197,12 +223,15 @@ pub fn seeds() -> Vec<(&'static str, Vec<u8>)> {
     // The length of the head is in the four bytes before it, and its digest after it.
     let head_length = usize::from(save[12]) + (usize::from(save[13]) << 8);
     let (head, bodies) = (&save[16..16 + head_length], &save[16 + head_length + 32..]);
-    let framed = |head: &[u8], bodies: &[u8]| {
+    let framed = |pick: u8, head: &[u8], bodies: &[u8]| {
         let length = u16::try_from(head.len()).unwrap().to_le_bytes();
-        [&[1], &length[..], head, bodies].concat()
+        [&[pick], &length[..], head, bodies].concat()
     };
-    // Room for four billion plugins, in a head of 48 bytes.
-    let many_plugins = [&[0; 40][..], &[0xFF; 4], &[0; 4]].concat();
+    // Room for four billion plugins, in a head of 17 bytes.
+    let many_plugins = [&[0; 9][..], &[0xFF; 4], &[0; 4]].concat();
+    // The head of version 1 has the digest of a launch plan before the rest, and no byte for a card.
+    let first_version = [&[7; 32], &head[1..]].concat();
+    let with_card = sample_with_card().to_bytes().unwrap();
 
     let order = order();
     let keys = SessionKeys::new(&order);
@@ -245,11 +274,13 @@ pub fn seeds() -> Vec<(&'static str, Vec<u8>)> {
         ("save_file/01", vec![0]),
         ("save_file/02", [&[0], &save[..]].concat()),
         ("save_file/03", [&[0], &save[..save.len() / 2]].concat()),
-        ("save_file/04", framed(head, bodies)),
-        ("save_file/05", framed(&many_plugins, &[])),
+        ("save_file/04", framed(1, head, bodies)),
+        ("save_file/05", framed(1, &many_plugins, &[])),
         ("save_file/06", [&[0], &damaged[..]].concat()),
         ("save_file/07", [&[0], &without[..]].concat()),
         ("save_file/08", [&[0], &twice[..]].concat()),
+        ("save_file/09", framed(3, &first_version, bodies)),
+        ("save_file/10", [&[0], &with_card[..]].concat()),
         ("section/00", Vec::new()),
         ("section/01", values.clone()),
         ("section/02", values[..values.len() - 3].to_vec()),
@@ -285,19 +316,40 @@ pub fn any_stops() -> impl Strategy<Value = Vec<Stop>> {
 }
 
 prop_compose! {
+    fn any_card()(
+        characters in vec((any::<u64>(), ".{0,8}", any::<Option<u16>>()), 0..4),
+        (title, game, place) in (".{0,8}", "[a-z0-9-]{0,8}", ".{0,8}"),
+        (saved, played) in any::<(u64, u64)>(),
+        kind in prop_oneof![Just(SaveKind::ByHand), Just(SaveKind::Quick), Just(SaveKind::Auto)],
+        clock in any::<Option<(u32, [u8; 4])>>(),
+    ) -> SaveCard {
+        let characters = characters.into_iter();
+        SaveCard {
+            characters: characters.map(|(id, name, level)| SavedCharacter { id, name, level }).collect(),
+            kind,
+            title,
+            saved,
+            played,
+            game,
+            place,
+            clock: clock.map(|(year, [month, day, hour, minute])| {
+                SavedClock { year, month, day, hour, minute }
+            }),
+        }
+    }
+}
+
+prop_compose! {
     /// A save with any header, the journey, and any sections of others.
     pub fn any_save()(
-        plan in any::<[u8; 32]>(),
         tick in any::<u64>(),
+        card in proptest::option::of(any_card()),
         stops in any_stops(),
         others in vec(("[a-z][a-z0-9-]{0,12}", any::<u32>(), vec(any::<u8>(), 0..40)), 0..4),
     ) -> SaveFile {
         let order = order();
-        let mut save = SaveFile::new(SaveHeader {
-            plan_digest: plan.into(),
-            plugins: order.iter().cloned().collect(),
-            tick,
-        });
+        let mut save = SaveFile::new(SaveHeader::new(order.iter().cloned().collect(), tick));
+        save.header.card = card;
         for (owner, version, body) in others {
             save.insert(Section::new(SectionId::from_file(&owner).unwrap(), version, body));
         }
@@ -313,6 +365,7 @@ pub enum Op {
     Rename,
     Remove,
     Read,
+    List,
 }
 
 /// A store in memory. The steps in `failing` fail; a write that fails leaves half of the file, like a full disk.
@@ -367,5 +420,15 @@ impl SaveStore for FakeStore {
         let mut bytes = (self.files.get(name).cloned()).ok_or(io::ErrorKind::NotFound)?;
         bytes.truncate(most + 1);
         Ok(bytes)
+    }
+
+    fn list(&self) -> io::Result<Vec<StoredFile>> {
+        self.step(Op::List, "")?;
+        let files = self.files.iter().map(|(name, bytes)| StoredFile {
+            name: name.clone(),
+            size: bytes.len() as u64,
+            changed: None,
+        });
+        Ok(files.collect())
     }
 }

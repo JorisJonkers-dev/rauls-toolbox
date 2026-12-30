@@ -38,7 +38,7 @@ id = "old_versions"
 title = "Load saves of every version since 1.0"
 status = "partial"
 notes = "Later. [documented] docs/design/data-and-identity.md. Built: each part brings an older section up step by step. Missing: a released version to come from."
-evidence = ["crates/nvsim-game/src/save/upgrade_tests.rs#fn an_older_section_is_brought_up_and_the_load_says_from_which_version", "crates/nvsim-save/src/file.rs#fn a_save_of_version_1_is_read_and_written_as_ever"]
+evidence = ["crates/nvsim-game/src/save/upgrade_tests.rs#fn an_older_section_is_brought_up_and_the_load_says_from_which_version", "crates/nvsim-save/src/file.rs#fn a_save_of_version_1_is_read_and_goes_on_as_version_2"]
 
 [[item]]
 id = "clean_up"

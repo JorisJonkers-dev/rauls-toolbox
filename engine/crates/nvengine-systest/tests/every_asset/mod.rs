@@ -11,10 +11,13 @@
 //! piece of a sound as silence and tells nobody.
 
 mod convert;
+mod creatures;
 mod far_land;
 mod menus;
 mod people;
+mod shown;
 mod start;
+mod water;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
@@ -34,6 +37,7 @@ pub const START_ROWS: &str = "start";
 pub const RECORD_ROWS: &str = "start records";
 pub const PROBLEM_ROWS: &str = "start problems";
 pub const PEOPLE_ROWS: &str = "people";
+pub const CREATURE_ROWS: &str = "creatures";
 
 /// So many files are one piece of work. The pieces run side by side.
 const PIECE_FILES: usize = 64;
@@ -182,6 +186,11 @@ pub fn everything(parts: &[Part], done: impl Fn(u64) + Sync, sofar: impl Fn(&Tab
             far_land::blocks(part, &mut far);
         });
         seen.table.merge(far);
+        let mut menus = Seen::default();
+        guarded(&mut seen.findings, "engine_menus", &folder, |_| {
+            shown::menus(part, &mut menus);
+        });
+        seen.merge(menus);
         sofar(&seen.table);
     }
     let files: Vec<_> = parts.iter().map(Part::files).collect();

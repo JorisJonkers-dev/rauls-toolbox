@@ -8,15 +8,18 @@
 
 use std::collections::BTreeMap;
 use std::fmt;
+use std::sync::Arc;
 use std::time::Duration;
 
 use crate::keys::Keys;
 use crate::model::{MenuId, NodeId, Owner};
 use crate::moment::Moon;
+use crate::outfit::Outfit;
 use crate::places::{Rect, Scroll, usable};
 use crate::screens::loading::spinner::Spinner;
 use crate::texts::Texts;
 use crate::theme::{Colour, Theme};
+use crate::tiles::GameFonts;
 use crate::tree::UiTree;
 
 /// Which end, or the middle.
@@ -338,6 +341,9 @@ impl Decor {
 pub enum Drawn {
     /// Its place is full of this.
     Fill(Paint),
+    /// The same, so that a page over the whole screen can be read. Of several pages above each other only the upper one has it, or
+    /// it would be darker behind each of them than behind the one before.
+    Veil(Paint),
     /// It goes over from one into the other: from the top to the bottom, or from the left to the right.
     Fade {
         /// The upper one, or the left one.
@@ -355,6 +361,10 @@ pub enum Drawn {
         /// Whether it goes from the left to the right.
         across: bool,
     },
+    /// Its place is full of this, and beyond its ends that goes over into nothing over this length. At the ends of its place it
+    /// is still nearly as solid as in the middle ([`EVEN`](crate::contrast::EVEN)). As a ground behind letters it goes with
+    /// them: it is not seen when another menu has only the picture behind this one.
+    Soft(Paint, f32),
     /// A line around its place, this wide.
     Frame(Paint, f32),
     /// A box as the theme has it, with corners this round.
@@ -395,6 +405,17 @@ pub struct Arrangement {
     pub about_box: Option<AboutBox>,
     /// What is seen around it of the menus below.
     pub around: Around,
+    /// Whether it comes out of a file of the game, so that its tints are those of the game.
+    pub is_of_a_file: bool,
+    /// The line of each slider that decoration shows, on which its knob goes. The mouse takes hold of it.
+    pub lines: BTreeMap<NodeId, Rect>,
+    /// The fonts of the game that are in it. One that is not here has free letters in its place.
+    pub fonts: GameFonts,
+    /// What it wears of the game whose files the player has. Nothing: everything is as the theme says.
+    pub outfit: Option<Arc<Outfit>>,
+    /// The place in which the settings show what an option does to the picture. Nothing: there is no room for it. It is here
+    /// also while nobody draws it, so that whoever does knows how large it has to be.
+    pub preview: Option<Rect>,
 }
 
 /// What of the menus below is seen around the one on top. Nobody can use anything of it.
@@ -410,6 +431,15 @@ pub enum Around {
 }
 
 impl Arrangement {
+    /// How wide and how high the place of the preview is on a screen of this size, in the unit of that.
+    #[must_use]
+    pub fn size_of_the_preview(&self, screen: [f32; 2]) -> Option<[f32; 2]> {
+        let shares = [0, 1].map(|axis| screen[axis] / self.units[axis].max(1.0));
+        let unit = shares[0].min(shares[1]);
+        let place = self.preview?;
+        Some([place.width * unit, place.height * unit])
+    }
+
     /// Whether a part is drawn: it has a place, or one around it has.
     #[must_use]
     pub fn draws(&self, tree: &UiTree, part: usize) -> bool {

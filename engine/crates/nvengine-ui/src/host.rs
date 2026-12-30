@@ -251,6 +251,9 @@ impl UiHost {
     }
 
     fn touch(&mut self) {
+        if let Some(open) = self.front_mut() {
+            open.sees_the_names();
+        }
         self.changed = true;
         self.reveal = true;
     }
@@ -343,13 +346,13 @@ impl UiHost {
     /// Uses a button of the menu on top by its name, wherever the focus is, as a key of its own does. A menu without such a
     /// button does nothing.
     pub fn use_button(&mut self, name: &NodeId) {
-        if self.writing.is_some() || self.is_locked() {
+        if self.writing.is_some() {
             return;
         }
         let part = self.front().and_then(|open| {
             let at = open.tree.find(name)?;
             let part = &open.tree.parts()[at];
-            let is_button = matches!(part.kind, Kind::Button { .. });
+            let is_button = matches!(part.kind, Kind::Button { .. }) && !part.locked;
             (is_button && usable(&open.tree).any(|one| one == at)).then_some(part)
         });
         if let Some(part) = part

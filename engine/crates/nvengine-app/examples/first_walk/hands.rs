@@ -16,7 +16,7 @@ use bevy::input::mouse::MouseMotion;
 use bevy::math::{Vec2, Vec3};
 use bevy::time::TimeUpdateStrategy;
 use bevy::ui::IsDefaultUiCamera;
-use nvengine_app::{InFront, Play, play};
+use nvengine_app::{InFront, LetFallPlugin, Play, play};
 use nvengine_assets::{
     Animation, EngineAsset, FaceColours, FaceShapes, Loads, Model, Skeleton, SkinnedModel,
 };
@@ -30,7 +30,7 @@ use nvsim_core::PeerId;
 use nvsim_world::stores::positions::POSITIONS;
 
 /// How long a frame is. The game makes one tick in it.
-const FRAME: Duration = Duration::from_nanos(16_666_667);
+pub const FRAME: Duration = Duration::from_nanos(16_666_667);
 /// After how many frames something that has to happen has not.
 const PATIENCE: usize = 900;
 /// How long the disk may take to write a save.
@@ -47,11 +47,13 @@ impl Hands {
     /// Starts the game, up to its first screen.
     pub fn on(game: Play, target: Option<Target>) -> Self {
         let mut app = play(game, target);
+        app.add_plugins(LetFallPlugin);
         app.insert_resource(TimeUpdateStrategy::ManualDuration(FRAME));
         app.finish();
         app.cleanup();
         let mut hands = Self { app };
         hands.waits(2);
+        hands.waits_for_the_saves();
         hands
     }
 
@@ -60,6 +62,20 @@ impl Hands {
         for _ in 0..frames {
             self.app.update();
         }
+    }
+
+    /// Lets frames pass until the saves were read and none is being written, however long the disk takes.
+    pub fn waits_for_the_saves(&mut self) {
+        let is_through = |app: &App| {
+            let saves = app.world().resource::<Saves>();
+            saves.list().is_some() && !saves.is_writing()
+        };
+        while !is_through(&self.app) {
+            self.app.update();
+            std::thread::yield_now();
+        }
+        // The menus know of it.
+        self.waits(2);
     }
 
     /// Lets frames pass until every file that is needed here is loaded, however long the disk takes.
@@ -92,7 +108,7 @@ impl Hands {
             }
             self.app.update();
             let saves = self.app.world().get_resource::<Saves>();
-            let is_saving = saves.is_some_and(|saves| saves.writing().is_some());
+            let is_saving = saves.is_some_and(Saves::is_writing);
             if !is_saving || begun.elapsed() > DISK {
                 frames += 1;
             }

@@ -127,6 +127,13 @@ pub fn all(forms: Forms<'_>) -> impl Iterator<Item = (FormId, &ReferenceForm)> {
     ids.filter_map(move |id| Some((id, find(forms, id)?)))
 }
 
+/// Every placed reference that was made in play, in the order of the ids: those of [`all`] whose id
+/// [is of the run time](FormId::is_run_time). Nobody else is asked, so a system can ask in every tick. A person made in play is
+/// a [`ReferenceForm`] too.
+pub fn all_made(forms: Forms<'_>) -> impl Iterator<Item = FormId> {
+    forms.made_ids_of::<ReferenceForm>()
+}
+
 /// Whether there is an object with this id that a reference can stand for: a record that is no reference itself.
 pub(crate) fn is_object(forms: Forms<'_>, id: FormId) -> bool {
     let kind = forms.record_kind(id);

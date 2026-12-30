@@ -14,22 +14,24 @@ struct Passed {
     @location(1) normal: vec3<f32>,
     @location(2) place: vec3<f32>,
     @location(3) before: vec3<f32>,
+    @location(4) left: f32,
 }
 
 @vertex
 fn vertex(corner: Corner) -> Passed {
-    let at = standing(corner);
+    let at = standing(corner, corner.instance);
     var out: Passed;
     out.position = position_world_to_clip(at.place);
     // What is on this side of where the shadows of the sun begin still throws one.
     @if(UNCLIPPED_DEPTH_ORTHO_EMULATION)
     out.position.z = min(out.position.z, 1.0);
     out.uv = at.uv;
+    out.left = at.left;
     out.normal = at.crown;
     out.place = at.place;
     out.before = at.place;
     @if(MOTION_VECTOR_PREPASS)
-    out.before = stood(corner);
+    out.before = stood(corner, corner.instance);
     return out;
 }
 
@@ -46,7 +48,7 @@ struct Out {
 @if(PREPASS_FRAGMENT || SEVERAL_SAMPLES)
 @fragment
 fn fragment(in: Passed) -> Out {
-    let here = leaf(in.uv);
+    let here = leaf(in.uv, in.left);
     var out: Out;
     @if(SEVERAL_SAMPLES)
     out.samples = here.samples;
@@ -63,5 +65,5 @@ fn fragment(in: Passed) -> Out {
 @else
 @fragment
 fn fragment(in: Passed) {
-    leaf(in.uv);
+    leaf(in.uv, in.left);
 }
