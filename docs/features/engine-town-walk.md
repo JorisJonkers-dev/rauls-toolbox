@@ -137,8 +137,8 @@ world. Ids are the numbers of records in the first plugin.
   around it yet, so metal and glass look duller than they were made.
 - The numbers hold no memory but that of the textures, and the triangles are those of the picture without those of the shadows.
 - The camera of the flight knows no walls. It rises over the roofs between two views and can go through a canopy or a wire.
-- In a game there is no water yet (#658). [People](engine-people.md) have their faces and their clothes, and they stand where they
-  are. Creatures are plain figures of two parts (#759).
+- [People](engine-people.md) have their faces and their clothes, and they stand where they are. Creatures are plain figures of two
+  parts (#759).
 - A picture of a game is not always the same to the byte. In two rounds through ten places of each game, 17 of 20 were. The others
   differed in at most 0.7 % of their pixels, by at most 19 of 255. The first place of a run, made twice, differed in 1.3 %. Why is not
   known yet.

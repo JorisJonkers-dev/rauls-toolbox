@@ -15,6 +15,7 @@ mod far_land;
 mod menus;
 mod people;
 mod start;
+mod water;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;

@@ -13,6 +13,7 @@ Each kind has a folder of its own, so that several can be built side by side wit
 | [`light`](#the-light) | `light`, `fog` and `lamps` of the place |
 | [`plants`](#grass-and-trees) | `grasses` and `trees` of the place |
 | [`time`](src/time/mod.rs) | `time` of the place: how long the game ran, by which everything moves that moves by itself. It stands still while the world rests, and the other kinds run after it |
+| [`water`](#the-water) | `waters` of the place |
 | [`wind`](#the-wind) | `wind` of the place |
 
 ## One kind of thing
@@ -98,3 +99,15 @@ A tree with neither is left out and named once in the run log, and in `Plants::t
 `src/wind/` tells the scene how the wind of the weather blows. Its strength is the speed in the record of the weather, from nothing to the most that a record can state. While one weather goes and another one comes, it is between both. The direction is that of [nvsim-weather](../../../crates/nvsim-weather), which has a new one from one tick to the next, so here the wind takes some seconds to turn. In a room there is none.
 
 What is a choice of this engine: that the wind turns within some seconds, and that it is that of the player with the lowest id when several are in one worldspace.
+
+## The water
+
+`src/water/` shows the water of the cells around the camera and that far away. Where water is says `water_of_cell` of [nvsim-world](../../../crates/nvsim-world), and how a kind of it looks `WaterForm` of [nvsim-scenery](../../../crates/nvsim-scenery). What the fields mean is in [water.md](../../../specs/records/water.md), and most of it is a `[hypothesis]`. Here the numbers become metres and the axes of the scene, and nothing else is decided.
+
+**Cells beside each other with the same water have one sheet**, in as few rectangles as they fit in, because each sheet is drawn by itself: Bevy puts none of the things together that bend what is behind them. The view over the lake of New Vegas had 40 such draws with a sheet for each cell, a third of all that was drawn, and has 29 now. Sheets of one kind and one picture of waves share the look, so a lake has no seam. A cell whose land lies above its water all over has no sheet: nearly every cell of the two games has the mark for water, and hills are full of it. A cell without a land record keeps its water.
+
+**When something is done.** The cells of the shown square are asked when the camera comes into another cell, and only those that are new in the square. In all other frames nothing is, whatever the size of the world. Cells stay two farther than they are shown, as the ground does.
+
+**A room** has its water as a square that goes 8 cells to each side of the cell of the camera, because no record says how large a room is.
+
+**The far water** is that of all other cells of the worldspace whose water is over their land. When a game starts, all of them are looked at once and put together in the same way: 767 cells of New Vegas are 87 rectangles, and 3,217 of Fallout 3 are 385 [observed] (`specs/observations/water-of-the-files.md`). The square of the near cells is cut out of them, so no water is there twice. A cell that says nothing has the far height and the far kind of its worldspace. A cell without land is left out, and so are a worldspace and a cell that say that they have none.

@@ -16,6 +16,7 @@ fn numbers(look: &WaterLook, time: Duration) -> Vec<[f32; 4]> {
         shallow,
         deep,
         mirror,
+        image,
         opacity,
         mirrored,
         mirrored_from_side,
@@ -31,7 +32,7 @@ fn numbers(look: &WaterLook, time: Duration) -> Vec<[f32; 4]> {
         deep.extend(*sun).into(),
         mirror.extend(*mirrored).into(),
         fog(fog_above, *mirrored_from_side),
-        fog(fog_below, 0.0),
+        fog(fog_below, *image),
     ];
     let waves = waves.iter().flat_map(|wave| waves::numbers(wave, time));
     colours.into_iter().chain(waves).collect()

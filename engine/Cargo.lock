@@ -4334,6 +4334,7 @@ dependencies = [
  "nvengine-wgpu-particles",
  "nvengine-wgpu-plants",
  "nvengine-wgpu-screen",
+ "nvengine-wgpu-water",
  "nvengine-world",
  "nvplay-contract",
  "nvsim-actors",
@@ -4922,6 +4923,7 @@ name = "nvengine-wgpu-water"
 version = "0.0.0"
 dependencies = [
  "bevy",
+ "nvdata-dds",
  "nvdata-land",
  "nvdata-resolve",
  "nvdata-testkit",

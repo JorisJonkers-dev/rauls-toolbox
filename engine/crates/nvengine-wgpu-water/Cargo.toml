@@ -12,6 +12,7 @@ role = "adapter"
 
 [dependencies]
 bevy = { workspace = true, features = ["bevy_pbr"] }
+nvdata-dds = { path = "../../../crates/nvdata-dds" }
 nvengine-assets = { path = "../nvengine-assets" }
 nvengine-looks = { path = "../nvengine-looks" }
 nvengine-render = { path = "../nvengine-render" }
