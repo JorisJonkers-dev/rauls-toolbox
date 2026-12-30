@@ -30,6 +30,17 @@ pub enum Air {
     Dust,
     /// Dust that the wind lifts over the road.
     DustOutside,
+    /// Mist on the ground, around the crates by the house.
+    Mist,
+}
+
+/// The colours of the place, as a game gives them. The made-up place has none of its own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Tint {
+    /// Those of a hot land: everything is a little orange.
+    HotLand,
+    /// Those of a cold night: little colour is left, and that is green.
+    ColdNight,
 }
 
 /// Another option without which one does nothing.
@@ -73,8 +84,22 @@ pub struct View {
     pub compares: Option<[i64; 2]>,
     /// What it changes is one step of a screen. One sees it in a whole sky and not in a pixel.
     pub is_faint: bool,
-    /// The light is like that of a weather of a game. The made-up place has no weather, and an option can count in such a light only.
-    pub is_in_a_weather: bool,
+    /// The light is like that of a weather of a game, and the lamps in the barn burn as those of a room of one. The made-up place
+    /// has no weather, and an option can count in such a light only.
+    pub weather: Option<Weather>,
+    /// The colours of the place, for an option that changes something of them.
+    pub tint: Option<Tint>,
+}
+
+/// A weather like those of a game.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Weather {
+    /// A day without clouds.
+    Clear,
+    /// Thick clouds over the whole sky.
+    Grey,
+    /// The same with a heavy shower.
+    Rain,
 }
 
 impl View {
@@ -90,7 +115,8 @@ impl View {
             enlarged: 1,
             compares: None,
             is_faint: false,
-            is_in_a_weather: false,
+            weather: None,
+            tint: None,
         }
     }
 
@@ -135,8 +161,13 @@ impl View {
         self
     }
 
-    const fn in_a_weather(mut self) -> Self {
-        self.is_in_a_weather = true;
+    const fn in_a(mut self, weather: Weather) -> Self {
+        self.weather = Some(weather);
+        self
+    }
+
+    const fn tinted(mut self, tint: Tint) -> Self {
+        self.tint = Some(tint);
         self
     }
 
@@ -196,6 +227,7 @@ pub const VIEWS: &[View] = &[
     View::of("graphics.bloom-strength", LAMP.0, LAMP.1, NIGHT)
         .needs_word("graphics.bloom", "enhanced"),
     View::of("graphics.brightness", HOUSE.0, HOUSE.1, MORNING),
+    View::of("graphics.colour-filter", HOUSE.0, HOUSE.1, MORNING).tinted(Tint::HotLand),
     View::of("graphics.colour-temperature", HOUSE.0, HOUSE.1, MORNING),
     View::of("graphics.contrast", HOUSE.0, HOUSE.1, MORNING),
     // The sky after the sun went down goes from bright to dark over all of the picture.
@@ -236,6 +268,14 @@ pub const VIEWS: &[View] = &[
         AFTERNOON,
     )
     .compares([20, 200]),
+    // The gate of the barn and its south side, at night with its lamps on. Without shadows they light the sand behind the walls.
+    View::of(
+        "graphics.lamp-shadows",
+        [-4.2, 25.6],
+        place(-10.4, 0.6, 19.4),
+        NIGHT,
+    )
+    .in_a(Weather::Clear),
     // With 0 all lamps give light, and with the highest value all of this place do. The row of lamps is on the line between the two
     // pictures and below its handle, so half of each pool of light is in each.
     View::of(
@@ -246,14 +286,23 @@ pub const VIEWS: &[View] = &[
     )
     .angle(24.0)
     .compares([110, 0]),
-    // The end of the house, which the sun only grazes shortly before noon. The line between the two pictures goes over it.
+    // The flames close by, at night in a place without colour.
+    View::of(
+        "graphics.lights-keep-colour",
+        [7.4, -16.4],
+        place(9.1, 0.75, -18.5),
+        NIGHT,
+    )
+    .tinted(Tint::ColdNight),
+    // Outside and in a room: the side of the barn, which the sun only grazes about noon, and through its open gate the lamps on the
+    // floor and on the walls. The line between the two pictures goes through the gate.
     View::of(
         "graphics.natural-shading",
-        [-5.6, -6.6],
-        place(-10.5, 2.0, -14.5),
-        [8, 12, 11, 20],
+        [-4.6, 17.6],
+        place(-11.0, 1.5, 16.0),
+        [8, 12, 12, 40],
     )
-    .in_a_weather()
+    .in_a(Weather::Clear)
     .needs(REAL_SKY),
     // The flames close by, and their smoke before the sky.
     View::of(
@@ -263,6 +312,16 @@ pub const VIEWS: &[View] = &[
         EVENING,
     ),
     View::of("graphics.preset", INTO_THE_SUN.0, INTO_THE_SUN.1, EVENING).air(Air::DustOutside),
+    // The dark gate of the barn is behind the drops.
+    View::of(
+        "graphics.rain-and-snow",
+        [-4.6, 17.6],
+        place(-11.0, 1.5, 16.0),
+        AFTERNOON,
+    )
+    .angle(26.0)
+    .in_a(Weather::Rain)
+    .needs(REAL_SKY),
     View::of("graphics.render-scale", WIRES.0, WIRES.1, AFTERNOON).enlarged(),
     View::of("graphics.saturation", HOUSE.0, HOUSE.1, MORNING),
     View::of(
@@ -272,6 +331,23 @@ pub const VIEWS: &[View] = &[
         MORNING,
     )
     .enlarged(),
+    // The front of the house with its door and its shutters, and what stands before it in the sun.
+    View::of(
+        "graphics.soft-light-under-clouds",
+        HOUSE.0,
+        HOUSE.1,
+        MORNING,
+    )
+    .in_a(Weather::Grey)
+    .needs(REAL_SKY),
+    // Where the mist lies on the ground and around the crates.
+    View::of(
+        "graphics.soft-particles",
+        [-3.9, -8.4],
+        place(-6.7, 0.3, -11.2),
+        MORNING,
+    )
+    .air(Air::Mist),
     // Over the road up to the glazed tiles, with the sun behind the roof.
     View::of(
         "graphics.specular",
@@ -315,6 +391,15 @@ pub const VIEWS: &[View] = &[
         place(66.0, 1.6, -40.0),
         AFTERNOON,
     ),
+    // Over the road that is dry in the view of the gloss.
+    View::of(
+        "graphics.wet-surfaces",
+        [-1.6, -19.5],
+        place(-10.0, 3.7, -17.0),
+        AFTERNOON,
+    )
+    .in_a(Weather::Rain)
+    .needs(REAL_SKY),
     View::of(
         "sky.milky-way",
         [1.0, 0.0],

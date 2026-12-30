@@ -73,7 +73,7 @@ Each stands in one place, so a measurement changes one line.
 | A change takes 30 seconds divided by the byte of the weather that comes (C19), and 30 when none comes | `Weather::ticks_to_come` | The request `weather-choice` |
 | A weather, a climate or a wind of a script stays until it is let go (C23, C25, C29) | `src/stores/held.rs` | The same |
 | With several players it is for the whole worldspace (C26) | `src/bridge.rs` | A choice: the original has one player |
-| The six times of the day with their colours (C2) | `src/forms/weather.rs` | The request `weather-times-of-day` |
+| What counts at noon and at midnight where a weather has four times of the day (C2) | `src/forms/weather.rs` | The request `light-of-a-weather` |
 | A time of a climate counts ten minutes (C8), and the bits of the moons (C9) | `src/forms/climate.rs` | The request `climate-timing-unit` |
 | The edges of the night (C31), and when a phase of the moon begins (C33) | `src/day.rs` | The request `moon-phase-rule` |
 | A direction of the wind is drawn with the weather (C29), and the unit of its speed (C5) | `src/draw.rs`, `src/fields.rs` | The request `wind-direction-rule` |

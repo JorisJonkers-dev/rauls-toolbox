@@ -145,6 +145,10 @@ fn made_up() -> Place {
                     direction: Vec3::NEG_Y,
                     angle: 1.0,
                 }),
+                walls: Some(WallsState {
+                    far: vec![7, u32::MAX].into(),
+                    share: 0.5,
+                }),
             },
         )]
         .into(),
@@ -161,29 +165,53 @@ fn made_up() -> Place {
             strength: 0.5,
         }),
         clouds: Some(CloudsState {
+            model: "meshes\\made\\clouds.nif".into(),
             layers: vec![CloudState {
+                layer: 0,
                 picture: "textures\\made\\cloud.dds".into(),
-                moved: Vec2::ZERO,
+                speed: Vec2::ZERO,
                 colour: Vec3::ONE,
                 share: 0.5,
             }],
             flash: Vec3::ZERO,
         }),
         dome: Some(DomeState {
+            model: "meshes\\made\\air.nif".into(),
             above: Vec3::Z,
+            low: Vec3::splat(0.25),
             horizon: Vec3::splat(0.5),
-            below: Vec3::splat(0.25),
+            clear: 1.0,
+            spread: 0.0,
+            by_moon: false,
             discs: vec![DiscState {
                 picture: "textures\\made\\sun.dds".into(),
                 direction: Vec3::Y,
                 radius: 0.0625,
                 colour: Vec3::ONE,
                 share: 1.0,
+                adds: true,
+                glare_of: Some(0.03125),
             }],
             night: Some(NightState {
                 model: "meshes\\made\\night.nif".into(),
                 colour: Vec3::ONE,
+                moon: Some(MaskState {
+                    direction: Vec3::Y,
+                    radius: 0.0625,
+                }),
             }),
+        }),
+        falls: Some(FallsState {
+            rain: 0.5,
+            snow: 0.25,
+            wet: 0.5,
+            roofs: Some(Shared(
+                RoofsState {
+                    corner: Vec2::ZERO,
+                    heights: [1.0, RoofsState::OPEN].into(),
+                }
+                .into(),
+            )),
         }),
         screen: Some(ScreenState {
             eye: EyeState {
@@ -316,6 +344,16 @@ fn dome(place: &mut Place) -> &mut DomeState {
     place.dome.as_mut().unwrap()
 }
 
+fn moon(place: &mut Place) -> &mut MaskState {
+    let night = dome(place).night.as_mut();
+    night.unwrap().moon.as_mut().unwrap()
+}
+
+fn roofs(place: &mut Place, corner: Vec2, heights: [f32; 2]) {
+    let heights = heights.into();
+    place.falls.as_mut().unwrap().roofs = Some(Shared(RoofsState { corner, heights }.into()));
+}
+
 fn screen(place: &mut Place) -> &mut ScreenState {
     place.screen.as_mut().unwrap()
 }
@@ -388,6 +426,9 @@ const LIGHT: &[Change] = &[
     |place| spot(place).direction = Vec3::X,
     |place| spot(place).angle = 0.5,
     |place| lamp(place).shadow = true,
+    |place| lamp(place).walls = None,
+    |place| lamp(place).walls.as_mut().unwrap().far = vec![8, u32::MAX].into(),
+    |place| lamp(place).walls.as_mut().unwrap().share = 1.0,
     |place| place.glows.clear(),
     |place| place.glows.values_mut().next().unwrap().colour.x = 0.5,
     |place| place.fog = None,
@@ -401,24 +442,42 @@ const LIGHT: &[Change] = &[
     |place| place.wind.as_mut().unwrap().strength = 0.75,
     |place| place.clouds = None,
     |place| clouds(place).flash = Vec3::ONE,
+    |place| clouds(place).model = "another".into(),
     |place| clouds(place).layers.clear(),
+    |place| clouds(place).layers[0].layer = 1,
     |place| clouds(place).layers[0].picture = "another".into(),
-    |place| clouds(place).layers[0].moved.y = 0.5,
+    |place| clouds(place).layers[0].speed.y = 0.5,
     |place| clouds(place).layers[0].colour.y = 0.5,
     |place| clouds(place).layers[0].share = 0.75,
     |place| place.dome = None,
+    |place| dome(place).model = "another".into(),
     |place| dome(place).above.x = 0.5,
     |place| dome(place).horizon.x = 0.75,
-    |place| dome(place).below.x = 0.75,
+    |place| dome(place).low.x = 0.75,
+    |place| dome(place).clear = 0.5,
+    |place| dome(place).spread = 0.5,
+    |place| dome(place).by_moon = true,
     |place| dome(place).discs.clear(),
     |place| dome(place).discs[0].picture = "another".into(),
     |place| dome(place).discs[0].direction = Vec3::X,
     |place| dome(place).discs[0].radius = 0.125,
     |place| dome(place).discs[0].colour.y = 0.5,
     |place| dome(place).discs[0].share = 0.5,
+    |place| dome(place).discs[0].adds = false,
+    |place| dome(place).discs[0].glare_of = None,
     |place| dome(place).night = None,
     |place| dome(place).night.as_mut().unwrap().model = "another".into(),
     |place| dome(place).night.as_mut().unwrap().colour.y = 0.5,
+    |place| dome(place).night.as_mut().unwrap().moon = None,
+    |place| moon(place).direction = Vec3::X,
+    |place| moon(place).radius = 0.125,
+    |place| place.falls = None,
+    |place| place.falls.as_mut().unwrap().rain = 0.75,
+    |place| place.falls.as_mut().unwrap().snow = 0.75,
+    |place| place.falls.as_mut().unwrap().wet = 0.75,
+    |place| place.falls.as_mut().unwrap().roofs = None,
+    |place| roofs(place, Vec2::X, [1.0, RoofsState::OPEN]),
+    |place| roofs(place, Vec2::ZERO, [1.0, 2.0]),
 ];
 
 const SCREEN: &[Change] = &[

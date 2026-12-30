@@ -13,7 +13,7 @@
 //! | `batch.rs` | The particles of one system in the world, as the shader reads them |
 //! | `draw.rs` | The systems that are seen now, with what they share |
 //! | `material.rs`, `particles.wesl` | How they are drawn |
-//! | `settings.rs` | Particle density |
+//! | `settings.rs` | Particle density and soft particles |
 //!
 //! [`ParticlesPlugins`] is this crate's one plugin group. It comes after the plugins that draw, which bring the seam with them.
 
@@ -43,7 +43,7 @@ use nvengine_wgpu_seam::PartSystems;
 
 pub use draw::Drawn;
 pub use file::Effects;
-pub use settings::PARTICLE_DENSITY;
+pub use settings::{PARTICLE_DENSITY, SOFT_PARTICLES};
 
 /// Draws the particles of the scene.
 #[derive(Debug, Clone, Copy, Default)]

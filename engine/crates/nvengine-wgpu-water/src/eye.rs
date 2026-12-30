@@ -144,29 +144,46 @@ fn cut(form: &[Vec4], border: Vec4, least: f32) -> Vec<Vec4> {
 /// The height of the water that gets the mirror image: of the one that takes most of the picture.
 ///
 /// The one of before keeps it until another one is clearly larger, because it would jump to and fro between two lakes otherwise.
-pub fn chosen(before: Option<f32>, waters: impl Iterator<Item = (f32, f32)>) -> Option<f32> {
-    // Water of the same height is one water, such as the squares of a lake.
-    let mut heights: Vec<(f32, f32)> = Vec::new();
-    for (height, share) in waters.filter(|(_, share)| *share > 0.0) {
-        match heights
-            .iter_mut()
-            .find(|(other, _)| is_same(*other, height))
-        {
-            Some((_, sum)) => *sum += share,
-            None => heights.push((height, share)),
+pub fn chosen(before: Option<f32>, waters: &[Water]) -> Option<f32> {
+    let seen = waters.iter().filter(|water| water.share > 0.0);
+    let largest = seen.max_by(|a, b| a.share.total_cmp(&b.share))?;
+    let before = before.and_then(|before| {
+        let mut same = waters.iter().filter(|water| water.is_as_high(before));
+        same.find(|water| water.share * 1.3 > largest.share)
+    });
+    Some(before.unwrap_or(largest).height)
+}
+
+/// All water of one height.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Water {
+    /// How high it is.
+    pub height: f32,
+    /// How much of the picture it covers, from 0 to 1.
+    pub share: f32,
+}
+
+impl Water {
+    /// Whether it is as high as this.
+    pub fn is_as_high(self, height: f32) -> bool {
+        is_same(self.height, height)
+    }
+}
+
+/// Puts sheets of the same height together, such as the squares of a lake. Each comes with its height and its share.
+pub fn grouped(sheets: impl Iterator<Item = (f32, f32)>) -> Vec<Water> {
+    let mut waters: Vec<Water> = Vec::new();
+    for (height, share) in sheets {
+        match waters.iter_mut().find(|water| water.is_as_high(height)) {
+            Some(water) => water.share += share,
+            None => waters.push(Water { height, share }),
         }
     }
-    let largest = heights.iter().max_by(|a, b| a.1.total_cmp(&b.1))?;
-    let before = before.and_then(|before| {
-        heights
-            .iter()
-            .find(|(height, share)| is_same(*height, before) && share * 1.3 > largest.1)
-    });
-    Some(before.unwrap_or(largest).0)
+    waters
 }
 
 /// Whether two waters are as high as one another. `surface.wesl` asks the same.
-fn is_same(one: f32, other: f32) -> bool {
+pub fn is_same(one: f32, other: f32) -> bool {
     (one - other).abs() < 0.01
 }
 
@@ -270,13 +287,13 @@ mod tests {
 
     #[test]
     fn the_largest_water_is_chosen_and_keeps_the_image_for_a_while() {
-        let two = |one: f32, other: f32| [(5.0, one), (9.0, other)].into_iter();
-        assert_eq!(chosen(None, two(0.2, 0.3)), Some(9.0));
-        assert_eq!(chosen(Some(5.0), two(0.25, 0.3)), Some(5.0));
-        assert_eq!(chosen(Some(5.0), two(0.2, 0.3)), Some(9.0));
-        assert_eq!(chosen(Some(5.0), two(0.0, 0.0)), None);
+        let two = |one: f32, other: f32| grouped([(5.0, one), (9.0, other)].into_iter());
+        assert_eq!(chosen(None, &two(0.2, 0.3)), Some(9.0));
+        assert_eq!(chosen(Some(5.0), &two(0.25, 0.3)), Some(5.0));
+        assert_eq!(chosen(Some(5.0), &two(0.2, 0.3)), Some(9.0));
+        assert_eq!(chosen(Some(5.0), &two(0.0, 0.0)), None);
         // Squares of one lake count together, and another height is gone.
-        let lake = [(5.0, 0.2), (9.0, 0.3), (5.001, 0.2)].into_iter();
-        assert_eq!(chosen(Some(1.0), lake), Some(5.0));
+        let lake = grouped([(5.0, 0.2), (9.0, 0.3), (5.001, 0.2)].into_iter());
+        assert_eq!(chosen(Some(1.0), &lake), Some(5.0));
     }
 }

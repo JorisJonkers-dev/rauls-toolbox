@@ -12,9 +12,11 @@ use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::query::{Has, With};
 use bevy::ecs::system::{Commands, EntityCommands, Query, Res};
+use nvengine_render::Scene;
 use nvengine_settings::Settings;
 use nvengine_wgpu_seam::{CameraNeeds, SceneCamera};
 
+use crate::image_space;
 use crate::measure::Folders;
 
 /// What the camera has only for the effects.
@@ -32,8 +34,8 @@ type Camera = (
     Has<MotionVectorPrepass>,
 );
 
-/// Gives the camera what the effects need that are on now, and takes back what no other one needs. What somebody else put on the
-/// camera stays, and so does what a part asks for in the resource [`CameraNeeds`].
+/// Gives the camera what the effects need that are on now and what the look of the place needs, and takes back what no other one
+/// needs. What somebody else put on the camera stays, and so does what a part asks for in the resource [`CameraNeeds`].
 #[allow(
     clippy::needless_pass_by_value,
     reason = "Bevy hands a system its parameters by value"
@@ -44,6 +46,7 @@ pub fn lend(
     folders: Res<'_, Folders>,
     settings: Res<'_, Settings>,
     asked: Res<'_, CameraNeeds>,
+    scene: Option<Res<'_, Scene>>,
 ) {
     let CameraNeeds {
         depths,
@@ -51,6 +54,8 @@ pub fn lend(
         normals,
         movement,
     } = folders.need(&settings);
+    let brighter_than_white =
+        brighter_than_white || scene.is_some_and(|scene| image_space::needs(&scene));
     for (camera, lent, has_depths, is_hdr, has_normals, has_movement) in &cameras {
         let old = lent.copied().unwrap_or_default();
         let mut camera = commands.entity(camera);

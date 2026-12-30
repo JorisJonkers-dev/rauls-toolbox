@@ -194,7 +194,8 @@ fn things(first: u32, lamp: u32, lamps: &[Lamp]) -> Vec<RecordSpec> {
 fn light() -> Vec<u8> {
     let colours = [[24, 26, 34, 0], [40, 46, 64, 0], [30, 36, 46, 0]].concat();
     let fog = [1.0 * METRE, 14.0 * METRE].map(f32::to_le_bytes).concat();
-    let turn = [30_i32, 50].map(i32::to_le_bytes).concat();
+    // The way in which the light goes: down to the south-west, so it comes from 50 degrees up in the north-east.
+    let turn = [210_i32, -50].map(i32::to_le_bytes).concat();
     // How strong the directed light is, where drawing ends, and the power of the fog.
     let last = [1.0, 60.0 * METRE, 0.8].map(f32::to_le_bytes).concat();
     [colours, fog, turn, last].concat()

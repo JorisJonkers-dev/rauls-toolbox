@@ -30,8 +30,8 @@ mise exec -- cargo run -p nvengine-wgpu-particles --example camp_fire -- picture
 
 A word that it does not know shows the list of all.
 
-In a program of the engine there is one [setting](engine-settings.md) on the page for graphics, "Particle density"
-(`graphics.particle-density`). It goes with the graphics preset, in both graphics styles, and a new value counts at once:
+In a program of the engine there are two [settings](engine-settings.md) on the page for graphics. "Particle density"
+(`graphics.particle-density`) goes with the graphics preset, in both graphics styles, and a new value counts at once:
 
 | Value | Of what the files ask for | At most in the picture |
 | --- | --- | --- |
@@ -39,6 +39,11 @@ In a program of the engine there is one [setting](engine-settings.md) on the pag
 | `medium` | 70 percent | 5,000 |
 | `high` | all | 10,000 |
 | `ultra` | all | 20,000 |
+
+"Soft particles" (`graphics.soft-particles`) lets smoke, mist and dust get thinner where they touch a wall or the ground. The game
+has nothing like it: there they end in a hard line. So it is off in the original style and on in the enhanced one, with every preset,
+and you can switch it by hand in both. It counts at once, also for the mist of the games that is a model and no particles. Fire,
+signs and glass stay as they are.
 
 ### What it costs
 
@@ -68,6 +73,8 @@ Measured on a Radeon RX 7900 XTX with the camp fire of the example, 1600x900, wh
 
 - How the game moves particles is not written anywhere, so some of it is a guess and can look different from the original. The guesses
   are listed in [particles.md](../../specs/nif/particles.md).
-- Smoke has a hard edge where it touches a wall or the ground.
+- Without "Soft particles" smoke has a hard edge where it touches a wall or the ground, as in the game. With it water still cuts it,
+  because water leaves no depth behind.
 - Particles that are small models of their own, such as leaves and chips, are not drawn yet.
-- Rain, snow, explosions and what a shot throws up are not there yet, and neither is what a door or a machine throws up when it moves.
+- Explosions and what a shot throws up are not there yet, and neither is what a door or a machine throws up when it moves. Rain and snow
+  are no particles of the game: [the sky](engine-sky.md#rain-snow-and-lightning) lets them fall.

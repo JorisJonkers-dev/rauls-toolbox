@@ -24,7 +24,7 @@ pub struct ScreenState {
     pub contrast_middle: f32,
     /// How bright everything is.
     pub brightness: f32,
-    /// A colour that takes a share of the place of the colours of the picture.
+    /// A colour that takes a share of the place of the colours of the picture, and leaves bright and dark as they are.
     pub tint: CoverState,
     /// A colour that lies on the picture.
     pub fade: CoverState,
@@ -38,14 +38,14 @@ pub struct ScreenState {
     pub focus: Option<FocusState>,
 }
 
-/// How the eye gets used to the light.
+/// How the eye gets used to the light. In most places of the games all three are about 1.
 #[derive(Debug, Clone, PartialEq)]
 pub struct EyeState {
     /// How fast it does.
     pub speed: f32,
-    /// The brightness at which it is at rest.
+    /// The brightness that it makes of a picture.
     pub goal: f32,
-    /// The most that counts as bright.
+    /// The most to which it gets used.
     pub most: f32,
 }
 
@@ -63,7 +63,7 @@ pub struct BloomState {
 /// A colour with its share.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CoverState {
-    /// It is linear, and 1 is the white of the screen.
+    /// Red, green and blue as the numbers of a screen, as the records have them, and not as light. 1 is the byte 255.
     pub colour: Vec3,
     /// From 0, which is nothing, to 1.
     pub share: f32,

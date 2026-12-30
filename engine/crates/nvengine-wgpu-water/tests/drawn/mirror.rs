@@ -18,6 +18,7 @@ use bevy::shape::Cuboid;
 use bevy::transform::components::Transform;
 use nvengine_looks::{Cost, Costs};
 use nvengine_render::place::{DomeState, WaterFog, WaterLook, WaterSurface, WaveState};
+use nvengine_wgpu_seam::CameraNeeds;
 use nvengine_wgpu_seam::alone::SIDE;
 
 use crate::lake::{Lake, QUALITIES, QUALITY, at, id, level, still};
@@ -173,11 +174,15 @@ pub fn of_the_largest_water() {
     };
     lake.place().waters.insert(id(2), small);
     lake.place().dome = Some(DomeState {
+        model: "".into(),
         above: Vec3::Y,
+        low: Vec3::Y,
         horizon: Vec3::Y,
-        below: Vec3::ZERO,
         discs: Vec::new(),
         night: None,
+        clear: 1.0,
+        spread: 0.0,
+        by_moon: false,
     });
     lake.wall(20.0, RED);
     lake.set(REFLECTIONS, "land-and-buildings");
@@ -206,7 +211,7 @@ pub fn of_people() {
 }
 
 /// A white wall stands behind the lake, and the sun throws the shadow of a red post on it. The post stands so far to the left that
-/// the shadow is ahead. It is in the mirror image only when the water is fine enough.
+/// the shadow is ahead, and in the mirror image too.
 pub fn of_a_shadow() {
     let mut lake = Lake::new().with(level(0.0, mirror()));
     lake.set(REFLECTIONS, "land-and-buildings");
@@ -244,8 +249,7 @@ pub fn of_a_shadow() {
     for quality in QUALITIES {
         let (shadow, image) = dark(quality);
         assert_eq!(shadow, 30, "{quality}: the shadow itself");
-        let is_there = quality == "high" || quality == "ultra";
-        assert_eq!(image, if is_there { 70 } else { 0 }, "{quality}");
+        assert_eq!(image, 70, "{quality}");
     }
 }
 
@@ -317,6 +321,39 @@ pub fn of_a_fence_in_steep_waves() {
     assert!(step < 33, "from pixel to pixel it changes by {step}");
 }
 
+/// A small light stands on the other shore, and steep waves show it over much of the water. The flames of a fire add up to hundreds
+/// of times white. That counts no more than ten times white, or there would be a white field in the water.
+pub fn of_a_fire_in_steep_waves() {
+    let picture = |whites: f32| {
+        let steep = WaveState {
+            direction: Vec2::Y,
+            speed: 0.0,
+            scale: 1.5,
+            height: 0.05,
+        };
+        let look = WaterLook {
+            waves: [steep; 3],
+            ..mirror()
+        };
+        let mut lake = Lake::new().with(level(0.0, look));
+        let mut needs = lake.0.world_mut().resource_mut::<CameraNeeds>();
+        needs.brighter_than_white = true;
+        lake.set(REFLECTIONS, "everything");
+        lake.set(QUALITY, "ultra");
+        let at = Transform::from_xyz(0.0, 1.0, -8.0);
+        lake.block(Vec3::new(0.2, 0.2, 0.01), at, [whites; 3]);
+        let picture = lake.picture(Vec3::Y * 2.0, down());
+        // The light itself is seen over the water.
+        let water = picture.into_iter().skip((48 * SIDE) as usize);
+        water.map(|[red, ..]| u32::from(red)).collect::<Vec<_>>()
+    };
+    let [one, ten, thousand] = [1.0, 10.0, 1000.0].map(picture);
+    assert_eq!(ten, thousand);
+    let [one, ten] = [one, ten].map(|water| water.iter().sum::<u32>());
+    println!("the light in the water: {one} and {ten}");
+    assert!(one > 0 && ten > one, "{one} {ten}");
+}
+
 /// The sun is as high as the eye looks down, so the water is white in the middle of the picture. A hill that is far behind the lake
 /// takes that away when it is higher than the sun, and is seen there itself. It throws no shadow here, as nothing does so far away.
 /// Without a mirror image the water knows of no hill.
@@ -365,6 +402,60 @@ fn newest(lake: &Lake) -> Option<Instant> {
     let path = DiagnosticPath::from_components(["render", "water_mirror", "elapsed_gpu"]);
     let time = times.get(&path).and_then(Diagnostic::measurement);
     time.map(|time| time.time)
+}
+
+/// Water behind a wall costs nothing. As soon as it is seen again it has its image.
+pub fn behind_a_wall() {
+    let mut lake = Lake::measured().with(level(0.0, mirror()));
+    lake.set(REFLECTIONS, "everything");
+    lake.set(QUALITY, "ultra");
+    lake.post(0.5, 0.0, 2.0, RED);
+    // The lowest place in the picture is 2.2 m ahead.
+    lake.wall(1.5, BLUE);
+    // The card says some frames later what it has seen.
+    let after_some_frames = |lake: &mut Lake, from: f32| {
+        let from = Vec3::new(0.0, 2.0, from);
+        (0..10).fold(Vec::new(), |_, _| lake.picture(from, down()))
+    };
+    let picture = after_some_frames(&mut lake, 0.0);
+    assert!(picture.iter().all(|pixel| pixel[..3] == [0, 0, 255]));
+    assert_eq!(cameras(&mut lake.0), 1, "behind the wall");
+    let last = newest(&lake);
+    after_some_frames(&mut lake, 0.0);
+    assert_eq!(newest(&lake), last, "it takes no time");
+
+    let picture = after_some_frames(&mut lake, -2.0);
+    assert_eq!(cameras(&mut lake.0), 2, "before the wall");
+    let red = picture.iter().filter(|[r, g, b, _]| is(RED)([*r, *g, *b]));
+    assert!(red.count() > 500, "the post and its image");
+}
+
+/// Somebody looks away for a while and turns around in a few frames. Each of them has the image as if they had looked there for long.
+pub fn after_a_quick_turn() {
+    let mut lake = Lake::new().with(level(0.0, mirror()));
+    lake.set(REFLECTIONS, "everything");
+    lake.set(QUALITY, "ultra");
+    for (number, colour) in [(-2.0, GREEN), (0.0, RED), (2.0, BLUE)] {
+        lake.post(3.0 * number, 0.0, 2.0, colour);
+    }
+    let from = Vec3::Y * 2.0;
+    let turned = |degrees: f32| Quat::from_rotation_y(degrees.to_radians()) * down();
+    let ways = [60.0, 40.0, 20.0, 0.0, -20.0];
+    let wanted = ways.map(|way| (0..10).fold(Vec::new(), |_, _| lake.picture(from, turned(way))));
+    for _ in 0..10 {
+        lake.picture(from, Quat::from_rotation_x(1.2));
+    }
+    assert_eq!(cameras(&mut lake.0), 1, "no water is seen");
+    for (way, wanted) in ways.into_iter().zip(wanted) {
+        let picture = lake.picture(from, turned(way));
+        let posts = [RED, GREEN, BLUE].map(is);
+        let posts = picture.iter().filter(|[r, g, b, _]| {
+            let mut posts = posts.iter();
+            posts.any(|post| post([*r, *g, *b]))
+        });
+        println!("{} pixels of posts at {way} degrees", posts.count());
+        assert!(picture == wanted, "turned by {way} degrees");
+    }
 }
 
 /// The mirror image has its time beside its setting, and takes none when the setting is off or no water is there.

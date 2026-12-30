@@ -2,6 +2,8 @@
 
 use bevy::app::{App, Update};
 use bevy::camera::{Camera, PerspectiveProjection};
+use bevy::ecs::system::RunSystemOnce;
+use bevy::ecs::world::World;
 use bevy::light::cascade::build_directional_light_cascades;
 use bevy::light::{CascadeShadowConfigBuilder, DirectionalLightShadowMap};
 use bevy::math::{Quat, Vec3};
@@ -195,4 +197,79 @@ fn a_deeper_map_has_every_dot_where_it_was() {
         let both = deeper.clip_from_world * deeper.world_from_cascade;
         assert!(both.abs_diff_eq(deeper.clip_from_cascade, 1e-3));
     }
+}
+
+/// A guest is drawn before the scene, so it looks into the maps with the numbers of the frame before.
+#[test]
+fn a_guest_has_the_numbers_of_the_maps_on_the_card() {
+    let mut made = Made::new(FRAME);
+    let turns = take_turns.after(build_directional_light_cascades);
+    made.app
+        .init_resource::<Turns>()
+        .init_resource::<Time<Real>>()
+        .add_systems(Update, turns);
+    let world = made.app.world_mut();
+    world.entity_mut(made.eye).insert(SceneCamera);
+    world.entity_mut(made.sun).insert(SceneSun);
+    let lens = world.entity(made.eye).get::<Projection>().unwrap().clone();
+    let guest = (
+        Camera::default(),
+        lens,
+        GlobalTransform::IDENTITY,
+        SharesShadows,
+    );
+    let guest = world.spawn(guest).id();
+    let mut maps = |number: u16| {
+        made.frame(walks(number));
+        let sun = made.app.world().entity(made.sun);
+        let all = &sun.get::<Cascades>().unwrap().cascades;
+        let numbers = |camera: Entity| {
+            let maps = all[&camera].iter();
+            maps.map(|map| map.clip_from_world).collect::<Vec<_>>()
+        };
+        (numbers(made.eye), numbers(guest))
+    };
+    let (first, _) = maps(0);
+    // Far enough for other numbers.
+    let (second, guest) = maps(100);
+    assert_eq!(guest, first);
+    let (_, guest) = maps(200);
+    assert_eq!(guest, second);
+}
+
+#[test]
+fn nothing_is_listed_for_the_maps_of_a_guest() {
+    let mut world = World::new();
+    let [scene, guest] = [(); 2].map(|()| world.spawn_empty().id());
+    world.entity_mut(guest).insert(SharesShadows);
+    let mut lists = CascadesVisibleEntities::default();
+    for camera in [scene, guest] {
+        lists.entities.insert(camera, Vec::new());
+    }
+    let sun = world.spawn(lists).id();
+    world.run_system_once(leave_out).unwrap();
+    let lists = world.entity(sun).get::<CascadesVisibleEntities>().unwrap();
+    assert!(lists.entities.keys().eq([&scene]));
+}
+
+#[test]
+fn a_guest_draws_no_maps() {
+    let mut world = World::new();
+    let mut view = || {
+        let light = LightEntity::Directional {
+            light_entity: Entity::PLACEHOLDER,
+            cascade_index: 0,
+        };
+        let map = world.spawn(light).id();
+        let lights = ViewLightEntities { lights: vec![map] };
+        (world.spawn(lights).id(), map)
+    };
+    let [(scene, own), (guest, other)] = [view(), view()];
+    world.insert_resource(Guests(vec![guest]));
+    world.run_system_once(share).unwrap();
+    let lights = |view: Entity| world.entity(view).get::<ViewLightEntities>().unwrap();
+    assert_eq!(lights(scene).lights, [own]);
+    assert!(world.entity(own).contains::<LightEntity>());
+    assert_eq!(lights(guest).lights, Vec::<Entity>::new());
+    assert!(!world.entity(other).contains::<LightEntity>());
 }

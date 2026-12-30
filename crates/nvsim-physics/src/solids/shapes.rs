@@ -42,7 +42,7 @@ pub struct Shapes {
     left_out: Vec<LeftOut>,
 }
 
-/// What stands in the file for the kind of a shape. Which kind meets which is not known, so nothing here goes by it.
+/// What stands in the file for the kind of a shape. Which kind meets which is not known, so no body goes by it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Kind {
     /// That of the body to which the shape belongs, with its layer.
@@ -233,12 +233,13 @@ impl Shapes {
     /// Adds the pieces that may touch an area to a list, in their order. `pose` is where the model stands, seen from where
     /// the area is seen from, `size` is how many times as large as the model the thing is, and `found` is only lent.
     ///
-    /// This is the place to pass over a piece that does not meet the body, once it is known which [`Kind`] meets which.
+    /// `counts` says which kinds of shapes it is about. This is the place to pass over a piece that does not meet the body, once it
+    /// is known which [`Kind`] meets which.
     pub(super) fn near<'a>(
         &'a self,
-        pose: &Pose,
-        size: f32,
+        (pose, size): (&Pose, f32),
         area: &Aabb,
+        counts: impl Fn(Kind) -> bool,
         found: &mut Vec<u32>,
         into: &mut Vec<Piece<'a>>,
     ) {
@@ -251,6 +252,7 @@ impl Shapes {
         let pieces = found
             .drain(start..)
             .map(|number| self.pieces[number as usize]);
+        let pieces = pieces.filter(|(shape, _)| counts(self.all[*shape as usize].kind));
         let pieces = pieces.map(|piece| self.piece(piece, pose, size));
         // The turned area is larger than the area.
         into.extend(pieces.filter(|piece| piece.bounds().loosened(1.0).intersects(area)));
@@ -439,7 +441,8 @@ mod tests {
     fn pieces(shapes: &Shapes) -> Vec<Piece<'_>> {
         let area = Aabb::from_half_extents(Vector::ZERO, Vector::splat(1e6));
         let mut into = Vec::new();
-        shapes.near(&Pose::IDENTITY, 1.0, &area, &mut Vec::new(), &mut into);
+        let place = (&Pose::IDENTITY, 1.0);
+        shapes.near(place, &area, |_| true, &mut Vec::new(), &mut into);
         into
     }
 
@@ -768,7 +771,7 @@ mod tests {
         let area = Aabb::from_half_extents(Vector::new(50.0, 550.0, 0.0), Vector::splat(60.0));
         let mut into = Vec::new();
         let mut found = vec![7];
-        shapes.near(&pose, 1.0, &area, &mut found, &mut into);
+        shapes.near((&pose, 1.0), &area, |_| true, &mut found, &mut into);
         assert_eq!(found, [7], "what was in the list stays");
         let middles: Vec<_> = into
             .iter()

@@ -45,6 +45,13 @@ origin = "ours"
 notes = "Original: a lamp has a flag for a shadow from a spotlight [documented] fopdoc, LIGH; that the game uses it is [hypothesis], settled by a room with one such lamp. Bevy: has shadows for lamps and spotlights [documented] Bevy documentation. Needs: rendering.lighting.spotlights, rendering.shadows.actor_shadows."
 
 [[item]]
+id = "lamps_and_walls"
+title = "Ends the light of a lamp on walls, floors and large things"
+status = "partial"
+origin = "ours"
+notes = "Original: a lamp lights everything within its radius, also behind a wall; that no lamp without the flag for a shadow is held back is a [hypothesis], settled by a room beside a lit one. Built: the setting graphics.lamp-shadows, off, and on in the style Enhanced: each lamp has a map of how far the solid things around it are, made once beside the game. Light goes a little way into a wall, because its windows often lie deeper than its solid shape. A lamp whose light gets to hardly any floor where people walk without a wall between goes on shining through everything, which is a [hypothesis] about what it was meant for. Missing: people and what can be pushed do not stop it. Needs: rendering.lighting.lamps, physics.collision.solid_world."
+
+[[item]]
 id = "shadow_steps"
 title = "Sets how far and how fine shadows are, from near to very far"
 status = "missing"

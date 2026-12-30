@@ -44,6 +44,12 @@ pub struct SkyState {
     pub milky_way: MilkyWayState,
     /// What falls on the ground.
     pub light: LightState,
+    /// How much of the light of the sun and of the moon comes through the clouds as it is, from 0 to 1. Under thick clouds
+    /// neither of the two is seen, and no beam stands in the air. It is one number for the whole sky.
+    pub clear: f32,
+    /// How much the clouds spread that light over the whole sky, from 0 to 1, so that shadows are soft and weak. It is another number,
+    /// because a fine weather can have clouds before the sun and still hard shadows.
+    pub spread: f32,
     /// The light is that of a weather of the game. What a surface makes of the two parts of it is claim C36 of
     /// `specs/weather/weather-climate-and-day.md`.
     pub is_of_weather: bool,
@@ -159,6 +165,16 @@ impl LightState {
     /// chosen under Bevy's own light around, of which a rough surface gives back this share. So a place outside looks as it
     /// did there. The light of a room is that of its record, and a white wall gives back all of it.
     pub const OF_A_SKY: f32 = 0.452_4;
+}
+
+/// The light of a number of a file, by colour. 1 stands for 255 in both.
+///
+/// A plain power is the one way by which the product of two lights is that of their numbers, and the games show the product of
+/// numbers. So the light of a file goes through here, and not through the curve of a screen. `numbers.wesl` of the seam says how a
+/// surface comes from there to what it shows. What is no light on something, such as the fog, has the curve of a screen.
+#[must_use]
+pub fn light_of_number(number: Vec3) -> Vec3 {
+    number.max(Vec3::ZERO).powf(2.2)
 }
 
 digest!(LightState { from in DIRECTION, direct in LIGHT, around in LIGHT });

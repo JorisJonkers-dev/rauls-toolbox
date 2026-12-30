@@ -8,7 +8,7 @@ use nvengine_settings::{SettingDef, SettingKey, SettingValue, Settings, declare}
 use nvengine_wgpu_screen::{Effect, add_folder};
 use nvengine_wgpu_seam::CameraNeeds;
 
-use crate::mirror::TIMED;
+use crate::{mirror, seen};
 
 /// The setting for how fine the water is drawn.
 pub const WATER_QUALITY: SettingKey<String> = SettingKey::new("graphics.water-quality");
@@ -51,26 +51,23 @@ pub struct Fineness {
     pub steps: u16,
     /// Whether what is below the surface is seen where the bent light comes from. That takes a copy of the picture.
     pub bends: bool,
-    /// Whether there are shadows in the mirror image. They are worked out once more for it.
-    pub shadows: bool,
 }
 
 impl Fineness {
     /// Each with its word in the settings, from the cheapest on.
     const WORDS: [(&'static str, Self); 4] = [
-        ("low", Self::of(0.375, 1, 4, false, false)),
-        ("medium", Self::of(0.5, 4, 6, true, false)),
-        ("high", Self::of(0.75, 8, 8, true, true)),
-        ("ultra", Self::of(1.0, 12, 12, true, true)),
+        ("low", Self::of(0.375, 1, 4, false)),
+        ("medium", Self::of(0.5, 4, 6, true)),
+        ("high", Self::of(0.75, 8, 8, true)),
+        ("ultra", Self::of(1.0, 12, 12, true)),
     ];
 
-    const fn of(smaller: f32, looks: u16, steps: u16, bends: bool, shadows: bool) -> Self {
+    const fn of(smaller: f32, looks: u16, steps: u16, bends: bool) -> Self {
         Self {
             smaller,
             looks,
             steps,
             bends,
-            shadows,
         }
     }
 
@@ -111,8 +108,7 @@ pub fn add(app: &mut App) {
             SettingDef::choice(
                 WATER_QUALITY,
                 "Water quality",
-                "How fine lakes and rivers are drawn. From `medium` on, water bends what lies in it. From `high` on, there are \
-                 shadows in what it mirrors.",
+                "How fine lakes and rivers are drawn. From `medium` on, water bends what lies in it.",
                 &steps,
                 steps[0],
             ),
@@ -134,7 +130,7 @@ pub fn add(app: &mut App) {
             // The plainest water is drawn together with all other things that one can see through, so it has no time of its own.
             passes: |settings| {
                 Some(if bends(settings) {
-                    &["main_transmissive_pass_3d"]
+                    &[seen::TIMED, "main_transmissive_pass_3d"]
                 } else {
                     &[]
                 })
@@ -145,7 +141,12 @@ pub fn add(app: &mut App) {
             switch: REFLECTIONS.name(),
             passes: |settings| {
                 let is_drawn = Reflections::chosen(settings) != Reflections::SkyOnly;
-                is_drawn.then_some(&[TIMED])
+                is_drawn.then_some(if bends(settings) {
+                    &[mirror::TIMED]
+                } else {
+                    // The plainest water does not need it for anything else.
+                    &[seen::TIMED, mirror::TIMED]
+                })
             },
             needs: CameraNeeds::default(),
         },

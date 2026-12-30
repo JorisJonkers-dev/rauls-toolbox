@@ -37,8 +37,8 @@ evidence = ["engine/crates/nvengine-assets/src/convert/material.rs#fn the_proper
 id = "external_emittance"
 title = "Colours windows and dust by the weather outside or by a chosen lamp"
 status = "partial"
-notes = "Original: an object can take its glow from a region or a lamp [documented] fopdoc, REFR, and GECK Wiki, Interior Emittance; it turned black when the region changed [documented] specs/original-faults/engine-bugs-open.md C32. Built: the flag of a shape that asks for it is read and in the material of a part (specs/nif/surfaces.md). Missing: the colour from the region or the lamp, and a picture. Needs: rendering.materials.glow, rendering.sky.weather_choice."
-evidence = ["engine/crates/nvengine-assets/src/convert/material.rs#fn each_flag_of_a_shader"]
+notes = "Original: an object can take its glow from a region or a lamp [documented] fopdoc, REFR, and GECK Wiki, Interior Emittance; it turned black when the region changed [documented] specs/original-faults/engine-bugs-open.md C32. Built: what asks for it has the colour and the strength of the lamp, or of the light of the sun in the weather of the region at this hour, and is white without a source. Missing: dust and other particles, and a comparison with the original. Needs: rendering.materials.glow, rendering.sky.weather_choice."
+evidence = ["engine/crates/nvengine-assets/src/convert/material.rs#fn each_flag_of_a_shader", "engine/crates/nvengine-places/src/glow/tests.rs#fn a_thing_has_the_light_of_the_lamp_or_of_the_sun_over_the_region_that_it_names", "engine/crates/nvengine-render-wgpu/tests/picture/surfaces.rs#pub fn from_outside"]
 
 [[item]]
 id = "environment_maps"

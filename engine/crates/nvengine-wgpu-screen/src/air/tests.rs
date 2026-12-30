@@ -9,15 +9,17 @@ use bevy::math::Vec3;
 use nvengine_app::EnginePlugins;
 use nvengine_assets::AssetPlugins;
 use nvengine_looks::{LOOK, LooksPlugins, QUALITY};
-use nvengine_render::Scene;
+use nvengine_render::{Scene, SkyState};
 use nvengine_settings::{SettingDef, SettingKey, SettingValue, Settings, declare};
 use nvengine_sky::{Civil, REAL, SkyTime};
-use nvengine_wgpu_seam::SceneCamera;
+use nvengine_wgpu_seam::sun::SunSeen;
+use nvengine_wgpu_seam::{Beams, SceneCamera};
 
 use super::fog::LitFog;
 use super::rays::RaysFrom;
 use super::{
-    Fineness, FogBox, GOD_RAYS, OF_THE_MOON, REAL_SKY, VOLUMETRIC_LIGHTING, plainness_of_a_sun,
+    Fineness, FogBox, GOD_RAYS, OF_THE_MOON, REAL_SKY, VOLUMETRIC_LIGHTING, plainness,
+    plainness_of_a_sun,
 };
 use crate::ScreenPlugins;
 
@@ -98,6 +100,35 @@ fn light_is_seen_best_in_the_air_from_a_low_sun_and_least_from_the_moon() {
     }
     let least = hours.into_iter().fold(1.0, f32::min);
     assert!(OF_THE_MOON < least / 2.0, "the moon is {OF_THE_MOON}");
+}
+
+#[test]
+fn thick_clouds_let_no_beam_through() {
+    let mut made = Made::new();
+    made.at(9 * 60);
+    made.app.update();
+    let sky = made.app.world().resource::<Scene>().frame().sky.clone();
+    let sky = sky.expect("the sky is real");
+    let under = |clear: f32| {
+        plainness(&SkyState {
+            clear,
+            ..SkyState::clone(&sky)
+        })
+    };
+    assert!(under(1.0) > 0.4, "{}", under(1.0));
+    assert!((under(0.5) - under(1.0) / 2.0).abs() < 1e-6);
+    assert_eq!(under(0.0), 0.0);
+}
+
+#[test]
+fn only_the_original_look_keeps_a_part_of_the_glare_of_a_sliver_of_the_sun() {
+    let mut made = Made::new();
+    for (look, least) in [("original", 0.25), ("enhanced", 0.0), ("original", 0.25)] {
+        made.set(LOOK.name(), SettingValue::Text(look.to_owned()));
+        made.app.update();
+        let sun = made.app.world().resource::<SunSeen>();
+        assert!((sun.least - least).abs() < 1e-6, "{look}: {}", sun.least);
+    }
 }
 
 #[test]
@@ -229,14 +260,16 @@ fn fog_is_lit_while_the_setting_is_on_and_nothing_stays() {
 
 /// The look decides while the player has not chosen a value.
 #[test]
-fn the_original_look_has_no_light_in_the_air() {
+fn the_original_look_has_no_light_in_the_air_but_that_of_the_files() {
     let mut made = Made::new();
     made.app.update();
+    let beams = |made: &Made| *made.app.world().resource::<Beams>();
     let values = |made: &Made| {
         let settings = made.app.world().resource::<Settings>();
         (settings.get(GOD_RAYS), settings.get(VOLUMETRIC_LIGHTING))
     };
     assert_eq!(values(&made), (0, "off".to_owned()));
+    assert_eq!(beams(&made), Beams::OfTheFiles);
     let words = [LOOK.name(), QUALITY.name()];
     let enhanced = ["enhanced", "high"].map(|word| SettingValue::Text(word.to_owned()));
     for (name, word) in words.into_iter().zip(enhanced) {
@@ -244,4 +277,13 @@ fn the_original_look_has_no_light_in_the_air() {
     }
     made.app.update();
     assert_eq!(values(&made), (60, "high".to_owned()));
+    assert_eq!(beams(&made), Beams::Weaker(0.4));
+    // The strength of the rays is that of the beams too, also where the sky has no sun.
+    made.set(REAL_SKY, SettingValue::Bool(false));
+    for (strength, part) in [(30, 0.2), (0, 0.0)] {
+        made.set(GOD_RAYS.name(), SettingValue::Integer(strength));
+        assert_eq!(beams(&made), Beams::Weaker(part));
+    }
+    made.set(LOOK.name(), SettingValue::Text("original".to_owned()));
+    assert_eq!(beams(&made), Beams::OfTheFiles);
 }

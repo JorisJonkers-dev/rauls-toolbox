@@ -2,10 +2,16 @@
 
 //! The camera in the water, and on its way into it.
 
+use std::f32::consts::FRAC_PI_2;
+
+use bevy::app::Update;
+use bevy::ecs::schedule::IntoScheduleConfigs;
+use bevy::ecs::system::ResMut;
 use bevy::math::{Quat, Rect, Vec3};
 use nvdata_resolve::FormId;
 use nvengine_render::place::{WaterId, WaterLook, WaterSurface};
 use nvengine_wgpu_seam::alone::SIDE;
+use nvengine_wgpu_seam::{PartSystems, ViewValues};
 
 use crate::lake::{Lake, at, id, level, still};
 
@@ -63,30 +69,30 @@ pub fn on_the_way_in() {
 }
 
 /// Through 5 m of water that is thickest at 10 m, 0.5 (2 - 0.5) = 3/4 of the wall is hidden. The light is 0.8 and level ahead the
-/// water has its colour of deep water, so the picture has 0.7 / 4 of red, which is 116 on a screen, 0.8 * 0.1 * 3/4 of green,
-/// which is 69, and 0.8 * 0.5 * 3/4 of blue, which is 149.
+/// water has its colour of deep water. They are mixed by their numbers: a quarter of the 218 of 0.7 is 54 of red, and three quarters
+/// of the 80 of 0.8 * 0.1 and of the 170 of 0.8 * 0.5 are 60 of green and 127 of blue.
 pub fn through_the_fog() {
     let mut lake = lake();
     let picture = lake.picture(Vec3::new(0.0, -20.0, -3.0), Quat::IDENTITY);
     let seen = at(&picture, SIDE / 2, SIDE / 2);
     let near = seen
         .iter()
-        .zip([116, 69, 149])
+        .zip([54, 60, 127])
         .all(|(a, b)| a.abs_diff(b) <= 3);
     assert!(near, "{seen:?}");
 }
 
 /// From in the water one sees out only in a circle straight above, 48.8 degrees to each side. Beside it the surface mirrors the
-/// water. The camera is 2 m down and looks straight up at a red wall that hangs over the water.
+/// water. The camera is 2 m down and looks straight up at a red wall that hangs over the water. So much water hides 0.2 (2 - 0.2) of
+/// it, and 0.64 of its number of 218 is 139.
 pub fn from_below() {
     let mut lake = lake();
     let ceiling = bevy::transform::components::Transform::from_xyz(0.0, 3.0, 0.0);
     lake.block(Vec3::new(90.0, 0.1, 90.0), ceiling, [0.7, 0.0, 0.0]);
-    let up = std::f32::consts::FRAC_PI_2;
     let look = |lake: &mut Lake, side: f32| {
         let picture = lake.picture(
             Vec3::Y * -2.0,
-            Quat::from_rotation_x(up - side.to_radians()),
+            Quat::from_rotation_x(FRAC_PI_2 - side.to_radians()),
         );
         at(&picture, SIDE / 2, SIDE / 2)
     };
@@ -96,13 +102,43 @@ pub fn from_below() {
         look(&mut lake, 53.0),
     );
     assert!(
-        above[0] > 150 && inside[0] > 100,
+        above[0] > 130 && inside[0] > 100,
         "one sees out: {above:?} {inside:?}"
     );
     assert!(
         outside[0] < 5 && outside[2] > 100,
         "one sees water: {outside:?}"
     );
+}
+
+/// Light that clouds send down is light around for water: with half of the light around in its place the picture stays the same, seen
+/// from the air, in the water and at the surface from below.
+pub fn under_clouds() {
+    let pictures = |are_clouds: bool| {
+        let mut lake = lake();
+        if are_clouds {
+            let send_down = |mut values: ResMut<'_, ViewValues>| {
+                values.around *= 0.5;
+                values.above = values.around;
+            };
+            lake.0.add_systems(Update, send_down.after(PartSystems));
+        }
+        [(10.0, -FRAC_PI_2), (-2.0, 0.0), (-2.0, FRAC_PI_2 - 0.93)]
+            .map(|(height, up)| lake.picture(Vec3::Y * height, Quat::from_rotation_x(up)))
+    };
+    let [clear, cloudy] = [false, true].map(pictures);
+    for (from, (clear, cloudy)) in ["the air", "in it", "below"]
+        .into_iter()
+        .zip(clear.iter().zip(&cloudy))
+    {
+        assert!(
+            at(clear, SIDE / 2, SIDE / 2)[2] > 60,
+            "water is seen from {from}"
+        );
+        let most = clear.iter().flatten().zip(cloudy.iter().flatten());
+        let most = most.map(|(a, b)| a.abs_diff(*b)).max();
+        assert!(most <= Some(1), "{most:?} from {from}");
+    }
 }
 
 /// Far water is seen where a lake goes on behind the near cells. A water in the hills is over the eye, and far away there is always

@@ -37,6 +37,7 @@ use nvsim_game::{Command, Event};
 pub use deltas::{Deltas, Followed, follow};
 pub use frame::Frame;
 pub use game::{LOG_LIMIT, NoNumberLeft, RunningGame};
+pub use nvsim_game::{Roofs, UnreadModels, Walls};
 pub use plugins::{PluginFiles, PluginFilesError, PluginProblem};
 pub use records::{Described, Records, WorldMap};
 pub use saves::{Draws, NotSaved, SaveFolder, Saved, Saves};

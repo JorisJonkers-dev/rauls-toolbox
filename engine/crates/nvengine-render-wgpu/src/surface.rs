@@ -9,9 +9,11 @@
 //! The shine is a [setting](SPECULAR), so a material is made dull, and one system gives it its shine.
 
 mod mixing;
+mod outside;
 
 use bevy::app::{App, PostUpdate};
 use bevy::asset::{Asset, AssetEvent, AssetEventSystems, Assets, Handle, uuid_handle};
+use bevy::camera::visibility::VisibilitySystems;
 use bevy::color::{Alpha, Color, LinearRgba};
 use bevy::ecs::message::MessageReader;
 use bevy::ecs::schedule::IntoScheduleConfigs;
@@ -26,7 +28,7 @@ use bevy::pbr::{
 use bevy::reflect::TypePath;
 use bevy::render::render_asset::RenderAssets;
 use bevy::render::render_resource::{
-    AsBindGroup, AsBindGroupShaderType, Face, RenderPipelineDescriptor, ShaderType,
+    AsBindGroup, AsBindGroupShaderType, DepthBiasState, Face, RenderPipelineDescriptor, ShaderType,
     SpecializedMeshPipelineError, TextureFormat,
 };
 use bevy::render::storage::ShaderBuffer;
@@ -36,20 +38,22 @@ use nvengine_assets::material::{Gloss, TextureRole};
 use nvengine_assets::{AlphaUse, DrawnFeatures, Feature, Part};
 use nvengine_looks::{Line, add_line};
 use nvengine_settings::{SettingDef, SettingKey, Settings, declare};
-use nvengine_wgpu_seam::{ViewBuffer, normals};
+use nvengine_wgpu_seam::{Beams, ROOFS, ViewBuffer, WALLS, mixture, normals};
 
 use mixing::Mixing;
 pub use mixing::{is_mixed, is_seen, throws_a_shadow};
+pub use outside::FromOutside;
 
 /// Whether things and people shine where their textures say so. It is off in the original style, as the shine of the ground is.
 pub const SPECULAR: SettingKey<bool> = SettingKey::new("graphics.specular");
 
 /// What of a material is drawn beyond a plain picture.
 // `every_asset` of `nvengine-systest` counts with the same list.
-const DRAWN: [Feature; 8] = [
+const DRAWN: [Feature; 9] = [
     Feature::Directions,
     Feature::Gloss,
     Feature::Glow,
+    Feature::OutsideGlow,
     Feature::Alpha,
     Feature::Mixture,
     Feature::CutAndMixture,
@@ -71,7 +75,7 @@ pub type SurfaceMaterial = ExtendedMaterial<StandardMaterial, InPlace>;
 #[derive(Asset, TypePath, AsBindGroup, Debug, Clone)]
 #[cfg_attr(
     not(target_vendor = "apple"),
-    bindless(index_table(range(50..54), binding(100)))
+    bindless(index_table(range(50..56), binding(100)))
 )]
 #[data(53, Found, binding_array(102))]
 #[bind_group_data(SurfaceKey)]
@@ -86,11 +90,27 @@ pub struct InPlace {
     #[texture(51)]
     #[sampler(52)]
     shade: Option<Handle<Image>>,
+    /// What is under a roof, and stays dry.
+    #[cfg_attr(
+        not(target_vendor = "apple"),
+        storage(54, read_only, binding_array(103))
+    )]
+    #[cfg_attr(target_vendor = "apple", storage(54, read_only))]
+    roofs: Handle<ShaderBuffer>,
+    /// Where the light of lamps ends.
+    #[cfg_attr(
+        not(target_vendor = "apple"),
+        storage(55, read_only, binding_array(104))
+    )]
+    #[cfg_attr(target_vendor = "apple", storage(55, read_only))]
+    walls: Handle<ShaderBuffer>,
     /// The texture of directions of the base, when it has one.
     directions: Option<Handle<Image>>,
     /// The spot that a light makes on it, when it has one and a texture that says where.
     gloss: Option<Gloss>,
     mixing: Mixing,
+    /// Its light comes from the place: see [`outside`].
+    from_outside: bool,
 }
 
 /// What is known of the textures only when the graphics card has them.
@@ -136,6 +156,7 @@ const SHADER: Handle<Shader> = uuid_handle!("7a0d9c3e-54c1-4c0f-9d0b-3f6f2f1d607
 pub struct SurfaceKey {
     is_shaded: bool,
     has_bumps: bool,
+    from_outside: bool,
     mixing: Mixing,
 }
 
@@ -145,6 +166,7 @@ impl SurfaceKey {
         Self {
             is_shaded: false,
             has_bumps: image(part, TextureRole::Direction).is_some(),
+            from_outside: part.material.glow.from_outside,
             mixing: Mixing::of(part),
         }
     }
@@ -155,6 +177,7 @@ impl From<&InPlace> for SurfaceKey {
         Self {
             is_shaded: material.shade.is_some(),
             has_bumps: material.directions.is_some(),
+            from_outside: material.from_outside,
             mixing: material.mixing,
         }
     }
@@ -175,6 +198,7 @@ impl MaterialExtension for InPlace {
             return Ok(());
         };
         let word = |word: &'static str| ShaderDefVal::from(word);
+        let mesh_key = key.mesh_key;
         let key = key.bind_group_data;
         let has_places = mesh.0.contains(Mesh::ATTRIBUTE_UV_0);
         if fragment.shader_defs.contains(&word("PREPASS_PIPELINE")) {
@@ -188,6 +212,9 @@ impl MaterialExtension for InPlace {
         fragment
             .shader_defs
             .extend(key.mixing.words().map(ShaderDefVal::from));
+        if key.from_outside {
+            fragment.shader_defs.push(word("FROM_OUTSIDE"));
+        }
         // Bevy would read the directions without their alpha. `surface.wesl` reads both at once.
         fragment
             .shader_defs
@@ -205,6 +232,13 @@ impl MaterialExtension for InPlace {
             }
         }
         key.mixing.set(descriptor);
+        // Bevy takes the place in the order for an offset of the depth too, and it is none: `outside::order`.
+        if key.from_outside
+            && let Some(depth) = &mut descriptor.depth_stencil
+        {
+            depth.bias = DepthBiasState::default();
+        }
+        mixture::draw(descriptor, mesh_key);
         normals::work_out(descriptor);
         Ok(())
     }
@@ -215,7 +249,14 @@ pub fn add(app: &mut App) {
     name_shader(app, &SHADER, "surface.wesl", include_str!("surface.wesl"));
     app.add_plugins(MaterialPlugin::<SurfaceMaterial>::default())
         .insert_resource(DrawnFeatures(DRAWN.into_iter().collect()))
-        .add_systems(PostUpdate, polish.after(AssetEventSystems));
+        .init_resource::<Beams>()
+        .add_systems(
+            PostUpdate,
+            (
+                polish.after(AssetEventSystems),
+                outside::show.before(VisibilitySystems::VisibilityPropagate),
+            ),
+        );
     declare(app, [def()]);
     add_line(app, Line::of(SPECULAR).beautiful([true; 4]));
 }
@@ -299,9 +340,12 @@ pub fn in_place(base: StandardMaterial, values: &ViewBuffer) -> SurfaceMaterial 
         extension: InPlace {
             values,
             shade: None,
+            roofs: ROOFS,
+            walls: WALLS,
             directions: None,
             gloss: None,
             mixing: Mixing::default(),
+            from_outside: false,
         },
     }
 }
@@ -312,13 +356,19 @@ fn image(part: &Part, role: TextureRole) -> Option<&Handle<Image>> {
 }
 
 /// The light that a part gives by itself, before it is multiplied with [its texture](own_light). Something without light is
-/// seen in its colours already, and a colour that comes from the place in the world is not known here.
+/// seen in its colours already. Where the colour comes from the place this is white, and the graphics card multiplies it with the
+/// number of the mesh.
 ///
 /// That the colour and its strength are multiplied is claim C28 of `specs/nif/surfaces.md`, a `[hypothesis]`.
 fn glow(part: &Part) -> Option<LinearRgba> {
     let glow = part.material.glow;
-    let [red, green, blue] = glow.colour.map(|colour| colour * glow.strength);
-    let is_seen = !part.look.unlit && !glow.from_outside && red.max(green).max(blue) > 0.0;
+    let colour = if glow.from_outside {
+        [1.0; 3]
+    } else {
+        glow.colour
+    };
+    let [red, green, blue] = colour.map(|colour| colour * glow.strength);
+    let is_seen = !part.look.unlit && red.max(green).max(blue) > 0.0;
     is_seen.then_some(LinearRgba::rgb(red, green, blue))
 }
 
@@ -380,6 +430,7 @@ pub fn of_part(part: &Part, values: &ViewBuffer) -> SurfaceMaterial {
         ..plain()
     };
     mixing::mix(&mut base, part);
+    base.depth_bias = outside::order(part);
     let mut surface = in_place(base, values);
     let directions = surface.base.normal_map_texture.clone();
     // Without the texture nobody knows where it shines.
@@ -396,5 +447,6 @@ pub fn of_part(part: &Part, values: &ViewBuffer) -> SurfaceMaterial {
     surface.extension.directions = directions;
     surface.extension.gloss = gloss;
     surface.extension.mixing = Mixing::of(part);
+    surface.extension.from_outside = part.material.glow.from_outside;
     surface
 }

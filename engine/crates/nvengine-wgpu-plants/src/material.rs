@@ -38,6 +38,9 @@ pub struct PlantMaterial {
     #[texture(4)]
     #[sampler(5)]
     pub picture: Handle<Image>,
+    /// Where the light of lamps ends.
+    #[storage(55, read_only)]
+    pub walls: Handle<ShaderBuffer>,
 }
 
 impl Material for PlantMaterial {
