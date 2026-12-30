@@ -15,6 +15,14 @@ pub fn register(start: &mut Start<'_>) {
     start.store(SEATS, []);
 }
 
+/// This person is not on a piece of furniture any more, so somebody else can have the mark. He is not put anywhere: whoever lets
+/// him fall off it calls it.
+pub fn leave<E>(change: &mut Change<'_, E>, person: FormId) {
+    if change.read(SEATS).get(person).is_some() {
+        change.write(SEATS).remove(person);
+    }
+}
+
 /// The marks of this piece of furniture on which somebody is, besides this person.
 #[must_use]
 pub fn taken<E>(change: &Change<'_, E>, furniture: FormId, person: FormId) -> Vec<u8> {

@@ -30,6 +30,17 @@ their way when they walk, or to a player who is so near that they notice them. T
 goes over from the animation to the fall within 0.3 seconds. In that time the person already sinks, and the eye takes the two
 for one movement.
 
+**Whoever sits or lies is in a pose that every machine knows** ([places of people](../features/engine-people-on-places.md)): the
+simulation has chosen the animation, and it is the same moment of it for all. So the fall of such a person begins with the bones
+as the animation has them in its first moment. When that cannot be read, or nobody knows a pose for the place, they start like
+somebody who stands there.
+
+A body in such a pose is in its chair already: the pose has the thighs in the seat and the back in the rest, by a few units. So
+its own chair only holds: a part goes no deeper into it, and is not brought out of it either. For a part that comes from outside
+that is the same as every other thing does. A limit of half a second was tried first. Whoever still sat there after it was
+thrown up by the whole of these units in one tick, so there is no limit. Which thing it is belongs to the state, and a save has
+it.
+
 ```mermaid
 flowchart LR
   hit["a death, a key, a script, a mod"] -->|"command fall: who, push, where"| fallen

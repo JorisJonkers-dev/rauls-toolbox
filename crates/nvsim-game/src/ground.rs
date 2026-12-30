@@ -6,10 +6,12 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use nvdata_resolve::FormId;
+use nvsim_ai::Seat;
+use nvsim_ai::forms::idle::Idle;
 use nvsim_ai::forms::placed;
 use nvsim_core::{Access, FormKind, Forms, Projection as _, Tick};
 use nvsim_items::CARRIED;
-use nvsim_physics::limp::Limbs;
+use nvsim_physics::limp::{Limbs, On};
 use nvsim_physics::{CellKey, Contents, Rules, Solids, SolidsCache, Thing};
 use nvsim_world::forms::cell::CellForm;
 use nvsim_world::forms::land::LandForm;
@@ -24,8 +26,9 @@ use nvsim_world::stores::turns::{TURNS, turn_of};
 use nvsim_world::{CellPlace, Position, Space};
 
 use crate::models::Models;
+use crate::on_places::Postures;
 use crate::reads::Reads;
-use crate::skeletons::Skeletons;
+use crate::skeletons::{Skeletons, body_of};
 
 /// What is solid in the cells of a game, for everybody who moves a body: the mover, and whoever works out beforehand how a
 /// body will move. All of them share one, so they have the same solids.
@@ -38,6 +41,7 @@ pub struct Ground {
     models: Arc<Models>,
     cache: Arc<SolidsCache>,
     skeletons: Skeletons,
+    postures: Postures,
     rules: Rules,
     index: Mutex<Index>,
 }
@@ -76,6 +80,7 @@ impl Ground {
             models: Arc::default(),
             cache: Arc::default(),
             skeletons: Skeletons::default(),
+            postures: Postures::default(),
             rules: Rules::default(),
             index: Mutex::default(),
         }
@@ -94,6 +99,20 @@ impl Ground {
     /// What the body of somebody consists of when they fall down.
     pub fn limbs(&self, forms: Forms<'_>, id: FormId) -> Option<Arc<Limbs>> {
         self.skeletons.of(&self.models, forms, id)
+    }
+
+    /// What somebody with these limbs has fallen off who had this seat, and how they were bent there.
+    pub fn fell_off(&self, forms: Forms<'_>, id: FormId, seat: &Seat, limbs: &Limbs) -> On {
+        let posture = || {
+            let file = forms.get::<Idle>(seat.pose?)?.file.as_ref()?;
+            let (skeleton, size) = body_of(forms, id)?;
+            self.postures
+                .of(&self.models, (&skeleton, size), limbs, file)
+        };
+        On {
+            thing: seat.furniture,
+            posture: posture(),
+        }
     }
 
     /// How a body moves.
