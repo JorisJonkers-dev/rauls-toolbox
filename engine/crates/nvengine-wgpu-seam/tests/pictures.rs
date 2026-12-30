@@ -364,59 +364,7 @@ fn both_pictures_are_right() {
     a_material_moves_its_corners(&mut shown);
 }
 
-/// Only for a trial: what each form of the pane gives with one sample and with four.
-fn trial() {
-    use bevy::render::renderer::RenderAdapterInfo;
-    use std::fmt::Write as _;
-    let mut out = String::new();
-    for (form, name) in [
-        "as it is",
-        "plain",
-        "no index",
-        "plain, no index",
-        "in the middle",
-    ]
-    .into_iter()
-    .enumerate()
-    {
-        let form = u32::try_from(form).unwrap();
-        nvengine_wgpu_seam::pane::FORM.store(form, std::sync::atomic::Ordering::Relaxed);
-        let mut shown = Shown::new();
-        if form == 0 {
-            let info = shown.app.world().resource::<RenderAdapterInfo>();
-            let _ = writeln!(
-                out,
-                "TRIAL drawn with {} ({}), {} {}",
-                info.name, info.backend, info.driver, info.driver_info
-            );
-        }
-        let start = shown.last;
-        for samples in [Msaa::Off, Msaa::Sample2, Msaa::Sample4] {
-            if samples == Msaa::Sample2 {
-                continue;
-            }
-            let camera = shown.camera;
-            shown.app.world_mut().entity_mut(camera).insert(samples);
-            for shows in [Shows::Normals, Shows::Movement(MOST), Shows::Nothing] {
-                let what = format!("{shows:?}");
-                let pixels = shown.picture(start, shows);
-                let side = SIDE as usize;
-                let at = |x: usize, y: usize| pixels[y * side + x].1;
-                let _ = writeln!(
-                    out,
-                    "TRIAL {name}, {samples:?}, {what}: sky {:?} box {:?} edge {:?}",
-                    at(2, 2),
-                    at(side / 2, side / 2),
-                    at(side / 2, 2)
-                );
-            }
-        }
-    }
-    panic!("{out}");
-}
-
 fn main() -> ExitCode {
     let name = "drawn::a_made_up_part_shows_the_normals_and_the_movement";
-    let _ = both_pictures_are_right;
-    alone::main(name, trial)
+    alone::main(name, both_pictures_are_right)
 }

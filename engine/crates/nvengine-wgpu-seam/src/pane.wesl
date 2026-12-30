@@ -6,6 +6,8 @@
 import bevy_pbr::render::mesh_view_bindings::normal_prepass_texture;
 @if(MOTION_VECTOR_PREPASS)
 import bevy_pbr::prepass::utils::prepass_motion_vector;
+@if(MOTION_VECTOR_PREPASS && MULTISAMPLED)
+import bevy_pbr::render::mesh_view_bindings::motion_vector_prepass_texture;
 @if(NORMAL_PREPASS)
 import nvengine_wgpu_seam::normals::stored::from_picture;
 
@@ -14,9 +16,6 @@ import nvengine_wgpu_seam::normals::stored::from_picture;
 
 @vertex
 fn vertex(@location(0) corner: vec3<f32>) -> @builtin(position) vec4<f32> {
-    @if(TRIAL_MIDDLE)
-    return vec4(corner.xy, 0.5, 1.0);
-    @else
     return vec4(corner.xy, 1.0, 1.0);
 }
 
@@ -27,16 +26,8 @@ fn as_shown(numbers: vec3<f32>) -> vec4<f32> {
     return vec4(select(high, low, numbers <= vec3(0.04045)), 1.0);
 }
 
-/// It is drawn for each sample of a pixel, so a pixel has the middle of what its samples have.
-@fragment
-fn fragment(@builtin(position) at: vec4<f32>, @if(!TRIAL_NO_INDEX) @builtin(sample_index) number: u32) -> @location(0) vec4<f32> {
-    @if(TRIAL_NO_INDEX)
-    let number = 0u;
-    @if(TRIAL_PLAIN) {
-        if reach.w > -1.0 {
-            return vec4(0.2, 0.4, 0.6, 1.0);
-        }
-    }
+/// The colour of one sample of a pixel.
+fn of_sample(at: vec4<f32>, number: u32) -> vec4<f32> {
     @if(MOTION_VECTOR_PREPASS) {
         if reach.x > 0.0 {
             let movement = prepass_motion_vector(at, number) / reach.x;
@@ -54,4 +45,38 @@ fn fragment(@builtin(position) at: vec4<f32>, @if(!TRIAL_NO_INDEX) @builtin(samp
     }
     // The camera does not have it yet.
     return vec4(0.0, 0.0, 0.0, 1.0);
+}
+
+/// How many samples a pixel of the picture has that is shown.
+@if(MULTISAMPLED)
+fn samples() -> u32 {
+    @if(MOTION_VECTOR_PREPASS) {
+        if reach.x > 0.0 {
+            return textureNumSamples(motion_vector_prepass_texture);
+        }
+    }
+    @if(NORMAL_PREPASS) {
+        if reach.x == 0.0 {
+            return textureNumSamples(normal_prepass_texture);
+        }
+    }
+    return 1u;
+}
+
+/// A pixel has the middle of what its samples have. The pane asks for all of them itself and is not drawn once for each: the driver
+/// that Windows has for a machine without a graphics card (Direct3D 12) draws nothing with four samples when a shader asks for the
+/// number of its sample.
+@fragment
+fn fragment(@builtin(position) at: vec4<f32>) -> @location(0) vec4<f32> {
+    @if(MULTISAMPLED) {
+        let count = samples();
+        var sum = vec4(0.0);
+        for (var number = 0u; number < count; number++) {
+            sum += of_sample(at, number);
+        }
+        return sum / f32(count);
+    }
+    @else {
+        return of_sample(at, 0u);
+    }
 }
