@@ -109,7 +109,12 @@ fn with_far_land(mut play: Play, size: Size, files: PathBuf) -> Play {
         .and("The Name.esp", named);
     play.starts = Arc::new(move |grants| world.begin(grants));
     play.files.folders.push(("Far".to_owned(), files));
-    for (name, number) in [("world.cells-around", 1), (LAND, 12)] {
+    // The display while playing stands before the land in the lower left corner, and none of its pixels is land.
+    for (name, number) in [
+        ("world.cells-around", 1),
+        (LAND, 12),
+        ("ui.display-solid", 0),
+    ] {
         play.chosen
             .insert(name.to_owned(), SettingValue::Integer(number));
     }
