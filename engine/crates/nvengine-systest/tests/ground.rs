@@ -19,7 +19,8 @@ use nvdata_testkit::plugin_file::{GroupSpec, PluginFile, RecordSpec};
 use nvengine_app::EnginePlugins;
 use nvengine_loop::RunningGame;
 use nvengine_render::{
-    CameraState, CellId, GroundState, InstanceId, LandTexture, Scene, SceneFrame,
+    CameraState, CellId, DefaultGround, GroundState, InstanceId, LandDirections, LandTexture,
+    Scene, SceneFrame,
 };
 use nvengine_settings::{SettingValue, Settings};
 use nvengine_world::axes::to_bevy;
@@ -196,6 +197,42 @@ fn the_ground_and_the_things_of_near_cells_are_in_the_scene() {
     assert_eq!(scene.ground.keys().len(), 0);
     let scene = from(&mut app, world(), [100.0, 100.0, 100.0]);
     assert_eq!((things(scene).len(), scene.ground.keys().len()), (1, 2));
+}
+
+/// One quarter has a texture, one has none, one says that it has none, and one names a texture that no plugin has. On the last
+/// one lies a second one like it.
+#[test]
+fn ground_that_names_no_texture_has_the_one_of_the_settings_file() {
+    let heights = encode_vhgt(&Heights::flat(80.0));
+    let land = RecordSpec::new(b"LAND", 0x20)
+        .sub(b"VHGT", &heights)
+        .sub(b"BTXT", &encode_btxt(SAND, 0, 0))
+        .sub(b"BTXT", &encode_btxt(0, 2, 0))
+        .sub(b"BTXT", &encode_btxt(0x59, 3, 0))
+        .sub(b"ATXT", &encode_atxt(0x59, 3, 0))
+        .sub(b"VTXT", &encode_vtxt(&[(18, 0.5)]));
+    let default = LandTexture {
+        colours: "textures\\landscape\\made.dds".into(),
+        directions: Some(LandDirections {
+            file: "textures\\landscape\\made_n.dds".into(),
+            gloss: None,
+        }),
+    };
+    for named in [None, Some(default)] {
+        let (game, _) = game(vec![([0, 0], vec![land.clone()])]);
+        let mut app = app(game);
+        app.insert_resource(DefaultGround(named.clone()));
+        let scene = from(&mut app, world(), [100.0, 100.0, 100.0]);
+        let quarters = &ground(scene, 0x100).unwrap().quarters;
+        let [first, others @ ..] = quarters.each_ref().map(|quarter| &quarter.base);
+        let own = first.as_ref().map(|files| files.colours.to_string());
+        assert_eq!(own.as_deref(), Some("textures\\made\\sand.dds"));
+        assert_eq!(others, [&named; 3]);
+        let [on_it] = &quarters[3].layers[..] else {
+            panic!("{quarters:?}")
+        };
+        assert_eq!(on_it.texture, named);
+    }
 }
 
 #[test]
