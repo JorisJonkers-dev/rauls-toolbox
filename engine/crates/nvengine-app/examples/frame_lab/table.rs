@@ -349,13 +349,13 @@ pub fn verdict(all: &[Measured]) -> Verdict {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use crate::passes::Pass;
 
     use super::*;
 
     /// A place with frames that took so long.
-    fn place(name: &str, took: &[f64]) -> Measured {
+    pub fn place(name: &str, took: &[f64]) -> Measured {
         let mut begins = 0.0;
         let frames = took.iter().map(|took| {
             let frame = Frame::new(0, begins, *took);
@@ -378,6 +378,7 @@ mod tests {
             there: None,
             others: None,
             clock: None,
+            seen: None,
             memory: [0; 2],
         }
     }

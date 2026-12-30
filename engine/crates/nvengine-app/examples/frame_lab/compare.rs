@@ -345,6 +345,7 @@ mod tests {
             comes: false,
             there: None,
             others: None,
+            seen: None,
             clock: None,
             memory: [0; 2],
         };
@@ -495,6 +496,7 @@ mod tests {
             comes: false,
             there: None,
             others: None,
+            seen: None,
             clock: None,
             memory: [0; 2],
         };

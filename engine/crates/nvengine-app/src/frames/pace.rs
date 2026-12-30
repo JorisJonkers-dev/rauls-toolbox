@@ -14,15 +14,10 @@ use super::kernel::of_client;
 pub struct CardPace(PathBuf);
 
 impl CardPace {
-    /// The card of this program, when it has one already whose driver says how fast it runs. Of several it is the one in whose
-    /// memory this program has most, because every card is opened when somebody looks for the best.
+    /// The card of this program, when it has one already whose driver says how fast it runs.
     #[must_use]
     pub fn of_this_program() -> Option<Self> {
-        let files = std::fs::read_dir("/proc/self/fdinfo").ok()?;
-        let texts = files.filter_map(|file| std::fs::read_to_string(file.ok()?.path()).ok());
-        let cards = texts.filter_map(|text| Some((of_client(&text)?.1, place(&text)?)));
-        let (_, place) = cards.max()?;
-        Self::among(&Path::new("/sys/bus/pci/devices").join(place).join("hwmon"))
+        Self::among(&folder(&own_place()?).join("hwmon"))
     }
 
     /// The clock of what draws, among all that the driver measures. It has a number of its own on each card.
@@ -46,6 +41,20 @@ impl CardPace {
         let text = std::fs::read_to_string(&self.0).ok()?;
         text.trim().parse::<f64>().ok().map(|hertz| hertz / 1e6)
     }
+}
+
+/// Where the card of this program is in the machine. Of several it is the one in whose memory this program has most, because every
+/// card is opened when somebody looks for the best.
+pub(super) fn own_place() -> Option<String> {
+    let files = std::fs::read_dir("/proc/self/fdinfo").ok()?;
+    let texts = files.filter_map(|file| std::fs::read_to_string(file.ok()?.path()).ok());
+    let cards = texts.filter_map(|text| Some((of_client(&text)?.1, place(&text)?)));
+    cards.max().map(|(_, place)| place)
+}
+
+/// Where the driver of the device at this place writes what it says.
+pub(super) fn folder(place: &str) -> PathBuf {
+    Path::new("/sys/bus/pci/devices").join(place)
 }
 
 /// Where a card is in the machine, from what the system says of a file that its driver has open.

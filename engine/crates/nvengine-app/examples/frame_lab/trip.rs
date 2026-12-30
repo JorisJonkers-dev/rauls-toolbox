@@ -34,10 +34,11 @@ use nvsim_world::commands::move_;
 use crate::folder::Town;
 use crate::guide::{Guide, Stop};
 use crate::keeps::Keeps;
-use crate::pace::Listens;
+use crate::pace::{Heard, Listens};
 use crate::passes::{self, Pass};
 use crate::places::Finder;
 use crate::rays::Lands;
+use crate::room::{self, Room};
 use crate::shown::{self, Shown};
 use crate::suite::{self, Does, Line, Where};
 use crate::words::Words;
@@ -105,6 +106,8 @@ pub struct Measured {
     pub others: Option<f64>,
     /// How fast the card ran meanwhile, in megahertz, if its driver says so.
     pub clock: Option<f64>,
+    /// The most that all programs had meanwhile of the memory of the card that the processor sees, in bytes, if its driver says so.
+    pub seen: Option<u64>,
     /// The memory of the program after it and what it has in the memory of the card, in bytes.
     pub memory: [u64; 2],
 }
@@ -127,6 +130,7 @@ impl Measured {
         let others = self.others.zip(again.others);
         self.others = others.map(|(one, other)| one.max(other));
         self.clock = again.clock;
+        self.seen = self.seen.max(again.seen);
         self.memory = again.memory;
     }
 
@@ -154,6 +158,7 @@ pub struct Trip {
     watch: Watch,
     keeps: Keeps,
     is_in_turn: bool,
+    room: Option<Room>,
 }
 
 /// Writes the report of a run that hangs.
@@ -180,6 +185,7 @@ fn hangs(keeps: &Keeps, hang: &Hang) {
 impl Trip {
     /// Starts the engine and the game.
     pub fn begins(town: &Town, words: &Words, keeps: &Keeps) -> Result<Self, String> {
+        let before = room::of_every_card();
         let mut found = None;
         let kept = keeps.clone();
         let add = |app: &mut bevy::app::App| {
@@ -213,7 +219,13 @@ impl Trip {
             watch,
             keeps: keeps.clone(),
             is_in_turn: words.is_in_turn,
+            room: Room::of_this_program(&before),
         })
+    }
+
+    /// The memory of the card that the processor sees, when its driver says it.
+    pub const fn room(&self) -> Option<Room> {
+        self.room
     }
 
     /// The places of the suite in this town or game.
@@ -374,7 +386,7 @@ impl Trip {
             self.shown.app.update();
         }
         // This waits for a thread, so it is not before the last frame that counts has ended.
-        let clock = listens.and_then(Listens::ends);
+        let Heard { clock, seen } = listens.map_or_else(Heard::default, Listens::ends);
         // Nobody can look at the render world before that.
         draw_after_the_game(&mut self.shown.app);
         let work = Some(Work::of(&self.shown.app));
@@ -406,6 +418,7 @@ impl Trip {
             there,
             others,
             clock,
+            seen,
             memory: [memory(), card_memory()],
         })
     }
