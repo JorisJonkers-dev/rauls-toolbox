@@ -212,6 +212,7 @@ impl Simulation {
             asleep: SaveFile::new(header),
             ground,
         };
+        simulation.ground.begin_again(simulation.sim.world());
         Ok((simulation, problems))
     }
 
@@ -239,7 +240,7 @@ impl Simulation {
         read: impl Fn(&str) -> io::Result<Vec<u8>> + Send + Sync + 'static,
     ) -> Self {
         self.ground.models().read_with(read);
-        self.ground.forget();
+        self.ground.forget_solids();
         self
     }
 
@@ -261,7 +262,7 @@ impl Simulation {
     /// them like any other change.
     pub(crate) fn go_on_from(&mut self, core: CoreSection<Command>, stores: Stores) {
         self.sim.load(core, stores);
-        self.ground.forget();
+        self.ground.begin_again(self.sim.world());
     }
 
     /// The loop, to read the world and to see what is due.
@@ -434,6 +435,7 @@ impl From<NoStore> for StartError {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domains::script::References;
     use crate::testing::{moved, setup, simulation, two_places};
     use nvdata_resolve::FormId;
     use nvdata_testkit::plugin_file::RecordSpec;
@@ -474,7 +476,7 @@ mod tests {
         assert_eq!(world.tick(), Tick(0));
         let mut systems = world.schedule().order();
         assert!(
-            systems.all(|system| system != GameMode::ID),
+            systems.all(|system| system != GameMode::<References>::ID),
             "no plugin has a script"
         );
         let (_, first) = world.subscribe::<ReferenceRow>();
