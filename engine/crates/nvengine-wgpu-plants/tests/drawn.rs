@@ -78,6 +78,10 @@ const TESTS: &[(&str, fn())] = &[
         trees::with_its_shadow,
     ),
     (
+        "drawn::light_from_clouds_is_on_grass_in_the_open",
+        trees::under_clouds,
+    ),
+    (
         "drawn::light_comes_through_leaves_when_it_is_wanted",
         trees::against_the_sun,
     ),

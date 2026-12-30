@@ -24,15 +24,18 @@ fn down() -> Quat {
 /// the way from shallow to deep. The opacity leaves 1 - 0.5 (1 - e^(-0.5 / 0.35)) = 0.620, the fog 1 - 0.9 * 0.234 = 0.789, and
 /// the ground is seen with 0.489 of its colour. The rest is the colour between shallow and deep, (0.153, 0.483, 0.430), in a light
 /// of 0.8. Together that is (0.307, 0.320, 0.225), which is 150, 153 and 130 on a screen.
+///
+/// The lowest quality has no copy of the ground. The graphics card mixes it with the ground, and by their numbers, as everything that
+/// is seen through: 0.489 of 188, 137 and 89 with the rest of 98, 167 and 159, which is 142, 152 and 124.
 pub fn by_depth() {
     let mut lake = Lake::new().with(level(0.0, still()));
     let depths = [
-        (0.5, [150, 153, 130]),
-        (2.0, [95, 121, 124]),
-        (8.0, [44, 84, 110]),
+        (0.5, [142, 152, 124], [150, 153, 130]),
+        (2.0, [78, 121, 123], [95, 121, 124]),
+        (8.0, [9, 83, 110], [44, 84, 110]),
     ];
     let mut x = 0.0;
-    for (depth, _) in depths {
+    for (depth, ..) in depths {
         let at = Transform::from_xyz(x, -depth - 0.5, 0.0);
         lake.block(Vec3::new(20.0, 1.0, 20.0), at, GROUND);
         x += 20.0;
@@ -44,7 +47,12 @@ pub fn by_depth() {
     for quality in QUALITIES {
         lake.set(QUALITY, quality);
         let mut x = 0.0;
-        for (depth, expected) in depths {
+        for (depth, by_number, by_light) in depths {
+            let expected = if quality == "low" {
+                by_number
+            } else {
+                by_light
+            };
             let seen = middle(&mut lake, x);
             let near = seen.iter().zip(expected).all(|(a, b)| a.abs_diff(b) <= 1);
             assert!(

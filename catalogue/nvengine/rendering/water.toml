@@ -52,7 +52,7 @@ id = "object_reflections"
 title = "Reflects the land and marked objects in the water"
 status = "partial"
 notes = "Original: an object can be marked as reflected by water [documented] GECK Wiki, GetReferenceFlag; the settings reach from marked objects to the full scene [documented] NVIDIA tweak guide. RTX: everything is reflected [documented] New Vegas RTX README. OpenMW: offers six steps from sky only to everything [documented] OpenMW documentation. Built: a setting with the sky alone, land and buildings, or everything; the scene is drawn once more from below the surface, for the largest water, and only when it is seen. Missing: the mark of an object is not asked. Needs: rendering.water.sky_reflection, rendering.scene.view_culling."
-evidence = ["engine/crates/nvengine-wgpu-water/tests/drawn/mirror.rs#fn of_a_post", "engine/crates/nvengine-wgpu-water/tests/drawn/mirror.rs#fn of_people", "engine/crates/nvengine-wgpu-water/tests/drawn/mirror.rs#fn timed"]
+evidence = ["engine/crates/nvengine-wgpu-water/tests/drawn/mirror.rs#fn of_a_post", "engine/crates/nvengine-wgpu-water/tests/drawn/mirror.rs#fn of_people", "engine/crates/nvengine-wgpu-water/tests/drawn/mirror.rs#fn behind_a_wall", "engine/crates/nvengine-wgpu-water/tests/drawn/village.rs#fn the_shadows_of_the_picture", "engine/crates/nvengine-wgpu-water/tests/drawn/mirror.rs#fn timed"]
 
 [[item]]
 id = "refraction"

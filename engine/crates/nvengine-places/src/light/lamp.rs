@@ -4,13 +4,14 @@
 
 use bevy::math::Vec3;
 use nvdata_resolve::FormId;
+use nvengine_render::light_of_number;
 use nvengine_render::place::{LampState, SpotState};
 use nvengine_world::axes::{direction_to_bevy, to_bevy, turn_to_bevy};
 use nvsim_light::stores::near::HangingLamp;
 use nvsim_light::{Lamp, LampMark};
 
 use super::flicker;
-use super::room::{UNITS, linear};
+use super::room::{UNITS, numbers};
 
 /// Where a spot shines that is not turned, with the axes of a plugin file: straight down. That is a `[hypothesis]`, which the
 /// request `lamp-falloff` settles, and so is that its angle is the whole width of the cone.
@@ -24,14 +25,15 @@ pub fn light(id: FormId, shines: &Lamp, seconds: f64) -> Option<LampState> {
     if !shines.radius.is_finite() || shines.radius <= 0.0 {
         return None;
     }
-    // Claim C15 of `specs/light/rooms-and-lamps.md` for the fade, and C16 for a lamp that takes light away.
-    let strength = shines.fade.max(0.0) * flicker::share(id, shines.marks, seconds);
+    // Claim C15 of `specs/light/rooms-and-lamps.md` for the fade, which multiplies the numbers of the colour and not its light, and
+    // C16 for a lamp that takes light away.
+    let left = flicker::share(id, shines.marks, seconds);
     let sign = if LampMark::Negative.is_in(shines.marks) {
         -1.0
     } else {
         1.0
     };
-    let colour = linear(shines.colour) * strength * sign;
+    let colour = light_of_number(numbers(shines.colour) * shines.fade.max(0.0)) * left * sign;
     if colour == Vec3::ZERO || !colour.is_finite() {
         return None;
     }
@@ -45,13 +47,17 @@ pub fn light(id: FormId, shines: &Lamp, seconds: f64) -> Option<LampState> {
         exponent: exponent.unwrap_or(1.0),
         shadow: false,
         spot: None,
+        walls: None,
     })
 }
 
 /// The lamp between its last two ticks. Nothing for one that is off or gives no light.
+///
+/// Its model says how far the light is from the place of the lamp, before the lamp is turned.
 pub fn state(
     id: FormId,
     [previous, current]: [&HangingLamp; 2],
+    off: Vec3,
     fraction: f32,
     seconds: f64,
 ) -> Option<LampState> {
@@ -66,16 +72,21 @@ pub fn state(
     let [from, to] = [previous, current].map(|lamp| to_bevy(lamp.position.xyz()));
     let shadow = LampMark::SpotShadow.is_in(shines.marks);
     let is_spot = shadow || LampMark::Spot.is_in(shines.marks);
-    let spot = is_spot.then(|| {
+    // Most lamps are a place and no more, so nobody works out how those are turned.
+    let turn = (is_spot || off != Vec3::ZERO).then(|| {
         let [before, after] = [previous, current].map(|lamp| turn_to_bevy(lamp.turn.radians()));
+        before.slerp(after, fraction)
+    });
+    let turn = turn.unwrap_or_default();
+    let spot = is_spot.then(|| {
         let cone = Some(shines.field_of_view).filter(|angle| *angle > 0.0);
         SpotState {
-            direction: before.slerp(after, fraction) * direction_to_bevy(SPOT),
+            direction: turn * direction_to_bevy(SPOT),
             angle: cone.unwrap_or(CONE).min(360.0).to_radians(),
         }
     });
     Some(LampState {
-        place: from.lerp(to, fraction),
+        place: from.lerp(to, fraction) + turn * off,
         shadow,
         spot,
         ..light
@@ -88,7 +99,7 @@ mod tests {
     use nvsim_testkit::id;
     use nvsim_world::{Position, Space, Turn};
 
-    use super::super::tests::hangs;
+    use super::super::tests::{half, hangs};
     use super::*;
 
     /// The lamp with these marks as the scene gets it.
@@ -97,23 +108,24 @@ mod tests {
         lamp.shines.marks = marks
             .iter()
             .fold(Marks::default(), |all, mark| all.with(*mark as u8, true));
-        state(id(0, 1), [&lamp, &lamp], 0.0, 0.0).unwrap()
+        state(id(0, 1), [&lamp, &lamp], Vec3::ZERO, 0.0, 0.0).unwrap()
     }
 
     #[test]
     fn every_value_of_a_lamp_is_in_the_scene() {
         let expected = LampState {
             place: Vec3::new(1.0, 3.0, -2.0),
-            // The colour of the record is white, with the fade 0.5.
-            colour: Vec3::splat(0.5),
+            // The colour of the record is white, with the fade 0.5. That is half of its number.
+            colour: Vec3::splat(half()),
             radius: 4.0,
             exponent: 1.5,
             shadow: false,
             spot: None,
+            walls: None,
         };
         assert_eq!(with(&[]), expected);
         let negative = LampState {
-            colour: Vec3::splat(-0.5),
+            colour: Vec3::splat(-half()),
             ..expected
         };
         assert_eq!(with(&[LampMark::Negative]), negative);
@@ -124,7 +136,7 @@ mod tests {
         let mut lamp = hangs([0.0; 3]);
         for none in [0.0, f32::NAN, f32::INFINITY] {
             lamp.shines.falloff_exponent = none;
-            let shown = state(id(0, 1), [&lamp, &lamp], 0.0, 0.0).unwrap();
+            let shown = state(id(0, 1), [&lamp, &lamp], Vec3::ZERO, 0.0, 0.0).unwrap();
             assert_eq!(shown.exponent, 1.0);
         }
     }
@@ -143,7 +155,7 @@ mod tests {
         for change in change {
             let mut lamp = hangs([0.0; 3]);
             change(&mut lamp);
-            assert_eq!(state(id(0, 1), [&lamp, &lamp], 0.0, 0.0), None);
+            assert_eq!(state(id(0, 1), [&lamp, &lamp], Vec3::ZERO, 0.0, 0.0), None);
         }
     }
 
@@ -164,7 +176,7 @@ mod tests {
         // A quarter about X, clockwise from its positive end, turns what points down to the south.
         lamp.turn = Turn::new([std::f32::consts::FRAC_PI_2, 0.0, 0.0]).unwrap();
         let shown = |fraction| {
-            let shown = state(id(0, 1), [&before, &lamp], fraction, 0.0).unwrap();
+            let shown = state(id(0, 1), [&before, &lamp], Vec3::ZERO, fraction, 0.0).unwrap();
             shown.spot.unwrap()
         };
         assert!((shown(1.0).angle.to_degrees() - CONE).abs() < 1e-3);
@@ -180,7 +192,7 @@ mod tests {
         let before = lamp;
         lamp.position = Position::new([140.0, 0.0, 0.0]).unwrap();
         let place = |lamp: &HangingLamp| {
-            let shown = state(id(0, 1), [&before, lamp], 0.25, 0.0);
+            let shown = state(id(0, 1), [&before, lamp], Vec3::ZERO, 0.25, 0.0);
             shown.unwrap().place
         };
         assert_eq!(place(&lamp), Vec3::X * 0.5);

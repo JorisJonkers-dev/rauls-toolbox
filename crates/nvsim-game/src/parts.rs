@@ -7,6 +7,7 @@ use std::sync::Arc;
 
 use nvdata_resolve::{FormKey, LocalId};
 use nvsim_actors::Used;
+use nvsim_ai::Grounds;
 use nvsim_conditions::{Question, Unanswered};
 use nvsim_core::{
     Change, DomainSection, FormKind, FormKinds, Forms, Refusal, SimSystem, Start, Stores,
@@ -31,6 +32,8 @@ pub struct Given<'a> {
     pub functions: &'a Arc<FunctionTable>,
     /// What holds a body, and who is where.
     pub ground: &'a Arc<Ground>,
+    /// Where people can walk.
+    pub paths: &'a Arc<Grounds>,
 }
 
 /// When in a tick a system runs. The commands come before all of them.

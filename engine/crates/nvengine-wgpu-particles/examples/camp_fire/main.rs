@@ -212,6 +212,7 @@ fn light(seconds: f32) -> LampState {
         exponent: 1.0,
         shadow: false,
         spot: None,
+        walls: None,
     }
 }
 

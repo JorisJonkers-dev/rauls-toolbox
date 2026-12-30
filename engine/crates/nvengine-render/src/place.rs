@@ -10,6 +10,7 @@ mod clouds;
 mod dome;
 mod effects;
 mod emitter;
+mod falls;
 mod far;
 mod fog;
 mod glow;
@@ -19,6 +20,7 @@ mod mark;
 mod screen;
 mod shared;
 mod trees;
+mod walls;
 mod water;
 mod wind;
 
@@ -30,9 +32,10 @@ use bevy::math::Rect;
 use nvdata_resolve::FormId;
 
 pub use clouds::{CloudState, CloudsState};
-pub use dome::{DiscState, DomeState, NightState};
+pub use dome::{DISCS, DiscState, DomeState, MaskState, NightState};
 pub use effects::{EdgeState, EffectState, EffectsState, FillState, HolesState};
 pub use emitter::EmitterState;
+pub use falls::{FallsState, RoofsState};
 pub use far::{FarBlockState, FarId, FarPictures};
 pub use fog::FogState;
 pub use glow::GlowState;
@@ -42,6 +45,7 @@ pub use mark::{MarkAlpha, MarkId, MarkState};
 pub use screen::{BloomState, CoverState, EyeState, FocusState, ScreenState, StreakState};
 pub use shared::Shared;
 pub use trees::{TreeState, TreesId, TreesState};
+pub use walls::WallsState;
 pub use water::{WaterFog, WaterId, WaterLook, WaterState, WaterSurface, WaveState};
 pub use wind::WindState;
 
@@ -85,11 +89,13 @@ pub struct Place {
     pub clouds: Option<CloudsState>,
     /// The sky of the original, when the real one is switched off.
     pub dome: Option<DomeState>,
+    /// Rain and snow.
+    pub falls: Option<FallsState>,
     /// What is done to the whole picture.
     pub screen: Option<ScreenState>,
     /// The water, near and far.
     pub waters: BTreeMap<WaterId, WaterState>,
-    /// Fire, smoke, and what falls from the sky.
+    /// Fire, smoke and dust.
     pub emitters: BTreeMap<SourceId, EmitterState>,
     /// The marks on surfaces.
     pub marks: BTreeMap<MarkId, MarkState>,
@@ -129,6 +135,8 @@ pub struct PlaceFrame {
     pub clouds: Option<CloudsState>,
     /// See [`Place::dome`].
     pub dome: Option<DomeState>,
+    /// See [`Place::falls`].
+    pub falls: Option<FallsState>,
     /// See [`Place::screen`].
     pub screen: Option<ScreenState>,
     /// See [`Place::waters`].
@@ -165,6 +173,7 @@ impl PlaceFrame {
             wind,
             clouds,
             dome,
+            falls,
             screen,
             waters,
             emitters,
@@ -185,6 +194,7 @@ impl PlaceFrame {
         self.wind = *wind;
         self.clouds.clone_from(clouds);
         self.dome.clone_from(dome);
+        self.falls.clone_from(falls);
         self.screen.clone_from(screen);
         self.waters.follow(waters);
         self.emitters.follow(emitters);
@@ -210,6 +220,7 @@ impl PlaceFrame {
             wind,
             clouds,
             dome,
+            falls,
             screen,
             waters,
             emitters,
@@ -230,6 +241,7 @@ impl PlaceFrame {
         self.wind = *wind;
         self.clouds.clone_from(clouds);
         self.dome.clone_from(dome);
+        self.falls.clone_from(falls);
         self.screen.clone_from(screen);
         self.waters.take_in(waters);
         self.emitters.take_in(emitters);
@@ -254,6 +266,7 @@ impl PlaceFrame {
             wind: self.wind,
             clouds: self.clouds.clone(),
             dome: self.dome.clone(),
+            falls: self.falls.clone(),
             screen: self.screen.clone(),
             waters: self.waters.all_new(),
             emitters: self.emitters.all_new(),
@@ -288,6 +301,7 @@ impl Digest for PlaceFrame {
             wind,
             clouds,
             dome,
+            falls,
             screen,
             waters,
             emitters,
@@ -308,6 +322,7 @@ impl Digest for PlaceFrame {
         kind("wind", wind.is_some(), wind, to);
         kind("clouds", clouds.is_some(), clouds, to);
         kind("dome", dome.is_some(), dome, to);
+        kind("falls", falls.is_some(), falls, to);
         kind("screen", screen.is_some(), screen, to);
         kind("waters", !waters.is_empty(), waters, to);
         kind("emitters", !emitters.is_empty(), emitters, to);

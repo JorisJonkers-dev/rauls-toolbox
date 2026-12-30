@@ -50,7 +50,7 @@ impl CellKey {
     }
 
     /// The cell and those around it, in the order of their places. A room is alone.
-    pub(crate) fn with_neighbours(self) -> impl Iterator<Item = Self> {
+    pub fn with_neighbours(self) -> impl Iterator<Item = Self> {
         let steps = if self.grid.is_some() { 3 } else { 1 };
         let squares = (0..steps).flat_map(move |south| (0..steps).map(move |west| [west, south]));
         squares.filter_map(move |[west, south]| {

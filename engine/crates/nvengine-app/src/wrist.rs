@@ -221,6 +221,7 @@ fn shine(
         exponent: 1.0,
         shadow: false,
         spot: None,
+        walls: None,
     };
     let lamp = lamp.unwrap_or(ours);
     // Whoever stands still changes nothing.

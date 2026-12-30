@@ -16,6 +16,7 @@
 #![forbid(unsafe_code)]
 
 mod look;
+mod of_files;
 mod of_game;
 mod state;
 mod weather;
@@ -24,9 +25,9 @@ use std::sync::Arc;
 
 use bevy::app::{App, Plugin, PluginGroup, PluginGroupBuilder, Update};
 use bevy::ecs::resource::Resource;
-use bevy::ecs::schedule::IntoScheduleConfigs;
+use bevy::ecs::schedule::{IntoScheduleConfigs, SystemSet};
 use bevy::ecs::system::{Local, Res, ResMut};
-use nvengine_loop::{Stage, follow as follow_rows};
+use nvengine_loop::{RunningGame, Stage, follow as follow_rows};
 use nvengine_render::{CameraState, Sky, SkyState, StarState};
 use nvengine_settings::{SettingDef, SettingKey, Settings, declare};
 use nvengine_world::{CameraSpace, CameraSystems};
@@ -36,8 +37,13 @@ use nvsim_weather::rows::weather::WeatherRow;
 pub use state::GALAXY;
 
 use crate::look::Taste;
+pub use crate::of_files::WeatherDome;
+use crate::of_files::{Times, minute};
 use crate::of_game::GameSky;
+pub use crate::weather::clouds::{CloudPictures, WeatherClouds};
+pub use crate::weather::storm::{Lightning, WeatherStorm};
 use crate::weather::{Colours, GameWeather};
+pub use crate::weather::{TheSun, WeatherFog, WeatherNow};
 
 /// NASA's map of the moon, byte for byte as NASA publishes it: a JPEG file of 2048 by 1024 pixels.
 ///
@@ -56,8 +62,8 @@ pub const MILKY_WAY_MAP: &[u8] = include_bytes!("../assets/milky_way.jpg");
 pub const MILKY_WAY_CREDIT: &str = "Milky Way: ESO/S. Brunier (CC BY 4.0), changed";
 
 /// Whether the sky is the real one. It starts on: the owner chose that, against the rule that an addition to
-/// the picture starts off (ADR 0059). Off, the sky is the plain one, and that is how everything has to run
-/// that compares a picture with the original game or with an earlier picture.
+/// the picture starts off (ADR 0059). Off, the sky is that of the files of the game ([`WeatherDome`]), or the plain one where no
+/// weather is. That is how everything has to run that compares a picture with the original game or with an earlier picture.
 pub const REAL: SettingKey<bool> = SettingKey::new("sky.real");
 
 /// From where the sky is seen: [`WHERE_THE_GAME_IS`], or always one of the [`PLACES`].
@@ -95,6 +101,56 @@ const STEPS: f32 = 8000.0;
 /// How far the stars turn in a second, in radians.
 const TURN: f64 = std::f64::consts::TAU / 86_164.0;
 
+/// So many seconds of the game go by before the height of the sun is worked out again for the look of the screen. That is one
+/// part in three hundred of the way from one time of the day to the next, and one step of a screen has 255.
+const SUN_STEP: f64 = 10.0;
+
+/// The date and the time of the sky and the place from which it is seen, if there is one.
+fn when(time: &SkyTime, game: &GameSky, settings: &Settings) -> Option<(Civil, Place)> {
+    let name: String = settings.get(PLACE);
+    // The setting takes only the names of places and the word for that of the game.
+    let place = Place::named(&name).unwrap_or(game.place);
+    Some((time.0.or(game.time)?, place))
+}
+
+/// Finds the sun. With the real sky off a weather goes by the times of its climate.
+#[allow(
+    clippy::needless_pass_by_value,
+    clippy::too_many_arguments,
+    reason = "Bevy hands a system its parameters by value"
+)]
+fn find_sun(
+    time: Res<'_, SkyTime>,
+    game: Res<'_, GameSky>,
+    settings: Res<'_, Settings>,
+    weather: Res<'_, GameWeather>,
+    running: Option<Res<'_, RunningGame>>,
+    space: Res<'_, CameraSpace>,
+    mut known: Local<'_, Option<(Civil, Place)>>,
+    mut sun: ResMut<'_, TheSun>,
+) {
+    let now = when(&time, &game, &settings);
+    let by_climate = running.as_deref().zip(now).filter(|_| {
+        let is_real: bool = settings.get(REAL);
+        weather.now.is_some() && !is_real
+    });
+    if let Some((running, (civil, _))) = by_climate {
+        let climate = weather.climate(running.world().stores().forms(), space.0);
+        sun.0 = Some(Times::of(climate).sun(minute(civil)));
+        *known = None;
+        return;
+    }
+    let stays = match (*known, now) {
+        (Some(known), Some(now)) => still(known, now, SUN_STEP),
+        (None, None) => sun.0.is_none(),
+        _ => false,
+    };
+    if !stays {
+        *known = now;
+        sun.0 = now.map(|(civil, place)| state::sun_at(civil, place));
+    }
+}
+
 /// What the sky was worked out for, and what stays with it.
 #[derive(Default)]
 struct Known {
@@ -122,7 +178,7 @@ fn follow(
     mut sky: ResMut<'_, Sky>,
 ) {
     let real: bool = settings.get(REAL);
-    let Some(civil) = time.0.or(game.time).filter(|_| real) else {
+    let Some((civil, place)) = when(&time, &game, &settings).filter(|_| real) else {
         if let Some(own) = std::mem::take(&mut *known).shown {
             // Only what this made: a program can show a sky of its own while the real one is off.
             if sky.0.as_ref().is_some_and(|sky| Arc::ptr_eq(sky, &own)) {
@@ -131,9 +187,6 @@ fn follow(
         }
         return;
     };
-    let name: String = settings.get(PLACE);
-    // The setting takes only the names of places and the word for that of the game.
-    let place = Place::named(&name).unwrap_or(game.place);
     let step = f64::from(camera.field_of_view / STEPS) / TURN;
     let taste = taste(&settings);
     if known.taste == Some(taste)
@@ -177,7 +230,12 @@ fn still((was, there): (Civil, Place), (is, here): (Civil, Place), step: f64) ->
     there == here && day(was) == day(is) && (was.seconds() - is.seconds()).abs() < step
 }
 
-/// Keeps the [`Sky`] of the scene up to date.
+/// When [`WeatherNow`], [`WeatherFog`], [`WeatherClouds`], [`WeatherStorm`] and [`WeatherDome`] are written. Whoever reads them comes after this.
+#[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct WeatherSystems;
+
+/// Keeps the [`Sky`] of the scene up to date, the [`WeatherNow`], the [`WeatherFog`], the [`WeatherClouds`], the [`WeatherStorm`] and
+/// the [`WeatherDome`].
 #[derive(Debug, Clone, Copy, Default)]
 pub struct RealSkyPlugin;
 
@@ -185,7 +243,7 @@ impl Plugin for RealSkyPlugin {
     fn build(&self, app: &mut App) {
         // A player reads here whose pictures the sky is made of.
         let about = format!(
-            "Whether the sun, the moon and the stars are where they really are at the date and the place of the game. Off, the sky is the plain one. {MOON_CREDIT}. {MILKY_WAY_CREDIT}."
+            "Whether the sun, the moon and the stars are where they really are at the date and the place of the game. Off, the sky is that of the original game, and the times of the day are those of its climate. {MOON_CREDIT}. {MILKY_WAY_CREDIT}."
         );
         let real = SettingDef::switch(REAL, "Real sky", &about, true);
         let [one, other] = PLACES.map(|place| place.0);
@@ -224,10 +282,26 @@ impl Plugin for RealSkyPlugin {
         declare(app, [real, place, sun, moon, stars, milky_way]);
         follow_rows::<ClockRow>(app);
         follow_rows::<WeatherRow>(app);
-        let systems = ((of_game::follow, weather::follow), follow).chain();
+        let look = (
+            find_sun,
+            weather::tell,
+            weather::clouds::tell,
+            weather::storm::tell,
+            of_files::tell,
+        )
+            .chain()
+            .in_set(WeatherSystems);
+        let systems = ((of_game::follow, weather::follow), (follow, look)).chain();
         app.init_resource::<SkyTime>()
             .init_resource::<GameSky>()
             .init_resource::<GameWeather>()
+            .init_resource::<TheSun>()
+            .init_resource::<WeatherNow>()
+            .init_resource::<WeatherFog>()
+            .init_resource::<WeatherClouds>()
+            .init_resource::<WeatherStorm>()
+            .init_resource::<WeatherDome>()
+            .init_resource::<CloudPictures>()
             .init_resource::<CameraSpace>()
             .init_resource::<Sky>()
             .add_systems(

@@ -30,7 +30,7 @@ impl Effects {
         effects
     }
 
-    fn without_textures(particles: &Particles) -> Self {
+    pub(crate) fn without_textures(particles: &Particles) -> Self {
         let systems = particles.systems.iter().enumerate();
         let effects = systems.filter_map(|(number, system)| {
             let kind = Kind::of(system);
@@ -38,8 +38,10 @@ impl Effects {
             let is_drawn = system.kind != SystemKind::Meshes;
             let rule = Rule::of(particles, number).filter(|rule| is_drawn && rule.most() > 0)?;
             let path = system.textures.first().filter(|path| !path.is_empty());
+            let rule = Arc::new(rule);
             Some(Effect {
-                rule: Arc::new(rule),
+                reach: rule.reach(),
+                rule,
                 kind,
                 cut: Cut::of(system, kind),
                 path: path.cloned(),
@@ -61,6 +63,8 @@ impl Effects {
 #[derive(Debug)]
 pub struct Effect {
     pub rule: Arc<Rule>,
+    /// The box in which its particles are at every age, in the space of the model.
+    pub reach: Option<[[f32; 3]; 2]>,
     pub kind: Kind,
     pub cut: Cut,
     /// The path of its texture, and the texture itself once it is asked for.
@@ -96,6 +100,20 @@ impl Kind {
     /// Whether black adds nothing to what is behind: fire and sparks.
     pub const fn adds(self) -> bool {
         matches!(self.behind, Factor::One | Factor::NotColour)
+    }
+
+    /// Whether they only add light of their own: fire and sparks, and no steam in the light of a lamp.
+    pub const fn shines(self) -> bool {
+        !self.is_lit
+            && matches!(
+                (self.own, self.behind),
+                (Factor::Alpha | Factor::One, Factor::One)
+            )
+    }
+
+    /// Whether they hide what is behind them by their alpha: smoke, steam and dust.
+    pub const fn is_smoke(self) -> bool {
+        matches!((self.own, self.behind), (Factor::Alpha, Factor::NotAlpha))
     }
 
     /// Whether white leaves what is behind as it is, as a clear glass does.

@@ -14,6 +14,8 @@ of the games describes.
 | `Run::go(age, share)` | Goes to an age in seconds, with a share of the particles from 0 to 1 |
 | `Run::particles(wind, &mut list)` | Each particle there is: place, size, colour, angle, picture and trail |
 | `bounds(&particles)` | The box around them |
+| `Rule::reach()` | The box in which the particles of a system are at every age and with every seed, for whoever wants to know whether it is seen |
+| `Rule::carried(wind)` | How far the wind takes them out of that box at most |
 | `places(&particles)` | Where each object of the file is in the space of the model |
 
 Everything is in the space of the model, with the axes and the units of the file.

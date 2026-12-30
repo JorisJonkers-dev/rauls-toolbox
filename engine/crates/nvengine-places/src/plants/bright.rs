@@ -7,26 +7,21 @@
 //! games, as linear light, by this file over the pictures in the archives on 2026-12-27. The scene gives the tree its light again, so
 //! without a correction every tree would stand in the shadow twice.
 
-use nvdata_dds::{Image, Texture};
+use nvdata_dds::Image;
 use nvengine_assets::AssetSource;
+
+use crate::small_copy::small_copy;
 
 /// So much of the light on a leaf is that on the whole crown, because leaves shade each other. A choice of this engine.
 const IN_CROWN: f32 = 0.8;
 /// No picture is made more than so many times as bright. The darkest one of both games needs 3.9 times. Beyond that nothing but the
 /// noise of its blocks would be seen, which already shows in that one from close by.
 const MOST: f32 = 4.0;
-/// A small copy of a picture has the same brightness as the large one, so none is looked at that is larger than this.
-const ENOUGH: u32 = 64;
 
 /// By what the picture of a whole tree has to be multiplied. It reads the disk, so a thread does it. A tree with a file that is missing
 /// or cannot be read stays as it is.
 pub fn brightness(source: &AssetSource, tree: &str, leaves: &str) -> f32 {
-    let of = |path: &str| {
-        let bytes = source.open(path).ok()?;
-        let levels = Texture::read(&bytes).ok()?.decode(0).ok()?;
-        let is_small = |level: &&Image| level.width().max(level.height()) <= ENOUGH;
-        middle(levels.iter().find(is_small).or(levels.last())?)
-    };
+    let of = |path: &str| middle(&small_copy(source, path)?);
     match (of(tree), of(leaves)) {
         (Some(tree), Some(leaves)) => (IN_CROWN * leaves / tree.max(1e-4)).clamp(1.0, MOST),
         _ => 1.0,
