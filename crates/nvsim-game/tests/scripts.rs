@@ -8,6 +8,7 @@ use hashes::Hashes;
 use nvbase_digest::Sha256;
 use nvdata_resolve::{FormId, LocalId};
 use nvdata_script::{Catalogue, parse_group};
+use nvdata_testkit::plugin_file::RecordSpec;
 use nvsim_core::{
     Access, Change, CommandEnvelope, CommandSource, EventSeq, Grants, Origin, Precision, SimSystem,
     SystemId, Tick,
@@ -21,14 +22,15 @@ use nvsim_script::stores::stops::{STOPS, Stopped};
 use nvsim_script::stores::variables::VARIABLES;
 use nvsim_script::vm::{Held, NoProgram, Why, rules::GAME_MODE};
 use nvsim_script::{CallError, FunctionTable, ScriptEvent, Value};
+use nvsim_testkit::records::{healthy, joins_in};
 use nvsim_testkit::script::{
     Arg, Ins, Line, On, Part, Script, Var, a_global, constant, count, global, num, op, scripted,
     set, set_global, var,
 };
-use nvsim_testkit::{Plugins, cell, id, object, placed, schema};
+use nvsim_testkit::{Plugins, id, object, one_room, placed, schema};
 use nvsim_world::commands::place;
 use nvsim_world::stores::positions::POSITIONS;
-use nvsim_world::{Space, WorldCommand};
+use nvsim_world::{Space, WorldCommand, WorldEvent};
 
 /// The rows that the scripts of these tests call.
 const ROWS: &str = r#"
@@ -101,6 +103,8 @@ const ROOM: u32 = 0x40;
 /// Two references to the lamp. The script of each counts, and it tells the first one what it has.
 const FIRST: u32 = 0x10;
 const SECOND: u32 = 0x11;
+/// The person whom the player plays, in the room with the others. A script runs only near a player.
+const PERSON: u32 = 9;
 const TOTAL: u32 = 0x30;
 const WHOLE: u32 = 0x31;
 const FIXED: u32 = 0x32;
@@ -140,33 +144,56 @@ fn plugins() -> Plugins {
     let records = [
         busy().record(SCRIPT),
         scripted(LAMP, SCRIPT),
-        object(8),
-        cell(ROOM, None),
-        placed(FIRST, LAMP, [1.0; 3]),
-        placed(SECOND, LAMP, [2.0; 3]),
-        placed(0x12, 8, [3.0; 3]),
         a_global(TOTAL, b'f', 1.0),
         a_global(WHOLE, b's', 5.0),
         constant(a_global(FIXED, b'f', 6.0)),
     ];
-    Plugins::new(&[("Base.esm", &[], &records)])
+    let held = vec![
+        placed(FIRST, LAMP, [1.0; 3]),
+        placed(SECOND, LAMP, [2.0; 3]),
+        placed(0x12, 8, [3.0; 3]),
+    ];
+    in_a_room(records, held)
 }
 
-/// Makes one tick, with a lamp that is placed in play in the fifth one, and gives the hash after it.
-fn tick(game: &mut Simulation) -> Sha256 {
+/// The plugin of these records, with these references in the room.
+fn in_a_room(records: impl IntoIterator<Item = RecordSpec>, held: Vec<RecordSpec>) -> Plugins {
+    let person = healthy(RecordSpec::new(b"NPC_", PERSON), 100);
+    let records = records.into_iter().chain([object(8), person]);
+    Plugins::from_files(&[("Base.esm", one_room(records, ROOM, held))])
+}
+
+/// Sends a command for the next tick, with the number of that tick.
+fn send(game: &mut Simulation, command: impl Into<Command>) {
     let sim = game.sim_mut();
-    let next = sim.next_tick();
-    if next == Tick(5) {
-        let (base, space, at) = (id(0, LAMP), Space::Inside(id(0, ROOM)), [9.0; 3]);
-        let command = Command::from(WorldCommand::from(place::Command { base, space, at }));
-        sim.queue(CommandEnvelope {
-            source: CommandSource::Lab,
-            seq: 1,
-            tick: next,
-            command,
-        })
-        .unwrap();
+    let tick = sim.next_tick();
+    sim.queue(CommandEnvelope {
+        source: CommandSource::Lab,
+        seq: tick.0,
+        tick,
+        command: command.into(),
+    })
+    .unwrap();
+}
+
+/// The player is there from the next tick on.
+fn comes(game: &mut Simulation) {
+    send(game, joins_in(ROOM, 0, PERSON, [0.0; 3]));
+}
+
+/// Makes one tick, with a player who comes in the first one and a lamp that is placed in play in the fifth one, and gives
+/// the hash after it.
+fn tick(game: &mut Simulation) -> Sha256 {
+    match game.sim().next_tick() {
+        Tick(1) => comes(game),
+        Tick(5) => {
+            let (base, space, at) = (id(0, LAMP), Space::Inside(id(0, ROOM)), [9.0; 3]);
+            let command = place::Command { base, space, at };
+            send(game, WorldCommand::from(command));
+        }
+        _ => {}
     }
+    let sim = game.sim_mut();
     sim.run(1, |_| ());
     sim.world().hash(Precision::Exact)
 }
@@ -208,7 +235,7 @@ fn stops(game: &Simulation) -> Vec<(FormId, Stopped)> {
 }
 
 #[test]
-fn the_script_of_every_placed_reference_runs_in_every_tick() {
+fn the_script_of_every_reference_near_a_player_runs_in_every_tick() {
     let mut game = start(&plugins(), Vec::new());
     for _ in 0..2 {
         tick(&mut game);
@@ -229,13 +256,13 @@ fn the_script_of_every_placed_reference_runs_in_every_tick() {
     }
     assert_eq!(at(&game, second), [8.0, 0.5, 3.0]);
     // The one that was placed in the fifth tick ran in that tick already.
-    let made = FormId::run_time(LocalId::new(0).unwrap());
+    let made = FormId::run_time(LocalId::new(1).unwrap());
     assert_eq!(variables(&game, made)[0], Held::Number(4.0));
     assert_eq!(at(&game, made), [4.0, 0.5, 3.0]);
     // A move by a script is an event of the world like any other, with the reference of the script.
-    let moved = said(&game)
-        .into_iter()
-        .find(|(_, event)| event.name() == "world");
+    let is_moved = |event: &Event| matches!(event, Event::World(WorldEvent::Moved(it)) if it.reference == first);
+    let mut said = said(&game).into_iter();
+    let moved = said.find(|(_, event)| is_moved(event));
     assert_eq!(moved.unwrap().0, Origin::Script(first));
     // The place is said with the count, and the script has begun again in the next tick.
     let stops = stops(&game);
@@ -264,13 +291,13 @@ fn a_game_whose_ticks_are_full_goes_on_after_a_save_too() {
     };
     let lines = (0..4_500).flat_map(|_| [count("n"), adds()]);
     let script = Script::new().int("n").block(GAME_MODE, lines);
-    let mut records = vec![
+    let records = [
         script.record(SCRIPT),
         scripted(LAMP, SCRIPT),
         a_global(TOTAL, b'f', 1.0),
     ];
-    records.extend((0..5).map(|at| placed(FIRST + at, LAMP, [0.0; 3])));
-    let plugins = Plugins::new(&[("Base.esm", &[], &records)]);
+    let held = (0..5).map(|at| placed(FIRST + at, LAMP, [0.0; 3]));
+    let plugins = in_a_room(records, held.collect());
     let mut game = start(&plugins, Vec::new());
     tick(&mut game);
     let next = game.sim().world().stores().get(NEXT).iter().next();
@@ -345,20 +372,17 @@ fn a_script_that_cannot_go_on_stops_alone_and_is_named() {
             0,
         ),
     ];
-    let mut records = vec![
-        good.record(0x26),
-        scripted(0x36, 0x26),
-        placed(0x16, 0x36, [0.0; 3]),
-    ];
+    let mut records = vec![good.record(0x26), scripted(0x36, 0x26)];
+    let mut held = vec![placed(0x16, 0x36, [0.0; 3])];
     let mut expected = Vec::new();
     for (at, (record, why, place)) in (0..).zip(scripts) {
         records.push(record);
         records.push(scripted(0x30 + at, 0x20 + at));
-        records.push(placed(0x10 + at, 0x30 + at, [0.0; 3]));
+        held.push(placed(0x10 + at, 0x30 + at, [0.0; 3]));
         expected.push((id(0, 0x10 + at), id(0, 0x20 + at), why, place));
     }
-    let plugins = Plugins::new(&[("Base.esm", &[], &records)]);
-    let mut game = start(&plugins, Vec::new());
+    let mut game = start(&in_a_room(records, held), Vec::new());
+    comes(&mut game);
     game.sim_mut().run(9, |_| ());
     let counted = |local| variables(&game, id(0, local))[0];
     assert_eq!(
@@ -418,6 +442,7 @@ fn the_scripts_run_before_the_systems_of_the_caller() {
     let mut game = start(&plugins(), vec![Box::new(Pushes)]);
     let order = game.sim().world().schedule().order();
     assert_eq!(order.last(), Some(SystemId("a rule")));
+    comes(&mut game);
     game.sim_mut().run(4, |_| ());
     assert_eq!(at(&game, id(0, FIRST)), [4.0, 0.0, 0.0]);
 }

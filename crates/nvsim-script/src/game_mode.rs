@@ -3,7 +3,6 @@
 //! The scripts of a tick.
 
 use std::cell::RefCell;
-use std::marker::PhantomData;
 use std::sync::Arc;
 
 use nvdata_resolve::FormId;
@@ -20,25 +19,42 @@ use crate::{Around, FunctionTable, Players, script_of};
 /// one that began ends all the same, so a tick can take the steps of one script more. The README has what that costs.
 pub const STEPS_OF_A_TICK: u32 = 100_000;
 
-/// Runs the block `GameMode` of every script of a placed reference, once in every tick.
+/// Runs the block `GameMode` of the script of every placed reference that is loaded, once in every tick.
 ///
-/// - **When.** Such a block runs once in every frame in which the reference is loaded and the game goes on:
-///   `[documented]`, claims C7 and C9 of `specs/script/language-script-types-and-blocks.md`. A tick is a frame here, the
-///   simulation has no menu, and it does not know yet what is loaded, so every reference in the world counts as loaded.
-///   One that is disabled runs too, by claim C12, and nothing here can be disabled yet.
+/// - **When.** Such a block runs once in every frame in which the reference is loaded: `[documented]`, claim C9 of
+///   `specs/script/language-script-types-and-blocks.md`. A tick is a frame here, and the simulation has no menu. One that is
+///   disabled runs too: `[documented]`, claim C12.
+/// - **What is loaded** says whoever makes the system, because this crate knows no cells: see [`GameMode::of_loaded`]. That a
+///   disabled or a persistent reference far away does not run either is a `[hypothesis]`
+///   (`observation:script-disabled-reference-unloaded-cell`).
 /// - **In which order.** In the order of the ids of the references, which is the same on every machine. `[hypothesis]`:
 ///   no page says it (`observation:script-order-in-a-frame`).
 /// - **After a stop.** The script begins again in the next tick. `[hypothesis]`, by the same request.
 /// - **How much.** When the scripts have taken [`STEPS_OF_A_TICK`], the rest waits, and the next tick begins with it. So
 ///   a tick ends, and every script gets its turn. The game has no such rule; it takes a longer frame.
-pub struct GameMode<A> {
+pub struct GameMode<A: Around> {
     functions: Arc<FunctionTable>,
-    /// The references of the plugins that have something to run, in the order of their ids. It follows from the plugins
-    /// and never changes.
-    placed: Vec<Scripted>,
+    loaded: Loaded<A::Event>,
     limits: Limits,
     steps: u32,
-    around: PhantomData<fn() -> A>,
+}
+
+/// Which references are loaded.
+enum Loaded<E> {
+    /// Every one. These are those of the plugins that have something to run. They follow from the plugins and never change.
+    Every(Vec<FormId>),
+    /// Those that this gives.
+    Now(Box<LoadedNow<E>>),
+}
+
+/// Gives the references that are loaded in this tick.
+type LoadedNow<E> = dyn Fn(&Change<'_, E>) -> Vec<FormId> + Send + Sync;
+
+/// Whether a reference has something to run in every tick in which it is loaded: its script has the block for it, or cannot
+/// be read, which is said when it is its turn. It follows from the forms alone.
+#[must_use]
+pub fn runs_in_a_tick<A: Around>(forms: Forms<'_>, reference: FormId) -> bool {
+    Scripted::of::<A>(forms, reference).is_some()
 }
 
 /// A reference and its script.
@@ -65,33 +81,71 @@ impl Scripted {
     }
 }
 
-impl GameMode<()> {
+impl<A: Around> GameMode<A> {
     /// The name of the system.
     pub const ID: SystemId = SystemId("script.game_mode");
-}
 
-impl<A: Around> GameMode<A> {
-    /// The system for the scripts among these forms, which are those of the plugins. There is none when they have no
-    /// script, because then nothing can ever run.
+    /// The system for the scripts among these forms, which are those of the plugins. Every reference counts as loaded, which
+    /// is right for a world of one place and nothing far away. There is no system when there is no script, because then
+    /// nothing can ever run.
     #[must_use]
     pub fn new(functions: impl Into<Arc<FunctionTable>>, forms: Forms<'_>) -> Option<Self> {
+        let every = || {
+            let ids = A::references(forms).filter(|id| runs_in_a_tick::<A>(forms, *id));
+            Loaded::Every(ids.collect())
+        };
+        Self::with(functions, forms, every)
+    }
+
+    /// The same for a world in which only some references are loaded. `loaded` gives them at the start of every tick: those for
+    /// which [`runs_in_a_tick`] says yes, each once and in the order of the ids. It follows from the state alone, so every
+    /// machine gives the same ones. How long a tick takes depends on them and not on how many references there are.
+    #[must_use]
+    pub fn of_loaded(
+        functions: impl Into<Arc<FunctionTable>>,
+        forms: Forms<'_>,
+        loaded: impl Fn(&Change<'_, A::Event>) -> Vec<FormId> + Send + Sync + 'static,
+    ) -> Option<Self> {
+        Self::with(functions, forms, || Loaded::Now(Box::new(loaded)))
+    }
+
+    fn with(
+        functions: impl Into<Arc<FunctionTable>>,
+        forms: Forms<'_>,
+        loaded: impl FnOnce() -> Loaded<A::Event>,
+    ) -> Option<Self> {
         forms.ids_of::<ScriptForm>().next()?;
-        let placed = A::references(forms).filter_map(|id| Scripted::of::<A>(forms, id));
         Some(Self {
             functions: functions.into(),
-            placed: placed.collect(),
+            loaded: loaded(),
             limits: Limits::DEFAULT,
             steps: STEPS_OF_A_TICK,
-            around: PhantomData,
         })
     }
 
+    /// The references whose scripts have their turn in this tick, in the order of their ids.
+    fn whose_turn(&self, change: &Change<'_, A::Event>) -> Vec<FormId> {
+        match &self.loaded {
+            Loaded::Now(loaded) => loaded(change),
+            Loaded::Every(placed) => {
+                let forms = change.forms();
+                let made = A::made(forms).filter(|id| runs_in_a_tick::<A>(forms, *id));
+                let mut every: Vec<_> = placed.iter().copied().chain(made).collect();
+                every.sort_unstable();
+                every
+            }
+        }
+    }
+
     /// Runs one script and returns how much of the tick that took: its steps, and one for beginning. A reference that is
-    /// not in the world takes nothing.
-    fn one(&self, change: &mut Change<'_, A::Event>, it: &Scripted, players: &Players) -> u32 {
-        if !A::is_placed(change, it.reference) {
+    /// not in the world takes nothing: a script of this tick can have taken it away.
+    fn one(&self, change: &mut Change<'_, A::Event>, of: FormId, players: &Players) -> u32 {
+        if !A::is_placed(change, of) {
             return 0;
         }
+        let Some(it) = &Scripted::of::<A>(change.forms(), of) else {
+            return 0;
+        };
         let mut change = change.for_script(it.reference);
         let origin = change.origin().clone();
         let (steps, stop) = match &it.form.plan {
@@ -127,7 +181,7 @@ impl<A: Around> GameMode<A> {
 
 impl<A: Around> SimSystem<A::Event> for GameMode<A> {
     fn id(&self) -> SystemId {
-        GameMode::ID
+        Self::ID
     }
 
     fn access(&self) -> Access {
@@ -135,24 +189,20 @@ impl<A: Around> SimSystem<A::Event> for GameMode<A> {
     }
 
     fn run(&self, change: &mut Change<'_, A::Event>) {
-        let forms = change.forms();
-        let made = A::made(forms);
-        let made: Vec<Scripted> = made.filter_map(|id| Scripted::of::<A>(forms, id)).collect();
-        let mut all: Vec<&Scripted> = self.placed.iter().chain(&made).collect();
-        all.sort_by_key(|it| it.reference);
-
-        let first = next(change).map_or(0, |id| all.partition_point(|it| it.reference < id));
+        let all = self.whose_turn(change);
+        // The one that was to be the first can have gone. Then the next one after it is.
+        let first = next(change).map_or(0, |next| all.partition_point(|id| *id < next));
         let (last, begin) = all.split_at(first);
         // Nothing that a script does changes who is here.
         let players = A::players(change);
         let mut left = self.steps;
         let mut waits = None;
-        for it in begin.iter().chain(last) {
+        for reference in begin.iter().chain(last) {
             if left == 0 {
-                waits = Some(it.reference);
+                waits = Some(*reference);
                 break;
             }
-            left = left.saturating_sub(self.one(change, it, &players));
+            left = left.saturating_sub(self.one(change, *reference, &players));
         }
         begin_at(change, waits);
     }
@@ -185,6 +235,19 @@ mod tests {
             ..system.unwrap()
         };
         change(stores, |change| SimSystem::run(&system, change)).1
+    }
+
+    /// One tick in which only these are loaded, with room for this many steps.
+    fn tick_of(game: &Game, stores: &mut Stores, steps: u32, loaded: &[FormId]) {
+        let loaded = loaded.to_vec();
+        let forms = Forms::new(&game.table);
+        let system =
+            GameMode::<Places>::of_loaded(crate::built_in(), forms, move |_| loaded.clone());
+        let system = GameMode {
+            steps,
+            ..system.unwrap()
+        };
+        change(stores, |change| SimSystem::run(&system, change));
     }
 
     /// The references that have counted, with how far.
@@ -220,6 +283,64 @@ mod tests {
             tick(&game, &mut stores, 1),
             [ScriptEvent::Waits(id(0, 0x11))]
         );
+    }
+
+    #[test]
+    fn only_what_is_loaded_runs_and_goes_on_with_what_it_had() {
+        let script = Script::new().int("n").block(rules::GAME_MODE, [count("n")]);
+        let game = game(&script);
+        let mut stores = game.stores();
+        let [one, other] = [0x10, 0x14].map(|local| id(0, local));
+        for loaded in [&[one, other][..], &[other], &[], &[one]] {
+            tick_of(&game, &mut stores, 1000, loaded);
+        }
+        let two = Held::Number(2.0);
+        assert_eq!(counted(&stores), [(0x10, two), (0x14, two)]);
+        // The reference of the last one is in no world, and that of the first has no script.
+        let ids = [0x10, 0x11, 0x20].map(|local| id(0, local));
+        let forms = Forms::new(&game.table);
+        assert_eq!(
+            ids.map(|id| runs_in_a_tick::<Places>(forms, id)),
+            [true, true, false]
+        );
+    }
+
+    #[test]
+    fn nobody_waits_for_ever_when_every_tick_is_full_and_the_loaded_ones_change() {
+        let script = Script::new().int("n").block(rules::GAME_MODE, [count("n")]);
+        let game = game(&script);
+        let mut stores = game.stores();
+        let ids: Vec<_> = (0x10..=0x1A).step_by(2).map(|local| id(0, local)).collect();
+        let times = |stores: &Stores, id| match stores.get(VARIABLES).get(id).map(|it| it.get(1)) {
+            Some(Held::Number(times)) => times,
+            _ => 0.0,
+        };
+        let mut rng = nvdata_testkit::rng::Rng::new(9);
+        // For each: whether it is loaded, and since how many ticks it is without its turn.
+        let mut all: Vec<_> = ids.iter().map(|id| (*id, true, 0)).collect();
+        let mut longest = 0;
+        for _ in 0..2000 {
+            // Some come and go again and again, and the others stay.
+            for (_, is_loaded, waits) in all.iter_mut().step_by(2) {
+                *is_loaded = rng.below(3) > 0;
+                *waits = if *is_loaded { *waits } else { 0 };
+            }
+            let loaded: Vec<_> = all.iter().filter(|it| it.1).map(|it| it.0).collect();
+            let before: Vec<_> = ids.iter().map(|id| times(&stores, *id)).collect();
+            // There is room for one script.
+            tick_of(&game, &mut stores, 1, &loaded);
+            for ((id, is_loaded, waits), before) in all.iter_mut().zip(before) {
+                let has_run = times(&stores, *id) > before;
+                *waits = if has_run || !*is_loaded {
+                    0
+                } else {
+                    *waits + 1
+                };
+                longest = longest.max(*waits);
+            }
+        }
+        // In the worst case each of the five others comes first once.
+        assert!((3..=5).contains(&longest), "{longest}");
     }
 
     #[test]
