@@ -140,7 +140,7 @@ pub fn kept_shadows(shown: &mut Shown) {
     shown.sky_at(0, civil(2281, 10, 19, 10.0));
     assert_ne!(shown.picture(), without, "the light throws shadows");
 
-    shown.app.insert_resource(EachFrame);
+    draw_each_frame(shown);
     let aside = BOX.middle + Vec3::new(1.5, 0.0, 0.8);
     let mut kept = 0;
     let mut number = 0_u8;

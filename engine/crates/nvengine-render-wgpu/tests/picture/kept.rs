@@ -95,7 +95,7 @@ pub fn over_a_border(shown: &mut Shown) {
         let holes = picture.pixels().filter(|(_, colour)| *colour == sky);
         holes.count()
     };
-    shown.app.insert_resource(EachFrame);
+    flow::draw_each_frame(shown);
     let [kept, new] = [How::Kept, How::New].map(|how| {
         shown.go(Hills.space(), to_the_west(0.0));
         shown.picture();
