@@ -12,6 +12,7 @@ use nvdata_records::table::LoadedTable;
 use nvdata_resolve::{FormId, LoadOrder, PluginKey};
 use nvsim_actors::ActorCommand;
 use nvsim_actors::commands::use_;
+use nvsim_ai::Grounds;
 use nvsim_core::{
     Access, Change, CoreSection, FormProblem, FormTable, Forms, Grants, KindTwice, ModId, NoOrder,
     NoStore, Overrides, OverridesSection, Refusal, Schedule, SimLoop, SimSystem, SimWorld, Start,
@@ -70,6 +71,8 @@ pub struct Simulation {
     pub(crate) asleep: SaveFile,
     /// What holds a body, for the mover and for whoever asks how one would move.
     pub(crate) ground: Arc<Ground>,
+    /// Where people can walk.
+    pub(crate) paths: Arc<Grounds>,
 }
 
 impl Simulation {
@@ -182,11 +185,13 @@ impl Simulation {
         let table = Arc::new(table);
         let forms = Forms::new(&table);
         let ground = Arc::new(Ground::of(forms));
+        let paths = Arc::new(Grounds::of(forms));
         let given = Given {
             forms,
             answers: &Arc::new(parts.answers),
             functions: &Arc::new(parts.functions),
             ground: &ground,
+            paths: &paths,
         };
         let made = parts.systems_from.iter();
         let made = made.filter_map(|(phase, make)| Some((*phase, make(given)?)));
@@ -211,6 +216,7 @@ impl Simulation {
             sections: parts.sections,
             asleep: SaveFile::new(header),
             ground,
+            paths,
         };
         simulation.ground.begin_again(simulation.sim.world());
         Ok((simulation, problems))

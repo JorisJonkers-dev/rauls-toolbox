@@ -10,7 +10,7 @@ use nvdata_resolve::FormId;
 use nvsim_actors::stores::players::PLAYERS;
 use nvsim_actors::{ActorValue, People};
 use nvsim_ai::{
-    AiSection, Around, Decide, Grounds, Mark, Person, SeatsSection, Spot, Task, turned,
+    AiSection, Around, Decide, Mark, Person, SeatsSection, Spot, Task, turned,
 };
 use nvsim_conditions::{Asked, Condition, Doubt};
 use nvsim_core::{Access, Change, Forms, Guarded, Permission, Refusal, SaveCommand};
@@ -164,7 +164,7 @@ pub fn register(parts: &mut Parts) {
             game: ByGame::of(given),
             places: Places::new(Arc::clone(given.ground.models())),
         };
-        let decide = || Decide::new(world, Arc::new(Grounds::of(forms)), forms);
+        let decide = || Decide::new(world, Arc::clone(given.paths), forms);
         has_tasks(forms).then(|| Box::new(decide()) as Box<_>)
     }));
     parts.sections.push(Kept {

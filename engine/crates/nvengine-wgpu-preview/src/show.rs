@@ -35,8 +35,9 @@ use nvengine_assets::{AssetLoader, Model};
 use nvengine_loop::{RunningGame, Stage};
 use nvengine_places::far::FarSystems;
 use nvengine_places::light::settings::{DISTANCE, share};
-use nvengine_render::place::{GrassId, GrassState};
-use nvengine_render::{CameraState, LightState, Place, SceneStage, Sky, SkyState};
+use nvengine_places::light::walls::are_wanted;
+use nvengine_render::place::{FallsState, GrassId, GrassState};
+use nvengine_render::{AirState, CameraState, LightState, Place, SceneStage, Sky, SkyState};
 use nvengine_settings::{SettingValue, Settings};
 use nvengine_sky::{Civil, REAL, SkyTime};
 use nvengine_ui::screens::settings::{AFTER, BEFORE};
@@ -52,7 +53,7 @@ use nvsim_world::Space;
 
 use crate::cost::{Shaders, memory, of_the_world};
 use crate::landing::{self, Landing, fire};
-use crate::views::{Air, At, View, view};
+use crate::views::{Air, At, Tint, View, Weather, view};
 
 /// For so many frames in a row every shader has to be there before a picture counts as whole.
 const CALM: usize = 4;
@@ -127,7 +128,7 @@ struct Open {
     seen_from: CameraState,
     time: SkyTime,
     /// The sky that was there, and the same one in the light of a weather, while that is shown.
-    weather: Option<[Arc<SkyState>; 2]>,
+    weather: Option<(Weather, [Arc<SkyState>; 2])>,
     shown: Option<Shown>,
     images: [Handle<Image>; 2],
     /// Which of the two is drawn.
@@ -289,7 +290,7 @@ impl Turning<'_, '_> {
         *self.camera = open.seen_from;
         *self.time = open.time;
         let is_real = self.settings.get(REAL);
-        shine(&mut self.sky, &mut open.weather, is_real, false);
+        shine(&mut self.sky, &mut open.weather, is_real, None);
         for role in [BEFORE, AFTER] {
             self.pictures.take_away(role);
         }
@@ -485,9 +486,11 @@ struct Built {
 fn stage(mut set: Set<'_, '_>, mut open: Option<ResMut<'_, Open>>, mut built: Local<'_, Built>) {
     if let Some(open) = &mut open {
         let view = open.shown.as_ref().and_then(|shown| view(&shown.option));
-        let is_wanted = view.is_some_and(|view| view.is_in_a_weather) && set.game.is_none();
+        let wanted = view
+            .filter(|_| set.game.is_none())
+            .and_then(|view| view.weather);
         let is_real = set.settings.get(REAL);
-        shine(&mut set.sky, &mut open.weather, is_real, is_wanted);
+        shine(&mut set.sky, &mut open.weather, is_real, wanted);
     }
     let shown = open.as_ref().and_then(|open| open.shown.as_ref());
     if set.game.is_some() {
@@ -520,13 +523,29 @@ fn stage(mut set: Set<'_, '_>, mut open: Option<ResMut<'_, Open>>, mut built: Lo
         )
     });
     set.put_up(landing, seen, view, eye.place);
-    set.plant_and_burn(landing, grass, time);
+    set.plant_and_burn(landing, view.air, grass, time);
     set.fill_air(dust, view.air);
+    set.rain(view.weather);
+    let tint = view.tint.map(landing::tint);
+    if set.place.screen != tint {
+        set.place.screen = tint;
+    }
 }
 
 /// How much of the light from all sides is left in the light of a weather. Under the real sky it is a third of all light. In a
 /// weather of a game shade is much darker. This is a choice for a clear day, and no weather has just these numbers.
 const SHADE_OF_A_WEATHER: f32 = 0.3;
+
+/// A heavy shower.
+const SHOWER: FallsState = FallsState {
+    rain: 1.0,
+    snow: 0.0,
+    wet: 1.0,
+    roofs: None,
+};
+
+/// The air under thick clouds, as light. It is as bright as the lower part of the sky of a clear day.
+const GREY: Vec3 = Vec3::new(0.36, 0.4, 0.42);
 
 /// Makes the light of the sky like that of a weather, or puts back what was there. What faces the sun is as bright in both, and in
 /// the shade it is darker.
@@ -535,22 +554,22 @@ const SHADE_OF_A_WEATHER: f32 = 0.3;
 /// comes back, because who made it has forgotten it already.
 fn shine(
     sky: &mut ResMut<'_, Sky>,
-    weather: &mut Option<[Arc<SkyState>; 2]>,
+    weather: &mut Option<(Weather, [Arc<SkyState>; 2])>,
     is_real: bool,
-    is_wanted: bool,
+    wanted: Option<Weather>,
 ) {
-    let is_wanted = is_real && is_wanted;
+    let wanted = wanted.filter(|_| is_real);
     let is_ours = weather.as_ref().zip(sky.0.as_ref());
-    let is_ours = is_ours.is_some_and(|([_, ours], sky)| Arc::ptr_eq(ours, sky));
-    if is_ours && is_wanted {
+    let is_ours = is_ours.is_some_and(|((_, [_, ours]), sky)| Arc::ptr_eq(ours, sky));
+    if is_ours && wanted.is_some() && wanted == weather.as_ref().map(|(is, _)| *is) {
         return;
     }
     let before = weather.take().filter(|_| is_ours);
-    if let Some([own, _]) = before {
+    if let Some((_, [own, _])) = before {
         sky.0 = is_real.then_some(own);
     }
-    let own = sky.0.as_ref().filter(|sky| is_wanted && !sky.is_of_weather);
-    let Some(own) = own.map(Arc::clone) else {
+    let own = sky.0.as_ref().filter(|sky| !sky.is_of_weather);
+    let Some((wanted, own)) = wanted.zip(own.map(Arc::clone)) else {
         return;
     };
     let LightState {
@@ -559,7 +578,7 @@ fn shine(
         around,
     } = own.light;
     let left_out = around * (1.0 - SHADE_OF_A_WEATHER);
-    let ours = Arc::new(SkyState {
+    let mut ours = SkyState {
         is_of_weather: true,
         light: LightState {
             from,
@@ -568,9 +587,21 @@ fn shine(
             around: around - left_out,
         },
         ..SkyState::clone(&own)
-    });
+    };
+    if wanted != Weather::Clear {
+        ours.clear = 0.0;
+        ours.spread = 1.0;
+        ours.air = AirState {
+            overhead: GREY,
+            horizon: GREY,
+            glow_strength: 0.0,
+            halo: Vec3::ZERO,
+            ..ours.air
+        };
+    }
+    let ours = Arc::new(ours);
     sky.0 = Some(Arc::clone(&ours));
-    *weather = Some([own, ours]);
+    *weather = Some((wanted, [own, ours]));
 }
 
 impl Set<'_, '_> {
@@ -650,20 +681,27 @@ impl Set<'_, '_> {
         let limit = self.settings.get(DISTANCE) as f32;
         let [_, _, hour, _] = view.when;
         let is_dark = !(6..18).contains(&hour);
-        let lamps = landing.lamps.iter().filter(|_| is_dark);
+        let inside = landing
+            .lamps_inside
+            .iter()
+            .filter(|_| view.weather.is_some());
+        let lamps = landing.lamps.iter().filter(|_| is_dark).chain(inside);
+        let has_shadows = are_wanted(&self.settings);
         let lamps = lamps.filter_map(|(id, lamp)| {
             let share = share(limit, lamp.place.distance(eye) - lamp.radius);
             let mut lamp = lamp.clone();
             lamp.colour *= share;
+            lamp.walls = has_shadows.then(|| landing.walls(*id)).flatten();
             (share > 0.0).then_some((*id, lamp))
         });
         self.place.lamps = lamps.collect();
     }
 
-    /// Lets the grass, the bushes and the fire be there. The time stands still at a moment when the fire has its smoke.
+    /// Lets the grass, the bushes, the fire and the mist be there. The time stands still at a moment when the fire has its smoke.
     fn plant_and_burn(
         &mut self,
         landing: &Landing,
+        air: Air,
         grass: &mut Option<(i64, BTreeMap<GrassId, GrassState>)>,
         time: &mut Option<Duration>,
     ) {
@@ -679,8 +717,10 @@ impl Set<'_, '_> {
         if place.trees != landing.meadow.bushes {
             place.trees.clone_from(&landing.meadow.bushes);
         }
-        if place.emitters != landing.emitters {
-            place.emitters.clone_from(&landing.emitters);
+        let mist = landing.mist.iter().filter(|_| air == Air::Mist);
+        let emitters = landing.emitters.iter().chain(mist);
+        if !place.emitters.iter().eq(emitters.clone()) {
+            place.emitters = emitters.map(|(id, one)| (*id, one.clone())).collect();
         }
         time.get_or_insert(place.time);
         place.time = fire::AGE;
@@ -697,13 +737,30 @@ impl Set<'_, '_> {
         place
             .waters
             .retain(|id, _| !landing.waters.contains_key(id));
-        place.lamps.retain(|id, _| !landing.lamps.contains_key(id));
+        let lamps = [&landing.lamps, &landing.lamps_inside];
+        place
+            .lamps
+            .retain(|id, _| lamps.iter().all(|lamps| !lamps.contains_key(id)));
         let bushes = &landing.meadow.bushes;
         place.trees.retain(|id, _| !bushes.contains_key(id));
-        let emitters = &landing.emitters;
-        place.emitters.retain(|id, _| !emitters.contains_key(id));
+        let emitters = [&landing.emitters, &landing.mist];
+        place
+            .emitters
+            .retain(|id, _| emitters.iter().all(|emitters| !emitters.contains_key(id)));
         if let Some((_, grass)) = built.grass.take() {
             place.grasses.retain(|id, _| !grass.contains_key(id));
+        }
+        // The place of a game writes its own look in this frame, before this or after it.
+        let ours = [Tint::HotLand, Tint::ColdNight].map(landing::tint);
+        if place
+            .screen
+            .as_ref()
+            .is_some_and(|screen| ours.contains(screen))
+        {
+            place.screen = None;
+        }
+        if place.falls == Some(SHOWER) {
+            place.falls = None;
         }
         // A game that began has a time of its own.
         if let Some(time) = built.time.take().filter(|_| place.time == fire::AGE) {
@@ -716,6 +773,14 @@ impl Set<'_, '_> {
         built.seen = None;
     }
 
+    /// Lets it rain, or stops that.
+    fn rain(&mut self, weather: Option<Weather>) {
+        let falls = (weather == Some(Weather::Rain)).then_some(SHOWER);
+        if self.place.falls != falls {
+            self.place.falls = falls;
+        }
+    }
+
     /// Fills the air with the dust of the view, or takes that of the last one away.
     fn fill_air(&mut self, dust: &mut Option<(Entity, Air)>, air: Air) {
         if dust.map(|(_, air)| air) == Some(air) {
@@ -725,7 +790,7 @@ impl Set<'_, '_> {
             self.commands.entity(there).despawn();
         }
         let ((place, size), density) = match air {
-            Air::Clear => return,
+            Air::Clear | Air::Mist => return,
             Air::Dust => (landing::DUST, 0.09),
             Air::DustOutside => (landing::DUST_ON_THE_ROAD, 0.011),
         };

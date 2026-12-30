@@ -38,16 +38,27 @@ use bevy::render::{Render, RenderApp, RenderSystems};
 use bevy::transform::components::Transform;
 use nvengine_looks::{Line, add_line};
 use nvengine_loop::Stage;
-use nvengine_render::LightState;
 use nvengine_render::place::{LampState, SourceId};
+use nvengine_render::{LightState, light_of_number};
 use nvengine_settings::{SettingDef, SettingKey, Settings, declare};
-use nvengine_wgpu_seam::{PartSystems, SceneLamp, SceneSun, Sunlight, ViewValues};
+use nvengine_wgpu_seam::{PartSystems, SceneLamp, SceneSun, Sunlight, ViewValues, WallValues};
 
-use crate::backend::{Inbox, WgpuBackend};
+use crate::backend::{Inbox, News, WgpuBackend};
 use crate::draw::{FAR, NEAR};
 
-/// Whether light gets less with the angle as real light does, also in the light of a weather of the game.
+/// Whether light gets less with the angle as real light does, also in the light of a weather or of a room of the game.
 pub const NATURAL_SHADING: SettingKey<bool> = SettingKey::new("graphics.natural-shading");
+
+/// Whether the light of the sun is soft under thick clouds.
+pub const SOFT_UNDER_CLOUDS: SettingKey<bool> = SettingKey::new("graphics.soft-light-under-clouds");
+/// Whether the light of a lamp ends on walls. Whoever gives the lamps of a place gives what is around them too, when this is on.
+pub const LAMP_SHADOWS: SettingKey<bool> = SettingKey::new("graphics.lamp-shadows");
+/// So much of the light of the sun the thickest clouds take from it. The colours of a weather are those of its light under its clouds
+/// already, so this is only about where the light comes from.
+const TAKEN: f32 = 0.5;
+/// So much of what they take comes down from the whole sky, and the rest is lost: a covered day is darker. Under the thickest clouds
+/// level ground has a sixth less light of the sun.
+const COMES_DOWN: f32 = 2.0 / 3.0;
 
 /// The sun in lux and the light of the sky in candela per square metre. They are a choice of this
 /// engine and say nothing about the game. Together they show a white surface that faces the sun as
@@ -89,7 +100,7 @@ const PLACES: [usize; 2] = [1 << 15, 1 << 20];
 /// The lights that are there.
 #[derive(Resource)]
 // state: presentation
-struct Lights {
+pub struct Lights {
     inbox: Inbox,
     /// The light from one side, and whether it throws shadows.
     sun: Option<(LightState, bool)>,
@@ -111,25 +122,41 @@ struct HasShaders(Arc<AtomicBool>);
 
 /// Adds the systems that keep the lights up to date with this backend.
 pub fn add(app: &mut App, backend: &WgpuBackend) {
-    declare(app, [def()]);
+    declare(app, [def(), soft_def(), walls_def()]);
     add_line(app, Line::of(NATURAL_SHADING).beautiful([true; 4]));
-    app.insert_resource(Lights {
-        inbox: backend.inbox(),
-        sun: None,
-        lamps: HashMap::new(),
-    })
-    .add_systems(
-        Update,
-        (shine, (hang, find).chain(), share)
-            .after(Stage::Present)
-            .before(PartSystems),
-    );
+    add_line(app, Line::of(SOFT_UNDER_CLOUDS).beautiful([true; 4]));
+    add_line(app, Line::of(LAMP_SHADOWS).beautiful([true; 4]));
+    app.init_resource::<WallValues>()
+        .insert_resource(Lights {
+            inbox: backend.inbox(),
+            sun: None,
+            lamps: HashMap::new(),
+        })
+        .add_systems(
+            Update,
+            (shine, (hang, find).chain(), share)
+                .after(Stage::Present)
+                .before(PartSystems),
+        );
 }
 
 fn def() -> SettingDef {
-    let about = "Outside by day a side that the sun only grazes is as light as in the real world. Without it such a side is \
-                 darker, as in the game. What faces the sun and what lies in the shade is the same with both.";
+    let about = "A side that the sun or a lamp only grazes is as light as in the real world. Without it such a side is darker, \
+                 as in the game. What faces the light and what lies in the shade is the same with both.";
     SettingDef::switch(NATURAL_SHADING, "Natural shading", about, false).graphics_addition()
+}
+
+fn soft_def() -> SettingDef {
+    let about = "Under a grey sky up to half of the sunlight is taken, and most of that comes from the whole sky. So small shadows are \
+                 soft and weak, and what is under a roof gets no lighter. Without it things throw the same hard shadow under every sky.";
+    SettingDef::switch(SOFT_UNDER_CLOUDS, "Soft light under clouds", about, false)
+        .graphics_addition()
+}
+
+fn walls_def() -> SettingDef {
+    let about = "The light of a lamp ends on walls, floors and large things, so it no longer shines into the next room. People, glass, \
+                 fences and things that can be pushed or carried do not stop it. Without it light goes through everything.";
+    SettingDef::switch(LAMP_SHADOWS, "Lamp shadows", about, false).graphics_addition()
 }
 
 /// Adds the one light from one side. The light from all sides is not Bevy's: the shared piece of shader adds it.
@@ -208,12 +235,39 @@ fn shadows() -> CascadeShadowConfig {
     shadows.build()
 }
 
+/// How much of the light from one side the clouds of this frame take, when the player wants to see that.
+fn taken(news: &News, settings: &Settings) -> f32 {
+    if news.spread > 0.0 && settings.get(SOFT_UNDER_CLOUDS) {
+        news.spread * TAKEN
+    } else {
+        0.0
+    }
+}
+
+/// What a level white surface gives back of the light from one side when no cloud takes any, in candela per square metre. The surfaces
+/// add that light to the one around in the same way: `light.wesl` of the seam.
+fn on_level(light: LightState, view: &ViewValues) -> Vec3 {
+    let height = light.from.y.max(0.0);
+    let full = light.direct / PI;
+    if view.sunlight != Sunlight::ByNumbers {
+        return full * height;
+    }
+    let [shade, both] = [view.around, view.around + full].map(|light| light.powf(1.0 / 2.2));
+    light_of_number(shade.lerp(both, height)) - view.around
+}
+
 /// Turns the one light to where it comes from, when it is another one than before.
 fn shine(
     mut lights: ResMut<'_, Lights>,
+    settings: Res<'_, Settings>,
     mut suns: Query<'_, '_, (&mut DirectionalLight, &mut Transform), With<SceneSun>>,
 ) {
-    let now = lights.inbox.with(|news| news.sun);
+    let now = lights.inbox.with(|news| {
+        let (light, has_shadows) = news.sun?;
+        let left = 1.0 - taken(news, &settings);
+        let direct = light.direct * left;
+        Some((LightState { direct, ..light }, has_shadows))
+    });
     if lights.sun == now {
         return;
     }
@@ -260,6 +314,7 @@ fn linear(colour: Vec3) -> Color {
 fn hang(
     mut commands: Commands<'_, '_>,
     mut lights: ResMut<'_, Lights>,
+    mut walls: ResMut<'_, WallValues>,
     bulbs: Query<'_, '_, &PointLight>,
     spots: Query<'_, '_, &SpotLight>,
 ) {
@@ -267,12 +322,16 @@ fn hang(
         .inbox
         .with(|news| (std::mem::take(&mut news.lamps), news.off));
     if off {
-        for (_, (lamp, _)) in lights.lamps.drain() {
+        for (id, (lamp, _)) in lights.lamps.drain() {
             commands.entity(lamp).despawn();
+            let _ = WallValues::put(&mut walls, id, None);
         }
         return;
     }
     for (id, state) in changes {
+        // One with shadows of Bevy needs no others.
+        let alone = state.as_ref().filter(|state| !state.shadow);
+        let mark = WallValues::put(&mut walls, id, alone.and_then(|state| state.walls.as_ref()));
         let known = lights.lamps.remove(&id);
         let is_spot = state.as_ref().is_some_and(|state| state.spot.is_some());
         let same = known.filter(|(_, was_spot)| state.is_some() && *was_spot == is_spot);
@@ -282,11 +341,36 @@ fn hang(
         let Some(state) = state else { continue };
         let lamp = same.map_or_else(|| commands.spawn(SceneLamp(id)).id(), |(lamp, _)| lamp);
         let mut entity = commands.entity(lamp);
-        match spot(&state, spots.get(lamp).copied().unwrap_or_default()) {
-            Some(spot) => entity.insert(spot),
-            None => entity.insert(bulb(&state, bulbs.get(lamp).copied().unwrap_or_default())),
-        };
+        if let Some((mut spot, place)) = spot(&state, spots.get(lamp).copied().unwrap_or_default())
+        {
+            mark_with(
+                mark,
+                &mut spot.shadow_depth_bias,
+                SpotLight::DEFAULT_SHADOW_DEPTH_BIAS,
+            );
+            entity.insert((spot, place));
+        } else {
+            let before = bulbs.get(lamp).copied().unwrap_or_default();
+            let (mut bulb, place) = bulb(&state, before);
+            mark_with(
+                mark,
+                &mut bulb.shadow_depth_bias,
+                PointLight::DEFAULT_SHADOW_DEPTH_BIAS,
+            );
+            entity.insert((bulb, place));
+        }
         lights.lamps.insert(id, (lamp, is_spot));
+    }
+    WallValues::expect(&mut walls, lights.lamps.len());
+}
+
+/// Puts what [`WallValues::put`] says where Bevy has how far a shadow of a light is from what throws it. Only a light with shadows of
+/// Bevy uses that, and a lamp with a map has none. Without a map there is what was there before the lamp had one.
+fn mark_with(mark: Option<f32>, bias: &mut f32, plain: f32) {
+    if let Some(mark) = mark {
+        *bias = mark;
+    } else if *bias >= 1.0 {
+        *bias = plain;
     }
 }
 
@@ -345,11 +429,22 @@ fn spot(lamp: &LampState, before: SpotLight) -> Option<(SpotLight, Transform)> {
 }
 
 /// Writes what every surface shares, before a part reads it.
-fn share(lights: Res<'_, Lights>, settings: Res<'_, Settings>, mut values: ResMut<'_, ViewValues>) {
-    let mut now = lights.inbox.with(|news| news.view);
-    if now.sunlight == Sunlight::ByNumbers && settings.get(NATURAL_SHADING) {
-        now.sunlight = Sunlight::AsLight;
-    }
+pub fn share(
+    lights: Res<'_, Lights>,
+    settings: Res<'_, Settings>,
+    mut values: ResMut<'_, ViewValues>,
+) {
+    let now = lights.inbox.with(|news| {
+        let mut view = news.view;
+        if view.sunlight == Sunlight::ByNumbers && settings.get(NATURAL_SHADING) {
+            view.sunlight = Sunlight::AsLight;
+        }
+        let taken = taken(news, &settings);
+        if let Some((light, _)) = news.sun.filter(|_| taken > 0.0) {
+            view.above = on_level(light, &view) * taken * COMES_DOWN;
+        }
+        view
+    });
     if *values != now {
         *values = now;
     }

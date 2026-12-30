@@ -105,7 +105,7 @@ pub fn defs() -> [SettingDef; 11] {
         SettingDef::switch(
             LESS_MOTION,
             "Reduce motion",
-            "Turns off fades and movement in the menus.",
+            "Turns off fades and movement in the menus, and lightning in a storm.",
             false,
         ),
         SettingDef::choice(

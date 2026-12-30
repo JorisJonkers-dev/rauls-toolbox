@@ -4,6 +4,7 @@
 
 use bevy::math::Vec3;
 
+use super::WallsState;
 use crate::digest::{ANGLE, DIRECTION, LIGHT, PLACE, digest};
 
 /// A lamp that is on, as it is at the moment of the frame.
@@ -22,6 +23,8 @@ pub struct LampState {
     pub shadow: bool,
     /// The cone of a lamp that does not shine to all sides.
     pub spot: Option<SpotState>,
+    /// Where its light ends before its radius. Without it the lamp shines through everything.
+    pub walls: Option<WallsState>,
 }
 
 impl LampState {
@@ -42,5 +45,5 @@ pub struct SpotState {
     pub angle: f32,
 }
 
-digest!(LampState { place in PLACE, colour in LIGHT, radius in PLACE, exponent in LIGHT, shadow, spot });
+digest!(LampState { place in PLACE, colour in LIGHT, radius in PLACE, exponent in LIGHT, shadow, spot, walls });
 digest!(SpotState { direction in DIRECTION, angle in ANGLE });

@@ -17,7 +17,7 @@ use crate::{Changed, Lamp, LampValue};
 /// What play has set of a lamp, for every place where it hangs.
 pub const LAMPS: StoreKey<Changed<LampValue>> = StoreKey::new("light.lamps");
 
-/// The own radius of a reference that play has given one, in game units.
+/// The radius of a reference that play has given one, in game units. It is the whole radius: claim C32.
 pub const RADII: StoreKey<f32> = StoreKey::new("light.radii");
 
 /// Adds the stores of this file. The build calls it.
@@ -64,25 +64,33 @@ impl<'a> Lamps<'a> {
         Some(now)
     }
 
-    /// The lamp that hangs here, with its own radius when it has one: claim C21. Nothing for a reference to anything
-    /// else.
+    /// The lamp that hangs here, with the radius that it has in this place: that of the lamp and what the reference adds to it,
+    /// or what play has set. That is claim C21. Nothing for a reference to anything else.
     #[must_use]
     pub fn hanging(self, reference: FormId) -> Option<Lamp> {
         let lamp = self.lamp(find(self.forms, reference)?.base)?;
-        let radius = self.own_radius(reference).unwrap_or(lamp.radius);
+        let radius = self
+            .set_radius(reference)
+            .unwrap_or_else(|| from_zero(lamp.radius + self.wider(reference).unwrap_or(0.0)));
         Some(Lamp { radius, ..lamp })
     }
 
-    /// The radius of a reference: its own, or else that of its lamp. Nothing for one that has neither: claim C32.
+    /// The radius of a reference: the whole one of a lamp, and else the number of the reference alone. Nothing for one that has
+    /// neither: claim C32.
     #[must_use]
     pub fn radius(self, reference: FormId) -> Option<f32> {
         let of_lamp = || self.hanging(reference).map(|lamp| lamp.radius);
-        self.own_radius(reference).or_else(of_lamp)
+        self.set_radius(reference)
+            .or_else(of_lamp)
+            .or_else(|| self.wider(reference))
     }
 
-    fn own_radius(self, reference: FormId) -> Option<f32> {
-        let by_plugin = || self.forms.get::<OwnLight>(reference)?.radius();
-        self.radii.get(reference).copied().or_else(by_plugin)
+    fn set_radius(self, reference: FormId) -> Option<f32> {
+        self.radii.get(reference).copied()
+    }
+
+    fn wider(self, reference: FormId) -> Option<f32> {
+        self.forms.get::<OwnLight>(reference)?.wider()
     }
 }
 
@@ -129,7 +137,7 @@ pub fn set_lamp_mark<E>(
     Ok(())
 }
 
-/// Gives a reference a radius of its own: claim C20. One below 0 is 0.
+/// Gives a reference this radius, whatever its lamp has: claims C20 and C32. One below 0 is 0.
 ///
 /// # Errors
 ///
@@ -143,13 +151,16 @@ pub fn set_radius<E>(
     if find(change.forms(), reference).is_none() {
         return refused(format!("there is no reference with the id {reference}"));
     }
-    // Not `max`, which can give either of the two zeros, so that two machines could differ.
-    let to = finite(to)?;
-    let to = if to > 0.0 { to } else { 0.0 };
+    let to = from_zero(finite(to)?);
     if change.read(RADII).get(reference) != Some(&to) {
         change.write(RADII).insert(reference, to);
     }
     Ok(())
+}
+
+/// This number, or 0 for one below it. Not `max`, which can give either of the two zeros, so that two machines could differ.
+fn from_zero(number: f32) -> f32 {
+    if number > 0.0 { number } else { 0.0 }
 }
 
 fn need_lamp(forms: Forms<'_>, lamp: FormId) -> Result<(), Refusal> {
@@ -176,13 +187,13 @@ mod tests {
         id(0, local)
     }
 
-    /// One lamp that hangs in two places, in the second one with a radius of its own, and a stone.
+    /// One lamp that hangs in two places and goes less far in the second one, and a stone.
     fn game() -> Game {
         let hangs = |local, base| placed(local, base, [0.0; 3]);
         let records = [
             lamp(LAMP, &shines(512.0)),
             hangs(HERE, LAMP),
-            hangs(THERE, LAMP).sub(b"XRDS", &64_f32.to_le_bytes()),
+            hangs(THERE, LAMP).sub(b"XRDS", &(-48.5_f32).to_le_bytes()),
             hangs(STONE, 0x7),
         ];
         Game::new(&Plugins::new(&[("Base.esm", &[], &records)]))
@@ -193,10 +204,10 @@ mod tests {
         let game = game();
         assert_eq!(game.told(), [""; 0]);
         at(&mut game.stores(), 1, |change| {
-            let own = shines(64.0);
+            let nearer = shines(463.5);
             let hanging = |change: &Acts<'_>, local| Lamps::of(change).hanging(of(local));
             assert_eq!(hanging(change, HERE), Some(shines(512.0)));
-            assert_eq!(hanging(change, THERE), Some(own));
+            assert_eq!(hanging(change, THERE), Some(nearer));
             assert_eq!(hanging(change, STONE), None);
 
             set_lamp_value(change, of(LAMP), LampValue::Radius, 100.5).unwrap();
@@ -211,7 +222,11 @@ mod tests {
             assert!(LampMark::OffAtStart.is_in(now.marks));
             assert_eq!(Lamps::of(change).lamp(of(LAMP)), Some(now));
             assert_eq!(hanging(change, HERE), Some(now));
-            let radius = 64.0;
+            let radius = 51.5;
+            assert_eq!(hanging(change, THERE), Some(Lamp { radius, ..now }));
+            // Less than nothing is nothing.
+            set_lamp_value(change, of(LAMP), LampValue::Radius, 48.0).unwrap();
+            let radius = 0.0;
             assert_eq!(hanging(change, THERE), Some(Lamp { radius, ..now }));
         });
     }
@@ -223,7 +238,7 @@ mod tests {
             let radius = |change: &Acts<'_>| {
                 [HERE, THERE, STONE].map(|local| Lamps::of(change).radius(of(local)))
             };
-            assert_eq!(radius(change), [Some(512.0), Some(64.0), None]);
+            assert_eq!(radius(change), [Some(512.0), Some(463.5), None]);
             for (local, to) in [(HERE, 7.5), (THERE, -1.0), (STONE, 3.0)] {
                 set_radius(change, of(local), to).unwrap();
             }

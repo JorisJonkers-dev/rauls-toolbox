@@ -29,7 +29,10 @@ impl Painting {
         let backend = WgpuBackend::default();
         app.add_plugins(AssetPlugins)
             .init_asset::<StandardMaterial>()
-            .init_resource::<ViewValues>();
+            .init_resource::<ViewValues>()
+            .init_resource::<SunSeen>()
+            .insert_resource(SunBuffer(Handle::default()))
+            .insert_resource(ViewBuffer(Handle::default()));
         light::add(&mut app, &backend);
         light::add_sun(&mut app);
         add(&mut app, &backend);

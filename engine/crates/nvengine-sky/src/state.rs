@@ -23,8 +23,8 @@ pub const GALAXY: [[f64; 3]; 3] = [
     [-0.867_666_149_0, -0.198_076_373_4, 0.455_983_776_2],
 ];
 
-/// The sky at this time in this place. `stars` are those of the year. By day the light on the ground is that of the weather,
-/// when there is one.
+/// The sky at this time in this place. `stars` are those of the year. The light on the ground is that of the weather, when
+/// there is one.
 pub fn sky(
     civil: Civil,
     place: Place,
@@ -37,9 +37,11 @@ pub fn sky(
     let moon = seen(sky.moon.body.direction);
     #[allow(clippy::cast_possible_truncation, reason = "a part from 0 to 1")]
     let mut look = look(height(sun), height(moon), sky.moon.lit as f32, taste);
+    let clear = weather.map_or(1.0, Colours::clear);
     if let Some(weather) = weather {
         let sun = sun_place(sun, place);
         look.lights_by(&weather.light(sun), sun.height);
+        look.under_clouds(weather.air(sun), clear);
     }
     let by_moon = look.moon_light.max_element() > look.sun_light.max_element();
     SkyState {
@@ -89,7 +91,9 @@ pub fn sky(
             },
             around: look.around,
         },
-        is_of_weather: weather.is_some() && !by_moon,
+        clear,
+        spread: weather.map_or(0.0, Colours::spread),
+        is_of_weather: weather.is_some(),
     }
 }
 
@@ -110,7 +114,12 @@ fn seen(direction: [f64; 3]) -> Vec3 {
     single(refracted(direction))
 }
 
-/// Where the sun is on its way through the day, from the way to where it is seen.
+/// Where the sun is on its way through the day at this time in this place.
+pub fn sun_at(civil: Civil, place: Place) -> SunPlace {
+    sun_place(seen(Sky::at(civil, place).sun.direction), place)
+}
+
+/// The same from the way to where it is seen.
 pub fn sun_place(sun: Vec3, place: Place) -> SunPlace {
     #[allow(clippy::cast_possible_truncation, reason = "the engine draws with f32")]
     let latitude = place.latitude.to_radians() as f32;
@@ -121,6 +130,7 @@ pub fn sun_place(sun: Vec3, place: Place) -> SunPlace {
     SunPlace {
         height: height(sun).to_degrees(),
         highest: 90.0 - (latitude - above_the_equator).abs().to_degrees(),
+        lowest: (latitude + above_the_equator).abs().to_degrees() - 90.0,
         rises: sun.x > 0.0,
     }
 }

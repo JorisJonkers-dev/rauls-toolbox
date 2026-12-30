@@ -19,6 +19,12 @@
 
 #[path = "picture/before.rs"]
 mod before;
+#[path = "picture/clouds.rs"]
+mod clouds;
+#[path = "picture/dome.rs"]
+mod dome;
+#[path = "picture/falls.rs"]
+mod falls;
 #[path = "picture/flow.rs"]
 mod flow;
 #[path = "picture/foot.rs"]
@@ -47,6 +53,8 @@ mod sky;
 mod surfaces;
 #[path = "picture/turned.rs"]
 mod turned;
+#[path = "picture/under_clouds.rs"]
+mod under_clouds;
 #[path = "../examples/first_picture/world.rs"]
 mod world;
 
@@ -115,6 +123,7 @@ fn world_steps() {
         ),
         ("a thing that moved is somewhere else", what_moved),
         ("the picture is seen from the camera", another_camera),
+        // Before the cube, which stays in the place and would lie where the shadows are.
         ("shadows lie away from the sun and the moon", sky::shadows),
         ("a model that is missing is a magenta cube", missing_model),
         (
@@ -132,6 +141,23 @@ fn world_steps() {
         ),
         ("the moon hides what is behind it", sky::hidden),
         ("the Milky Way is in place", sky::milky_way),
+        ("the sky goes over into the fog", sky::in_the_fog),
+        ("at the horizon the sky is the fog", sky::fog_at_the_horizon),
+        (
+            "no fog has an edge before the sky",
+            sky::no_bank_at_the_horizon,
+        ),
+        ("the clouds are over the sky", clouds::over_the_sky),
+        (
+            "the sky of the original comes from its files",
+            dome::of_the_original,
+        ),
+        (
+            "a sun that is hidden has no glare",
+            dome::the_glare_of_a_sun_that_is_hidden,
+        ),
+        ("rain and snow fall from the sky", falls::from_the_sky),
+        ("the ground and things get wet in the rain", falls::wet),
         ("another picture is seen at once", sky::other_maps),
         ("the moon of 2021 is that of NASA", sky::year_of_nasa),
         (
@@ -210,13 +236,27 @@ fn people_steps() {
         ),
         ("a lamp can take light away", light::takes_light_away),
         ("a lamp throws a shadow when it is marked", light::spots),
+        ("the light of a lamp ends on walls", light::walls),
+        ("a shelf throws an even shadow", light::shelves),
         (
             "the light of a room is as bright as it says",
             light::of_a_room,
         ),
         (
+            "the lights of a room are added in the numbers of a file",
+            light::of_many_lamps,
+        ),
+        (
             "the light of a weather is added in the numbers of a file",
             light::of_a_weather,
+        ),
+        (
+            "the light of a covered sky comes from above and not under a roof",
+            light::under_a_covered_sky,
+        ),
+        (
+            "what a colour shows is its number multiplied with that of the light",
+            light::by_numbers,
         ),
         ("the fog grows from its near end to its far one", light::fog),
         ("a room has the lamps of its plugin", light::of_a_plugin),
@@ -229,6 +269,11 @@ fn people_steps() {
             surfaces::in_a_weather,
         ),
         ("a thing glows in the dark", surfaces::glowing),
+        (
+            "a thing has the light that its place says",
+            surfaces::from_outside,
+        ),
+        ("light in the air adds its number", surfaces::beams),
         ("a thing is mixed with what is behind it", surfaces::mixing),
         ("a thing that moves has its movement", before::of_a_thing),
     ]);
@@ -324,6 +369,7 @@ impl Shown {
         let files = files.chain(shapes::files()).chain(surfaces::files());
         let files = files.chain(many::files()).chain(mixed::files());
         let files = files.chain(foot::files());
+        let files = files.chain(clouds::files()).chain(dome::files());
         let made_up = made_up.with_files(files);
         let folder = world::show(&mut app, target, &made_up, &Yard);
         // Else the picture stays empty on a card that refuses something, and nobody reads why.

@@ -6,34 +6,46 @@ use std::f32::consts::PI;
 
 use bevy::color::{ColorToComponents, LinearRgba, Srgba};
 use bevy::math::Vec3;
-use nvengine_render::LightState;
 use nvengine_render::place::{FogState, LampState};
+use nvengine_render::{LightState, light_of_number};
 use nvengine_world::axes::direction_to_bevy;
 use nvsim_light::RoomLight;
 
 /// How many units of a plugin file a metre has, as in `nvengine_world::axes`.
 pub const UNITS: f32 = 70.0;
 
-/// A colour of a record as light. That it is stored like the colours of a texture is a `[hypothesis]`, as with those of the
-/// ground.
-pub fn linear([red, green, blue]: [u8; 3]) -> Vec3 {
+/// The three numbers of a colour of a record, with 1 for 255.
+pub fn numbers(colour: [u8; 3]) -> Vec3 {
+    Vec3::from_array(colour.map(f32::from)) / 255.0
+}
+
+/// A colour of a record as a screen shows it. That it is stored like the colours of a texture is a `[hypothesis]`, as with
+/// those of the ground.
+fn seen([red, green, blue]: [u8; 3]) -> Vec3 {
     LinearRgba::from(Srgba::rgb_u8(red, green, blue)).to_vec3()
 }
 
-/// The light of the room. White light around shows a white wall as white, and so does a white directed light that falls on it
-/// straight.
+/// The light of the room. White light around shows a white wall as white.
+///
+/// A wall that the directed light falls on straight shows the sum of the numbers of both: claim C33 of
+/// `specs/light/rooms-and-lamps.md`. So that light is what is missing from the light around to the light of the sum, as with the sun
+/// of a weather.
 pub fn light(room: &RoomLight) -> LightState {
     let fade = room.directional_fade.unwrap_or(1.0).max(0.0);
+    let around = numbers(room.ambient);
+    let both = light_of_number(around + numbers(room.directional) * fade);
+    let around = light_of_number(around);
     LightState {
         from: from(room.rotation_xy, room.rotation_z),
         // What comes from one side is spread over half a ball by a surface without gloss.
-        direct: linear(room.directional) * fade * LampState::WHITE * PI,
-        around: linear(room.ambient) * LampState::WHITE,
+        direct: (both - around) * LampState::WHITE * PI,
+        around: around * LampState::WHITE,
     }
 }
 
-/// Where the directed light comes from: XY degrees clockwise from north and Z degrees up. That is a `[hypothesis]`, claim C3 of
-/// `specs/light/rooms-and-lamps.md`, and the request `room-shadows` settles it.
+/// Where the directed light comes from. The numbers say where it goes: XY degrees clockwise from north and Z degrees up, so 270
+/// for Z is a light from straight above. That is a `[hypothesis]`, claim C3 of `specs/light/rooms-and-lamps.md`, and the request
+/// `room-shadows` settles it.
 #[expect(
     clippy::cast_precision_loss,
     reason = "an angle in degrees is a small number"
@@ -41,8 +53,8 @@ pub fn light(room: &RoomLight) -> LightState {
 fn from(xy: i32, z: i32) -> Vec3 {
     let [around, up] = [xy % 360, z % 360].map(|degrees| (degrees as f32).to_radians());
     let level = up.cos();
-    let place = [around.sin() * level, around.cos() * level, up.sin()];
-    direction_to_bevy(place).normalize()
+    let goes = [around.sin() * level, around.cos() * level, up.sin()];
+    -direction_to_bevy(goes).normalize()
 }
 
 /// The fog of the room, and where drawing ends. Nothing when the room has neither.
@@ -62,7 +74,7 @@ pub fn fog(room: &RoomLight) -> Option<FogState> {
         _ => [room.fog_near, room.fog_far],
     };
     Some(FogState {
-        colour: linear(room.fog),
+        colour: seen(room.fog),
         near: near / UNITS,
         far: far / UNITS,
         power: room.fog_power.filter(|power| *power > 0.0).unwrap_or(1.0),
@@ -75,7 +87,7 @@ mod tests {
     use super::*;
 
     const ROOM: RoomLight = RoomLight {
-        ambient: [0, 255, 188],
+        ambient: [0, 255, 186],
         directional: [255, 0, 0],
         fog: [255, 255, 255],
         fog_near: 70.0,
@@ -90,14 +102,26 @@ mod tests {
     #[test]
     fn the_light_has_the_colours_of_the_record_and_the_fade_of_the_directed_one() {
         let light = light(&ROOM);
-        // 188 is half of the light of 255.
+        // 186 is half of the light of 255.
         let around = light.around / LampState::WHITE;
         assert!(
             (around - Vec3::new(0.0, 1.0, 0.5)).length() < 0.01,
             "{around}"
         );
         let direct = light.direct / LampState::WHITE / PI;
-        assert!((direct - Vec3::X * 0.5).length() < 1e-5, "{direct}");
+        let half = light_of_number(Vec3::X * 0.5);
+        assert!((direct - half).length() < 1e-5, "{direct}");
+        // What faces the directed light shows the sum of the two numbers, and not of their light.
+        let grey = RoomLight {
+            ambient: [51; 3],
+            directional: [102; 3],
+            directional_fade: None,
+            ..ROOM
+        };
+        let grey = super::light(&grey);
+        let both = (grey.around + grey.direct / PI) / LampState::WHITE;
+        let expected = light_of_number(Vec3::splat(0.6));
+        assert!((both - expected).length() < 1e-5, "{both}");
     }
 
     #[test]
@@ -111,14 +135,15 @@ mod tests {
 
     #[test]
     fn one_number_turns_the_light_around_and_the_other_one_lifts_it() {
-        // North is -Z, east is X and up is Y.
+        // North is -Z, east is X and up is Y. The numbers say where the light goes, and it comes from the other side.
         for (numbers, expected) in [
-            ([0, 0], Vec3::NEG_Z),
-            ([90, 0], Vec3::X),
-            ([-90, 0], Vec3::NEG_X),
-            ([450, 0], Vec3::X),
-            ([0, 90], Vec3::Y),
-            ([90, 45], Vec3::new(1.0, 1.0, 0.0).normalize()),
+            ([0, 0], Vec3::Z),
+            ([90, 0], Vec3::NEG_X),
+            ([-90, 0], Vec3::X),
+            ([450, 0], Vec3::NEG_X),
+            ([0, 270], Vec3::Y),
+            ([0, -90], Vec3::Y),
+            ([90, 315], Vec3::new(-1.0, 1.0, 0.0).normalize()),
         ] {
             let from = from(numbers[0], numbers[1]);
             assert!(from.distance(expected) < 1e-5, "{numbers:?} {from}");

@@ -16,7 +16,6 @@ use std::time::Duration;
 
 use bevy::app::{App, Plugin, Update};
 use bevy::asset::{Asset, Assets, Handle, embedded_asset};
-use bevy::color::{LinearRgba, Srgba};
 use bevy::core_pipeline::prepass::DepthPrepass;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::query::With;
@@ -102,6 +101,7 @@ fn place() -> Place {
         exponent: 1.0,
         shadow: false,
         spot: None,
+        walls: None,
     };
     Place {
         time: Duration::from_millis(1500),
@@ -191,7 +191,8 @@ fn a_part_draws() {
     light_and_fog(&mut app);
 }
 
-/// The square is white now and two metres away. Every number can be worked out by hand.
+/// The square is white now and two metres away. Every number can be worked out by hand. The fog is mixed with what is behind it by
+/// the numbers that a screen shows, and 0.735 is the one of half of the light.
 fn light_and_fog(app: &mut App) {
     let half = LampState::WHITE / 2.0;
     let light = LightState {
@@ -208,11 +209,11 @@ fn light_and_fog(app: &mut App) {
         end: None,
     };
     for (fog, expected) in [
-        (None, [0.5, 0.0]),
+        (None, [0.735, 0.0]),
         // A quarter of the way from where it begins to where it is thickest.
-        (Some(fog), [0.375, 0.25]),
-        (Some(FogState { power: 0.5, ..fog }), [0.25, 0.5]),
-        (Some(FogState { near: 3.0, ..fog }), [0.5, 0.0]),
+        (Some(fog), [0.551, 0.25]),
+        (Some(FogState { power: 0.5, ..fog }), [0.367, 0.5]),
+        (Some(FogState { near: 3.0, ..fog }), [0.735, 0.0]),
         (Some(FogState { far: 1.5, ..fog }), [0.0, 1.0]),
         // Past its end there is nothing but the fog.
         (
@@ -225,7 +226,7 @@ fn light_and_fog(app: &mut App) {
     ] {
         app.world_mut().resource_mut::<Place>().fog = fog;
         let [red, green, blue, _] = alone::picture(app)[(SIDE * SIDE / 2 + SIDE / 2) as usize];
-        let [r, b] = expected.map(|part| Srgba::from(LinearRgba::rgb(part, 0.0, 0.0)).red * 255.0);
+        let [r, b] = expected.map(|part| part * 255.0);
         let off = [f32::from(red) - r, f32::from(green), f32::from(blue) - b];
         assert!(off.iter().all(|off| off.abs() < 2.0), "{off:?} for {fog:?}");
     }

@@ -32,7 +32,7 @@ use bevy::transform::components::Transform;
 use nvengine_assets::AssetLoader;
 use nvengine_render::Scene;
 use nvengine_render::place::{PlaceFrame, Shared, WaterId, WaterLook, WaterState, WaterSurface};
-use nvengine_wgpu_seam::ViewBuffer;
+use nvengine_wgpu_seam::{ViewBuffer, mixture};
 
 use crate::mirror::{Mirror, NotMirrored};
 use crate::noise::WavePicture;
@@ -115,6 +115,10 @@ impl Material for SurfaceMaterial {
             depth.depth_write_enabled = Some(true);
         }
         let Kinds { is_of_file, bends } = key.bind_group_data;
+        // Before the first thing that is seen through the picture still has light.
+        if !bends {
+            mixture::draw(descriptor, key.mesh_key);
+        }
         if let Some(fragment) = &mut descriptor.fragment {
             let names = [("WAVES_OF_FILE", is_of_file), ("BENDS", bends)];
             let names = names.into_iter().filter(|(_, is_on)| *is_on);

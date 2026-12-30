@@ -38,6 +38,7 @@ The original game, New Vegas and then Fallout 3, each with its script extender a
 1. Read every card at noon with the light around at 64 and the sun at 128, both grey, then with 128 and 192, and then with each of the two lights black.
 2. Repeat the first pair with the value of the image space that scales the sun at 0.5, 1, 1.5 and 2.5, and once with every other value as the main worldspace of the game has it.
 3. Repeat the first pair at midnight.
+4. Repeat it at midnight and at noon with a weather that has black colours at these two times and none for them, and the same ones as before at the other four.
 
 ## Recorded values
 
@@ -52,7 +53,7 @@ The original game, New Vegas and then Fallout 3, each with its script extender a
 
 ## Expected
 
-1: with 64 and 128 the white card shows 0.25 with its back to the sun, 0.5 at 60 degrees and 0.75 when it faces it, and the card of 128 half of each. With 128 and 192 the white card is cut off at white, and the card of 64 shows 0.31. With one light black the other one is left alone. 2: the part of the sun follows the value, and that of the light around does not. 3: as at noon, without a direction that this request can predict.
+1: with 64 and 128 the white card shows 0.25 with its back to the sun, 0.5 at 60 degrees and 0.75 when it faces it, and the card of 128 half of each. With 128 and 192 the white card is cut off at white, and the card of 64 shows 0.31. With one light black the other one is left alone. 2: the part of the sun follows the value, and that of the light around does not. 3: as at noon, without a direction that this request can predict. 4: at midnight as at 22:00, and at noon as at 10:00.
 
 ## Proved wrong by
 

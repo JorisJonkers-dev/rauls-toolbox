@@ -213,8 +213,9 @@ impl Shown {
             };
             of_the_box += usize::from(side.is_some());
             let is = Shows::movement(MOST, pixel);
+            // A step of the pane is 0.002. The light of the picture is rounded once more before a screen gets it.
             assert!(
-                is.distance(want) < 0.002,
+                is.distance(want) < 0.003,
                 "{what}: {is} and not {want} at {at}, on {side:?}"
             );
         }

@@ -4,7 +4,7 @@
 
 import bevy_pbr::render::mesh_view_bindings::view;
 import bevy_pbr::prepass::utils::prepass_depth;
-import nvengine_wgpu_seam::place::ViewValues;
+import nvengine_wgpu_seam::{mixture::mixture::mixed, place::ViewValues};
 import nvengine_wgpu_water::water::{DEEPEST, Water, around_in_water, depth_of};
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var<storage, read> values: ViewValues;
@@ -43,6 +43,6 @@ fn fragment(in: Corner) -> @location(0) vec4<f32> {
     }
     let through = max(far - near, 0.0) * length(way);
     let hidden = water.below.z * depth_of(water.below, through);
-    let colour = around_in_water(water, normalize(way), values.around.rgb);
-    return vec4(colour * hidden, hidden);
+    let colour = around_in_water(water, normalize(way), values.around.rgb + values.above.rgb);
+    return vec4(mixed(colour) * hidden, hidden);
 }

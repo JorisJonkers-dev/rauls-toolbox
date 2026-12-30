@@ -3,6 +3,7 @@
 // What all water has in common, seen from above and from in it.
 
 import bevy_pbr::render::mesh_view_bindings::{lights, view};
+import nvengine_wgpu_seam::numbers::{by_power, shown};
 
 /// One layer of waves.
 struct Wave {
@@ -12,10 +13,8 @@ struct Wave {
     pictures: f32,
     /// How much it lifts the surface, in metres.
     height: f32,
-    /// How far it has gone, as a part of the picture, and how far its small waves have.
-    gone: vec2<f32>,
-    /// Nothing. A wave is two vectors long in `waves.rs`.
-    free: vec2<f32>,
+    /// How far it has gone, as a part of the picture, and how far its small and its large waves have.
+    gone: vec3<f32>,
 }
 
 /// The look of a kind of water. The order is that of `numbers.rs`.
@@ -54,6 +53,13 @@ const SMALLER: f32 = 3.7;
 const LOWER: f32 = 0.2;
 const ASIDE: vec2<f32> = vec2(0.565, 0.825);
 
+/// The waves on each layer that take over far away: so many times larger, and turned so far. The first is `LARGER` in `waves.rs` too.
+const LARGER: f32 = 2.618;
+const TURNED: vec2<f32> = vec2(0.6, 0.8);
+/// From where to where they come in, as the part of a layer's picture that lies in one pixel. Before that a picture is more than a
+/// hundred pixels long, and nobody sees that it repeats.
+const FAR_AWAY: vec2<f32> = vec2(0.01, 0.03);
+
 /// How far the water is on its way from shallow to deep, from 0 to 1, when one looks through so many metres of it. It gets there
 /// slowly, because a line would be seen around the deep water otherwise.
 fn depth_of(fog: vec4<f32>, way: f32) -> f32 {
@@ -82,7 +88,7 @@ fn light_on_level(around: vec3<f32>) -> vec3<f32> {
 
 /// The colour of the water around somebody who is in it, in one direction. It is brighter where the light comes from.
 fn around_in_water(water: Water, to: vec3<f32>, around: vec3<f32>) -> vec3<f32> {
-    return water.deep.rgb * light_on_level(around) * (1.0 + 0.5 * to.y);
+    return shown(by_power(water.deep.rgb) * light_on_level(around) * (1.0 + 0.5 * to.y));
 }
 
 /// The surface at a place, east and south. The last two are how far it is to the next pixel, to the right and down.
@@ -97,22 +103,33 @@ fn ruffle(
     var sum = Ruffle(vec2(0.0), 0.0);
     for (var i = 0; i < 3; i++) {
         let wave = water.waves[i];
-        let one = layer(wave, noise, noise_sampler, place, right, down);
+        var one = layer(wave, noise, noise_sampler, place, right, down);
+        // A picture that repeats is seen many times on a lake, and the light of the sun would stand on it in straight rows. So half of
+        // what one sees far away is the same picture in another size, and nothing comes back.
+        let part = 0.5 * smoothstep(FAR_AWAY.x, FAR_AWAY.y, max(length(right), length(down)) * wave.pictures);
+        if part > 0.0 {
+            let large = Wave(aside(wave.to, TURNED), wave.pictures / LARGER, wave.height * LARGER, wave.gone.zzz);
+            let other = layer(large, noise, noise_sampler, place, right, down);
+            // The water stays as rough as it was.
+            let slope = one.slope * sqrt(1.0 - part) + other.slope * sqrt(part);
+            one = Ruffle(slope, mix(one.unseen, other.unseen, part));
+        }
         sum = Ruffle(sum.slope + one.slope, sum.unseen + one.unseen);
         // The picture of a file has its own small waves.
         @if(WAVES_OF_FILE)
         continue;
         // On every other layer the small ones go to the other side.
-        let aside = vec2(select(ASIDE.x, -ASIDE.x, i == 1), ASIDE.y);
-        let to = vec2(
-            wave.to.x * aside.y - wave.to.y * aside.x,
-            wave.to.x * aside.x + wave.to.y * aside.y,
-        );
-        let small = Wave(to, wave.pictures * SMALLER, wave.height * LOWER, wave.gone.yy, vec2(0.0));
+        let to = aside(wave.to, vec2(select(ASIDE.x, -ASIDE.x, i == 1), ASIDE.y));
+        let small = Wave(to, wave.pictures * SMALLER, wave.height * LOWER, wave.gone.yyy);
         let other = layer(small, noise, noise_sampler, place, right, down);
         sum = Ruffle(sum.slope + other.slope, sum.unseen + other.unseen);
     }
     return sum;
+}
+
+/// A way turned by an angle, which is given as its sine and its cosine.
+fn aside(to: vec2<f32>, by: vec2<f32>) -> vec2<f32> {
+    return vec2(to.x * by.y - to.y * by.x, to.x * by.x + to.y * by.y);
 }
 
 /// One layer alone.

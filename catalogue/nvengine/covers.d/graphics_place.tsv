@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# The colours of a place and of its weather, that a test shows (docs/testing.md).
+test	covers
+crates/nvsim-light/src/screen/tests.rs::a_modifier_multiplies_adds_and_brings_a_tint_in_the_place_of_the_old_one	rendering.screen.colour_grading
+crates/nvsim-light/src/screen/tests.rs::a_room_and_a_worldspace_name_a_look_and_one_can_take_that_of_its_parent	rendering.screen.colour_grading
+crates/nvsim-light/src/screen/tests.rs::an_image_space_says_the_same_in_each_of_the_three_lengths	rendering.screen.colour_grading
+crates/nvsim-light/src/screen/tests.rs::of_several_modifiers_the_strongest_tint_gives_the_share_and_all_give_the_colour	rendering.screen.colour_grading
+engine/crates/nvengine-places/src/clouds/tests.rs::every_picture_of_the_weather_is_looked_at_once_and_again_with_other_files	rendering.sky.clouds
+engine/crates/nvengine-places/src/clouds/tests.rs::the_clouds_of_a_weather_come_and_go_and_those_of_a_program_stay	rendering.sky.clouds
+engine/crates/nvengine-places/src/light/tests.rs::the_sky_of_the_original_is_over_the_land_with_its_light_and_not_over_a_room	rendering.sky.sky_colours rendering.lighting.sunlight
+engine/crates/nvengine-places/src/screen/tests.rs::a_place_has_every_number_of_its_image_space	rendering.screen.colour_grading
+engine/crates/nvengine-places/src/screen/tests.rs::a_place_without_an_image_space_has_no_look_and_leaves_that_of_a_program	rendering.screen.colour_grading
+engine/crates/nvengine-places/src/screen/tests.rs::a_weather_changes_it_at_its_time_of_the_day	rendering.screen.colour_grading
+engine/crates/nvengine-render-wgpu/src/light/tests.rs::thick_clouds_take_up_to_half_of_the_sun_and_two_thirds_of_that_come_from_above	rendering.sky.clouds rendering.settings.additions_off
+engine/crates/nvengine-sky/src/of_files/tests.rs::a_climate_without_times_has_the_usual_ones	rendering.sky.sun_and_moon
+engine/crates/nvengine-sky/src/of_files/tests.rs::at_night_the_moon_has_the_picture_of_its_phase_and_hides_the_stars	rendering.lighting.moonlight rendering.sky.stars rendering.sky.sun_and_moon
+engine/crates/nvengine-sky/src/of_files/tests.rs::by_day_there_are_the_sun_and_its_glare_and_no_night	rendering.lighting.sunlight rendering.sky.sky_colours rendering.sky.sun_glare
+engine/crates/nvengine-sky/src/of_files/tests.rs::nothing_of_the_light_jumps_in_a_day	rendering.lighting.sunlight rendering.lighting.moonlight
+engine/crates/nvengine-sky/src/of_files/tests.rs::the_sun_goes_from_the_east_over_the_south_to_the_west	rendering.sky.sun_and_moon
+engine/crates/nvengine-sky/src/of_files/tests.rs::the_times_of_the_climate_choose_between_the_colours	rendering.sky.sky_colours
+engine/crates/nvengine-sky/src/weather/clouds/tests.rs::a_fine_weather_keeps_its_sun_under_clouds_and_a_grey_one_does_not	rendering.sky.clouds
+engine/crates/nvengine-sky/src/weather/clouds/tests.rs::a_layer_with_a_picture_is_there_with_its_speed_and_the_colour_of_the_hour	rendering.sky.clouds
+engine/crates/nvengine-sky/src/weather/clouds/tests.rs::a_noon_that_is_filled_in_has_its_own_clouds	rendering.sky.clouds
+engine/crates/nvengine-sky/src/weather/clouds/tests.rs::the_sky_is_hidden_by_the_two_domes_and_not_by_what_stands_at_the_horizon	rendering.sky.clouds
+engine/crates/nvengine-sky/src/weather/clouds/tests.rs::while_a_weather_comes_both_have_their_clouds_and_the_shares_are_one	rendering.sky.clouds
+engine/crates/nvengine-sky/src/weather/tests.rs::a_weather_has_the_fog_of_the_day_and_of_the_night_and_goes_from_one_to_the_other	rendering.sky.distance_fog
+engine/crates/nvengine-sky/src/weather/tests.rs::no_time_of_the_day_comes_or_goes_at_once	rendering.screen.colour_grading
+engine/crates/nvengine-sky/src/weather/tests.rs::the_weathers_that_count_are_told_with_their_time_also_when_the_sky_is_not_the_real_one	rendering.screen.colour_grading
+engine/crates/nvengine-sky/src/weather/tests.rs::thick_clouds_make_the_air_that_of_the_weather_and_hide_the_sun	rendering.sky.clouds rendering.sky.sky_colours
+engine/crates/nvengine-wgpu-screen/src/air/tests.rs::thick_clouds_let_no_beam_through	rendering.sky.clouds

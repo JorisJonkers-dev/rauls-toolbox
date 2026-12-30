@@ -26,6 +26,6 @@ notes = "Bevy: light that goes through a surface, with a thickness and a bend [d
 [[item]]
 id = "wet_surfaces"
 title = "Makes roads and roofs dark and shiny while it rains"
-status = "deferred"
-reason = "Later: needs the weather in the picture and an answer on rain under a roof."
-notes = "Ours: darker colour and more gloss by how long it has rained, after Lagarde, Observe rainy world. Needs: rendering.sky.rain_and_snow, rendering.sky.rain_shelter, rendering.fine_surfaces.live_reflections."
+status = "partial"
+notes = "Ours: darker colour and more gloss by how long it has rained, after Lagarde, Observe rainy world. Built: on the ground and on things under the open sky, with a setting of its own. Missing: clouds and houses in the water that stands on the ground, rings of drops, plants and people, and what a wet road mirrors. Needs: rendering.sky.rain_and_snow, rendering.sky.rain_shelter, rendering.fine_surfaces.live_reflections."
+evidence = ["engine/crates/nvengine-render-wgpu/tests/picture/falls.rs#fn wet", "engine/crates/nvengine-places/src/falls/tests.rs#fn the_ground_gets_wet_and_dries_slowly_and_who_comes_finds_it_wet"]

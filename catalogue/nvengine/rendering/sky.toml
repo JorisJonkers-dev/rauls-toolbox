@@ -10,26 +10,29 @@ id = "sky_colours"
 title = "Colours the sky by the weather and the time of day"
 aliases = ["rendering.features.sky_weather"]
 status = "partial"
-notes = "Original: a weather gives ten kinds of colour, among them the upper and lower sky and the horizon, each for sunrise, day, sunset, night, noon and midnight [documented] GECK Wiki, GetWeatherRGBColor. RTX: sky and haze follow the clock and the weather, with own settings for the add-ons [documented] New Vegas RTX README and releases. Built: the sky of an example gets darker as the sun goes down. Missing: the weather, its colours from the plugins and a program that plays a game. Needs: Foundations: weather and climate records."
+notes = "Original: a weather gives ten kinds of colour, among them the upper and lower sky and the horizon, each for sunrise, day, sunset, night, noon and midnight [documented] GECK Wiki, GetWeatherRGBColor. RTX: sky and haze follow the clock and the weather, with own settings for the add-ons [documented] New Vegas RTX README and releases. Built: with the real sky off the air has the three colours of the weather by the times of the climate, on the model of the game; with it on, it gets darker as the sun goes down and has the colours of the weather under thick clouds. Missing: how the three colours mix is a [hypothesis] of specs/weather/weather-climate-and-day.md C45. Needs: Foundations: weather and climate records."
+evidence = ["engine/crates/nvengine-render-wgpu/tests/picture/dome.rs#fn of_the_original"]
 
 [[item]]
 id = "sun_and_moon"
 title = "Moves the sun and the moon across the sky by the clock"
 status = "partial"
-notes = "Original: a climate gives the hours of sunrise and sunset, which moons there are and how long a phase lasts [documented] GECK Wiki, GetClimateTraitNumeric. NUMOS: draws moon phases [documented] NUMOS README. Built: the sun and the moon stand where the clock of the game and the place in which it is set put them, and the moon has its phase. Missing: the climate of the plugins and a program that plays a game. Needs: rendering.sky.sky_colours."
-evidence = ["engine/crates/nvengine-render-wgpu/tests/picture/sky.rs#fn bodies"]
+notes = "Original: a climate gives the hours of sunrise and sunset, which moons there are and how long a phase lasts [documented] GECK Wiki, GetClimateTraitNumeric. NUMOS: draws moon phases [documented] NUMOS README. Built: the sun and the moon stand where the clock of the game and the place in which it is set put them, and the moon has its phase; with the real sky off both follow the climate, with the pictures of the game. Missing: where they stand and how wide they are is a [hypothesis] of specs/weather/weather-climate-and-day.md C47 and C48. Needs: rendering.sky.sky_colours."
+evidence = ["engine/crates/nvengine-render-wgpu/tests/picture/sky.rs#fn bodies", "engine/crates/nvengine-sky/src/of_files/tests.rs#fn the_sun_goes_from_the_east_over_the_south_to_the_west"]
 
 [[item]]
 id = "stars"
 title = "Shows the stars at night"
 status = "partial"
-notes = "Original: a weather gives a colour for the stars [documented] GECK Wiki, GetWeatherRGBColor. NUMOS: draws stars and the Milky Way [documented] NUMOS README. Built: in an example, the real stars come out as the sun goes down. Missing: the colour that a weather gives them and a program that plays a game. Needs: rendering.sky.sky_colours."
+notes = "Original: a weather gives a colour for the stars [documented] GECK Wiki, GetWeatherRGBColor. NUMOS: draws stars and the Milky Way [documented] NUMOS README. Built: the real stars come out as the sun goes down; with the real sky off those of the model that the climate names, in the colour of the weather. Missing: when they come out is a [hypothesis] of specs/weather/weather-climate-and-day.md C49. Needs: rendering.sky.sky_colours."
+evidence = ["engine/crates/nvengine-sky/src/of_files/tests.rs#fn at_night_the_moon_has_the_picture_of_its_phase_and_hides_the_stars"]
 
 [[item]]
 id = "clouds"
 title = "Moves layers of clouds at the speed that the weather sets"
-status = "missing"
-notes = "Original: there are four layers, each with a texture, a colour and a speed [documented] GECK Wiki, GetWeatherTexture and GetWeatherTraitNumeric. RTX: draws volumetric clouds; the 1.3.0 presets made them 12 to 30 percent cheaper [documented] press article, see the note. Needs: rendering.sky.sky_colours."
+status = "partial"
+notes = "Original: there are four layers, each with a texture, a colour and a speed [documented] GECK Wiki, GetWeatherTexture and GetWeatherTraitNumeric. RTX: draws volumetric clouds; the 1.3.0 presets made them 12 to 30 percent cheaper [documented] press article, see the note. Built: the layers of the weather that is on, on the shapes of the model of the game, in front of the sun, the moon and the stars. Missing: which way and how fast they move and how a colour counts are a [hypothesis] of specs/weather/weather-climate-and-day.md C41, C43 and C44. Needs: rendering.sky.sky_colours."
+evidence = ["engine/crates/nvengine-render-wgpu/tests/picture/clouds.rs#fn over_the_sky"]
 
 [[item]]
 id = "weather_choice"
@@ -40,8 +43,9 @@ notes = "Original: a climate lists weathers with a chance, and a region can brin
 [[item]]
 id = "weather_change"
 title = "Blends from one weather to the next"
-status = "missing"
-notes = "Original: a weather gives the speed of the change [documented] GECK Wiki, GetWeatherTraitNumeric. Needs: rendering.sky.weather_choice."
+status = "partial"
+notes = "Original: a weather gives the speed of the change [documented] GECK Wiki, GetWeatherTraitNumeric. Built: the light, the fog, the colours of the picture and the clouds go from those of one weather to those of the next by the share that the simulation says. What falls and the lightning come and go with it. Missing: dust. Needs: rendering.sky.weather_choice."
+evidence = ["engine/crates/nvengine-sky/src/weather/clouds/tests.rs#fn while_a_weather_comes_both_have_their_clouds_and_the_shares_are_one", "engine/crates/nvengine-sky/src/weather/tests.rs#fn the_light_is_that_of_the_weather_where_the_camera_is"]
 
 [[item]]
 id = "weather_by_script"
@@ -52,34 +56,37 @@ notes = "Original: [documented] GECK Wiki, ForceClimate and GetCurrentWeather. N
 [[item]]
 id = "rain_and_snow"
 title = "Lets rain, snow and dust fall when the weather brings them"
-status = "missing"
-notes = "Original: a weather names a model for what falls and when it fades in and out [documented] GECK Wiki, GetWeatherPrecipitationModel and GetWeatherTraitNumeric; the rain was flat and looked wrong when looking up or down [documented] Viva New Vegas, visuals, on 3D Rain. Needs: rendering.sky.weather_change, rendering.effects.particles."
+status = "partial"
+notes = "Original: a weather names a model for what falls and when it fades in and out [documented] GECK Wiki, GetWeatherPrecipitationModel and GetWeatherTraitNumeric; the rain was flat and looked wrong when looking up or down [documented] Viva New Vegas, visuals, on 3D Rain. No weather of the two games names a model [observed] specs/observations/what-falls-counted.md. Built: drops and flakes of our own in a weather of the class rainy or snow, with the wind and the light of the place, off at first and on in the style Enhanced. Missing: the model that a mod names, dust, splashes and sound; how the two numbers count is a [hypothesis] of specs/weather/weather-climate-and-day.md C51. Needs: rendering.sky.weather_change, rendering.effects.particles."
+evidence = ["engine/crates/nvengine-render-wgpu/tests/picture/falls.rs#fn from_the_sky", "engine/crates/nvengine-sky/src/weather/storm/tests.rs#fn what_falls_comes_and_goes_when_the_record_says"]
 
 [[item]]
 id = "distance_fog"
 title = "Thickens the fog with distance, for day and for night"
-status = "missing"
-notes = "Original: a weather gives a near and a far distance and a power for day and night; a room has its own fog and a distance where drawing ends [documented] GECK Wiki, GetWeatherTraitNumeric and GetInteriorLightingTraitNumeric. RTX: open desert is hazier and rooms stay clear [documented] New Vegas RTX releases. Needs: rendering.sky.sky_colours, rendering.lighting.room_light."
+status = "partial"
+notes = "Original: a weather gives a near and a far distance and a power for day and night; a room has its own fog and a distance where drawing ends [documented] GECK Wiki, GetWeatherTraitNumeric and GetInteriorLightingTraitNumeric. RTX: open desert is hazier and rooms stay clear [documented] New Vegas RTX releases. Built: rooms have theirs, and outside there is that of the weather by the time of the day, on the land, on the things and at the horizon of the sky. Missing: when the numbers for the night count and how the power is meant are a [hypothesis] of specs/weather/weather-climate-and-day.md C38, and nothing ends where the fog hides all. Needs: rendering.sky.sky_colours, rendering.lighting.room_light."
+evidence = ["engine/crates/nvengine-render-wgpu/tests/picture/sky.rs#fn in_the_fog"]
 
 [[item]]
 id = "sun_glare"
 title = "Shows glare when the player looks toward the sun"
-status = "missing"
-notes = "Original: a weather sets its strength [documented] GECK Wiki, GetWeatherTraitNumeric; its texture was lost after the player visited a cell [documented] specs/original-faults/engine-bugs-jip-jg-ttw.md C30. Needs: rendering.sky.sun_and_moon, physics.queries.first_hit."
+status = "partial"
+notes = "Original: a weather sets its strength [documented] GECK Wiki, GetWeatherTraitNumeric; its texture was lost after the player visited a cell [documented] specs/original-faults/engine-bugs-jip-jg-ttw.md C30. Built: with the real sky off the picture of the glare is around the sun, as strong as the weather says and weaker the less is seen of the sun, a [hypothesis] of specs/weather/weather-climate-and-day.md C53. The real sun has the same. Missing: it is behind the land, and it does not get stronger when one looks at the sun. Needs: rendering.sky.sun_and_moon."
+evidence = ["engine/crates/nvengine-sky/src/of_files/tests.rs#fn by_day_there_are_the_sun_and_its_glare_and_no_night", "engine/crates/nvengine-render-wgpu/tests/picture/dome.rs#fn the_glare_of_a_sun_that_is_hidden"]
 
 [[item]]
 id = "lightning"
 title = "Flashes lightning in a storm"
-status = "deferred"
-reason = "Later: a storm is readable without it."
-notes = "Original: a weather gives a frequency, a fade and a colour [documented] GECK Wiki, GetWeatherTraitNumeric. NUMOS: draws lightning in clouds [documented] NUMOS README. Needs: rendering.sky.weather_change."
+status = "partial"
+notes = "Original: a weather gives a frequency, a fade and a colour [documented] GECK Wiki, GetWeatherTraitNumeric. NUMOS: draws lightning in clouds [documented] NUMOS README. Built: flashes on the clouds and the land in the colour of the weather, never more than two in a second, with a switch beside the other ones for comfort, and off with less motion. Missing: a bolt, thunder, and the flash of a script; when flashes come, how long they last and what they light is a [hypothesis] of specs/weather/weather-climate-and-day.md C52. Needs: rendering.sky.weather_change."
+evidence = ["engine/crates/nvengine-places/src/clouds/tests.rs#fn a_storm_lights_the_clouds_up_for_a_moment_unless_the_player_wants_none"]
 
 [[item]]
 id = "rain_shelter"
 title = "Keeps rain out from under a roof"
-status = "deferred"
-reason = "Later: depends on the answer to the observation."
-notes = "Original: that the original does this is [hypothesis], settled by standing under a roof in the rain. Needs: rendering.sky.rain_and_snow, physics.queries.first_hit."
+status = "partial"
+notes = "Original: that the original does this is [hypothesis], settled by standing under a roof in the rain. Built: how high the solid shapes around the camera are at each half metre, looked at beside the game, and no drop and no wet ground below that. Missing: a roof without a solid shape, such as a cloth or the crown of a tree. Needs: rendering.sky.rain_and_snow, physics.queries.first_hit."
+evidence = ["engine/crates/nvengine-render-wgpu/tests/picture/falls.rs#fn ends_at_a_roof", "engine/crates/nvengine-places/src/falls/tests.rs#fn the_roofs_go_along_with_the_camera_while_it_rains", "crates/nvsim-game/tests/living/ahead.rs#fn a_program_knows_what_stands_around_a_place"]
 
 [[item]]
 id = "modern_sky"

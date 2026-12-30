@@ -2,12 +2,16 @@
 
 //! Trees as two crossed pictures, and the light that comes through leaves.
 
+use bevy::app::Update;
+use bevy::ecs::schedule::IntoScheduleConfigs;
+use bevy::ecs::system::ResMut;
 use bevy::light::DirectionalLight;
 use bevy::math::{Rect, Vec2, Vec3};
 use bevy::transform::components::Transform;
 use nvengine_settings::SettingValue;
 use nvengine_wgpu_plants::FOLIAGE_QUALITY;
 use nvengine_wgpu_seam::alone::SIDE;
+use nvengine_wgpu_seam::{PartSystems, ViewValues};
 
 use super::meadow::{CARD, CLEFT, CONE, Meadow, SLOPE, TREES, at, seen, tuft};
 
@@ -185,12 +189,34 @@ pub fn against_the_sun() {
 
 /// The two pictures of a tree are not both there when it is seen from one side. Its shadow has to be there all the same.
 pub fn with_its_shadow() {
+    let [open, shaded] = in_the_open_and_shaded(1200.0, 0.0);
+    assert!(
+        shaded + 15 < open,
+        "{open} in the sun and {shaded} behind the tree"
+    );
+}
+
+/// The light that clouds send down is on grass in the open, and where the sun does not come it does not come either. This sun gives
+/// nearly no light of its own, and the clouds eight times as much as is around.
+pub fn under_clouds() {
+    let [open, shaded] = in_the_open_and_shaded(0.01, 8.0);
+    assert!(
+        shaded + 15 < open,
+        "{open} under the clouds and {shaded} behind the tree"
+    );
+}
+
+/// How bright a tuft is with nothing before the sun, and how bright with a tree there. `above` is how much light the clouds send
+/// down, for each part of that around.
+fn in_the_open_and_shaded(illuminance: f32, above: f32) -> [u32; 2] {
     let mut meadow = Meadow::new();
     meadow.place().light.as_mut().unwrap().around *= 0.1;
+    let send_down = move |mut values: ResMut<'_, ViewValues>| values.above = values.around * above;
+    meadow.app.add_systems(Update, send_down.after(PartSystems));
     // The sun is on the right, so it sees the tree from another side than the camera.
     let to_sun = Vec3::new(1.0, 0.5, 0.3);
     let sun = DirectionalLight {
-        illuminance: 1200.0,
+        illuminance,
         shadow_maps_enabled: true,
         ..DirectionalLight::default()
     };
@@ -204,8 +230,5 @@ pub fn with_its_shadow() {
     let open = at(&meadow.picture(Vec3::ZERO), column, SIDE / 2)[0];
     meadow.tree(Rect::new(0.0, 0.0, 0.5, 1.0));
     let shaded = at(&meadow.picture(Vec3::ZERO), column, SIDE / 2)[0];
-    assert!(
-        u32::from(shaded) + 15 < u32::from(open),
-        "{open} in the sun and {shaded} behind the tree"
-    );
+    [open, shaded].map(u32::from)
 }

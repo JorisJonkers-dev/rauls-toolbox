@@ -3,11 +3,14 @@
 //! The systems without a graphics card: what they make is read from the entities.
 
 use std::ops::Range;
+use std::sync::Arc;
 
 use bevy::ecs::query::Added;
 use nvdata_resolve::FormId;
-use nvengine_render::place::{FogState, SpotState};
-use nvengine_render::{RenderBackend, SceneFrame};
+use nvengine_render::place::{FogState, SpotState, WallsState};
+use nvengine_render::{RenderBackend, SceneFrame, SkyState};
+use nvengine_settings::SettingValue;
+use nvengine_testkit::made_up_sky;
 
 use super::*;
 
@@ -22,7 +25,8 @@ impl Lighting {
     fn new() -> Self {
         let mut app = App::new();
         let backend = WgpuBackend::default();
-        app.init_resource::<ViewValues>();
+        app.init_resource::<ViewValues>()
+            .init_resource::<WallValues>();
         add(&mut app, &backend);
         add_sun(&mut app);
         let frame = SceneFrame::default();
@@ -78,6 +82,7 @@ fn lamp(radius: f32) -> LampState {
         exponent: 1.5,
         shadow: false,
         spot: None,
+        walls: None,
     }
 }
 
@@ -269,6 +274,59 @@ fn the_light_of_a_room_takes_the_place_of_the_other_one_and_throws_no_shadow() {
 }
 
 #[test]
+fn thick_clouds_take_up_to_half_of_the_sun_and_two_thirds_of_that_come_from_above() {
+    let mut lighting = Lighting::new();
+    let from = Vec3::new(0.8, 0.6, 0.0);
+    let light = LightState {
+        from,
+        direct: Vec3::splat(1000.0),
+        around: Vec3::splat(50.0),
+    };
+    // The strength of the sun, and what the clouds and the sun without them give to level ground.
+    let mut under = |spread: f32, is_soft: bool, is_of_weather: bool, in_a_room: bool| {
+        let mut settings = lighting.app.world_mut().resource_mut::<Settings>();
+        settings
+            .set(SOFT_UNDER_CLOUDS.name(), SettingValue::Bool(is_soft))
+            .unwrap();
+        lighting.frame(|frame| {
+            let sky = SkyState {
+                light,
+                clear: 0.0,
+                spread,
+                is_of_weather,
+                ..made_up_sky()
+            };
+            frame.sky = Some(Arc::new(sky));
+            frame.place.light = in_a_room.then_some(light);
+        });
+        let view = *lighting.app.world().resource::<ViewValues>();
+        let (strength, seen_from, _) = lighting.sun();
+        assert!(seen_from.distance(from) < 1e-5);
+        (strength, view.above, on_level(light, &view).x)
+    };
+    // The option is off, or no cloud spreads anything, whatever hides the sun.
+    for (spread, is_soft) in [(1.0, false), (0.5, false), (0.0, true)] {
+        let (strength, above, _) = under(spread, is_soft, true, false);
+        assert_eq!((strength, above), (1000.0, Vec3::ZERO));
+    }
+    for is_of_weather in [false, true] {
+        for (spread, strength) in [(0.2, 900.0), (1.0, 500.0)] {
+            let (left, above, level) = under(spread, true, is_of_weather, false);
+            assert!((left - strength).abs() < 0.01, "{left} of {strength}");
+            let expected = level * (1000.0 - strength) / 1000.0 * 2.0 / 3.0;
+            assert!((above - expected).abs().max_element() < 0.01, "{above}");
+        }
+    }
+    // The number of the sun gets less with the angle, so level ground has less of its light than by the angle alone.
+    let [light, number] = [false, true].map(|of_weather| under(1.0, true, of_weather, false).2);
+    assert!((light - 1000.0 * from.y / PI).abs() < 0.01, "{light}");
+    assert!(number < 0.9 * light, "{number} of {light}");
+    // The clouds of the sky are nothing to a room.
+    let (strength, above, _) = under(1.0, true, true, true);
+    assert_eq!((strength, above), (1000.0, Vec3::ZERO));
+}
+
+#[test]
 fn a_part_finds_the_values_of_its_frame() {
     let mut lighting = Lighting::new();
     let fog = FogState {
@@ -289,4 +347,51 @@ fn light_is_a_colour_and_a_strength() {
     assert_eq!(strength, 100.0);
     assert_eq!(colour, LinearRgba::rgb(0.5, 1.0, 0.25).into());
     assert_eq!(apart(Vec3::ZERO).1, 0.0);
+}
+
+/// `light.wesl` finds the map of a lamp by the number that stands in the place of what only shadows of Bevy need.
+#[test]
+fn a_lamp_with_walls_has_the_number_of_its_map_and_loses_it_with_them() {
+    let walls = |share: f32| WallsState {
+        far: vec![7; usize::from(WallsState::SIDE).pow(2)].into(),
+        share,
+    };
+    let mut lighting = Lighting::new();
+    let mut marks = |bulb: LampState, spot: LampState| {
+        lighting.frame(|frame| {
+            set(frame, 1, bulb);
+            set(frame, 2, spot);
+        });
+        let world = lighting.app.world_mut();
+        let bulb = world.query::<&PointLight>().single(world).unwrap();
+        let bulb = bulb.shadow_depth_bias;
+        let spot = world.query::<&SpotLight>().single(world).unwrap();
+        [bulb, spot.shadow_depth_bias]
+    };
+    let plain = [
+        PointLight::DEFAULT_SHADOW_DEPTH_BIAS,
+        SpotLight::DEFAULT_SHADOW_DEPTH_BIAS,
+    ];
+    let with = |lamp: LampState, share: Option<f32>| LampState {
+        walls: share.map(walls),
+        ..lamp
+    };
+    let cone = LampState {
+        shadow: false,
+        ..cone(1.0)
+    };
+    assert_eq!(marks(lamp(4.0), cone.clone()), plain);
+    let half = [Some(0.5), Some(1.0)];
+    let both = |[bulb, spot]: [Option<f32>; 2]| (with(lamp(4.0), bulb), with(cone.clone(), spot));
+    let (bulb, spot) = both(half);
+    assert_eq!(marks(bulb, spot), [1.25, 2.5]);
+    let (bulb, spot) = both([None, Some(0.0)]);
+    assert_eq!(marks(bulb, spot), [plain[0], 2.0]);
+    // A spot with shadows of Bevy has what Bevy needs there.
+    let (_, spot) = both([None, Some(1.0)]);
+    let spot = LampState {
+        shadow: true,
+        ..spot
+    };
+    assert_eq!(marks(lamp(4.0), spot), plain);
 }

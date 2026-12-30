@@ -5,7 +5,7 @@
 use std::f32::consts::{FRAC_PI_2, PI};
 use std::time::Duration;
 
-use bevy::color::{ColorToComponents, LinearRgba, Srgba};
+use bevy::color::{ColorToComponents, LinearRgba, Mix, Srgba};
 use bevy::math::{DVec3, Quat, Vec2, Vec3};
 use nvdata_land::write::{Heights, encode_atxt, encode_vhgt, encode_vtxt};
 use nvdata_testkit::plugin_file::{GroupSpec, PluginFile, RecordSpec};
@@ -271,21 +271,25 @@ pub fn mixed(shown: &mut Shown) {
     let camera = down(Vec3::new(CELL / 2.0, 70.0, -CELL / 2.0));
     shown.go(Space::World(id(1, CHART)), camera);
     let picture = shown.picture();
-    let linear = |[red, green, blue, _]: [u8; 4]| {
-        let colour = LinearRgba::from(Srgba::rgb_u8(red, green, blue));
-        Vec3::from_slice(&colour.to_f32_array())
-    };
+    let numbers =
+        |[red, green, blue, _]: [u8; 4]| Vec3::from([red, green, blue].map(f32::from)) / 255.0;
     // A point of the grid of the cell, from the west and from the south.
     let at = |x: f32, y: f32| {
         let place = Vec3::new(x, 0.0, -y) * CELL / 32.0;
-        linear(pixel(&picture, seen(&camera, place)))
+        numbers(pixel(&picture, seen(&camera, place)))
     };
-    let plain = at(24.0, 24.0);
+    let plain = [126, 118, 102, 0];
     // All of the cell faces up, so the light is the same everywhere.
-    let light = plain / linear([126, 118, 102, 0]);
-    let yellow = light * linear([250, 220, 40, 0]);
+    let light = at(24.0, 24.0) / numbers(plain);
+    let as_light = |colour| {
+        let [red, green, blue] = numbers(colour).to_array();
+        LinearRgba::from(Srgba::rgb(red, green, blue))
+    };
     let check = |x: f32, y: f32, opacity: f32| {
-        let (is, expected) = (at(x, y), plain.lerp(yellow, opacity));
+        // The textures are mixed as light, and the number of what comes out is multiplied with that of the light.
+        let mixed = Srgba::from(as_light(plain).mix(&as_light([250, 220, 40, 0]), opacity));
+        let expected = light * Vec3::from(mixed.to_f32_array_no_alpha());
+        let is = at(x, y);
         assert!(
             is.distance(expected) < 0.02,
             "{x}, {y}: {is} and not {expected}"

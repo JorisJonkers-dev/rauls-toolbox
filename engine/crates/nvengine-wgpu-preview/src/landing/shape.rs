@@ -6,6 +6,8 @@ use bevy::asset::RenderAssetUsages;
 use bevy::math::{Quat, Vec3};
 use bevy::mesh::{Indices, Mesh, PrimitiveTopology};
 
+use super::block::Block;
+
 /// A mesh that is being put together.
 #[derive(Debug, Default)]
 pub struct Shape {
@@ -13,11 +15,19 @@ pub struct Shape {
     normals: Vec<[f32; 3]>,
     uv: Vec<[f32; 2]>,
     corners: Vec<u32>,
+    /// What stops light, one for each box and each flat piece.
+    pub blocks: Vec<Block>,
 }
 
 impl Shape {
     /// A flat piece with four corners, against the clock as seen from its front. `metres` is how much of the texture a metre is.
     pub fn quad(&mut self, corners: [Vec3; 4], metres: f32) -> &mut Self {
+        let [a, b, _, d] = corners;
+        self.blocks.push(Block::flat([a, b, d]));
+        self.side(corners, metres)
+    }
+
+    fn side(&mut self, corners: [Vec3; 4], metres: f32) -> &mut Self {
         let [a, b, _, d] = corners;
         let (across, up) = ((b - a).normalize_or_zero(), (d - a).normalize_or_zero());
         let normal = across.cross(up).normalize_or_zero();
@@ -37,7 +47,7 @@ impl Shape {
 
     /// A flat piece with all of the texture on it, once. It takes the light like the ground below it, as leaves do from all sides.
     pub fn whole(&mut self, corners: [Vec3; 4]) -> &mut Self {
-        self.quad(corners, 1.0);
+        self.side(corners, 1.0);
         let last = self.uv.len() - 4;
         self.uv[last..].copy_from_slice(&[[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]]);
         self.normals[last..].fill([0.0, 1.0, 0.0]);
@@ -47,6 +57,7 @@ impl Shape {
     /// A box with this middle and these sides, turned.
     pub fn block(&mut self, middle: Vec3, sides: Vec3, turned: Quat, metres: f32) -> &mut Self {
         let half = sides / 2.0;
+        self.blocks.push(Block::new(middle, half, turned));
         let at = |x: f32, y: f32, z: f32| middle + turned * (half * Vec3::new(x, y, z));
         for [a, b, c, d] in [
             [[-1., -1., 1.], [1., -1., 1.], [1., 1., 1.], [-1., 1., 1.]],
@@ -71,7 +82,7 @@ impl Shape {
                 [-1., -1., 1.],
             ],
         ] {
-            self.quad([a, b, c, d].map(|[x, y, z]| at(x, y, z)), metres);
+            self.side([a, b, c, d].map(|[x, y, z]| at(x, y, z)), metres);
         }
         self
     }
@@ -106,7 +117,7 @@ impl Shape {
                 at(next, above, high),
                 at(side, above, high),
             ];
-            self.quad(corners, 1.0);
+            self.side(corners, 1.0);
         }
         self
     }

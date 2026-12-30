@@ -8,7 +8,7 @@ status: draft
 
 ## Scope
 
-What the records of weathers, climates and regions say, which weather is on at a place, how one becomes the next, the wind, day and night by the climate, and the phase of the moon. The functions of the script extenders are in [jip-textures-water-weather-worldspace](../script/jip-textures-water-weather-worldspace.md), [jip-challenge-class-climate](../script/jip-challenge-class-climate.md) and [johnnyguitar-sound-and-weather](../script/johnnyguitar-sound-and-weather.md), and are not repeated here. Of how a weather looks only its light is here, not its sky, its clouds and its fog. The clock is in [time-and-cell-reset](../world/time-and-cell-reset.md).
+What the records of weathers, climates and regions say, which weather is on at a place, how one becomes the next, the wind, day and night by the climate, and the phase of the moon. The functions of the script extenders are in [jip-textures-water-weather-worldspace](../script/jip-textures-water-weather-worldspace.md), [jip-challenge-class-climate](../script/jip-challenge-class-climate.md) and [johnnyguitar-sound-and-weather](../script/johnnyguitar-sound-and-weather.md), and are not repeated here. Of how a weather looks its light, its fog, its clouds, its sky, what falls and its lightning are here. The clock is in [time-and-cell-reset](../world/time-and-cell-reset.md).
 
 ## Claims
 
@@ -28,10 +28,10 @@ What the records of weathers, climates and regions say, which weather is on at a
 
 ### C2
 
-- claim: How many times a weather has follows from the length of its colours, and a plugin for New Vegas can hold weathers with four. In such a weather the day stands for high noon and the night for midnight, also for the modifiers of the image space.
+- claim: How many times a weather has follows from the length of its colours, and a plugin for New Vegas can hold weathers with four. In such a weather the day stands for high noon and the night for midnight, also for the modifiers of the image space. So it is where a weather with six times has black light around at one of these two (C37).
 - tag: hypothesis
 - source: none
-- method: the request weather-times-of-day
+- method: the request light-of-a-weather, its fourth step. With the rule a night in the Mojave is as light at midnight as an hour after dusk, and without it the picture is black.
 - tried: rung 1: the pages of the record for the two games give six and four, and neither says what the other game does with its neighbour.
 - date: 2026-12-26
 - by: JorisJonkers-dev
@@ -456,7 +456,7 @@ What the records of weathers, climates and regions say, which weather is on at a
 
 ### C36
 
-- claim: Outside a surface shows its own colour multiplied by the sum of two: the light around, and the sunlight as far as the sun falls on it straight. All of it is counted in the numbers that the files and the screen have, with 1 for the byte 255, and the sum may be more than 1. So the colours of a surface in full sun are drawn darker than it is seen.
+- claim: Outside a surface shows its own colour multiplied by the sum of two: the light around, and the sunlight as far as the sun falls on it straight. All of it is counted in the numbers that the files and the screen have, with 1 for the byte 255, and the sum may be more than 1. So the colours of a surface in full sun are drawn darker than it is seen. At night the sunlight of the weather is that of the moon.
 - tag: hypothesis
 - source: none
 - method: the request light-of-a-weather. The files of both games fit it: at 10:00 the two colours of the main weather add up to 1.05 on level ground in New Vegas and to 1.38 in Fallout 3, and the textures of dry ground there have means of 71 to 105 of 255.
@@ -466,14 +466,225 @@ What the records of weathers, climates and regions say, which weather is on at a
 - confidence: low
 - falsified-by: A white card in a made-up weather that shows another number than the sum, or a sum above 1 that is cut off before the colour of the surface is multiplied by it.
 
+### C37
+
+- claim: Every weather of Fallout 3 has four times of the day. Of the 98 weathers of New Vegas and its add-ons 90 have six and 8 have four. Of those 90, 67 have black light around at midnight and 29 at noon, and where midnight has light it is mostly that of the night. In both games as one all 109 have six, 42 of them with black light around at midnight and 6 at noon.
+- tag: observed
+- source: observation:weather-times-of-day
+- method: counted in the plugins of both games, read as data; the numbers are in the observation
+- tried: rung 1: the pages of the record for the two games give six and four, and say nothing of a time that nobody filled in.
+- date: 2026-12-27
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: Another count of the same plugins.
+
+### C38
+
+- claim: Outside, every surface fades into the colour that the weather has for the fog at this time of the day, by its distance from the camera, with the near and the far distance and the power for the day from the morning to the evening and with those for the night at night. A weather whose far distance is 0 has no fog.
+- tag: hypothesis
+- source: none
+- method: the request fog-curve. The page names the colour and the two sets of three numbers and says nothing of when each of them counts.
+- tried: rung 1: the page of the record, https://tes5edit.github.io/fopdoc/FalloutNV/Records/WTHR.html.
+- date: 2026-12-27
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A white card in a made-up weather with a red fog by day and thin air at night that keeps its fog after sunset, or that has the fog of the night in the evening.
+
+### C39
+
+- claim: In both games played as one, 6 of the 109 weathers have no fog by day and 5 none at night: both distances are 0. In half of them the fog of the day ends within 50,000 units, and in a fourth within 16,000. The power is from 0.2 to 1, and most have 0.4 to 0.6.
+- tag: observed
+- source: observation:weather-times-of-day
+- method: counted in the plugins of both games, read as data
+- tried: rung 1: the page of the record gives no usual values.
+- date: 2026-12-27
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: Another count of the same plugins.
+
+### C40
+
+- claim: The fog outside is mixed with what is behind it in the numbers that the files and the screen have, with 1 for the byte 255, as in a room (claim C34 of [rooms-and-lamps](../light/rooms-and-lamps.md)). So half of the way into the fog shows the number in the middle between the two.
+- tag: hypothesis
+- source: none
+- method: the request fog-curve
+- tried: rung 1: the page of the record names the colour, the two distances and the power, and gives no curve.
+- date: 2026-12-27
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A black card in half of a grey fog of 128 that shows another number than 64.
+
+### C41
+
+- claim: The four layers of clouds of a weather are on four parts of one model of the game, in the order of the four pictures in the record: a dome, two rings of cards at the horizon, and a flatter dome. How thick a layer is at a place is the alpha of the corners times that of the picture.
+- tag: hypothesis
+- source: none
+- method: the request clouds-of-a-weather. The model has four parts, and only the pictures of the second and the third field have the two rows that the cards of the rings take (C42).
+- tried: rung 1: the page of the record names no model; rung 2: the models and the pictures, read as data.
+- date: 2026-12-27
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A made-up weather with one picture whose clouds are seen on another shape than the one with its number.
+
+### C42
+
+- claim: In both games the model of the clouds has four parts, and they are the same. Two are domes and two are rings of cards. Of 109 weathers, those whose second or third layer is not all but clear have a picture of two rows there, but for one, and none has such a picture in the first or the last layer. The corners of all four have an alpha that goes to 0 at an edge, and their block does not have the flag by which it counts elsewhere.
+- tag: observed
+- source: observation:shapes-of-the-sky
+- method: counted in the archives and the plugins of both games, read as data
+- tried: rung 1: the page of the record says nothing of a shape.
+- date: 2026-12-27
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: Another count of the same files.
+
+### C43
+
+- claim: A picture of clouds moves along its width, always to the same side, by the byte of its speed divided by 2550 as a part of its width in each second of real time.
+- tag: hypothesis
+- source: none
+- method: the request clouds-of-a-weather. The page divides the byte by 2550 and gives neither a unit nor a side.
+- tried: rung 1: the page of the record, https://tes5edit.github.io/fopdoc/FalloutNV/Records/WTHR.html.
+- date: 2026-12-27
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A layer with the byte 255 that does not move a tenth of its width in a second, or that turns with the wind.
+
+### C44
+
+- claim: A layer of clouds shows the number of its picture multiplied by the number of its colour for the time of the day, and is in front of the sun, the moons and the stars. Where it is thin, the number on the screen is between its own and that of the sky, by how thick it is. While one weather goes over into another, a layer goes from the one picture to the other and is never thinner on the way than both.
+- tag: hypothesis
+- source: none
+- method: the request clouds-of-a-weather
+- tried: rung 1: the page of the record names a colour for each layer and time.
+- date: 2026-12-27
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A white picture with a grey colour that shows white, a star before a thick cloud, a half thick part whose number is not halfway, or a blue sky for a moment between two grey ones.
+
+### C45
+
+- claim: The sky behind the clouds is one model of the game, a dome around the camera. Its corners are coloured, and the colour of a place is the sum of the three colours that the weather has for the sky, each multiplied with a part of that corner: red counts for the colour at the horizon, green for the low one and blue for the one above. They are added in the numbers that the files and the screen have. At the horizon the sky goes over into the fog.
+- tag: hypothesis
+- source: none
+- method: the request sky-of-the-files. The three parts follow each other from the horizon to the top in the order of the names of the three colours (C46).
+- tried: rung 1: the page of the record names the colours and no place on the sky; rung 2: the model, read as data.
+- date: 2026-12-27
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A made-up weather with red, green and blue as its three colours whose sky does not have them in this order, or in other shares than the corners.
+
+### C46
+
+- claim: In both games every climate but three has the same moon, the one of the higher bit, and a phase of 3 days. For the moon called Masser the archives have eight pictures, one for each phase, and for the other one none with a phase. The moon itself has three tenths of the width of such a picture, and a glow around it the rest. The model of the air has red corners at the horizon, green above them and blue ones towards the top; in Fallout 3 the three parts are 1 together, and in New Vegas they go down to 0.6 at the top.
+- tag: observed
+- source: observation:sky-of-the-files-counted
+- method: counted in the plugins and the archives of both games, read as data
+- tried: rung 1: the page of the record names a byte for the moons and no picture.
+- date: 2026-12-27
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: Another count of the same files.
+
+### C47
+
+- claim: The sun goes in an even circle from the east to the west, from the beginning of its rising to the end of its setting. It begins and ends 7 degrees below the horizon and is 7 degrees to the south of straight up in the middle. Its picture is 750 units wide at a distance of 800, and that of its glare 800. Both are added to the numbers of the sky, multiplied with the colour that the weather has for the sun, and the glare also with its share of 255 in the weather.
+- tag: hypothesis
+- source: none
+- method: the request sky-of-the-files. The numbers are settings of both games that hold 800, -100 and -100 for three axes of the sun, and 750 and 800 for two sizes. What they mean is taken from their names.
+- tried: rung 1: no page that can be read says where the sun stands.
+- date: 2026-12-27
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A shadow at noon that does not point north, or a sun that stands still on the horizon while it rises, or has another width.
+
+### C48
+
+- claim: At night one moon goes the same way as the sun by day, from the end of the setting to the beginning of the rising. It has the picture of its phase (C32), 85 units wide at a distance of 800. It is not there below 20 degrees above the horizon and whole from 35 degrees on, and its dark part hides the stars. The light that comes from one side at night comes from it.
+- tag: hypothesis
+- source: none
+- method: the request sky-of-the-files. The settings of both games hold 85 for the size of the moon Masser and 35 and 20 degrees for where its fading begins and ends. Which moon the bit of a climate means is claim C9.
+- tried: rung 1: search extracts of pages about mods say that the moon of Fallout 3 gets larger with that size and other pictures of that moon change it.
+- date: 2026-12-27
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A moon that is seen just above the horizon, or by day, or whose picture does not change with the phase.
+
+### C49
+
+- claim: The colours of a weather follow the four times of the climate. In the middle of the rising are those of the sunrise and at its end those of the day, in the middle of the day those of noon, in the middle of the setting those of the sunset and at its end those of the night, and in the middle of the night those of midnight. The stars are there as far as it is night, and by day there are none whatever colour the weather has for them.
+- tag: hypothesis
+- source: none
+- method: the request sky-of-the-files. 72 of 109 weathers have white stars by day.
+- tried: rung 1: a search extract of https://cs.uesp.net/wiki/Climates, a page about an older game of the same maker, says that the model of the night sky comes while the sun sets and goes while it rises. The page itself refuses to be read.
+- date: 2026-12-27
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: Stars at noon, or a sunrise whose colours are strongest at its beginning or its end.
+
+**What falls, and lightning**
+
+### C50
+
+- claim: Of the 109 weathers of both games in one none names a model of what falls. Two have the class rainy and one the class snow. 17 of the class cloudy have numbers for what falls and 20 for lightning.
+- tag: observed
+- source: observation:what-falls-counted
+- method: counted in the plugins of both games, read as data
+- tried: rung 1: the page of the record names the field of the model, and not which weathers have one.
+- date: 2026-12-28
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: Another count of the same files.
+
+### C51
+
+- claim: It rains in a weather of the class rainy and snows in one of the class snow, and in no other one. The two bytes of what falls are parts of 255 of the change from one weather to the next. When the weather comes, nothing falls up to the first of them, and then evenly more up to the end of the change. When it goes, evenly less falls up to the second. A second byte of 0 is no number, and then it goes up to the end of the change.
+- tag: hypothesis
+- source: none
+- method: the request what-falls
+- tried: rung 1: the pages of the record and of GetWeatherTraitNumeric call the two numbers where what falls begins to fade in and ends to fade out, and give no unit.
+- date: 2026-12-28
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: Rain in a weather of the class cloudy, or a shower that is whole before the change is over.
+
+### C52
+
+- claim: Lightning comes by itself in a weather of the class rainy only. The byte for how often it comes is a part of 255 of the most there can be, and its two other bytes count like those of what falls in C51. A flash lights the land and the clouds in the colour of the record.
+- tag: hypothesis
+- source: none
+- method: the request what-falls. That a script can make lightning only while it rains is claim C27.
+- tried: rung 1: the pages name the four values and say neither how many flashes a number means nor what a flash lights.
+- date: 2026-12-28
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A flash in a weather of the class cloudy, or a flash that leaves the land as dark as it was.
+
+### C53
+
+- claim: The less is seen of the sun, the weaker is its glare. Its share (C47) is multiplied with 0.25 and three quarters of the part of the sun that nothing hides. A sun that is hidden as a whole, behind a hill or below the horizon, has no glare.
+- tag: hypothesis
+- source: none
+- method: the request sun-glare-and-stars. Both games have the setting `fSunMinimumGlareScale` with the value 0.25, and what it scales is taken from its name.
+- tried: rung 1: no page that can be read says what the setting does.
+- date: 2026-12-28
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A glare around a wall that hides the whole sun, or one that gets smaller and not weaker.
+
 ## Open questions
 
 - Which weather comes when, and how fast: C12, C15, C16, C17 and C19. Request: [weather-choice](../observations/weather-choice.md).
-- How many times of the day a weather has in the files (C2). Request: [weather-times-of-day](../observations/weather-times-of-day.md).
+- What the game shows at noon and at midnight when a weather has no colours for them (C2). Request: [light-of-a-weather](../observations/light-of-a-weather.md).
+- Where the sun and the moon stand, how large they are and how the three colours of the sky lie on it (C45 and C47 to C49). Request: [sky-of-the-files](../observations/sky-of-the-files.md).
+- What becomes of the glare of a sun that is hidden (C53), and whether the stars turn in the course of a night. Request: [sun-glare-and-stars](../observations/sun-glare-and-stars.md).
 - The unit of the times of a climate (C8). Request: [climate-timing-unit](../observations/climate-timing-unit.md).
 - Where the direction of the wind comes from, and the unit of its speed (C5 and C29). Request: [wind-direction-rule](../observations/wind-direction-rule.md).
 - When the phase of the moon changes, how the record holds it, and when it is night (C9, C31 and C33). Request: [moon-phase-rule](../observations/moon-phase-rule.md).
 - What GetWindSpeed and GetCurrentWeatherPercent give, and in which unit. Their pages are not in the archive, so nothing answers them yet.
 - What ForceWeather does, and which function of the game lets go of a weather that a script has set. No page that was read says it, so ForceWeather has no row in the table of the script functions.
 - How the light around and the sunlight are added, and what the image space of a worldspace changes of them (C36). Request: [light-of-a-weather](../observations/light-of-a-weather.md).
+- How thick the fog is at a distance, when that of the night counts, and in which numbers it is mixed (C38 and C40). Request: [fog-curve](../observations/fog-curve.md).
+- On which shape a layer of clouds is, how fast and to which side it moves, and how it is coloured (C41, C43 and C44). Request: [clouds-of-a-weather](../observations/clouds-of-a-weather.md).
+- When it rains and snows, how the two bytes count, how many flashes the number of lightning means, how long one lasts and what it lights (C51 and C52). Request: [what-falls](../observations/what-falls.md).
 - What the harm by the sun of a weather does. No page that was read says it.
