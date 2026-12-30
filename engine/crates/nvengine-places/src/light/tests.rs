@@ -670,7 +670,8 @@ fn a_lamp_that_somebody_carries_shines_where_he_is_and_to_all_sides() {
     let at = Vec3::new(3.0, 1.5, -2.0);
     let light = carried(forms, id(0, 0x20), at).expect("it is a lamp");
     assert_eq!((light.place, light.radius), (at, 10.0));
-    assert_eq!(light.colour, Vec3::new(0.5, 0.0, 0.5));
+    // As with a lamp that hangs, half of its strength is half of the number of its colour.
+    assert_eq!(light.colour, Vec3::new(half(), 0.0, half()));
     assert!(!light.shadow && light.spot.is_none());
     assert!(carried(forms, id(0, 0x21), at).is_none());
 }
