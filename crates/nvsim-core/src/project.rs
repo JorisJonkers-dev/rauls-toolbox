@@ -223,7 +223,11 @@ impl<E> WorldState<E> {
     }
 
     /// What happened since this tick, which the store remembers. `beside` has the forms with a mark in a store beside it.
-    fn delta_since<P: Projection>(&self, since: Tick, beside: Vec<FormId>) -> ProjectionDelta<P::Row> {
+    fn delta_since<P: Projection>(
+        &self,
+        since: Tick,
+        beside: Vec<FormId>,
+    ) -> ProjectionDelta<P::Row> {
         let mut delta = self.nothing();
         let stores = self.stores();
         let store = stores.get(P::STORE);
