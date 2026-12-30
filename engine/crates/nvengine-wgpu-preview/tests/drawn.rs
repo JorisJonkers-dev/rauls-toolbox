@@ -142,9 +142,9 @@ fn same() {
     let option = "graphics.sharpening";
     let mut page = OnThePage::in_a_game(SCREEN);
     page.choose(option, SettingValue::Integer(80));
-    let strong = Picture::of(&mut page.app);
+    let strong = page.picture();
     page.choose(option, SettingValue::Integer(0));
-    let none = Picture::of(&mut page.app);
+    let none = page.picture();
     assert!(
         differ(&strong, &none, SEEN) * 900 > strong.pixels().count(),
         "the street has nothing to sharpen"
@@ -198,7 +198,7 @@ fn leaves() {
     let option = "graphics.style";
     let mut page = OnThePage::in_a_game(SMALL);
     page.takes_no_times();
-    let before = Picture::of(&mut page.app);
+    let before = page.picture();
     let seen_from = *page.app.world().resource::<CameraState>();
     page.pauses();
     page.uses("settings");
@@ -207,6 +207,9 @@ fn leaves() {
     page.settle();
     let [_, tried] = page.both();
     assert!(is_drawn(&tried));
+    // The page is in a picture of the screen, so it would be seen below if it stayed.
+    let without = Picture::of(&mut page.app);
+    assert!(differ(&without, &page.picture(), SEEN) > 0);
     while page.app.world().resource::<Menus>().0.is_open() {
         page.menus().0.back();
         page.frame();
@@ -216,7 +219,7 @@ fn leaves() {
     assert_eq!(*world.resource::<CameraState>(), seen_from);
     let preview = world.resource::<OptionPreview>();
     assert!(!preview.is_open && preview.option.is_none());
-    let after = Picture::of(&mut page.app);
+    let after = page.picture();
     assert_eq!(differ_at_all(&before, &after), 0);
 }
 

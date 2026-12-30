@@ -261,6 +261,14 @@ impl OnThePage {
         self.app.update();
     }
 
+    /// The whole screen as a player sees it, with the page.
+    pub fn picture(&mut self) -> Picture {
+        self.app.world_mut().resource_mut::<ShowsPage>().0 = true;
+        let picture = Picture::of(&mut self.app);
+        self.app.world_mut().resource_mut::<ShowsPage>().0 = false;
+        picture
+    }
+
     /// The two pictures of the preview.
     pub fn both(&self) -> [Picture; 2] {
         let images: &[Handle<Image>; 2] = &self.app.world().resource::<OptionPreview>().images;
@@ -274,16 +282,22 @@ impl OnThePage {
 #[derive(Resource, Default)]
 pub struct SkipScene(pub bool);
 
-/// The tests never look at the page itself, only at the preview that the camera of the scene draws.
-/// Keeping the camera of the menus off spares drawing the whole page in every frame that waits.
+/// Whether the page itself is drawn, which only [`OnThePage::picture`] asks for.
+#[derive(Resource, Default)]
+struct ShowsPage(bool);
+
+/// While something waits, nobody looks at the page itself, only at the preview that the camera of the scene draws.
+/// Keeping the camera of the menus off spares drawing the whole page in every such frame.
 /// While navigating, the camera of the scene is kept off too: no one looks at the preview then.
 fn stop_the_page(
     mut menus: Query<'_, '_, &mut Camera, (With<IsDefaultUiCamera>, With<Camera2d>)>,
     mut scene: Query<'_, '_, &mut Camera, (With<SceneCamera>, Without<Camera2d>)>,
     skip: Option<Res<'_, SkipScene>>,
+    page: Option<Res<'_, ShowsPage>>,
 ) {
+    let shows = page.is_some_and(|page| page.0);
     for mut camera in &mut menus {
-        camera.is_active = false;
+        camera.is_active = shows;
     }
     if skip.is_some_and(|skip| skip.0) {
         for mut camera in &mut scene {
@@ -308,6 +322,7 @@ fn engine([width, height]: [u32; 2], more: impl FnOnce(&mut App)) -> App {
     more(&mut app);
     app.add_plugins((LooksPlugins, ScreenPlugins, WaterPlugins, PreviewPlugins));
     app.init_resource::<SkipScene>();
+    app.init_resource::<ShowsPage>();
     app.add_systems(Last, stop_the_page);
     // What `App::run` does before the first frame.
     app.finish();

@@ -117,13 +117,13 @@ fn draw(folder: &Path, words: &[String]) -> Result<(), Box<dyn Error>> {
             other.count()
         );
         if pages {
-            let picture = Picture::of(&mut page.app);
+            let picture = page.picture();
             write(folder, &format!("page-{option}"), &picture)?;
         }
         if whole {
             page.presses(WHOLE);
             page.settle();
-            let picture = Picture::of(&mut page.app);
+            let picture = page.picture();
             write(folder, &format!("whole-{option}"), &picture)?;
             page.app
                 .world_mut()
