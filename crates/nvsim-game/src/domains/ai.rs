@@ -9,7 +9,9 @@ use std::sync::Arc;
 use nvdata_resolve::FormId;
 use nvsim_actors::stores::players::PLAYERS;
 use nvsim_actors::{ActorValue, People};
-use nvsim_ai::{AiSection, Around, Decide, Grounds, Person, Spot, Task, turned};
+use nvsim_ai::{
+    AiSection, Around, Decide, Grounds, Mark, Person, SeatsSection, Spot, Task, turned,
+};
 use nvsim_conditions::{Asked, Condition, Doubt};
 use nvsim_core::{Access, Change, Forms, Guarded, Permission, Refusal, SaveCommand};
 use nvsim_quests::holds_for;
@@ -22,6 +24,7 @@ use nvsim_world::stores::turns::{TURNS, turn_of};
 
 use super::quests::ByGame;
 use crate::ground::{Ground, key_of};
+use crate::on_places::{self, Places};
 use crate::parts::{Given, Kept, Phase};
 use crate::{Event as Any, Parts};
 
@@ -55,6 +58,7 @@ impl SaveCommand for Command {
 struct World {
     ground: Arc<Ground>,
     game: ByGame,
+    places: Places,
 }
 
 impl Around<Any> for World {
@@ -103,6 +107,18 @@ impl Around<Any> for World {
         };
         send_reference(change, person, way.space, way.at).is_ok()
     }
+
+    fn marks(&self, change: &Change<'_, Any>, furniture: FormId) -> Vec<Mark> {
+        self.places.marks(change, furniture)
+    }
+
+    fn after(&self, mark: &Mark, comes: &str, rests: &str) -> Option<(Spot, u16)> {
+        self.places.after(mark, comes, rests)
+    }
+
+    fn put(&self, change: &mut Change<'_, Any>, person: FormId, to: Spot, look: u16) -> bool {
+        send_reference(change, person, to.space, on_places::stand(to, look)).is_ok()
+    }
 }
 
 /// Somebody who does things by himself: no player plays him, and he is alive as far as anybody knows.
@@ -137,12 +153,14 @@ fn has_tasks(forms: Forms<'_>) -> bool {
 /// Hands the parts of this domain over. The build calls it.
 pub fn register(parts: &mut Parts) {
     nvsim_ai::forms::register(&mut parts.kinds);
+    on_places::answer(parts);
     parts.stores.push(nvsim_ai::stores::register);
     parts.systems_from.push((Phase::People, |given: Given<'_>| {
         let forms = given.forms;
         let world = World {
             ground: Arc::clone(given.ground),
             game: ByGame::of(given),
+            places: Places::new(Arc::clone(given.ground.models())),
         };
         let decide = || Decide::new(world, Arc::new(Grounds::of(forms)), forms);
         has_tasks(forms).then(|| Box::new(decide()) as Box<_>)
@@ -152,4 +170,5 @@ pub fn register(parts: &mut Parts) {
         comes_last: true,
         ..Kept::of::<AiSection>()
     });
+    parts.sections.push(Kept::of::<SeatsSection>());
 }

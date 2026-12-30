@@ -1,12 +1,13 @@
 # nvsim-ai
 
 What people do by themselves: the ground they can walk on, the way over it, the task of the hour, and the walk to its
-place. A game does not use it yet: `nvsim-game` has to answer `Around` first.
+place, on the ground or on a piece of furniture. `nvsim-game` answers `Around`.
 
 Role: `domain`. No file, no clock, no process. What is known of the game stands in
 [tasks-of-a-person.md](../../specs/actors/tasks-of-a-person.md) and
-[ground-for-paths.md](../../specs/world/ground-for-paths.md), and the code names their claims and the observation requests
-for what is a hypothesis.
+[ground-for-paths.md](../../specs/world/ground-for-paths.md), and for whoever sits or lies in
+[furniture.md](../../specs/nif/furniture.md) and [idles-of-a-person.md](../../specs/actors/idles-of-a-person.md). The code
+names their claims and the observation requests for what is a hypothesis.
 
 | Part | What it is |
 | --- | --- |
@@ -17,11 +18,15 @@ for what is a hypothesis.
 | `Area` | The place of a task, and the one rule for who has arrived there |
 | `Round` | The markers of a patrol, in their order |
 | `numbers` | Every number that this engine chose |
+| `Idles` | The animations of the plugins for whoever sits or lies, and which one somebody has |
+| `Seat`, `Act` | The mark that somebody has on a piece of furniture, his pose there, and how far he is with it |
 | `Around` | What this domain asks of the others |
 | `Decide` | The system `ai.decide`: gives everybody a task and lets him walk |
-| `AiSection`, `Tasks`, `Routes` | The section `ai` of a save, and how the state is cut for a repair |
+| `SeatRow` | What the picture gets of somebody on a piece of furniture: his place and the file of his pose |
+| `AiSection`, `SeatsSection` | The sections `ai` and `ai-furniture` of a save |
+| `Tasks`, `Routes`, `Seats` | How the state is cut for a repair |
 
-All but the last three are pure functions over plain data and know no store.
+All but the last four are pure functions over plain data and know no store.
 
 ## The way
 
@@ -54,6 +59,23 @@ All but the last three are pure functions over plain data and know no store.
 - Whoever wanders draws a point of the ground inside the radius from the tick, his own id and the task, as `nvsim-dialogue`
   draws a line. So there is no state of a random stream.
 
+## Furniture
+
+- **Whose place is it**: a task with the radius 0 near a reference, or near the linked one of the person, when that is a
+  piece of furniture. On a patrol it is a marker at which somebody waits, or the only one. One with a width is an area, and
+  nobody has to be on the piece.
+- **Whoever is new is on it at once**, because his schedule has him there (claim C30, a hypothesis). Everybody else walks to
+  the ground beside the mark and sits down there. When the next task is for another place he stands at the mark again and
+  walks on from it.
+- **One mark is for one person.** He takes the nearest one that is free and that the record switches on. When there is none,
+  or the piece has no mark that anybody can read, he stays where he is, `gave_up` says which of the two it is, and he
+  looks again after 10 seconds.
+- **His pose** is the first one in the tree of the plugins whose conditions hold for him on this mark, so what a mod adds
+  counts. Where he rests is the end of the animation with which one sits down there. Without a pose he stands at the mark.
+- The event `sat_down` has the place, the pose, and every record of the tree about which nobody could say whether it holds.
+- Nobody sits down or gets up in the picture yet: he is on his feet in one tick and on the chair in the next. `Act` and the
+  tree have what that needs.
+
 ## The walk
 
 - `ai.decide` writes one wish for each person into the wishes of `nvsim-actors`, as a player does. **The mover runs after
@@ -70,7 +92,8 @@ All but the last three are pure functions over plain data and know no store.
 
 ## Not here yet
 
-Locked doors are walls, also for whoever has the key. Nobody jumps from a ledge, steps aside for another person or knows of
+Eating, sleeping and working at a thing are tasks of kinds that are left out by name, and nobody looks for a chair by
+himself. Locked doors are walls, also for whoever has the key. Nobody jumps from a ledge, steps aside for another person or knows of
 things that lie in the way. Large creatures take the ways of a person. Meshes are not switched or cut in play. A list of
 levels as a template gives no tasks, and the marks of a task, its second place and its targets are not used. Where a door
 leads only one way and the goal lies on the wrong side of it, the whole ground is searched before a person gives up.

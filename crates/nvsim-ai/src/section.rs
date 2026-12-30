@@ -11,7 +11,9 @@ use nvsim_core::{DomainSection, Place, Sharding, Start, StoreKey, Stores, Tick};
 use nvsim_save::{SaveError, SaveSection, SectionId, SectionReader, SectionWriter, SessionKeys};
 
 use crate::doing::{Doing, Reader, Route, Writer};
+use crate::seat::Seat;
 use crate::stores::routes::ROUTES;
+use crate::stores::seats::SEATS;
 use crate::stores::tasks::TASKS;
 
 /// The section `ai`: what everybody does whom no player plays, where he goes, and what he wants. Where he is belongs to the
@@ -119,6 +121,10 @@ pub struct Tasks;
 #[derive(Debug)]
 pub struct Routes;
 
+/// Who is on which piece of furniture, as one shard.
+#[derive(Debug)]
+pub struct Seats;
+
 macro_rules! sharding {
     ($($name:ident: $value:ty, $store:ident, $section:literal, $call:ident;)*) => {$(
         impl Sharding for $name {
@@ -156,6 +162,7 @@ macro_rules! sharding {
 sharding! {
     Tasks: Doing, TASKS, "ai-tasks", doing;
     Routes: Route, ROUTES, "ai-routes", route;
+    Seats: Seat, SEATS, "ai-seats", seat;
 }
 
 #[cfg(test)]

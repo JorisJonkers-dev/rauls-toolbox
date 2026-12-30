@@ -15,6 +15,8 @@ use nvdata_nif::model::{LeftOut, Model, ModelError, Why};
 use nvdata_nif::solid::{Filter, SolidModel};
 use nvsim_physics::Shapes;
 
+use crate::on_places::{self, OfFiles};
+
 /// Gives the bytes of a file of the game by its path, such as `meshes\made\up.nif`.
 type Read = Box<dyn Fn(&str) -> io::Result<Vec<u8>> + Send + Sync>;
 
@@ -32,6 +34,7 @@ type Read = Box<dyn Fn(&str) -> io::Result<Vec<u8>> + Send + Sync>;
 pub struct Models {
     read: OnceLock<Read>,
     held: Mutex<Held>,
+    places: Mutex<OfFiles>,
     late: AtomicU64,
 }
 
@@ -95,8 +98,13 @@ impl Models {
         self.read.get().is_some() && !self.held().models.contains_key(&path.to_ascii_lowercase())
     }
 
-    /// How often a tick had to read a model itself. It is no part of the game: it says whether whoever calls
-    /// [`Models::warm`] is early enough.
+    /// Reads one of the [`files_of_places`](crate::files_of_places) before somebody sits down, as [`Models::warm`] does it.
+    pub fn warm_place(&self, path: &str) {
+        on_places::warm(self, path);
+    }
+
+    /// How often a tick had to read a file itself. It is no part of the game: it says whether whoever calls
+    /// [`Models::warm`] and [`Models::warm_place`] is early enough.
     #[must_use]
     pub fn late(&self) -> u64 {
         self.late.load(Ordering::Relaxed)
@@ -130,6 +138,28 @@ impl Models {
         }
     }
 
+    /// The bytes of a file by its path, for a part of the game that needs something else of it. Nothing before somebody says
+    /// where the files are. Whoever asks keeps what he finds: this reads the file again every time.
+    pub(crate) fn bytes(&self, path: &str) -> Option<io::Result<Vec<u8>>> {
+        self.read.get().map(|read| read(path))
+    }
+
+    /// A tick has to read a file now.
+    pub(crate) fn is_late(&self) {
+        self.late.fetch_add(1, Ordering::Relaxed);
+    }
+
+    /// What was read of the places on furniture so far.
+    pub(crate) fn places(&self) -> MutexGuard<'_, OfFiles> {
+        self.places.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Adds something to [`Models::left_out`].
+    pub(crate) fn leave_out(&self, path: &str, what: String) {
+        let path = path.to_ascii_lowercase();
+        self.held().left_out.insert(ModelLeftOut { path, what });
+    }
+
     fn get(&self, path: &str, is_late: bool) -> Option<Solid> {
         let read = self.read.get()?;
         let path = path.to_ascii_lowercase();
@@ -137,7 +167,7 @@ impl Models {
             return known.clone();
         }
         if is_late {
-            self.late.fetch_add(1, Ordering::Relaxed);
+            self.is_late();
         }
         // Another thread can read the same file now. Both find the same, and the first one that is done counts, so that all
         // things share one.
