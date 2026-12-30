@@ -11,7 +11,7 @@ use nvdata_land::write::{Heights, encode_atxt, encode_vhgt, encode_vtxt};
 use nvdata_testkit::plugin_file::{GroupSpec, PluginFile, RecordSpec};
 use nvengine_render::{CameraState, Scene};
 use nvengine_render_wgpu::Picture;
-use nvengine_settings::SettingValue;
+use nvengine_settings::{SettingValue, Settings};
 use nvengine_testkit::places::{Hills, Place, Room, hills, room};
 use nvengine_testkit::things::LOST;
 use nvengine_world::axes::to_plugin;
@@ -205,8 +205,9 @@ pub fn no_hole(shown: &mut Shown) {
 }
 
 pub fn far_is_gone(shown: &mut Shown) {
+    let mut settings = shown.app.world_mut().resource_mut::<Settings>();
     let one = SettingValue::Integer(1);
-    shown.set(CELLS_AROUND.name(), one);
+    settings.set(CELLS_AROUND.name(), one).unwrap();
     let sky = sky(shown);
     // It looks back to the west from so many cells further east, high enough to see over the hills.
     let from = |cells: f32| CameraState {

@@ -73,9 +73,9 @@ const DRAWN_PEOPLE: Test = (
     "drawn::the_people_and_the_light_are_in_the_picture",
     people_steps,
 );
-const DRAWN_SURFACES: Test = (
+const DRAWN_MOVEMENT: Test = (
     "drawn::the_normals_and_the_movement_are_in_the_picture",
-    surfaces_steps,
+    movement_steps,
 );
 const LEFT_OUT: Test = ("all_left_out_because_there_is_no_graphics_driver", say_why);
 
@@ -83,15 +83,12 @@ const LEFT_OUT: Test = ("all_left_out_because_there_is_no_graphics_driver", say_
 type Named = (&'static str, fn(&mut Shown));
 
 /// The steps that share one app, and what each leaves behind is taken back before the next.
-fn all_in_one(shown: &mut Shown, steps: &[Named]) {
+fn all_in_one(steps: &[Named]) {
+    let mut shown = Shown::new();
     for (name, step) in steps {
         println!("{name}");
-        step(shown);
-        // A step that left the real sky on needs a frame without a picture to take it away.
-        let world = shown.app.world();
-        if world.resource::<Sky>().0.is_some() || world.resource::<Settings>().get(REAL) {
-            shown.app.update();
-        }
+        step(&mut shown);
+        shown.app.update();
         let world = shown.app.world();
         assert_eq!(world.resource::<Sky>().0, None, "the sky is plain again");
         assert!(!world.resource::<Settings>().get(REAL));
@@ -100,144 +97,118 @@ fn all_in_one(shown: &mut Shown, steps: &[Named]) {
 
 /// What is in the world and where: things, the sky, the ground, and the camera that sees them.
 fn world_steps() {
-    let mut shown = Shown::new();
-    all_in_one(
-        &mut shown,
-        &[
-            ("each thing is where the plugin puts it", each_thing),
-            ("a thing that moved is somewhere else", what_moved),
-            ("the picture is seen from the camera", another_camera),
-            ("shadows lie away from the sun and the moon", sky::shadows),
-            ("a model that is missing is a magenta cube", missing_model),
-            (
-                "a real sky that is off again leaves nothing",
-                sky::off_again,
-            ),
-            ("the sun, the moon and a star are in place", sky::bodies),
-            (
-                "the sun and the moon are brighter than white for a camera that keeps it",
-                sky::brighter_than_white,
-            ),
-            (
-                "a bright star is wider than a faint one",
-                sky::width_of_stars,
-            ),
-            ("the moon hides what is behind it", sky::hidden),
-            ("the Milky Way is in place", sky::milky_way),
-            ("another picture is seen at once", sky::other_maps),
-            ("the moon of 2021 is that of NASA", sky::year_of_nasa),
-            (
-                "the hills are where their rule has them",
-                ground::hills_in_place,
-            ),
-            ("there is no hole between two cells", ground::no_hole),
-            ("a cell that is far away is gone", ground::far_is_gone),
-            ("a hill throws its shadow on the ground", ground::shadows),
-            ("each point mixes the textures by itself", ground::mixed),
-            ("the room has only what is in it", ground::room),
-            ("an arrow points where it is solid", turned::arrows),
-            (
-                "a small and a large thing hold a body where they are drawn",
-                turned::sizes,
-            ),
-            (
-                "a thing is there as long as a part of it is seen",
-                turned::at_the_edge,
-            ),
-            ("another backend leaves nothing", another_backend),
-        ],
-    );
+    all_in_one(&[
+        ("each thing is where the plugin puts it", each_thing),
+        ("a thing that moved is somewhere else", what_moved),
+        ("the picture is seen from the camera", another_camera),
+        ("shadows lie away from the sun and the moon", sky::shadows),
+        ("a model that is missing is a magenta cube", missing_model),
+        (
+            "a real sky that is off again leaves nothing",
+            sky::off_again,
+        ),
+        ("the sun, the moon and a star are in place", sky::bodies),
+        (
+            "the sun and the moon are brighter than white for a camera that keeps it",
+            sky::brighter_than_white,
+        ),
+        (
+            "a bright star is wider than a faint one",
+            sky::width_of_stars,
+        ),
+        ("the moon hides what is behind it", sky::hidden),
+        ("the Milky Way is in place", sky::milky_way),
+        ("another picture is seen at once", sky::other_maps),
+        ("the moon of 2021 is that of NASA", sky::year_of_nasa),
+        (
+            "the hills are where their rule has them",
+            ground::hills_in_place,
+        ),
+        ("there is no hole between two cells", ground::no_hole),
+        ("a cell that is far away is gone", ground::far_is_gone),
+        ("a hill throws its shadow on the ground", ground::shadows),
+        ("each point mixes the textures by itself", ground::mixed),
+        ("the room has only what is in it", ground::room),
+        ("an arrow points where it is solid", turned::arrows),
+        (
+            "a small and a large thing hold a body where they are drawn",
+            turned::sizes,
+        ),
+        (
+            "a thing is there as long as a part of it is seen",
+            turned::at_the_edge,
+        ),
+        ("another backend leaves nothing", another_backend),
+    ]);
 }
 
 /// Who is in the world and how the light falls on them: people, lamps, and the surfaces of things.
 fn people_steps() {
-    let mut shown = Shown::new();
-    all_in_one(
-        &mut shown,
-        &[
-            ("somebody is there in every frame", people::comes_in),
-            (
-                "a skin is ready before the camera sees it",
-                people::out_of_sight,
-            ),
-            ("an arm bends in the frame of its pose", people::bends),
-            ("with wrong files somebody is there", people::wrong_files),
-            (
-                "a person has the hair, the skin and the face of the record",
-                people::own_looks,
-            ),
-            ("who is not seen has nothing on the card", people::forty),
-            ("people throw shadows", people::shadows),
-            (
-                "a lamp gets darker by its radius and its exponent",
-                light::falls_off,
-            ),
-            (
-                "no lamp goes out because of another one",
-                light::none_goes_out,
-            ),
-            (
-                "a lamp that is switched off is out at once",
-                light::switched_off,
-            ),
-            ("a lamp can take light away", light::takes_light_away),
-            ("a lamp throws a shadow when it is marked", light::spots),
-            (
-                "the light of a room is as bright as it says",
-                light::of_a_room,
-            ),
-            (
-                "the light of a weather is added in the numbers of a file",
-                light::of_a_weather,
-            ),
-            ("the fog grows from its near end to its far one", light::fog),
-            ("a room has the lamps of its plugin", light::of_a_plugin),
-            ("the ground leans as its textures say", shapes::leaning),
-            ("the ground shines as its textures say", shapes::shining),
-            ("a thing leans as its textures say", surfaces::leaning),
-            ("a thing shines as its textures say", surfaces::shining),
-            (
-                "the gloss of a thing takes no light away",
-                surfaces::in_a_weather,
-            ),
-            ("a thing glows in the dark", surfaces::glowing),
-            ("a thing is mixed with what is behind it", surfaces::mixing),
-            ("a thing that moves has its movement", before::of_a_thing),
-        ],
-    );
+    all_in_one(&[
+        ("somebody is there in every frame", people::comes_in),
+        (
+            "a skin is ready before the camera sees it",
+            people::out_of_sight,
+        ),
+        ("an arm bends in the frame of its pose", people::bends),
+        ("with wrong files somebody is there", people::wrong_files),
+        (
+            "a person has the hair, the skin and the face of the record",
+            people::own_looks,
+        ),
+        ("who is not seen has nothing on the card", people::forty),
+        ("people throw shadows", people::shadows),
+        (
+            "a lamp gets darker by its radius and its exponent",
+            light::falls_off,
+        ),
+        (
+            "no lamp goes out because of another one",
+            light::none_goes_out,
+        ),
+        (
+            "a lamp that is switched off is out at once",
+            light::switched_off,
+        ),
+        ("a lamp can take light away", light::takes_light_away),
+        ("a lamp throws a shadow when it is marked", light::spots),
+        (
+            "the light of a room is as bright as it says",
+            light::of_a_room,
+        ),
+        (
+            "the light of a weather is added in the numbers of a file",
+            light::of_a_weather,
+        ),
+        ("the fog grows from its near end to its far one", light::fog),
+        ("a room has the lamps of its plugin", light::of_a_plugin),
+        ("the ground leans as its textures say", shapes::leaning),
+        ("the ground shines as its textures say", shapes::shining),
+        ("a thing leans as its textures say", surfaces::leaning),
+        ("a thing shines as its textures say", surfaces::shining),
+        (
+            "the gloss of a thing takes no light away",
+            surfaces::in_a_weather,
+        ),
+        ("a thing glows in the dark", surfaces::glowing),
+        ("a thing is mixed with what is behind it", surfaces::mixing),
+        ("a thing that moves has its movement", before::of_a_thing),
+    ]);
 }
 
-/// The pictures of the normals and of the movement drawn before the scene.
-fn surfaces_steps() {
-    let mut shown = Shown::new();
-    let mut step = |name: &str, step: fn(&mut Shown)| {
-        println!("{name}");
-        step(&mut shown);
-        let world = shown.app.world();
-        if world.resource::<Sky>().0.is_some() || world.resource::<Settings>().get(REAL) {
-            shown.app.update();
-        }
-        let world = shown.app.world();
-        assert_eq!(world.resource::<Sky>().0, None, "the sky is plain again");
-        assert!(!world.resource::<Settings>().get(REAL));
-    };
-    of_movement(&mut step);
-}
-
-/// Draws what a step has to show, and looks at it.
-type Step<'a> = &'a mut dyn FnMut(&str, fn(&mut Shown));
-
-/// The pictures of the normals and of the movement, without the step of a moving thing, which is with the light.
-fn of_movement(step: Step) {
-    step(
-        "nothing changes when somebody asks for the normals and the movement",
-        before::change_nothing,
-    );
-    step("so has an arm that bends", before::of_people);
-    step("so has the hair of one person", before::of_own_looks);
-    step("the ground faces where it leans", before::of_the_ground);
-    step("so do things", before::of_things);
-    step("both pictures are gone", before::gone);
+/// The pictures of the normals and of the movement that are drawn before the scene.
+fn movement_steps() {
+    all_in_one(&[
+        (
+            "nothing changes when somebody asks for the normals and the movement",
+            before::change_nothing,
+        ),
+        ("so has an arm that bends", before::of_people),
+        ("so has the hair of one person", before::of_own_looks),
+        ("the ground faces where it leans", before::of_the_ground),
+        ("so do things", before::of_things),
+        ("both pictures are gone", before::gone),
+    ]);
 }
 
 fn say_why() {
@@ -247,7 +218,7 @@ fn say_why() {
 /// The part of the interface of Rust's test programs that a test runner uses.
 fn main() -> ExitCode {
     let tests: &[Test] = if adapter().is_some() {
-        &[DRAWN_WORLD, DRAWN_PEOPLE, DRAWN_SURFACES]
+        &[DRAWN_WORLD, DRAWN_PEOPLE, DRAWN_MOVEMENT]
     } else {
         &[LEFT_OUT]
     };
@@ -285,9 +256,6 @@ const ROOM: f32 = 2.0;
 struct Shown {
     app: App,
     _folder: TempDir,
-    /// Whether a setting changed since the last picture: a new shader may be needed, and the
-    /// frame that asks for it must not be the one that is drawn.
-    settings_dirty: bool,
 }
 
 impl Shown {
@@ -329,7 +297,6 @@ impl Shown {
         let mut shown = Self {
             app,
             _folder: folder,
-            settings_dirty: true,
         };
         // The first steps compare with the plain sky. The real one is on for a player.
         shown.real_sky(false);
@@ -352,14 +319,9 @@ impl Shown {
 
     /// The picture of the game as it is now, with everything that it needs loaded.
     fn picture(&mut self) -> Picture {
-        // A changed setting may need a shader that is not there yet. The frame that asks for it
-        // must not be the one that is drawn, so it goes first, without drawing. After that, the
-        // loop in `Picture::of_with` waits for the shaders and the loading that are needed.
-        if self.settings_dirty {
-            self.app.update();
-            self.settings_dirty = false;
-        }
-        Picture::of_with(&mut self.app, |app| {
+        // The first frame asks for the models.
+        self.app.update();
+        let loading = |app: &App| {
             let world = app.world();
             world.resource::<Loads<Model>>().pending()
                 + world.resource::<Loads<Image>>().pending()
@@ -367,7 +329,11 @@ impl Shown {
                 + world.resource::<Loads<SkinnedModel>>().pending()
                 + world.resource::<Loads<FaceShapes>>().pending()
                 + world.resource::<Loads<FaceColours>>().pending()
-        })
+        };
+        while loading(&self.app) > 0 {
+            self.app.update();
+        }
+        Picture::of(&mut self.app)
     }
 }
 

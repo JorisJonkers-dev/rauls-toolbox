@@ -44,25 +44,16 @@ impl Picture {
     /// draws in another thread (`PipelinedRenderingPlugin`), when a shader cannot be compiled, and when the graphics card stops.
     #[must_use]
     pub fn of(app: &mut App) -> Self {
-        Self::of_with(app, |_| 0)
-    }
-
-    /// Like [`Picture::of`], but also waits while `pending` says that something is still loading.
-    /// The first update asks for what is needed; what is not asked for in a frame is not in its picture.
-    ///
-    /// # Panics
-    /// Like [`Picture::of`].
-    #[must_use]
-    pub fn of_with(app: &mut App, pending: impl Fn(&App) -> usize) -> Self {
         Self::after(app, |app| {
+            let mut before = shaders(app);
             loop {
                 app.update();
-                // A frame that asked for a shader that was not there yet misses what needs it,
-                // so another one is needed. When none was asked for, the frame is complete.
-                let shaders_waited = wait_for_shaders(app);
-                if !shaders_waited && pending(app) == 0 {
+                let after = shaders(app);
+                // In a frame that asked for a shader, what needs it may be missing.
+                if after.is_some() && after == before {
                     break;
                 }
+                before = after;
             }
             if figures::is_both(app.world()) {
                 app.update();
@@ -153,9 +144,9 @@ fn look(paper: Res<'_, Paper>, mut eye: Single<'_, '_, &mut Camera, With<SceneCa
     eye.is_active = paper.wanted;
 }
 
-/// Waits for the shaders that are being compiled. Returns whether any was waited for: a frame that
-/// asked for one misses what needs it, and another frame is needed.
-fn wait_for_shaders(app: &mut App) -> bool {
+/// Waits for the shaders that are being compiled. Gives the number of all shaders that were asked for, or
+/// nothing when one of them has yet to be loaded or was not looked at.
+fn shaders(app: &mut App) -> Option<usize> {
     let world = app.sub_app_mut(RenderApp).world_mut();
     let mut cache = world.resource_mut::<PipelineCache>();
     let waiting: Vec<_> = cache.waiting_pipelines().collect();
@@ -173,7 +164,7 @@ fn wait_for_shaders(app: &mut App) -> bool {
             panic!("{error}");
         }
     }
-    !waiting.is_empty()
+    waiting.is_empty().then(|| cache.pipelines().count())
 }
 
 /// Copies the picture that the last update drew.
