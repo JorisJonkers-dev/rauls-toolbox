@@ -125,6 +125,11 @@ impl PluginFiles {
         })
     }
 
+    /// The names of the plugins, in the order in which they are loaded.
+    pub fn names(&self) -> impl Iterator<Item = &str> {
+        self.order.iter().map(PluginKey::as_str)
+    }
+
     /// What is played, with everything that depends on it.
     #[must_use]
     pub const fn played(&self) -> &'static Played {
@@ -320,6 +325,9 @@ mod tests {
         let (rows, problems) = started(&plan(&root, &names));
         assert_eq!(rows, [place(0, 1.0), place(1, 3.0), place(2, 4.0)]);
         assert_eq!(problems, [] as [String; 0]);
+        let files = PluginFiles::find(&plan(&root, &names)).unwrap();
+        let mut loaded = files.names().zip(names);
+        assert!(loaded.all(|(one, other)| one.eq_ignore_ascii_case(other)));
 
         // What was written while the game ran wins over every mod.
         write_file(root.path(), "overwrite/DOORS.esp", &at(5.0));

@@ -26,6 +26,7 @@ One line per page, sorted by title.
 - [Generating LOD](lod-generation.md): build the distant view (terrain, water, objects, trees) for a Profile, or for plugins in a folder, with `raul lod`.
 - [Graphics of the engine](graphics.md): see what the new engine draws today, what it will draw, and how its two looks, Original and Enhanced, are meant.
 - [Grass and trees in the engine](engine-plants.md): grass grows where the files of the game say it, gusts of wind run through it, and trees sway.
+- [HUD and menu mods, several at once](hud-and-menu-mods.md): play with several mods that change the display or the menus at the same time, without joining their files by hand, and read in the run log what of each mod is not there and why.
 - [Import from Mod Organizer 2](mo2-import.md): build a new Instance from one Mod Organizer 2 profile, and bring over its custom executables, without writing to the MO2 instance.
 - [Installer packages](installer-packages.md): install an MPI package with `raul ttw install`, in a safe order, with a check before the first write and a marker for an unfinished install.
 - [Installing a Mod from an archive](mod-install.md): install a Mod from a zip, 7z, rar or tar archive (or a folder) into a Profile, with FOMOD installers, and undo it.

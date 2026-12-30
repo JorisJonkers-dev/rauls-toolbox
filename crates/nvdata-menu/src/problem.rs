@@ -67,20 +67,6 @@ pub enum Why {
         /// The element.
         name: String,
     },
-    /// An element is closed while another one is open.
-    Crossed {
-        /// The element that is closed.
-        closed: String,
-        /// The one that is open.
-        open: String,
-        /// The line in which that one begins.
-        line: u32,
-    },
-    /// An element is closed that was never opened.
-    NeverOpened {
-        /// The element.
-        name: String,
-    },
     /// A tag, a comment or a block of plain text has no end.
     NoEnd,
     /// The value of an attribute has no second quotation mark.
@@ -110,8 +96,6 @@ impl Why {
         "too many elements",
         "too deep",
         "not closed",
-        "crossed",
-        "never opened",
         "no end",
         "no quotation mark",
         "no menu",
@@ -128,14 +112,12 @@ impl Why {
             Self::TooManyElements { .. } => 1,
             Self::TooDeep { .. } => 2,
             Self::NotClosed { .. } => 3,
-            Self::Crossed { .. } => 4,
-            Self::NeverOpened { .. } => 5,
-            Self::NoEnd => 6,
-            Self::NoQuote => 7,
-            Self::NoMenu => 8,
-            Self::Missing => 9,
-            Self::Circle => 10,
-            Self::TooManyFiles { .. } | Self::TooNested { .. } => 11,
+            Self::NoEnd => 4,
+            Self::NoQuote => 5,
+            Self::NoMenu => 6,
+            Self::Missing => 7,
+            Self::Circle => 8,
+            Self::TooManyFiles { .. } | Self::TooNested { .. } => 9,
         }]
     }
 }
@@ -159,19 +141,6 @@ impl fmt::Display for Why {
             Self::NotClosed { name } => {
                 write!(f, "the element {} is not closed", Short(name))
             }
-            Self::Crossed { closed, open, line } => write!(
-                f,
-                "the element {} is closed while {} from line {line} is still open",
-                Short(closed),
-                Short(open)
-            ),
-            Self::NeverOpened { name } => {
-                write!(
-                    f,
-                    "the element {} is closed and was never opened",
-                    Short(name)
-                )
-            }
             Self::NoEnd => write!(f, "a tag, a comment or a block of text has no end"),
             Self::NoQuote => write!(f, "the value of an attribute has no second quotation mark"),
             Self::NoMenu => write!(f, "no element at the top is a menu"),
@@ -188,12 +157,8 @@ impl fmt::Display for Why {
 impl fmt::Debug for Why {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::NotClosed { name } | Self::NeverOpened { name } => {
+            Self::NotClosed { name } => {
                 write!(f, "{}: {:?}", self.kind(), Length(name))
-            }
-            Self::Crossed { closed, open, line } => {
-                let (closed, open) = (Length(closed), Length(open));
-                write!(f, "crossed: {closed:?}, {open:?} from line {line}")
             }
             // The others say only numbers.
             _ => write!(f, "{self}"),
@@ -242,6 +207,15 @@ pub enum Fault {
     HyphensInComment,
     /// The tag of an element lacks its last mark, and the element is closed right after it; it was read as an empty one.
     NoLastMark(String),
+    /// A trait is closed by its first tag once more, without the slash; it was read as closed (C67).
+    NoSlash(String),
+    /// An element is closed under another name; the innermost one of its sort was closed (C67).
+    OtherName(String),
+    /// A trait or an operator has no closing tag; it was read up to where something begins that cannot stand in it, or to the
+    /// end of what is around it.
+    NotClosed(String),
+    /// A closing tag has nothing to close; it was passed over (C67).
+    NothingToClose(String),
 }
 
 impl Fault {
@@ -257,6 +231,10 @@ impl Fault {
         "bare mark",
         "hyphens in comment",
         "no last mark",
+        "no slash",
+        "other name",
+        "not closed",
+        "nothing to close",
     ];
 
     /// The kind as a fixed word, without anything from the file.
@@ -273,6 +251,10 @@ impl Fault {
             Self::BareMark => 7,
             Self::HyphensInComment => 8,
             Self::NoLastMark(_) => 9,
+            Self::NoSlash(_) => 10,
+            Self::OtherName(_) => 11,
+            Self::NotClosed(_) => 12,
+            Self::NothingToClose(_) => 13,
         }]
     }
 
@@ -287,6 +269,10 @@ impl Fault {
                 | Self::BareMark
                 | Self::HyphensInComment
                 | Self::NoLastMark(_)
+                | Self::NoSlash(_)
+                | Self::OtherName(_)
+                | Self::NotClosed(_)
+                | Self::NothingToClose(_)
         )
     }
 }
@@ -330,6 +316,18 @@ impl fmt::Display for Fault {
             Self::NoLastMark(name) => {
                 write!(f, "the tag {} lacks its last mark", Short(name))
             }
+            Self::NoSlash(name) => {
+                write!(f, "the tag that closes {} lacks its slash", Short(name))
+            }
+            Self::OtherName(name) => {
+                write!(f, "an element is closed under the name {}", Short(name))
+            }
+            Self::NotClosed(name) => {
+                write!(f, "the element {} is not closed", Short(name))
+            }
+            Self::NothingToClose(name) => {
+                write!(f, "the closing tag {} has nothing to close", Short(name))
+            }
         }
     }
 }
@@ -342,7 +340,11 @@ impl fmt::Debug for Fault {
             | Self::NoOperator(name)
             | Self::TwiceGiven(name)
             | Self::BareAttribute(name)
-            | Self::NoLastMark(name) => write!(f, "{}: {:?}", self.kind(), Length(name)),
+            | Self::NoLastMark(name)
+            | Self::NoSlash(name)
+            | Self::OtherName(name)
+            | Self::NotClosed(name)
+            | Self::NothingToClose(name) => write!(f, "{}: {:?}", self.kind(), Length(name)),
             Self::NoFileName | Self::LooseText | Self::BareMark | Self::HyphensInComment => {
                 f.write_str(self.kind())
             }
@@ -445,18 +447,6 @@ mod tests {
         };
         for (why, is) in [
             (Why::NotClosed { name: secret() }, "not closed: 11 bytes"),
-            (
-                Why::NeverOpened { name: secret() },
-                "never opened: 11 bytes",
-            ),
-            (
-                Why::Crossed {
-                    closed: secret(),
-                    open: "xy".into(),
-                    line: 2,
-                },
-                "crossed: 11 bytes, 2 bytes from line 2",
-            ),
             (Why::Missing, "the file is not there"),
         ] {
             let is = format!("MenuProblem(file 11 bytes, line 3: {is})");
@@ -476,6 +466,13 @@ mod tests {
             (Fault::TwiceGiven(secret()), "attribute twice: 11 bytes"),
             (Fault::BareAttribute(secret()), "bare attribute: 11 bytes"),
             (Fault::NoLastMark(secret()), "no last mark: 11 bytes"),
+            (Fault::NoSlash(secret()), "no slash: 11 bytes"),
+            (Fault::OtherName(secret()), "other name: 11 bytes"),
+            (Fault::NotClosed(secret()), "not closed: 11 bytes"),
+            (
+                Fault::NothingToClose(secret()),
+                "nothing to close: 11 bytes",
+            ),
             (Fault::BareMark, "bare mark"),
         ] {
             assert_eq!(format!("{fault:?}"), is);

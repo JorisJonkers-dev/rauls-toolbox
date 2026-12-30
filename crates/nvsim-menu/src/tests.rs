@@ -1038,3 +1038,98 @@ fn the_committed_fuzz_seeds_are_the_generated_ones() {
         assert!(committed == bytes, "seed {number:02}");
     }
 }
+
+#[test]
+fn a_source_means_the_same_without_its_empty_brackets() {
+    let mut tree = tree_of(
+        r#"<menu name="Menu"><_v>1</_v>
+        <rect name="before"><_v>2</_v></rect>
+        <rect name="here"><_v>3</_v>
+            <_parent><copy src="parent" trait="_v"/></_parent>
+            <_sibling><copy src="Sibling" trait="_v"/></_sibling>
+            <_me><copy src="me" trait="_v"/></_me>
+            <_child><copy src="child" trait="_v"/></_child>
+            <_child_too><copy src="child()" trait="_v"/></_child_too>
+            <rect><_v>4</_v><rect><_v>5</_v></rect></rect>
+            <rect><_v>6</_v></rect>
+        </rect></menu>"#,
+    );
+    settle_all(&mut tree);
+    for (name, is) in [
+        ("_parent", 1.0),
+        ("_sibling", 2.0),
+        ("_me", 3.0),
+        ("_child", 4.0),
+        ("_child_too", 4.0),
+    ] {
+        assert_eq!(
+            number_of(&mut tree, &format!("Menu/here/{name}")),
+            is,
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn a_hidden_text_is_named_when_another_tile_reads_its_size() {
+    let mut tree = tree_of(
+        r#"<menu name="Menu"><visible>0</visible>
+        <_high><copy src="child(asked)" trait="height"/></_high>
+        <text name="asked"><string>one</string></text>
+        <text name="alone"><string>two</string><x><copy src="me" trait="width"/></x></text>
+        </menu>"#,
+    );
+    let settled = tree.settle();
+    let asked = tree.find("Menu/asked").expect("the text");
+    assert_eq!(settled.hidden, [asked]);
+    assert_eq!(&*tree.words(asked).expect("a text").text, "one");
+    assert!(tree.words(tree.menu()).is_none());
+
+    assert!(tree.set(asked, "height", 12.0.into()));
+    settle_all(&mut tree);
+    assert_eq!(number_of(&mut tree, "Menu/_high"), 12.0);
+    assert_eq!(tree.settle().hidden, []);
+    assert!(tree.set(asked, "string", "three".into()));
+    assert_eq!(tree.settle().hidden, [asked]);
+
+    // What comes later can ask for the size of another one.
+    let alone = tree.find("Menu/alone").expect("the text");
+    let later = r#"<rect name="later"><_v><copy src="sibling(alone)" trait="width"/></_v></rect>"#;
+    tree.insert(tree.menu(), &piece(later)).expect("a piece");
+    assert_eq!(tree.settle().hidden, [alone]);
+    // One that is seen is among those that changed.
+    let menu = tree.menu();
+    assert!(tree.set(menu, "visible", 1.0.into()));
+    let settled = tree.settle();
+    assert!(settled.hidden.is_empty() && settled.changed.contains(&asked));
+}
+
+/// The menus of a game stand beside each other, so one of them reads what another one has (C73).
+#[test]
+fn a_menu_reads_what_another_menu_has() {
+    let file = "<menu name='Bells'><_far><copy src='sibling(Whistles)' trait='_At'/></_far>\
+        <_none><copy src='sibling(Whistles)' trait='_none'/></_none>\
+        <rect name='a'><x><copy src='parent()' trait='_far'/></x><y><copy src='sibling(Whistles)' trait='_At'/></y>\
+        <width>1</width><height>1</height></rect></menu>";
+    let mut tree = tree_of(file);
+    let reads = [("whistles", "_at"), ("whistles", "_none")];
+    let asked = tree.reads_beside();
+    assert!(
+        asked
+            .iter()
+            .map(|(menu, name)| (&**menu, &**name))
+            .eq(reads)
+    );
+    let a = tree.find("Bells/a").unwrap();
+    tree.settle();
+    assert_eq!(tree.value(a, "x").map(|x| x.number()), Some(0.0));
+    assert!(tree.set_beside("whistles", "_at", 30.0.into()));
+    tree.settle();
+    assert_eq!(tree.value(a, "x"), Some(30.0.into()));
+    // A tile in the menu means one beside itself, and the other menu is in none.
+    assert_eq!(tree.value(a, "y").map(|y| y.number()), Some(0.0));
+    assert_eq!(tree.find("Bells/Whistles"), None);
+    assert!(tree.set_beside("Whistles", "_AT", 40.0.into()));
+    assert_eq!(tree.settle().changed, [a]);
+    assert_eq!(tree.value(a, "x"), Some(40.0.into()));
+}

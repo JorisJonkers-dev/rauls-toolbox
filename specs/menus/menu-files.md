@@ -781,7 +781,7 @@ The tutorial says of itself that it is incomplete, and it points to the pages on
 
 ### C64
 
-- claim: Of the 91 pictures in the shared one (textures/interface/interfaceshared.tai) 6 are there at half the size of the file of their own that the game has too: the frames at the left and at the right of the display, the frame of a message, that of experience, that of radiation and a divider. All others are there in the size of their own file, or are lines and shades that are drawn at any length. The menu files give those 6 places of the size of their own file, so such a picture fills its place and does not end in the middle of it. With it the double line of the left frame is where the pictures of the manual have it (C39 of [display-while-playing](display-while-playing.md)): 68 units below the upper end of its place, and 34 with the picture as it is in the shared one.
+- claim: Of the 91 pictures in the shared one (textures/interface/interfaceshared.tai) 6 are there at half the size of the file of their own that the game has too: the frames at the left and at the right of the display, the frame of a message, that of experience, that of radiation and a divider. All others are there in the size of their own file, or are lines and shades that are drawn at any length. The menu files give those 6 places of the size of their own file, so such a picture fills its place and does not end in the middle of it. With it the double line of the left frame is where the pictures of the manual have it (C39 of [display-while-playing](display-while-playing.md)): 68 units below the upper end of its place, and 34 with the picture as it is in the shared one. C77 says why it fills its place.
 - tag: observed
 - source: observation:menu-folder-inventory
 - method: the sizes in the headers of the textures and in the list of the shared one, in the unchanged archives of both games, which are the same in this
@@ -803,6 +803,138 @@ The tutorial says of itself that it is incomplete, and it points to the pages on
 - confidence: medium
 - falsified-by: The page with the map of the world is empty in the running game although a texture for it is there.
 
+### C66
+
+- claim: The brackets of a source can be left out where nothing stands in them: me, parent, sibling, child, screen, io, grandparent and globals mean the same without them. The buttons of both unchanged games are written so, and most sources of a much used menu mod. A child without a name is a tile directly inside.
+- tag: documented
+- source: https://geckwiki.com/index.php?title=SetUITypewriter
+- method: read; page saved 2026-11-21. Its example has parent and sibling without brackets. The other words were counted in request menu-mod-files
+- tried: rung 1: this page. rung 2: menu-mod-files.
+- date: 2026-12-28
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A menu file in which a tile is called parent and a source with that word reads that tile.
+
+### C67
+
+- claim: The program reads a file whose closing tags do not all have the name of the element that they close. The closing tag of an object closes the innermost object, and any other one closes the innermost property or step. A property can also be closed by its first tag once more, a property without a closing tag ends where the next one begins, and a closing tag with nothing to close does nothing. Six files of New Vegas and four of Fallout 3 are written so, among them the menu for the deck of cards and the list of saved games, and 13 of mods.
+- tag: observed
+- source: observation:menu-mod-files
+- method: read as data in the unchanged archives and in mods; that the program reads the files all the same follows from the menus, which every player sees
+- tried: rung 1: no page says what the program does with a file that is not XML. rung 2: this reading.
+- date: 2026-12-28
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: The list of saved games in the running game lacks what stands behind the closing tag with another name in its file.
+
+### C68
+
+- claim: A text that is hidden has a width and a height all the same, and another tile can read them. A much used menu mod has a hidden text for each font in the file of the shared values, and takes the height of the rows of its lists from them.
+- tag: observed
+- source: observation:menu-mod-files
+- method: read as data in the files of the mod; that it works in the running game follows from the lists, which would have no height otherwise
+- tried: rung 1: the tutorial says of the width and the height of a text that the program gives them, and nothing of a hidden one. rung 2: this reading.
+- date: 2026-12-28
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: With that mod the rows of a list in the running game lie all at one place.
+
+### C69
+
+- claim: A mod adds a piece to a menu without replacing its file by a text file in the folder uio/public. A line has the file of the piece, the menu and, if need be, the name of a tile, with two colons between them, and the line under it says when the piece goes in. The path of the piece counts from menus/prefabs, also with two dots. In the place of the menu stands an @ with the path of a file from menus on when the piece goes into that file, wherever a menu puts it in. A line that begins with a semicolon is a remark. The name of a menu is that of its file without the lines, in letters of any size. The organizer that reads these files has a list of its own beside the folder, with one colon, for mods without one.
+- tag: observed
+- source: observation:menu-mod-files
+- method: read as data in 26 such files of 16 mods; the paths were compared with the files of the mods
+- tried: rung 1: the saved page of the organizer says nothing of it. rung 2: this reading.
+- date: 2026-12-28
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A piece that such a line names and that is not in the menu of the running game although its condition is the word for yes.
+
+### C70
+
+- claim: The line under a piece holds the word true, or parts with && or || between them, each with a ! before it when it is meant the other way round: # and a path from menus/prefabs on asks whether that file is there, ? and a name whether that plugin is loaded, and the words vui+, darn and darnui for another mod of the menus.
+- tag: observed
+- source: observation:menu-mod-files
+- method: read as data in the same files: 351 lines, and the one of the organizer
+- tried: rung 1: the saved page of the organizer says nothing of it. rung 2: this reading.
+- date: 2026-12-28
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A list with a condition of another form that works in the running game.
+
+### C71
+
+- claim: A piece goes to the end of its tile, so that a property that it sets counts more than that of the file, and of several tiles with one name the first one gets it. The pieces go in by the order of the list of mods, so the last mod counts. A word for a mod holds when that mod has its folder among the pieces of menus: vui+ or darn. A && binds more than a ||. A piece that a menu file puts in by itself, or that two lists name for one place, is there once.
+- tag: hypothesis
+- source: none
+- method: worked out from how the pieces are written and from C6 and C27
+- tried: rung 1: the saved page of the organizer says nothing of it. rung 2: menu-mod-files has the forms and not what comes of them. rung 3: asked for in menu-mod-conditions.
+- date: 2026-12-28
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: What request menu-mod-conditions finds.
+
+### C73
+
+- claim: The menus that are open stand beside each other, so sibling with the name of a menu, written at the outermost element of another one, reads a property of that menu. A much used menu mod keeps its settings in the file of the display, among them the place and the size of the wrist computer, and twelve of its menus read them there.
+- tag: observed
+- source: observation:menu-mod-files
+- method: read as data in the files of the mod: none of these menus has an element with that name inside, and without the values the pages of the wrist computer have no size
+- tried: rung 1: the tutorial says of sibling only that it is an element beside this one. rung 2: this reading.
+- date: 2026-12-28
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: With that mod the pages of the wrist computer in the running game stay as they are when the numbers in its file of settings are others.
+
+### C74
+
+- claim: The words for the colours of the interface (C51) are numbers that differ from each other and from 0, so a file can calculate with them: it begins with one, takes it away if a condition does not hold, and adds the one of another element. A much used menu mod finds the colour of all its texts this way.
+- tag: observed
+- source: observation:menu-mod-files
+- method: read as data in the files of the mod
+- tried: rung 1: the tutorial calls the first word an entity and does not say that it is a number. rung 2: this reading. Which numbers they are is not known, and no file depends on it.
+- date: 2026-12-28
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: With that mod the names of the pages of the wrist computer in the running game are white when its colour is another.
+
+### C75
+
+- claim: One of the four operators that round (C46) can be the first in an element and have a content or operators of its own. Then it rounds that, since there is no value yet that it could round. A much used menu mod works out the thickness of all its lines this way, as a whole number of dots of the screen.
+- tag: hypothesis
+- source: none
+- method: read as data in the files of the mod: the element has one operator that rounds and nothing before it, a remark beside it says that it is there for lines that are not blurred, and without the content every line would be worked out from 0
+- tried: rung 1: the tutorial has none of the four. rung 2: this reading. What the program does with a content behind a value that is there already is not known: some files of mods write a 0.5 or a 1 there, and it is ignored as before.
+- date: 2026-12-28
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: With that mod the lines in the running game are one dot thick at 2560x1440 and not three.
+
+### C76
+
+- claim: An element whose red, green and blue are worth 255 each has no colour of its own, so it is shown in the colour of the interface that comes from around it. The box of a much used menu mod copies the three to its lines from the element around it, which mostly names none, and the pages of the wrist computer are framed with that box. The fading lines at the corners in the files of New Vegas copy the three in the same way.
+- tag: hypothesis
+- source: none
+- method: read as data in the files of the mod: the lines copy the three, name no colour of the interface, and in the same file of the game they copy none
+- tried: rung 1: the tutorial has red, green and blue and the colour of the interface, and not which of them counts for more. rung 2: this reading. In the files of New Vegas one text alone is given 255 for each without a colour of the interface, in a file that no menu puts in.
+- date: 2026-12-28
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: With that mod the frame around the chosen page of the wrist computer is white in the running game.
+
+### C77
+
+- claim: A picture that is a part of a larger one (`texatlas`) fills its place when the file says no zoom, however many dots it has there. With a zoom in percent the dots of the part count. A much used mod for the display brings the shared picture of the game with four times the dots to each side. It leaves the seven pictures of the display that have no zoom without one, in places as large as those of the game (one is 495 instead of 500 units wide), and the one picture with a zoom of 100, the points of the compass, is the one whose zoom it changes, to that which fits it into its place. That mod names 36 of 100 of the points of the compass as the part, as much as is seen at once, and the rest is beside it in the picture, so the program goes on beyond the end of the part. Another one cuts the frames of the display into an upper and a lower part without a zoom, at half the size of their places.
+- tag: observed
+- source: observation:menu-mod-files
+- method: the lists of the shared picture and the traits of the pictures in the files of the two mods, read as data and compared with those of the game; the remarks of the first mod say that the zoom and the length of the points of the compass were changed so that their size is right
+- tried: rung 1: the tutorial gives no zoom for a picture without one. rung 2: this comparison. In the game itself it explains the six pictures of C64, and the hollow square beside a thing in use, which has 32 dots in a place of 25 and would be without its right and lower side if it were cut off.
+- date: 2026-12-28
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: The hollow square beside a thing in use ends without its right side in the running game.
+
 ## Open questions
 
 - C22 and C13 do not agree as they stand: by C22 only the number 2 is true and 1 is false, while by C13 the program sets mouseover to 1 for yes, and in [mcm/menu-protocol](../mcm/menu-protocol.md) a script shows a tile with visible set to 1. A file that shows something only if mouseover holds would never show it under C22. The files of both games count true as 1 and false as 0 (C54), which agrees with C13, so a reader builds that and not C22. C41 is the guess that every number but 0 is a yes, and request menu-screen-units measures it.
@@ -813,3 +945,4 @@ The tutorial says of itself that it is incomplete, and it points to the pages on
 - Which id means what in each menu, and which properties the program fills in: request menu-bound-traits (rung 3), run menu by menu.
 - Whether the program counts true as 1 everywhere, as the files do (C54), or as 2, as C22 has it from the tutorial.
 - What a circle of properties does (C40).
+- Where a piece of a list goes, in which order, and when its condition holds (C71): request menu-mod-conditions (rung 3).

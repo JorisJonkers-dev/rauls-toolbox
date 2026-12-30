@@ -21,7 +21,7 @@ use nvdata_font::Sheet;
 use nvengine_assets::{AssetError, AssetSource, GameFiles};
 use nvengine_settings::Settings;
 use nvengine_ui::bindings::Bindings;
-use nvengine_ui::tiles::{FileMenus, FontFiles, MenuFiles, NoFile, Note};
+use nvengine_ui::tiles::{FileMenus, FontFiles, LIST_OF_THE_ORGANIZER, MenuFiles, NoFile, Note};
 use nvengine_ui::{Game, MenuId, Palette, StandIns, UiModel};
 
 use crate::engine_menus::Playing;
@@ -41,6 +41,12 @@ pub struct ColoursOfTheGame(pub Option<Palette>);
 // state: presentation
 pub struct FontsOfTheGame(pub FontFiles);
 
+/// The plugins with which the game runs, by their names. A mod can add a piece to a menu only when a plugin is there. Whoever
+/// starts the game puts them here.
+#[derive(Resource, Debug, Clone, Default, PartialEq, Eq)]
+// state: presentation
+pub struct PluginsOfTheGame(pub Vec<String>);
+
 /// Which part of a menu is which tile, in place of what this engine says about its two games. A made-up game has its own.
 #[derive(Resource, Debug, Clone, Default)]
 // state: presentation
@@ -48,22 +54,64 @@ pub struct BindingsOfMenus(pub Option<Bindings>);
 
 /// The files of the game, as the menus ask for them.
 #[derive(Debug)]
-struct Mounted(Arc<AssetSource>);
+struct Mounted {
+    files: Arc<AssetSource>,
+    /// In lower case.
+    plugins: Vec<String>,
+}
+
+/// The folder in which mods leave the lists of their pieces `[observed]` (C69 of `specs/menus/menu-files.md`).
+const LISTS: &str = "uio/public/";
 
 impl MenuFiles for Mounted {
     fn open(&self, path: &str) -> Result<Vec<u8>, NoFile> {
-        self.0.open(path).map_err(|why| match why {
+        self.files.open(path).map_err(|why| match why {
             AssetError::Missing => NoFile::Missing,
             _ => NoFile::Unreadable,
         })
     }
 
     fn is_of_a_mod(&self, path: &str) -> bool {
-        self.0.is_of_a_mod(path)
+        self.files.is_of_a_mod(path)
+    }
+
+    fn is_there(&self, path: &str) -> bool {
+        self.files.provider(path).is_some()
+    }
+
+    fn has_folder(&self, path: &str) -> bool {
+        self.files.below(path).next().is_some()
+    }
+
+    fn has_plugin(&self, name: &str) -> bool {
+        self.plugins.iter().any(|plugin| plugin == name)
+    }
+
+    fn lists(&self) -> Vec<(String, String)> {
+        let is_a_list = |path: &str| {
+            let name = path.strip_prefix(LISTS);
+            name.is_some_and(|name| {
+                !name.contains('/') && name.to_ascii_lowercase().ends_with(".txt")
+            })
+        };
+        let lists = self.files.below(LISTS);
+        let lists = lists.filter(|path| is_a_list(path));
+        let own = self.files.below(LIST_OF_THE_ORGANIZER);
+        let mut all: Vec<_> = own
+            .chain(lists)
+            .filter_map(|path| Some((self.files.provider(path)?.mod_name, path.to_owned())))
+            .collect();
+        // Those of one mod stay in the order of their names.
+        all.sort_by_key(|(of, _)| self.files.place_of(of));
+        all
+    }
+
+    fn mods_with(&self, path: &str) -> Vec<String> {
+        self.files.mods_with(path)
     }
 
     fn picture_size(&self, path: &str) -> Option<[u32; 2]> {
-        let file = self.0.open(path).ok()?;
+        let file = self.files.open(path).ok()?;
         // Letters of a font come in a file of their own kind.
         if path.to_ascii_lowercase().ends_with(".tex") {
             let sheet = Sheet::read(&file).ok()?;
@@ -86,11 +134,16 @@ fn size_of_a_dds(file: &[u8]) -> Option<[u32; 2]> {
 }
 
 /// Makes the menus anew when the player plays another game or has other files.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "what the menus are made of comes from many places"
+)]
 pub fn follow_the_files(
     files: Option<Res<'_, GameFiles>>,
     playing: Res<'_, Playing>,
     bindings: Res<'_, BindingsOfMenus>,
     fonts: Res<'_, FontsOfTheGame>,
+    plugins: Res<'_, PluginsOfTheGame>,
     settings: Res<'_, Settings>,
     mut menus: ResMut<'_, Menus>,
     mut last: Local<'_, Option<Game>>,
@@ -100,11 +153,15 @@ pub fn follow_the_files(
     let source = source.filter(|files| menus.1.is_some() || files.paths().next().is_some());
     let has_other_files = files.as_ref().is_some_and(DetectChanges::is_changed);
     let is_other = last.replace(playing.game) != Some(playing.game);
-    if has_other_files || is_other || bindings.is_changed() || fonts.is_changed() {
+    let has_other_rules = bindings.is_changed() || fonts.is_changed() || plugins.is_changed();
+    if has_other_files || is_other || has_other_rules {
         let own = source.map(|files| {
             let bindings = bindings.0.clone();
             let bindings = bindings.unwrap_or_else(|| Bindings::of(playing.game));
-            let files = Arc::new(Mounted(Arc::clone(files)));
+            let files = Arc::new(Mounted {
+                files: Arc::clone(files),
+                plugins: plugins.0.iter().map(|name| name.to_lowercase()).collect(),
+            });
             let ours = Arc::new(StandIns::default());
             let own = FileMenus::new(playing.game, files, bindings, ours);
             let own = own.with_fonts(fonts.0.clone(), measure::letter);
@@ -125,6 +182,14 @@ pub fn follow_the_tiles(settings: Res<'_, Settings>, mut menus: ResMut<'_, Menus
     own.notes().iter().for_each(log);
     for (file, why) in own.refused_fonts() {
         tracing::warn!(file, %why, "a font of the game is left out, and free letters stand for it");
+    }
+    for what in own.of_mods() {
+        // What a mod wanted itself is no fault, and neither is a file that one mod has from another.
+        if what.is_as_meant() {
+            tracing::info!(%what, "a menu has not all that mods bring");
+        } else {
+            tracing::warn!(%what, "a menu has not all that mods bring");
+        }
     }
     let has_other_face = own.choose(face(&settings.get(MENU_FILES)));
     if own.tick() || has_other_face {

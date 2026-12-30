@@ -20,7 +20,7 @@ notch = "bar/notch"
 arrows = ["back", "on"]
 line = "frame/top"
 "#;
-const FILE: &str = "menus/made up/settings.xml";
+const FILE: &str = "menus/made up/made_up_settings.xml";
 
 /// The made-up settings with a bar, with arrows and with a line in it.
 fn made_up() -> MadeUpMenu {
