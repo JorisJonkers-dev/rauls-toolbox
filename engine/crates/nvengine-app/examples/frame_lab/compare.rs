@@ -342,6 +342,7 @@ mod tests {
             name: "walk".to_owned(),
             frames: frames.collect(),
             rounds: vec![0],
+            hidden: Vec::new(),
             passes: Vec::new(),
             stutters: Vec::new(),
             slow: BTreeMap::new(),
@@ -484,6 +485,7 @@ mod tests {
             name: "walk".to_owned(),
             frames,
             rounds: vec![0, 50],
+            hidden: Vec::new(),
             passes: Vec::new(),
             stutters: vec![Stutter {
                 frame: Frame::new(0, 40.0, 20.0),

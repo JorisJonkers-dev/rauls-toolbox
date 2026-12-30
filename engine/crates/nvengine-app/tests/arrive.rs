@@ -20,14 +20,18 @@ mod saltwell;
 #[expect(dead_code, reason = "this test does not play the quest")]
 mod walk;
 
+use std::time::{Duration, Instant};
+
 use bevy::app::{App, Update};
 use bevy::asset::Handle;
 use bevy::ecs::resource::Resource;
 use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::system::{Res, ResMut};
 use bevy::image::Image;
+use bevy::math::Vec3;
+use bevy::time::TimeUpdateStrategy;
 use nvdata_testkit::TempDir;
-use nvengine_app::{Names, Notes};
+use nvengine_app::{Journey, Names, Notes};
 use nvengine_assets::{AssetLoader, Loads, TextureKind};
 use nvengine_input::{ActionId, InputPlugins};
 use nvengine_looks::{Looks, LooksPlugins};
@@ -43,7 +47,7 @@ use nvengine_world::{CameraSpace, CameraSystems};
 use nvsim_testkit::id;
 use nvsim_world::Space;
 
-use hands::Hands;
+use hands::{FRAME, Hands};
 use saltwell::{Saltwell, saltwell};
 
 /// A cellar that is made up. Nothing of it is in the simulation.
@@ -192,6 +196,41 @@ fn a_door_opens_the_loading_screen_until_the_place_behind_it_is_there() {
     // Its files are known now, and so are those of the village: both places are there at once.
     assert_eq!(go(&mut hands, None), None);
     assert_eq!(go(&mut hands, Some(cellar())), None);
+}
+
+#[test]
+fn whoever_goes_far_waits_behind_the_loading_screen_until_the_place_is_ready() {
+    let home = TempDir::new("arrive-far");
+    let (mut hands, _village) = begin(&home);
+    begins(&mut hands, "new-game");
+    until_it_is_gone(&mut hands);
+    hands.waits(2);
+    let is_ready = |hands: &mut Hands| {
+        let mut journey = hands.app.world_mut().resource_mut::<Journey>();
+        journey.is_ready_for(cellar(), Vec3::X * 10.0)
+    };
+    // Every frame of this test is as long as it says, so nothing comes in portions and nobody waits.
+    assert!(is_ready(&mut hands));
+
+    hands.app.insert_resource(TimeUpdateStrategy::Automatic);
+    hands.waits(2);
+    assert!(!is_ready(&mut hands));
+    let begun = Instant::now();
+    while !is_ready(&mut hands) {
+        hands.waits(1);
+        assert!(begun.elapsed() < Duration::from_secs(60), "it never is");
+    }
+    // Nobody sees the world any more when he is sent, and the loading screen stays until the new place is there.
+    assert!(hands.app.world().resource::<LoadingScreen>().covers());
+    assert!(screen(&mut hands.app).is_some());
+    hands.waits(5);
+    assert!(screen(&mut hands.app).is_some());
+    hands.app.world_mut().resource_mut::<Behind>().0 = Some(cellar());
+    // The curtain opens by the clock, and by the real one that is more frames than anybody waits for.
+    hands
+        .app
+        .insert_resource(TimeUpdateStrategy::ManualDuration(FRAME));
+    until_it_is_gone(&mut hands);
 }
 
 #[test]

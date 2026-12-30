@@ -299,6 +299,7 @@ impl<C: Converter> Plugin for ConverterPlugin<C> {
 mod tests {
     use std::path::PathBuf;
     use std::thread::{self, ThreadId};
+    use std::time::Duration;
 
     use bevy::app::Update;
     use bevy::asset::Asset;

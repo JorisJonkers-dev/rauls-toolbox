@@ -17,6 +17,7 @@
 #![forbid(unsafe_code)]
 
 mod art;
+mod beforehand;
 mod display;
 mod draw;
 mod engine_menus;

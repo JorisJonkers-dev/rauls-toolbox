@@ -5,6 +5,7 @@
 //! The claims are those of `specs/faces/face-files.md`.
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use bevy::asset::{Asset, RenderAssetUsages};
 use bevy::image::{Image, ImageSampler};
@@ -18,13 +19,13 @@ use wgpu_types::{Extent3d, TextureDimension, TextureFormat};
 
 use crate::convert::EngineAsset;
 
-/// The shapes that the corners of a model can take (`.egm`).
+/// The shapes that the corners of a model can take (`.egm`). Whoever clones it has the same numbers in memory.
 #[derive(Asset, TypePath, Debug, Clone, Default)]
-pub struct FaceShapes(pub(crate) Shapes);
+pub struct FaceShapes(pub(crate) Arc<Shapes>);
 
-/// The colours that a skin can take (`.egt`).
+/// The colours that a skin can take (`.egt`). Whoever clones it has the same numbers in memory.
 #[derive(Asset, TypePath, Debug, Clone, Default)]
-pub struct FaceColours(pub(crate) Colours);
+pub struct FaceColours(pub(crate) Arc<Colours>);
 
 impl EngineAsset for FaceShapes {
     type Kind = ();
@@ -146,7 +147,7 @@ impl FaceColours {
     /// own texture is. `None` when nothing changes.
     #[must_use]
     pub fn picture(&self, both_sides: &[f32], one_side: &[f32]) -> Option<Image> {
-        let Colours { rows, columns, .. } = self.0;
+        let Colours { rows, columns, .. } = *self.0;
         let both = self.0.symmetric.iter().zip(both_sides);
         let modes = both.chain(self.0.asymmetric.iter().zip(one_side));
         let modes: Vec<_> = modes.filter(|(_, number)| **number != 0.0).collect();
@@ -228,12 +229,13 @@ mod tests {
         lifts.steps[4] = [0, 0, 70];
         let mut right = still.clone();
         right.steps[0] = [7, 0, 0];
-        FaceShapes(Shapes {
+        let shapes = Shapes {
             vertices: 7,
             symmetric: vec![still, lifts],
             asymmetric: vec![right],
             ..Shapes::default()
-        })
+        };
+        FaceShapes(Arc::new(shapes))
     }
 
     fn places(mesh: &Mesh) -> Vec<Vec3> {
@@ -285,7 +287,7 @@ mod tests {
     #[test]
     fn a_file_for_another_head_changes_nothing() {
         let mut shapes = shapes();
-        shapes.0.vertices = 5;
+        Arc::make_mut(&mut shapes.0).vertices = 5;
         assert!(shapes.on(&square(), &[0.0, 1.0], &[]).is_none());
         let none = FaceShapes::placeholder(());
         assert!(none.on(&square(), &[1.0; 50], &[]).is_none());
@@ -299,12 +301,13 @@ mod tests {
             green: vec![0; 2],
             blue: blue.to_vec(),
         };
-        let colours = FaceColours(Colours {
+        let colours = Colours {
             rows: 1,
             columns: 2,
             symmetric: vec![shade(0.5, [100, -20], [0, 0]), shade(1.0, [0, 0], [127, 1])],
             ..Colours::default()
-        });
+        };
+        let colours = FaceColours(Arc::new(colours));
         assert!(colours.picture(&[0.0; 50], &[]).is_none());
         assert!(FaceColours::placeholder(()).picture(&[1.0], &[]).is_none());
         let picture = colours.picture(&[1.0, 4.0], &[3.0]).unwrap();

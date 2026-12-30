@@ -62,6 +62,7 @@ impl Plugin for ScenePlugin {
             .init_resource::<Scene>()
             .init_resource::<Sky>()
             .init_resource::<Renderer>()
+            .init_resource::<StillToCome>()
             .configure_sets(Update, SceneSystems.in_set(Stage::Present))
             .add_systems(Update, present.in_set(SceneSystems));
     }

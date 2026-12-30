@@ -10,7 +10,9 @@
     reason = "Bevy hands a system its parameters by value"
 )]
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
+use std::sync::Arc;
+use std::time::Duration;
 
 use bevy::app::{App, Update};
 use bevy::asset::{Asset, Assets, Handle, RenderAssetUsages, uuid_handle};
@@ -36,10 +38,11 @@ use nvengine_assets::{AssetLoader, TextureKind};
 use nvengine_looks::{Line, add_line};
 use nvengine_loop::Stage;
 use nvengine_render::{
-    CellId, GroundState, LandTexture, LayerState, QuarterState, light_of_number,
+    CellId, GroundState, LandTexture, LayerState, QuarterState, StillToCome, light_of_number,
 };
 use nvengine_settings::{SettingDef, SettingKey, Settings, declare};
 use nvengine_wgpu_seam::{ROOFS, ReadyMaterialPlugin, ViewBuffer, WALLS, normals};
+use nvengine_world::Portion;
 
 use crate::backend::{Inbox, WgpuBackend};
 use crate::pages::{Here, OnPages, Picture, bind_on_pages};
@@ -60,6 +63,8 @@ const TIMES: f32 = 8.0;
 const SAMPLES_ALONG: u16 = 8;
 /// The colour of a quarter without a texture.
 const PLAIN: [u8; 4] = [126, 118, 102, 255];
+/// What a new cell costs in the rest of its first frame. The meshes and the opacities of its four quarters go to the card.
+const LATER: Duration = Duration::from_micros(250);
 
 /// Bevy's own material, with the colours and the shape of the ground.
 pub type GroundMaterial = ExtendedMaterial<StandardMaterial, Cover>;
@@ -347,6 +352,8 @@ impl MaterialExtension for Cover {
 struct Laid {
     inbox: Inbox,
     cells: HashMap<CellId, [Entity; 4]>,
+    /// Those that are still to be laid, the next one first. One that changes is laid as it was until then.
+    coming: VecDeque<(CellId, Arc<GroundState>)>,
     /// One pixel, for a quarter without a texture.
     plain: Handle<Image>,
     /// For a quarter with fewer layers than there is room for.
@@ -374,15 +381,19 @@ fn add_systems(app: &mut App, backend: &WgpuBackend) {
     let laid = Laid {
         inbox: backend.inbox(),
         cells: HashMap::new(),
+        coming: VecDeque::new(),
         plain: images.add(plain()),
         nothing: images.add(opacity(&[])),
         strength: 0.0,
     };
     declare(app, [def()]);
-    app.insert_resource(laid).add_systems(
-        Update,
-        (read_again, polish, lay).chain().after(Stage::Present),
-    );
+    app.insert_resource(laid)
+        .init_resource::<Portion>()
+        .init_resource::<StillToCome>()
+        .add_systems(
+            Update,
+            (read_again, polish, lay).chain().after(Stage::Present),
+        );
 }
 
 /// Makes the materials again when the textures of the ground are read in another way, which a setting changes while the engine
@@ -419,7 +430,11 @@ fn polish(
     }
 }
 
-/// Lays and takes away what a frame names, and touches nothing else.
+/// Takes away what a frame names, and lays as much of the rest as the portion of this frame allows. Touches nothing else.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "a system takes one parameter for each thing it reads or writes"
+)]
 fn lay(
     mut commands: Commands<'_, '_>,
     mut laid: ResMut<'_, Laid>,
@@ -427,24 +442,27 @@ fn lay(
     mut materials: ResMut<'_, Assets<GroundMaterial>>,
     mut images: ParamSet<'_, '_, (ResMut<'_, Assets<Image>>, AssetLoader<'_, Image>)>,
     values: Res<'_, ViewBuffer>,
+    portion: Res<'_, Portion>,
+    mut still_to_come: ResMut<'_, StillToCome>,
 ) {
     let (changes, off) = laid
         .inbox
         .with(|news| (std::mem::take(&mut news.ground), news.off));
-    let gone = if off {
-        laid.cells.drain().map(|(_, quarters)| quarters).collect()
-    } else {
-        let gone = changes.keys().filter_map(|id| laid.cells.remove(id));
-        gone.collect::<Vec<_>>()
-    };
-    for quarter in gone.into_iter().flatten() {
-        commands.entity(quarter).despawn();
-    }
+    let mut gone = Vec::new();
     if off {
-        return;
+        gone.extend(laid.cells.drain().map(|(_, quarters)| quarters));
+        laid.coming.clear();
+    } else {
+        laid.coming.retain(|(id, _)| !changes.contains_key(id));
+        for (id, state) in changes {
+            match state {
+                Some(state) => laid.coming.push_back((id, state)),
+                None => gone.extend(laid.cells.remove(&id)),
+            }
+        }
     }
-    for (id, state) in changes {
-        let Some(state) = state else { continue };
+    let portion = portion.begins();
+    while let Some((id, state)) = laid.coming.pop_front() {
         let quarters = [0, 1, 2, 3].map(|quarter| {
             let opacities = opacities(&state.quarters[quarter]);
             let opacities = opacities.map(|image| image.map(|image| images.p0().add(image)));
@@ -465,7 +483,18 @@ fn lay(
             );
             commands.spawn(parts).id()
         });
-        laid.cells.insert(id, quarters);
+        gone.extend(laid.cells.insert(id, quarters));
+        portion.costs(LATER);
+        if portion.is_over() {
+            break;
+        }
+    }
+    for quarter in gone.into_iter().flatten() {
+        commands.entity(quarter).despawn();
+    }
+    let left = laid.coming.len();
+    if still_to_come.cells != left {
+        still_to_come.cells = left;
     }
 }
 
@@ -580,8 +609,6 @@ fn image(side: u32, format: TextureFormat, pixels: Vec<u8>) -> Image {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Arc;
-
     use bevy::asset::AssetApp;
     use bevy::math::Vec3;
     use nvdata_resolve::FormId;
@@ -715,6 +742,42 @@ mod tests {
         laying.frame(|_| {});
         laying.frame(|_| {});
         assert_eq!(laying.count(), before);
+    }
+
+    #[test]
+    fn many_cells_are_laid_over_many_frames_and_one_that_changes_leaves_no_hole() {
+        let mut laying = Laying::new();
+        laying
+            .app
+            .insert_resource(Portion::of(Some(Duration::ZERO)));
+        let before = laying.count()[0];
+        let set = |frame: &mut SceneFrame, number, layers| {
+            let ground = Arc::new(state(layers));
+            frame.ground.set(cell(number), Arc::clone(&ground), ground);
+        };
+        let shows = |laying: &Laying| {
+            let left = laying.app.world().resource::<StillToCome>().cells;
+            ((laying.count()[0] - before) / 4, left)
+        };
+        laying.frame(|frame| {
+            for number in [4, 3, 2] {
+                set(frame, number, 1);
+            }
+        });
+        assert_eq!(shows(&laying), (1, 2));
+        laying.frame(|frame| frame.ground.remove(cell(3)));
+        assert_eq!(shows(&laying), (2, 0));
+        // One changes and one comes, and the first stays as it was until it is its turn.
+        laying.frame(|frame| [1, 2].into_iter().for_each(|number| set(frame, number, 2)));
+        assert_eq!(shows(&laying), (3, 1));
+        laying.frame(|_| {});
+        assert_eq!(shows(&laying), (3, 0));
+        laying.frame(|frame| {
+            for number in [1, 2, 4] {
+                frame.ground.remove(cell(number));
+            }
+        });
+        assert_eq!(shows(&laying), (0, 0));
     }
 
     #[test]
