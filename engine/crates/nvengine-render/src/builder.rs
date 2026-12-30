@@ -18,7 +18,7 @@ use nvsim_world::rows::reference::ReferenceRow;
 
 use crate::figure::Figures;
 use crate::frame::{CameraState, InstanceId, MeshState, SceneFrame};
-use crate::ground::{CellId, GroundState};
+use crate::ground::{CellId, DefaultGround, GroundState};
 use crate::place::Place;
 use crate::sky::Sky;
 
@@ -62,6 +62,7 @@ pub struct SceneBuilder<'w, 's> {
     space: Res<'w, CameraSpace>,
     settings: Res<'w, Settings>,
     cells: Res<'w, Cells>,
+    default_ground: Res<'w, DefaultGround>,
     near: ResMut<'w, Near>,
     /// Where each thing is that has a model.
     things: Local<'s, Things>,
@@ -198,7 +199,7 @@ impl SceneBuilder<'_, '_> {
             if let Some((_, land)) = land
                 && let Some(id) = id
             {
-                let state = Arc::new(GroundState::new(spot.grid, land));
+                let state = Arc::new(GroundState::new(spot.grid, land, &self.default_ground));
                 scene.ground.set(id, Arc::clone(&state), state);
             }
         }
