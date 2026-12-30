@@ -23,7 +23,7 @@ pub mod script;
 mod systems;
 pub mod village;
 
-pub use cells::{CellSpec, cell, inner_cells, land_texture, worldspace};
+pub use cells::{CellSpec, cell, inner_cells, land_texture, one_room, worldspace};
 pub use chaos::{ChaosNet, ChaosTransport, Weather};
 pub use limbs::{BONES, HOUND, UPRIGHT, hound_limbs, limbs};
 pub use plugins::{Plugin, Plugins, id, object, placed, schema};

@@ -204,11 +204,11 @@ Two sets, and they are not the same. The **shown** cells follow the camera and a
   and to the session. A cell of the grid is 4096 units wide `[documented]` (claim C2 of
   [cell-world-land](../../specs/records/cell-world-land.md)). How many cells the original runs is
   open (B3). With several players the set is the union of their rings.
-- **Only attended cells act.** The mover, people and the `GameMode` blocks run there. Today #436
-  runs that block for every placed reference of every plugin. One public page limits it to loaded
-  objects `[documented]` (claim C9 of
+- **Only attended cells act.** The mover, people and the `GameMode` blocks run there. One public
+  page limits that block to loaded objects `[documented]` (claim C9 of
   [language-script-types-and-blocks](../../specs/script/language-script-types-and-blocks.md)), and
-  with real files anything else costs a tick for the whole game.
+  with real files anything else costs a tick for the whole game. Since #763 the block runs only for
+  the references near a player.
 - **What stays.** All forms, always. The state of every cell, attended or not: a cell that nobody
   attends keeps what it had and is not stepped, so its hash does not change and it costs nothing
   to compare. Solids and the picture of a cell go when it is far; both come back the same. The
