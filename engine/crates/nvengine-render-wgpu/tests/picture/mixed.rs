@@ -39,6 +39,7 @@ use nvsim_world::Space;
 
 use super::Shown;
 use super::light::{in_the_dark, light_at};
+use super::many::has_lists;
 use super::world::thing;
 
 /// The slot of the plugin, and what is in it.
@@ -180,7 +181,7 @@ pub fn few_calls(shown: &mut Shown) {
         }
         assert!(work.mixed > 1 && parts <= PARTS);
         // Where the processor finds out what is seen, each thing is drawn by itself, and so it is where each material is.
-        if parts > 0 && cfg!(not(target_vendor = "apple")) {
+        if parts > 0 && has_lists(shown) {
             assert!(work.mixed <= CALLS);
         }
     });
