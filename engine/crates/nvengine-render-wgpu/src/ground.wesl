@@ -45,8 +45,9 @@ struct Shines {
 
 @if(BINDLESS) {
 /// Where the textures, the samplers and the values of a quarter are in the lists. Each stands here at its number in `Cover`, counted
-/// from 100.
-@group(constants::MATERIAL_BIND_GROUP) @binding(127) var<storage> numbers: array<array<u32, 27>>;
+/// from `FIRST`.
+const FIRST: u32 = 55u;
+@group(constants::MATERIAL_BIND_GROUP) @binding(127) var<storage> numbers: array<array<u32, 71>>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(128) var<storage> all_shines: array<Shines>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(129) var<storage> all_values: binding_array<ViewValues>;
 @if(!PREPASS_PIPELINE)
@@ -86,7 +87,7 @@ struct Shines {
 /// How much of the sky is open over a pixel: `roofs.wesl`.
 fn open_above(material: u32, place: vec3<f32>) -> f32 {
     @if(BINDLESS) {
-        let number = numbers[material][25];
+        let number = numbers[material][125u - FIRST];
         let near = around(place.xz, all_roofs[number].square);
         let n = near.points;
         let tops = vec4(
@@ -137,31 +138,31 @@ fn material_of(in: VertexOutput) -> u32 {
 @if(BINDLESS) {
 /// A texture of the ground, by its number.
 fn read(material: u32, number: u32, place: Place) -> vec4<f32> {
-    let texture = numbers[material][number - 100u];
-    let tiles = numbers[material][0];
+    let texture = numbers[material][number - FIRST];
+    let tiles = numbers[material][100u - FIRST];
     return textureSampleGrad(bindless_textures_2d[texture], bindless_samplers_filtering[tiles], place.uv, place.across, place.down);
 }
 
 /// The colours of the first texture, which is everywhere.
 fn first_colours(material: u32, uv: vec2<f32>) -> vec3<f32> {
-    let texture = numbers[material][1];
-    let tiles = numbers[material][0];
+    let texture = numbers[material][101u - FIRST];
+    let tiles = numbers[material][100u - FIRST];
     return textureSample(bindless_textures_2d[texture], bindless_samplers_filtering[tiles], uv).rgb;
 }
 
 /// How much each layer covers there: the first four, or the last four.
 fn opacities(material: u32, number: u32, at: vec2<f32>) -> vec4<f32> {
-    let texture = numbers[material][number - 100u];
-    let points = numbers[material][11];
+    let texture = numbers[material][number - FIRST];
+    let points = numbers[material][111u - FIRST];
     return textureSampleLevel(bindless_textures_2d[texture], bindless_samplers_filtering[points], at, 0.0);
 }
 
 fn shine_of(material: u32, layer: u32) -> vec4<f32> {
-    return all_shines[numbers[material][15]].each[layer];
+    return all_shines[numbers[material][115u - FIRST]].each[layer];
 }
 
 fn strength_of(material: u32) -> f32 {
-    return all_shines[numbers[material][15]].strength;
+    return all_shines[numbers[material][115u - FIRST]].strength;
 }
 }
 @else {
@@ -331,11 +332,11 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     }
 
     @if(BINDLESS)
-    let now = all_values[numbers[material][14]];
+    let now = all_values[numbers[material][114u - FIRST]];
     @else
     let now = values;
     @if(BINDLESS)
-    of_material = numbers[material][26];
+    of_material = numbers[material][55u - FIRST];
     var water = 0.0;
     if now.weather.x > 0.0 {
         water = wetted(&pbr_input, now.weather.x * open_above(material, in.world_position.xyz));
