@@ -62,6 +62,8 @@ pub(super) struct Beside<'a> {
     /// For the side of a plate on which the ball was when the tick began: 1 for the one that it faces, or -1.
     side: f32,
     face: &'a Face,
+    /// Whether it only lets the ball go no deeper, and does not push it out.
+    holds_only: bool,
 }
 
 impl<'a> Beside<'a> {
@@ -72,11 +74,37 @@ impl<'a> Beside<'a> {
             Piece::Ground(_) | Piece::Block(..) | Piece::Round(..) | Piece::Hull(..) => false,
         };
         let side = if is_behind { -1.0 } else { 1.0 };
-        Self { piece, side, face }
+        Self {
+            piece,
+            side,
+            face,
+            holds_only: false,
+        }
+    }
+
+    /// The same for a piece that does not push a body that is in it.
+    pub(super) const fn holds_only(self) -> Self {
+        Self {
+            holds_only: true,
+            ..self
+        }
     }
 
     /// Whether and how a ball touches it that came from another place within this step.
     pub(super) fn touch(&self, ball: Vector, from: Vector, radius: f32) -> Option<Touch> {
+        let touch = self.meets(ball, from, radius)?;
+        if !self.holds_only {
+            return Some(touch);
+        }
+        // Only what the ball went into it in this step.
+        let went = (from - ball).dot(touch.out);
+        (went > 0.0).then(|| Touch {
+            deep: touch.deep.min(went),
+            ..touch
+        })
+    }
+
+    fn meets(&self, ball: Vector, from: Vector, radius: f32) -> Option<Touch> {
         let kept = radius + self.piece.skin();
         match self.piece {
             Piece::Ground(triangle) => ground(triangle, self.face, ball, kept),

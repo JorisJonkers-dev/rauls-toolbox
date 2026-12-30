@@ -40,6 +40,26 @@ fn way(now: &Now, limb: &Limb, rules: &Rules, seconds: f32) -> f32 {
     speed.min(rules.fastest) * seconds + ASIDE
 }
 
+/// A piece near a body, with what is the same for all of its balls.
+pub(super) struct Near<'a> {
+    piece: &'a Piece<'a>,
+    bounds: Aabb,
+    face: Face,
+    /// Whether it is one of what the body falls off.
+    is_own: bool,
+}
+
+impl<'a> Near<'a> {
+    pub(super) fn of(piece: &'a Piece<'a>, is_own: bool) -> Self {
+        Self {
+            bounds: piece.bounds(),
+            face: Face::of(piece),
+            piece,
+            is_own,
+        }
+    }
+}
+
 /// A ball with the pieces that it can touch within a tick.
 pub(super) struct NearBall<'a> {
     pub(super) part: usize,
@@ -95,7 +115,7 @@ pub(super) fn near<'a>(
     limbs: &Limbs,
     rules: &Rules,
     seconds: f32,
-    pieces: &'a [(&'a Piece<'a>, Aabb, Face)],
+    pieces: &'a [Near<'a>],
 ) -> Vec<NearBall<'a>> {
     let mut all = Vec::new();
     for (part, (now, limb)) in now.iter().zip(&limbs.parts).enumerate() {
@@ -105,7 +125,7 @@ pub(super) fn near<'a>(
         here.maxs.z += BELOW;
         let here: Vec<_> = pieces
             .iter()
-            .filter(|(_, bounds, _)| bounds.intersects(&here))
+            .filter(|near| near.bounds.intersects(&here))
             .collect();
         if here.is_empty() {
             continue;
@@ -118,11 +138,18 @@ pub(super) fn near<'a>(
             below.maxs.z += BELOW;
             let beside: Vec<_> = here
                 .iter()
-                .filter(|(piece, bounds, _)| {
-                    bounds.intersects(if piece.is_ground() { &below } else { &around })
+                .filter(|near| {
+                    let is_ground = near.piece.is_ground();
+                    let area = if is_ground { &below } else { &around };
+                    near.bounds.intersects(area)
                 })
-                .map(|(piece, _, face)| {
-                    let beside = Beside::of(piece, face, at);
+                .map(|near| {
+                    let beside = Beside::of(near.piece, &near.face, at);
+                    let beside = if near.is_own {
+                        beside.holds_only()
+                    } else {
+                        beside
+                    };
                     (beside, beside.gap(at, own.radius))
                 })
                 .collect();

@@ -40,6 +40,8 @@ Pictures of a game are for you alone and never go into this repository.
 
 - **The fall begins with what is seen.** The bones go from the pose of the animation into the fall within a third of a second, with
   the speed that the body had.
+- **Whoever sits or lies falls out of that pose**, from the height of the chair or the bed, and does not stand up first.
+  Thighs are a little in a seat then. The chair holds them there and never pushes them out.
 - **A push** moves the part that was hit most, and all of the body a little. A second push wakes somebody who lies.
 - **It comes to rest by itself**, a person after about three seconds, on a slope too. Nothing stops it in the middle of a movement.
   The longer it has something under it, the more counts as lying, so a hand that trembles comes to an end.
@@ -53,6 +55,8 @@ Pictures of a game are for you alone and never go into this repository.
 - Creatures have no looks yet (see [people](engine-people.md)), so only made-up ones fall.
 - A player who dies does not fall yet: what they see then belongs to a menu that is not there.
 - No blood and no wounds.
+- What the original does with somebody who dies on a chair is a `[hypothesis]`, asked for in
+  [furniture-of-the-dead](../../specs/observations/furniture-of-the-dead.md).
 - Pushes are as strong as physics says. The original games throw people further (`[hypothesis]`, asked for in
   [push-of-a-death](../../specs/observations/push-of-a-death.md)); one number of the simulation, `Rules::pushes`, can do that here.
 - Whoever has a skeleton without bodies falls over in one stiff piece.

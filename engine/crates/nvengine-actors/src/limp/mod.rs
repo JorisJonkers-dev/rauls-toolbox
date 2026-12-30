@@ -18,7 +18,8 @@ use bevy::ecs::entity::Entity;
 use bevy::ecs::resource::Resource;
 use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::system::{Commands, Query, Res, ResMut};
-use bevy::transform::components::Transform;
+use bevy::ecs::world::Ref;
+use bevy::transform::components::{GlobalTransform, Transform};
 use nvdata_resolve::FormId;
 use nvengine_assets::Pose;
 use nvengine_loop::{Deltas, Frame, Stage, follow};
@@ -38,6 +39,14 @@ const GOES_OVER: f32 = 0.3;
 #[derive(Resource, Debug, Default)]
 // state: presentation
 pub struct FallenBodies(HashMap<FormId, Falls>);
+
+impl FallenBodies {
+    /// Whether the bones of somebody are where the simulation has them.
+    pub fn has(&self, person: FormId) -> bool {
+        let falls = self.0.get(&person);
+        falls.is_some_and(|falls| !falls.now.parts.is_empty())
+    }
+}
 
 #[derive(Debug, Clone)]
 struct Falls {
@@ -112,6 +121,7 @@ type One<'a> = (
     Entity,
     &'a Person,
     &'a Transform,
+    Ref<'a, GlobalTransform>,
     &'a mut Posed,
     Option<&'a Limp>,
 );
@@ -129,7 +139,7 @@ pub fn lie(
     mut people: Query<'_, '_, One<'static>>,
 ) {
     let tick = seconds_of_a_tick(&settings);
-    for (entity, person, feet, mut posed, limp) in &mut people {
+    for (entity, person, feet, last, mut posed, limp) in &mut people {
         let falls = bodies.0.get(&person.0);
         let Some(falls) = falls.filter(|falls| !falls.now.parts.is_empty()) else {
             if limp.is_some() {
@@ -154,7 +164,14 @@ pub fn lie(
                 continue;
             };
             if falls.since < GOES_OVER {
-                limp.keep_off(&posed, &figure, &falls.before);
+                // The simulation puts the person under the hip in the first tick, and who sat is elsewhere by that. So it counts
+                // where they were seen last, and only who is new was not seen.
+                let last = if last.is_added() {
+                    figure
+                } else {
+                    figure_of(&last.compute_transform(), size)
+                };
+                limp.keep_off(&posed, &last, &falls.before);
             }
             new.insert(limp)
         };
@@ -177,9 +194,10 @@ pub struct LimpPlugin;
 impl Plugin for LimpPlugin {
     fn build(&self, app: &mut App) {
         follow::<FallenRow>(app);
-        let systems = (hear, lie).chain().after(Stage::Mirror).after(go_on);
+        let hear = hear.after(Stage::Mirror).before(go_on);
+        let lie = lie.after(go_on).before(fill).before(Stage::Present);
         app.init_resource::<FallenBodies>()
-            .add_systems(Update, systems.before(fill).before(Stage::Present));
+            .add_systems(Update, (hear, lie));
     }
 }
 

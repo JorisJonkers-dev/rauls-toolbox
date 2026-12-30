@@ -13,7 +13,9 @@ Partly built.
 - **Built**: the marks of the furniture, the choice of the pose, and that somebody is on his mark.
 - **Missing**: that somebody is seen sitting down and getting up, and the places of the tasks to sleep, to eat and to use something.
 - **What is a guess**: nearly everything that the original does with these files. The claims tagged `[hypothesis]` in
-  [the marks of furniture](../../specs/nif/furniture.md) and [the poses](../../specs/actors/idles-of-a-person.md) are the list.
+  [the marks of furniture](../../specs/nif/furniture.md) and [the poses](../../specs/actors/idles-of-a-person.md) are the list. So is
+  that the place of somebody who has died there is free at once; it is asked for in
+  [furniture-of-the-dead](../../specs/observations/furniture-of-the-dead.md).
 
 ## How to use it
 
@@ -34,6 +36,7 @@ with other conditions.
   and no page that can be read says what its numbers mean.
 - **Nobody waits for it**: the models of all furniture and the animations for it are read while the game is made.
 - **A save has it**: whoever sits when a game is saved sits there after it is loaded.
+- **Whoever dies there** [falls down](engine-falling-bodies.md), and in the same moment his mark is free. The others at a bench keep theirs.
 - **When his next task is elsewhere** he stands beside the piece again and walks there.
 
 ## Limits and known faults
