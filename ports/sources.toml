@@ -382,6 +382,13 @@ license = "none"
 tier = "C"
 take = "Nothing"
 
+[sources.makehuman]
+url = "https://github.com/makehumancommunity/makehuman"
+license = "CC0-1.0"
+tier = "A"
+take = "Assets only: the base mesh and the targets from which the people of the made-up town are worked out. Never its code, its skeletons, weights, skins, hair or clothes."
+notes = "LICENSE.md, read on 2026-12-26 at the tag v1.3.0, gives the assets under CC0-1.0 and the program under the AGPL, so the licence here is that of the assets. Single files are fetched by address and digest (crates/nvdev-town/src/kits/people/source.toml) and never committed. Do not fetch or open the code."
+
 [[marker_exemptions]]
 path = "crates/lodwright-gen/src/trees.rs"
 marker = "Translated from"

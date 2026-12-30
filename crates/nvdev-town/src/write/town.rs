@@ -405,7 +405,16 @@ mod tests {
     }
 
     fn said(kits: &[&dyn Kit]) -> String {
-        problems(kits, &With::plain()).join("\n")
+        // The bodies that `files` gives the kits, so that the clothes are cut for the bodies the town writes them
+        // for, and only once: with other bodies every garment is cut a second time.
+        let with = With {
+            seed: 1,
+            bodies: kits
+                .iter()
+                .find_map(|kit| kit.bodies())
+                .unwrap_or(&crate::write::Tubes),
+        };
+        problems(kits, &with).join("\n")
     }
 
     #[test]
