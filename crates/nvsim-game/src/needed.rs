@@ -180,6 +180,7 @@ mod tests {
     use nvsim_physics::{Body, Motion, Rules, Wish, seconds_per_tick, step_body};
     use nvsim_testkit::records::{self, WORLD, healthy, joins};
     use nvsim_testkit::{Plugins, id};
+    use nvsim_world::Space;
     use nvsim_world::stores::attended::CENTRES;
 
     use super::*;
@@ -188,13 +189,15 @@ mod tests {
 
     const CRATE: u32 = 7;
     const PERSON: u32 = 8;
+    const DOOR: u32 = 9;
 
     /// A world with one cell: a crate in it, and a person to play.
     fn plugins() -> Plugins {
         let stat = RecordSpec::new(b"STAT", CRATE).sub(b"MODL", b"crate.nif\0");
         let person = healthy(RecordSpec::new(b"NPC_", PERSON), 100);
+        let door = RecordSpec::new(b"DOOR", DOOR).sub(b"MODL", b"door.nif\0");
         let mut plugin = PluginFile::new();
-        for record in [stat, person] {
+        for record in [stat, person, door] {
             plugin = plugin.group(GroupSpec::top(&record.sig).record(record));
         }
         // A crate that is not turned, so that its box stands as it is drawn.
@@ -202,7 +205,12 @@ mod tests {
         let crate_ = RecordSpec::new(b"REFR", 0x10)
             .sub(b"NAME", &CRATE.to_le_bytes())
             .sub(b"DATA", &data.concat());
-        let plugin = plugin.group(records::world(vec![vec![crate_]]));
+        // A door that leads nowhere and is not locked: it is drawn, and it holds nobody.
+        let data = [300.0f32, 300.0, 0.0, 0.0, 0.0, 0.0].map(f32::to_le_bytes);
+        let door = RecordSpec::new(b"REFR", 0x11)
+            .sub(b"NAME", &DOOR.to_le_bytes())
+            .sub(b"DATA", &data.concat());
+        let plugin = plugin.group(records::world(vec![vec![crate_, door]]));
         Plugins::from_files(&[("Base.esm", plugin)])
     }
 
@@ -225,9 +233,14 @@ mod tests {
         let centres = game.sim().world().stores().get(CENTRES);
         assert_eq!(centres.iter().count(), 1);
 
-        // What is needed soon is asked and made before anybody says where the files are.
+        // What is needed soon is asked and made before anybody says where the files are, and so are the walls for the light.
         let mut needed = NeededSoon::default();
         make_all(&mut needed, &game);
+        let middle = [300.0, 300.0, 0.0];
+        assert!(
+            game.walls_around(Space::World(id(0, WORLD)), middle)
+                .is_ok()
+        );
 
         // Then the models come, and what is needed soon is asked and made again.
         let bytes = file(&blocks(&[([-5.0; 3], [5.0; 3])], STATIC), None);
@@ -242,6 +255,9 @@ mod tests {
             grid: Some([0, 0]),
         };
         assert_eq!(game.ground.contents(world, cell).things.len(), 1);
+        // The door holds nobody, and it stops light all the same.
+        let doors = game.ground.doors(world, cell).unwrap();
+        assert_eq!(doors.top_of_things([middle[0], middle[1]]), Some(5.0));
         let solids = game.ground.around(world, cell);
         let mut body = Body {
             at: [8.0, 8.0, 40.0],
