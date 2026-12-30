@@ -10,8 +10,8 @@
 //! Drivers round differently, so nothing here compares one pixel with a number: a thing is known by
 //! its colour, and its edges have room for a pixel or two.
 //!
-//! It is three tests, each with steps on one app of its own: one for what is in the world and where,
-//! one for the people and the light and the surfaces, and one for the pictures drawn before the scene.
+//! It is four tests, each with steps on one app of its own: one for what is in the world and where,
+//! one for the people, one for the light and the surfaces, and one for the pictures drawn before the scene.
 //! A step finds the world as the one before it in the same test left it, and takes back what it set.
 //!
 //! A machine without a graphics driver has nothing to draw with. This program then has another test,
@@ -94,6 +94,10 @@ const DRAWN_WORLD: Test = ("the_made_up_world_is_in_the_picture", world_steps);
 const DRAWN_PEOPLE: Test = (
     "drawn::the_people_and_the_light_are_in_the_picture",
     people_steps,
+);
+const DRAWN_SURFACES: Test = (
+    "drawn::the_light_and_the_surfaces_are_in_the_picture",
+    surface_steps,
 );
 const DRAWN_MOVEMENT: Test = (
     "drawn::the_normals_and_the_movement_are_in_the_picture",
@@ -224,12 +228,26 @@ fn people_steps() {
             mixed::few_calls,
         ),
         (
+            "a sheet with one side shares a draw with those that have two",
+            mixed::one_side_and_two,
+        ),
+        (
+            "sheets with one mesh lie over each other in every frame",
+            mixed::one_mesh,
+        ),
+        (
             "smoke behind glass and before it is as it was",
             mixed::smoke_and_glass,
         ),
         ("one thread draws", flow::one_thread),
         ("what is drawn beside the game is the same", flow::beside),
         ("so are shadows that are kept", flow::kept_shadows),
+    ]);
+}
+
+/// How the light falls and what the surfaces are: lamps, shapes, textures and mixtures.
+fn surface_steps() {
+    all_in_one(&[
         (
             "a lamp gets darker by its radius and its exponent",
             light::falls_off,
@@ -321,7 +339,7 @@ fn say_why() {
 /// The part of the interface of Rust's test programs that a test runner uses.
 fn main() -> ExitCode {
     let tests: &[Test] = if adapter().is_some() {
-        &[DRAWN_WORLD, DRAWN_PEOPLE, DRAWN_MOVEMENT]
+        &[DRAWN_WORLD, DRAWN_PEOPLE, DRAWN_SURFACES, DRAWN_MOVEMENT]
     } else {
         &[LEFT_OUT]
     };

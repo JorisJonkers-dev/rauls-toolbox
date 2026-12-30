@@ -275,6 +275,9 @@ impl MaterialExtension for InPlace {
             if fragment.shader_defs.contains(&word("MAY_DISCARD")) {
                 fragment.shader = SHADER;
             }
+            if key.mixing.is_mixed {
+                fragment.shader_defs.push(word("MIXED"));
+            }
             if key.has_bumps && has_places {
                 fragment.shader_defs.push(word("BUMPS"));
                 normals::draw_with(descriptor, &SHADER);

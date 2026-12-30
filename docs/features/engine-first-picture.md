@@ -120,6 +120,13 @@ This draws it into memory and compares where each thing is with where it has to 
 - Things and people have the bumps and the glow of their textures, and shine with the setting `graphics.specular`. Glass, beams
   of light and painted shadows are mixed with what is behind them as their files say. [The backend that
   draws](../../engine/crates/nvengine-render-wgpu/README.md#surfaces) says how, and what is left out.
+- What one sees through is drawn from the farthest to the nearest. Of two alike things, such as leaves of one bush or panes of one
+  kind, the nearer one is over the farther one in every frame. Until #806 the graphics card could swap them from frame to frame.
+
+  [![Three pictures of sheets that lie over each other like tiles: the first has a regular pattern, and in the other two some sheets are in the wrong place, not the same ones](../pictures/order-of-mixed-things.png)](../pictures/order-of-mixed-things.png)
+
+  600 sheets with one mesh, each a little over the one before it. On the left as they are now, beside it two frames that followed
+  each other before.
 - A window, a beam of light and the glow around a lamp have the light that their place says: that of a lamp, or that of the sun
   over a region. So by day the sun comes through a window, orange in the evening, and at night the moon does. In the style
   Original beams and glows are as strong as the files say. In the style Enhanced they are much weaker, so that one sees the room

@@ -8,7 +8,7 @@ use std::any::TypeId;
 use bevy::app::{App, SubApp};
 use bevy::core_pipeline::core_3d::{AlphaMask3d, Opaque3d, Transparent3d};
 use bevy::core_pipeline::prepass::{AlphaMask3dPrepass, Opaque3dPrepass};
-use bevy::pbr::Shadow;
+use bevy::pbr::{Shadow, Transmissive3d};
 use bevy::render::RenderApp;
 use bevy::render::batching::gpu_preprocessing::BuildIndirectParametersMetadata;
 use bevy::render::material_bind_groups::{MaterialBindGroupAllocator, MaterialBindGroupAllocators};
@@ -31,7 +31,7 @@ pub struct Work {
     pub before: usize,
     /// For the shadows, all their pictures together.
     pub shadows: usize,
-    /// For what is mixed with what is behind it.
+    /// For what is mixed with what is behind it, and for water that bends it.
     pub mixed: usize,
 }
 
@@ -49,7 +49,8 @@ impl Work {
             before: binned::<Opaque3dPrepass>(world.get_resource())
                 + binned::<AlphaMask3dPrepass>(world.get_resource()),
             shadows: binned::<Shadow>(world.get_resource()),
-            mixed: sorted::<Transparent3d>(world.get_resource()),
+            mixed: sorted::<Transparent3d>(world.get_resource())
+                + sorted::<Transmissive3d>(world.get_resource()),
         }
     }
 

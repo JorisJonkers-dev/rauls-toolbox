@@ -29,9 +29,7 @@ use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::system::lifetimeless::SRes;
 use bevy::ecs::system::{Res, ResMut, SystemParam};
 use bevy::image::{Image, ImageSampler};
-use bevy::render::render_asset::{
-    ExtractedAssets, RenderAssetBytesPerFrameLimiter, RenderAssets, prepare_assets,
-};
+use bevy::render::render_asset::{ExtractedAssets, RenderAssetBytesPerFrameLimiter, RenderAssets};
 use bevy::render::render_resource::{
     BindGroupBuilder, Buffer, BufferDescriptor, BufferUsages, CommandEncoder,
     CommandEncoderDescriptor, DefaultImageSampler, Extent3d, Origin3d, Sampler, SamplerBindingType,
@@ -257,11 +255,16 @@ pub(crate) use bind_on_pages;
 /// Adds the pages to the app that draws.
 pub fn add(app: &mut App) {
     if let Some(render) = app.get_sub_app_mut(RenderApp) {
-        let lay = lay.in_set(RenderSystems::PrepareAssets);
         render
             .init_resource::<Pages>()
             .add_systems(RenderStartup, begin)
-            .add_systems(Render, lay.before(prepare_assets::<GpuImage>));
+            .add_systems(
+                Render,
+                // The materials get their pages in PrepareAssets, so every texture has to be on
+                // its page before any of that begins.
+                lay.after(RenderSystems::ExtractCommands)
+                    .before(RenderSystems::PrepareAssets),
+            );
     }
 }
 
@@ -552,4 +555,38 @@ fn kind(image: &Image) -> Option<Kind> {
     // One with a wrong number of bytes is left to Bevy, which says what is wrong.
     let is_whole = kind.bytes() > 0 && u64::try_from(bytes) == Ok(kind.bytes());
     (is_plain && is_whole).then_some(kind)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use bevy::app::SubApp;
+    use bevy::ecs::schedule::Schedules;
+
+    /// What the making of a material is: a system that reads the pages in the step in which the materials are made.
+    fn a_material(_pages: ResMut<Pages>) {}
+
+    /// Nothing that reads the pages may run before they are laid, and their order is not left to chance.
+    #[test]
+    fn the_laying_is_before_all_that_reads_the_pages() {
+        let mut app = App::empty();
+        app.insert_sub_app(RenderApp, SubApp::default());
+        add(&mut app);
+        app.sub_app_mut(RenderApp)
+            .add_systems(Render, a_material.in_set(RenderSystems::PrepareAssets));
+        let world = app.sub_app_mut(RenderApp).world_mut();
+        let mut schedules = world
+            .remove_resource::<Schedules>()
+            .expect("the app that draws has schedules");
+        let schedule = schedules
+            .get_mut(Render)
+            .expect("the laying is in the Render schedule");
+        schedule.initialize(world).expect("the schedule builds");
+        let without_order = schedule.graph().conflicting_systems().clone();
+        assert!(
+            without_order.is_empty(),
+            "systems that read the same and have no order: {without_order:?}"
+        );
+        world.insert_resource(schedules);
+    }
 }
