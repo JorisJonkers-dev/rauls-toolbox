@@ -300,6 +300,7 @@ impl<T: Clone> Store<T> {
                 self.gone.insert(id, tick);
                 self.rows.remove(&id);
             }
+            self.touched.insert(id);
             self.latest = tick;
         }
     }

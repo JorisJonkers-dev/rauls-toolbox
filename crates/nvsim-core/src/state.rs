@@ -214,7 +214,7 @@ mod tests {
     use crate::event::Origin;
     use crate::form::Forms;
     use crate::ids::SystemId;
-    use crate::project::Projection;
+    use crate::project::{Projection, Subscription};
     use crate::store::StoreKey;
     use crate::testing::{COUNTS, Happened, Order, TOTALS, apply, form, stores, sum};
     use nvdata_resolve::FormId;
@@ -327,6 +327,76 @@ mod tests {
             let delta = copy.project(&mut of_both);
             assert!(!delta.full);
             assert_eq!(delta, first.project(&mut of_first));
+        }
+    }
+
+    #[test]
+    fn a_copy_that_follows_gives_the_same_parts_of_a_full_delivery() {
+        let mut first = state();
+        let mut copy = first.clone();
+        // Two readers that take a full delivery in parts of one row, one of each state.
+        let mut of_first = Subscription::<Counts>::default();
+        let mut of_copy = Subscription::<Counts>::default();
+        of_first.takes(1);
+        of_copy.takes(1);
+        let first_part = first.project(&mut of_first);
+        assert!(first_part.full && first_part.added.len() == 1);
+        assert_eq!(first_part, copy.project(&mut of_copy));
+        assert!(of_first.is_behind());
+        for orders in [
+            [Order::Add(1, 1)],
+            [Order::Remove(2)],
+            [Order::Make(5)],
+            [Order::Set(4, 3)],
+            [Order::Add(3, 2)],
+        ] {
+            tick(&mut first, &orders);
+            copy.follow(&first.changes());
+            // What the tick changed is told the same in both, and so is the next part, as the rows are now.
+            assert_eq!(first.project(&mut of_first), copy.project(&mut of_copy));
+            assert_eq!(
+                first.project_more(&mut of_first),
+                copy.project_more(&mut of_copy)
+            );
+            assert_eq!(first.still_to_come(&of_first), copy.still_to_come(&of_copy));
+            assert_eq!(all_of(&copy), all_of(&first));
+        }
+        assert!(!of_first.is_behind() && !of_copy.is_behind());
+    }
+
+    #[test]
+    fn a_copy_that_follows_after_a_load_is_the_same_in_every_answer() {
+        let mut first = state();
+        tick(&mut first, &[Order::Add(1, 1)]);
+        tick(&mut first, &[Order::Remove(2)]);
+        // Two readers that were told of the game before the load.
+        let (mut of_first, _) = first.subscribe::<Counts>();
+        let (mut of_copy, _) = first.subscribe::<Counts>();
+        // A load puts the state of a save in the place of this one, and the old state comes back.
+        let before = first.load(Tick(2), stores(3), Numbers::default(), EventSeq(0));
+        assert_eq!(before.get(COUNTS).len(), 3);
+        let mut copy = first.clone();
+        for orders in [[Order::Add(1, 1)], [Order::Make(4)], [Order::Remove(3)]] {
+            tick(&mut first, &orders);
+            copy.follow(&first.changes());
+            assert_eq!(all_of(&copy), all_of(&first));
+            // A reader of the game before the load is told everything again, and then what each tick
+            // changed, the same in both.
+            assert_eq!(first.project(&mut of_first), copy.project(&mut of_copy));
+            // So is what a reader that asks for changes since a tick of the game before the load is told.
+            for since in 0..=2 {
+                assert_eq!(
+                    first.stores().get(COUNTS).changed_since(Tick(since)),
+                    copy.stores().get(COUNTS).changed_since(Tick(since))
+                );
+            }
+            // And what a save looks at.
+            for key in [COUNTS, TOTALS] {
+                assert_eq!(
+                    first.stores().get(key).touched().collect::<Vec<_>>(),
+                    copy.stores().get(key).touched().collect::<Vec<_>>()
+                );
+            }
         }
     }
 
