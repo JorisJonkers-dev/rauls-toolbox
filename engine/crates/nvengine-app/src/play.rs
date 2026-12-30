@@ -23,7 +23,7 @@ use nvdata_resolve::FormId;
 use nvengine_actors::{ActorPlugins, FilesOfPeople};
 use nvengine_assets::{AssetPlugins, AssetSource, GameFiles, Layers};
 use nvengine_audio::AudioPlugins;
-use nvengine_loop::Saves;
+use nvengine_loop::{PluginFiles, Saves};
 use nvengine_render::{DefaultGround, LandDirections, LandTexture};
 use nvengine_render_wgpu::{TakesShot, Target, WgpuPlugins};
 use nvengine_settings::{SettingValue, Settings, SettingsFile, use_file};
@@ -46,6 +46,7 @@ use crate::pointer::PointerPlugin;
 use crate::rest::RestPlugin;
 use crate::session::SessionPlugin;
 use crate::talk::TalkPlugin;
+use crate::wrist::WristPlugin;
 use crate::{EnginePlugins, Names};
 
 /// Makes the simulation of a new game, before its first tick, in which everybody may do what the grants say. The text says
@@ -85,8 +86,10 @@ pub struct Play {
     pub inis: Vec<PathBuf>,
     /// The files of the people. Without any everybody is a plain figure.
     pub people: FilesOfPeople,
-    /// What things and people are called.
+    /// What things and people are called. The plugins say it of everything that is not in it.
     pub names: Names,
+    /// The plugins of which `starts` makes a game, when it is made of any: they say what the menus show of its things.
+    pub plugins: Option<PluginFiles>,
     /// The folder with what the player chose in the settings. Without one a choice holds until the program ends.
     pub settings: Option<PathBuf>,
     /// The settings that whoever starts the program chose for the player.
@@ -137,6 +140,7 @@ impl PluginGroup for GamePlugins {
             .add(RestPlugin)
             .add(PointerPlugin)
             .add(TalkPlugin)
+            .add(WristPlugin)
             .add_group(BesidePlugins { is_drawn })
     }
 }

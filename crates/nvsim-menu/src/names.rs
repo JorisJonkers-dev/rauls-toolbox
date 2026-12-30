@@ -221,9 +221,9 @@ impl TraitList {
     }
 }
 
-/// What a trait is worth that is not given: "mostly 0 or the empty text" `[documented]` (C6), and font 1 (C15). The
-/// others that are not 0 are what a plain file needs to be seen at all: a tile is shown, solid, white and in its own
-/// size `[hypothesis]`.
+/// What a trait is worth that is not given: "mostly 0 or the empty text" `[documented]` (C6). That goes for the font too, and a
+/// text with font 0 is drawn with font 1 (C15, C62). The ones that are not 0 are what a plain file needs to be seen at all: a tile is
+/// shown, solid, white and in its own size `[hypothesis]`.
 pub(crate) fn standard(name: NameId) -> Value {
     const VISIBLE: NameId = NameId::of_format("visible");
     const ALPHA: NameId = NameId::of_format("alpha");
@@ -232,7 +232,6 @@ pub(crate) fn standard(name: NameId) -> Value {
     const BLUE: NameId = NameId::of_format("blue");
     const BRIGHTNESS: NameId = NameId::of_format("brightness");
     const ZOOM: NameId = NameId::of_format("zoom");
-    const FONT: NameId = NameId::of_format("font");
     const JUSTIFY: NameId = NameId::of_format("justify");
     const STRING: NameId = NameId::of_format("string");
     const FILE: NameId = NameId::of_format("filename");
@@ -241,7 +240,6 @@ pub(crate) fn standard(name: NameId) -> Value {
         VISIBLE => true.into(),
         ALPHA | RED | GREEN | BLUE | BRIGHTNESS => Value::Number(255.0),
         ZOOM => Value::Number(100.0),
-        FONT => Value::Number(1.0),
         JUSTIFY => Value::Word(Word::Other("left".into(), None)),
         STRING | FILE | ATLAS => "".into(),
         _ => Value::ZERO,
@@ -331,7 +329,7 @@ mod tests {
     fn a_trait_that_nobody_gave_is_mostly_nothing() {
         assert_eq!(standard(NameId::of_format("x")), Value::Number(0.0));
         assert_eq!(standard(NameId::of_format("string")), "".into());
-        assert_eq!(standard(NameId::of_format("font")), Value::Number(1.0));
+        assert_eq!(standard(NameId::of_format("font")), Value::Number(0.0));
         assert!(standard(NameId::of_format("visible")).holds());
     }
 }

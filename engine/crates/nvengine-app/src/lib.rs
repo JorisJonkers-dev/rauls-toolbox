@@ -22,6 +22,7 @@ mod rest;
 pub mod run_log;
 mod session;
 mod talk;
+mod wrist;
 
 use bevy::app::{PluginGroup, PluginGroupBuilder};
 use nvengine_extenders::ExtenderPlugins;

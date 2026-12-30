@@ -83,8 +83,14 @@ impl Screen {
 
     /// Turns to the next page.
     pub fn turn(&mut self) {
-        self.host.turn(true);
+        self.turns(true);
+    }
+
+    /// Turns to the next page or to the one before, and says which is shown then.
+    pub fn turns(&mut self, ahead: bool) -> &str {
+        self.host.turn(ahead);
         self.sees();
+        self.host.page().map_or("", |id| id.as_str())
     }
 
     /// What somebody hears who does not see the part with the focus.
@@ -171,7 +177,13 @@ impl Screen {
                 }
             }
             if mouse.sees() == before && !pages.is_empty() {
-                mouse.presses(pages.remove(0));
+                // The pages within a page are there only while that one is.
+                let mut there = pages.iter().enumerate();
+                let next = there.find_map(|(at, page)| Some((at, mouse.finds(page)?)));
+                let (at, place) = next.unwrap_or_else(|| panic!("{pages:?} are out of view"));
+                pages.remove(at);
+                mouse.host.press(place.map(small));
+                mouse.host.release();
                 mouse.goes_to_the_top();
             }
         }
@@ -192,8 +204,8 @@ impl Screen {
         }
     }
 
-    /// Presses this part with the mouse, wherever it is seen.
-    fn presses(&mut self, part: &str) {
+    /// Points at this part, wherever it is seen, and says where that is.
+    fn finds(&mut self, part: &str) -> Option<[usize; 2]> {
         let lines: Vec<_> = self
             .sees()
             .lines()
@@ -201,13 +213,10 @@ impl Screen {
             .collect();
         let places = lines.iter().enumerate();
         let mut places = places.flat_map(|(at, wide)| (0..*wide).map(move |left| [left, at]));
-        let place = places.find(|place| {
+        places.find(|place| {
             self.host.point(place.map(small));
             self.focus() == part
-        });
-        let place = place.unwrap_or_else(|| panic!("{part} is out of view"));
-        self.host.press(place.map(small));
-        self.host.release();
+        })
     }
 
     /// Every line of the menu, however far a list is scrolled. What says what the focus is for is not among them.

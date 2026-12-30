@@ -54,6 +54,7 @@ One line per page, sorted by title.
 - [The clickable design demo](front-end-demo.md): the Vue front end of Raul, built as a clickable demo with mock data: every page and dialog of the design is shown, and the sidebar, the dialogs and the gallery work, but the actions only partly do what the real app does.
 - [The conflicts view and the virtual Data tree](mod-conflicts-view.md): see which Mod wins each contested file of a Profile, and which Mod provides each path of the Data folder.
 - [The demo town](demo-town.md): make Tamarisk Junction, a made-up desert town of the 1950s with its plugin, archive and views, from code alone (`cargo run -p nvdev-town -- write`).
+- [The display while you play](engine-display.md): see your health, your action points, a compass, a crosshair, what you can use and short messages while you play, in the display of your game or of a mod that changes it.
 - [The Doctor](doctor.md): check a base copy, an Instance or a Mod Organizer 2 folder for what is wrong, read only, and say it as findings with a severity and an id (`raul doctor`).
 - [The downloads library](downloads.md): list the archives in the downloads folder with their Mod Organizer 2 state, match them to Mods, install and tidy them.
 - [The far land in the engine](engine-far-land.md): behind the cells around you, the land, the buildings and the trees go on to the horizon.
@@ -71,6 +72,7 @@ One line per page, sorted by title.
 - [The real-file lane](game-data-lane.md): see how far the engine gets with every file of your own games, and run every reader on them; you get counts and no content.
 - [The site of the project](site.md): see how far Raul and the Engine are, what comes next, how to use it all, a live demo and what there is to download, on a site that is built from this repository.
 - [The water of your game files in the engine](engine-water-of-the-files.md): lakes, rivers and ponds are where your game files put them, at their height and with their own colours, waves and mirror.
+- [The wrist computer](engine-wrist-computer.md): look at what you carry, how you are and where you are, drop things and light your way, in the wrist computer of your game or of a mod that changes it.
 - [Undo and the trash](undo-and-trash.md): undo the last change to an Instance with `raul instance undo`, and see or empty the trash that makes undo possible.
 - [Updating Raul](self-update.md): look for a newer Raul release, download and verify it, install it with a check and a way back (`raul update`).
 - [Upstream scan](upstream-scan.md): fetch a source project into a cache outside the repository, and sort its files into clear, review or excluded.

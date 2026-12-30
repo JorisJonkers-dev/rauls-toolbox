@@ -275,11 +275,17 @@ impl Theme {
         let paint = letters.paint;
         if self.modern {
             let colour = self.palette.paint(paint);
+            // Beside words of the game a name in letters of ours would look like of another menu.
+            let strong = match (letters.font, self.strong) {
+                (Font::Game(_), Font::Plain | Font::Strong | Font::Display) => letters.font,
+                (_, strong) => strong,
+            };
             return Self {
                 letters: colour,
                 bright: if self.worn { self.bright } else { colour },
                 plain: letters.size,
                 font: letters.font,
+                strong,
                 set: letters.set,
                 lines: letters.lines,
                 ..self

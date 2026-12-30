@@ -126,7 +126,9 @@ const fn fault(what: &Fault) -> Option<(&'static str, &'static str)> {
             "it has no value, or one without quotation marks",
         ),
         // The engine's part of the lane looks at what is put in.
-        Fault::LeftOut(_) | Fault::BareMark | Fault::HyphensInComment => return None,
+        Fault::LeftOut(_) | Fault::BareMark | Fault::HyphensInComment | Fault::NoLastMark(_) => {
+            return None;
+        }
     })
 }
 

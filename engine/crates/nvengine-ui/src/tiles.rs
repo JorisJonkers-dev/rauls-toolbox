@@ -140,6 +140,11 @@ impl fmt::Display for Note {
     }
 }
 
+/// Whether there is a tile at this path, as a binding writes it.
+pub(crate) fn has_tile(tree: &nvsim_menu::TileTree, from: nvsim_menu::TileId, path: &str) -> bool {
+    find::tile(tree, from, path).is_some()
+}
+
 /// The problem that a tree of tiles has, as a fixed word.
 pub(crate) const fn tree_problem(problem: nvsim_menu::TreeProblem) -> &'static str {
     match problem {

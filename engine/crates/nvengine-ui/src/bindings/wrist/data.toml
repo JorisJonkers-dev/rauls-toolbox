@@ -1,0 +1,181 @@
+# SPDX-License-Identifier: GPL-3.0-only
+
+# The section of the wrist computer with maps, quests, notes and radio, of both games (specs/menus/wrist-computer.md, C24 to C35,
+# C43). Which tile is for what follows from its name and from what is beside it in the file.
+file = "menus/main/map_menu.xml"
+around = "everything"
+veil = true
+only = true
+
+# Everything is in this tile, whose size is that of the screen of the device: 1024 by 768 (C43). Here it is in the middle of the
+# screen of the player, a little higher, so that there is room below it.
+[[stand]]
+tile = "GLOW_BRANCH"
+across = { from = "middle", by = -512 }
+down = { from = "start", by = 72 }
+
+[[given]]
+tile = "GLOW_BRANCH"
+sets = { locus = 1 }
+
+[[part]]
+part = "title"
+tile = "GLOW_BRANCH/MM_MainRect/MM_HeadlineRect/MM_Headline_Title"
+needed = false
+sets = { text = "string" }
+
+[[part]]
+part = "place"
+tile = "#0"
+needed = false
+sets = { text = "string" }
+
+[[part]]
+part = "when"
+tile = "#1"
+needed = false
+sets = { text = "string" }
+
+[[list]]
+part = "pages"
+into = "#17"
+beside = { place = "_x", gap = "_leftlinelength" }
+rows.any = { template = "TabButtonTemplate", sets = { text = "string" } }
+
+[[number]]
+pages = "pages"
+into = "#17/_currenttab"
+
+# The map of the world is a square in the file, and what is seen of it is a window in which the player is in the middle.
+
+[[part]]
+part = "map"
+tile = "#4"
+needed = false
+sets = { picture = "filename" }
+
+# The box in the middle of the window stands around the player, with the name of the place below it.
+[[part]]
+part = "you"
+tile = "#6"
+needed = false
+sets = { text = "_title", pulls = { across = "/#4/dragdeltax", down = "/#4/dragdeltay", middle = [427.5, 250], whole = [2048, 2048] } }
+
+[[list]]
+part = "list quests"
+into = "#7"
+box = "some"
+rows.any = { template = "MM_ListTemplate", sets = { text = "string" } }
+
+[[list]]
+part = "list notes"
+into = "#8"
+box = "some"
+rows.any = { template = "MM_ListTemplate", sets = { text = "string" } }
+
+[[list]]
+part = "list radio"
+into = "#10"
+box = "some"
+rows.any = { template = "MM_ListTemplate", sets = { text = "string" } }
+
+# A page that has nothing to show yet says so at the same place on every page, in the letters of a row. Not every page has a list
+# of the file for it.
+[[ours]]
+part = "none local-map"
+like = "GLOW_BRANCH"
+font = 2
+across = { from = "middle", by = -430 }
+down = { from = "start", by = 210 }
+width = 700
+
+[[ours]]
+part = "none world-map"
+like = "GLOW_BRANCH"
+font = 2
+across = { from = "middle", by = -430 }
+down = { from = "start", by = 210 }
+width = 700
+
+[[ours]]
+part = "none quests"
+like = "GLOW_BRANCH"
+font = 2
+across = { from = "middle", by = -430 }
+down = { from = "start", by = 210 }
+width = 700
+
+[[ours]]
+part = "none notes"
+like = "GLOW_BRANCH"
+font = 2
+across = { from = "middle", by = -430 }
+down = { from = "start", by = 210 }
+width = 700
+
+[[ours]]
+part = "none radio"
+like = "GLOW_BRANCH"
+font = 2
+across = { from = "middle", by = -430 }
+down = { from = "start", by = 210 }
+width = 700
+
+# The words that lead to the other sections, below the names of the pages. The games have three buttons of the device for them,
+# which are no tiles of the file.
+[[ours]]
+part = "section stats"
+like = "GLOW_BRANCH"
+across = { from = "middle", by = -462 }
+down = { from = "start", by = 767 }
+width = 120
+set = "middle"
+
+[[ours]]
+part = "section items"
+like = "GLOW_BRANCH"
+across = { from = "middle", by = -322 }
+down = { from = "start", by = 767 }
+width = 120
+set = "middle"
+
+[[ours]]
+part = "section data"
+like = "GLOW_BRANCH"
+across = { from = "middle", by = -182 }
+down = { from = "start", by = 767 }
+width = 120
+set = "middle"
+
+# What the file has a place for and the simulation of this engine cannot say yet.
+[[absent]]
+name = "the map of the place"
+tile = "#2"
+
+[[absent]]
+name = "where the player looks on the map"
+tile = "#5"
+
+[[absent]]
+name = "challenges"
+tile = "#19"
+
+[[absent]]
+name = "what is chosen on a page with a button on the screen"
+tile = "#11"
+
+[[absent]]
+name = "the mark of the player on the map"
+tile = "#12"
+
+[[absent]]
+name = "the way from the notes to the challenges"
+tile = "#18"
+
+[[absent]]
+name = "the text of a note and the objectives of a quest"
+tile = "#13"
+
+[[absent]]
+name = "the sound of a radio station"
+tile = "#16"

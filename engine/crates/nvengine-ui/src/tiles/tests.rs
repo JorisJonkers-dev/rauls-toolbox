@@ -8,10 +8,12 @@ use std::collections::BTreeSet;
 use nvdata_testkit::menu::Part;
 use nvdata_testkit::menu::screens::{self, Hand, MadeUpMenu};
 
+mod display;
 mod grounds;
 mod lists;
 mod outfits;
 mod previews;
+mod wrist;
 
 use super::*;
 use crate::arrange::{Cut, Drawn, Source};
@@ -41,7 +43,7 @@ impl Folder {
     }
 
     /// A mod brings this file, and its copy wins.
-    fn put_as_a_mod(&self, path: &str, bytes: Vec<u8>) {
+    pub(crate) fn put_as_a_mod(&self, path: &str, bytes: Vec<u8>) {
         self.of_a_mod.lock().unwrap().insert(path.to_lowercase());
         self.put(path, bytes);
     }
