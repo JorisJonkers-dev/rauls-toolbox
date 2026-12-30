@@ -492,7 +492,7 @@ fn arm_of(
     let straight = 0.155_f32.min(end - 0.03);
     let elbow = super::math::apart(joints[0], joints[1]);
     let start: Vec<V> = hole.iter().map(|id| cloth.at[*id as usize]).collect();
-    let turn = |down: f32, column: usize| {
+    let turn = |down: f32, column: usize, (middle, way, radius): (V, V, f32)| {
         let part = down / end;
         let round = curve(
             &[
@@ -502,7 +502,6 @@ fn arm_of(
             ],
             part,
         );
-        let (middle, way, radius) = form.along(limb, joints, down);
         let angle = angle_of(side, column);
         let sign = if side == 1 { 1.0 } else { -1.0 };
         let gathers = f32::from(sleeve.cuff.is_some());
@@ -513,10 +512,11 @@ fn arm_of(
         )
     };
     let mut rows = vec![hole];
+    let at_straight = form.along(limb, joints, straight);
     for row in 1..CAP {
         let part = real(row) / real(CAP);
         let ring = (0..SLEEVE).map(|column| {
-            let there = between(start[column], turn(straight, column), part);
+            let there = between(start[column], turn(straight, column, at_straight), part);
             // Over the shoulder it goes out a little before it falls, and no further than the arm asks for.
             let sign = if side == 1 { 1.0 } else { -1.0 };
             let outer = (sine_and_cosine(angle_of(side, column))[0] * sign).max(0.0);
@@ -540,7 +540,8 @@ fn arm_of(
     )]
     let count = (((end - straight) / 0.0195).round() as usize).max(1);
     for down in crease::rows(straight, end, count, &[(elbow, 0.075), (end - 0.04, 0.05)]) {
-        let ring: Vec<V> = (0..SLEEVE).map(|column| turn(down, column)).collect();
+        let at_down = form.along(limb, joints, down);
+        let ring: Vec<V> = (0..SLEEVE).map(|column| turn(down, column, at_down)).collect();
         rows.push(
             ring.into_iter()
                 .map(|at| cloth.point(at, cut.gap, ARMS[side]))

@@ -69,8 +69,9 @@ pub(super) fn weather(of: crate::map::Weather) -> u32 {
 
 /// What the town has before any kit brings something: the textures of its ground, the player, the weathers, the water and the
 /// clock.
-pub(super) fn first(pictures: &mut Pictures) -> Vec<RecordSpec> {
-    let mut top = textures(pictures);
+/// `sown` has the ids of the plants that grow by themselves.
+pub(super) fn first(sown: &[u32], pictures: &mut Pictures) -> Vec<RecordSpec> {
+    let mut top = textures(sown, pictures);
     top.extend([
         healthy(
             RecordSpec::new(b"NPC_", PLAYER).sub(b"EDID", b"TownVisitor\0"),
@@ -90,7 +91,9 @@ pub(super) fn first(pictures: &mut Pictures) -> Vec<RecordSpec> {
 /// The whole plugin.
 pub(super) fn plugin(pieces: &[Made], town: &Town, pictures: &mut Pictures) -> Vec<u8> {
     let by_name: BTreeMap<_, _> = pieces.iter().map(|one| (&one.1.name, one)).collect();
-    let mut top = first(pictures);
+    let sown = pieces.iter().filter(|(_, piece)| is_sown(&piece.kind));
+    let sown: Vec<u32> = sown.map(|(id, _)| *id).collect();
+    let mut top = first(&sown, pictures);
     top.extend(pieces.iter().filter_map(|(id, piece)| object(*id, piece)));
     top.extend(town.records().iter().cloned());
     let own = |name: &str| who(town, name);
@@ -273,6 +276,11 @@ pub(super) const fn recorded(kind: &Kind) -> bool {
     )
 }
 
+/// Whether it grows by itself where the ground is right for it. Nobody puts one anywhere.
+pub(super) const fn is_sown(kind: &Kind) -> bool {
+    matches!(kind, Kind::Plant(plant) if plant.sown)
+}
+
 /// The smallest box around what is seen of a piece, in the axes of the town.
 fn bounds(piece: &Piece) -> [[f32; 3]; 2] {
     let points = piece.near.iter().flat_map(|part| &part.at);
@@ -296,6 +304,7 @@ fn object(id: u32, piece: &Piece) -> Option<RecordSpec> {
         Kind::Seat => b"FURN",
         Kind::Taken => b"MISC",
         Kind::Pushed => b"MSTT",
+        Kind::Plant(plant) if plant.sown => b"GRAS",
         // A lamp that is dead gives no light, and a plant stands still until the wind has a mark for it.
         _ => b"STAT",
     };
@@ -319,6 +328,7 @@ fn object(id: u32, piece: &Piece) -> Option<RecordSpec> {
         record.flags |= FROM_AFAR;
     }
     Some(match &piece.kind {
+        Kind::Plant(plant) if plant.sown => record.sub(b"DATA", &sown(bounds(piece))),
         Kind::Lamp(lamp) if lamp.burns => light(record, lamp),
         Kind::Door => record.sub(b"FNAM", &[0]),
         // It does not fill again, and weighs nothing.
@@ -333,6 +343,29 @@ fn object(id: u32, piece: &Piece) -> Option<RecordSpec> {
         Kind::Pushed => record.sub(b"DATA", &[0]),
         _ => record,
     })
+}
+
+/// How a plant grows by itself. Each kind covers about the same part of the ground, so there are few of the large ones.
+fn sown([low, high]: [[f32; 3]; 2]) -> Vec<u8> {
+    /// So many square metres of a plant come to one of its spots, of which each has 0.84 square metres.
+    const COVERS: f32 = 0.030;
+    let area = (high[0] - low[0]) * (high[2] - low[2]);
+    #[allow(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "it is from 1 to 100"
+    )]
+    let density = (100.0 * COVERS / area.max(1e-3)).clamp(1.0, 100.0) as u8;
+    // Not on what is steeper than 32 degrees, and with no rule for water.
+    let mut data = vec![density, 0, 32, 0, 0, 0, 0, 0];
+    data.extend(7_u32.to_le_bytes());
+    // How far from its spot, how much the heights and the colours differ, and the period of its wave.
+    for number in [48.0_f32, 0.35, 0.22, 3.0] {
+        data.extend(number.to_le_bytes());
+    }
+    // One that is higher is wider too.
+    data.extend([0x02, 0, 0, 0]);
+    data
 }
 
 fn light(record: RecordSpec, lamp: &Lamp) -> RecordSpec {

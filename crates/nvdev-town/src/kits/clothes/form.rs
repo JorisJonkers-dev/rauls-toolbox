@@ -102,23 +102,13 @@ impl Form {
         }
     }
 
-    fn field(&self, limb: Limb) -> &Field {
+    pub(super) fn field(&self, limb: Limb) -> &Field {
         match limb {
             Limb::Trunk => &self.trunk,
             Limb::Left => &self.arms[0],
             Limb::Right => &self.arms[1],
             Limb::Head => &self.head,
         }
-    }
-
-    /// How far a point is from the nearest of these limbs, and the way out of it, when one of them comes nearer than
-    /// `gap`. What is surely at least `gap` away is left out: it cannot be the nearest when another one is nearer.
-    pub(super) fn push(&self, limbs: &[Limb], at: V, gap: f32) -> Option<(f32, V)> {
-        let near = limbs.iter().filter_map(|limb| self.field(*limb).push(at, gap));
-        near.fold(None, |best: Option<(f32, V)>, one| match best {
-            Some((far, _)) if one.0 >= far => best,
-            _ => Some(one),
-        })
     }
 
     /// How far a point is from the nearest of these limbs, and the way out.

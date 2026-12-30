@@ -376,7 +376,7 @@ impl Mesh {
             reason = "a garment is a few hundred cells high"
         )]
         let cell = |at: V| at.map(|n| (n / CELL).floor() as i32);
-        let sewn: BTreeSet<[i32; 3]> = self.corners[self.cloth.min(self.corners.len())..]
+        let sewn: std::collections::HashSet<[i32; 3]> = self.corners[self.cloth.min(self.corners.len())..]
             .iter()
             .flat_map(|corner| {
                 let [x, y, z] = cell(corner.at);

@@ -242,8 +242,8 @@ fn a_town_with_a_piece_of_every_kind_is_read_back() {
     let written = files(&[&Trial], SMALL).unwrap();
     reads_back(&written);
     assert_eq!([written.pieces, written.puts], [9, 11]);
-    // The view of the diner waits for a kit that makes the diner, and not only puts somebody there.
-    assert_eq!(written.missing, ["people"]);
+    // The views of the diner and of the hotel wait for the kits that make them, and not only put somebody there.
+    assert_eq!(written.missing, ["people", "hotel-lobby"]);
     let records = records(file(&written, "Town.esm"));
     let count = |sig: &[u8; 4]| records.values().filter(|one| one.sig == *sig).count();
     let objects = [
@@ -275,14 +275,29 @@ fn the_same_seed_gives_the_same_bytes_on_every_system() {
     }
     assert_eq!(
         Sha256::of(&all).to_string(),
-        "e66dbebee7ade9bd631f7c591345a2f4f5f5f683aac50917971cf1e265f1cb9f"
+        "203752ac61b7b34d110355665a7a51c96122469e04647b3946e2e7d334412821"
     );
 }
 
-#[test]
-fn the_town_of_every_kit_is_read_back() {
-    let kits = nvdev_town::kits::all().into_iter().map(|(_, kit)| kit);
-    reads_back(&files(&kits.collect::<Vec<_>>(), SMALL).unwrap());
+/// Writes the town of one kit, or of one part of a kit that is divided for its tests, and reads every file back. The
+/// build writes a test for every kit it finds, so a kit that comes in later is read back by itself; a kit that is
+/// divided but does not answer [`Kit::part`] fails its test.
+fn read_back_kit(name: &str, number: usize, parts: usize) {
+    let all = nvdev_town::kits::all();
+    let (_, kit) = all
+        .iter()
+        .find(|(folder, _)| *folder == name)
+        .expect("the build found the kit");
+    assert_eq!(kit.name(), name, "a kit is called like its folder");
+    let one = (parts > 1).then(|| {
+        kit.part(number, parts)
+            .expect("the kit is divided into parts")
+    });
+    let kits: Vec<&dyn Kit> = match &one {
+        Some(one) => vec![&**one],
+        None => vec![*kit],
+    };
+    reads_back(&files(&kits, SMALL).unwrap());
 }
 
 /// These functions have other last bits on another system, and the town would have other bytes there.
@@ -324,3 +339,6 @@ fn no_code_of_the_town_asks_the_system_for_a_sine() {
     }
     assert_eq!(found, Vec::<String>::new());
 }
+
+// The tests of the kits, which the build writes: one for each kit, and one for each part of a divided kit.
+include!(concat!(env!("OUT_DIR"), "/read_back_kits.rs"));

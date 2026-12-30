@@ -81,6 +81,18 @@ pub trait Kit: Sync {
     fn bodies(&self) -> Option<&dyn Bodies> {
         None
     }
+    /// One of `parts` parts of the kit, for a test that is too slow with the whole kit: the pieces of all the parts
+    /// together are the pieces of the kit, and each part answers for itself as the kit does. Nothing: the kit is not
+    /// divided. The build writes a test for each part of a kit whose folder holds a file `test-parts` with the number
+    /// of its parts, so a kit that is divided but does not answer here fails its test.
+    fn part(&self, _number: usize, _parts: usize) -> Option<Box<dyn Kit>> {
+        None
+    }
+    /// What is wrong with one of its pieces, over what [`problems`] asks of every piece. Only the tests ask.
+    #[cfg(test)]
+    fn sound_piece(&self, _piece: &Piece) -> Vec<String> {
+        Vec::new()
+    }
 }
 
 /// What a kit is given when it makes its pieces.

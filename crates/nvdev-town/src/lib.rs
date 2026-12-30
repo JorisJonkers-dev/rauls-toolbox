@@ -12,8 +12,11 @@
 
 #![forbid(unsafe_code)]
 
+mod form;
 pub mod kit;
+mod letters;
 pub mod map;
+mod tools;
 pub mod write;
 
 /// The kits. Each is a folder below `src/kits/` with `pub fn kit() -> &'static dyn Kit` in its `mod.rs`.

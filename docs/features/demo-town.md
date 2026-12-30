@@ -3,17 +3,16 @@
 Summary: make Tamarisk Junction, a made-up desert town of the 1950s with its plugin, archive and views, from code alone (`cargo run -p nvdev-town -- write`).
 
 A town to look at, walk through and measure the engine with, for whoever has no game at hand. Tamarisk Junction is a road stop on
-County Road 7 with two blocks of houses along Alder Street, long left to the sun and the rain. Everything in it is made by code:
-its plan, its shapes, its materials and its name. Nothing comes from a game, and nothing is made after a place, a model or a sign
-of one.
+County Road 7 with two blocks of houses along Alder Street, long left to the sun and the rain, and a small city behind the hole
+at the end of that street. Everything in it is made by code: its plan, its shapes, its materials and its name. Nothing comes from a
+game, and nothing is made after a place, a model or a sign of one.
 
 It is written as the files that a game has, a plugin and an archive, so the engine opens it as it opens a game.
 
 ## State
 
-Partly built. The plan of the town, the land, the weathers, the files, the houses and the people with their clothes are there. The
-streets, the poles and lamps, the road stop, and the cars and yards come as kits of their own, each in its own change; until a kit is there, its things
-are missing from the town and nothing else changes.
+Partly built. The plan of the town, the desert around it, the weathers, the files, the houses, the streets, the poles with their wires and
+lamps, the road stop, the cars, yards and furniture, the city, the street of tomorrow, and the people with their clothes are there.
 
 ## How to use it
 
@@ -29,7 +28,7 @@ That writes three files into `.synth/town/`, which Git does not see:
 | --- | --- |
 | `Town.esm` | The world with its land, cells and weathers, every kind of thing, where each one stands, the rooms, and the people |
 | `Town.bsa` | The models, those that are seen from afar, and the pictures of the materials |
-| `views.json` | Twelve views to look at: where the eye is, what it looks at, the hour and the weather |
+| `views.json` | Nineteen views to look at: where the eye is, what it looks at, the hour and the weather |
 
 Open the folder with the example `town_walk` of `nvengine-app` to walk through it.
 
@@ -84,11 +83,79 @@ A house has one of four states, and each side can have its own:
 
 The south block is kept or worn, and the north block is broken or ruined.
 
+### The road stop
+
+- **Dot's Diner**, a long low building of ribbed steel with round corners of glass blocks. It can be entered: a counter with stools,
+  booths, and a pass to the kitchen.
+- **Pallas Gasoline**, a filling station with an office, two bays with a pit in one, and a canopy over two pumps.
+- Signs of glass tubes on pylons and roofs, two billboards, the water tower with the name of the town, and a shelter where the bus stopped.
+
+A tube or a lamp that burns also gives light, and one on a broken piece is dark.
+
+### Cars, yards and rooms
+
+Four bodies of cars lie on flat tyres, on their axles or burnt out, thirteen in all. Fences, mailboxes, washing, swings, drums and
+sheds stand in the yards, and what a family left is a list for each lot. The three houses that can be entered have furniture. Between
+them lie rubble, drifts of sand, paper, tins and dry plants, more of them where a lot is ruined.
+
+### The desert
+
+The town lies in a desert after the Mojave, 800 metres from side to side:
+
+- **The ground** has six kinds: earth, paler earth where plants grow, a skin of dark stones on old flats, gravel, sand with ripples,
+  and mud that dried and split. Water and wind say what lies where.
+- **Three washes** are dug into it. They come from the mountains and from the rocks, go below the county road through its two
+  culverts, and end at the dunes. One bank is steep and the other flat, with bars of gravel and dried pools in the bed.
+- **Dunes** up to eight metres high lie in the south-east, with a slow side to the wind, a sharp crest, and a steep side behind it. Some
+  of the sand lies on the county road.
+- **Rocks**: swells of granite with piles of round boulders, ledges, and ten table mountains. Their cliffs are made of hard and soft
+  beds with joints through them, and what broke off lies on the slope below, from the size of a fist to that of a car.
+- **Beyond the land** a plain goes on to three ranges of mountains, each bluer than the one before it. Nobody can walk there.
+- **Plants**: barrel cactus, cholla, prickly pear, beavertail, Joshua tree, yucca, creosote and burrobush, each young, grown, old and dead.
+  They stand where they would: thick along a wash, Joshua trees in groves, each cactus in gardens of its own, few on the flats and none
+  on a road. Between them small bushes and dry grass grow by themselves on the paler earth.
+
+The same seed gives the same desert.
+
+### The city
+
+Three blocks along Meridian Avenue, north of the hole in which Alder Street ends, as people of about 1950 dreamt of the time to come:
+
+- the **tower**, fifteen storeys of stone fins with bronze between them, set back twice, with a globe on its crown. Seen from the town it
+  stands in the middle of the street;
+- **Hotel Perihelion** with its name on the roof, whose lobby can be entered: a desk with a box for each key, two lifts of which one stands
+  open, a chandelier that hangs aslant;
+- the cinema **Vesper** with its marquee and an upright sign that flickers, the **Tamarisk Trust**, a parking house with open decks, shops
+  on the ground floors, and houses of flats and offices behind them;
+- the **Brindle Grocery** in the house whose corner goes round, which can be entered too;
+- a square with a dry fountain and a statue, a bus that got no further, lamps, wires, two bridges between the houses that broke in the
+  middle, and wrecks.
+
+From the west to the east the houses are worn, kept, worn and broken. One lost its corner, and one sees the paper on the walls of its
+rooms; in another the floors hang from their steel. A fire went through some windows of the tower. At night a few windows, three street
+lamps and two signs have light.
 ### The people
 
 Twelve people live here, six women and six men from 27 to 72 years. All of them are invented. Each has a face of numbers, as an editor
 would give it, hair, eyes, hands with fingers, something to do, and an outfit that nobody else wears. Clothes are cut and sewn for
 three weights of a body and both sexes, hang by their own weight, and are kept, worn or ruined, as the houses are.
+
+### The street of tomorrow
+
+What people of about 1950 thought every street would soon have, long broken. It stands in the town and in the city, where a place tells
+what happened:
+
+- a **coach** of fluted steel stopped between the diner and the road. Its door is open and one can walk through it. The bags of those who
+  waited stand in a row, a ball and books were left inside, and by the kettle and the lamp at its last bench someone lives there now. A
+  **telephone booth** beside it leans, and its receiver hangs on the cord;
+- the **bus** of the city lies on its side in the desert before the first houses, with sand against its roof;
+- **stops** with a wing for a roof along Meridian Avenue: one still has light, one hangs, and one has its tip on the ground;
+- booths at the corners, and two **telephones with a picture**, eggs of steel with a stool. On the glass of one rings of light still move;
+- **cars of tomorrow**: one with tall fins below a bubble of glass, one whose hood is open over a machine that nobody can explain and that still
+  glows, and one that floated and lies on its belly;
+- **machines**: cold Sunup, a box for *The Meridian Call*, parking meters, a street clock that stopped, a robot that swept Alder Street until its
+  cells were empty, robot policemen at two crossings, a rocket for children before the grocery, and lamps with rings;
+- **signs**: a comet and an atom of glass tubes of which about half still burn, posters, and before the hole a board that shows the city as it was to be.
 
 ### A new kit
 
@@ -98,14 +165,25 @@ it, and no list names it. The words that it is written in are in `crates/nvdev-t
 ## Limits and known faults
 
 - A house costs more than the plan of the town gives it: from 38,000 to 54,000 triangles and not 18,000. The engine does not
-  draw far models yet, so a view over the whole town draws every house as if one stood before it: 4,080 things, twice the limit.
-- The rooms are empty. Furniture comes with the kit of the cars and yards.
+  draw far models yet, so it draws all that is loaded as if one stood before it, also what is behind a house. Thirteen of the nineteen
+  views have more than the 1,000,000 triangles of the plan, and ten more than its 2,000 things. The most are 3.51 million and 9,827.
+- From farther away than about 240 metres the city is not drawn at all.
+- The rooms do not know the hour: the light in them, and the day behind the panes, are the same at night.
+- A lamp cannot say that it burns only in the dark: those that burn at night burn by day too.
+- The road stop has up to a fifth more things to draw in a view than the plan gives it, and a car up to 16,000 triangles and not 12,000.
 - The weathers are in the files, and [the sky of the engine](engine-sky.md) does not read them yet: each view has a clear sky, also
   those in dust and in rain.
 - The engine does not follow the records of people yet, from a person to face, hair and clothes: the views name their files.
 - People have no far model, so each costs up to 25,000 triangles from any distance. A skirt goes with the legs and does not swing.
-- Things that swing in the wind have no mark for it in the files yet, so nothing moves.
-- The far models are for things that are seen from the other end of the town. There is no far model of the land.
+- Nothing moves in the wind. The kits say of washing, wires and hanging lamps how they swing, and `write` makes no
+  [file with marks](wind-marks.md) of it yet, because it is not settled where such a file lies.
+- The far models are for things that are seen from the other end of the town. The land is loaded up to about 400 metres from the eye.
+  Beyond that one sees a coarse form of it, with the cliffs, that belongs to the desert.
+- The desert has more to draw than the plan foresees, because the plan has no row for it: up to 170,000 triangles and 360 things in a
+  view. The things of one view and those of another differ much, as its Joshua trees are seen from far away.
+- The small bushes and the grass that grow by themselves are drawn only by an engine that reads the records of grass.
+- No moon shines on the town at night. Its light is the one that the weathers give the night, so one sees the way and few colours. An
+  engine that does not read that light from the weather draws open ground much darker.
 - The town is no quest and no story. Nobody in it speaks.
 
 ## Where it lives

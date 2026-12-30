@@ -9,20 +9,30 @@ use super::cloth::{Panel, Stuff};
 use super::math::{V, dot, less};
 use super::outfits::Cut;
 use super::*;
-use crate::kit::{Covers, Part, problems};
+use crate::kit::{Covers, Part};
 use crate::kits::people::cast::{Cast, Picture};
 use crate::kits::people::folk::FOLK;
 use crate::kits::people::maths::{Place, Quat};
 use crate::kits::people::{bones, pose, source};
 
+/// Every cut of every outfit, for both sexes: the pieces that the kit makes, found by their names alone, without
+/// hanging cloth, which is what makes a test slow. What is sound in each piece is asked by the test of each part,
+/// which the build writes.
+fn cuts_of_all() -> Vec<Cut> {
+    [false, true]
+        .into_iter()
+        .flat_map(|other| (0..OUTFITS.len()).map(move |number| cuts(number, other)))
+        .flatten()
+        .collect()
+}
+
+/// A record names a model for a man and one for a woman, and both are made.
 #[test]
-fn the_kit_has_no_problem() {
-    let bodies = people::kit().bodies().unwrap();
-    let found = problems(&[kit()], &With { seed: 1, bodies });
-    assert!(found.is_empty(), "{found:#?}");
-    let all = wardrobe(bodies);
-    // A record names a model for a man and one for a woman.
-    let files: BTreeSet<String> = all.iter().map(|piece| piece.name.file()).collect();
+fn every_record_names_a_model_that_is_made() {
+    let files: BTreeSet<String> = cuts_of_all()
+        .iter()
+        .map(|cut| Name::new("clothes", &cut.piece(), cut.state).file())
+        .collect();
     for record in records::all() {
         for sub in record
             .subs
@@ -38,27 +48,21 @@ fn the_kit_has_no_problem() {
             );
         }
     }
-    // Nobody wears a garment of another size than his own, and no garment has more triangles than it may have.
-    for piece in all.iter() {
-        let name = piece.name.piece.clone() + "_" + piece.name.state.word();
-        let most = Cut::named(&name).unwrap().garment.most;
-        // Its front faces to the outside, or the engine would light its other side. Into a ring, such as a belt, one looks from
-        // above.
-        let rings = Covers::NECKLACE.and(Covers::HEADBAND).and(Covers::BACK);
-        let most_inside = if Cut::named(&name).unwrap().garment.covers.meets(rings) {
-            0.5
-        } else {
-            0.3
-        };
-        let inside = icon::inside(piece);
+}
+
+/// No two pieces are called the same, and no two have one editor id: also not two in different parts, which no single
+/// test of a part would see.
+#[test]
+fn no_two_pieces_are_called_the_same() {
+    let mut files = BTreeSet::new();
+    let mut editor_ids = BTreeSet::new();
+    for cut in cuts_of_all() {
+        let name = Name::new("clothes", &cut.piece(), cut.state);
+        assert!(files.insert(name.file()), "two of {}", name.file());
+        let editor_id = name.editor_id();
         assert!(
-            inside < most_inside,
-            "{name}: {inside} of what one sees is its inside"
-        );
-        assert!(
-            piece.triangles() <= most + most / 50 + 40,
-            "{name}: {} and not {most}",
-            piece.triangles()
+            editor_ids.insert(editor_id.clone()),
+            "two have the editor id {editor_id}"
         );
     }
 }

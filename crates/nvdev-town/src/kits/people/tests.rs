@@ -13,17 +13,15 @@ use nvdata_nif::motion::Motion;
 use nvdata_testkit::plugin_file::RecordSpec;
 
 use super::*;
-use crate::kit::{Face, problems};
+use crate::kit::Face;
 use crate::kits::clothes;
 
 #[test]
-fn the_kit_has_no_problem() {
+fn no_test_takes_what_somebody_has_fetched() {
     assert!(
         cast().source.stands_in,
         "a test never takes what somebody has fetched"
     );
-    let found = problems(&[kit()], &With::plain());
-    assert!(found.is_empty(), "{found:#?}");
 }
 
 /// The readers of the engine take every file, and the two files of a face have as many points as their model.
