@@ -11,11 +11,11 @@ use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
 use super::car::parts;
 use super::looks::{Things, dull};
-use super::tools::{
-    Dice, Point, Tools, board, curve, less, link, mound, part, pipe, plus, real, turn, unit,
-};
 use crate::kit::{MODULE, Material, Part, State, sine_and_cosine};
 use crate::map::noise::noise;
+use crate::tools::{
+    Dice, Point, Tools, board, curve, less, link, mound, part, pipe, plus, real, turn, unit,
+};
 
 use State::{Broken, Ruined, Worn};
 
@@ -666,7 +666,7 @@ fn doghouse(state: State, dice: &mut Dice) -> Things {
     for z in [-deep, deep] {
         let mut one = part(red);
         one.sheet([12, 12], |a, b| [half - 2.0 * half * a, ridge - (ridge - 0.05) * b, 0.0]);
-        let mut one = one.cut(|p| (-super::tools::outside(&gable, [p[0], p[1]])).min(if z < 0.0 { door(p) } else { 1.0 }), 0.0).0;
+        let mut one = one.cut(|p| (-crate::tools::outside(&gable, [p[0], p[1]])).min(if z < 0.0 { door(p) } else { 1.0 }), 0.0).0;
         one.backs(0, 0.018);
         one.moved(0, [0.0, 0.0, z], &turn(0.0, if z < 0.0 { 0.0 } else { PI }, 0.0));
         all.of(red).append(&one);
@@ -824,7 +824,7 @@ fn lawn_chair(state: State, _dice: &mut Dice) -> Things {
         let a = f32::from(n) / 3.0 - 1.0;
         [a * half, y + 0.045 * a * a * if *z > 0.24 { 0.3 } else { 1.0 }, z - if *z > 0.2 { 0.05 * a * a } else { 0.0 }]
     }).collect()).collect();
-    let net = super::tools::Net { rows, mirrored: [false; 2] };
+    let net = crate::tools::Net { rows, mirrored: [false; 2] };
     let start = steel.triangles.len();
     steel.sheet([14, 12], |a, b| {
         let at = net.at(1.0 - b, a);

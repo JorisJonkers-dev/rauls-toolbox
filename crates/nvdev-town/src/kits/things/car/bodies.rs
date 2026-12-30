@@ -6,7 +6,7 @@
 //!
 //! One half is here, from X 0 to the right. The nose looks along -Z, the ground is at 0 and 0 is between the axles.
 
-use super::super::tools::{Net, Point};
+use crate::tools::{Net, Point};
 
 /// One section across the body: how far to the back it is, how much further back its outer side lies than its middle, and
 /// its points from the sill up and over to the middle.

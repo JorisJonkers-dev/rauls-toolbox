@@ -8,10 +8,10 @@
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
 use super::looks::{Things, dull};
-use super::tools::{Dice, Point, Tools, curve, part, pipe, plus, turn};
 use super::yard::Maker;
 use crate::kit::{Material, Part, State, Surface, sine_and_cosine};
 use crate::map::noise::noise;
+use crate::tools::{Dice, Point, Tools, curve, part, pipe, plus, turn};
 
 use State::{Broken, Worn};
 
@@ -580,7 +580,7 @@ fn television(state: State, dice: &mut Dice) -> Things {
     tube.sheet([12, 10], |a, b| round(a, b, -0.235));
     if state == Broken {
         let teeth: Vec<f32> = (0..15).map(|_| dice.between(0.5, 1.1)).collect();
-        tube = tube.cut(|p| super::car::parts::star([p[0] + 0.03, (p[1] - 0.58) * 1.4], &teeth, 0.21), 0.0).0;
+        tube = tube.cut(|p| crate::tools::star([p[0] + 0.03, (p[1] - 0.58) * 1.4], &teeth, 0.21), 0.0).0;
     } else {
         // Behind whole glass the tube is grey.
         all.of(dull(Material::Rubber, Worn).colour([96, 100, 94])).sheet([8, 6], |a, b| round(a, b, -0.225));

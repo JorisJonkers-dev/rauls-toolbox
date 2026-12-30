@@ -2,8 +2,8 @@
 
 //! What is screwed to a car: wheels, lamps, bumpers, seats, the steering wheel and the engine.
 
-use super::super::tools::{Dice, Point, Tools, plus, real};
 use crate::kit::{Part, sine_and_cosine};
+use crate::tools::{Dice, Point, Tools, plus, real, star};
 use crate::write::Turn;
 
 const QUARTER: f32 = std::f32::consts::FRAC_PI_2;
@@ -123,7 +123,7 @@ pub(super) fn lamp_bowl(part: &mut Part) {
 #[rustfmt::skip]
 pub(super) fn lamp_glass(part: &mut Part, whole: bool, dice: &mut Dice) {
     let profile = [[0.092, 0.008], [0.075, 0.022], [0.045, 0.031], [0.0, 0.034]];
-    let mut glass = super::super::tools::part(part.surface);
+    let mut glass = crate::tools::part(part.surface);
     glass.lathe([0.0; 3], &ahead(), &profile, 14);
     if !whole {
         let teeth: Vec<f32> = (0..9).map(|_| dice.between(0.35, 0.95)).collect();
@@ -132,29 +132,6 @@ pub(super) fn lamp_glass(part: &mut Part, whole: bool, dice: &mut Dice) {
         glass = glass.cut(hole, 0.0).0;
     }
     part.append(&glass);
-}
-
-/// How far a point is outside a hole with teeth. The hole has one tooth for each part, which says how deep it is.
-pub(in super::super) fn star([x, y]: [f32; 2], teeth: &[f32], size: f32) -> f32 {
-    let far = (x * x + y * y).sqrt();
-    // A number that goes once around without an angle: 0 to 4.
-    let sum = x.abs() + y.abs() + 1e-6;
-    let quarter = y / sum;
-    let around = if x >= 0.0 {
-        1.0 + quarter
-    } else {
-        3.0 - quarter
-    };
-    let place = around / 4.0 * real(teeth.len());
-    let whole = place.floor();
-    #[allow(
-        clippy::cast_possible_truncation,
-        clippy::cast_sign_loss,
-        reason = "a small number above 0"
-    )]
-    let number = whole as usize;
-    let [a, b] = [number, number + 1].map(|n| teeth[n % teeth.len()]);
-    far - size * (a + (b - a) * (place - whole))
 }
 
 /// Adds a bench for two or three with its back. Its front edge looks along -Z.
@@ -200,7 +177,7 @@ pub(super) fn springs(part: &mut Part, at: Point, wide: f32) {
             let path = (0..=8_u8).map(|m| {
                 let part = f32::from(m) / 8.0;
                 let side = if m % 2 == 0 { 0.03 } else { -0.03 };
-                let along = super::super::tools::mix(from, to, part);
+                let along = crate::tools::mix(from, to, part);
                 (plus(plus(at, along, 1.0), [side, 0.0, 0.0], 1.0), 0.004)
             });
             path.collect::<Vec<_>>()
@@ -291,7 +268,7 @@ pub(super) fn engine(part: &mut Part, at: Point, dice: &mut Dice) {
         10,
     );
     for n in 0..4_u8 {
-        let mut blade = super::super::tools::part(part.surface);
+        let mut blade = crate::tools::part(part.surface);
         blade.block_turned([0.11, 0.0, 0.0], [0.075, 0.035, 0.002], 0.0, &Turn::new([0.5, 0.0, 0.0]));
         blade.moved(0, place([0.0, 0.05, -0.43]), &Turn::new([0.0, 0.0, f32::from(n) * QUARTER + 0.3]));
         part.append(&blade);

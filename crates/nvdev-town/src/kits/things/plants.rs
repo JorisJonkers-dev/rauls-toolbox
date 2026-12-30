@@ -6,10 +6,10 @@ use std::f32::consts::TAU;
 
 use super::looks::{Things, old};
 use super::rubble::{solid, tone};
-use super::tools::{Dice, Point, cross, mix, part, plus, real, unit};
 use super::yard::Maker;
 use crate::kit::{Material, Part, Solid, State, Surface, sine_and_cosine};
 use crate::map::noise::noise;
+use crate::tools::{Dice, Point, cross, mix, part, plus, real, unit};
 
 use State::{Broken, Ruined, Worn};
 

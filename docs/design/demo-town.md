@@ -126,6 +126,29 @@ buildings in another state and with another seed.
 for each material, so the card gets one order for each material of a house and not one for each window. A lamp that burns, a door, a tree
 and what one can open or take stay things of their own. The plan of the kit (`plan.rs`) does it, and a builder of a house does not notice.
 
+## The street of tomorrow
+
+The owner asked for "a lot of the retro-futurist post-apocalyptic custom renders, broken bus stops, buses, cars, phone booths" (#732).
+The kit `retro` is what a street of about 1950 thought the next one would have, long after it stopped. It stands in the town and in the city,
+where a place tells what happened, and it makes nothing a second time that another kit has: the city has its own bus, shelter and booth.
+
+| Pieces | What | What tells something |
+| --- | --- | --- |
+| `coach_9`, `coach_seat_1`, `coach_light`, `coach_cells_1` | A coach of fluted steel, 35 feet long, with a dome over its second half and fins at its tail. Its door is open and one can walk through it to the last bench | It stopped between the diner and the road. The bags are in a row beside the door and one is open; a ball, books and an open case lie inside. It has had no current for years, but someone lives on its last bench: two cells of a car with a wire give light to one lamp, a kettle stands beside them, and a chair stands outside |
+| `bus_8`, `drift_9` | The bus of the city, round as a loaf, with one large lamp in its nose. Below it are its frame, axles, springs, engine, pipe and tanks. The sand is a mound that sinks into the ground below a film without an edge | It lies on its side in the sand beside the city, its roof to the town. Bags and a child's wagon lie before it |
+| `stop_4`, `stop_2`, `stop_bench_2`, `stop_post`, `stop_light` | A shelter with a wing for a roof, a plate on one post with a round seat, a bench, a sign, a lamp. In a worse state a wing hangs, and in the worst its tip is on the ground | Four along the avenue, from one with light to one that fell |
+| `booth_1`, `booth_1_leans`, `telephone`, `telephone_hangs`, `booth_light` | A booth with a door that folds and a crown with rings; its apparatus with the receiver on its hook or on its cord | One beside the coach leans, and the receiver hangs |
+| `videophone_1`, `videophone_light` | An egg of steel with a stool, in which one saw whom one spoke to | Rings of light still move on the glass of one, and nobody is on the line |
+| `car_comet_5`, `car_arrow_5`, `car_glider_5`, `car_tail_light`, `car_engine_light` | One with tall fins under a bubble of glass; one with two bubbles, wings, and a machine below its hood that nobody can explain; one that floated on two fans and lies on its belly | The machine still glows before the bay of the station, and who looked under the hood left the tools there |
+| `drinks_1`, `news_1`, `parking_meter`, `street_clock`, `sweeper_1`, `police_box_1`, `rocket_ride_2`, `ring_lamp` with the lamps of four of them | What wanted a coin, kept the time, swept, gave orders and gave light | The one that swept Alder Street stands where its cells were empty; a rocket for children waits before the grocery |
+| `neon_comet_4`, `neon_atom_2`, `poster_1_<rocket, atom, glass>`, `poster_stand_2`, `board_6_tomorrow` | A comet and an atom of glass tubes, of which some still burn; posters; the city as it was to be, on steel sheets | The board stands before the hole, and behind it one sees the city as it is |
+
+- **Names**, all our own: Mesa Arrow (the coaches), Comet Room (a bar), Nova Cleaners, Hello Glass (the telephone with a face), Little Dipper (the
+  rocket), The Meridian Call (the newspaper). Beside them the words `TELEPHONE`, `COLD`, `POLICE` and `TOMORROW`, and the soda Sunup.
+- **Where they are**: the kit puts those of the town (`retro/place.rs`). Those of the city are in the plan of the kit `city` (`city/future.rs`), so
+  what stands still is a part of the blocks of its streets and costs no draw call of its own. Without the kit `retro` they are left out.
+- **What one can use** says so: benches and the saddle of the rocket are seats, and the machines and the apparatus hold things. Their sounds come later.
+
 ## The kits
 
 Pieces snap on a grid, as a level editor builds: a house is forty to seventy placed pieces and not one model, so a builder of
@@ -148,6 +171,7 @@ ruined wall fits where a kept one stood.
 | `roadstop` (T4) | `diner_*` (wall, corner round, window band, door, roof, counter, booth, stool), `station_*` (office, bay, bay door, canopy, post, island, pump, air post), `sign_pylon`, `sign_roof`, `billboard`, `tower`, `shelter` | 0x04_0000 |
 | `things` (T5) | `car_sedan`, `car_pickup`, `car_van`, `fence_picket_2`, `fence_link_2`, `mailbox`, `bin`, `line_washing`, `swing`, `shed`, furniture, `heap_*`, `drift_*`, marks, `tree_dead_*`, `bush_dry_*`, `weed_*` | 0x05_0000 |
 | `city` (#731) | See [the city](#the-city) | 0x09_0000 |
+| `retro` (#732) | See [the street of tomorrow](#the-street-of-tomorrow) | 0x0a_0000 |
 | `people` (T6) | Two bodies in three weights, head, eight hairs, three beards, eyes; twelve people | 0x06_0000 |
 | `clothes` (T7) | Sixteen garments in three states, twelve outfits | 0x07_0000 |
 
@@ -184,6 +208,10 @@ this plan, and the builder of the kit opens the named document before the piece 
 | Canopy, pump island, diner | by the module and the doors above | [Preservation Brief 46](https://www.nps.gov/orgs/1739/upload/preservation-brief-46-gas-stations.pdf) of the National Park Service names the types and gives no size | read |
 | Storeys in a city | 12 ft in a house of offices, 9 ft in a hotel, 16 ft on the ground | Prudential Building, Buffalo, [HABS NY-5487](https://www.loc.gov/pictures/collection/hh/): 13 storeys in 167 ft, so nearly 13 ft each; the rest is a choice | extract |
 | The tower: a broad foot, then two steps back; piers that go through from the foot to the edge, 8 ft apart, with windows and dark panels between | 5 storeys, then 11, then 15, each 12 ft | Richfield Oil Building, Los Angeles, HABS CA-1987, twelve storeys with a mast. Its drawings could not be opened, so nothing was measured from them | choice |
+| Coach; bus | 96 in wide, at most 35 ft long with two axles and 12 ft 6 in high. Ours are 35 ft and 33 ft long | The policy of 1946 on the size of vehicles, as the FHWA tells it in its [study of truck size and weight](https://www.fhwa.dot.gov/reports/tswstudy/Vol2-Chapter2.pdf), volume 2, chapter 2 | read |
+| Booth; its door | 36 by 36 in and 7 ft to its crown; two leaves of equal width | The door is that of US 2,208,166; the size is a choice | choice |
+| A shelter of the future | 16 ft long, a bench for two or three, the low edge of its wing at 7 ft 6 in | No page with a size was found | choice |
+| Cars of tomorrow; machines of the street | 17 ft long and 6 ft 5 in wide; a parking meter 4 ft 11 in high, a street clock 15 ft | No page with a size was found | choice |
 
 The MUTCD says of itself that it is in the public domain ([its questions](https://mutcd.fhwa.dot.gov/knowledge/faqs/faq_general.htm),
 extract), and so is what the Historic American Buildings Survey made (National Park Service, extract). Federal pages refused
@@ -396,7 +424,8 @@ All aims, for the worst view (10) at 2560 by 1440 on the middle machine of
 | `roadstop` | diner 30,000; station 25,000; sign 5,000 | 400 each | 70,000 | 200 | 8 kinds, 85 MiB |
 | `things` | car 12,000; a small thing 100 to 800 | car 150; small things none | 250,000 | 600 | 10 kinds, 105 MiB |
 | `people` and `clothes` | body and head 14,000; hair 3,000; clothes 8,000 | 1,500 from 25 m | 200,000 for eight people | 60 | 40 sheets of 1024, 110 MiB |
-| `city` (#731) | an upper wall of five storeys 1,500 to 2,500; a building 15,000 to 30,000 (aims) | a wall 40, a building 600 | 12,000 from afar; in the city itself 920,000, and the town is not in that view ([measured](#what-the-town-costs)) | 60 from afar; 400 in the city | 55 surfaces with those of the other kits, 150 MiB |
+| `city` (#731) with what `retro` gives it | an upper wall of five storeys 1,500 to 2,500; a building 15,000 to 30,000 (aims) | a wall 40, a building 600 | 12,000 from afar; in the city itself 1,000,000, and the town is not in that view ([measured](#what-the-town-costs)) | 60 from afar; 400 in the city | 56 surfaces with those of the other kits, 153 MiB |
+| `retro` (#732) in the town | coach 38,000; bus 32,000; a car 6,000 to 12,000; a booth 3,000; what stands at a kerb 500 to 4,000 | coach and bus 230, a car 144, the rest at most 324; what is small none | 5,000; at most 60,000, before the diner | 64 | 14 surfaces, 40 MiB, all of them shared |
 | Land and plants | as #422 and #677 | | 150,000 | 100 | 6 kinds, 65 MiB |
 | **Sum** | | | **900,000** | **1,810** | **625 MiB** |
 
@@ -426,6 +455,32 @@ Measured on 27 December 2026 with a Radeon RX 7900 XTX at 1920 by 1080 with ultr
 - **Most triangles of the city are small things near the ground**: the roads have 190,000, nine cars and a bus with what stands around them
   180,000, the litter 99,000, and all houses together about 490,000.
 - **The files** have 517 MiB at 512 pixels.
+
+#### With the street of tomorrow
+
+Measured on 28 December 2026 on the same machine in the same way, without `retro` and with it. Each number is the mean of two runs of three
+seconds a view, one in each order; in one of the two with `retro` other programs were at work during `junction`.
+
+| View | Frames in a second | Half within, ms | 99 of 100 within, ms | The card, ms | Draw calls | Drawn objects | Triangles |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `junction` | 310 to 305 | 3.16 to 3.22 | 4.71 to 5.03 | 2.55 to 2.65 | 224 to 230 | 5,781 to 5,865 | 2,215,033 to 2,289,769 |
+| `alder-north` | 255 to 246 | 3.92 to 4.05 | 4.21 to 5.06 | 3.69 to 3.76 | 351 to 353 | 8,236 to 8,263 | 2,957,552 to 2,994,289 |
+| `diner-dusk` | 360 to 351 | 2.71 to 2.77 | 3.67 to 4.01 | 2.42 to 2.49 | 283 to 287 | 6,185 to 6,244 | 2,280,047 to 2,334,483 |
+| `sinkhole-dawn` | 261 to 252 | 3.83 to 3.96 | 4.22 to 4.33 | 3.60 to 3.69 | 405 to 411 | 9,744 to 9,827 | 3,311,275 to 3,386,339 |
+| `back-yard` | 259 to 250 | 3.87 to 4.00 | 4.16 to 4.43 | 3.63 to 3.74 | 375 to 383 | 7,723 to 7,815 | 3,347,126 to 3,506,572 |
+| `avenue` | 313 to 310 | 3.15 to 3.17 | 4.42 to 4.45 | 2.12 to 2.21 | 78 to 80 | 1,039 to 1,112 | 1,823,833 to 1,956,999 |
+| `square` | 320 to 324 | 3.12 to 3.06 | 3.65 to 3.55 | 1.71 to 1.75 | 66 to 66 | 530 to 558 | 1,251,194 to 1,352,310 |
+| `cinema-night` | 430 to 435 | 2.30 to 2.29 | 2.91 to 2.70 | 1.27 to 1.29 | 41 to 43 | 502 to 541 | 1,001,794 to 1,061,945 |
+
+- **It costs at most 0.14 ms of a frame**, 3.5 in a hundred, at the three views that were slowest before. In the city it is not more than what
+  two runs differ by. No frame of them took longer than 8 ms.
+- **The city itself has 999,660 triangles** at its worst place, the edge of the hole, where it had about 904,000. That is its whole row, and
+  what comes next has to take the place of something.
+- **All that is in that view** counts 1,298,000 triangles with far models beyond 60 metres, and counted 1,194,000 before: the desert has 265,000
+  of them and the small things 26,000. So the view was over the limit without this kit too. Far models in the engine (#769) and a lighter
+  desert (#777) are the way below it.
+- **Still thirteen of the nineteen views** have more triangles than the limit, and ten more drawn objects.
+- **The files** have 579 MiB at 512 pixels.
 
 ## How a picture is judged
 
@@ -490,3 +545,10 @@ Read or searched on 26 December 2026; what each gave is in the table of the size
   Construction*, Agriculture Handbook 73, USDA Forest Service, 1955; Preservation Brief 46, National Park Service.
 - [MakeHuman](https://github.com/makehumancommunity/makehuman), `LICENSE.md` at `v1.3.0`;
   [ambientCG](https://docs.ambientcg.com/license/) and [Poly Haven](https://polyhaven.com/license), their licence pages.
+- The street of tomorrow, searched on 27 December 2026. Nothing was measured from these, and no piece is a copy of what one shows: they say
+  what such a thing had. Patents of the United States: coach and bus 2,415,460 and 2,563,917; booths 2,208,166, 2,438,891 and 3,063,496;
+  a telephone with a picture 1,805,594, 2,420,198 and 2,895,005; a car below a bubble 2,596,309; one that floats 3,078,938; a machine that sells
+  bottles 2,570,516; a box for newspapers 2,895,639; a meter for parking 2,118,318; a clock with light 1,851,688; a sweeper 2,300,280; boxes to
+  call the police 438,361 and 2,214,101; a rocket to ride 2,723,854; a street lamp 2,267,669; signs of glass tubes 2,102,243 and 2,135,484.
+  Photographs of a journey by coach in September 1943, Farm Security Administration and Office of War Information, Library of Congress,
+  LC-DIG-fsa-8d33316 and LC-DIG-fsa-8d33439. Both kinds are in the public domain.

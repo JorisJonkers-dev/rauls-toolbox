@@ -4,8 +4,8 @@
 //! thing to the next is the tint, and the place in the picture.
 
 use super::rubble::byte;
-use super::tools::{Point, Tools, part, weather};
 use crate::kit::{Kind, Material, Name, Part, Piece, Solid, State, Surface};
+use crate::tools::{Point, Tools, part, weather};
 use crate::write::Turn;
 
 /// What bright metal is made of. It has lost its shine in places, and there it rusts.

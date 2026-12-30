@@ -23,9 +23,10 @@ impl Set<'_> {
 }
 
 impl Set<'_> {
-    /// A lamp of the kit `poles` below a ceiling, with its bulb here: it burns, it flickers, or it is dead.
+    /// A lamp of the kit `poles` below a ceiling, with its bulb here: it burns, it flickers, or it is dead. It stands only
+    /// when that kit is one of the town.
     fn lamp(&mut self, state: State, at: Frame) {
-        if !super::has_poles() {
+        if !self.town.has_kit("poles") {
             return;
         }
         let word = match state {

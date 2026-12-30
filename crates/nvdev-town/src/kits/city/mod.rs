@@ -11,6 +11,7 @@
 )]
 
 mod crown;
+mod future;
 mod ground;
 mod hang;
 mod house;
@@ -60,9 +61,9 @@ impl Kit for City {
 
     fn budget(&self) -> Budget {
         Budget {
-            triangles: 920_000,
+            triangles: 1_000_000,
             drawn: 400,
-            texture_mib: 150,
+            texture_mib: 153,
         }
     }
 }

@@ -12,11 +12,11 @@ use bodies::Body;
 use parts::{FLAT, RIM, TYRE};
 
 use super::looks::{CHROME, Things, dull, paint};
-use super::tools::{
-    Dice, Edge, Net, Point, Tools, cross, outside, part, plus, real, unit, weather,
-};
 use crate::kit::{Kind, Material, Name, Part, Piece, Solid, State, Surface};
 use crate::map::noise::noise;
+use crate::tools::{
+    Dice, Edge, Net, Point, Tools, cross, outside, part, plus, real, star, trim, unit, weather,
+};
 use crate::write::Turn;
 
 /// How far something is open, in radians. None: it is gone.
@@ -668,7 +668,7 @@ impl Half<'_> {
                 let across = if sideways { p[2] - middle[2] } else { p[0] - middle[0] };
                 [across - shift[0], (p[1] - middle[1] - shift[1]) * if broken { 1.7 } else { 1.0 }]
             };
-            let (kept, _) = pane.cut(|p| parts::star(from(p), &teeth, hole), 0.0);
+            let (kept, _) = pane.cut(|p| star(from(p), &teeth, hole), 0.0);
             pane = kept;
         }
         for n in 0..pane.at.len() {
@@ -733,24 +733,6 @@ impl Half<'_> {
             dark.flat(&ring);
         }
     }
-}
-
-/// Lays a bright frame around a window, along the edges that a cut left.
-fn trim(all: &mut Part, edges: &[Edge], wide: f32) {
-    let start = all.triangles.len();
-    for [(a, up_a), (b, up_b)] in edges {
-        let way = plus(*b, *a, -1.0);
-        // From the hole to the steel.
-        let back = |up: &Point| unit(cross(*up, way));
-        let place = |at: Point, up: &Point, over: f32, high: f32| {
-            plus(plus(at, back(up), over * wide), *up, high)
-        };
-        let rows: Vec<Vec<Point>> = [(-0.35, -0.010), (-0.05, 0.010), (1.0, 0.001)]
-            .map(|(over, high)| vec![place(*b, up_b, over, high), place(*a, up_a, over, high)])
-            .into();
-        all.net(&rows, 0.3);
-    }
-    all.soften(start, 0.3);
 }
 
 #[rustfmt::skip]

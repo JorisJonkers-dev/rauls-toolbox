@@ -6,10 +6,10 @@
 
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
-use super::tools::{Dice, real};
 use super::yard::{LINES, SEATS, SWING, line_height};
 use crate::kit::{Frame, Holds, Lot, MODULE, Map, Name, Space, Spot, State, Town};
 use crate::map::noise::noise;
+use crate::tools::{Dice, real};
 use crate::write::Put;
 
 use State::{Broken, Kept, Ruined, Worn};

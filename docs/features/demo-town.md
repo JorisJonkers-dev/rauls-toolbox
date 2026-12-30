@@ -12,7 +12,7 @@ It is written as the files that a game has, a plugin and an archive, so the engi
 ## State
 
 Partly built. The plan of the town, the desert around it, the weathers, the files, the houses, the streets, the poles with their wires and
-lamps, the road stop, the cars, yards and furniture, the city, and the people with their clothes are there.
+lamps, the road stop, the cars, yards and furniture, the city, the street of tomorrow, and the people with their clothes are there.
 
 ## How to use it
 
@@ -140,6 +140,23 @@ Twelve people live here, six women and six men from 27 to 72 years. All of them 
 would give it, hair, eyes, hands with fingers, something to do, and an outfit that nobody else wears. Clothes are cut and sewn for
 three weights of a body and both sexes, hang by their own weight, and are kept, worn or ruined, as the houses are.
 
+### The street of tomorrow
+
+What people of about 1950 thought every street would soon have, long broken. It stands in the town and in the city, where a place tells
+what happened:
+
+- a **coach** of fluted steel stopped between the diner and the road. Its door is open and one can walk through it. The bags of those who
+  waited stand in a row, a ball and books were left inside, and by the kettle and the lamp at its last bench someone lives there now. A
+  **telephone booth** beside it leans, and its receiver hangs on the cord;
+- the **bus** of the city lies on its side in the desert before the first houses, with sand against its roof;
+- **stops** with a wing for a roof along Meridian Avenue: one still has light, one hangs, and one has its tip on the ground;
+- booths at the corners, and two **telephones with a picture**, eggs of steel with a stool. On the glass of one rings of light still move;
+- **cars of tomorrow**: one with tall fins below a bubble of glass, one whose hood is open over a machine that nobody can explain and that still
+  glows, and one that floated and lies on its belly;
+- **machines**: cold Sunup, a box for *The Meridian Call*, parking meters, a street clock that stopped, a robot that swept Alder Street until its
+  cells were empty, robot policemen at two crossings, a rocket for children before the grocery, and lamps with rings;
+- **signs**: a comet and an atom of glass tubes of which about half still burn, posters, and before the hole a board that shows the city as it was to be.
+
 ### A new kit
 
 A kit is a folder below `crates/nvdev-town/src/kits/` with a `mod.rs` that has `pub fn kit() -> &'static dyn Kit`. The build finds
@@ -149,19 +166,15 @@ it, and no list names it. The words that it is written in are in `crates/nvdev-t
 
 - A house costs more than the plan of the town gives it: from 38,000 to 54,000 triangles and not 18,000. The engine does not
   draw far models yet, so it draws all that is loaded as if one stood before it, also what is behind a house. Thirteen of the nineteen
-  views have more than the 1,000,000 triangles of the plan, and ten more than its 2,000 things. The most are 3.35 million and 9,744.
+  views have more than the 1,000,000 triangles of the plan, and ten more than its 2,000 things. The most are 3.51 million and 9,827.
 - From farther away than about 240 metres the city is not drawn at all.
 - The rooms do not know the hour: the light in them, and the day behind the panes, are the same at night.
+- A lamp cannot say that it burns only in the dark: those that burn at night burn by day too.
 - The road stop has up to a fifth more things to draw in a view than the plan gives it, and a car up to 16,000 triangles and not 12,000.
 - The weathers are in the files, and [the sky of the engine](engine-sky.md) does not read them yet: each view has a clear sky, also
   those in dust and in rain.
-<<<<<<< ab1784e709a7b56a71d314a7b7cbf69a49d3f13c
 - The engine does not follow the records of people yet, from a person to face, hair and clothes: the views name their files.
 - People have no far model, so each costs up to 25,000 triangles from any distance. A skirt goes with the legs and does not swing.
-- Things that swing in the wind have no mark for it in the files yet, so nothing moves.
-- The far models are for things that are seen from the other end of the town. There is no far model of the land.
-=======
-- What people wear, their faces and their hair have no records of their own: the views name their files.
 - Nothing moves in the wind. The kits say of washing, wires and hanging lamps how they swing, and `write` makes no
   [file with marks](wind-marks.md) of it yet, because it is not settled where such a file lies.
 - The far models are for things that are seen from the other end of the town. The land is loaded up to about 400 metres from the eye.
@@ -171,7 +184,6 @@ it, and no list names it. The words that it is written in are in `crates/nvdev-t
 - The small bushes and the grass that grow by themselves are drawn only by an engine that reads the records of grass.
 - No moon shines on the town at night. Its light is the one that the weathers give the night, so one sees the way and few colours. An
   engine that does not read that light from the weather draws open ground much darker.
->>>>>>> 3d5469ebfda9e3da69ee8ac7a99ab207dc84d0cb
 - The town is no quest and no story. Nobody in it speaks.
 
 ## Where it lives

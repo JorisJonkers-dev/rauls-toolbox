@@ -35,11 +35,6 @@ pub fn kit() -> &'static dyn Kit {
     &RoadStop
 }
 
-/// Whether the kit that makes the lamps below a ceiling is there. Each kit is a folder of its own, and one may be absent.
-fn has_poles() -> bool {
-    crate::kits::all().iter().any(|(name, _)| *name == "poles")
-}
-
 struct RoadStop;
 
 impl Kit for RoadStop {

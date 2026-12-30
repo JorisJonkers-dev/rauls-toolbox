@@ -8,10 +8,10 @@
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
 use super::looks::{Things, dull, old};
-use super::tools::{Dice, Point, Tools, curve, part, pipe, plus, real, turn};
 use super::yard::Maker;
 use crate::kit::{Material, Part, Solid, State, Surface, sine_and_cosine};
 use crate::map::noise::noise;
+use crate::tools::{Dice, Point, Tools, curve, part, pipe, plus, real, turn};
 use crate::write::Turn;
 
 use State::{Broken, Ruined, Worn};

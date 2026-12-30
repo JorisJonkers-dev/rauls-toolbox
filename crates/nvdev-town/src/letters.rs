@@ -9,7 +9,7 @@ use crate::form::{Build, Flat, Plane, Point, Step, Tint, band, face, places};
 use crate::kit::{Part, Surface, sine_and_cosine};
 
 /// The names of the plan, which are all our own.
-pub(crate) const NAMES: [&str; 19] = [
+pub(crate) const NAMES: [&str; 29] = [
     "TAMARISK JUNCTION",
     "ALDER STREET",
     "SECOND STREET",
@@ -27,10 +27,21 @@ pub(crate) const NAMES: [&str; 19] = [
     "LINDEN RADIO",
     "ODELL SHOES",
     "THE LAST ORCHARD",
+    // Those of the future that did not come.
+    "MESA ARROW",
+    "HELLO GLASS",
+    "THE MERIDIAN CALL",
+    "LITTLE DIPPER",
+    "COMET ROOM",
+    "NOVA CLEANERS",
     // Words that are nobody's.
     "TONIGHT",
     "PARKING",
     "BUS",
+    "TELEPHONE",
+    "COLD",
+    "POLICE",
+    "TOMORROW",
 ];
 
 /// Whether a sign may say this: words of one name in their order, or digits, as on a board of prices.
