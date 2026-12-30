@@ -77,7 +77,8 @@ impl<'a> Start<'a> {
     /// # Errors
     ///
     /// Returns the first [`StoreTwice`]. Two stores with one name are a fault in the code.
-    pub fn finish(self) -> Result<Stores, StoreTwice> {
+    pub fn finish(mut self) -> Result<Stores, StoreTwice> {
+        self.stores.have_started();
         self.twice.map_or(Ok(self.stores), Err)
     }
 }
@@ -103,6 +104,7 @@ mod tests {
         assert_eq!(stores.ids().collect::<Vec<_>>(), [NAME.id(), WEIGHT.id()]);
         let weights: Vec<_> = stores.get(WEIGHT).iter().collect();
         assert_eq!(weights, [(form(1), &10), (form(2), &20)]);
+        assert_eq!(stores.get(WEIGHT).touched().len(), 0);
         let mark = stores.get(WEIGHT).mark(form(1)).unwrap();
         assert_eq!((mark.tick, &mark.origin), (Tick(0), &Start::ORIGIN));
         assert_eq!(stores.get(WEIGHT).changed_since(Tick(0)).added, []);

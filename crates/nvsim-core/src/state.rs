@@ -124,14 +124,14 @@ impl<E> WorldState<E> {
 
     /// Puts the state of a save in the place of this one. `next_event` is the number of the next event in that game.
     ///
-    /// For every reader this is another world.
+    /// For every reader this is another world. The state that was here comes back.
     pub(crate) fn load(
         &mut self,
         tick: Tick,
         mut stores: Stores,
         numbers: Numbers,
         next_event: EventSeq,
-    ) {
+    ) -> Stores {
         assert!(
             stores.ids().eq(self.stores.ids()),
             "a world that has {:?} was given {stores:?}",
@@ -149,13 +149,14 @@ impl<E> WorldState<E> {
         } else {
             next_event.max(EventSeq(end.0 + 1))
         };
-        *self = Self {
+        let new = Self {
             id: WORLDS.fetch_add(1, Ordering::Relaxed),
             tick,
             stores,
             events: EventLog::new(self.keep, next),
             keep: self.keep,
         };
+        std::mem::replace(self, new).stores
     }
 
     /// Begins the next tick, and forgets what is too old.

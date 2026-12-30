@@ -76,7 +76,7 @@ impl SimSystem<Event> for Looks {
 
 /// Which things, which people and which scripts are in which cell.
 #[derive(Debug, Default)]
-struct Index {
+pub struct Index {
     /// Up to the end of this tick everything is known. Nothing before the first look.
     seen: Option<Tick>,
     at: HashMap<FormId, CellKey>,
@@ -182,15 +182,10 @@ impl Ground {
         index.ready.clear();
     }
 
-    /// Finds out anew who is where, which goes through everything that is placed. That is for a game that starts and for stores
-    /// that are others now, because they do not say what is different. No tick has to do it then. It is called between two
-    /// ticks.
-    pub fn begin_again(&self, now: &impl Reads) {
-        let mut index = self.index();
-        *index = Index::default();
-        index.look(now);
-        // Nothing more changes in the last tick, and after a load the stores remember nothing before its end.
-        index.seen = Some(now.now());
+    /// Goes on with who is where in stores that are others now, and gives back what it knew of those before. It is called
+    /// between two ticks.
+    pub fn begin_again(&self, index: Index) -> Index {
+        std::mem::replace(&mut *self.index(), index)
     }
 
     /// The people and the creatures in a cell who are switched on, players too, in the order of the ids.
@@ -327,6 +322,16 @@ impl Ground {
 }
 
 impl Index {
+    /// Finds out who is where, which goes through everything that is placed. That is for a game that starts and for stores that
+    /// are others now, because they do not say what is different. No tick has to do it then.
+    pub fn of(now: &impl Reads) -> Self {
+        let mut index = Self::default();
+        index.look(now);
+        // Nothing more changes in the last tick, and after a load the stores remember nothing before its end.
+        index.seen = Some(now.now());
+        index
+    }
+
     fn look(&mut self, now: &impl Reads) {
         let changes = self.seen.map(|seen| {
             [

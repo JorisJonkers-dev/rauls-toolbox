@@ -2,7 +2,7 @@
 
 //! The last two rows of every form that a mirror shows.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, btree_map};
 use std::fmt;
 
 use bevy::ecs::entity::Entity;
@@ -12,6 +12,11 @@ use nvdata_resolve::FormId;
 use nvsim_core::ProjectionDelta;
 
 use crate::{Mirror, MirrorIndices, MirrorWriter, Row};
+
+/// So many entities of a game that is gone go in one frame.
+const GO_IN_A_FRAME: usize = 20_000;
+/// And this part of them in the frame in which the next one begins, which has enough to do.
+const FIRST: usize = 10;
 
 /// The row of every form after the last tick and after the one before it, so that drawing can stand
 /// between the two without asking the simulation.
@@ -33,6 +38,12 @@ pub struct RowHistory<M: Mirror> {
     left: Vec<FormId>,
     /// The forms that are shown otherwise than in the last frame.
     shown: Vec<FormId>,
+    /// What there was before a full delivery. The entities go in the next frames, because a large game has a million of them.
+    before: Vec<btree_map::IntoIter<FormId, Kept<Row<M>>>>,
+    /// A full delivery came since the last frame was shown.
+    begins: bool,
+    /// The same for the frame that is shown.
+    is_new: bool,
 }
 
 struct Kept<R> {
@@ -52,6 +63,9 @@ impl<M: Mirror> Default for RowHistory<M> {
             leaving: Vec::new(),
             left: Vec::new(),
             shown: Vec::new(),
+            before: Vec::new(),
+            begins: false,
+            is_new: false,
         }
     }
 }
@@ -86,7 +100,14 @@ impl<M: Mirror> RowHistory<M> {
         self.gone.get(&id)
     }
 
-    /// The forms that lost their entity in this frame, also by a full delivery. One that came back in the same frame is
+    /// Whether a full delivery came in this frame, such as after a load. Then nothing of what was there before is there any more,
+    /// and whoever keeps something of it drops all of that first. [`left`](Self::left) does not name it.
+    #[must_use]
+    pub const fn is_new(&self) -> bool {
+        self.is_new
+    }
+
+    /// The forms that lost their entity in this frame. One that came back in the same frame is
     /// in [`shown`](Self::shown) too, so what somebody keeps of it goes first and is made anew then.
     #[must_use]
     pub fn left(&self) -> &[FormId] {
@@ -118,24 +139,50 @@ impl<M: Mirror> RowHistory<M> {
         index: &mut MirrorIndices,
         world: &mut World,
     ) {
-        let gone: Vec<FormId> = if delta.full {
+        if delta.full {
             // Whatever there was belongs to another game, or nobody knows what became of it.
+            self.begins = true;
             self.going.clear();
-            self.rows.keys().copied().collect()
-        } else {
-            delta.removed.clone()
-        };
-        for id in gone {
-            if let Some(kept) = self.rows.remove(&id) {
-                M::remove(kept.entity, &mut MirrorWriter::new(world));
-                self.leaving.push(id);
+            self.leaving.clear();
+            self.moving.clear();
+            self.fresh.clear();
+            let rows = std::mem::take(&mut self.rows);
+            if !rows.is_empty() {
+                self.before.push(rows.into_iter());
                 if M::IN_INDEX {
-                    index.remove(id);
-                }
-                if !delta.full {
-                    self.going.insert(id, kept.current);
+                    index.clear(M::ID);
                 }
             }
+        }
+        for id in &delta.removed {
+            if let Some(kept) = self.rows.remove(id) {
+                M::remove(kept.entity, &mut MirrorWriter::new(world));
+                self.leaving.push(*id);
+                if M::IN_INDEX {
+                    index.remove(*id);
+                }
+                self.going.insert(*id, kept.current);
+            }
+        }
+    }
+
+    /// Takes away the next entities of what there was before a full delivery.
+    fn clear_away(&mut self, world: &mut World) {
+        let mut out = MirrorWriter::new(world);
+        let mut left = if self.is_new {
+            GO_IN_A_FRAME / FIRST
+        } else {
+            GO_IN_A_FRAME
+        };
+        while let Some(rows) = self.before.first_mut() {
+            for (_, kept) in rows.by_ref().take(left) {
+                M::remove(kept.entity, &mut out);
+                left -= 1;
+            }
+            if left == 0 {
+                return;
+            }
+            self.before.remove(0);
         }
     }
 
@@ -183,6 +230,8 @@ impl<M: Mirror> RowHistory<M> {
     pub(crate) fn show(&mut self, fraction: f32, world: &mut World) {
         self.gone = std::mem::take(&mut self.going);
         self.left = std::mem::take(&mut self.leaving);
+        self.is_new = std::mem::take(&mut self.begins);
+        self.clear_away(world);
         let mut due = std::mem::take(&mut self.fresh);
         due.extend(&self.moving);
         due.sort_unstable();

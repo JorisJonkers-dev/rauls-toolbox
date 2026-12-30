@@ -2,7 +2,7 @@
 
 //! [`Reads`]: the state, in a tick and between two ticks.
 
-use nvsim_core::{Change, Forms, SimWorld, Store, StoreKey, Tick, WorldState};
+use nvsim_core::{Change, Forms, SimWorld, Store, StoreKey, Stores, Tick, WorldState};
 
 use crate::{Command, Event};
 
@@ -15,6 +15,27 @@ pub trait Reads {
     fn forms(&self) -> Forms<'_>;
     /// The tick that is being made, or the last one that was.
     fn now(&self) -> Tick;
+}
+
+/// The state of a game that does not run yet, at the end of this tick.
+#[derive(Clone, Copy)]
+pub struct Still<'a> {
+    pub stores: &'a Stores,
+    pub tick: Tick,
+}
+
+impl Reads for Still<'_> {
+    fn store<T: 'static>(&self, key: StoreKey<T>) -> &Store<T> {
+        self.stores.get(key)
+    }
+
+    fn forms(&self) -> Forms<'_> {
+        self.stores.forms()
+    }
+
+    fn now(&self) -> Tick {
+        self.tick
+    }
 }
 
 impl Reads for Change<'_, Event> {

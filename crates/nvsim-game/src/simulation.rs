@@ -23,9 +23,10 @@ use nvsim_script::FunctionTable;
 use nvsim_time::FirstDay;
 use nvsim_time::stores::clock::begin_on;
 
-use crate::ground::Ground;
-use crate::parts::{Given, Kept, Phase, Uses};
+use crate::ground::{Ground, Index};
+use crate::parts::{Given, Phase, Uses};
 use crate::rest::{self, rests};
+use crate::save::Loader;
 use crate::settings::Settings;
 use crate::{Command, Event, GameRules, GameTable, Models, Parts};
 
@@ -57,16 +58,8 @@ pub struct Setup<'a> {
 #[derive(Debug)]
 pub struct Simulation {
     pub(crate) sim: SimLoop<Command, Event>,
-    pub(crate) order: LoadOrder,
-    pub(crate) table: Arc<FormTable>,
-    /// The day on which a new game begins here. One that is loaded began on that of its save.
-    pub(crate) first_day: FirstDay,
-    /// The rules in which the games differ. One that is loaded goes on with these.
-    pub(crate) rules: GameRules,
-    /// For every domain the function that fills its stores, for a load.
-    pub(crate) stores: Vec<fn(&mut Start<'_>)>,
-    /// What every domain keeps in a save.
-    pub(crate) sections: Vec<Kept>,
+    /// What the game started from, for every load.
+    pub(crate) loader: Arc<Loader>,
     /// What the last load had no place for, as sections, under the header of this session. A new save starts from it.
     pub(crate) asleep: SaveFile,
     /// What holds a body, for the mover and for whoever asks how one would move.
@@ -208,30 +201,33 @@ impl Simulation {
         let header = SaveHeader::new(order.iter().cloned().collect(), 0);
         let simulation = Self {
             sim: SimLoop::new(world, TickClock::default(), mods),
-            order,
-            table,
-            first_day,
-            rules,
-            stores: parts.stores,
-            sections: parts.sections,
+            loader: Arc::new(Loader {
+                order,
+                table,
+                first_day,
+                rules,
+                stores: parts.stores,
+                sections: parts.sections,
+            }),
             asleep: SaveFile::new(header),
             ground,
             paths,
         };
-        simulation.ground.begin_again(simulation.sim.world());
+        let index = Index::of(simulation.sim.world());
+        simulation.ground.begin_again(index);
         Ok((simulation, problems))
     }
 
     /// The plugins in their order.
     #[must_use]
-    pub const fn order(&self) -> &LoadOrder {
-        &self.order
+    pub fn order(&self) -> &LoadOrder {
+        &self.loader.order
     }
 
     /// The rules in which the games differ, as this game has them.
     #[must_use]
-    pub const fn rules(&self) -> &GameRules {
-        &self.rules
+    pub fn rules(&self) -> &GameRules {
+        &self.loader.rules
     }
 
     /// The same simulation, whose things are as solid as their models. `read` gives the bytes of a file by its path in the
@@ -265,10 +261,15 @@ impl Simulation {
 
     /// Goes on from other stores. Every way in which the stores of a game are replaced comes here: a save, and the state
     /// that a machine gets when it joins. A repair of a session changes values in the stores that are there, which marks
-    /// them like any other change.
-    pub(crate) fn go_on_from(&mut self, core: CoreSection<Command>, stores: Stores) {
-        self.sim.load(core, stores);
-        self.ground.begin_again(self.sim.world());
+    /// them like any other change. What was there before comes back.
+    pub(crate) fn go_on_from(
+        &mut self,
+        core: CoreSection<Command>,
+        stores: Stores,
+        index: Index,
+    ) -> (Stores, Index) {
+        let before = self.sim.load(core, stores);
+        (before, self.ground.begin_again(index))
     }
 
     /// The loop, to read the world and to see what is due.
@@ -442,6 +443,7 @@ impl From<NoStore> for StartError {
 mod tests {
     use super::*;
     use crate::domains::script::References;
+    use crate::parts::Kept;
     use crate::testing::{moved, setup, simulation, two_places};
     use nvdata_resolve::FormId;
     use nvdata_testkit::plugin_file::RecordSpec;

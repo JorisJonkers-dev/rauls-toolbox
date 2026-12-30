@@ -20,22 +20,27 @@ mod saltwell;
 #[expect(dead_code, reason = "this test does not play the quest")]
 mod walk;
 
+use std::io::ErrorKind;
+use std::sync::mpsc::channel;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use bevy::app::{App, Update};
 use bevy::asset::Handle;
+use bevy::ecs::change_detection::DetectChanges as _;
 use bevy::ecs::resource::Resource;
 use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::system::{Res, ResMut};
 use bevy::image::Image;
+use bevy::input::keyboard::KeyCode;
 use bevy::math::Vec3;
 use bevy::time::TimeUpdateStrategy;
 use nvdata_testkit::TempDir;
-use nvengine_app::{Journey, Names, Notes};
+use nvengine_app::{Journey, Names, Notes, Play};
 use nvengine_assets::{AssetLoader, Loads, TextureKind};
 use nvengine_input::{ActionId, InputPlugins};
 use nvengine_looks::{Looks, LooksPlugins};
-use nvengine_loop::{LoopPlugins, Stage};
+use nvengine_loop::{LoopPlugins, RunningGame, Stage};
 use nvengine_settings::{SettingValue, Settings, SettingsPlugins};
 use nvengine_testkit::places::village::Village;
 use nvengine_testkit::places::{Place as _, Size};
@@ -43,7 +48,7 @@ use nvengine_ui::screens::loading::hints::{HINTS, actions};
 use nvengine_ui::screens::{load, loading, start};
 use nvengine_ui::{PlainText, Theme};
 use nvengine_ui_bevy::{LoadingScreen, Menus};
-use nvengine_world::{CameraSpace, CameraSystems};
+use nvengine_world::{CameraSpace, CameraSystems, Cells};
 use nvsim_testkit::id;
 use nvsim_world::Space;
 
@@ -169,6 +174,96 @@ fn a_new_game_begins_behind_the_loading_screen() {
 }
 
 #[test]
+fn the_loading_screen_goes_on_while_a_game_is_made() {
+    let home = TempDir::new("arrive-made");
+    let (mut hands, _village) = begin(&home);
+    // The plugins of this game are read for as long as the test wants.
+    let (begun, has_begun) = channel();
+    let (goes_on, may_go_on) = channel();
+    let both = Mutex::new((begun, may_go_on));
+    let mut play = hands.app.world_mut().resource_mut::<Play>();
+    let starts = Arc::clone(&play.starts);
+    play.starts = Arc::new(move |grants| {
+        let both = both.lock().unwrap();
+        both.0.send(()).unwrap();
+        both.1.recv().unwrap();
+        starts(grants)
+    });
+    begins(&mut hands, "new-game");
+    // Somebody plays, and nobody counts the frames.
+    hands.app.insert_resource(TimeUpdateStrategy::Automatic);
+    while has_begun.try_recv().is_err() {
+        hands.waits(1);
+    }
+    let since = Instant::now();
+    for _ in 0..30 {
+        hands.waits(1);
+        assert!(hands.game().is_none());
+        assert!(hands.app.world().resource::<LoadingScreen>().covers());
+    }
+    // As many frames as there can be would only take time from the thread that makes the game.
+    let shown = since.elapsed();
+    assert!(shown >= Duration::from_millis(240), "{shown:?}");
+    goes_on.send(()).unwrap();
+    while hands.game().is_none() {
+        hands.waits(1);
+    }
+    hands
+        .app
+        .insert_resource(TimeUpdateStrategy::ManualDuration(FRAME));
+    until_it_is_gone(&mut hands);
+    assert!(Hands::is_in(&hands.app, ""));
+}
+
+#[test]
+fn the_loading_screen_stays_until_the_first_ticks_need_no_file() {
+    let home = TempDir::new("arrive-ready");
+    let (mut hands, _village) = begin(&home);
+    // The thread that reads the models of the game beforehand gets them when the test wants.
+    let (goes_on, may_go_on) = channel::<()>();
+    let may_go_on = Arc::new(Mutex::new(may_go_on));
+    let mut play = hands.app.world_mut().resource_mut::<Play>();
+    let starts = Arc::clone(&play.starts);
+    play.starts = Arc::new(move |grants| {
+        let may_go_on = Arc::clone(&may_go_on);
+        let game = starts(grants)?.with_models(move |_| {
+            if std::thread::current().name() == Some("ahead") {
+                // It is an error as soon as the test has let go.
+                let _ = may_go_on.lock().unwrap().recv();
+            }
+            Err(ErrorKind::NotFound.into())
+        });
+        Ok(game)
+    });
+    begins(&mut hands, "new-game");
+    // Somebody plays, so frames have a limit.
+    hands.app.insert_resource(TimeUpdateStrategy::Automatic);
+    let is_there = |app: &App| app.world().resource::<LoadingScreen>().is_there();
+    while hands.game().is_none() {
+        hands.waits(1);
+    }
+    // Nothing else is missing after so long.
+    let since = Instant::now();
+    while since.elapsed() < Duration::from_millis(1500) {
+        hands.waits(1);
+        assert!(is_there(&hands.app), "after {:?}", since.elapsed());
+    }
+    assert_eq!(pending(&hands.app), 0);
+    drop(goes_on);
+    while is_there(&hands.app) {
+        hands.waits(1);
+        std::thread::yield_now();
+    }
+    let made = |hands: &Hands| hands.game().map(RunningGame::made_in_ticks);
+    let before = made(&hands);
+    hands
+        .app
+        .insert_resource(TimeUpdateStrategy::ManualDuration(FRAME));
+    hands.waits(60);
+    assert_eq!(made(&hands), before);
+}
+
+#[test]
 fn a_door_opens_the_loading_screen_until_the_place_behind_it_is_there() {
     let home = TempDir::new("arrive-door");
     let (mut hands, _village) = begin(&home);
@@ -233,17 +328,42 @@ fn whoever_goes_far_waits_behind_the_loading_screen_until_the_place_is_ready() {
     until_it_is_gone(&mut hands);
 }
 
+fn saves(hands: &mut Hands) {
+    walk::pauses_and(hands, "save");
+    hands.waits_until("the game is saved", |app| {
+        let notes = app.world().resource::<Notes>();
+        notes.texts().any(|text| text.contains("Game saved"))
+    });
+}
+
+#[test]
+fn a_load_keeps_the_land_that_is_there() {
+    let home = TempDir::new("arrive-loaded");
+    let (mut hands, _village) = begin(&home);
+    begins(&mut hands, "new-game");
+    until_it_is_gone(&mut hands);
+    let land = |hands: &Hands| hands.app.world().resource_ref::<Cells>().last_changed();
+    let tick = |hands: &Hands| hands.app.world().resource::<RunningGame>().world().tick();
+    let before = land(&hands);
+    saves(&mut hands);
+    hands.presses(KeyCode::Escape);
+    hands.waits(300);
+    let played = tick(&hands);
+    walk::pauses_and(&mut hands, "load");
+    walk::goes_through_the_pages(&mut hands);
+    until_it_is_gone(&mut hands);
+    // It is the game of the save again.
+    assert!(tick(&hands) < played);
+    assert_eq!(land(&hands), before);
+}
+
 #[test]
 fn a_save_that_cannot_be_read_leads_back_to_where_it_was_chosen() {
     let home = TempDir::new("arrive-broken");
     let (mut hands, _village) = begin(&home);
     begins(&mut hands, "new-game");
     until_it_is_gone(&mut hands);
-    walk::pauses_and(&mut hands, "save");
-    hands.waits_until("the game is saved", |app| {
-        let notes = app.world().resource::<Notes>();
-        notes.texts().any(|text| text.contains("Game saved"))
-    });
+    saves(&mut hands);
     drop(hands);
     // What it says about itself is whole, so it is in the list. The state behind that is not.
     let folders = std::fs::read_dir(home.path().join("saves")).unwrap();

@@ -12,10 +12,11 @@ use nvsim_core::ProjectionDelta;
 
 use crate::{Mirror, MirrorId, MirrorIndices, Row, RowHistory};
 
-/// A delivery of a frame: that of its start, or that of one of its ticks.
+/// A delivery of a frame: that of its start, what an earlier start left out, or that of one of its ticks.
 #[derive(Clone, Copy)]
 enum Turn {
     Start,
+    More,
     Tick(usize),
 }
 
@@ -43,6 +44,7 @@ impl<M: Mirror> Of<M> {
         world.resource_scope(|world, deltas: Mut<'_, Deltas<M::Rows>>| {
             let delta = match turn {
                 Turn::Start => deltas.start.as_ref(),
+                Turn::More => deltas.more.as_ref(),
                 Turn::Tick(at) => deltas.ticks.get(at),
             };
             if let Some(delta) = delta {
@@ -165,7 +167,7 @@ pub fn apply(world: &mut World) {
         world.resource_scope(|world, mut index: Mut<'_, MirrorIndices>| {
             let ticks = all.iter().map(|mirror| mirror.ticks(world)).max();
             let ticks = (0..ticks.unwrap_or(0)).map(Turn::Tick);
-            for turn in std::iter::once(Turn::Start).chain(ticks) {
+            for turn in [Turn::Start, Turn::More].into_iter().chain(ticks) {
                 for mirror in all.iter().rev() {
                     mirror.remove(turn, &mut index, world);
                 }

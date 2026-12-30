@@ -2,8 +2,6 @@
 
 //! What is known while a place is loaded. A game with two places is in `tests/arrive.rs`.
 
-use bevy::ecs::system::SystemState;
-use nvengine_world::Spot;
 use nvsim_testkit::id;
 
 use super::*;
@@ -58,32 +56,4 @@ fn it_is_quiet_only_as_long_as_nothing_happens() {
     // A picture that took very long is no reason to stop: until then nobody could ask for anything.
     way.step(4, true, 2 * GIVES_UP);
     assert!(way.quiet < GIVES_UP / 10, "{:?}", way.quiet);
-}
-
-/// `are_many` with the cells around a camera still to come, and nothing else on the way.
-fn are_many_with_coming(around: u32) -> (usize, bool) {
-    let spot = Spot {
-        space: Space::World(id(0, 0x10)),
-        grid: [0, 0],
-    };
-    let mut app = App::new();
-    let mut near = Near::default();
-    assert!(near.follow(Some(spot), around, [0.0, 1.0]));
-    let coming = near.coming();
-    app.insert_resource(near);
-    let mut state = SystemState::<Files>::new(app.world_mut());
-    let many = state.get_mut(app.world_mut()).unwrap().are_many();
-    (coming, many)
-}
-
-#[test]
-fn a_few_cells_on_the_way_open_no_screen_and_many_do() {
-    // A small place whose files are all known: its cells come a portion at a time, and no screen opens for them.
-    let (coming, many) = are_many_with_coming(1);
-    assert_eq!(coming, 9);
-    assert!(!many);
-    // Many cells on the way are many, and the screen opens for them.
-    let (coming, many) = are_many_with_coming(8);
-    assert!(coming > FEW);
-    assert!(many);
 }

@@ -2,17 +2,14 @@
 
 //! Saving a game and going on from it.
 
-use nvsim_core::{
-    CoreSection, Overrides, OverridesSection, RepairReport, RestoredOverrides, ShardMap,
-    ShardSnapshot, Stores,
-};
-use nvsim_save::{
-    Damage, Part, SaveError, SaveFile, SaveHeader, SaveSection, SectionId, SessionKeys,
-};
-use nvsim_time::stores::rate::{rate_in, take_rate};
+mod loader;
 
-use crate::parts::Met;
-use crate::simulation::first_stores;
+use std::sync::Arc;
+
+use nvsim_core::{CoreSection, OverridesSection, RepairReport, ShardMap, ShardSnapshot};
+use nvsim_save::{SaveError, SaveFile, SaveHeader, SaveSection, SectionId, SessionKeys};
+
+pub use self::loader::{Loaded, Loader};
 use crate::{Command, LoadReport, Simulation};
 
 /// The section of the loop.
@@ -24,8 +21,8 @@ type Changed = OverridesSection;
 impl Simulation {
     /// Turns the ids of this game into keys and back, for whoever writes a form for another program.
     #[must_use]
-    pub const fn keys(&self) -> SessionKeys<'_> {
-        SessionKeys::new(&self.order)
+    pub fn keys(&self) -> SessionKeys<'_> {
+        SessionKeys::new(&self.loader.order)
     }
 
     /// The present state as a save, which is a copy: the game can go on while it is written. It is the state at the end
@@ -36,7 +33,7 @@ impl Simulation {
     /// Returns [`SaveError::TooLarge`] when a section has more bytes than a save can hold, and
     /// [`SaveError::UnknownForm`] when a store has a form of no plugin, which is a fault in the code.
     pub fn save(&self) -> Result<SaveFile, SaveError> {
-        let keys = SessionKeys::new(&self.order);
+        let keys = SessionKeys::new(&self.loader.order);
         let mut save = self.asleep.clone();
         save.header = SaveHeader {
             tick: self.sim.world().tick().0,
@@ -45,7 +42,7 @@ impl Simulation {
         let stores = self.sim.world().stores();
         let asleep = save.get::<Changed>(&keys)?.unwrap_or_default();
         put_changed(&mut save, &Changed::of(stores, &keys, asleep)?, keys)?;
-        for section in &self.sections {
+        for section in &self.loader.sections {
             (section.save)(&mut save, stores, &keys)?;
         }
         save.put::<Core>(&self.sim.core(), &keys)?;
@@ -82,7 +79,8 @@ impl Simulation {
         save: SaveFile,
         without: &[SectionId],
     ) -> Result<LoadReport, SaveError> {
-        self.go_on(save, without, true)
+        let loaded = self.loader.load_without(save, without)?;
+        Ok(self.take_up(loaded).0)
     }
 
     /// Takes the place of another machine that made this save and plays on, with the same plugins. In every later tick
@@ -93,7 +91,9 @@ impl Simulation {
     ///
     /// Like [`Simulation::load`].
     pub fn join(&mut self, save: SaveFile) -> Result<(), SaveError> {
-        self.go_on(save, &[], false).map(drop)
+        let loaded = self.loader.read(save, &[], false)?;
+        self.take_up(loaded);
+        Ok(())
     }
 
     /// Puts some shards of another machine in the place of these. See [`SimLoop::repair`](nvsim_core::SimLoop::repair).
@@ -106,145 +106,43 @@ impl Simulation {
         shards: &ShardMap,
         snapshot: &ShardSnapshot,
     ) -> Result<RepairReport, SaveError> {
-        let keys = SessionKeys::new(&self.order);
+        let keys = SessionKeys::new(&self.loader.order);
         self.sim.repair(shards, snapshot, &keys)
     }
 
-    /// Goes on from a save. With `free` it is a load of the player: the ids that nothing names any more are for new
-    /// forms, and the domains do what they do at a load.
-    fn go_on(
-        &mut self,
-        mut save: SaveFile,
-        without: &[SectionId],
-        free: bool,
-    ) -> Result<LoadReport, SaveError> {
-        let keys = SessionKeys::new(&self.order);
-        let may_lack = |id: &SectionId| without.contains(id) && self.can_load_without(id);
-        let mut report = LoadReport::default();
-        // What was left out when the file was read, or by a program that did not know the part, and that was not played
-        // since.
-        for damaged in save.left_out()? {
-            let id = damaged.owner();
-            if save.section(id).is_some() || report.left_out.contains(id) {
-                continue;
-            }
-            if may_lack(id) {
-                report.left_out.push(id.clone());
-            } else if self.version_of(id).is_some() {
-                return Err(SaveError::Damaged {
-                    part: Part::Section(id.clone()),
-                    damage: damaged.damage(),
-                });
-            }
-        }
-        for section in save.sections() {
-            let (id, version) = (section.owner(), section.version());
-            match self.version_of(id) {
-                Some(current) if version < current => {
-                    report.brought_up.insert(id.clone(), version);
-                }
-                None if *id != SectionId::DAMAGED => report.unknown.push(id.clone()),
-                _ => {}
-            }
-        }
-        let mut met = Met::default();
-        let core = save.get_noting::<Core>(&keys, &mut met.named)?;
-        let core = core.ok_or(SaveError::Damaged {
-            part: Part::Section(Core::ID),
-            damage: Damage::Missing,
-        })?;
-        // First of all, so that the domains start from the forms with which the save was made.
-        let mut changed = match self.load_changed(&mut save, keys, &mut met) {
-            Err(SaveError::Damaged { .. }) if may_lack(&Changed::ID) => {
-                save.leave_out(&Changed::ID)?;
-                report.brought_up.remove(&Changed::ID);
-                report.left_out.push(Changed::ID);
-                RestoredOverrides::default()
-            }
-            loaded => loaded?,
-        };
-        report.outdated = std::mem::take(&mut changed.outdated);
-        report.unread = std::mem::take(&mut changed.unread);
-        let mut stores = self.first_stores(&changed.overrides);
-        for section in &self.sections {
-            match (section.load)(&mut save, &mut stores, &keys, &mut met) {
-                Err(SaveError::Damaged { .. }) if may_lack(&section.id) => {
-                    save.leave_out(&section.id)?;
-                    report.brought_up.remove(&section.id);
-                    report.left_out.push(section.id.clone());
-                }
-                loaded => loaded?,
-            }
-        }
-        let chosen = core.per_second();
-        if free {
-            // The player chooses it for the next load. Whoever joins goes on at the one that the others have.
-            take_rate(&mut stores, chosen);
-            let all = self.sections.iter().filter_map(|section| section.on_load);
-            all.for_each(|on_load| on_load(&mut stores));
-        }
-        // The loop counts at the rate of the clock, which is the chosen one after a load.
-        let mut core = core.with_per_second(rate_in(&stores).per_second());
-        // What nobody here can read could name any form, so none is freed then.
-        let read = report.unknown.is_empty() && report.unread.is_empty();
-        if free && read && save.section(&SectionId::DAMAGED).is_none() {
-            core.free_all_but(&met.named);
-        }
-        report.note_missing(&save, &met.asleep, &self.order);
-        // Nothing fails from here on.
+    /// Works out the state of a save, also on another thread while this game goes on. Then [`Simulation::take_up`] puts it in
+    /// the place of this one.
+    #[must_use]
+    pub const fn loader(&self) -> &Arc<Loader> {
+        &self.loader
+    }
+
+    /// Goes on from the state of a save that the [`loader`](Self::loader) of this game worked out. Everything of the present
+    /// game is gone, and every reader starts again.
+    ///
+    /// The state of the present game comes back with the report. In a game with a million references dropping it takes longer
+    /// than ten frames, so another thread can do that.
+    pub fn take_up(&mut self, loaded: Loaded) -> (LoadReport, impl Send + use<>) {
+        let Loaded {
+            mut save,
+            core,
+            stores,
+            index,
+            chosen,
+            report,
+        } = loaded;
         save.header = self.asleep.header.clone();
         self.asleep = save;
-        self.go_on_from(core, stores);
+        let before = self.go_on_from(core, stores, index);
         self.sim.set_rate_from_next_load(chosen);
-        Ok(report)
+        (report, before)
     }
 
     /// Whether a load can go on without this section when it is damaged: its part can start from what the plugins say,
     /// or no part of this program owns it. Without the section [`SectionId::CORE`] none can.
     #[must_use]
     pub fn can_load_without(&self, id: &SectionId) -> bool {
-        self.owned(id)
-            .is_none_or(|(_, can_start_empty)| can_start_empty)
-    }
-
-    /// The version of the section that this program writes, when a part of it owns the section.
-    fn version_of(&self, id: &SectionId) -> Option<u32> {
-        self.owned(id).map(|(version, _)| version)
-    }
-
-    /// The version of a section that some part of this program owns, and whether the part can start empty.
-    fn owned(&self, id: &SectionId) -> Option<(u32, bool)> {
-        if *id == Core::ID {
-            return Some((Core::VERSION, Core::CAN_START_EMPTY));
-        }
-        if *id == Changed::ID {
-            return Some((Changed::VERSION, Changed::CAN_START_EMPTY));
-        }
-        let section = self.sections.iter().find(|section| section.id == *id)?;
-        Some((section.version, section.can_start_empty))
-    }
-
-    fn first_stores(&self, changed: &Overrides) -> Stores {
-        let begins = (self.first_day, &self.rules);
-        first_stores(&self.table, changed, &self.stores, begins)
-            .expect("the game started with these stores")
-    }
-
-    /// The changed forms of a save. In the save stay those that have no place now.
-    fn load_changed(
-        &self,
-        save: &mut SaveFile,
-        keys: SessionKeys<'_>,
-        met: &mut Met,
-    ) -> Result<RestoredOverrides, SaveError> {
-        let Some(section) = save.get_noting::<Changed>(&keys, &mut met.named)? else {
-            return Ok(RestoredOverrides::default());
-        };
-        let mut restored = section.restore(&self.table, &keys)?;
-        put_changed(save, &restored.asleep, keys)?;
-        met.named.append(&mut restored.made_in_play);
-        met.asleep.append(&mut restored.missing);
-        Ok(restored)
+        self.loader.can_load_without(id)
     }
 }
 
@@ -286,6 +184,7 @@ mod tests {
     };
     use nvsim_save::Section;
     use nvsim_testkit::{Plugin, Plugins, id, object, placed};
+    use nvsim_time::stores::rate::rate_in;
     use nvsim_world::WorldSection;
     use nvsim_world::forms::reference::ReferenceForm;
     use nvsim_world::rows::reference::ReferenceRow;
@@ -391,6 +290,35 @@ mod tests {
         ));
         assert_eq!(answers[2], (5, 1, applied(5)));
         assert_eq!((at(&again, one), at(&again, two)), ([5.0; 3], [4.0; 3]));
+    }
+
+    #[test]
+    fn a_save_is_worked_out_on_another_thread_while_the_game_goes_on() {
+        let one = id(0, 0x10);
+        let begins = || {
+            let mut game = simulation(&two_places());
+            game.sim_mut().queue(lab(1, 1, one, [3.0; 3])).unwrap();
+            game.sim_mut().run(3, |_| ());
+            game
+        };
+        let goes_on = |game: &mut Simulation| {
+            game.sim_mut().queue(lab(2, 4, one, [4.0; 3])).unwrap();
+            game.sim_mut().run(5, |_| ());
+            assert_eq!(at(game, one), [4.0; 3]);
+        };
+        let [mut beside, mut at_once] = [begins(), begins()];
+        let save = beside.save().unwrap();
+
+        let (loader, file) = (Arc::clone(beside.loader()), save.clone());
+        let thread = std::thread::spawn(move || loader.load_without(file, &[]).unwrap());
+        goes_on(&mut beside);
+        let (report, before) = beside.take_up(thread.join().unwrap());
+        std::thread::spawn(move || drop(before)).join().unwrap();
+
+        goes_on(&mut at_once);
+        assert_eq!(at_once.load(save).unwrap(), report);
+        assert_eq!(all_of(&beside), all_of(&at_once));
+        assert_eq!(at(&beside, one), [3.0; 3]);
     }
 
     #[test]

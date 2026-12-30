@@ -8,7 +8,7 @@ use bevy::time::{Real, Time};
 use nvsim_core::{Answered, EventRecord};
 use nvsim_game::Event;
 
-use crate::deltas::{Followers, Moment};
+use crate::deltas::{Followers, Moment, in_a_frame};
 use crate::game::RunningGame;
 
 /// What the ticks of this frame gave besides rows. It is written in
@@ -31,10 +31,11 @@ pub struct Frame {
 /// and after each one.
 pub fn step(world: &mut World) {
     let wall = world.resource::<Time<Real>>().delta();
+    let most = in_a_frame(world);
     let frame = world.resource_scope(|world, followers: Mut<'_, Followers>| {
         let tell = |world: &mut World, moment: Moment<'_>| {
             for read in &followers.0 {
-                read(world, moment);
+                read(world, moment, most);
             }
         };
         let frame = world.try_resource_scope(|world, mut game: Mut<'_, RunningGame>| {
