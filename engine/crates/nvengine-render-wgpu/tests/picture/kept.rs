@@ -129,6 +129,8 @@ pub fn over_a_border(shown: &mut Shown) {
 /// While things only move and the camera turns nothing is made. Gives whether anything is made at all, which it is not when the
 /// processor finds out what is seen.
 fn nothing_new(shown: &mut Shown) -> bool {
+    // Wait until everything is ready before the first count.
+    shown.picture();
     let mut camera = Yard.stands()[0].camera();
     let mut frames = |shown: &mut Shown| {
         for _ in 0..FRAMES {
