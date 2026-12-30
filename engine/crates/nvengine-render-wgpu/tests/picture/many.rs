@@ -11,6 +11,8 @@ use bevy::ecs::change_detection::{DetectChanges, Tick};
 use bevy::ecs::component::Component;
 use bevy::ecs::world::Ref;
 use bevy::math::{Quat, Vec3};
+use bevy::render::renderer::RenderDevice;
+use bevy::render::settings::WgpuFeatures;
 use bevy::time::TimeUpdateStrategy;
 use bevy::transform::components::{GlobalTransform, Transform};
 use nvdata_land::write::{Heights, encode_atxt, encode_btxt, encode_vhgt, encode_vtxt};
@@ -239,8 +241,9 @@ pub fn few_draws(shown: &mut Shown) {
     assert!(places <= WRITTEN && in_world <= WRITTEN);
     // Something is drawn at all.
     assert!(work.picture >= 5 && work.before >= 5 && work.shadows >= 5);
-    // There each material is drawn by itself: see `InPlace`.
-    if cfg!(not(target_vendor = "apple")) {
+    // Without lists of buffers each material is drawn by itself: on the systems of Apple (see `InPlace`), and with Direct3D 12.
+    let card = shown.app.world().resource::<RenderDevice>().features();
+    if cfg!(not(target_vendor = "apple")) && card.contains(WgpuFeatures::BUFFER_BINDING_ARRAY) {
         assert!(work.picture <= FOR_A_PICTURE && work.before <= FOR_A_PICTURE);
         assert!(work.shadows <= FOR_A_PICTURE * DISTANCES);
     }
