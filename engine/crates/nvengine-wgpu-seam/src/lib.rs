@@ -13,7 +13,8 @@
 //!   `nvengine_wgpu_seam::roofs` for whoever draws rain or what gets wet;
 //! - [`CameraNeeds`], in which it says what it needs of the camera, such as a picture of the [`normals`] or of the [`movement`].
 //!
-//! It finds the lights by their marks, [`SceneSun`] and [`SceneLamp`]. How much of the sun is seen is in [`sun`].
+//! It finds the lights by their marks, [`SceneSun`] and [`SceneLamp`]. How much of the sun is seen is in [`sun`]. Who puts a
+//! texture on the graphics card by itself takes the sampler from [`Samplers`].
 //!
 //! [`alone`] is an app in which a part draws without the backend, for its tests.
 //!
@@ -31,6 +32,7 @@ pub mod normals;
 pub mod own_light;
 pub mod pane;
 mod roofs;
+mod samplers;
 pub mod sun;
 mod view;
 mod walls;
@@ -45,6 +47,7 @@ pub use beams::Beams;
 pub use camera::{CameraNeeds, SceneCamera, SharesShadows};
 pub use light::{SceneLamp, SceneSun};
 pub use roofs::{ROOFS, RoofValues};
+pub use samplers::Samplers;
 pub use view::{Sunlight, ViewBuffer, ViewValues};
 pub use walls::{WALLS, WallValues};
 
@@ -86,6 +89,7 @@ impl Plugin for SeamPlugin {
         mixture::add(app);
         movement::add(app);
         normals::add(app);
+        samplers::add(app);
         sun::add(app);
         walls::add(app);
     }

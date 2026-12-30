@@ -87,7 +87,7 @@ is 500 frames in a second.
 | Column of the first table | Is |
 | --- | --- |
 | Half within, 99 of 100, the worst | How long the frames were. The first says how fast the engine is, the other two whether it stutters. |
-| Main world, render world, the card | What each of the three worked on the frame in the middle. They work beside each other, so a frame is about as long as the slowest of them, and only that one is worth making faster. |
+| Main world, render world, the card | What each of the three worked on the frame in the middle. They work beside each other, so a frame is about as long as the slowest of them, and only that one is worth making faster. Beside the time of the card stands how fast it ran, because a card that has less to do runs slower: an RX 7900 XTX at 1,550 MHz with 240 frames in a second, at 2,000 with 310 and at 2,950 with 1,000. |
 | Without a tick, with one | See below. |
 | A tick | One step of the game's rules, scripts and people, on average. |
 | Over 3 ms, over 8 ms, stutters | How many frames were so long, and how many were much longer than those before them. |
@@ -157,6 +157,10 @@ numbers before and now. The
 last line has how many numbers changed and the greatest change of each kind, and above it stands every one. A run that was not
 quiet is never kept as a baseline.
 
+The times of the card are compared only where it ran at the same clock in both runs, within a tenth. At another clock the same work
+takes another time, so the lab says that it does not compare them. An engine that becomes faster gives the card more to do, so
+expect this after every good change.
+
 ### When it does not go on
 
 A thread watches the frames. When one does not end for 10 seconds in play, or 30 on the way to a place, it says in which part of the frame
@@ -179,6 +183,7 @@ The folder of a run has these files:
 - The recorder has the time of each pass only of the last frames of a place, and not for every stutter.
 - A stutter is one by reading files when the main thread read them. When a system on another thread did and the main thread waited
   for it, the stutter is one of the ticks or of the main world.
+- The clock of the card is known on Linux only, and only when its driver says it.
 - What the threads read and how long they waited for the processor is known on Linux only. Elsewhere a stutter by reading files is one
   of the ticks or of the main world.
 - Another program on the same card makes frames longer, and the lab cannot see it.

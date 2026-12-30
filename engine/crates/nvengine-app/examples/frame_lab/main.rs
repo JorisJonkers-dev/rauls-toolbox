@@ -36,6 +36,7 @@ mod views;
 mod compare;
 mod keeps;
 mod memory;
+mod pace;
 mod passes;
 mod slow;
 mod suite;
@@ -152,10 +153,15 @@ fn plays(
     let report = compare::report(&keeps.id(), scenario, &all);
     // What was measured is written first, so that a comparison that fails does not lose it.
     let stability = keeps.ends(&report, &table::every_stutter(&all))?;
-    let before = match keeps.baseline()? {
-        Some(before) => Some(compare::changes(&before, &report)?),
+    let baseline = keeps.baseline()?;
+    let before = match &baseline {
+        Some(before) => Some(compare::changes(before, &report)?),
         None => None,
     };
+    let other_clocks = baseline.map_or_else(Vec::new, |before| compare::clocks(&before, &report));
+    for one in &other_clocks {
+        println!("{one}");
+    }
     if let Some(changes) = before.as_ref().filter(|changes| !changes.is_empty()) {
         println!("Since the baseline:\n{}", compare::every(changes));
     }
@@ -175,7 +181,10 @@ fn plays(
         loud.map_or(String::new(), |loud| format!("{loud}; ")),
         verdict.text,
         grows.says(),
-        before.map_or("no baseline".to_owned(), |all| compare::says(&all)),
+        before.map_or("no baseline".to_owned(), |all| compare::says(
+            &all,
+            &other_clocks
+        )),
         stability.errors,
         begins.elapsed().as_secs_f64()
     );

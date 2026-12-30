@@ -22,7 +22,7 @@ use nvdata_lod::names::{BlockId, FarFile, diffuse_path, normal_path, tree_atlas_
 use nvdata_lod::trees::parse_block;
 use nvdata_vfs::VPath;
 use nvengine_assets::{
-    AssetError, AssetLoader, AssetProblem, AssetReport, AssetSource, Edges, Model, TextureKind,
+    AssetError, AssetLoader, AssetProblem, AssetReport, AssetSource, Edges, Model, TextureKind, bytes_of,
 };
 use nvengine_render::Place;
 use nvengine_render::place::{FarBlockState, FarId, FarPictures, TreeState, TreesState};
@@ -436,9 +436,8 @@ impl Held {
         let own = model.into_iter().flat_map(pictures);
         let others = self.pictures.iter().map(|(path, one)| (&**path, one));
         let pictures = own.chain(others).map(|(path, picture)| {
-            let image = images.get(picture);
-            let bytes = image.and_then(|image| Some(image.data.as_ref()?.len()));
-            (one_spelling(path), bytes.unwrap_or(0) as u64)
+            let bytes = images.get(picture).map_or(0, bytes_of);
+            (one_spelling(path), bytes)
         });
         Size {
             own: self.bytes,

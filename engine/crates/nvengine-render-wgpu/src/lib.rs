@@ -24,6 +24,7 @@ mod ground;
 mod grouped;
 mod joined;
 mod light;
+mod pages;
 mod picture;
 mod shot;
 mod sky;
@@ -132,6 +133,7 @@ struct BackendPlugin(Target);
 impl Plugin for BackendPlugin {
     fn build(&self, app: &mut App) {
         let backend = WgpuBackend::default();
+        pages::add(app);
         surface::add(app);
         draw::add(app, &backend);
         draw::add_view(app);

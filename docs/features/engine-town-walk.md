@@ -126,6 +126,9 @@ The **draw calls** in the text of a place say how often the graphics card is tol
 that hold the depths, for all shadows, and for what is mixed with what is behind it. One call can be for thousands of things. The count is
 the same in each run, so it shows what a time on a busy machine hides.
 
+The **textures** are those that lie on pages of the graphics card. Textures of the same size share one, and each page takes the processor
+time in every picture, so few pages are good.
+
 The text of a place has two times of a frame. **A frame** is how long one takes as in play, where the game, the drawing and the
 graphics card work beside each other: the one in the middle of 500, and that which only one of a hundred is slower than. **Each by
 itself** has the three one after the other, with the time of each, so it says which of them a frame waits for. The times of `--systems`

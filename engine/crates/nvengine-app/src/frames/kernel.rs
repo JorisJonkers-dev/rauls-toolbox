@@ -206,7 +206,7 @@ pub fn card_memory() -> u64 {
 }
 
 /// The name of a client of the driver, and its memory in bytes.
-fn of_client(text: &str) -> Option<(String, u64)> {
+pub(super) fn of_client(text: &str) -> Option<(String, u64)> {
     let value = |name: &str| {
         let mut lines = text.lines();
         lines.find_map(|line| line.strip_prefix(name)?.strip_prefix(':'))

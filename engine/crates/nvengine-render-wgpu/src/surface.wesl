@@ -3,18 +3,21 @@
 // What things and people look like: the surface of Bevy's own material, in the light of the lamps and the sun and behind
 // the fog of the place. The numbers are those of `InPlace` in `surface.rs`.
 //
-// With `PREPASS_PIPELINE` this draws the picture of the normals instead, for what has bumps.
+// The textures are layers of pages (`pages.rs`), so this reads them and Bevy's functions find none.
+//
+// With `PREPASS_PIPELINE` this draws what comes before the picture: the picture of the normals for what has bumps, and all of it for
+// what has holes, which is also the shadow.
 
 @if(PREPASS_PIPELINE)
-import bevy_pbr::{prepass::io::{FragmentOutput, VertexOutput}, render::pbr_prepass_functions::prepass_sample_color_and_alpha_discard};
+import bevy_pbr::{prepass::io::{FragmentOutput, VertexOutput}, render::pbr_prepass_functions::prepass_alpha_discard};
 @if(!PREPASS_PIPELINE)
 import bevy_pbr::render::forward_io::{FragmentOutput, VertexOutput};
 import bevy_pbr::render::{
     mesh_bindings::mesh,
     mesh_view_bindings::view,
     pbr_fragment::pbr_input_from_standard_material,
-    pbr_functions::{alpha_discard, main_pass_post_lighting_processing, winding_corrected_front_facing},
-    pbr_types::{PbrInput, StandardMaterial, STANDARD_MATERIAL_FLAGS_ALPHA_MODE_BLEND, STANDARD_MATERIAL_FLAGS_ALPHA_MODE_RESERVED_BITS, STANDARD_MATERIAL_FLAGS_BASE_COLOR_TEXTURE_BIT, STANDARD_MATERIAL_FLAGS_DOUBLE_SIDED_BIT, STANDARD_MATERIAL_FLAGS_UNLIT_BIT},
+    pbr_functions::{alpha_discard, main_pass_post_lighting_processing, prepare_world_normal, winding_corrected_front_facing},
+    pbr_types::{PbrInput, StandardMaterial, STANDARD_MATERIAL_FLAGS_ALPHA_MODE_BLEND, STANDARD_MATERIAL_FLAGS_ALPHA_MODE_RESERVED_BITS, STANDARD_MATERIAL_FLAGS_DOUBLE_SIDED_BIT, STANDARD_MATERIAL_FLAGS_UNLIT_BIT},
 };
 import nvengine_wgpu_seam::{
     gloss::{reflectance_by_colour, roughness_of}, light::lit, numbers::{by_power, to_light, to_number},
@@ -23,18 +26,16 @@ import nvengine_wgpu_seam::{
 };
 @if(BINDLESS && !PREPASS_PIPELINE)
 import nvengine_wgpu_seam::walls::of_material;
-@if(BINDLESS && (BUMPS || CUT_AND_MIXED || FADES || (FROM_OUTSIDE && SHEET)))
+@if(BINDLESS)
 import bevy_pbr::render::pbr_bindings::material_indices;
 @if(BINDLESS && (CUT_AND_MIXED || FADES || PREPASS_PIPELINE || (FROM_OUTSIDE && SHEET)))
 import bevy_pbr::render::pbr_bindings::material_array;
 @if(!BINDLESS && (CUT_AND_MIXED || FADES || PREPASS_PIPELINE || (FROM_OUTSIDE && SHEET)))
 import bevy_pbr::render::pbr_bindings::material;
-@if(!BINDLESS && FROM_OUTSIDE && SHEET)
-import bevy_pbr::render::pbr_bindings::{base_color_sampler, base_color_texture};
-@if(!BINDLESS && BUMPS)
-import bevy_pbr::render::pbr_bindings::{normal_map_sampler, normal_map_texture};
-@if(BINDLESS && (BUMPS || SHADED || (FROM_OUTSIDE && SHEET)))
-import bevy_render::bindless::{bindless_samplers_filtering, bindless_textures_2d};
+@if(!BINDLESS)
+import bevy_pbr::render::pbr_bindings::{base_color_sampler, emissive_sampler, normal_map_sampler};
+@if(BINDLESS)
+import bevy_render::bindless::{bindless_samplers_filtering, bindless_textures_2d_array};
 @if(PREPASS_PIPELINE)
 import nvengine_wgpu_seam::normals::stored::to_picture;
 @if(MOTION_VECTOR_PREPASS)
@@ -46,10 +47,17 @@ import bevy_pbr::render::rgb9e5::rgb9e5_to_vec3_;
 @if(FROM_OUTSIDE && SHEET)
 import nvengine_wgpu_seam::beams::before_the_eye;
 
-/// What is known of the textures of a material.
+/// What is known of the textures of a material: 1 when the directions have a gloss, and the layer of each on its page.
 struct Found {
     has_gloss: u32,
+    colours: u32,
+    directions: u32,
+    glow: u32,
+    shade: u32,
 }
+
+/// The layer of a texture that is not there.
+const NONE: u32 = 0xffffffffu;
 
 @if(BINDLESS) {
 /// Where the values of a material are in the list.
@@ -58,6 +66,9 @@ struct Numbers {
     shade: u32,
     shade_sampler: u32,
     found: u32,
+    colours: u32,
+    directions: u32,
+    glow: u32,
     roofs: u32,
     walls: u32,
 }
@@ -68,10 +79,58 @@ struct Numbers {
 }
 @else {
 @group(constants::MATERIAL_BIND_GROUP) @binding(50) var<storage> values: ViewValues;
-@group(constants::MATERIAL_BIND_GROUP) @binding(51) var shade: texture_2d<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(51) var shade: texture_2d_array<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(52) var shade_sampler: sampler;
 @group(constants::MATERIAL_BIND_GROUP) @binding(53) var<uniform> found: Found;
-@group(constants::MATERIAL_BIND_GROUP) @binding(54) var<storage> roofs: Roofs;
+@group(constants::MATERIAL_BIND_GROUP) @binding(54) var colours: texture_2d_array<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(55) var directions: texture_2d_array<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(56) var glow: texture_2d_array<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(57) var<storage> roofs: Roofs;
+}
+
+@if(BINDLESS)
+/// Which material this pixel has.
+fn material_of(in: VertexOutput) -> u32 {
+    return mesh[in.instance_index].material_and_lightmap_bind_group_slot & 0xffffu;
+}
+
+fn found_of(in: VertexOutput) -> Found {
+    @if(BINDLESS)
+    return all_found[numbers[material_of(in)].found];
+    @else
+    return found;
+}
+
+@if(VERTEX_UVS_A)
+/// The colours and the alpha of the texture. They are 1 without one.
+fn read_colours(in: VertexOutput) -> vec4<f32> {
+    let layer = found_of(in).colours;
+    if layer == NONE {
+        return vec4(1.0);
+    }
+    @if(BINDLESS) {
+        let page = bindless_textures_2d_array[numbers[material_of(in)].colours];
+        let how = bindless_samplers_filtering[material_indices[material_of(in)].base_color_sampler];
+        return textureSampleBias(page, how, in.uv, layer, view.mip_bias);
+    }
+    @else
+    return textureSampleBias(colours, base_color_sampler, in.uv, layer, view.mip_bias);
+}
+
+@if(VERTEX_UVS_A && !PREPASS_PIPELINE)
+/// Where the surface gives light, as [`read_colours`].
+fn read_glow(in: VertexOutput) -> vec3<f32> {
+    let layer = found_of(in).glow;
+    if layer == NONE {
+        return vec3(1.0);
+    }
+    @if(BINDLESS) {
+        let page = bindless_textures_2d_array[numbers[material_of(in)].glow];
+        let how = bindless_samplers_filtering[material_indices[material_of(in)].emissive_sampler];
+        return textureSampleBias(page, how, in.uv, layer, view.mip_bias).rgb;
+    }
+    @else
+    return textureSampleBias(glow, emissive_sampler, in.uv, layer, view.mip_bias).rgb;
 }
 
 @if(SHADED) {
@@ -81,12 +140,13 @@ const REACH: f32 = 0.5;
 /// The colour of a skin with that of one person on it. As a texture stores colours, each is made so much stronger or weaker
 /// than it is as a full colour would be: claim C24 of `specs/actors/looks-of-a-person.md`.
 fn shaded(colour: vec3f, in: VertexOutput) -> vec3f {
+    let layer = found_of(in).shade;
     @if(BINDLESS)
-    let one = numbers[mesh[in.instance_index].material_and_lightmap_bind_group_slot & 0xffffu];
+    let one = numbers[material_of(in)];
     @if(BINDLESS)
-    let more = textureSample(bindless_textures_2d[one.shade], bindless_samplers_filtering[one.shade_sampler], in.uv).rgb;
+    let more = textureSample(bindless_textures_2d_array[one.shade], bindless_samplers_filtering[one.shade_sampler], in.uv, layer).rgb;
     @else
-    let more = textureSample(shade, shade_sampler, in.uv).rgb;
+    let more = textureSample(shade, shade_sampler, in.uv, layer).rgb;
     let stored = to_number(colour) * (1.0 + more * REACH);
     return to_light(clamp(stored, vec3(0.0), vec3(1.0)));
 }
@@ -97,22 +157,19 @@ fn shaded(colour: vec3f, in: VertexOutput) -> vec3f {
 /// gloss.
 fn stored_directions(in: VertexOutput) -> vec4<f32> {
     let stored = read_directions(in);
-    @if(BINDLESS)
-    let about = all_found[numbers[mesh[in.instance_index].material_and_lightmap_bind_group_slot & 0xffffu].found];
-    @else
-    let about = found;
-    return vec4(stored.rgb, stored.a * f32(about.has_gloss));
+    return vec4(stored.rgb, stored.a * f32(found_of(in).has_gloss));
 }
 
 @if(BUMPS)
 fn read_directions(in: VertexOutput) -> vec4<f32> {
+    let layer = found_of(in).directions;
     @if(BINDLESS) {
-        let one = material_indices[mesh[in.instance_index].material_and_lightmap_bind_group_slot & 0xffffu];
-        let ways = bindless_textures_2d[one.normal_map_texture];
-        return textureSampleBias(ways, bindless_samplers_filtering[one.normal_map_sampler], in.uv, view.mip_bias);
+        let page = bindless_textures_2d_array[numbers[material_of(in)].directions];
+        let how = bindless_samplers_filtering[material_indices[material_of(in)].normal_map_sampler];
+        return textureSampleBias(page, how, in.uv, layer, view.mip_bias);
     }
     @else
-    return textureSampleBias(normal_map_texture, normal_map_sampler, in.uv, view.mip_bias);
+    return textureSampleBias(directions, normal_map_sampler, in.uv, layer, view.mip_bias);
 }
 
 @if(BUMPS)
@@ -152,7 +209,7 @@ fn polish(surface: ptr<function, PbrInput>, gloss: f32) {
 /// The numbers of Bevy's material as the backend set them.
 fn stored_material(in: VertexOutput) -> StandardMaterial {
     @if(BINDLESS)
-    return material_array[material_indices[mesh[in.instance_index].material_and_lightmap_bind_group_slot & 0xffffu].material];
+    return material_array[material_indices[material_of(in)].material];
     @else
     return material;
 }
@@ -205,32 +262,55 @@ fn open_above(in: VertexOutput) -> f32 {
 }
 
 @if(PREPASS_PIPELINE)
+/// Leaves the pixel out where the surface has a hole, as Bevy does it for a texture of its own.
+fn leave_out(in: VertexOutput) {
+    @if(MAY_DISCARD) {
+        let stored = stored_material(in);
+        var colour = stored.base_color;
+        @if(VERTEX_UVS_A)
+        colour *= read_colours(in);
+        prepass_alpha_discard(stored.flags, stored.alpha_cutoff, colour);
+    }
+}
+
+@if(PREPASS_PIPELINE && NORMAL_PREPASS)
+/// The normal for the picture of the normals. One without bumps is what Bevy writes for it.
+fn normal_for_picture(in: VertexOutput, is_front: bool) -> vec4<f32> {
+    let flags = stored_material(in).flags;
+    @if(BUMPS)
+    return to_picture(side_of(flags, in, is_front) * turned(read_directions(in), in));
+    @else {
+        var out = in.world_normal;
+        if (flags & STANDARD_MATERIAL_FLAGS_UNLIT_BIT) == 0u {
+            let has_a_back = (flags & STANDARD_MATERIAL_FLAGS_DOUBLE_SIDED_BIT) != 0u;
+            out = prepare_world_normal(out, has_a_back, winding_corrected_front_facing(mesh[in.instance_index].flags, is_front));
+        }
+        return vec4(out * 0.5 + vec3(0.5), 1.0);
+    }
+}
+
+@if(PREPASS_PIPELINE && PREPASS_FRAGMENT)
 @fragment
 fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     var out: FragmentOutput;
-    let side = side_of(stored_material(in).flags, in, is_front);
-    out.normal = to_picture(side * turned(read_directions(in), in));
+    @if(NORMAL_PREPASS)
+    out.normal = normal_for_picture(in, is_front);
     @if(MOTION_VECTOR_PREPASS)
     out.motion_vector = moved(in.world_position.xyz, in.previous_world_position.xyz);
+    @if(UNCLIPPED_DEPTH_ORTHO_EMULATION)
+    out.frag_depth = in.unclipped_depth;
     // This comes last, because the neighbours of a pixel that is left out need it.
-    prepass_sample_color_and_alpha_discard(in);
+    leave_out(in);
     return out;
 }
 
-@if(!PREPASS_PIPELINE && VERTEX_UVS_A && FROM_OUTSIDE && SHEET)
-/// The colours and the alpha of the texture. They are 1 without one.
-fn read_colours(in: VertexOutput) -> vec4<f32> {
-    if (stored_material(in).flags & STANDARD_MATERIAL_FLAGS_BASE_COLOR_TEXTURE_BIT) == 0u {
-        return vec4(1.0);
-    }
-    @if(BINDLESS) {
-        let slots = material_indices[mesh[in.instance_index].material_and_lightmap_bind_group_slot & 0xffffu];
-        let how = bindless_samplers_filtering[slots.base_color_sampler];
-        return textureSampleBias(bindless_textures_2d[slots.base_color_texture], how, in.uv, view.mip_bias);
-    }
-    @else
-    return textureSampleBias(base_color_texture, base_color_sampler, in.uv, view.mip_bias);
+@if(PREPASS_PIPELINE && !PREPASS_FRAGMENT)
+/// The depth alone, which is also the shadow.
+@fragment
+fn fragment(in: VertexOutput) {
+    leave_out(in);
 }
+
 
 @if(!PREPASS_PIPELINE && FROM_OUTSIDE && SHEET)
 /// A sheet with the light of its place: of a beam, of the glow around a lamp, or of a window that one sees through. It has a colour and
@@ -249,7 +329,7 @@ fn fragment(in: VertexOutput) -> FragmentOutput {
         discard;
     }
     @if(BINDLESS)
-    var now = values[numbers[mesh[in.instance_index].material_and_lightmap_bind_group_slot & 0xffffu].values];
+    var now = values[numbers[material_of(in)].values];
     @else
     var now = values;
     // The light of the place, which is another one for each thing: `surface/outside.rs`.
@@ -291,6 +371,10 @@ fn fragment(in: VertexOutput) -> FragmentOutput {
 @fragment
 fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     var surface = pbr_input_from_standard_material(in, is_front);
+    @if(VERTEX_UVS_A) {
+        surface.material.base_color *= read_colours(in);
+        surface.material.emissive = vec4(surface.material.emissive.rgb * read_glow(in), surface.material.emissive.a);
+    }
     // This comes before a pixel is left out, because its neighbours need it.
     @if(BUMPS) {
         let stored = stored_directions(in);
@@ -322,7 +406,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let colour = surface.material.base_color;
 
     @if(BINDLESS)
-    let which = numbers[mesh[in.instance_index].material_and_lightmap_bind_group_slot & 0xffffu];
+    let which = numbers[material_of(in)];
     @if(BINDLESS)
     let now = values[which.values];
     @else
