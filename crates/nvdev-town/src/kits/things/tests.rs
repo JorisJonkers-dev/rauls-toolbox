@@ -9,7 +9,7 @@ use super::kit;
 use super::place::{house, is_loose, turned_by};
 use crate::kit::{Holds, Kind, Map, Name, Piece, Space, State, Town, With, turned};
 use crate::tools::{Point, dot, plus, real};
-use crate::write::{Put, Turn, problems};
+use crate::write::{Put, Turn};
 
 fn pieces() -> BTreeMap<Name, Piece> {
     kit()
@@ -32,11 +32,6 @@ fn in_the_open(town: &Town) -> impl Iterator<Item = &Put> {
 
 fn triangles(piece: &[crate::kit::Part]) -> usize {
     piece.iter().map(|part| part.triangles.len()).sum()
-}
-
-#[test]
-fn the_kit_has_no_problem_of_its_own() {
-    assert_eq!(problems(&[kit()], &With::plain()), Vec::<String>::new());
 }
 
 #[test]

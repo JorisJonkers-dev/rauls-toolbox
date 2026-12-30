@@ -250,8 +250,8 @@ fn wrong_files(
     found
 }
 
-/// What is wrong with these kits, each line with the name of the kit or the piece. The test of a kit calls it with itself
-/// alone, and that of the town with every kit.
+/// What is wrong with these kits, each line with the name of the kit or the piece. The test of a kit calls it with
+/// itself alone, or with one part of it when the kit is divided for its tests.
 #[must_use]
 pub fn problems(kits: &[&dyn Kit], with: &With) -> Vec<String> {
     made(kits, with).wrong
@@ -307,6 +307,34 @@ fn wrong_rooms(town: &Town, editor_ids: &mut EditorIds) -> Vec<String> {
         let here = Space::Room(number);
         if town.has_room(room) && !town.puts.iter().any(|put| put.space == here) {
             found.push(format!("the room {room} is empty"));
+        }
+    }
+    found
+}
+
+/// What is wrong with the records that a kit added to the town: their ids and their editor ids.
+fn wrong_records(
+    name: &str,
+    ids: u32,
+    records: &[RecordSpec],
+    own: &mut BTreeSet<u32>,
+    editor_ids: &mut EditorIds,
+) -> Vec<String> {
+    let mut found = Vec::new();
+    for record in records {
+        let id = record.form_id;
+        let sig = String::from_utf8_lossy(&record.sig);
+        let which = format!("the {sig} {id:#x} of {name}");
+        if id < ids + IDS / 2 || id >= ids + IDS {
+            found.push(format!(
+                "{which}: its id is not in the second half of the kit's"
+            ));
+        }
+        if !own.insert(id) {
+            found.push(format!("{which}: there are two of it"));
+        }
+        if let Some(editor_id) = own_id(record) {
+            found.extend(editor_ids.take(&editor_id, &which));
         }
     }
     found
@@ -372,22 +400,13 @@ pub(super) fn made(kits: &[&dyn Kit], with: &With) -> Made {
         brought.extend(files);
         let before = town.records.len();
         kit.place(&map, &mut town);
-        for record in &town.records[before..] {
-            let id = record.form_id;
-            let sig = String::from_utf8_lossy(&record.sig);
-            let which = format!("the {sig} {id:#x} of {name}");
-            if id < kit.ids() + IDS / 2 || id >= kit.ids() + IDS {
-                found.push(format!(
-                    "{which}: its id is not in the second half of the kit's"
-                ));
-            }
-            if !own.insert(id) {
-                found.push(format!("{which}: there are two of it"));
-            }
-            if let Some(editor_id) = own_id(record) {
-                found.extend(editor_ids.take(&editor_id, &which));
-            }
-        }
+        found.extend(wrong_records(
+            name,
+            kit.ids(),
+            &town.records[before..],
+            &mut own,
+            &mut editor_ids,
+        ));
     }
     found.extend(wrong_people(&town, &mut editor_ids));
     let stands: BTreeSet<_> = town.puts.iter().map(|put| &put.piece).collect();
@@ -508,15 +527,48 @@ mod tests {
         assert_eq!(said(&[&Empty::default()]), "");
     }
 
+    /// Each kit is tested by itself in the test that the build writes for it; this test asks what only shows between
+    /// kits: that their ids do not collide, and that the records, the people and the rooms that they put together do
+    /// not collide. The pieces are not made here, so nothing is asked about what stands or about the files: a kit
+    /// that put a piece of another kit, or brought a path of another kit, fails its own test, which asks both of
+    /// itself alone.
     #[test]
     fn every_kit_that_the_build_found_is_sound() {
         let all = crate::kits::all();
+        assert!(!all.is_empty());
+        let map = Map::tamarisk();
+        let mut town = Town::new(map.clone());
+        town.asked = all.iter().map(|(_, kit)| kit.name()).collect();
+        let mut found = Vec::new();
+        let mut editor_ids = EditorIds::default();
+        for record in first(&[], &mut Pictures::default()) {
+            if let Some(id) = own_id(&record) {
+                found.extend(editor_ids.take(&id, "the town itself"));
+            }
+        }
+        let mut ids: BTreeMap<u32, &str> = BTreeMap::new();
+        let mut own = BTreeSet::new();
         for (folder, kit) in &all {
             assert_eq!(*folder, kit.name(), "a kit is called like its folder");
+            if kit.ids() == 0 || !kit.ids().is_multiple_of(IDS) || kit.ids() >= FIRST_PUT {
+                found.push(format!("{}: its ids begin at {:#x}", kit.name(), kit.ids()));
+            }
+            if let Some(other) = ids.insert(kit.ids(), kit.name()) {
+                found.push(format!("{}: it has the ids of {other}", kit.name()));
+            }
+            let before = town.records.len();
+            kit.place(&map, &mut town);
+            found.extend(wrong_records(
+                kit.name(),
+                kit.ids(),
+                &town.records[before..],
+                &mut own,
+                &mut editor_ids,
+            ));
         }
-        let kits: Vec<_> = all.into_iter().map(|(_, kit)| kit).collect();
-        assert!(!kits.is_empty());
-        assert_eq!(said(&kits), "");
+        found.extend(wrong_people(&town, &mut editor_ids));
+        found.extend(wrong_rooms(&town, &mut editor_ids));
+        assert!(found.is_empty(), "{found:#?}");
     }
 
     #[test]

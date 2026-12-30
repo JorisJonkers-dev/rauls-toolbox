@@ -9,7 +9,7 @@ use super::upper::{Style, upper};
 use super::wall::{Cell, Hole, Masonry, Way};
 use super::{kit, layout, street};
 use crate::form::{count, dot, plus};
-use crate::kit::{Kind, MODULE, Map, Name, Piece, Solid, State, Town, With, problems};
+use crate::kit::{Kind, MODULE, Map, Name, Piece, Solid, State, Town, With};
 use crate::map::city::{AVENUE, HALF, WALK};
 
 /// How far one sees the pieces themselves, and what is seen of them from farther on.
@@ -42,11 +42,6 @@ const VIEWS: [(&str, [f32; 3], [f32; 3]); 6] = [
     ("the edge of the hole", [0.0, 1.7, 44.0], [0.0, 14.0, 0.0]),
     ("the town", [0.0, 1.7, 150.0], [0.0, 14.0, 0.0]),
 ];
-
-#[test]
-fn the_kit_has_no_problem_of_its_own() {
-    assert_eq!(problems(&[kit()], &With::plain()), Vec::<String>::new());
-}
 
 #[test]
 fn alone_the_kit_puts_no_piece_of_another_kit() {

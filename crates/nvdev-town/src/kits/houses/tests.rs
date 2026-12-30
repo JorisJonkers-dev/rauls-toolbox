@@ -17,12 +17,6 @@ fn all() -> Vec<House> {
 }
 
 #[test]
-fn the_kit_has_no_problems() {
-    let found = crate::write::problems(&[kit()], &With::plain());
-    assert_eq!(found, Vec::<String>::new());
-}
-
-#[test]
 fn every_lot_with_a_house_has_one() {
     let lots: Vec<u8> = all().iter().map(|house| house.lot).collect();
     assert_eq!(lots, [1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);

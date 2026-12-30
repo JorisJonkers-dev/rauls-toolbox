@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::kit;
 use super::shape::{Point, cross, dot, less, plus, unit};
 use crate::kit::{Kind, Map, Name, Part, Piece, State, Town, With};
-use crate::write::{Put, Turn, problems};
+use crate::write::{Put, Turn};
 
 fn pieces() -> BTreeMap<Name, Piece> {
     let all = kit().pieces(&With::plain()).into_iter();
@@ -30,11 +30,6 @@ fn triangles(parts: &[Part]) -> usize {
 fn is_wide(put: &Put) -> bool {
     let name = put.piece.piece.as_str();
     name.starts_with("cliff_") || ["crests", "beyond"].contains(&name)
-}
-
-#[test]
-fn the_kit_has_no_problem_of_its_own() {
-    assert_eq!(problems(&[kit()], &With::plain()), Vec::<String>::new());
 }
 
 #[test]

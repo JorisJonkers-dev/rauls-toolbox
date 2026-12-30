@@ -7,8 +7,7 @@ use super::shape::{Point, dot, less, long, plus, unit};
 use super::wire::{self, SAG, Sort, Wire};
 use super::{SEED, kit};
 use crate::kit::{
-    Holds, Kind, Lot, MODULE, Map, Name, Part, Piece, STOREY, State, Town, View, With, problems,
-    turned,
+    Holds, Kind, Lot, MODULE, Map, Name, Part, Piece, STOREY, State, Town, View, With, turned,
 };
 use crate::write::{Put, Turn};
 
@@ -81,11 +80,6 @@ fn in_a_house(lot: &Lot, at: Point) -> bool {
     let in_walls = x.abs() < half && (FRONT..FRONT + long).contains(&z) && y < roof;
     let below = edge > 0.0 && (FRONT - 0.457..FRONT + long + 0.457).contains(&z);
     in_walls || below && (roof - 0.25..roof).contains(&y)
-}
-
-#[test]
-fn the_kit_is_sound() {
-    assert_eq!(problems(&[kit()], &With::plain()), Vec::<String>::new());
 }
 
 #[test]

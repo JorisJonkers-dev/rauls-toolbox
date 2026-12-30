@@ -92,8 +92,8 @@ pub(super) fn around_trunk(
 
 /// The spot on a band around the trunk at an angle.
 pub(super) fn on_trunk(form: &Form, y: f32, off: f32, angle: f32) -> Spot {
+    let band = form.band(y, off);
     let at = |angle: f32| {
-        let band = form.band(y, off);
         let way = around(angle);
         let radius = band.radius(angle);
         [way[0] * radius, y, band.middle + way[2] * radius]

@@ -247,14 +247,3 @@ fn all(state: State, seed: u32) -> Vec<Piece> {
     all.extend(pieces);
     all
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::kit::problems;
-
-    #[test]
-    fn the_kit_has_no_problem() {
-        assert_eq!(problems(&[kit()], &With::plain()), Vec::<String>::new());
-    }
-}

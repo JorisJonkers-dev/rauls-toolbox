@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::{diner, kit, station};
 use crate::form::{Point, count, cross, dot, plus};
 use crate::kit::{Kind, MODULE, Map, Name, Piece, Space, State, Town, View, With, sine_and_cosine};
-use crate::write::{Put, Turn, problems};
+use crate::write::{Put, Turn};
 
 fn pieces() -> BTreeMap<Name, Piece> {
     let all = kit().pieces(&With::plain());
@@ -87,11 +87,6 @@ fn middle(town: &Town, piece: &str, size: [f32; 2]) -> Point {
         put.at,
         1.0,
     )
-}
-
-#[test]
-fn the_kit_has_no_problem_of_its_own() {
-    assert_eq!(problems(&[kit()], &With::plain()), Vec::<String>::new());
 }
 
 #[test]

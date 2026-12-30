@@ -31,6 +31,8 @@ use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use nvbase_digest::Sha256;
 use super::people::{self, sheet, thin::thin};
 use crate::kit::{Bodies, Budget, Kind, Kit, Map, Name, Piece, Surface, Town, With};
+#[cfg(test)]
+use crate::kit::Covers;
 use form::Form;
 use garments::Dress;
 use outfits::{Cut, OUTFITS, WEIGHTS};
@@ -69,11 +71,42 @@ impl Kit for Clothes {
             texture_mib: 110,
         }
     }
+    /// The kit is divided for its tests: hanging cloth takes long, so no test makes all of it at once.
+    fn part(&self, number: usize, parts: usize) -> Option<Box<dyn Kit>> {
+        Some(Box::new(Part::new(number, parts)))
+    }
+    /// Its front faces to the outside, or the engine would light its other side, and it has no more triangles than its
+    /// garment may have. Into a ring, such as a belt, one looks from above.
+    #[cfg(test)]
+    fn sound_piece(&self, piece: &Piece) -> Vec<String> {
+        let name = piece.name.piece.clone() + "_" + piece.name.state.word();
+        let cut = Cut::named(&name).expect("a piece is a cut");
+        let rings = Covers::NECKLACE.and(Covers::HEADBAND).and(Covers::BACK);
+        let most_inside = if cut.garment.covers.meets(rings) {
+            0.5
+        } else {
+            0.3
+        };
+        let inside = icon::inside(piece);
+        let mut found = Vec::new();
+        if inside >= most_inside {
+            found.push(format!("{name}: {inside} of what one sees is its inside"));
+        }
+        let most = cut.garment.most;
+        if piece.triangles() > most + most / 50 + 40 {
+            found.push(format!("{name}: {} and not {most}", piece.triangles()));
+        }
+        found
+    }
 }
 /// A picture of each garment for the list of things, drawn from its model.
 fn pictures() -> Vec<(String, Vec<u8>)> {
     let bodies = people::kit().bodies().expect("the people have bodies");
-    let all = wardrobe(bodies);
+    pictures_of(&wardrobe(bodies))
+}
+
+/// The pictures of these pieces for the list of things, each drawn from its model.
+fn pictures_of(all: &[Piece]) -> Vec<(String, Vec<u8>)> {
     let named = |name: &str| {
         all.iter()
             .find(|piece| piece.name.file().ends_with(&format!(r"\{name}.nif")))
@@ -120,6 +153,77 @@ fn wardrobe(bodies: &dyn Bodies) -> Arc<Vec<Piece>> {
     });
     Arc::clone(all)
 }
+
+/// One part of the kit, for a test that is too slow with all of it. The parts together make what the kit makes. A part
+/// is made once, for the bodies it is first asked with, which are the bodies of the people, as they are in the town.
+struct Part {
+    /// Which part, from 0.
+    number: usize,
+    /// Into how many parts the kit is divided.
+    parts: usize,
+    /// Its pieces, made once.
+    made: OnceLock<Vec<Piece>>,
+}
+
+impl Part {
+    /// The `number` of `parts` of the kit.
+    fn new(number: usize, parts: usize) -> Self {
+        assert!(number < parts, "a part is below the number of parts");
+        Self {
+            number,
+            parts,
+            made: OnceLock::new(),
+        }
+    }
+
+    /// The outfits of this part, sorted by the body they are cut for, so that a part measures few bodies.
+    fn outfits(&self) -> Vec<Vec<Cut>> {
+        let numbers = 0..OUTFITS.len();
+        let mut all: Vec<_> = [false, true]
+            .into_iter()
+            .flat_map(|other| numbers.clone().map(move |number| cuts(number, other)))
+            .collect();
+        all.sort_by_key(|outfit| outfit.first().map(|cut| (cut.female, cut.weight)));
+        let len = all.len();
+        let first = self.number * len / self.parts;
+        let end = (self.number + 1) * len / self.parts;
+        all[first..end].to_vec()
+    }
+
+    /// Its pieces, made once.
+    fn pieces_of(&self, bodies: &dyn Bodies) -> &[Piece] {
+        self.made.get_or_init(|| dressed(bodies, &self.outfits()))
+    }
+}
+
+impl Kit for Part {
+    fn name(&self) -> &'static str {
+        "clothes"
+    }
+    fn ids(&self) -> u32 {
+        records::IDS
+    }
+    fn pieces(&self, with: &With) -> Vec<Piece> {
+        self.pieces_of(with.bodies).to_vec()
+    }
+    /// Nothing stands anywhere: the people have it, and their records name the records of the clothes.
+    fn place(&self, map: &Map, town: &mut Town) {
+        kit().place(map, town);
+    }
+    /// The pictures of its own garments for the list of things.
+    fn files(&self) -> Vec<(String, Vec<u8>)> {
+        let bodies = people::kit().bodies().expect("the people have bodies");
+        pictures_of(self.pieces_of(bodies))
+    }
+    /// The bodies of the people, that its clothes are cut for, as in the town.
+    fn bodies(&self) -> Option<&dyn Bodies> {
+        people::kit().bodies()
+    }
+    fn budget(&self) -> Budget {
+        kit().budget()
+    }
+}
+
 /// The garments of some of the outfits, each once.
 #[cfg(test)]
 fn outfits_of(bodies: &dyn Bodies, numbers: &[usize]) -> Vec<Piece> {
