@@ -55,7 +55,7 @@ pub fn bindings(shown: &mut Shown) {
     println!("{few} bindings instead of {all} in {} frames", kept.len());
     assert_eq!(kept.len(), new.len());
     for (number, (kept, new)) in kept.iter().zip(&new).enumerate() {
-        assert!(kept == new, "picture {number}");
+        assert!(look_alike(kept, new), "picture {number}");
     }
     if is_kept {
         assert!(few > 0 && few < all / 2, "{few} instead of {all}");
@@ -115,15 +115,29 @@ pub fn over_a_border(shown: &mut Shown) {
                 let name = format!("frame {number} in cell {cells}");
                 assert_eq!(no_ground(frame), no_ground(&at_rest), "{name}");
                 // A stone comes when its file has been read.
-                assert!(!is_read || *frame == at_rest, "{name}");
+                assert!(!is_read || look_alike(frame, &at_rest), "{name}");
             }
             pictures.push(at_rest);
         }
         pictures
     });
-    let are_equal = kept == new;
-    assert!(are_equal, "new bindings draw something else");
+    for (stop, (kept, new)) in kept.iter().zip(&new).enumerate() {
+        assert!(
+            look_alike(kept, new),
+            "new bindings draw something else at stop {stop}"
+        );
+    }
     shown.app.world_mut().remove_resource::<EachFrame>();
+}
+
+/// Whether two pictures show the same. A card may round a colour to the step beside it: with Metal a few pixels are one off between
+/// two pictures of the same place, also when both have new bindings.
+fn look_alike(one: &Picture, other: &Picture) -> bool {
+    let mut pairs = one.pixels().zip(other.pixels());
+    pairs.all(|((_, one), (_, other))| {
+        let mut parts = one.iter().zip(other);
+        parts.all(|(one, other)| one.abs_diff(other) <= 1)
+    })
 }
 
 /// While things only move and the camera turns nothing is made. Gives whether anything is made at all, which it is not when the
@@ -306,7 +320,10 @@ fn is_as_new(shown: &mut Shown) {
     let before = Work::bindings(&shown.app);
     forget(shown);
     shown.app.update();
-    assert!(last(shown) == kept, "the same with all of it new");
+    assert!(
+        look_alike(&last(shown), &kept),
+        "the same with all of it new"
+    );
     let made = Work::bindings(&shown.app) - before;
     assert_eq!(made > 0, before > 0, "all of it was made");
 }
