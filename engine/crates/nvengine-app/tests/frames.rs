@@ -53,7 +53,8 @@ fn app(home: &TempDir, stage: Stage, plants: impl Fn() + Send + Sync + 'static) 
     (app, village)
 }
 
-/// The worst stutter of the engine when this is planted.
+/// The stutter of the frame in which this was planted. Another frame may stand still for longer when the machine is busy, so
+/// only the frame with the pause in it is judged, and no other.
 fn worst(name: &str, stage: Stage, plants: impl Fn() + Send + Sync + 'static) -> Stutter {
     let home = TempDir::new(name);
     let (mut app, _village) = app(&home, stage, plants);
@@ -62,19 +63,20 @@ fn worst(name: &str, stage: Stage, plants: impl Fn() + Send + Sync + 'static) ->
     for _ in 0..PLANTED + 20 {
         app.update();
     }
-    // It looks each millisecond, when the machine lets it.
+    // It looks each millisecond, when the machine lets it. Another stutter may be told first, so only the planted frame ends
+    // the wait.
     let mut stutters = Vec::new();
-    for _ in 0..200 {
+    for _ in 0..500 {
         stutters.extend(watch.stutters());
-        if stutters.iter().any(|one: &Stutter| one.above >= 200.0) {
-            break;
+        if let Some(found) = stutters
+            .iter()
+            .find(|one: &&Stutter| one.frame.number == u64::from(PLANTED))
+        {
+            return found.clone();
         }
         std::thread::sleep(Duration::from_millis(10));
     }
-    let worst = stutters
-        .into_iter()
-        .max_by(|one, other| one.above.total_cmp(&other.above));
-    worst.expect("what was planted is a stutter")
+    panic!("the frame {PLANTED} is not told as a stutter: {stutters:?}");
 }
 
 #[test]
