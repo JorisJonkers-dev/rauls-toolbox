@@ -187,6 +187,8 @@ fn turn(
         return;
     }
     if open.draws == Draws::Still {
+        // Whoever draws into memory has the camera off in most frames, and the game behind the menus would stay black.
+        eye.is_active = true;
         if set.shaders.calm_for() < CALM {
             return;
         }

@@ -207,6 +207,8 @@ fn leaves() {
     page.settle();
     let [_, tried] = page.both();
     assert!(is_drawn(&tried));
+    let behind = page.behind().expect("the game stays behind the page");
+    assert_eq!(differ_at_all(&before, &behind), 0);
     // The page is in a picture of the screen, so it would be seen below if it stayed.
     let without = Picture::of(&mut page.app);
     assert!(differ(&without, &page.picture(), SEEN) > 0);

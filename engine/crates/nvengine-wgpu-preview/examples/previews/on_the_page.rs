@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use bevy::app::{App, Last, PluginGroup};
 use bevy::asset::Handle;
-use bevy::camera::{Camera, Camera2d};
+use bevy::camera::{Camera, Camera2d, RenderTarget};
 use bevy::ecs::change_detection::Mut;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::query::{With, Without};
@@ -17,7 +17,8 @@ use bevy::ecs::system::{Query, Res};
 use bevy::image::Image;
 use bevy::render::error_handler::RenderErrorHandler;
 use bevy::time::TimeUpdateStrategy;
-use bevy::ui::IsDefaultUiCamera;
+use bevy::ui::widget::ImageNode;
+use bevy::ui::{GlobalZIndex, IsDefaultUiCamera};
 use nvdata_testkit::TempDir;
 use nvengine_actors::{ActorPlugins, OwnBodyPlugin};
 use nvengine_app::EnginePlugins;
@@ -269,6 +270,16 @@ impl OnThePage {
         picture
     }
 
+    /// The game as it was when the settings were opened, which stays behind the page.
+    #[allow(dead_code, reason = "only a test asks for it")]
+    pub fn behind(&mut self) -> Option<Picture> {
+        let world = self.app.world_mut();
+        let mut nodes = world.query::<(&ImageNode, &GlobalZIndex)>();
+        let mut nodes = nodes.iter(world);
+        let image = nodes.find_map(|(node, z)| (z.0 == i32::MIN).then(|| node.image.clone()))?;
+        Some(Picture::copy_of(&self.app, &image))
+    }
+
     /// The two pictures of the preview.
     pub fn both(&self) -> [Picture; 2] {
         let images: &[Handle<Image>; 2] = &self.app.world().resource::<OptionPreview>().images;
@@ -286,23 +297,32 @@ pub struct SkipScene(pub bool);
 #[derive(Resource, Default)]
 struct ShowsPage(bool);
 
+/// The camera of the scene, and not that of the menus.
+type OfScene = (With<SceneCamera>, Without<Camera2d>);
+
 /// While something waits, nobody looks at the page itself, only at the preview that the camera of the scene draws.
 /// Keeping the camera of the menus off spares drawing the whole page in every such frame.
 /// While navigating, the camera of the scene is kept off too: no one looks at the preview then.
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "Bevy hands a system its parameters by value"
+)]
 fn stop_the_page(
     mut menus: Query<'_, '_, &mut Camera, (With<IsDefaultUiCamera>, With<Camera2d>)>,
-    mut scene: Query<'_, '_, &mut Camera, (With<SceneCamera>, Without<Camera2d>)>,
-    skip: Option<Res<'_, SkipScene>>,
-    page: Option<Res<'_, ShowsPage>>,
+    mut scene: Query<'_, '_, (&mut Camera, &RenderTarget), OfScene>,
+    preview: Res<'_, OptionPreview>,
+    page: Res<'_, ShowsPage>,
+    skip: Res<'_, SkipScene>,
 ) {
-    let shows = page.is_some_and(|page| page.0);
     for mut camera in &mut menus {
-        camera.is_active = shows;
+        camera.is_active = page.0;
     }
-    if skip.is_some_and(|skip| skip.0) {
-        for mut camera in &mut scene {
-            camera.is_active = false;
-        }
+    for (mut camera, target) in &mut scene {
+        // Not while it draws the game that stays behind the page.
+        let of_preview = target
+            .as_image()
+            .is_some_and(|image| preview.images.contains(image));
+        camera.is_active &= !(skip.0 && of_preview);
     }
 }
 
