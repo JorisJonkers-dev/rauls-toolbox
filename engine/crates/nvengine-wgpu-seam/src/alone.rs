@@ -36,8 +36,8 @@ use bevy::pbr::PbrPlugin;
 use bevy::render::render_asset::RenderAssets;
 use bevy::render::render_resource::{
     BufferDescriptor, BufferUsages, CachedRenderPipelineId, CommandEncoderDescriptor, MapMode,
-    PipelineCache, PollType, TexelCopyBufferInfo, TexelCopyBufferLayout, TextureFormat,
-    TextureUsages,
+    PipelineCache, PipelineDescriptor, PollType, TexelCopyBufferInfo, TexelCopyBufferLayout,
+    TextureFormat, TextureUsages,
 };
 use bevy::render::renderer::{RenderDevice, RenderQueue};
 use bevy::render::settings::WgpuSettings;
@@ -203,7 +203,38 @@ fn shaders(app: &mut App) -> Option<usize> {
     let waiting: Vec<_> = cache.waiting_pipelines().collect();
     for id in &waiting {
         // It waits for any kind. Bevy has this function under the name of one kind only.
+        let told = cache.pipelines().nth(*id).map(|pipeline| {
+            let (label, defs) = match &pipeline.descriptor {
+                PipelineDescriptor::RenderPipelineDescriptor(descriptor) => (
+                    descriptor.label.clone(),
+                    descriptor
+                        .fragment
+                        .as_ref()
+                        .map(|fragment| format!("{:?}", fragment.shader_defs)),
+                ),
+                PipelineDescriptor::ComputePipelineDescriptor(descriptor) => {
+                    (descriptor.label.clone(), Some(format!("{:?}", descriptor.shader_defs)))
+                }
+                PipelineDescriptor::MeshPipelineDescriptor(descriptor) => (
+                    descriptor.label.clone(),
+                    descriptor
+                        .fragment
+                        .as_ref()
+                        .map(|fragment| format!("{:?}", fragment.shader_defs)),
+                ),
+            };
+            (label, defs.unwrap_or_else(|| String::from("without a fragment")))
+        });
+        let began = std::time::Instant::now();
         cache.block_on_render_pipeline(CachedRenderPipelineId::new(*id));
+        println!(
+            "PIPELINE {:.3} {} {}",
+            began.elapsed().as_secs_f32(),
+            told.as_ref().map_or(String::from("?"), |(label, _)| {
+                label.clone().unwrap_or_default().to_string()
+            }),
+            told.as_ref().map_or(String::from("?"), |(_, defs)| defs.clone()),
+        );
     }
     waiting.is_empty().then(|| cache.pipelines().count())
 }
