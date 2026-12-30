@@ -25,6 +25,7 @@ use nvengine_wgpu_seam::SceneCamera;
 
 use crate::figures;
 use crate::flow::draw_after_the_game;
+use crate::work::Work;
 
 /// What was drawn into memory.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -39,8 +40,8 @@ impl Picture {
     ///
     /// From then on the app draws after the game and not beside it ([`draw_after_the_game`]).
     ///
-    /// The app takes one update for it, and more when the frame needs a shader that is not there yet or somebody is seen in
-    /// a skin for the first time. What the app has not loaded is not in the picture.
+    /// The app takes one update for it, and more when the frame needs a shader that is not there yet, when a texture is on its way
+    /// to the graphics card or when somebody is seen in a skin for the first time. What the app has not loaded is not in the picture.
     ///
     /// # Panics
     /// When the pictures of the app do not go to [`Target::Memory`](crate::Target::Memory), when a shader cannot be compiled, and
@@ -53,7 +54,7 @@ impl Picture {
                 app.update();
                 let after = shaders(app);
                 // In a frame that asked for a shader, what needs it may be missing.
-                if after.is_some() && after == before {
+                if after.is_some() && after == before && Work::textures_to_come(app) == 0 {
                     break;
                 }
                 before = after;

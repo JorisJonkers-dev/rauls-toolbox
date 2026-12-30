@@ -56,6 +56,19 @@ A program that draws into memory and wants to know how fast a window would be ca
 
 **One thread does the drawing**, one step after the other. A frame has some hundred steps, and most take a few microseconds, so handing them to other threads takes longer than they do. Only copying from the game stays with many threads, because the game waits for it. On the systems of Apple nothing of this holds: there the main thread has to open a window, and Bevy can hand a step to it only when it has many threads.
 
+### Textures share pages
+
+A town has some two thousand textures. All materials share one list of them, so that things with different textures are still one draw call, and wgpu looks at every entry of that list again in each pass. So textures of the same size, format and number of levels are the layers of one texture here, a **page**, and the list has the pages (`src/pages.rs`).
+
+- **A page never grows.** The first one of a kind has a single layer and each new one twice as many as the largest, up to 64 layers or 4 MiB. What lies on a page stays there, so nothing is copied while somebody plays. A mod with six hundred sizes gets six hundred pages of one layer, which take no more than its textures. When the list is full, Bevy begins a second one: some more draw calls, and no new pipeline.
+- **Every texture has all of its own levels**, each on its own layer. So it never takes a colour from another one, neither at its edges nor far away.
+- **How a texture is read is shared too**, by the ones that are read in exactly the same way ([`Samplers`](../nvengine-wgpu-seam)).
+- **Who draws something else need not know.** Menus, particles, plants and water find a picture for each texture as before. It shows the one layer.
+- **A texture comes beside the picture.** A thread makes the page and lays the bytes ready, and the frame hands them over, no more than Bevy's `RenderAssetBytesPerFrame` in each. A thing is not drawn until its textures are there. `Work::textures_to_come` counts those that are not. Without such a limit, as in an app that draws into memory, a texture is there in the frame in which it came. So is one that is seen already and changes, such as a film.
+- **What is on no page**: something that a camera draws on, a cube, and whatever has no pixels. A material takes it as a page with one layer.
+
+A material with textures says which ones it has with `OnPages`, and `bind_on_pages!` does the rest.
+
 ## People
 
 `src/figures.rs` draws the `Figures` of the scene. Somebody is a plain figure or has a skin, and is always one of the two.

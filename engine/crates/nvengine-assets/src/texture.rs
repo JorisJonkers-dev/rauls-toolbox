@@ -111,7 +111,8 @@ pub(crate) fn image(
         height,
         depth_or_array_layers: if cube { SIDES } else { 1 },
     };
-    let usage = RenderAssetUsages::default();
+    // The pixels go to the graphics card and are gone here. Otherwise all of them would be copied while the game waits.
+    let usage = RenderAssetUsages::RENDER_WORLD;
     let mut image = Image::new_uninit(size, TextureDimension::D2, format, usage);
     image.texture_descriptor.mip_level_count = levels;
     image.data = Some(bytes);
@@ -136,6 +137,20 @@ pub(crate) fn image(
         });
     }
     image
+}
+
+/// How many bytes a picture has with all its levels and sides, also when its pixels are only on the graphics card.
+#[must_use]
+pub fn bytes_of(image: &Image) -> u64 {
+    let texture = &image.texture_descriptor;
+    let (wide, high) = texture.format.block_dimensions();
+    let block = texture.format.block_copy_size(None).unwrap_or(0);
+    let levels = (0..texture.mip_level_count).map(|level| {
+        let size = texture.size.mip_level_size(level, texture.dimension);
+        let blocks = size.width.div_ceil(wide) * size.height.div_ceil(high);
+        u64::from(blocks) * u64::from(block * size.depth_or_array_layers)
+    });
+    levels.sum()
 }
 
 /// The side of the placeholder for colours, and of one of its squares, in pixels.
@@ -199,6 +214,18 @@ mod tests {
         let image = Image::placeholder(TextureKind::Values);
         assert_eq!(image.data.unwrap(), [128, 128, 255, 255]);
         assert_eq!(image.texture_descriptor.format, TextureFormat::Rgba8Unorm);
+    }
+
+    #[test]
+    fn a_picture_has_as_many_bytes_as_its_pixels_also_without_them() {
+        // Blocks of 4 by 4 pixels with 8 bytes: 3 by 2 of them, 2 by 1, and one for each of the two smallest levels.
+        let format = TextureFormat::Bc1RgbaUnorm;
+        let mut squeezed = image(TextureKind::Values, 12, 7, 4, format, vec![0; 10 * 8]);
+        assert_eq!(bytes_of(&squeezed), 80);
+        squeezed.data = None;
+        assert_eq!(bytes_of(&squeezed), 80);
+        let sides = Image::placeholder(TextureKind::Surroundings);
+        assert_eq!(bytes_of(&sides), 6 * 4);
     }
 
     #[test]

@@ -22,7 +22,7 @@ struct Walls {
 var<private> of_material: u32;
 }
 @else
-@group(constants::MATERIAL_BIND_GROUP) @binding(55) var<storage> walls: Walls;
+@group(constants::MATERIAL_BIND_GROUP) @binding(58) var<storage> walls: Walls;
 
 /// The numbers of `WallsState`.
 const SIDE: u32 = 64u;
