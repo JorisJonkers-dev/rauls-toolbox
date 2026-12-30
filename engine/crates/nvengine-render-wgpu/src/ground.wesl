@@ -29,6 +29,8 @@ import nvengine_wgpu_seam::{
     place::{ViewValues, in_place}, roofs::{Roofs, around, open_sky}, surface::bumps::way_of,
     wet::{ABOVE, mirrors_the_sky, wetted},
 };
+@if(BINDLESS && !PREPASS_PIPELINE)
+import nvengine_wgpu_seam::walls::of_material;
 @if(PREPASS_PIPELINE)
 import nvengine_wgpu_seam::normals::stored::to_picture;
 @if(MOTION_VECTOR_PREPASS)
@@ -44,11 +46,11 @@ struct Shines {
 @if(BINDLESS) {
 /// Where the textures, the samplers and the values of a quarter are in the lists. Each stands here at its number in `Cover`, counted
 /// from 100.
-@group(constants::MATERIAL_BIND_GROUP) @binding(126) var<storage> numbers: array<array<u32, 26>>;
-@group(constants::MATERIAL_BIND_GROUP) @binding(127) var<storage> all_shines: array<Shines>;
-@group(constants::MATERIAL_BIND_GROUP) @binding(128) var<storage> all_values: binding_array<ViewValues>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(127) var<storage> numbers: array<array<u32, 27>>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(128) var<storage> all_shines: array<Shines>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(129) var<storage> all_values: binding_array<ViewValues>;
 @if(!PREPASS_PIPELINE)
-@group(constants::MATERIAL_BIND_GROUP) @binding(129) var<storage> all_roofs: binding_array<Roofs>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(130) var<storage> all_roofs: binding_array<Roofs>;
 }
 @else {
 /// It is the one with which every texture of the ground is read.
@@ -332,6 +334,8 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let now = all_values[numbers[material][14]];
     @else
     let now = values;
+    @if(BINDLESS)
+    of_material = numbers[material][26];
     var water = 0.0;
     if now.weather.x > 0.0 {
         water = wetted(&pbr_input, now.weather.x * open_above(material, in.world_position.xyz));
