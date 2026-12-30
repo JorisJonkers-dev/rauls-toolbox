@@ -156,6 +156,10 @@ fn people_steps() {
             "a person has the hair, the skin and the face of the record",
             people::own_looks,
         ),
+        (
+            "a part hangs from the bone that its file names",
+            people::hangs,
+        ),
         ("who is not seen has nothing on the card", people::forty),
         ("people throw shadows", people::shadows),
         (

@@ -42,6 +42,12 @@ status = "partial"
 notes = "Later. [documented] crates/nvdata-records/layouts/fnv/race.json DATA; crates/nvdata-records/layouts/fnv/npc_.json NAM6, NAM7. [hypothesis] Weight changes the width of the body. Built: the height of the person times that of the race. Missing: the weight."
 
 [[item]]
+id = "creatures"
+title = "Show creatures with the body, the size and the movements of their kind"
+status = "partial"
+notes = "First version. [documented] crates/nvdata-records/layouts/fnv/crea.json MODL, NIFZ, BNAM, ACBS, TPLT. Built: the skeleton, the models and the size of the record or of its templates, and the movements to stand, to walk and to run from the folder of the creature (specs/actors/looks-of-a-creature.md C1 to C6). Missing: attacks and the other animations of a creature, and any comparison with the original game."
+
+[[item]]
 id = "lost_limbs"
 title = "Take limbs off a body"
 status = "missing"

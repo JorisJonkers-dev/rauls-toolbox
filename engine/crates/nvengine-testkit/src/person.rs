@@ -209,6 +209,12 @@ const RUN: Gait = Gait {
     lean: 0.22,
 };
 
+/// The name of a bone.
+#[must_use]
+pub const fn bone(number: usize) -> &'static str {
+    BONES[number].0
+}
+
 /// The file of the bones.
 #[must_use]
 pub fn skeleton() -> File {

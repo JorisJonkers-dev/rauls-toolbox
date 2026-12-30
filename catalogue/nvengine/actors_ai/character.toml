@@ -44,8 +44,8 @@ notes = "First version. [documented] crates/nvdata-records/layouts/fnv/race.json
 [[item]]
 id = "creatures"
 title = "Put creatures in the world next to people"
-status = "missing"
-notes = "First version. [documented] crates/nvdata-records/layouts/fnv/crea.json; GECK wiki 'Stats List'."
+status = "partial"
+notes = "First version. [documented] crates/nvdata-records/layouts/fnv/crea.json; GECK wiki 'Stats List'. Built: a creature stands where its plugin put it, with its looks (animation.bodies.creatures). Missing: its values, and that it does anything."
 
 [[item]]
 id = "fatigue"

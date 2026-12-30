@@ -24,8 +24,8 @@ evidence = ["engine/crates/nvengine-render-wgpu/tests/picture.rs#fn each_thing"]
 [[item]]
 id = "skinned_meshes"
 title = "Draws people and creatures with bodies and clothes that follow their bones"
-status = "missing"
-notes = "Original: a shape can be marked as bent by bones [documented] NifTools nif.xml. RTX: sends actors with their bones [documented] New Vegas RTX README. Needs: rendering.scene.static_meshes, the Animation capability (poses)."
+status = "partial"
+notes = "Original: a shape can be marked as bent by bones [documented] NifTools nif.xml. RTX: sends actors with their bones [documented] New Vegas RTX README. Built: both, with the files that their records name and the pose of the frame. Missing: skin, hair and eyes take the light like a wall, and any comparison with the original game. Needs: rendering.scene.static_meshes, the Animation capability (poses)."
 
 [[item]]
 id = "first_person_view"

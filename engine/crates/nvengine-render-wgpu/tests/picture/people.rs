@@ -14,6 +14,7 @@ use bevy::render::RenderApp;
 use nvdata_face::Moves;
 use nvdata_face::egm::Shapes;
 use nvdata_face::egt::{Colours, Shade};
+use nvdata_nif::figure::{Figure, FigurePart, Node};
 use nvdata_nif::model::{Model, ModelPart};
 use nvdata_resolve::FormId;
 use nvengine_render::{
@@ -21,7 +22,7 @@ use nvengine_render::{
 };
 use nvengine_render_wgpu::Picture;
 use nvengine_testkit::person::{
-    ARMS, Clothes, HEAD, Stance, body, body_with, head, person, skeleton,
+    ARMS, Clothes, HEAD, Stance, body, body_with, bone, head, person, skeleton,
 };
 use nvengine_world::CameraSpace;
 use nvengine_world::axes::to_plugin;
@@ -39,6 +40,8 @@ const DAMAGED: &str = "meshes\\made\\damaged.nif";
 const HAIR: &str = "meshes\\made\\hair.nif";
 const SHAPES: &str = "meshes\\made\\hair.egm";
 const COLOURS: &str = "meshes\\made\\hair.egt";
+/// A green block without a bone, whose file says that it hangs from the left hand.
+const LAMP: &str = "meshes\\made\\lamp.nif";
 /// Where they hang. The ground is far below the picture.
 pub const HIGH: Vec3 = Vec3::new(0.0, 500.0, 0.0);
 /// How far the camera is from them.
@@ -65,6 +68,7 @@ pub fn files() -> Vec<(String, Vec<u8>)> {
         lined,
         damaged,
         ("meshes/made/hair.nif".to_owned(), hair()),
+        ("meshes/made/lamp.nif".to_owned(), lamp()),
         ("meshes/made/hair.egm".to_owned(), shapes),
         ("meshes/made/hair.egt".to_owned(), colours),
     ]
@@ -77,6 +81,36 @@ pub const SIDES: Vec3 = Vec3::new(0.4, 0.3, 0.4);
 /// A white block on the head, as large as [`SIDES`]. Its file has no bone, and its places count from the head.
 fn hair() -> Vec<u8> {
     let head = Vec3::from(Stance::default().places()[HEAD].translation);
+    let model = Model {
+        parts: vec![block(TOP - head)],
+        left_out: Vec::new(),
+    };
+    model.to_file().and_then(|file| file.write()).unwrap()
+}
+
+/// See [`LAMP`]. It is as large as the hair, and its middle is in the hand.
+fn lamp() -> Vec<u8> {
+    let part = block(Vec3::ZERO);
+    let corners = part.positions.len();
+    let part = ModelPart {
+        colours: Some(vec![[0.05, 0.7, 0.05, 1.0]; corners]),
+        ..part
+    };
+    let figure = Figure {
+        nodes: vec![Node::default()],
+        parts: vec![FigurePart {
+            node: Some(0),
+            part,
+            ..FigurePart::default()
+        }],
+        hangs_from: Some(bone(ARMS[0] + 2).to_owned()),
+        left_out: Vec::new(),
+    };
+    figure.to_file().and_then(|file| file.write()).unwrap()
+}
+
+/// A block with this middle, as large as [`SIDES`].
+fn block(middle: Vec3) -> ModelPart {
     let mut part = ModelPart {
         normals: Some(Vec::new()),
         uv: Some(Vec::new()),
@@ -93,7 +127,7 @@ fn hair() -> Vec<u8> {
                 across + along,
                 along - across,
             ] {
-                let place = TOP - head + (out + corner) * SIDES / 2.0;
+                let place = middle + (out + corner) * SIDES / 2.0;
                 part.positions.push(to_plugin(place));
                 let normal = to_plugin(out).map(|number| number / 70.0);
                 part.normals.as_mut().unwrap().push(normal);
@@ -104,11 +138,7 @@ fn hair() -> Vec<u8> {
             part.triangles.extend(corners);
         }
     }
-    let model = Model {
-        parts: vec![part],
-        left_out: Vec::new(),
-    };
-    model.to_file().and_then(|file| file.write()).unwrap()
+    part
 }
 
 /// A face whose first number moves all of the hair by 35 centimetres to the right, and whose first colour takes red and green
@@ -337,6 +367,38 @@ pub fn own_looks(shown: &mut Shown) {
     let middle = neck + Quat::from_rotation_z(FRAC_PI_2) * (TOP - neck);
     let sides = Vec3::new(SIDES.y, SIDES.x, SIDES.z);
     assert!(is_block(&hair, &there, HIGH + middle, sides), "{hair:?}");
+    shown.app.insert_resource(before);
+}
+
+/// A creature of two parts, one with bones and one that hangs from the bone that its file names. Both are where the pose has
+/// them, in the frame of that pose.
+pub fn hangs(shown: &mut Shown) {
+    let before = *shown.app.world().resource::<CameraState>();
+    let there = camera(HIGH + Vec3::Y * 1.1, 2.6);
+    shown.app.insert_resource(there);
+    let [elbow, hand] = [1, 2].map(|below| ARMS[0] + below);
+    let lies = Vec3::new(SIDES.y, SIDES.x, SIDES.z);
+    for (turns, sides) in [(0.0, SIDES), (FRAC_PI_2, lies), (PI, SIDES)] {
+        // The whole arm to the side, and up.
+        let turn = Quat::from_rotation_z(-turns);
+        let stance = Stance::default().with(ARMS[0], turn);
+        show(shown, [person(HIGH, PI, &[BODY, LAMP], &stance)]);
+        let picture = shown.picture();
+        let state = person(HIGH, PI, &[], &stance);
+        let places = stance.places();
+        let place =
+            |bone: usize| state.place + state.rotation * Vec3::from(places[bone].translation);
+        let lamp = area(&picture, green).unwrap();
+        assert!(
+            is_block(&lamp, &there, place(hand), sides),
+            "{turns}: {lamp:?}"
+        );
+        // A sleeve of the body is between the elbow and the lamp.
+        let sleeve = area(&picture, red).unwrap();
+        let elbow = seen(&there, place(elbow));
+        let room = Vec2::splat(6.0);
+        assert!(sleeve.from.cmple(elbow + room).all() && sleeve.to.cmpge(elbow - room).all());
+    }
     shown.app.insert_resource(before);
 }
 

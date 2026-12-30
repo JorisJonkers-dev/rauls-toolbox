@@ -9,6 +9,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use bevy::ecs::world::World;
+use nvengine_actors::FilesOfPeople;
 use nvengine_assets::{AssetError, AssetReport};
 use nvengine_loop::RunningGame;
 use nvengine_places::far::FarLand;
@@ -23,13 +24,15 @@ use nvsim_world::rows::reference::{ReferenceRow, Unseen};
 use crate::album::Pixels;
 use crate::numbers::Numbers;
 use crate::pictures::clock;
-use crate::places::{Place, Why, is_on};
+use crate::places::{Place, Why};
 
 /// What the game has around the camera.
 #[derive(Debug, Default)]
 pub struct Around {
     /// Things that have a model.
     with_model: usize,
+    /// People and creatures that are on, who are put together from many models, and how many of them have none.
+    people: [usize; 2],
     /// Things that are on and whose object names none, by its kind.
     without: BTreeMap<String, usize>,
     /// Things that are on and of whose object nobody reads what it looks like, by its kind.
@@ -43,8 +46,10 @@ pub struct Around {
 impl Around {
     pub fn of(world: &World) -> Self {
         let mut around = Self::default();
-        let forms = world.resource::<RunningGame>().world().stores().forms();
+        let stores = world.resource::<RunningGame>().world().stores();
+        let forms = stores.forms();
         let near = world.resource::<Near>();
+        let files = world.resource::<FilesOfPeople>();
         let report = world.resource::<AssetReport>();
         let wrong: HashSet<_> = report
             .problems()
@@ -56,11 +61,12 @@ impl Around {
             if spot.is_none() || !near.shows(spot) {
                 continue;
             }
-            if !is_on(forms, one) {
+            // What switches another thing can itself be switched by a third one, and the simulation knows them all.
+            let row = ReferenceRow::row_beside(id, &one.position, stores);
+            if row.is_disabled {
                 around.off += 1;
                 continue;
             }
-            let row = ReferenceRow::row(id, &one.position, forms);
             if let Some(model) = &row.model {
                 around.with_model += 1;
                 around.not_shown += usize::from(wrong.contains(&plain(model)));
@@ -69,8 +75,13 @@ impl Around {
                 Some(Unseen::NoModel(kind)) => (&mut around.without, kind.to_string()),
                 Some(Unseen::NotRead(kind)) => (&mut around.unread, kind.to_string()),
                 Some(Unseen::NoObject) => (&mut around.unread, "????".to_owned()),
-                // The scene has them as people and as plants.
-                Some(Unseen::Somebody | Unseen::Tree) | None => continue,
+                Some(Unseen::Somebody) => {
+                    around.people[0] += 1;
+                    around.people[1] += usize::from(files.of(id).is_none());
+                    continue;
+                }
+                // The scene has them as plants.
+                Some(Unseen::Tree) | None => continue,
             };
             *counts.entry(kind).or_default() += 1;
         }
@@ -193,6 +204,11 @@ impl Lines<'_> {
         let [with_model, not_shown, off] = [around.with_model, around.not_shown, around.off];
         text.line("things with a model in the near cells", with_model);
         text.line("of them with a missing or refused model", not_shown);
+        let [people, plain] = around.people;
+        text.line(
+            "people and creatures",
+            format!("{people}, and {plain} of them have no files"),
+        );
         let [without, unread] = [&around.without, &around.unread].map(listed);
         text.line("things whose record names no model, by kind", without);
         text.line("things of a kind that nobody reads", unread);
