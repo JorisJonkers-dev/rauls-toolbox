@@ -2,11 +2,14 @@
 
 //! Models that the bones of a skeleton move, and how one is put on a skeleton.
 
+use std::time::Duration;
+
 use bevy::asset::Asset;
 use bevy::ecs::system::SystemParamItem;
 use bevy::math::{Affine3A, Mat4};
 use bevy::mesh::{Mesh, VertexAttributeValues};
 use bevy::reflect::TypePath;
+use nvengine_world::Taking;
 
 use super::names::Found;
 use super::place::is_whole;
@@ -256,8 +259,16 @@ impl EngineAsset for SkinnedModel {
         }
     }
 
-    fn complete(&mut self, needs: &mut SystemParamItem<'_, '_, Self::Needs>) {
-        self.parts = needs.make(&mut self.drafts, &mut self.gaps);
+    fn later(&self) -> Duration {
+        self.drafts.first().map_or_default(Draft::later)
+    }
+
+    fn complete_in_parts(
+        &mut self,
+        needs: &mut SystemParamItem<'_, '_, Self::Needs>,
+        frame: &Taking,
+    ) -> bool {
+        needs.make(&mut self.drafts, &mut self.parts, &mut self.gaps, frame)
     }
 
     fn gaps(&self) -> Option<&Gaps> {

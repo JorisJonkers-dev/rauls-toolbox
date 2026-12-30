@@ -272,6 +272,7 @@ fn stars(shown: &mut Shown, up: &CameraState) {
     is(with(shown, up, night(Some(above))), without);
     let beside = with(shown, up, night(Some(Vec3::new(0.1, 1.0, 0.0).normalize())));
     assert!(number(beside).x > number(without).x + 0.1);
+    // The camera keeps what is bright, as the scene has it everywhere: whoever comes later mixes by the numbers.
 }
 
 /// Half of the width of the sun whose glare is looked at, and of that of the glare, in radians.

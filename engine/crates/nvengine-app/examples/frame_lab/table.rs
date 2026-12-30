@@ -220,6 +220,14 @@ pub fn of_parts(all: &[Measured]) -> String {
     text
 }
 
+/// Whether the late frames of this run can be compared with those of another one.
+pub fn of_the_start(frames_that_made_room: usize) -> String {
+    match frames_that_made_room {
+        0 => "No room for the commands of a frame was made, so the first frames with something new are late.".to_owned(),
+        frames => format!("Room for the commands of a frame was made in the first {frames} frames."),
+    }
+}
+
 /// What each pass of the card takes at each place, the longest first.
 pub fn of_passes(all: &[Measured]) -> String {
     let mut most: BTreeMap<&str, f64> = BTreeMap::new();

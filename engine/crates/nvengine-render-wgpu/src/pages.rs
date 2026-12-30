@@ -20,6 +20,7 @@ mod table;
 
 use std::collections::HashMap;
 use std::sync::atomic::Ordering;
+use std::sync::mpsc::{self, Sender};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use bevy::app::App;
@@ -252,11 +253,29 @@ macro_rules! bind_on_pages {
 }
 pub(crate) use bind_on_pages;
 
+/// Says which images the graphics card got, so that whoever must not show a gap waits until then.
+#[derive(Resource)]
+pub struct OnTheCard {
+    said: Mutex<Sender<AssetId<Image>>>,
+}
+
+impl OnTheCard {
+    /// The card got this image.
+    fn got(&self, one: AssetId<Image>) {
+        let said = self.said.lock().unwrap_or_else(PoisonError::into_inner);
+        let _ = said.send(one);
+    }
+}
+
 /// Adds the pages to the app that draws.
 pub fn add(app: &mut App) {
+    let (said, hears) = mpsc::channel::<AssetId<Image>>();
     if let Some(render) = app.get_sub_app_mut(RenderApp) {
         render
             .init_resource::<Pages>()
+            .insert_resource(OnTheCard {
+                said: Mutex::new(said),
+            })
             .add_systems(RenderStartup, begin)
             .add_systems(
                 Render,
@@ -265,6 +284,8 @@ pub fn add(app: &mut App) {
                 lay.after(RenderSystems::ExtractCommands)
                     .before(RenderSystems::PrepareAssets),
             );
+        // Whoever draws far below what is near waits until the card has what is near, so that never a hole is between them.
+        app.insert_resource(nvengine_render::OnTheCard::hears(hears));
     }
 }
 
@@ -284,11 +305,16 @@ struct Card<'w> {
 }
 
 /// Lays the textures that came on their pages, and forgets those that went. What is no texture for a page is left to Bevy.
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Bevy hands a system its parameters by value"
+)]
 fn lay(
     mut came: ResMut<'_, ExtractedAssets<GpuImage>>,
     mut images: ResMut<'_, RenderAssets<GpuImage>>,
     mut pages: ResMut<'_, Pages>,
     mut card: Card<'_>,
+    on_the_card: Res<'_, OnTheCard>,
 ) {
     let pages = &mut *pages;
     let gone = |id: &AssetId<Image>| came.removed.contains(id) || came.added.contains(id);
@@ -310,6 +336,8 @@ fn lay(
                 images.remove(id);
             }
             came.extracted.push((id, image));
+            // Bevy puts it on the card right after this, in the same frame.
+            on_the_card.got(id);
             continue;
         };
         let was_seen = images.remove(id).is_some();
@@ -318,6 +346,7 @@ fn lay(
         // A film would flicker if its next picture came later.
         if is_at_once || was_seen {
             images.insert(id, ready().sent(&card, bytes, &mut copies));
+            on_the_card.got(id);
         } else {
             pages.coming.push(Coming {
                 texture: id,
@@ -337,6 +366,7 @@ fn lay(
     } in ready
     {
         images.insert(texture, block_on(task).sent(&card, bytes, &mut copies));
+        on_the_card.got(texture);
     }
     if let Some(copies) = copies {
         card.queue.submit([copies.finish()]);
