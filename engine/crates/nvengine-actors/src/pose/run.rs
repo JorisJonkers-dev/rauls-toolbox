@@ -23,12 +23,14 @@ use nvengine_settings::Settings;
 use nvsim_actors::Velocity;
 use nvsim_actors::rows::person::PersonRow;
 use nvsim_core::ProjectionDelta;
+use nvsim_game::SeatRow;
 
 use super::does::{Does, Doing, Takes, Went};
 use super::files::{FilesOfPeople, PersonFiles};
 use super::head::Head;
 use super::load::{Rigs, ask, put_together};
 use super::playing::Playing;
+use super::rests::{Rests, sit};
 use super::rig::Rig;
 use crate::bystander::Bystanders;
 use crate::eyes::leaps;
@@ -165,14 +167,19 @@ fn along(person: FormId) -> f64 {
 #[derive(SystemParam)]
 pub struct Movers<'w> {
     files: Res<'w, FilesOfPeople>,
+    rests: Res<'w, Rests>,
     rigs: Res<'w, Rigs>,
 }
 
 impl Movers<'_> {
-    /// The files of a person and what moves them, as soon as that is there.
+    /// The files of a person and what moves them, as soon as that is there. Whoever rests in a pose whose file is not there
+    /// is moved as if he stood.
     fn of(&self, person: FormId) -> Option<(&Arc<PersonFiles>, &Arc<Rig>)> {
         let files = self.files.of(person)?;
-        Some((files, self.rigs.ready(&files.moves)?))
+        let rests = self.rests.of(person);
+        let rests = rests.and_then(|moves| self.rigs.ready(moves));
+        let rests = rests.filter(|rig| rig.played(Does::Stands).is_some());
+        Some((files, rests.or_else(|| self.rigs.ready(&files.moves))?))
     }
 }
 
@@ -303,7 +310,8 @@ fn begin<'a>(
     came.or_else(|| now.map(|row| Moving::first(person, row, rig)))
 }
 
-/// Keeps a [`Moving`] for every person, loads the files that move them, and gives everybody who has them a [`Posed`].
+/// Keeps a [`Moving`] for every person, loads the files that move them, and gives everybody who has them a [`Posed`]. Who
+/// has a [`SeatRow`] rests in the animation that it names.
 ///
 /// `AssetPlugins` of `nvengine-assets` has to be in the app.
 #[derive(Debug, Clone, Copy, Default)]
@@ -312,11 +320,13 @@ pub struct PosePlugin;
 impl Plugin for PosePlugin {
     fn build(&self, app: &mut App) {
         follow::<PersonRow>(app);
-        let systems = (ask, put_together, go_on.after(see)).chain();
+        follow::<SeatRow>(app);
+        let systems = (sit, ask, put_together, go_on.after(see)).chain();
         app.init_resource::<Me>()
             .init_resource::<Bystanders>()
             .init_resource::<CameraState>()
             .init_resource::<FilesOfPeople>()
+            .init_resource::<Rests>()
             .init_resource::<Rigs>()
             .add_systems(Update, systems.after(Stage::Mirror).before(Stage::Present));
     }

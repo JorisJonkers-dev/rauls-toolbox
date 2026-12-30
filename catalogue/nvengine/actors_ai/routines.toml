@@ -54,8 +54,9 @@ notes = "First version. [documented] crates/nvdata-records/layouts/fnv/pack.json
 [[item]]
 id = "furniture"
 title = "Sit, lean and lie at the right spot of a piece of furniture"
-status = "missing"
-notes = "First version. [documented] GECK wiki 'Bethsoft Tutorial NPC population' (a page on Fallout 3)."
+status = "partial"
+notes = "First version. [documented] GECK wiki 'Bethsoft Tutorial NPC population' (a page on Fallout 3). [hypothesis] specs/nif/furniture.md C5 to C7; specs/actors/idles-of-a-person.md C4, C5. Built: whoever has a piece as the place of a journey or of a patrol is on a free mark of it, in the pose that the tree of the plugins gives, also after a save. Nobody is seen sitting down or getting up, and the small movements between are missing."
+evidence = ["crates/nvsim-game/src/on_places/tests.rs#fn somebody_is_on_the_mark_of_a_chair_after_the_way_of_the_animation_and_stays_there", "crates/nvsim-ai/src/decide/furniture/tests.rs#fn whoever_comes_later_walks_to_the_mark_and_sits_down_there"]
 
 [[item]]
 id = "ambush"

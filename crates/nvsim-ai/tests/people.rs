@@ -9,7 +9,7 @@ use made::game::{
 };
 use made::people::{PATROL, TRAVEL, TaskSpec, WANDER, linked, person};
 use nvdata_testkit::plugin_file::RecordSpec;
-use nvsim_ai::{AiEvent, Routes, Stage, Tasks};
+use nvsim_ai::{AiEvent, Routes, Seats, Stage, Tasks};
 use nvsim_core::ShardMap;
 use nvsim_testkit::{id, placed};
 
@@ -36,7 +36,7 @@ fn until_done(game: &mut Game, most: u64) -> u64 {
                     return game.now() - begin;
                 }
                 AiEvent::GaveUp(gave_up) => panic!("{}", gave_up.why),
-                AiEvent::Chosen(_) => {}
+                AiEvent::Chosen(_) | AiEvent::SatDown(_) => {}
             }
         }
         assert!(game.now() - begin < most, "{:?}", game.at(ANN));
@@ -180,6 +180,7 @@ fn two_machines_stay_the_same_also_when_one_goes_on_from_a_save() {
                 AiEvent::Chosen(_) => 0,
                 AiEvent::Done(_) => 1,
                 AiEvent::GaveUp(_) => 2,
+                AiEvent::SatDown(sat) => panic!("there is no chair: {sat:?}"),
             }] += 1;
         }
         // Now and then the second machine stops, and another one goes on from a save.
@@ -201,7 +202,10 @@ fn two_machines_stay_the_same_also_when_one_goes_on_from_a_save() {
 
 #[test]
 fn a_machine_that_differs_is_repaired() {
-    let shards = ShardMap::new().with::<Tasks>().with::<Routes>();
+    let shards = ShardMap::new()
+        .with::<Tasks>()
+        .with::<Routes>()
+        .with::<Seats>();
     let [mut one, mut other] = [busy(), busy()];
     for _ in 0..200 {
         one.tick();

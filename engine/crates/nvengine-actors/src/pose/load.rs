@@ -16,6 +16,7 @@ use nvengine_assets::{Animation, AssetLoader, Matcher, Skeleton};
 
 use super::does::Does;
 use super::files::{FilesOfPeople, MoveFiles};
+use super::rests::Rests;
 use super::rig::Rig;
 use crate::person::Person;
 
@@ -30,6 +31,8 @@ enum State {
     Loading {
         skeleton: Handle<Skeleton>,
         animations: Vec<(Does, Handle<Animation>)>,
+        /// Whether it is for somebody who rests, and does nothing else.
+        rests: bool,
     },
     Ready(Arc<Rig>),
 }
@@ -55,25 +58,29 @@ impl Rigs {
 pub fn ask(
     people: Query<'_, '_, &Person>,
     files: Res<'_, FilesOfPeople>,
+    rests: Res<'_, Rests>,
     mut rigs: ResMut<'_, Rigs>,
     mut skeletons: AssetLoader<'_, Skeleton>,
     mut animations: AssetLoader<'_, Animation>,
 ) {
-    for person in &people {
-        let Some(files) = files.of(person.0) else {
-            continue;
-        };
-        if rigs.state(&files.moves).is_some() {
+    let moves = people.iter().flat_map(|person| {
+        let usual = files.of(person.0).map(|files| (&files.moves, false));
+        let rests = rests.of(person.0).map(|moves| (moves, true));
+        usual.into_iter().chain(rests)
+    });
+    for (files, rests) in moves {
+        if rigs.state(files).is_some() {
             continue;
         }
-        let paths = files.moves.animations.iter();
+        let paths = files.animations.iter();
         let loading = State::Loading {
-            skeleton: skeletons.load(&files.moves.skeleton, ()),
+            skeleton: skeletons.load(&files.skeleton, ()),
             animations: paths
                 .map(|(does, path)| (*does, animations.load(path, ())))
                 .collect(),
+            rests,
         };
-        rigs.0.push((Arc::clone(&files.moves), loading));
+        rigs.0.push((Arc::clone(files), loading));
     }
 }
 
@@ -92,6 +99,7 @@ pub fn put_together(
         let State::Loading {
             skeleton,
             animations: handles,
+            rests,
         } = state
         else {
             continue;
@@ -114,7 +122,7 @@ pub fn put_together(
         let rig = Rig::new(Arc::clone(files), skeleton.clone(), on_skeleton);
         let missing = rig.missing();
         // Without its skeleton nothing moves at all, and the report on the files says so already.
-        if !missing.is_empty() && !skeleton.stands_in() {
+        if !*rests && !missing.is_empty() && !skeleton.stands_in() {
             tracing::warn!(
                 skeleton = files.skeleton,
                 missing,
@@ -196,6 +204,7 @@ mod tests {
         app.add_plugins(AssetPlugins)
             .insert_resource(game)
             .init_resource::<Rigs>()
+            .init_resource::<Rests>()
             .insert_resource(FilesOfPeople {
                 own: own.into(),
                 ..FilesOfPeople::default()

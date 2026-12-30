@@ -21,7 +21,7 @@ use nvsim_core::{FormProblem, Grants, ModId};
 use nvsim_game::{GameTable, Setup, Simulation, StartError, ValueNames};
 use nvsim_time::FirstDay;
 
-use crate::models::{ModelFiles, Opened};
+use crate::models::{ModelFiles, Opened, read_places};
 use crate::records::Records;
 
 /// The plugins of a launch plan: their order, and the file of each.
@@ -216,6 +216,7 @@ impl PluginFiles {
         self.said.get_or_init(describe);
         let models = Arc::clone(&self.models);
         let simulation = simulation.with_models(move |path| models.read(path));
+        read_places(&simulation);
         let records = records.problems.into_iter().map(PluginProblem::Records);
         let forms = forms.into_iter().map(PluginProblem::Form);
         Ok((simulation, records.chain(forms).collect()))

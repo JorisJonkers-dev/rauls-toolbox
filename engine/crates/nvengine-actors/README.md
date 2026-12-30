@@ -123,6 +123,10 @@ A movement whose animation is missing, damaged or made for other bones has the n
 
 The log names all of them in one line, once for each set of files. People with the same `MoveFiles` share one `Rig`, and its files are loaded once.
 
+### Who sits, lies or leans
+
+The simulation says who is on a piece of furniture and in which animation he rests there (`SeatRow` of [nvsim-game](../../../crates/nvsim-game)). `rests.rs` gives such a person a set of `MoveFiles` with his own skeleton and that one animation, so he goes through the same four steps as everybody. When he gets up he has his own files again. The head turns to the look here too.
+
 ### From the records to the files
 
 `src/looks/` turns what [nvsim-actors](../../../crates/nvsim-actors) reads from the records into the files of a person. The claims are those of [looks-of-a-person](../../../specs/actors/looks-of-a-person.md).
@@ -172,7 +176,8 @@ All numbers of the movements are choices of this engine, at the top of the files
 - Whoever turns on the spot stands, and their feet turn with them.
 - There are four ways to go and none between them. Somebody who goes ahead and to the side has the walk ahead, and the feet slide sideways.
 - Whoever stands on something that carries them sideways walks on it: the row has one velocity, with everything that carries the body.
-- No upper body of its own: nobody holds, aims or sits. No feet that reach for a slope or a stair.
+- Nobody is seen sitting down or getting up: somebody is on his feet in one picture and on the chair in the next.
+- No upper body of its own: nobody holds or aims. No feet that reach for a slope or a stair.
 - A `Rig` stays loaded when nobody needs it any more.
 
 ## Who falls down limp
