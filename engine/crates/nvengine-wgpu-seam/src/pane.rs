@@ -24,7 +24,7 @@ use bevy::ecs::system::{Commands, Query, Res, ResMut};
 use bevy::material::AlphaMode;
 use bevy::math::{Vec2, Vec3, Vec4};
 use bevy::mesh::{Mesh, Mesh3d, MeshVertexBufferLayoutRef, PrimitiveTopology};
-use bevy::pbr::{Material, MaterialPipeline, MaterialPipelineKey, MaterialPlugin, MeshMaterial3d};
+use bevy::pbr::{Material, MaterialPipeline, MaterialPipelineKey, MeshMaterial3d};
 use bevy::reflect::TypePath;
 use bevy::render::render_resource::{
     AsBindGroup, CompareFunction, DepthBiasState, RenderPipelineDescriptor,
@@ -32,7 +32,7 @@ use bevy::render::render_resource::{
 };
 use bevy::shader::ShaderRef;
 
-use crate::{CameraNeeds, PartSystems, mixture};
+use crate::{CameraNeeds, PartSystems, ReadyMaterialPlugin, mixture};
 
 /// What the pane shows. As soon as it is one of the two, the camera is asked for it, and that stays so.
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Default)]
@@ -77,7 +77,7 @@ impl Plugin for PanePlugin {
     fn build(&self, app: &mut App) {
         embedded_asset!(app, "pane.wesl");
         app.init_resource::<Shows>()
-            .add_plugins(MaterialPlugin::<Pane>::default())
+            .add_plugins(ReadyMaterialPlugin::<Pane>::default())
             .add_systems(
                 Update,
                 show.in_set(PartSystems).run_if(resource_changed::<Shows>),

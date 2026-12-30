@@ -16,6 +16,9 @@ version = "0.0.0"
 
 # Sorted, one per line. Keep in step with ../Cargo.toml: `cargo xtask sync-workspace --check`.
 [workspace.dependencies]
+# Whoever raises it, here or in Cargo.lock, reads Bevy's `prepare_preprocess_bind_groups` again: `nvengine-render-wgpu` keeps what
+# that system makes (src/kept.rs). A test there fails when it binds something else, but not when it binds another part of the same
+# buffer.
 bevy = { version = "0.20", default-features = false }
 serde = { version = "1", features = ["derive"] }
 toml = "1"

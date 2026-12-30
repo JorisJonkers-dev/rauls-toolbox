@@ -36,12 +36,12 @@ use bevy::asset::embedded_asset;
 use bevy::camera::CameraUpdateSystems;
 use bevy::camera::visibility::VisibilitySystems;
 use bevy::ecs::schedule::IntoScheduleConfigs;
-use bevy::pbr::{MaterialPlugin, collect_gpu_culled_meshes};
+use bevy::pbr::collect_gpu_culled_meshes;
 use bevy::render::{ExtractSchedule, Render, RenderApp, RenderSystems};
 use bevy::shader::load_shader_library;
 use bevy::transform::TransformSystems;
 use nvengine_assets::ConverterPlugin;
-use nvengine_wgpu_seam::{CameraNeeds, PartSystems};
+use nvengine_wgpu_seam::{CameraNeeds, PartSystems, ReadyMaterialPlugin};
 
 /// Draws the water of the scene.
 #[derive(Debug, Clone, Copy, Default)]
@@ -58,8 +58,8 @@ impl Plugin for WaterPlugin {
         embedded_asset!(app, "surface.wesl");
         app.world_mut().get_resource_or_init::<CameraNeeds>().depths = true;
         app.add_plugins(ConverterPlugin::<noise::WaveConverter>::default())
-            .add_plugins(MaterialPlugin::<surface::SurfaceMaterial>::default())
-            .add_plugins(MaterialPlugin::<below::BelowMaterial>::default())
+            .add_plugins(ReadyMaterialPlugin::<surface::SurfaceMaterial>::default())
+            .add_plugins(ReadyMaterialPlugin::<below::BelowMaterial>::default())
             .init_resource::<sky::SkyBuffer>()
             .init_resource::<mirror::Mirror>()
             .init_resource::<arrive::HasAll>()

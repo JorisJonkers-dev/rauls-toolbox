@@ -23,7 +23,7 @@ use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::system::{Commands, Local, Res, ResMut};
 use bevy::math::{Rect, Vec2, Vec3};
 use bevy::mesh::{Mesh, Mesh3d};
-use bevy::pbr::{Material, MaterialPlugin, MeshMaterial3d};
+use bevy::pbr::{Material, MeshMaterial3d};
 use bevy::reflect::TypePath;
 use bevy::render::render_resource::AsBindGroup;
 use bevy::render::storage::ShaderBuffer;
@@ -34,7 +34,7 @@ use nvdata_resolve::FormId;
 use nvengine_render::place::{FogState, LampState, Place, SourceId, WindState};
 use nvengine_render::{CameraState, LightState, Scene};
 use nvengine_wgpu_seam::alone::{self, SIDE};
-use nvengine_wgpu_seam::{CameraNeeds, PartSystems, SceneCamera, ViewBuffer};
+use nvengine_wgpu_seam::{CameraNeeds, PartSystems, ReadyMaterialPlugin, SceneCamera, ViewBuffer};
 
 /// The part.
 struct Squares;
@@ -57,7 +57,7 @@ impl Plugin for Squares {
     fn build(&self, app: &mut App) {
         embedded_asset!(app, "tests", "square.wesl");
         app.world_mut().resource_mut::<CameraNeeds>().depths = true;
-        app.add_plugins(MaterialPlugin::<Square>::default())
+        app.add_plugins(ReadyMaterialPlugin::<Square>::default())
             .add_systems(Update, draw.in_set(PartSystems));
     }
 }

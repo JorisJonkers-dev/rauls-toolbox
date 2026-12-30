@@ -23,7 +23,7 @@ use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::system::{Commands, Res, ResMut};
 use bevy::material::AlphaMode;
 use bevy::mesh::{Indices, Mesh, Mesh3d, MeshVertexBufferLayoutRef, PrimitiveTopology};
-use bevy::pbr::{Material, MaterialPipeline, MaterialPipelineKey, MaterialPlugin, MeshMaterial3d};
+use bevy::pbr::{Material, MaterialPipeline, MaterialPipelineKey, MeshMaterial3d};
 use bevy::reflect::TypePath;
 use bevy::render::render_resource::{
     AsBindGroup, ColorWrites, RenderPipelineDescriptor, ShaderType, SpecializedMeshPipelineError,
@@ -33,7 +33,7 @@ use bevy::shader::ShaderRef;
 use bevy::transform::components::Transform;
 use nvengine_looks::{Line, add_line};
 use nvengine_settings::{SettingDef, SettingKey, Settings, declare};
-use nvengine_wgpu_seam::{ROOFS, ViewBuffer, mixture};
+use nvengine_wgpu_seam::{ROOFS, ReadyMaterialPlugin, ViewBuffer, mixture};
 
 use super::Overhead;
 use crate::backend::{Inbox, WgpuBackend};
@@ -167,7 +167,7 @@ pub fn add(app: &mut App, backend: &WgpuBackend) {
     embedded_asset!(app, "falls.wesl");
     declare(app, [def()]);
     add_line(app, Line::of(RAIN_AND_SNOW).beautiful([true; 4]));
-    app.add_plugins(MaterialPlugin::<FallMaterial>::default())
+    app.add_plugins(ReadyMaterialPlugin::<FallMaterial>::default())
         .insert_resource(Drawn {
             inbox: backend.inbox(),
             drops: [None, None],

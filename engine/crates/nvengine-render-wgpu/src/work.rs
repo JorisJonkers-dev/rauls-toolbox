@@ -17,6 +17,7 @@ use bevy::render::render_phase::{
 };
 
 use crate::joined::calls;
+use crate::kept::Bound;
 use crate::pages::Pages;
 use crate::surface::SurfaceMaterial;
 
@@ -83,6 +84,16 @@ impl Work {
         let world = app.get_sub_app(RenderApp).map(SubApp::world);
         let pages = world.and_then(|world| world.get_resource::<Pages>());
         pages.map_or(0, Pages::coming)
+    }
+
+    /// How many bindings were made by which the card finds out what is seen. All that it needs for the things of one kind in one list
+    /// count as one. It is the same number for as long as nothing comes and nothing goes, also while things move. It is nothing when
+    /// the processor does that work.
+    #[must_use]
+    pub fn bindings(app: &App) -> u64 {
+        let world = app.get_sub_app(RenderApp).map(SubApp::world);
+        let bound = world.and_then(|world| world.get_resource::<Bound>());
+        bound.map_or(0, |bound| bound.made)
     }
 
     /// In how many parts the card got the draws of the last frame ready. It finishes each part before it begins the next one, so a

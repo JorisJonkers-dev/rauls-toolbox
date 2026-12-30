@@ -36,7 +36,7 @@ use bevy::image::{
 use bevy::material::AlphaMode;
 use bevy::math::{Mat3, Vec2, Vec3, Vec4};
 use bevy::mesh::{Indices, Mesh, Mesh3d, MeshVertexBufferLayoutRef, PrimitiveTopology};
-use bevy::pbr::{Material, MaterialPipeline, MaterialPipelineKey, MaterialPlugin, MeshMaterial3d};
+use bevy::pbr::{Material, MaterialPipeline, MaterialPipelineKey, MeshMaterial3d};
 use bevy::reflect::TypePath;
 use bevy::render::render_resource::{
     AsBindGroup, ColorWrites, RenderPipelineDescriptor, ShaderType, SpecializedMeshPipelineError,
@@ -48,7 +48,7 @@ use bevy::transform::components::Transform;
 pub use falls::RAIN_AND_SNOW;
 use nvengine_render::{SkyState, StarState};
 use nvengine_wgpu_seam::sun::{Disc, SunBuffer, SunSeen};
-use nvengine_wgpu_seam::{CameraNeeds, ViewBuffer, mixture, own_light};
+use nvengine_wgpu_seam::{CameraNeeds, ReadyMaterialPlugin, ViewBuffer, mixture, own_light};
 
 use crate::backend::{Inbox, WgpuBackend};
 
@@ -230,8 +230,8 @@ pub fn add(app: &mut App, backend: &WgpuBackend) {
     embedded_asset!(app, "sky.wesl");
     embedded_asset!(app, "stars.wesl");
     app.add_plugins((
-        MaterialPlugin::<AirMaterial>::default(),
-        MaterialPlugin::<StarMaterial>::default(),
+        ReadyMaterialPlugin::<AirMaterial>::default(),
+        ReadyMaterialPlugin::<StarMaterial>::default(),
     ))
     .insert_resource(Painted {
         inbox: backend.inbox(),

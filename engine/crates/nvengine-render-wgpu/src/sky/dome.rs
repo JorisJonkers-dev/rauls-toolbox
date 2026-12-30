@@ -26,7 +26,7 @@ use bevy::image::Image;
 use bevy::material::AlphaMode;
 use bevy::math::{Vec3, Vec4};
 use bevy::mesh::{Mesh, Mesh3d, MeshVertexAttribute, MeshVertexBufferLayoutRef};
-use bevy::pbr::{Material, MaterialPipeline, MaterialPipelineKey, MaterialPlugin, MeshMaterial3d};
+use bevy::pbr::{Material, MaterialPipeline, MaterialPipelineKey, MeshMaterial3d};
 use bevy::reflect::TypePath;
 use bevy::render::render_resource::{
     AsBindGroup, ColorWrites, RenderPipelineDescriptor, ShaderType, SpecializedMeshPipelineError,
@@ -36,6 +36,7 @@ use bevy::shader::ShaderRef;
 use bevy::transform::components::Transform;
 use nvengine_assets::{AssetLoader, GameFiles, Model, TextureKind};
 use nvengine_render::place::{DISCS, DiscState, DomeState, NightState};
+use nvengine_wgpu_seam::ReadyMaterialPlugin;
 use nvengine_wgpu_seam::ViewBuffer;
 use nvengine_wgpu_seam::mixture;
 use nvengine_wgpu_seam::sun::SunBuffer;
@@ -249,8 +250,8 @@ pub fn add(app: &mut App, backend: &WgpuBackend) {
     embedded_asset!(app, "dome.wesl");
     embedded_asset!(app, "night.wesl");
     app.add_plugins((
-        MaterialPlugin::<DomeMaterial>::default(),
-        MaterialPlugin::<NightMaterial>::default(),
+        ReadyMaterialPlugin::<DomeMaterial>::default(),
+        ReadyMaterialPlugin::<NightMaterial>::default(),
     ))
     .insert_resource(Drawn {
         inbox: backend.inbox(),

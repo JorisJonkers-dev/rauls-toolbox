@@ -18,7 +18,7 @@ use bevy::ecs::system::{Res, ResMut};
 use bevy::material::AlphaMode;
 use bevy::math::{UVec2, Vec2, Vec3, Vec4};
 use bevy::mesh::{Mesh, Mesh3d, MeshVertexBufferLayoutRef};
-use bevy::pbr::{Material, MaterialPipeline, MaterialPipelineKey, MaterialPlugin, MeshMaterial3d};
+use bevy::pbr::{Material, MaterialPipeline, MaterialPipelineKey, MeshMaterial3d};
 use bevy::reflect::TypePath;
 use bevy::render::RenderApp;
 use bevy::render::camera::ExtractedCamera;
@@ -33,7 +33,9 @@ use bevy::transform::components::Transform;
 use nvengine_assets::material::Factor;
 use nvengine_render::CameraState;
 use nvengine_wgpu_seam::alone::{self, SIDE};
-use nvengine_wgpu_seam::{PartSystems, SceneCamera, ViewBuffer, ViewValues, mixture, own_light};
+use nvengine_wgpu_seam::{
+    PartSystems, ReadyMaterialPlugin, SceneCamera, ViewBuffer, ViewValues, mixture, own_light,
+};
 
 /// The numbers of the three walls, from the left to the right.
 const WALLS: [f32; 3] = [0.0, 0.5, 1.0];
@@ -149,7 +151,7 @@ struct Cards;
 impl Plugin for Cards {
     fn build(&self, app: &mut App) {
         embedded_asset!(app, "tests", "card.wesl");
-        app.add_plugins(MaterialPlugin::<Card>::default())
+        app.add_plugins(ReadyMaterialPlugin::<Card>::default())
             .insert_resource(AddsLight(false))
             .add_systems(Update, choose.in_set(PartSystems));
     }
