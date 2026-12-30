@@ -168,6 +168,45 @@ fn shaders(app: &mut App) -> Option<usize> {
             panic!("{error}");
         }
     }
+    static ROUNDS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    if waiting.is_empty() {
+        ROUNDS.store(0, std::sync::atomic::Ordering::Relaxed);
+    } else if ROUNDS.fetch_add(1, std::sync::atomic::Ordering::Relaxed) > 4000 {
+        use bevy::render::render_resource::PipelineDescriptor;
+        let mut said = String::new();
+        for id in &waiting {
+            let Some(pipeline) = cache.pipelines().nth(*id) else {
+                continue;
+            };
+            let (label, shaders) = match &pipeline.descriptor {
+                PipelineDescriptor::RenderPipelineDescriptor(d) => (
+                    d.label.clone(),
+                    vec![Some(d.vertex.shader.clone()), d.fragment.as_ref().map(|f| f.shader.clone())],
+                ),
+                PipelineDescriptor::ComputePipelineDescriptor(d) => (d.label.clone(), vec![Some(d.shader.clone())]),
+                PipelineDescriptor::MeshPipelineDescriptor(d) => (d.label.clone(), vec![Some(d.mesh.shader.clone())]),
+            };
+            let state = match &pipeline.state {
+                CachedPipelineState::Err(error) => format!("{error}"),
+                CachedPipelineState::Queued => String::from("queued"),
+                CachedPipelineState::Creating(_) => String::from("creating"),
+                CachedPipelineState::Ok(_) => String::from("ok"),
+            };
+            said += &format!("STUCK {label:?} {state} {shaders:?}\n");
+        }
+        let all = app.world().resource::<Assets<bevy::shader::Shader>>();
+        let there: std::collections::HashSet<String> =
+            all.iter().map(|(_, shader)| format!("{:?}", shader.import_path)).collect();
+        for (id, shader) in all.iter() {
+            said += &format!("SHADER {id:?} path={} name={:?}\n", shader.path, shader.import_path);
+            for import in &shader.imports {
+                if !there.contains(&format!("{import:?}")) {
+                    said += &format!("MISSING {import:?} for {}\n", shader.path);
+                }
+            }
+        }
+        panic!("{said}");
+    }
     waiting.is_empty().then(|| cache.pipelines().count())
 }
 
