@@ -16,13 +16,15 @@ use bevy::light::DirectionalLight;
 use bevy::light::cluster::ClusterConfig;
 use bevy::math::{Quat, Rect, Vec3};
 use bevy::mesh::{Mesh, Mesh3d};
-use bevy::pbr::{MeshMaterial3d, ShadowView, StandardMaterial, Transmissive3d};
+use bevy::pbr::{
+    MeshMaterial3d, ScreenSpaceTransmission, ShadowView, StandardMaterial, Transmissive3d,
+};
 use bevy::render::RenderApp;
 use bevy::render::render_phase::ViewSortedRenderPhases;
 use bevy::shape::Cuboid;
 use bevy::transform::components::Transform;
 use nvdata_resolve::FormId;
-use nvengine_render::place::{Place, WaterId, WaterState, WaterSurface};
+use nvengine_render::place::{Place, Shared, WaterId, WaterState, WaterSurface};
 use nvengine_render::{CameraState, CellId};
 use nvengine_render_wgpu::{Picture, Work};
 use nvengine_settings::SettingValue;
@@ -135,6 +137,70 @@ pub fn in_one_go() {
     println!("{sheets:?} sheets in {twelve} parts, and one in {one}");
     assert!(sheets > Some(6));
     assert_eq!(twelve, one);
+}
+
+/// Twelve sheets in four strips and three heights, so that one sees the upper ones over the lower ones. With one look they are one call.
+/// With looks of which nobody sees the difference each is a call of its own, and the picture is the same. So it is for a camera that
+/// draws the water in several steps, because no call may reach from one step into the next.
+pub fn over_each_other() {
+    let mut made_up = made_up(|app| {
+        app.add_plugins(WaterPlugins);
+    });
+    set(&mut made_up, "graphics.water-quality", "ultra");
+    made_up.fill(true);
+    let lake = made_up
+        .app
+        .world_mut()
+        .resource_mut::<Place>()
+        .waters
+        .pop_first();
+    let (_, lake) = lake.expect("the lake is there");
+    let WaterSurface::Level { height, area } = lake.surface else {
+        unreachable!("a lake is level");
+    };
+    let with = |made_up: &mut MadeUp, looks: u16| {
+        let waters = &mut made_up.app.world_mut().resource_mut::<Place>().waters;
+        for number in 0..12_u16 {
+            let (strip, floor) = (f32::from(number % 4), f32::from(number / 4));
+            // They reach over each other to the side too.
+            let left = area.min.x + area.width() * 0.15 * strip;
+            let near = area.max.y - area.height() * 0.25 * floor;
+            let area = Rect::new(left, area.min.y, left + area.width() * 0.5, near);
+            let surface = WaterSurface::Level {
+                height: height + 0.2 * floor,
+                area,
+            };
+            let mut look = (*lake.look).clone();
+            // The camera is over the water.
+            look.fog_below.far += f32::from(number % looks);
+            let id = FormId::from_parts(0, 1 + u32::from(number)).expect("a small number");
+            let state = WaterState {
+                surface,
+                look: Shared(look.into()),
+            };
+            waters.insert(WaterId::Cell(CellId(id)), state);
+        }
+        let picture = made_up.picture();
+        let render = made_up.app.sub_app(RenderApp).world();
+        let lists = render.resource::<ViewSortedRenderPhases<Transmissive3d>>();
+        let sheets = lists.values().map(|list| list.items.len()).max();
+        (picture, sheets, Work::of(&made_up.app).mixed)
+    };
+    let (together, sheets, calls) = with(&mut made_up, 1);
+    assert_eq!(sheets, Some(12));
+    let (apart, _, calls_apart) = with(&mut made_up, 12);
+    println!("{calls} calls in place of {calls_apart}");
+    is_same(&together, &apart, "the sheets are one call");
+    // Where the processor finds out what is seen, each sheet is drawn by itself.
+    let less = if Work::parts(&made_up.app) > 0 { 11 } else { 0 };
+    assert_eq!(calls + less, calls_apart);
+    let world = made_up.app.world_mut();
+    let mut cameras = world.query::<&mut ScreenSpaceTransmission>();
+    for mut camera in cameras.iter_mut(world) {
+        camera.steps = 3;
+    }
+    let (_, _, in_steps) = with(&mut made_up, 1);
+    assert_eq!(in_steps, calls_apart);
 }
 
 /// A wall stands behind the lake, and at noon a beam before it throws its shadow there. The mirror image has it from the maps of the

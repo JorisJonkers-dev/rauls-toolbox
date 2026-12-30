@@ -39,7 +39,6 @@ pub fn order(part: &Part) -> f32 {
         return 0.0;
     }
     let ways = [
-        part.look.double_sided,
         part.material.vertices.is_some(),
         part.colour.is_some(),
         part.material.fade.is_some(),
@@ -151,7 +150,7 @@ fn packed(light: Vec3) -> u32 {
 mod tests {
     use bevy::asset::Handle;
     use nvengine_assets::Look;
-    use nvengine_assets::material::{Material, Mixture};
+    use nvengine_assets::material::{Fade, Material, Mixture};
 
     use super::*;
 
@@ -164,7 +163,7 @@ mod tests {
 
     #[test]
     fn sheets_of_light_are_drawn_last_and_side_by_side_when_they_are_drawn_alike() {
-        let part = |behind, from_outside, double_sided| {
+        let part = |behind, from_outside, double_sided, fades| {
             let mut part = Part {
                 look: Look {
                     unlit: true,
@@ -180,14 +179,19 @@ mod tests {
                 behind,
             });
             part.material.glow.from_outside = from_outside;
+            part.material.fade = fades;
             order(&part)
         };
-        let sheet = part(Factor::One, true, false);
+        let sheet = part(Factor::One, true, false, None);
         assert!(sheet > 100_000.0, "{sheet}");
-        assert_eq!(sheet, part(Factor::One, true, false));
-        assert!((sheet - part(Factor::One, true, true)).abs() > 100_000.0);
-        assert_eq!(part(Factor::One, false, false), 0.0, "a flame");
-        assert_eq!(part(Factor::NotAlpha, true, false), 0.0, "a window");
+        assert_eq!(sheet, part(Factor::One, true, true, None), "both sides");
+        let fades = Some(Fade {
+            cosines: [1.0, 0.0],
+            alphas: [1.0, 0.0],
+        });
+        assert!((sheet - part(Factor::One, true, false, fades)).abs() > 100_000.0);
+        assert_eq!(part(Factor::One, false, false, None), 0.0, "a flame");
+        assert_eq!(part(Factor::NotAlpha, true, false, None), 0.0, "a window");
     }
 
     #[test]

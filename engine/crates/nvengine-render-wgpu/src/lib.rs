@@ -147,7 +147,6 @@ impl Plugin for BackendPlugin {
         shot::add(app);
         flow::add(app);
         grouped::add(app);
-        joined::add(app);
         turns::add(app);
         if let Target::Memory { width, height } = self.0 {
             picture::add(app, width, height);
@@ -163,6 +162,7 @@ impl Plugin for BackendPlugin {
     fn finish(&self, app: &mut App) {
         light::ask_the_card(app);
         draw::ask_the_card(app);
+        joined::add(app);
         kept::add(app);
         flow::draw_on_one_thread(app);
     }
