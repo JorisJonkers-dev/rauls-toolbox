@@ -24,7 +24,7 @@ use nvsim_physics::limp::{Fallen, Hit};
 use nvsim_physics::stores::fallen::FALLEN;
 use nvsim_testkit::records::healthy;
 use nvsim_testkit::village::functions;
-use nvsim_testkit::{UPRIGHT, limbs};
+use nvsim_testkit::{Plugins, UPRIGHT, limbs};
 
 use crate::made::Drawn;
 use crate::made::people::{condition, furniture, idle, person};
@@ -35,15 +35,15 @@ use crate::street::{FLOOR, HOUSE, comes_inside, plugins_with, stands};
 
 /// The chair on which Ann sits, and for which Ben waits.
 const CHAIR: u32 = 0x60;
-const ANN: u32 = 0x40;
-const BEN: u32 = 0x41;
+pub const ANN: u32 = 0x40;
+pub const BEN: u32 = 0x41;
 /// The bench on which Cid and Dora sit.
 const BENCH: u32 = 0x61;
-const CID: u32 = 0x42;
+pub const CID: u32 = 0x42;
 const DORA: u32 = 0x43;
 /// The bed in which Ed lies.
 const BED: u32 = 0x62;
-const ED: u32 = 0x44;
+pub const ED: u32 = 0x44;
 
 /// How high the seat of the chair is, and the hip of somebody who sits on it: his thighs are a little in it.
 const SEAT: f32 = 35.0;
@@ -137,7 +137,7 @@ fn steps_back() -> Vec<u8> {
     motion(vec![("Made Root", moved)])
 }
 
-fn model(path: &str) -> io::Result<Vec<u8>> {
+pub fn model(path: &str) -> io::Result<Vec<u8>> {
     let piece = |half: [f32; 2], top: f32, marks: &[f32]| {
         let mark = |x: &f32| Mark {
             node: Transform::default(),
@@ -173,7 +173,7 @@ fn model(path: &str) -> io::Result<Vec<u8>> {
 }
 
 /// A room with a chair, a bench and a bed, and five people whose places they are. Without the poses nobody knows how they sit.
-fn game_with(has_poses: bool) -> Played {
+pub fn plugins(has_poses: bool, more: &[RecordSpec]) -> Plugins {
     let mut floor = Drawn::squares(&["...."; 4], 128.0, [0.0; 3]);
     floor.doors = Vec::new();
     let put = |local, at| {
@@ -226,8 +226,12 @@ fn game_with(has_poses: bool) -> Played {
             pose(0x73, Some(0x72), "made\\lies.kf", &[(49, 1.0)]),
         ]);
     }
-    let plugins = plugins_with(Vec::new(), vec![(HOUSE, None, held)], &others);
-    let mut game = Played::start(&plugins, functions());
+    others.extend_from_slice(more);
+    plugins_with(Vec::new(), vec![(HOUSE, None, held)], &others)
+}
+
+fn game_with(has_poses: bool) -> Played {
+    let mut game = Played::start(&plugins(has_poses, &[]), functions());
     game.game = game.game.with_models(model);
     game
 }
@@ -241,12 +245,12 @@ fn game() -> Played {
 }
 
 /// On which mark of what somebody is.
-fn seat(game: &Played, local: u32) -> Option<(FormId, u8)> {
+pub fn seat(game: &Played, local: u32) -> Option<(FormId, u8)> {
     let seat = game.stores().get(SEATS).get(of(local))?;
     Some((seat.furniture, seat.mark))
 }
 
-fn dies(game: &mut Played, local: u32) {
+pub fn dies(game: &mut Played, local: u32) {
     game.lab(ActorCommand::from(change_value::Command {
         person: of(local),
         value: ActorValue::HEALTH.code(),

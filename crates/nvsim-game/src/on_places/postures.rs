@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! [`Postures`]: how somebody is bent who falls off a chair or out of a bed.
-
-use std::collections::BTreeMap;
-use std::sync::{Arc, Mutex, PoisonError};
+//! [`posture_in`]: how somebody is bent who falls off a chair or out of a bed.
 
 use nvdata_nif::figure::Figure;
 use nvdata_nif::model::Transform;
@@ -19,20 +16,6 @@ pub struct Begins {
     /// The node that carries the way of the body.
     root: String,
     nodes: Vec<(String, Pose)>,
-}
-
-/// The postures in which people sat or lay who have fallen since, each made once for a skeleton, a size and an animation.
-///
-/// It is no state, for the same reasons as [`Models`].
-#[derive(Debug, Default)]
-pub struct Postures(Mutex<Held>);
-
-#[derive(Debug, Default)]
-struct Held {
-    /// By the path in small letters. Nothing for one that cannot be read.
-    skeletons: BTreeMap<String, Option<Arc<Figure>>>,
-    /// By the skeleton, the bits of the size, and the animation.
-    postures: BTreeMap<(String, u32, String), Option<Arc<Posture>>>,
 }
 
 impl Begins {
@@ -97,36 +80,17 @@ fn find(skeleton: &Figure, name: &str) -> Option<usize> {
     as_written().or_else(in_any_case)
 }
 
-impl Postures {
-    /// How somebody with this skeleton, this size and these limbs is bent when the animation `file` begins. Nothing when the
-    /// files do not say it: then a line in [`Models::left_out`] says why.
-    pub fn of(
-        &self,
-        models: &Models,
-        (skeleton, size): (&str, f32),
-        limbs: &Limbs,
-        file: &str,
-    ) -> Option<Arc<Posture>> {
-        let skeleton = skeleton.to_ascii_lowercase();
-        let key = (skeleton, size.to_bits(), file.to_ascii_lowercase());
-        // Whoever panicked with it in his hands left whole entries behind, so it goes on.
-        let mut held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        let Held {
-            skeletons,
-            postures,
-        } = &mut *held;
-        if let Some(known) = postures.get(&key) {
-            return known.clone();
-        }
-        let read = || super::read(models, &key.0, true, "its bones", Figure::read).map(Arc::new);
-        let bones = skeletons.entry(key.0.clone()).or_insert_with(read).clone();
-        let begins = begins_in(models, &key.2);
-        let posture = bones.zip(begins).and_then(|(bones, begins)| {
-            let rest = bones.places(|_, node| node.transform);
-            let now = begins.places(&bones);
-            let place = |name: &str| find(&bones, name).map(|number| [rest[number], now[number]]);
-            Posture::of(limbs, size, place)
-        });
-        postures.entry(key).or_insert(posture.map(Arc::new)).clone()
-    }
+/// How somebody with these bones, these limbs and this size is bent when the animation `file` begins. Nothing when the files do
+/// not say it: then a line in [`Models::left_out`] says why.
+pub fn posture_in(
+    models: &Models,
+    bones: &Figure,
+    (limbs, size): (&Limbs, f32),
+    file: &str,
+) -> Option<Posture> {
+    let begins = begins_in(models, file)?;
+    let rest = bones.places(|_, node| node.transform);
+    let now = begins.places(bones);
+    let place = |name: &str| find(bones, name).map(|number| [rest[number], now[number]]);
+    Posture::of(limbs, size, place)
 }

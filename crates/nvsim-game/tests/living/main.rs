@@ -11,6 +11,7 @@ mod place;
 mod ahead;
 mod doors;
 mod falls;
+mod first_death;
 mod needed;
 mod people;
 mod scripts;
