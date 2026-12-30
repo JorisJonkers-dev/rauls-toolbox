@@ -111,7 +111,10 @@ impl PluginGroup for WgpuPlugins {
             .add(CameraPlugin)
             .add(LightPlugin)
             .add(CorePipelinePlugin)
-            .add(PbrPlugin::default())
+            .add(PbrPlugin {
+                use_gpu_instance_buffer_builder: !off("build"),
+                ..PbrPlugin::default()
+            })
             .add(SeamPlugin)
             .add(BackendPlugin(self.0));
         if has_window {
@@ -156,4 +159,9 @@ impl Plugin for BackendPlugin {
         draw::ask_the_card(app);
         flow::draw_on_one_thread(app);
     }
+}
+
+/// Only for a trial: whether the test that runs says this word.
+pub fn off(name: &str) -> bool {
+    std::env::args().any(|word| word.starts_with("drawn::off") && word.contains(name))
 }

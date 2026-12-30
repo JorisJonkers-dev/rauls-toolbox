@@ -142,7 +142,7 @@ pub fn ask_the_card(app: &mut App) {
     let can = support.is_some_and(GpuPreprocessingSupport::is_culling_supported);
     let card = drawing.world().get_resource::<RenderAdapterInfo>();
     let is_direct3d = card.is_some_and(|card| card.backend == Backend::Dx12);
-    if can && !is_direct3d {
+    if can && (!is_direct3d || crate::off("cards")) {
         app.world_mut().resource_mut::<Drawn>().card_looks = true;
     }
 }

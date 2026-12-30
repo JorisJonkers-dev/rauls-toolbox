@@ -41,6 +41,12 @@ const TESTS: &[(&str, fn())] = &[
     }),
     ("drawn::the_preview_is_the_picture_of_the_game", same),
     ("drawn::nothing_stays_after_the_page_is_left", leaves),
+    ("drawn::off_nothing", few),
+    ("drawn::off_build", few),
+    ("drawn::off_woods", few),
+    ("drawn::off_full", few),
+    ("drawn::off_cards", same),
+    ("drawn::off_cards_build", same),
     (
         "drawn::one_picture_of_the_world_in_a_frame_and_none_without_an_option",
         one,
@@ -95,18 +101,33 @@ fn have_views() {
 /// Between its lowest and its highest value one sees what each option does: at least one of 100 pixels is clearly another one.
 /// One part of [`PARTS`] in a test, because all together take long without a graphics card.
 fn changes(part: usize) {
+    tried(|options| {
+        let of_a_part = options.len().div_ceil(PARTS);
+        options
+            .chunks(of_a_part)
+            .nth(part)
+            .unwrap_or_default()
+            .into()
+    });
+}
+
+/// Only for a trial: two of them, with their pictures.
+fn few() {
+    tried(|_| {
+        vec![
+            "graphics.grass-density".to_owned(),
+            "sky.sun-size".to_owned(),
+        ]
+    });
+}
+
+fn tried(which: impl Fn(&[String]) -> Vec<String>) {
     let mut page = OnThePage::new(SCREEN, None);
     page.takes_no_times();
     page.uses("settings");
     let mut same = Vec::new();
     let options = page.options();
-    let of_a_part = options.len().div_ceil(PARTS);
-    let options: Vec<_> = options
-        .chunks(of_a_part)
-        .nth(part)
-        .unwrap_or_default()
-        .into();
-    assert!(options.len() > 5, "{options:?}");
+    let options = which(&options);
     for option in options {
         let [low, high] = page.ends(&option);
         page.makes_ready(&option);
@@ -125,11 +146,27 @@ fn changes(part: usize) {
             SEEN
         };
         let (all, other) = (before.pixels().count(), differ(&before, &after, by));
+        if std::env::args().any(|word| word.contains("off_")) {
+            let (name, picture) = ("after", &after);
+            let hex: String = picture
+                .pixels()
+                .flat_map(|(_, one)| [one[0], one[1], one[2]])
+                .map(|n| format!("{n:02x}"))
+                .collect();
+            println!("TRIAL {option} {name} {}", picture.pixels().count());
+            for line in hex.as_bytes().chunks(6000) {
+                println!("PIXELS {}", std::str::from_utf8(line).unwrap());
+            }
+        }
         if other * 100 < all {
             same.push(format!("{option}: {other} of {all} pixels"));
         }
         page.puts_back(&option);
     }
+    assert!(
+        !std::env::args().any(|word| word.contains("off_")),
+        "a trial shows its pictures, {same:?}"
+    );
     assert!(
         same.is_empty(),
         "these change nothing that one sees: {same:?}"

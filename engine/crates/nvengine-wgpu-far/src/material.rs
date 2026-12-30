@@ -103,7 +103,7 @@ impl Material for FarMaterial {
 
     /// A pass that draws the depths alone asks no shader for the pixels unless something has holes.
     fn alpha_mode(&self) -> AlphaMode {
-        if self.look.is_cut || self.look.has_holes {
+        if (self.look.is_cut || self.look.has_holes) && !crate::trees::off("full") {
             AlphaMode::Mask(0.5)
         } else {
             AlphaMode::Opaque

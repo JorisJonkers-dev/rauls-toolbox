@@ -54,6 +54,9 @@ pub fn draw(
     mut materials: ResMut<'_, Assets<FarMaterial>>,
     (view, near): (Res<'_, ViewBuffer>, Res<'_, NearGround>),
 ) {
+    if off("woods") {
+        return;
+    }
     let tracked = &scene.frame().place.far_trees;
     for id in tracked.changed() {
         if let Some((gone, _)) = trees.blocks.remove(&id) {
@@ -194,4 +197,9 @@ mod tests {
         assert!(mesh(&trees[..1]).is_none());
         assert!(mesh(&[]).is_none());
     }
+}
+
+/// Only for a trial.
+pub fn off(name: &str) -> bool {
+    std::env::args().any(|word| word.starts_with("drawn::off") && word.contains(name))
 }
