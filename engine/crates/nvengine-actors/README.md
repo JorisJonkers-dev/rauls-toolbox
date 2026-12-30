@@ -153,8 +153,23 @@ The simulation says who is on a piece of furniture and in which animation he res
 - `Posed` is beside the `Transform` of a person and is right after the systems of `PosePlugin`, before the stage `Present`. `posed.files.models` are the files with the skin. `posed.rig.skeleton().places(&posed.pose)` gives the place of each bone in the space of the figure, and the `Transform` is the place of the figure.
 - Somebody without files has no `Posed`, and neither has one whose files are still being loaded. Everybody has a `Figure`, also with a skin: only a backend knows whether the files of the models are there.
 - `figure::fill` writes all of it into the `Figures` of [nvengine-render](../nvengine-render) in every frame, before the stage `Present`: the place and the turn of the body, the two parts of the plain figure, and for whoever has a model the skin with the place of every bone. What is the same as in the frame before is the same `Arc`, so a backend sees at once that it has nothing to do.
-- **Nobody works out the pose of somebody who is more than ten metres behind the camera.** They keep the last one. What they do goes on, so they are right in the frame in which they are seen again.
+- **How often somebody has a new pose follows from how high they are in the picture** (`src/pose/often.rs`), as long as one picture follows the other as in a window:
+
+  | In the picture | A new pose |
+  | --- | --- |
+  | 60 pixels or more | In every frame |
+  | 25 to 60 pixels | In every 2nd frame |
+  | 10 to 25 pixels, or only their shadow | In every 4th frame |
+  | Less than 10 pixels | In every 8th frame |
+  | Neither they nor their shadow | None. They keep the last one |
+
+  - What they do goes on in every tick, so whoever comes nearer is where they would have been.
+  - The turns are spread, so each frame has about as many as the next.
+  - The frames count as if there were 240 in a second. When there are fewer, a new pose comes as soon as that time is over: on a machine with 60 frames in a second everybody who is seen has 30 poses in a second or more.
+  - Who is seen only in water counts with the size that they have themselves.
+  - A picture that is looked at by itself, as in a check, has every pose of its frame. `RunningPictures` of nvengine-render says which of the two it is.
 - The player whose picture this is has neither.
+- `Bystanders` write where somebody stands only when that is another place than before, because many steps look at everybody who was moved.
 
 **What it costs:** for 40 people of 100 bones with 30 keys each, one frame takes 0.9 ms when everybody plays one animation, and 1.7 ms when everybody goes over from one to another. That is with the rows of a tick, the turn of the head and the places of all bones, on one thread of a Ryzen 7 5800X3D and in a release build. The test `the_poses_of_forty_people_fit_into_a_frame` measures it. Loading, and three or four animations at once, cost more and are not in it.
 

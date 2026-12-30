@@ -23,8 +23,8 @@ use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::system::{Commands, Local, Res, ResMut};
 use bevy::math::Vec3;
 use nvengine_input::{Acts, declare_actions, grant_here, send};
-use nvengine_loop::{Frame, RunningGame, Saves};
-use nvengine_render::Sky;
+use nvengine_loop::{Frame, RunningGame, Saves, Stage};
+use nvengine_render::{SceneSystems, Sky};
 use nvengine_render_wgpu::Shots;
 use nvengine_settings::{Settings, declare};
 use nvengine_ui::screens::pause::{self, Here, Leaving, May, Saved};
@@ -73,13 +73,14 @@ impl Plugin for SessionPlugin {
             .init_resource::<Acts>()
             .init_resource::<Names>()
             .init_resource::<Said>()
-            .add_systems(Update, learn.before(MenuSystems::Follow))
+            .add_systems(Update, learn.before(Stage::Step))
             .add_systems(Startup, |mut saves: ResMut<'_, Saves>| saves.look())
             .add_systems(
                 Update,
                 (keys::load, follow, by_itself, hear_of_the_save, save, tell)
                     .chain()
-                    .in_set(MenuSystems::Follow),
+                    .in_set(MenuSystems::Follow)
+                    .before(SceneSystems),
             );
     }
 }
@@ -584,7 +585,7 @@ fn moon(sky: &Sky) -> Option<Moon> {
     clippy::too_many_arguments,
     reason = "the menus say something about everything"
 )]
-fn tell(
+pub(crate) fn tell(
     saves: Res<'_, Saves>,
     frame: Res<'_, Frame>,
     game: Option<Res<'_, RunningGame>>,

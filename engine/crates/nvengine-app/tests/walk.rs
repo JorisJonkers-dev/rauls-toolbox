@@ -14,13 +14,17 @@ mod saltwell;
 #[path = "../examples/first_walk/walk.rs"]
 mod walk;
 
+use std::collections::HashMap;
+
 use bevy::app::App;
+use bevy::ecs::schedule::{MultiThreadedExecutor, Schedules, SingleThreadedExecutor};
 use bevy::ecs::world::Mut;
 use bevy::input::keyboard::KeyCode;
 use bevy::math::Vec3;
 use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow, Window};
 use nvdata_testkit::TempDir;
 use nvengine_app::{Names, Notes};
+use nvengine_input::send;
 use nvengine_loop::{RunningGame, Saves};
 use nvengine_testkit::places::village::{
     ASKED, CLAPPER, COIN, DONE, FOUND, ODO, QUEST, REWARD, TESSA, Village, talk,
@@ -30,8 +34,10 @@ use nvengine_ui::screens::{conversation, pause, start, wrist};
 use nvengine_ui::{ENGLISH, Moon, When};
 use nvengine_ui_bevy::{LoadingScreen, Menus, Playing, Wrist};
 use nvengine_world::CameraSpace;
+use nvsim_actors::commands::renumber;
 use nvsim_actors::stores::players::{PLAYERS, body_of};
-use nvsim_core::PeerId;
+use nvsim_actors::{ActorCommand, CharacterId};
+use nvsim_core::{PeerId, Precision};
 use nvsim_items::stores::held::HELD;
 use nvsim_quests::stores::progress::QUESTS;
 use nvsim_testkit::id;
@@ -258,6 +264,95 @@ fn every_character_goes_on_with_its_own_saves() {
     uses_key(&mut hands, KeyCode::F5);
     assert_eq!(shelf(&hands)[0], of("Character 3", &["Quick(1)"]));
     assert_eq!(shelf(&hands).len(), 4);
+}
+
+/// The state of the game after each part of a visit to one of the villagers.
+fn visit(is_on_many_threads: bool) -> Vec<String> {
+    let home = TempDir::new("walk-threads");
+    let (mut hands, _village) = begin(&home);
+    let mut schedules = hands.app.world_mut().resource_mut::<Schedules>();
+    for (_, schedule) in schedules.iter_mut() {
+        if is_on_many_threads {
+            schedule.set_executor(MultiThreadedExecutor::new());
+        } else {
+            schedule.set_executor(SingleThreadedExecutor::new());
+        }
+    }
+    let mut states = Vec::new();
+    let mut notes = |hands: &Hands| {
+        let world = hands.game().unwrap().world();
+        states.push(format!(
+            "tick {}, {}",
+            world.tick().0,
+            world.hash(Precision::Exact)
+        ));
+    };
+    walk::begins(&mut hands, "new-game");
+    // The number of a new character is by chance, and it is a part of the state.
+    let (from, to) = (CharacterId(plays(&hands)), CharacterId(7));
+    let mut game = hands.app.world_mut().resource_mut::<RunningGame>();
+    let tick = game.next_tick();
+    let named = ActorCommand::from(renumber::Command { from, to });
+    send(&mut game, tick, named.into()).unwrap();
+    hands.waits(5);
+    assert_eq!(plays(&hands), to.0);
+    notes(&hands);
+    hands.walks_to(TESSA.feet + Vec3::new(0.3, 0.0, 1.8));
+    notes(&hands);
+    walk::speaks_to(&mut hands, TESSA);
+    walk::listens(&mut hands);
+    walk::says(&mut hands, talk::WHAT_IS_MISSING);
+    walk::leaves(&mut hands);
+    notes(&hands);
+    walk::goes_into_the_house(&mut hands);
+    walk::takes(&mut hands, CLAPPER);
+    notes(&hands);
+    hands.waits(60);
+    notes(&hands);
+    states
+}
+
+#[test]
+fn the_game_is_the_same_on_one_thread_and_on_many() {
+    let one = visit(false);
+    assert_eq!(one, visit(true));
+    assert!(
+        one.windows(2).all(|two| two[0] != two[1]),
+        "something happens"
+    );
+}
+
+/// Two steps of a frame that share the game or the menus have an order. Without one a game could be another one on one machine than
+/// on another.
+#[test]
+fn whoever_has_to_do_with_the_game_has_a_fixed_turn_in_a_frame() {
+    let home = TempDir::new("walk-order");
+    let (hands, _village) = begin(&home);
+    let world = hands.app.world();
+    let shared = [
+        world.components().component_id::<RunningGame>(),
+        world.components().component_id::<Menus>(),
+    ];
+    assert!(shared.iter().all(Option::is_some));
+    let mut free = Vec::new();
+    for (label, schedule) in world.resource::<Schedules>().iter() {
+        let Ok(steps) = schedule.systems() else {
+            continue;
+        };
+        let names: HashMap<_, _> = steps
+            .map(|(key, step)| (key, step.name().to_string()))
+            .collect();
+        for (one, other, what) in &schedule.graph().conflicting_systems().0 {
+            // Nothing is named when one of the two takes the whole world.
+            if what.is_empty() || what.iter().any(|part| shared.contains(&Some(*part))) {
+                free.push(format!("{label:?}: {} and {}", names[one], names[other]));
+            }
+        }
+    }
+    assert!(
+        free.is_empty(),
+        "no order, and the names are there with the feature `systems`: {free:#?}"
+    );
 }
 
 #[test]

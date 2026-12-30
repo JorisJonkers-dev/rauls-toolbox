@@ -17,9 +17,11 @@ Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-s
 | `PlainPart`, `Shape` | A part of a plain figure, and its corners and triangles, which many of them share |
 | `SkinState` | The files of a skeleton and of the models on it, and where each bone is |
 | `Place`, `PlaceFrame` | Resource: what else the place consists of, [kind by kind](#the-place). Whoever knows a kind fills its field before `Present`. In the frame it is `SceneFrame::place`, with what changed. |
+| `PlaceList` | Everything of one kind in a `Place`: a map that notes when somebody writes in it |
 | `digest` | What a state is made of, for a digest: `Digest`, and the steps in which numbers count |
 | `SceneStage` | Resource: things and ground that are shown while no game runs, such as the place of a preview. They become meshes and ground of the frame as those of a game do, and go with the resource. |
 | `CameraState` | Resource: where the scene is seen from. Nothing moves it yet. |
+| `RunningPictures` | Resource: how large the pictures are while one follows the other quickly, as in a window. A backend writes it. Nothing means that each is looked at by itself |
 | `RenderBackend`, `RenderCaps` | The seam: what draws takes a `SceneFrame`, and says what it can do |
 | `MaterialModel` | A way in which a surface takes the light. A backend lists those that it has. |
 | `Renderer` | Resource: the backend that is switched on. There is none at first. |
@@ -80,6 +82,7 @@ A place consists of more than meshes, people and the ground. [original-places.md
 
 - **Whoever knows a kind writes its field** before `Present` and leaves the others alone. What is not in it any more is gone. Everything in it is in the frame, so the writer leaves out what is too far away.
 - **All of it belongs to its frame**, like a figure: nothing lies between two ticks. A lamp that flickers has another colour in each frame.
+- **Nobody looks at a list in which nobody wrote** since the last frame (`PlaceList`). A place outside has more than a thousand things that stay as they are. Everything that could change a list counts as writing, also `get_mut` and `retain`, so do it only when something is another one.
 - **Files are paths**, as for a mesh. A backend loads them.
 - **What is long is a `Shared`**: the tufts of a cell, the trees, the look of a water. The same `Arc` is the same thing, and nobody looks inside. So whoever has nothing new gives the one of before again.
 - **Numbers of a record come as the record has them** where nobody knows yet what the original makes of them: the exponent of a lamp, the power of a fog, most of `screen` and of the look of a water. What the engine makes of them is one rule in the backend.

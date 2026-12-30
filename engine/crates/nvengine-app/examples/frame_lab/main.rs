@@ -69,6 +69,7 @@ frame_lab soak ...                            the same for ten minutes: far ways
 --minutes <number>   the suite begins again until so much time is over
 --seconds <number>   so long at each place, instead of what the suite says
 --in-turn            the render world draws after the main world and not beside it, so each has its time alone
+--many-threads       many threads go through the steps of the game, and not one. A run with it can be the baseline of one without
 --mods <folder>      puts the folder of a mod over the game. The word can come again, and the last one wins
 --size <1920x1080>   the size of the picture
 --quality <step>     low, medium, high or ultra, which it is without the word
