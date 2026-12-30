@@ -38,7 +38,7 @@ A large game has a million references, and the picture would stand still for two
 
 ## Ahead of the ticks
 
-A tick needs the models of the things around every player, and what is solid there. Whatever is missing it makes itself, which can take many times as long as the rest of the tick. So a thread with the name `ahead` makes it before (`src/ahead.rs`): one piece after another and the nearest first, as `NeededSoon` of [`nvsim-game`](../../../crates/nvsim-game/README.md) says. `RunningGame` asks for the next piece after the ticks of a frame.
+A tick needs the models of the things around every player, what is solid there, and when somebody dies his skeleton. Whatever is missing it makes itself, which can take many times as long as the rest of the tick. So a thread with the name `ahead` makes it before (`src/ahead.rs`): one piece after another and the nearest first, as `NeededSoon` of [`nvsim-game`](../../../crates/nvsim-game/README.md) says. `RunningGame` asks for the next piece after the ticks of a frame.
 
 - **No tick waits for the thread, and none comes out differently without it.** `RunningGame::made_in_ticks` counts what the ticks had to make themselves.
 - Whoever sends the player to a place far away says so with `RunningGame::expect` before. The thread then makes that place first, 16 cells in each piece, and `is_ready` says when a tick can bring somebody there without making anything itself. `Journey` of [nvengine-app](../nvengine-app) waits for it behind the loading screen.
