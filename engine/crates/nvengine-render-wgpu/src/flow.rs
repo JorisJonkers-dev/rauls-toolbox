@@ -33,12 +33,17 @@ const V_SYNC: SettingKey<bool> = SettingKey::new("window.v-sync");
 const AHEAD: usize = 2;
 
 /// The frames that the card has and may not have drawn yet, the oldest first. A window lends its next picture only when the card
-/// is done with an earlier one. Memory lends as many as one wants, so the frames would pile up before the card.
+/// is done with an earlier one, and a picture in memory does so since [`keep_the_card_near`] too.
 #[derive(Resource, Default)]
 // state: presentation
 struct Given(VecDeque<SubmissionIndex>);
 
-/// Adds the wait for the screen, and what [`draw_beside_the_game`] needs, which does nothing until then.
+/// Says that the app keeps the card near in every way that it draws, which [`keep_the_card_near`] adds and nothing removes.
+#[derive(Resource, Default)]
+// state: presentation
+struct KeptNear;
+
+/// Adds the wait for the screen, and what [`draw_beside_the_game`] and [`keep_the_card_near`] need, which does nothing until then.
 pub fn add(app: &mut App) {
     declare(app, [def()]);
     app.add_systems(Update, wait_for_the_screen);
@@ -99,6 +104,17 @@ fn wait_for_the_screen(settings: Res<'_, Settings>, mut windows: Query<'_, '_, &
     }
 }
 
+/// From now on the program waits for the card after it has a few frames, whether it draws beside the game or after it.
+/// A picture in memory needs it: nothing else would stop the frames from piling up before the card, and each of them
+/// keeps its memory until the card is done with it. A card without a graphics chip is slower than the program, so the
+/// frames would take all the memory of the machine.
+pub fn keep_the_card_near(app: &mut App) {
+    if let Some(drawing) = app.get_sub_app_mut(RenderApp) {
+        drawing.insert_resource(KeptNear);
+        drawing.insert_resource(Given::default());
+    }
+}
+
 /// From now on another thread draws while the game goes on, as in a window. It changes nothing when that is so already, and when the
 /// app draws nothing.
 ///
@@ -107,7 +123,11 @@ pub fn draw_beside_the_game(app: &mut App) {
     let Some(drawing) = app.get_sub_app_mut(RenderApp) else {
         return;
     };
-    drawing.insert_resource(Given::default());
+    // Frames that are under way stay noted: a new `Given` would forget them, and the card would have more than a few before it
+    // until they are done.
+    if drawing.world().get_resource::<Given>().is_none() {
+        drawing.insert_resource(Given::default());
+    }
     PipelinedRenderingPlugin.build(app);
     PipelinedRenderingPlugin.cleanup(app);
 }
@@ -130,7 +150,11 @@ pub fn draw_after_the_game(app: &mut App) {
         .pop()
         .flatten()
         .expect("the thread that draws has not stopped");
-    drawing.world_mut().remove_resource::<Given>();
+    // A window gives the wait up here, but a picture in memory keeps it: without it the frames would pile up before the card
+    // again as soon as the app draws after the game.
+    if drawing.world().get_resource::<KeptNear>().is_none() {
+        drawing.world_mut().remove_resource::<Given>();
+    }
     app.remove_sub_app(RenderExtractApp);
     app.insert_sub_app(RenderApp, drawing);
 }
@@ -162,9 +186,16 @@ fn give(mut given: ResMut<'_, Given>, queue: Res<'_, RenderQueue>) {
 
 #[cfg(test)]
 mod tests {
+    use bevy::app::SubApp;
     use nvengine_settings::SettingValue;
 
     use super::*;
+
+    /// Whether the app waits for the card after a few frames. Nothing is drawn for it.
+    fn waits(app: &App) -> bool {
+        app.get_sub_app(RenderApp)
+            .is_some_and(|drawing| drawing.world().get_resource::<Given>().is_some())
+    }
 
     #[test]
     fn a_window_waits_for_the_screen_until_the_player_says_no() {
@@ -184,5 +215,42 @@ mod tests {
         assert_eq!(shown(None), PresentMode::Fifo);
         assert_eq!(shown(Some(false)), PresentMode::Mailbox);
         assert_eq!(shown(Some(true)), PresentMode::Fifo);
+    }
+
+    /// A picture in memory waits for the card in every way that it draws, and a window only while another thread draws.
+    /// Nothing is drawn: only the switch itself is asked for.
+    #[test]
+    fn the_wait_for_the_card_stays_where_it_belongs_through_every_switch() {
+        let mut memory = App::new();
+        memory.add_plugins(bevy::app::TaskPoolPlugin::default());
+        memory.insert_sub_app(RenderApp, SubApp::new());
+        keep_the_card_near(&mut memory);
+        assert!(waits(&memory));
+        // While another thread draws, it has the app, so the wait cannot be asked for here.
+        draw_beside_the_game(&mut memory);
+        assert!(
+            memory.get_sub_app(RenderApp).is_none(),
+            "another thread has it"
+        );
+        draw_after_the_game(&mut memory);
+        assert!(
+            waits(&memory),
+            "a picture in memory goes on waiting for the card after it draws after the game"
+        );
+
+        let mut window = App::new();
+        window.add_plugins(bevy::app::TaskPoolPlugin::default());
+        window.insert_sub_app(RenderApp, SubApp::new());
+        assert!(!waits(&window));
+        draw_beside_the_game(&mut window);
+        assert!(
+            window.get_sub_app(RenderApp).is_none(),
+            "another thread has it"
+        );
+        draw_after_the_game(&mut window);
+        assert!(
+            !waits(&window),
+            "a window waits only while another thread draws"
+        );
     }
 }

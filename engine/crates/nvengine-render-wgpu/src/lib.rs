@@ -144,6 +144,8 @@ impl Plugin for BackendPlugin {
         turns::add(app);
         if let Target::Memory { width, height } = self.0 {
             picture::add(app, width, height);
+            // The frames cannot be handed over faster than the card draws, so their memory cannot pile up.
+            flow::keep_the_card_near(app);
         }
         app.init_resource::<Renderer>();
         app.world_mut()

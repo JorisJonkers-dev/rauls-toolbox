@@ -4,7 +4,8 @@
 //! tests that draw compare it.
 
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Once};
 use std::time::Duration;
 
 use bevy::app::{App, Last, PluginGroup};
@@ -372,11 +373,40 @@ fn stop_the_page(
     }
 }
 
+/// Ends the program when a fault of the renderer happens in a thread of one of the pools, which is set once.
+static END_AT_A_FAULT: Once = Once::new();
+
+/// Says that the renderer has told its fault, which only the program itself does before it ends at the panic of the fault.
+static THE_RENDERER_HAS_A_FAULT: AtomicBool = AtomicBool::new(false);
+
+/// A thread of one of the pools cannot reach the thread that waits for it, so without this a fault of the renderer in it
+/// would only stop the pictures and the program would wait for its answer forever. Only the renderer ends the program: the
+/// engine catches the panics of other parts on purpose (of a converter of assets, for example) and makes an error of them,
+/// so a panic ends nothing until the renderer has said its fault. The hook that was there before writes it, and then the
+/// program ends at once instead of hanging.
+fn end_at_a_fault() {
+    END_AT_A_FAULT.call_once(|| {
+        let hook = std::panic::take_hook();
+        std::panic::set_hook(Box::new(move |fault| {
+            hook(fault);
+            let is_main = std::thread::current()
+                .name()
+                .is_some_and(|name| name == "main");
+            if !is_main && THE_RENDERER_HAS_A_FAULT.load(Ordering::Relaxed) {
+                std::process::abort();
+            }
+        }));
+    });
+}
+
 /// Everything of the engine that is in a picture of a menu.
 fn engine([width, height]: [u32; 2], more: impl FnOnce(&mut App)) -> App {
+    end_at_a_fault();
     let mut app = App::new();
     // A fault of the renderer ends it here, and says what it is. Without this the pictures would only stop.
     app.insert_resource(RenderErrorHandler(|error, _, _| {
+        // The fault is said first, so that the program ends at its panic and at no other.
+        THE_RENDERER_HAS_A_FAULT.store(true, Ordering::Relaxed);
         panic!("the renderer has a fault: {}", error.description)
     }));
     app.add_plugins((EnginePlugins, AssetPlugins))
