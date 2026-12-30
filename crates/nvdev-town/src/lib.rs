@@ -12,7 +12,9 @@
 
 #![forbid(unsafe_code)]
 
+mod form;
 pub mod kit;
+mod letters;
 pub mod map;
 pub mod write;
 

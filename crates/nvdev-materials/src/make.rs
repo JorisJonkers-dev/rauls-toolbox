@@ -13,6 +13,7 @@ mod boards;
 mod cloth;
 mod ground;
 mod metal;
+mod rock;
 mod roofs;
 mod things;
 mod tiles;
@@ -98,6 +99,8 @@ pub(crate) fn surface(order: &Order) -> Surface {
         Kind::Wool => cloth::woven(&task, cloth::WOOL),
         Kind::Canvas => cloth::woven(&task, cloth::CANVAS),
         Kind::Leather => cloth::leather(&task),
+        Kind::Rock => rock::rock(&task),
+        Kind::CrackedMud => rock::mud(&task),
     }
 }
 

@@ -9,9 +9,9 @@ use std::path::Path;
 use nvdata_testkit::lod_bsa::BsaBuilder;
 
 use super::pictures::Pictures;
-use super::town::{Town, problems};
+use super::town::{Made, made};
 use super::{Tubes, model, records, views};
-use crate::kit::{Kit, Map, With};
+use crate::kit::{Kit, With};
 
 /// How the town is made.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -52,24 +52,20 @@ pub struct Written {
 ///
 /// # Errors
 ///
-/// Returns what is [wrong](problems) with the kits, a line for each problem.
+/// Returns what is [wrong](super::problems) with the kits, a line for each problem.
 pub fn files(kits: &[&dyn Kit], options: Options) -> Result<Written, Vec<String>> {
     let with = With {
         seed: options.seed,
         bodies: kits.iter().find_map(|kit| kit.bodies()).unwrap_or(&Tubes),
     };
-    let found = problems(kits, &with);
-    if !found.is_empty() {
-        return Err(found);
-    }
-    let mut town = Town::new(Map::tamarisk());
-    let mut pieces = Vec::new();
-    let mut brought = Vec::new();
-    for kit in kits {
-        pieces.extend((kit.ids()..).zip(kit.pieces(&with)));
-        brought.extend(kit.files());
-        let map = town.map().clone();
-        kit.place(&map, &mut town);
+    let Made {
+        pieces,
+        files: brought,
+        town,
+        wrong,
+    } = made(kits, &with);
+    if !wrong.is_empty() {
+        return Err(wrong);
     }
 
     let mut pictures = Pictures::default();
