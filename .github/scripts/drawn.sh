@@ -16,7 +16,7 @@ if [ "${1:-}" = all ] && ! has the_made_up_world_is_in_the_picture; then
   echo "::error title=Nothing was drawn::$results does not name the test that draws"
   exit 1
 fi
-if [ "${1:-}" = part ] && ! has 'drawn::'; then
+if [ "${1:-}" = part ] && ! has 'drawn::' && ! has the_made_up_world_is_in_the_picture; then
   echo "::error title=Nothing was drawn::$results names no test that draws"
   exit 1
 fi
