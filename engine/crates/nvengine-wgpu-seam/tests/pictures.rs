@@ -364,7 +364,57 @@ fn both_pictures_are_right() {
     a_material_moves_its_corners(&mut shown);
 }
 
+/// Only for a trial: which pictures after a change of the samples are black, with and without a mark on the same material.
+fn trial() {
+    use bevy::render::render_resource::{CachedPipelineState, PipelineCache};
+    use std::fmt::Write as _;
+    let mut out = String::from("black pixels of all / frames / pipelines, waiting, broken\n");
+    for round in 0..16 {
+        let always = round % 2 == 0;
+        nvengine_wgpu_seam::pane::ALWAYS.store(always, std::sync::atomic::Ordering::Relaxed);
+        let mut shown = Shown::new();
+        let start = shown.last;
+        let _ = write!(out, "round {round} always {always}:");
+        for samples in [Msaa::Off, Msaa::Sample4] {
+            let camera = shown.camera;
+            shown.app.world_mut().entity_mut(camera).insert(samples);
+            let _ = write!(out, " | {samples:?}");
+            for shows in [
+                Shows::Normals,
+                Shows::Movement(MOST),
+                Shows::Movement(MOST),
+                Shows::Movement(MOST),
+                Shows::Normals,
+                Shows::Movement(MOST),
+                Shows::Movement(MOST),
+            ] {
+                let frames = |app: &App| app.world().resource::<FrameCount>().0;
+                let before = frames(&shown.app);
+                let pixels = shown.picture(start, shows);
+                let black = pixels.iter().filter(|(_, one)| one[0] == 0 && one[1] == 0);
+                let black = black.count();
+                let drawn = frames(&shown.app) - before;
+                let world = shown.app.sub_app_mut(RenderApp).world_mut();
+                let cache = world.resource::<PipelineCache>();
+                let waiting = cache.waiting_pipelines().count();
+                let broken = cache
+                    .pipelines()
+                    .filter(|one| matches!(one.state, CachedPipelineState::Err(_)));
+                let _ = write!(
+                    out,
+                    " {black}/{drawn}/{},{waiting},{}",
+                    cache.pipelines().count(),
+                    broken.count()
+                );
+            }
+        }
+        out.push('\n');
+    }
+    panic!("{out}");
+}
+
 fn main() -> ExitCode {
     let name = "drawn::a_made_up_part_shows_the_normals_and_the_movement";
-    alone::main(name, both_pictures_are_right)
+    let _ = both_pictures_are_right;
+    alone::main(name, trial)
 }

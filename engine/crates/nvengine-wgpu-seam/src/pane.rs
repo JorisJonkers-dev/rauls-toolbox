@@ -134,6 +134,9 @@ impl Material for Pane {
     }
 }
 
+/// Only for a trial: marks the material as changed each time.
+pub static ALWAYS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
 /// The mark of the pane.
 #[derive(Component)]
 // state: presentation
@@ -166,7 +169,12 @@ fn show(
     let reach = Vec4::splat(reach);
     if let Some((material, mut visibility)) = panes.iter_mut().next() {
         *visibility = Visibility::Visible;
-        if let Some(mut pane) = materials.get_mut(&material.0) {
+        let same = materials
+            .get(&material.0)
+            .is_some_and(|pane| pane.reach == reach);
+        if (!same || ALWAYS.load(std::sync::atomic::Ordering::Relaxed))
+            && let Some(mut pane) = materials.get_mut(&material.0)
+        {
             pane.reach = reach;
         }
         return;

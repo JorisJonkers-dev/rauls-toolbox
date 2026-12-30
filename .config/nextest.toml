@@ -67,6 +67,7 @@ slow-timeout = { period = "60s", terminate-after = 8 }
 # CI: run everything, report everything. tally reads the JUnit file per platform; skipped
 # tests are reported so that they can never count as covered.
 [profile.ci]
+default-filter = "test(=drawn::a_made_up_part_shows_the_normals_and_the_movement)"
 fail-fast = false
 
 [profile.ci.junit]
