@@ -54,7 +54,30 @@ pub fn add(app: &mut App) {
         render
             .insert_resource(shaders)
             .add_systems(Render, count.in_set(RenderSystems::Cleanup));
+        render.add_systems(Render, measure.in_set(RenderSystems::Cleanup));
     }
+}
+
+/// Measurement for one run: how much the card holds, every ten frames.
+fn measure(device: Res<'_, RenderDevice>, mut frames: Local<'_, usize>) {
+    let frame = *frames;
+    *frames += 1;
+    if frame % 10 != 0 {
+        return;
+    }
+    let report = device.wgpu_device().generate_allocator_report();
+    let card = report.map_or("none".to_owned(), |report| {
+        format!("{}B in {} blocks", report.total_allocated_bytes, report.blocks.len())
+    });
+    let process = std::fs::read_to_string("/proc/self/status")
+        .ok()
+        .and_then(|status| {
+            status
+                .lines()
+                .find(|line| line.starts_with("VmRSS:"))
+                .and_then(|line| line.split_whitespace().nth(1).map(str::to_owned))
+        });
+    eprintln!("measure frame={frame} card={card} process={process:?}kB");
 }
 
 /// Grass and trees come a few hundred at a time, so a picture is not whole until all of them are there. Those of a game grow over
