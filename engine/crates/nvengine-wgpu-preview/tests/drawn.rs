@@ -41,6 +41,13 @@ const TESTS: &[(&str, fn())] = &[
     }),
     ("drawn::the_preview_is_the_picture_of_the_game", same),
     ("drawn::nothing_stays_after_the_page_is_left", leaves),
+    ("drawn::off_nothing", || changes(0)),
+    ("drawn::off_grouped", || changes(0)),
+    ("drawn::off_joined", || changes(0)),
+    ("drawn::off_turns", || changes(0)),
+    ("drawn::off_thread", || changes(0)),
+    ("drawn::off_lamps", || changes(0)),
+    ("drawn::off_all", || changes(0)),
     (
         "drawn::one_picture_of_the_world_in_a_frame_and_none_without_an_option",
         one,

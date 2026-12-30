@@ -139,9 +139,15 @@ impl Plugin for BackendPlugin {
         ground::add(app, &backend);
         shot::add(app);
         flow::add(app);
-        grouped::add(app);
-        joined::add(app);
-        turns::add(app);
+        if !off("grouped") {
+            grouped::add(app);
+        }
+        if !off("joined") {
+            joined::add(app);
+        }
+        if !off("turns") {
+            turns::add(app);
+        }
         if let Target::Memory { width, height } = self.0 {
             picture::add(app, width, height);
         }
@@ -153,7 +159,17 @@ impl Plugin for BackendPlugin {
 
     fn finish(&self, app: &mut App) {
         light::ask_the_card(app);
-        draw::ask_the_card(app);
-        flow::draw_on_one_thread(app);
+        if !off("cards") {
+            draw::ask_the_card(app);
+        }
+        if !off("thread") {
+            flow::draw_on_one_thread(app);
+        }
     }
+}
+
+/// Only for a trial: whether the test that runs leaves this part out.
+pub(crate) fn off(name: &str) -> bool {
+    std::env::args()
+        .any(|word| word.ends_with(&format!("off_{name}")) || (word.ends_with("off_all")))
 }
