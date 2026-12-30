@@ -136,6 +136,7 @@ paths = [
     "engine/crates/nvengine-wgpu-far/",
     "engine/crates/nvengine-wgpu-particles/",
     "engine/crates/nvengine-wgpu-plants/",
+    "engine/crates/nvengine-wgpu-preview/",
     "engine/crates/nvengine-wgpu-screen/",
     "engine/crates/nvengine-wgpu-seam/",
     "engine/crates/nvengine-wgpu-water/",

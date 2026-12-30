@@ -19,9 +19,11 @@ One line per page, sorted by title.
 - [Engines, saved versions and stable points](engines-and-versions.md): save and restore versions of a Profile and mark a stable point (`raul profile versions`, `raul profile stable`); get, change and remove versions of the engine nv-rs (`raul engine update`, `rollback`, `remove`, `channel`).
 - [Feature catalogues](feature-catalogues.md): list what each program must do, tag the tests that prove it, and count how far each product is.
 - [Finding the game and the Toolbox settings](game-discovery.md): find the game copies on this machine, check the free space, and keep the folders Raul needs (`raul game find`, `raul game space`, `raul config`).
+- [Fire, smoke and dust in the engine](engine-particles.md): camp fires burn, chimneys smoke and dust hangs in the light, as the files of the game or of a mod say.
 - [Game display and options settings](game-settings.md): show and change a Profile's display settings and game options in the INI files the game reads (`raul settings display`, `raul settings game`).
 - [Generating LOD](lod-generation.md): build the distant view (terrain, water, objects, trees) for a Profile, or for plugins in a folder, with `raul lod`.
 - [Graphics of the engine](graphics.md): see what the new engine draws today, what it will draw, and how its two looks, Original and Enhanced, are meant.
+- [Grass and trees in the engine](engine-plants.md): grass grows where the files of the game say it, gusts of wind run through it, and trees sway.
 - [Import from Mod Organizer 2](mo2-import.md): build a new Instance from one Mod Organizer 2 profile, and bring over its custom executables, without writing to the MO2 instance.
 - [Installer packages](installer-packages.md): install an MPI package with `raul ttw install`, in a safe order, with a check before the first write and a marker for an unfinished install.
 - [Installing a Mod from an archive](mod-install.md): install a Mod from a zip, 7z, rar or tar archive (or a folder) into a Profile, with FOMOD installers, and undo it.
@@ -32,9 +34,11 @@ One line per page, sorted by title.
 - [Mod lists and Nexus collections](mod-lists-and-collections.md): read, plan, export, get and install a Mod list or a Nexus collection with `raul modlist`.
 - [Names in an archive](archive-names.md): one rule spells the path of every file of a BSA archive, in every reader of `nvdata-bsa`, and `get_bsa_file_sizes` reads through the same reader.
 - [Overwrite and sweep](overwrite-folder.md): take what a program wrote into the Staging tree into the Overwrite folder, then keep it, give it to a Mod or delete it.
+- [People who look as their records say](engine-people.md): a person of a plugin has the face, the hair, the eyes, the clothes and the height of the records, in the engine.
 - [Pinned tools](pinned-tools.md): list, fetch, verify, trust and run the external tools and data files that `tools.lock.toml` pins, each checked by SHA-256, with `raul tools`; make the small add-on Mods of Raul with `raul addons`.
 - [Placing a profile for a launch](profile-launch.md): place a Profile in a Wine prefix before a launch, collect afterwards, edit its switches.
 - [Playing a mod in a test](playing-a-mod-in-a-test.md): play your own code mod in a small made-up world, tick by tick, without the game and without a window, and say what has to come out.
+- [Previews of the graphics options](graphics-previews.md): see beside each option of the picture what it does, drawn by the engine itself, with the old value and the new one side by side.
 - [Raul's window](desktop-window.md): a window (`raul-desktop`) with the pages of Raul over the same jobs as the commands, to be built from source today: its pages work on your own Instance, from the first setup over the mods and the load order to LOD and playing.
 - [Reading textures](texture-reading.md): every kind of DDS texture that a pack for the two games can hold is read, with all its sizes and all six sides of a cube, by the tools and by the engine.
 - [Run logs](run-logs.md): show, filter and count what the programs wrote while they ran, with `raul logs`.

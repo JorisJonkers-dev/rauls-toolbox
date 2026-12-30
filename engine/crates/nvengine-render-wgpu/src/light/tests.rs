@@ -2,6 +2,7 @@
 
 //! The systems without a graphics card: what they make is read from the entities.
 
+use bevy::ecs::query::Added;
 use nvdata_resolve::FormId;
 use nvengine_render::place::{FogState, SpotState};
 use nvengine_render::{RenderBackend, SceneFrame};
@@ -136,24 +137,71 @@ fn a_lamp_that_becomes_a_spot_is_no_bulb_any_more() {
     assert_eq!((lamps.len(), lamps[0].2), (1, [true, false]));
 }
 
+/// A part finds the lights by their marks, and switches on what Bevy has for them, once.
+#[test]
+fn what_a_part_switches_on_stays_when_a_light_changes() {
+    type New<T> = (With<T>, Added<T>);
+    let part = |mut suns: Query<'_, '_, &mut DirectionalLight, New<SceneSun>>,
+                mut bulbs: Query<'_, '_, &mut PointLight, New<SceneLamp>>,
+                mut spots: Query<'_, '_, &mut SpotLight, New<SceneLamp>>| {
+        for mut sun in &mut suns {
+            sun.contact_shadows_enabled = true;
+        }
+        for mut lamp in &mut bulbs {
+            lamp.contact_shadows_enabled = true;
+        }
+        for mut lamp in &mut spots {
+            lamp.contact_shadows_enabled = true;
+        }
+    };
+    let mut lighting = Lighting::new();
+    lighting.app.add_systems(Update, part.in_set(PartSystems));
+    for step in [1.0, 2.0, 3.0] {
+        lighting.frame(|frame| {
+            set(frame, 1, lamp(step));
+            set(frame, 2, cone(step / 4.0));
+            frame.place.light = Some(LightState {
+                from: Vec3::X,
+                direct: Vec3::splat(step),
+                around: Vec3::ZERO,
+            });
+        });
+        let world = lighting.app.world_mut();
+        let sun = world.query::<&DirectionalLight>().single(world).unwrap();
+        let is = (sun.illuminance, sun.contact_shadows_enabled);
+        assert_eq!(is, (step, true));
+        let bulb = world.query::<&PointLight>().single(world).unwrap();
+        assert_eq!((bulb.range, bulb.contact_shadows_enabled), (step, true));
+        let spot = world.query::<&SpotLight>().single(world).unwrap();
+        let is = (spot.outer_angle, spot.contact_shadows_enabled);
+        assert_eq!(is, (step / 8.0, true));
+    }
+}
+
 #[test]
 fn every_value_of_a_lamp_reaches_bevy() {
-    let (light, place) = bulb(&lamp(4.0));
+    let (light, place) = bulb(&lamp(4.0), PointLight::default());
     // A colour below 0 stays there: such a lamp takes light away.
     assert_eq!(light.color, Color::linear_rgb(0.5, -0.25, 2.0));
     assert!((light.intensity / 4.0 / PI - LampState::WHITE).abs() < 0.01);
     assert_eq!((light.range, light.radius), (4.0, 1.5));
     assert!(!light.shadow_maps_enabled);
     assert_eq!(place.translation, Vec3::X);
-    assert_eq!(spot(&lamp(4.0)).map(|_| ()), None);
+    assert_eq!(spot(&lamp(4.0), SpotLight::default()).map(|_| ()), None);
 
-    let (light, place) = spot(&cone(1.0)).unwrap();
+    let (light, place) = spot(&cone(1.0), SpotLight::default()).unwrap();
     assert_eq!((light.range, light.radius), (4.0, 1.5));
     assert!(light.shadow_maps_enabled);
     assert!((light.outer_angle - 0.5).abs() < 1e-6 && light.inner_angle < light.outer_angle);
     assert!(place.forward().distance(Vec3::NEG_Y) < 1e-6);
     // Bevy has no cone that is wider than half a ball.
-    assert!(spot(&cone(6.0)).unwrap().0.outer_angle < PI / 2.0);
+    assert!(
+        spot(&cone(6.0), SpotLight::default())
+            .unwrap()
+            .0
+            .outer_angle
+            < PI / 2.0
+    );
 }
 
 #[test]
@@ -163,7 +211,7 @@ fn the_light_of_a_room_takes_the_place_of_the_other_one_and_throws_no_shadow() {
     let plain = lighting.sun();
     let around = |lighting: &Lighting| lighting.app.world().resource::<ViewValues>().around;
     assert_eq!((plain.0, plain.2), (SUN, false));
-    assert_eq!(around(&lighting), Vec3::splat(SKY * OF_A_SKY));
+    assert_eq!(around(&lighting), Vec3::splat(SKY * LightState::OF_A_SKY));
 
     let light = LightState {
         from: Vec3::X,
@@ -178,7 +226,7 @@ fn the_light_of_a_room_takes_the_place_of_the_other_one_and_throws_no_shadow() {
 
     lighting.frame(|frame| frame.place.light = None);
     assert_eq!(lighting.sun(), plain);
-    assert_eq!(around(&lighting), Vec3::splat(SKY * OF_A_SKY));
+    assert_eq!(around(&lighting), Vec3::splat(SKY * LightState::OF_A_SKY));
 }
 
 #[test]

@@ -10,7 +10,8 @@ Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-s
 | `Person`, `PlayedBy`, `LooksUp` | A person of the simulation: the reference that is their body, who plays them, and how far up they look. The `Transform` beside them is where the feet are in this frame and how the body is turned. |
 | `PersonMirror` | Shows the rows of [nvsim-actors](../../../crates/nvsim-actors) |
 | `Does`, `Way`, `Moving` | What a person does: they stand, walk, run, jump, are in the air or land. `Moving` is the component that remembers it. |
-| `FilesOfPeople`, `PersonFiles`, `MoveFiles` | Resource: which skeleton, animations and models everybody has |
+| `LooksPlugin` | Reads from the records of everybody who is near which files they consist of |
+| `FilesOfPeople`, `PersonFiles`, `MoveFiles` | Resource: which skeleton, animations and models everybody has, and how large they are |
 | `Posed`, `Rig` | The pose of a person in this frame, with their files and their skeleton, for whoever draws them |
 | `Figure`, `FigureShapes` | A plain figure for everybody whose skin is not there: the shapes of its two parts as points and triangles, and where they are in this frame |
 | `Bystanders` | Resource: the people of the plugins who are near, as long as the simulation moves nobody but the players |
@@ -92,7 +93,13 @@ A pose follows from the rows of a person and from nothing else. There are four s
 
 ### Which files
 
-`FilesOfPeople` has the files of everybody, and other ones for single people. **It is empty until somebody fills it**, and then everybody is a plain `Figure`. That will be whoever reads the records of a person. Nothing here knows how a file or a bone of the game is called.
+`FilesOfPeople` has the files of everybody. Three things can give them, and the first that says something of a person counts:
+
+1. `own`, for whoever wants somebody to look otherwise than their records say.
+2. `of_records`, which `LooksPlugin` fills from the records of everybody who is near. See [below](#from-the-records-to-the-files).
+3. `others`, for everybody who has none of the two.
+
+Somebody without any of them is a plain `Figure`.
 
 ```rust
 let moves = MoveFiles {
@@ -114,6 +121,27 @@ A movement whose animation is missing, damaged or made for other bones has the n
 | A landing | Standing |
 
 The log names all of them in one line, once for each set of files. People with the same `MoveFiles` share one `Rig`, and its files are loaded once.
+
+### From the records to the files
+
+`src/looks/` turns what [nvsim-actors](../../../crates/nvsim-actors) reads from the records into the files of a person. The claims are those of [looks-of-a-person](../../../specs/actors/looks-of-a-person.md).
+
+| Of a person | Comes from | What is changed in the file |
+| --- | --- | --- |
+| The skeleton | The model of their own record or of their template. Without one, and for the marker without bones that some records name, the usual one | |
+| The movements | The folder beside the skeleton: first what it has for men, women or children alone, then what it has for everybody | |
+| The body and the hands | The race, for each sex, unless clothes cover the place | The texture of the race, and the colour of the skin |
+| The head, the eyes, the mouth | The race | The texture of the race or of the eyes, the shape of the face, and for the skin its colour |
+| The hair | Their own record. It is not there under what covers the hair | Its texture, the colour of their hair, the shape of the face, and the shape that fits under a hat |
+| A beard, brows and more | Their own record, with everything that such a part names | The colour of the hair and the shape of the face |
+| The clothes | What they carry: `worn` of nvsim-actors says what of it is on them | Textures of the record, and on skin that is seen the texture and the colour of who wears it. What is worn on the head has the shape of the face |
+| How tall they are | Their own height times that of the race | |
+
+- **One place has the names that no record says**: `src/looks/names.rs`. That is the names of the movements, of the bone of the head, of the two shapes of a hair and of the files beside a model. The files of both games have these names (`[observed]`). What the game does with each of them is a `[hypothesis]`, and two observation requests wait for it. Such a file is only asked for when it is there, so a wrong name costs what it stands for and nothing else.
+- **A file that a record names and that is not there** is asked for, and is the usual magenta cube.
+- **A person is read once.** When their reference gets another object, or another game begins, they are read again. What somebody takes from a person or gives them does not change their clothes yet.
+- **Two people who look the same** have the same `PersonFiles` in memory.
+- Somebody without a race has no files, because the body comes from it.
 
 ### For whoever draws people
 

@@ -7,7 +7,7 @@ Files of the game as engine assets. The engine gets every file from here, and no
 | `AssetPlugins` | The one plugin group of this crate. It adds Bevy's `AssetPlugin`, `ImagePlugin` and `MeshPlugin` too, so no other crate does. |
 | `Layers`, `AssetSource` | Where the files are, and the reader of them. It opens a file by its path in the game and names the mod that provides it. |
 | `GameFiles` | Resource: the `AssetSource` of the running game. The program puts it in before the first asset is loaded. |
-| `AssetLoader` | System parameter: gives a handle for a path, always |
+| `AssetLoader` | System parameter: gives a handle for a path, always. `put` gives a path an asset that code made, as long as somebody holds the handle |
 | `Converter`, `ConverterPlugin` | Turns the bytes of one file format into an asset. One file per format in `src/convert/`, one line in `AssetPlugins`. |
 | `EngineAsset` | What an asset type needs to be loaded: its uses, the placeholder for each, and what is made of it on the way in |
 | `Model`, `Part`, `Look` | What is seen of a model: parts with a mesh, a texture and the way they are drawn |
@@ -81,6 +81,7 @@ A figure is a person or a creature. Its parts come from different files that nam
 | `SkinnedModel` | From a `.nif`: the same `Part`s as a `Model`, with four bones and weights for each corner |
 | `Animation` | From a `.kf`: the ways of the bones, with `start`, `stop`, `frequency`, `repeat` and `marks` |
 | `Fit`, `PartFit` | A `SkinnedModel` on a `Skeleton`: for each part the numbers of its bones and their bind matrices |
+| `FaceShapes`, `FaceColours` | From an `.egm` and an `.egt`: what the numbers of a face do to the corners of a model and to the colours of a skin |
 | `Moves` | An `Animation` on a `Skeleton`: which bones it moves |
 | `Matcher` | System parameter: makes `Fit` and `Moves` and tells the report which names do not fit |
 | `Pose`, `Place` | One place for each bone, beside the bone above it, with the axes and the unit of `nvengine_world::axes` |
@@ -100,8 +101,18 @@ A figure is a person or a creature. Its parts come from different files that nam
 
 - A note has the path and the mod of the model or the animation, the skeleton and the first names. A file gets one note.
 - A part without a skin hangs from its node by the same rule, and gets a note only when no node above it is a bone either.
-- A bone that an animation does not move keeps the place that the pose had before: that of rest, or that of the animation that was played on it first.
+- A bone that an animation does not move keeps the place that the pose had before: that of rest, or that of the animation that was played on it first. The bone that carries the way of a figure is at the origin instead, when only the bone below it has a track. A person of the games would stand a metre too high otherwise, and turned to the side.
 - What the game does with such names is not known, so all of this is a choice: `[hypothesis]`.
+
+### Faces
+
+- `FaceShapes::on` gives the mesh of one person: each number moves the corners that its shape names, by the amounts of the file. The light falls on the new shape, and corners that lie on each other keep one direction, so no seam opens. With zeros alone, or with a file for another model, there is no new mesh.
+- `FaceColours::picture` gives a small picture that says how much stronger or weaker the colours of the skin are. A step of 255 in the file is a full colour, and the picture reaches half of one to each side.
+- A part without a skin hangs from the bone that its file names, or from the head when `SkinnedModel::fit` is told that it is worn there. On the head its places count from the bone, and it is turned as the figure stands and not as the bone is, unless its file has turned it like the bone already.
+- What the corners of a hair store in the place of a colour is none, and it does not reach the mesh: `[hypothesis]`, claim C26.
+- What closes a body where a limb came off is not in the picture of a whole one: `[hypothesis]`, claim C18.
+
+The claims are those of [face-files](../../../specs/faces/face-files.md) and C13, C18, C23, C24 and C26 of [looks-of-a-person](../../../specs/actors/looks-of-a-person.md).
 
 ### What comes out of it
 

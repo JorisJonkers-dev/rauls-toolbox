@@ -9,8 +9,9 @@ notes = "How the set is tested, its numbers, its order and its sources: docs/res
 id = "particles"
 title = "Plays smoke, fire, dust and sparks from the models that hold them"
 aliases = ["rendering.features.effects"]
-status = "missing"
-notes = "Original: models hold particle systems with emitters, colours over time and strips [documented] NifTools nif.xml. RTX: particles are traced [documented] New Vegas RTX README. Needs: rendering.scene.static_meshes, rendering.materials.transparency."
+status = "partial"
+notes = "Original: models hold particle systems with emitters, colours over time and strips [documented] NifTools nif.xml. RTX: particles are traced [documented] New Vegas RTX README. Built: systems of squares and of strips move by their file, a seed and an age, and are drawn with the light and the fog of the place, in an example with a made-up village. Missing: particles that are models of their own, textures that move on them, and a program that plays a game. Needs: rendering.scene.static_meshes, rendering.materials.transparency."
+evidence = ["engine/crates/nvengine-wgpu-particles/tests/drawn.rs#fn particles_are_drawn"]
 
 [[item]]
 id = "glowing_shapes"
@@ -73,9 +74,8 @@ notes = "Original: a body has parts that can be torn off or burst, each with deb
 [[item]]
 id = "attached_effects"
 title = "Adds small effects to the places that a model marks for them"
-status = "deferred"
-reason = "Later: looks only."
-notes = "Original: such an effect has a number, and a limit for all of its kind together [documented] record layout ADDN. Needs: rendering.effects.particles."
+status = "partial"
+notes = "Original: such an effect has a number, and a limit for all of its kind together [documented] record layout ADDN. Built: a node with a number brings the model of the record with that number, and all of its kind share the limit. Missing: whether the game pairs them like that (request addon-node-index), and a program that plays a game. Needs: rendering.effects.particles."
 
 [[item]]
 id = "effects_by_mods"

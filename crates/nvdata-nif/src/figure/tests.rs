@@ -113,6 +113,7 @@ fn figure() -> Figure {
                 ..FigurePart::default()
             },
         ],
+        hangs_from: Some("Made Hook".to_owned()),
         left_out: Vec::new(),
     }
 }

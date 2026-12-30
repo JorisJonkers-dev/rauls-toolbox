@@ -20,6 +20,8 @@ use crate::{NotDeclared, Owner, SettingDef, SettingDefs, SettingKey, SettingType
 /// Where nobody chose anything, a setting has its default, or the value that a preset gave it
 /// ([`Settings::give`]).
 ///
+/// A value can also be tried ([`Settings::try_out`]): it is in force and nobody chose it, until it is taken or dropped.
+///
 /// What a file has and what cannot count now is kept as it is ([`Settings::left_aside`]), so the
 /// file loses nothing that the player did not change.
 #[derive(Resource, Debug, Clone, Default)]
@@ -30,6 +32,11 @@ pub struct Settings {
     chosen: BTreeMap<String, SettingValue>,
     /// What a preset gives in the place of a default. Every value fits, and none is in the file.
     given: BTreeMap<String, SettingValue>,
+    /// What somebody only looks at. Every value fits, and none is in the file. Nothing in the place of a value: how it is without
+    /// a choice.
+    tried: BTreeMap<String, Option<SettingValue>>,
+    /// The setting that has its value from before for a moment, although another one is tried.
+    held: Option<String>,
     /// The value of every setting.
     in_force: BTreeMap<String, SettingValue>,
     /// What the file of the player has and what does not count.
@@ -151,15 +158,122 @@ impl Settings {
     /// The value that somebody chose, or else the given one or the default.
     #[must_use]
     pub fn chosen(&self, name: &str) -> Option<&SettingValue> {
-        let given = || self.given.get(name);
-        let default = || self.defs.get(name).map(|def| &def.setting.default);
-        self.chosen.get(name).or_else(given).or_else(default)
+        self.chosen.get(name).or_else(|| self.unchosen(name))
     }
 
     /// Whether somebody chose a value, also when it is that of the default. A given one is not chosen.
     #[must_use]
     pub fn is_chosen(&self, name: &str) -> bool {
         self.chosen.contains_key(name)
+    }
+
+    /// The value where nobody chose one: the given one or the default.
+    fn unchosen(&self, name: &str) -> Option<&SettingValue> {
+        let default = || self.defs.get(name).map(|def| &def.setting.default);
+        self.given.get(name).or_else(default)
+    }
+
+    /// The value that a page shows: the one that is tried, or else the chosen one.
+    #[must_use]
+    pub fn shown(&self, name: &str) -> Option<&SettingValue> {
+        match self.tried.get(name) {
+            Some(Some(value)) => Some(value),
+            Some(None) => self.unchosen(name),
+            None => self.chosen(name),
+        }
+    }
+
+    /// The names of the settings of which another value is tried now.
+    pub fn tried(&self) -> impl ExactSizeIterator<Item = &str> {
+        self.tried.keys().map(String::as_str)
+    }
+
+    /// Whether a value of this setting can be tried: it belongs to the player and counts at once.
+    #[must_use]
+    pub fn can_try(&self, name: &str) -> bool {
+        self.defs.get(name).is_some_and(is_free)
+    }
+
+    /// Puts a value in force without choosing it, so the file of the player stays as it is. One that is the chosen value ends
+    /// the trial.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`NotSet`] like [`Settings::give`].
+    pub fn try_out(&mut self, name: &str, value: SettingValue) -> Result<(), NotSet> {
+        self.fits_now(name, Some(&value))?;
+        if self.chosen(name) == Some(&value) {
+            self.tried.remove(name);
+        } else {
+            self.tried.insert(name.to_owned(), Some(value));
+        }
+        self.renew(name);
+        Ok(())
+    }
+
+    /// Tries how it is without a choice, with the given value or the default. Taking that is a [`Settings::reset`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`NotSet`] like [`Settings::give`].
+    pub fn try_reset(&mut self, name: &str) -> Result<(), NotSet> {
+        self.fits_now(name, None)?;
+        if self.is_chosen(name) {
+            self.tried.insert(name.to_owned(), None);
+        } else {
+            self.tried.remove(name);
+        }
+        self.renew(name);
+        Ok(())
+    }
+
+    /// For as long as this names a setting, the value from before is in force for it, although another one is tried. So a
+    /// picture of before can be drawn while a page shows the new value.
+    pub fn hold_before(&mut self, name: Option<&str>) {
+        if self.held.as_deref() == name {
+            return;
+        }
+        if let Some(last) = std::mem::replace(&mut self.held, name.map(str::to_owned)) {
+            self.renew(&last);
+        }
+        if let Some(name) = name {
+            self.renew(name);
+        }
+    }
+
+    /// Everything that is tried is chosen from now on.
+    pub fn take_tried(&mut self) {
+        self.hold_before(None);
+        for (name, value) in std::mem::take(&mut self.tried) {
+            self.aside.remove(&name);
+            match value {
+                Some(value) => self.chosen.insert(name, value),
+                None => self.chosen.remove(&name),
+            };
+            self.choices += 1;
+        }
+    }
+
+    /// Nothing is tried any more, and every setting has the value from before.
+    pub fn drop_tried(&mut self) {
+        self.hold_before(None);
+        for name in std::mem::take(&mut self.tried).into_keys() {
+            self.renew(&name);
+        }
+    }
+
+    /// Puts in force what counts now of a setting that can be tried: the value from before while it is held, or else what a page
+    /// shows.
+    fn renew(&mut self, name: &str) {
+        let is_held = self.held.as_deref() == Some(name);
+        let value = if is_held {
+            self.chosen(name)
+        } else {
+            self.shown(name)
+        };
+        if let Some(value) = value.cloned().filter(|_| self.can_try(name)) {
+            self.put_in_force(name, value);
+        }
     }
 
     /// A number that rises whenever a value comes into force. Who has to do something for a new
@@ -188,6 +302,7 @@ impl Settings {
         })?;
         let takes_effect = def.takes_effect;
         self.aside.remove(name);
+        self.tried.remove(name);
         self.chosen.insert(name.to_owned(), value.clone());
         Ok(self.changed(name, value, takes_effect))
     }
@@ -203,29 +318,29 @@ impl Settings {
     /// Returns [`NotSet`] when there is no such setting, when it does not take this value, and when it is not one of the
     /// player that counts at once: nothing given may wait, or change a game.
     pub fn give(&mut self, name: &str, value: Option<SettingValue>) -> Result<(), NotSet> {
-        let def = self.defs.get(name);
-        let def = def.ok_or_else(|| NotSet::Unknown(name.to_owned()))?;
-        let fits = if def.owner == Owner::Game || def.takes_effect != TakesEffect::AtOnce {
-            let reason = "it is given only to a setting of the player that counts at once";
-            Err(reason.to_owned())
-        } else {
-            value.as_ref().map_or(Ok(()), |value| def.accepts(value))
-        };
-        fits.map_err(|reason| NotSet::DoesNotFit {
-            name: name.to_owned(),
-            reason,
-        })?;
-        let default = def.setting.default.clone();
+        self.fits_now(name, value.as_ref())?;
         match value {
             Some(value) => self.given.insert(name.to_owned(), value),
             None => self.given.remove(name),
         };
-        if !self.is_chosen(name) {
-            let given = self.given.get(name);
-            let now = given.unwrap_or(&default).clone();
-            self.put_in_force(name, now);
-        }
+        self.renew(name);
         Ok(())
+    }
+
+    /// Whether a value can be put in force here and now without a choice.
+    fn fits_now(&self, name: &str, value: Option<&SettingValue>) -> Result<(), NotSet> {
+        let def = self.defs.get(name);
+        let def = def.ok_or_else(|| NotSet::Unknown(name.to_owned()))?;
+        let fits = if is_free(def) {
+            value.map_or(Ok(()), |value| def.accepts(value))
+        } else {
+            let reason = "it is given only to a setting of the player that counts at once";
+            Err(reason.to_owned())
+        };
+        fits.map_err(|reason| NotSet::DoesNotFit {
+            name: name.to_owned(),
+            reason,
+        })
     }
 
     /// Goes back to the given value or the default, and says when it counts.
@@ -240,6 +355,7 @@ impl Settings {
         let value = self.given.get(name).unwrap_or(&def.setting.default);
         let value = value.clone();
         self.aside.remove(name);
+        self.tried.remove(name);
         self.chosen.remove(name);
         Ok(self.changed(name, value, takes_effect))
     }
@@ -320,6 +436,7 @@ impl Settings {
     /// Takes what the file of the player has, in place of everything that the player chose before.
     /// Every value is in force from now on, because this is the start of the engine.
     pub(crate) fn take_in(&mut self, file: Table) {
+        self.tried.clear();
         for def in self.defs.iter().filter(|def| def.owner == Owner::Player) {
             self.chosen.remove(def.name());
             let given = self.given.get(def.name());
@@ -382,6 +499,11 @@ fn file_value(value: &SettingValue) -> Value {
         SettingValue::Integer(number) => Value::Integer(*number),
         SettingValue::Text(text) => Value::String(text.clone()),
     }
+}
+
+/// Whether a value can count here and now without a choice of the player.
+fn is_free(def: &SettingDef) -> bool {
+    def.owner == Owner::Player && def.takes_effect == TakesEffect::AtOnce
 }
 
 #[cfg(test)]
@@ -460,6 +582,107 @@ mod tests {
         settings.set("test.lamps", on).unwrap();
         assert_eq!(settings.reset("test.lamps"), Ok(TakesEffect::AtOnce));
         assert!(!settings.get(LAMPS));
+    }
+
+    #[test]
+    fn a_tried_value_is_in_force_and_nobody_chose_it() {
+        let (on, off) = (SettingValue::Bool(true), SettingValue::Bool(false));
+        let mut settings = settings();
+        let (seen, choices, file) = (
+            settings.revision(),
+            settings.choices(),
+            settings.for_the_file(),
+        );
+        settings.try_out("test.lamps", on.clone()).unwrap();
+        assert!(settings.get(LAMPS) && !settings.get_chosen(LAMPS));
+        assert_eq!(settings.shown("test.lamps"), Some(&on));
+        // A preset that gives another value meanwhile does not end the trial.
+        settings.give("test.lamps", Some(off.clone())).unwrap();
+        assert!(settings.get(LAMPS));
+        assert_eq!(settings.revision(), seen + 1);
+        settings.drop_tried();
+        assert!(!settings.get(LAMPS) && settings.tried().len() == 0);
+        assert_eq!(
+            (settings.choices(), settings.for_the_file()),
+            (choices, file)
+        );
+        // Back to the value from before is no trial any more.
+        settings.try_out("test.lamps", on.clone()).unwrap();
+        settings.try_out("test.lamps", off).unwrap();
+        assert_eq!(settings.tried().len(), 0);
+
+        settings.try_out("test.lamps", on).unwrap();
+        settings.take_tried();
+        assert!(settings.get_chosen(LAMPS) && settings.is_chosen("test.lamps"));
+        assert_eq!(settings.choices(), choices + 1);
+        settings.drop_tried();
+        assert!(settings.get(LAMPS));
+    }
+
+    #[test]
+    fn going_back_to_the_default_can_be_tried_too() {
+        let (on, off) = (SettingValue::Bool(true), SettingValue::Bool(false));
+        let mut settings = settings();
+        settings.set("test.lamps", on.clone()).unwrap();
+        settings.try_reset("test.lamps").unwrap();
+        assert_eq!(settings.shown("test.lamps"), Some(&off));
+        assert!(!settings.get(LAMPS) && settings.get_chosen(LAMPS));
+        settings.drop_tried();
+        assert!(settings.get(LAMPS));
+
+        // What a preset gives meanwhile is seen, and is in force once the trial is taken.
+        settings.try_reset("test.lamps").unwrap();
+        settings.hold_before(Some("test.lamps"));
+        settings.give("test.lamps", Some(off.clone())).unwrap();
+        assert!(settings.get(LAMPS));
+        settings.take_tried();
+        assert!(!settings.get(LAMPS) && !settings.is_chosen("test.lamps"));
+        settings.give("test.lamps", Some(on)).unwrap();
+        assert!(settings.get(LAMPS));
+
+        // Where nobody chose anything there is nothing to try.
+        settings.try_out("test.lamps", off).unwrap();
+        settings.try_reset("test.lamps").unwrap();
+        assert_eq!(settings.tried().len(), 0);
+        assert!(settings.get(LAMPS));
+        assert!(settings.try_reset("test.pace").is_err());
+    }
+
+    #[test]
+    fn what_waits_for_later_does_not_count_because_it_is_held() {
+        let mut settings = settings();
+        let before = settings.value("test.pace").cloned();
+        settings.set("test.pace", number(7)).unwrap();
+        settings.hold_before(Some("test.pace"));
+        settings.hold_before(None);
+        assert_eq!(settings.value("test.pace").cloned(), before);
+    }
+
+    #[test]
+    fn the_value_from_before_can_be_in_force_for_a_moment() {
+        let on = SettingValue::Bool(true);
+        let mut settings = settings();
+        settings.try_out("test.lamps", on.clone()).unwrap();
+        settings.hold_before(Some("test.lamps"));
+        assert!(!settings.get(LAMPS));
+        assert_eq!(settings.shown("test.lamps"), Some(&on));
+        settings.hold_before(None);
+        assert!(settings.get(LAMPS));
+        // Whoever takes the new value meanwhile has it.
+        settings.hold_before(Some("test.lamps"));
+        settings.take_tried();
+        assert!(settings.get(LAMPS) && settings.get_chosen(LAMPS));
+    }
+
+    #[test]
+    fn what_counts_later_or_belongs_to_the_game_cannot_be_tried() {
+        let mut settings = settings();
+        let names = ["test.lamps", "test.pace", "test.rate", "test.none"];
+        let can = names.map(|name| settings.can_try(name));
+        assert_eq!(can, [true, false, false, false]);
+        assert!(settings.try_out("test.pace", number(7)).is_err());
+        assert!(settings.try_out("test.lamps", number(7)).is_err());
+        assert_eq!(settings.tried().len(), 0);
     }
 
     #[test]

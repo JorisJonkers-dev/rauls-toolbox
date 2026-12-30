@@ -42,6 +42,8 @@ went. You walk, talk, take things, save and load.
 | Afternoon, 14:00: grass, sand, gravel and rock fade into each other | 16:25: the sun goes down behind the ridge |
 | [![A room with a table in the light of a window](room.jpg)](room.jpg) | [![The sun as a disc beside a house, and a yellow sky](sunset.jpg)](sunset.jpg) |
 | A room at 12:30: the sun falls through the window. The yellow plate is a test block | Shortly before sunset, 16:38 |
+| [![A meadow with yellow and green trees against the low sun, with light in the blades of the grass](meadow.jpg)](meadow.jpg) | |
+| [A meadow](../features/engine-plants.md) by the made-up village with a low sun, 19 October 2281, 16:10. Every plant is made up, by code | |
 
 ## The sky
 
@@ -72,6 +74,11 @@ The moon on every day of 2281, at midnight in Greenwich.
 | The pause menu in New Vegas. The village stands still behind it | The pause menu in Fallout 3 |
 | [![The settings: the pages at the top, sliders and switches on the left, and a panel about the chosen one with a picture](menu-new-vegas-settings.jpg)](menu-new-vegas-settings.jpg) | [![The same page in green](menu-fallout-3-settings.jpg)](menu-fallout-3-settings.jpg) |
 | The settings of the display, with one that was changed. What is grey is not built yet | The same page in Fallout 3 |
+
+[![The settings again: on the right a picture of a road at a house, parted by a line. To its left the stones are dull, to its right they shine](menu-graphics-preview.jpg)](menu-graphics-preview.jpg)
+
+Beside each graphics option the engine draws [what it does](../features/graphics-previews.md): before to the left of the line, after to
+its right.
 
 They are menus of our own, with the entries of both games in the same order, and work with a keyboard, a mouse and a controller. What the
 menus say about the world, the quest and the player is made up, by code. A mod that brings a menu of its own gets that one shown instead.
@@ -108,6 +115,7 @@ A picture here shows the program of the day it was made. When something looks di
 - **The world and the sky** come from the example `first_picture`. [The first picture](../features/engine-first-picture.md) and [the
   sky](../features/engine-sky.md) have the commands with the place, the date and the direction.
 - **The menus** come from the example `menus` with `--pictures <folder>` ([the menus of the engine](../features/engine-menus.md)).
+- **The preview of a graphics option** comes from the example `previews` of `nvengine-wgpu-preview` with `pages=yes`.
 - **Raul** is the preview on the site, in a window of 1280 by 800, dark.
 - Save photographs of the world and menus over one as JPEG, and windows as PNG, below 400 KB each. The list of images in
   [guard.toml](../../guard.toml) lets this folder through. It cannot see what is in a picture, so whoever adds and whoever reviews

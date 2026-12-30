@@ -11,6 +11,7 @@ use nvengine_render::{
 use nvsim_almanac::{Body, Civil, Place, Sky, refracted};
 
 use crate::look::{Taste, look, planet_colour, star_colour};
+use crate::weather::{Colours, SunPlace};
 use crate::{MILKY_WAY_MAP, MOON_MAP};
 
 /// The galaxy in the frame of the stars: the way to its middle, that to 90 degrees of its longitude, and
@@ -22,13 +23,24 @@ pub const GALAXY: [[f64; 3]; 3] = [
     [-0.867_666_149_0, -0.198_076_373_4, 0.455_983_776_2],
 ];
 
-/// The sky at this time in this place. `stars` are those of the year.
-pub fn sky(civil: Civil, place: Place, stars: Arc<[StarState]>, taste: Taste) -> SkyState {
+/// The sky at this time in this place. `stars` are those of the year. By day the light on the ground is that of the weather,
+/// when there is one.
+pub fn sky(
+    civil: Civil,
+    place: Place,
+    stars: Arc<[StarState]>,
+    taste: Taste,
+    weather: Option<&Colours>,
+) -> SkyState {
     let sky = Sky::at(civil, place);
     let sun = seen(sky.sun.direction);
     let moon = seen(sky.moon.body.direction);
     #[allow(clippy::cast_possible_truncation, reason = "a part from 0 to 1")]
-    let look = look(height(sun), height(moon), sky.moon.lit as f32, taste);
+    let mut look = look(height(sun), height(moon), sky.moon.lit as f32, taste);
+    if let Some(weather) = weather {
+        let sun = sun_place(sun, place);
+        look.lights_by(&weather.light(sun), sun.height);
+    }
     let by_moon = look.moon_light.max_element() > look.sun_light.max_element();
     SkyState {
         air: AirState {
@@ -77,6 +89,7 @@ pub fn sky(civil: Civil, place: Place, stars: Arc<[StarState]>, taste: Taste) ->
             },
             around: look.around,
         },
+        is_of_weather: weather.is_some() && !by_moon,
     }
 }
 
@@ -97,9 +110,29 @@ fn seen(direction: [f64; 3]) -> Vec3 {
     single(refracted(direction))
 }
 
+/// Where the sun is on its way through the day, from the way to where it is seen.
+pub fn sun_place(sun: Vec3, place: Place) -> SunPlace {
+    #[allow(clippy::cast_possible_truncation, reason = "the engine draws with f32")]
+    let latitude = place.latitude.to_radians() as f32;
+    let (sine, cosine) = latitude.sin_cos();
+    // The sky turns around this point, so the sun keeps its distance from it all day.
+    let pole = Vec3::new(0.0, sine, -cosine);
+    let above_the_equator = height_over(sun, pole);
+    SunPlace {
+        height: height(sun).to_degrees(),
+        highest: 90.0 - (latitude - above_the_equator).abs().to_degrees(),
+        rises: sun.x > 0.0,
+    }
+}
+
 /// How high a direction is, in radians.
 fn height(direction: Vec3) -> f32 {
-    direction.y.clamp(-1.0, 1.0).asin()
+    height_over(direction, Vec3::Y)
+}
+
+/// How far a direction is from the plane that has this one upright on it, in radians.
+fn height_over(direction: Vec3, upright: Vec3) -> f32 {
+    direction.dot(upright).clamp(-1.0, 1.0).asin()
 }
 
 #[allow(clippy::cast_possible_truncation, reason = "the engine draws with f32")]

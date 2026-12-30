@@ -10,7 +10,9 @@ use bevy::ecs::hierarchy::Children;
 use bevy::math::Vec3;
 use nvdata_resolve::FormId;
 use nvdata_testkit::TempDir;
-use nvengine_assets::{AssetPlugins, AssetReport, AssetSource, GameFiles, Layers, Loads};
+use nvengine_assets::{
+    AssetPlugins, AssetReport, AssetSource, FaceColours, FaceShapes, GameFiles, Layers, Loads,
+};
 use nvengine_render::{RenderBackend, SceneFrame};
 use nvengine_testkit::person::{ARMS, Clothes, Stance, body, body_with, person, plain, skeleton};
 
@@ -113,6 +115,8 @@ impl Drawing {
             let world = app.world();
             world.resource::<Loads<Skeleton>>().pending()
                 + world.resource::<Loads<SkinnedModel>>().pending()
+                + world.resource::<Loads<FaceShapes>>().pending()
+                + world.resource::<Loads<FaceColours>>().pending()
                 + world.resource::<Loads<Image>>().pending()
         };
         while waits(&self.app) > 0 {

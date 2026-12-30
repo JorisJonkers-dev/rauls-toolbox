@@ -26,11 +26,11 @@ import bevy_pbr::render::{
     view_transformations::position_world_to_view,
 };
 import bevy_render::maths::PI;
-import nvengine_wgpu_seam::{falloff::lamp_falloff, place::Pixel};
+import nvengine_wgpu_seam::{falloff::lamp_falloff, place::{Pixel, ViewValues}};
 
 /// The pixel with the light of the sun and of every lamp that reaches it, and with the part of the light around that it
 /// gives back.
-fn lit(surface: PbrInput) -> Pixel {
+fn lit(surface: PbrInput, values: ViewValues) -> Pixel {
     let material = surface.material;
     let colour = material.base_color.rgb;
     let facing = max(dot(surface.N, surface.V), 0.0001);
@@ -53,7 +53,7 @@ fn lit(surface: PbrInput) -> Pixel {
     let has_shadows = (surface.flags & MESH_FLAGS_SHADOW_RECEIVER_BIT) != 0u;
     // The lamps come first. The other way round the software driver of Mesa (llvmpipe) crashes in a surface with holes.
     let lamps = of_lamps(surface, &input, view_z, has_shadows);
-    let light = lamps + of_suns(surface, &input, view_z, has_shadows);
+    let light = lamps + of_suns(surface, &input, view_z, has_shadows, values);
 
     // A rough surface gives back the light around by its colour. A glossy one mirrors it too, as Bevy's own material does.
     let mirrored = calculate_F0(colour, material.metallic, material.reflectance);
@@ -65,7 +65,9 @@ fn lit(surface: PbrInput) -> Pixel {
 }
 
 /// The light of the sun, or of the moon, or the light from one side of a room.
-fn of_suns(surface: PbrInput, input: ptr<function, LightingInput>, view_z: f32, has_shadows: bool) -> vec3<f32> {
+fn of_suns(
+    surface: PbrInput, input: ptr<function, LightingInput>, view_z: f32, has_shadows: bool, values: ViewValues,
+) -> vec3<f32> {
     var light = vec3(0.0);
     for (var id = 0u; id < lights.n_directional_lights; id++) {
         var share = 1.0;
@@ -74,9 +76,49 @@ fn of_suns(surface: PbrInput, input: ptr<function, LightingInput>, view_z: f32, 
                 id, surface.world_position, surface.world_normal, view_z, surface.frag_coord.xy,
             ) * surface.directional_shadow_factor;
         }
-        light += directional_light(id, input, true) * share;
+        if values.wind.z == OF_BEVY {
+            light += directional_light(id, input, true) * share;
+        } else {
+            light += of_weather(id, input, share, values);
+        }
     }
     return light;
+}
+
+/// The numbers of `Sunlight` in `view.rs`.
+const OF_BEVY: f32 = 0.0;
+const BY_NUMBERS: f32 = 1.0;
+
+/// How a number of a file becomes light, as in `nvengine-sky/src/weather.rs`.
+const TO_LIGHT: f32 = 2.2;
+
+/// The light of the sun in a weather of the game. What a surface gives back of it follows from the angle between the two alone,
+/// as with a lamp, and not from its gloss: that is light on top. `share` is what no shadow takes.
+fn of_weather(id: u32, input: ptr<function, LightingInput>, share: f32, values: ViewValues) -> vec3<f32> {
+    let sun = &lights.directional_lights[id];
+    var angles = derive_lighting_input((*input).layers[LAYER_BASE].N, (*input).V, (*sun).direction_to_light.xyz);
+    let reaches = share * angles.NdotL;
+    if reaches <= 0.0 {
+        return vec3(0.0);
+    }
+    // What a white surface gives back that faces the sun.
+    let full = (*sun).color.rgb / PI;
+    var light = full * reaches;
+    let gloss = light * specular(input, &angles, (*input).layers[LAYER_BASE].roughness, 1.0) * PI;
+    if values.wind.z == BY_NUMBERS {
+        light = by_numbers(full, values.around.rgb, reaches);
+    }
+    return light * (*input).diffuse_color + gloss;
+}
+
+/// What the sun adds to the light around on a white surface when the numbers of both are added, and not the light: claim C36
+/// of `specs/weather/weather-climate-and-day.md`, a `[hypothesis]`. `full` is the light of the sun on one that faces it, and
+/// `reaches` how much of it there is here, from 0 to 1.
+fn by_numbers(full: vec3<f32>, around: vec3<f32>, reaches: f32) -> vec3<f32> {
+    let white = view.exposure;
+    let shade = pow(around * white, vec3(1.0 / TO_LIGHT));
+    let in_the_sun = pow((around + full) * white, vec3(1.0 / TO_LIGHT));
+    return max(pow(mix(shade, in_the_sun, reaches), vec3(TO_LIGHT)) / white - around, vec3(0.0));
 }
 
 /// The light of every lamp and spot whose cluster has this pixel.

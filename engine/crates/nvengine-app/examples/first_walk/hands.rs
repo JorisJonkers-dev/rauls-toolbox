@@ -3,7 +3,7 @@
 //! Somebody who plays with a keyboard and a mouse, without a person: every key and every way of the mouse goes into the
 //! engine as the window of a player gives it. Whoever plays this way looks at the game to know what to press next.
 
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use bevy::app::App;
 use bevy::camera::Camera;
@@ -17,8 +17,10 @@ use bevy::math::{Vec2, Vec3};
 use bevy::time::TimeUpdateStrategy;
 use bevy::ui::IsDefaultUiCamera;
 use nvengine_app::{InFront, Play, play};
-use nvengine_assets::{Animation, EngineAsset, Loads, Model, Skeleton, SkinnedModel};
-use nvengine_loop::RunningGame;
+use nvengine_assets::{
+    Animation, EngineAsset, FaceColours, FaceShapes, Loads, Model, Skeleton, SkinnedModel,
+};
+use nvengine_loop::{RunningGame, Saves};
 use nvengine_render::CameraState;
 use nvengine_render_wgpu::Target;
 use nvengine_ui_bevy::Menus;
@@ -31,6 +33,8 @@ use nvsim_world::stores::positions::POSITIONS;
 const FRAME: Duration = Duration::from_nanos(16_666_667);
 /// After how many frames something that has to happen has not.
 const PATIENCE: usize = 900;
+/// How long the disk may take to write a save.
+const DISK: Duration = Duration::from_secs(60);
 /// How far the view turns for one step of the mouse, in degrees: the setting as it starts.
 const DEGREES: f32 = 0.06;
 
@@ -69,20 +73,29 @@ impl Hands {
                 + pending::<Skeleton>(&self.app)
                 + pending::<Animation>(&self.app)
                 + pending::<SkinnedModel>(&self.app)
+                + pending::<FaceShapes>(&self.app)
+                + pending::<FaceColours>(&self.app)
                 == 0;
             quiet = if is_quiet { quiet + 1 } else { 0 };
             std::thread::yield_now();
         }
     }
 
-    /// Lets frames pass until this is so.
+    /// Lets frames pass until this is so. Frames in which the disk still writes a save do not count.
     #[track_caller]
     pub fn waits_until(&mut self, what: &str, is_so: impl Fn(&App) -> bool) {
-        for _ in 0..PATIENCE {
+        let begun = Instant::now();
+        let mut frames = 0;
+        while frames < PATIENCE {
             if is_so(&self.app) {
                 return;
             }
             self.app.update();
+            let saves = self.app.world().get_resource::<Saves>();
+            let is_saving = saves.is_some_and(|saves| saves.writing().is_some());
+            if !is_saving || begun.elapsed() > DISK {
+                frames += 1;
+            }
         }
         panic!("it never was so: {what}. {}", self.sees());
     }

@@ -190,11 +190,16 @@ fn copy(world: &World, paper: &Handle<Image>) -> Vec<[u8; 4]> {
     bytes.as_chunks().0.to_vec()
 }
 
-/// Waits for the shaders that are being compiled. Gives the number of all shaders that were asked for, or nothing when one
-/// of them has yet to be loaded.
+/// Takes every shader that a frame asked for into the cache, and waits for those that are being compiled. Gives the
+/// number of all shaders that were asked for, or nothing when one of them has yet to be loaded.
 fn shaders(app: &mut App) -> Option<usize> {
     let world = app.sub_app_mut(RenderApp).world_mut();
     let mut cache = world.resource_mut::<PipelineCache>();
+    // A frame asks for a shader after the point where Bevy takes new ones into the cache, as it does when the number
+    // of samples changes and every shader is asked for anew. Those that it asked for in this frame are still outside
+    // of it, so they are neither counted nor waited for, and the picture would be of a frame that has none of them.
+    // Bevy brings them in itself, but only in the next frame.
+    cache.process_queue();
     let waiting: Vec<_> = cache.waiting_pipelines().collect();
     for id in &waiting {
         // It waits for any kind. Bevy has this function under the name of one kind only.

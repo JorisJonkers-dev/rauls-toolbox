@@ -5,15 +5,28 @@
 use std::sync::Arc;
 
 use bevy::math::{Rect, Vec2, Vec3};
+use nvdata_resolve::FormId;
 
 use super::Shared;
 use crate::digest::{LIGHT, PLACE, digest};
+use crate::ground::CellId;
 
-/// The trees of a cell, or of a square of far cells.
+/// One kind of tree in one cell.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct TreesId {
+    /// The cell in which they stand.
+    pub cell: CellId,
+    /// The record of the tree.
+    pub kind: FormId,
+}
+
+/// The trees of a kind in a cell, or all trees of a square of far cells.
 #[derive(Debug, Clone, PartialEq)]
 pub struct TreesState {
-    /// The file with the picture that has every kind of tree of the worldspace, by its path in the game.
+    /// The file with the picture, by its path in the game. Those of far cells have every kind of tree of the worldspace in one.
     pub picture: Arc<str>,
+    /// By what the colours of the picture are multiplied, as linear light.
+    pub bright: f32,
     /// The trees.
     pub trees: Shared<[TreeState]>,
 }
@@ -29,5 +42,6 @@ pub struct TreeState {
     pub part: Rect,
 }
 
-digest!(TreesState { picture, trees });
+digest!(TreesId { cell, kind });
+digest!(TreesState { picture, bright in LIGHT, trees });
 digest!(TreeState { place in PLACE, size in PLACE, part in LIGHT });

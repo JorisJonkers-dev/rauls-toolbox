@@ -1,0 +1,193 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! The weather that is on where the camera is, and the light that it gives by day.
+//!
+//! The simulation says which weather is on, which one goes, and how far that is. The form of a weather has a colour of each
+//! kind for six times of the day. How high the real sun stands chooses between them: `docs/design/original-places.md`, "The
+//! real sky and the weather of the game".
+//!
+//! **What a colour of the light means.** The page of the record names the colours and says nothing of how they are added. Here
+//! a surface shows its own colour multiplied with the light around, and with the light of the sun on top as far as it
+//! reaches it, and all of that in the numbers that a file and a screen have. That is a `[hypothesis]`: claim C36 of
+//! `specs/weather/weather-climate-and-day.md`.
+
+#[cfg(test)]
+mod tests;
+
+use std::collections::BTreeMap;
+use std::f32::consts::PI;
+
+use bevy::ecs::resource::Resource;
+use bevy::ecs::system::{Res, ResMut};
+use bevy::math::Vec3;
+use nvdata_resolve::FormId;
+use nvengine_loop::{Deltas, RunningGame};
+use nvengine_render::LightState;
+use nvengine_render::place::LampState;
+use nvengine_world::CameraSpace;
+use nvsim_core::{Forms, ProjectionDelta};
+use nvsim_weather::forms::weather::{ColorKind, KINDS, TIMES, TimeOfDay, Weather};
+use nvsim_weather::rows::weather::WeatherRow;
+use nvsim_world::Space;
+
+/// How high the sun is when the colours of its rising or its setting count, and from where on those of the day do, in
+/// degrees. In the climates of both games they lie one to two hours apart, and in one hour the sun goes up by some ten degrees.
+const LOW: f32 = 2.0;
+const HIGH: f32 = 14.0;
+
+/// How a number of a file becomes light. With it the product of two numbers is the product of the light of both.
+const TO_LIGHT: f32 = 2.2;
+
+/// The weather of the game in the space of the camera.
+#[derive(Resource, Debug, Default)]
+// state: presentation
+pub struct GameWeather {
+    /// The rows of all players.
+    rows: BTreeMap<FormId, WeatherRow>,
+    /// The colours of what is on. There are none in a made-up world without a weather, nor in a room.
+    pub now: Option<Colours>,
+}
+
+impl GameWeather {
+    fn take(&mut self, delta: &ProjectionDelta<WeatherRow>) {
+        if delta.full {
+            self.rows.clear();
+        }
+        for id in &delta.removed {
+            self.rows.remove(id);
+        }
+        let rows = delta.added.iter().chain(&delta.changed);
+        self.rows.extend(rows.copied());
+    }
+
+    /// The colours of the weather in this space. Two players in one worldspace can have two weathers, when they are in two
+    /// of its regions. Nothing here knows which one the camera belongs to, so both see that of the first.
+    fn colours(&self, forms: Forms<'_>, space: Space) -> Option<Colours> {
+        let (Space::World(space) | Space::Inside(space)) = space;
+        let row = self
+            .rows
+            .values()
+            .find(|row| row.is_outside && row.space == space)?;
+        let of = |weather: Option<FormId>| forms.get(weather?).map(Colours::of);
+        let on = of(row.on)?;
+        Some(match of(row.from) {
+            Some(from) => from.toward(&on, row.share),
+            None => on,
+        })
+    }
+}
+
+/// The colours of a weather, or of two of which one goes over into the other, by [`ColorKind`] and in there by [`TimeOfDay`].
+/// They are the numbers of the files, with 1 for 255.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Colours([[Vec3; TIMES]; KINDS]);
+
+impl Colours {
+    fn of(weather: &Weather) -> Self {
+        let number = |colour: [u8; 3]| Vec3::from_array(colour.map(f32::from)) / 255.0;
+        Self(weather.colors.map(|times| times.map(number)))
+    }
+
+    /// The colours on the way to those of `other`, from 0 to 1.
+    fn toward(&self, other: &Self, share: f32) -> Self {
+        let mut mixed = *self;
+        let colours = mixed.0.as_flattened_mut().iter_mut();
+        for (colour, to) in colours.zip(other.0.as_flattened()) {
+            *colour = colour.lerp(*to, share);
+        }
+        mixed
+    }
+
+    /// The light by day, with the sun here. The light around is as strong and the light of the sun as if nothing stood in its
+    /// way, also while it is below the horizon.
+    pub fn light(&self, sun: SunPlace) -> DayLight {
+        let [(one, part), (other, _)] = sun.times();
+        let number = |kind: ColorKind| {
+            let times = &self.0[kind as usize];
+            times[other as usize].lerp(times[one as usize], part)
+        };
+        let [around, of_the_sun] = [ColorKind::Around, ColorKind::Sunlight].map(number);
+        let shade = as_light(around);
+        DayLight {
+            around: shade * LampState::WHITE / LightState::OF_A_SKY,
+            // A surface without gloss spreads what comes from one side over half a ball.
+            direct: (as_light(around + of_the_sun) - shade) * LampState::WHITE * PI,
+        }
+    }
+}
+
+/// The light of a weather, in the units of [`LightState`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct DayLight {
+    /// The light from the whole sky. With it alone a surface shows its colour multiplied with that of the weather.
+    pub around: Vec3,
+    /// The light of the sun. A surface that faces it shows its colour multiplied with the sum of both.
+    pub direct: Vec3,
+}
+
+/// The light of a number of a file.
+fn as_light(number: Vec3) -> Vec3 {
+    number.max(Vec3::ZERO).powf(TO_LIGHT)
+}
+
+/// Where the sun is on its way through the day, as far as it chooses between the times of a weather.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SunPlace {
+    /// How high it is, in degrees.
+    pub height: f32,
+    /// How high it gets on this day.
+    pub highest: f32,
+    /// Whether it is on its way up.
+    pub rises: bool,
+}
+
+impl SunPlace {
+    /// The two times of the day between which the sun is. The first has this share and the other one the rest.
+    ///
+    /// The colours of the night are not among them. The light of a night is that of the real sky.
+    fn times(self) -> [(TimeOfDay, f32); 2] {
+        let low = if self.rises {
+            TimeOfDay::Sunrise
+        } else {
+            TimeOfDay::Sunset
+        };
+        let on_the_way = |from: f32, to: f32| ((self.height - from) / (to - from)).clamp(0.0, 1.0);
+        if self.height <= HIGH {
+            let share = on_the_way(LOW, HIGH);
+            // On a day on which the sun does not get this high, the low time keeps no share at the highest
+            // point of the day, so that the colours of the rising and of the setting sun meet there and do
+            // not jump at noon. On a day whose sun stays at or below the horizon the way to that point is
+            // measured over LOW degrees, so that nothing is divided by zero.
+            let rest = if self.highest > 0.0 && self.highest <= HIGH {
+                ((1.0 - share) * (1.0 - self.height / self.highest)).clamp(0.0, 1.0)
+            } else if self.highest <= 0.0 {
+                ((1.0 - share) * (self.highest - self.height) / LOW).clamp(0.0, 1.0)
+            } else {
+                1.0 - share
+            };
+            return [(TimeOfDay::Day, 1.0 - rest), (low, rest)];
+        }
+        // On a day on which it does not get this high there is no noon.
+        let share = on_the_way(HIGH, self.highest.max(HIGH + 1.0));
+        [(TimeOfDay::Noon, share), (TimeOfDay::Day, 1.0 - share)]
+    }
+}
+
+/// Follows the weather of the game in the space of the camera.
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "Bevy hands a system its parameters by value"
+)]
+pub fn follow(
+    rows: Res<'_, Deltas<WeatherRow>>,
+    game: Option<Res<'_, RunningGame>>,
+    space: Res<'_, CameraSpace>,
+    mut weather: ResMut<'_, GameWeather>,
+) {
+    for delta in rows.start.iter().chain(&rows.ticks) {
+        weather.take(delta);
+    }
+    let here = game.as_deref().zip(space.0);
+    weather.now =
+        here.and_then(|(game, space)| weather.colours(game.world().stores().forms(), space));
+}

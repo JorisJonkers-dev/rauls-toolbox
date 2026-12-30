@@ -14,6 +14,7 @@ role = "adapter"
 bevy = { workspace = true, features = ["bevy_asset", "bevy_color", "bevy_image", "bevy_mesh", "multi_threaded"] }
 nvdata-bsa = { path = "../../../crates/nvdata-bsa" }
 nvdata-dds = { path = "../../../crates/nvdata-dds" }
+nvdata-face = { path = "../../../crates/nvdata-face" }
 nvdata-nif = { path = "../../../crates/nvdata-nif" }
 nvdata-vfs = { path = "../../../crates/nvdata-vfs" }
 nvengine-world = { path = "../nvengine-world" }

@@ -4,6 +4,11 @@
 //!
 //! A part does not need them to be lit: `light.wesl` finds every light by itself. They are for whoever changes what a light
 //! does, such as how its shadow looks.
+//!
+//! A part may read a marked light and switch on what Bevy has for it, as a field of the light or as a component beside it. It
+//! does so once for each light that is new (`Added<SceneLamp>`), and that stays for as long as the light is there. The colour, the
+//! strength, the reach, the cone, the place and whether there is a shadow at all come from the scene, and the backend writes
+//! them again whenever they change. No part moves a light or takes it away.
 
 use bevy::ecs::component::Component;
 use nvengine_render::place::SourceId;

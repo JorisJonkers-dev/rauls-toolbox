@@ -39,6 +39,7 @@ The settings that are there now:
 | `graphics.light-distance`: how many metres away lamps still light what is around them. A lamp gets darker on the last part of the way and never goes out at once. With 0 every lamp gives light | 0 to 500 | 0 | at once |
 | `graphics.specular`: whether things and people shine where their textures have gloss: light makes spots on what is polished or wet | on or off | off, and on in the style Enhanced | at once |
 | `graphics.terrain-specular`: whether the ground shines where its textures have gloss. In the original game it is dull | on or off | off, and on in the style Enhanced | at once |
+| `graphics.natural-shading`: whether by day, in the light of a weather of the game, a side that the sun only grazes is as light as in the real world. Without it such a side is darker | on or off | off, and on in the style Enhanced | at once |
 | `far.land`: how many cells away the finest land of the far view is seen. Each coarser one is seen twice as far | 1 to 32 | 8 | at once |
 | `far.things`, `far.trees`: how many cells away far things and far trees are seen. Things that are marked for it are seen three times as far | 0 to 128 | 24 | at once |
 | `far.memory`: the most memory of the graphics card for the far view, in megabytes | 32 to 4096 | 350 | at once |
@@ -46,6 +47,7 @@ The settings that are there now:
 | `sky.place`: from where the real sky is seen. `game` is where the game is set | `game`, `las-vegas`, `washington` | `game` | at once |
 | `sky.sun-size`, `sky.moon-size`: how many times their real size the sun and the moon are drawn | 1 to 10 | 5 | at once |
 | `sky.stars`, `sky.milky-way`: how strong the stars and the Milky Way are, in percent | 0 to 400, 0 to 300 | 200, 100 | at once |
+| `input.bind.menu.preview`, `input.bind.menu.apply`: the keys that show [the preview of a graphics option](graphics-previews.md) on the whole screen, and that keep the options that you try | keys and buttons | F and E; on a controller the upper button and Select | at once |
 | `input.bind.menu.confirm`, `back`, `up`, `down`, `left`, `right`, `next`, `previous` | keys and buttons | Enter, Escape, the arrows, Page Down and Page Up; on a controller the lower and the right button, the directions and the left stick, and the shoulder buttons | at once |
 
 ## What happens

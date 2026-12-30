@@ -157,7 +157,7 @@ fn put_together(app: &mut App) -> Loaded {
     );
     let (mut matcher, models) = state.get_mut(app.world_mut()).unwrap();
     let model = models.get(&model).unwrap();
-    let fit = matcher.fit((SKELETON, &skeleton), (BODY, model));
+    let fit = matcher.fit((SKELETON, &skeleton), (BODY, model), None);
     let moves = matcher.moves((SKELETON, &skeleton), (BEND, &animation));
     let mesh = model.parts[0].mesh.clone();
     let mesh = app.world().resource::<Assets<Mesh>>().get(&mesh).unwrap();

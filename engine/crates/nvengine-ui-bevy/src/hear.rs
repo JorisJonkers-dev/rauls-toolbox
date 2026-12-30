@@ -4,13 +4,16 @@
 
 use bevy::ecs::system::{Local, Res, ResMut};
 use bevy::ui::UiScale;
-use nvengine_input::{Act, ActionChange, Acts, Device, Hands, MenuStep, MenuSteps, Pointed, Typed};
+use nvengine_input::{
+    Act, ActionChange, ActionId, Acts, Device, Hands, MenuStep, MenuSteps, Pointed, Typed,
+};
 use nvengine_loop::RunningGame;
 use nvengine_settings::Settings;
+use nvengine_ui::screens::settings;
 use nvengine_ui::{Direction, Theme, UiHost};
 
 use crate::engine_menus::{Playing, open_pause};
-use crate::keys::{keys, put_back_id};
+use crate::keys::{APPLY, PREVIEW, keys, put_back_id};
 use crate::menus::Menus;
 
 /// Tells the menu on top what the player did in this frame: the letters first, then the steps, then the
@@ -63,6 +66,14 @@ pub fn hear(
         |act: &&Act| matches!(act, Act::Change(id, ActionChange::Pressed) if *id == put_back);
     for _ in acts.0.iter().filter(is_put_back) {
         host.put_back();
+    }
+    for (action, button) in [(PREVIEW, settings::WHOLE), (APPLY, settings::APPLY)] {
+        let action = ActionId::new(action);
+        let is_it =
+            |act: &&Act| matches!(act, Act::Change(id, ActionChange::Pressed) if *id == action);
+        for _ in acts.0.iter().filter(is_it) {
+            host.use_button(&button.into());
+        }
     }
     if hands.used.contains(&Device::Mouse) {
         host.use_device(nvengine_ui::Device::Mouse);

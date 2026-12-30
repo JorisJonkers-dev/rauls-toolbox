@@ -340,6 +340,31 @@ impl UiHost {
         }
     }
 
+    /// Uses a button of the menu on top by its name, wherever the focus is, as a key of its own does. A menu without such a
+    /// button does nothing.
+    pub fn use_button(&mut self, name: &NodeId) {
+        if self.writing.is_some() || self.is_locked() {
+            return;
+        }
+        let part = self.front().and_then(|open| {
+            let at = open.tree.find(name)?;
+            let part = &open.tree.parts()[at];
+            let is_button = matches!(part.kind, Kind::Button { .. });
+            (is_button && usable(&open.tree).any(|one| one == at)).then_some(part)
+        });
+        if let Some(part) = part
+            && let Some(action) = part.action.clone()
+        {
+            let node = part.id.clone();
+            let value = None;
+            self.answer(Did::Used {
+                node,
+                action,
+                value,
+            });
+        }
+    }
+
     /// What the player sees: the keyboard on the screen, or the menu on top.
     fn front(&self) -> Option<&Open> {
         let keys = self

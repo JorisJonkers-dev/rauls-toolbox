@@ -10,13 +10,14 @@ Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-s
 | `SceneFrame` | Everything that is drawn in one frame: the camera, the meshes, the figures, the ground, the sky, what else is in the place, and how far the frame is between two ticks. It holds no type of a graphics library. |
 | `Tracked` | The state of many things after the last two ticks, and a list of what changed since the last frame |
 | `Scene` | Resource: the `SceneFrame` of this frame, to read it |
-| `Sky`, `SkyState` | Resource: the sky, with the air, the sun, the moon, the planets, the stars, the Milky Way and the light that they give. Nothing in it is the plain sky, in which there is one colour. [nvengine-sky](../nvengine-sky) fills it. |
+| `Sky`, `SkyState` | Resource: the sky, with the air, the sun, the moon, the planets, the stars, the Milky Way and the light that they give, and whether that light is of a weather of the game. Nothing in it is the plain sky, in which there is one colour. [nvengine-sky](../nvengine-sky) fills it. |
 | `GroundState`, `CellId` | The ground of one cell: 33 by 33 points, and for each quarter its textures with their opacity at each point |
 | `Figures`, `FigureState` | Resource: the people in the picture, each with where they stand in this frame, a plain figure and a skin. Whoever has the people fills it before `Present`. |
 | `PlainPart`, `Shape` | A part of a plain figure, and its corners and triangles, which many of them share |
 | `SkinState` | The files of a skeleton and of the models on it, and where each bone is |
 | `Place`, `PlaceFrame` | Resource: what else the place consists of, [kind by kind](#the-place). Whoever knows a kind fills its field before `Present`. In the frame it is `SceneFrame::place`, with what changed. |
 | `digest` | What a state is made of, for a digest: `Digest`, and the steps in which numbers count |
+| `SceneStage` | Resource: things and ground that are shown while no game runs, such as the place of a preview. They become meshes and ground of the frame as those of a game do, and go with the resource. |
 | `CameraState` | Resource: where the scene is seen from. Nothing moves it yet. |
 | `RenderBackend`, `RenderCaps` | The seam: what draws takes a `SceneFrame`, and says what it can do |
 | `MaterialModel` | A way in which a surface takes the light. A backend lists those that it has. |
@@ -70,7 +71,7 @@ A place consists of more than meshes, people and the ground. [original-places.md
 | `waters` | The surface of each water, and its look, which all water of one kind shares |
 | `emitters` | Fire, smoke, steam, rain and snow: a file, a seed and when it began. The particles are not here. |
 | `marks`, `effects` | Marks on surfaces, and what effects do to the figure of somebody |
-| `grasses`, `trees` | The grass of each cell, and the trees that are flat pictures |
+| `grasses`, `trees` | The grass of each cell and the trees that are flat pictures, one entry for each kind in a cell |
 | `far_land`, `far_things`, `far_trees`, `near` | The far land in blocks, and the square of near cells along which it is cut |
 
 **Nothing of it is drawn yet, and nobody fills it.** The fields are there so that those who read the records and those who draw can work side by side.

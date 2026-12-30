@@ -5,6 +5,7 @@
 //! where a format gives several.
 
 mod dds;
+mod face;
 mod kf;
 mod material;
 mod nif;
@@ -20,6 +21,7 @@ use bevy::ecs::system::{SystemParam, SystemParamItem};
 use crate::report::Gaps;
 
 pub use dds::DdsConverter;
+pub use face::{ColoursConverter, ShapesConverter};
 pub use kf::KfConverter;
 pub(crate) use material::material;
 pub use nif::NifConverter;

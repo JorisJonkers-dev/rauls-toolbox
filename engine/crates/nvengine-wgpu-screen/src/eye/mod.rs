@@ -25,6 +25,8 @@ use nvengine_wgpu_seam::{CameraNeeds, PartSystems};
 
 use crate::Effect;
 
+pub use camera::AdaptsAtOnce;
+
 /// How bright things glow: not at all, as the place says, or finer.
 pub const BLOOM: SettingKey<String> = SettingKey::new("graphics.bloom");
 /// How strong the finer glow is.
@@ -56,6 +58,8 @@ type Passes = fn(&Settings) -> Option<&'static [&'static str]>;
 const NEEDS: CameraNeeds = CameraNeeds {
     depths: false,
     brighter_than_white: true,
+    normals: false,
+    movement: false,
 };
 
 /// Adds the settings, what the looks make of them, and what draws them.
@@ -67,8 +71,14 @@ pub fn register(app: &mut App) -> Vec<Effect> {
         app.add_plugins(AutoExposurePlugin);
     }
     passes::add(app);
+    camera::add_to_the_renderer(app);
     settings(app);
-    app.add_systems(Update, camera::equip.in_set(PartSystems));
+    app.add_systems(
+        Update,
+        (camera::equip, camera::set_speed)
+            .chain()
+            .in_set(PartSystems),
+    );
     effects()
 }
 

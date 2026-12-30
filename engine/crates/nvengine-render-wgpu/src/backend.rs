@@ -67,7 +67,7 @@ impl News {
         if place.light.is_none() {
             let sky = sky.map_or(Vec3::splat(light::SKY), |sky| sky.around);
             let flash = place.clouds.as_ref().map(|clouds| clouds.flash);
-            self.view.around = sky * light::OF_A_SKY + flash.unwrap_or_default();
+            self.view.around = sky * LightState::OF_A_SKY + flash.unwrap_or_default();
         }
         let lamps = &place.lamps;
         let changes = lamps.changed().map(|id| (id, lamps.current(id).cloned()));

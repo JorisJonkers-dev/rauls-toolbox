@@ -1,0 +1,183 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! Writes the preview of every option of the picture into a folder: with its lowest and with its highest value, and the page
+//! of the settings around it.
+//!
+//! Run it in `engine/`: `mise exec -- cargo run -p nvengine-wgpu-preview --example previews -- <folder>`. [`HELP`] has the
+//! words that can follow.
+
+mod on_the_page;
+mod png;
+
+use std::error::Error;
+use std::path::Path;
+use std::process::ExitCode;
+
+use nvengine_render::Sky;
+use nvengine_render_wgpu::{Picture, adapter};
+use nvengine_settings::SettingValue;
+use nvengine_ui::screens::settings::WHOLE;
+use nvengine_ui_bevy::{OptionPreview, Pictures};
+use on_the_page::{OnThePage, size};
+
+const HELP: &str = "\
+previews <folder> [<word>=<value>]...
+screen=1920x1080  how large the screen is
+only=sky.         only the options whose names begin like this
+pages=yes         the page of the settings around each preview too
+whole=yes         the preview on the whole screen too
+game=yes          in a made-up street, from the pause menu, and not at the first screen
+ui.look=ashes, or any other setting of the engine with its value";
+
+fn main() -> ExitCode {
+    let words: Vec<String> = std::env::args().skip(1).collect();
+    let Some((folder, words)) = words.split_first() else {
+        eprintln!("{HELP}");
+        return ExitCode::FAILURE;
+    };
+    let Some(adapter) = adapter() else {
+        eprintln!("There is nothing to draw with: no graphics driver was found.");
+        return ExitCode::FAILURE;
+    };
+    println!("Drawing with {adapter}.");
+    match draw(Path::new(folder), words) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("{error}\n{HELP}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn draw(folder: &Path, words: &[String]) -> Result<(), Box<dyn Error>> {
+    let (mut screen, mut only) = ([1920, 1080], "");
+    let [mut pages, mut whole, mut game] = [false; 3];
+    let mut settings = Vec::new();
+    for word in words {
+        let (name, value) = word.split_once('=').ok_or("a word has no value")?;
+        match name {
+            "screen" => {
+                let (wide, high) = value
+                    .split_once('x')
+                    .ok_or("a screen is written 1920x1080")?;
+                screen = [wide.parse()?, high.parse()?];
+            }
+            "only" => only = value,
+            "pages" => pages = value == "yes",
+            "whole" => whole = value == "yes",
+            "game" => game = value == "yes",
+            _ => settings.push((name, setting(value))),
+        }
+    }
+    std::fs::create_dir_all(folder)?;
+    let mut page = if game {
+        OnThePage::in_a_game(screen)
+    } else {
+        OnThePage::new(screen)
+    };
+    let pictures =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../nvengine-ui-bevy/assets/pictures");
+    let world = page.app.world_mut();
+    world.resource_mut::<Pictures>().read(&pictures);
+    for (name, value) in settings {
+        page.choose(name, value);
+    }
+    if game {
+        page.pauses();
+    }
+    page.uses("settings");
+    for option in page.options() {
+        if !option.starts_with(only) {
+            continue;
+        }
+        let [low, high] = page.ends(&option);
+        page.makes_ready(&option);
+        page.choose(&option, low);
+        page.go_to(&option);
+        page.tries(&option, high);
+        page.settle();
+        let [before, after] = page.both();
+        let times = page.app.world().resource::<OptionPreview>().enlarged;
+        write_larger(folder, &format!("{option}-low"), &before, times)?;
+        write_larger(folder, &format!("{option}-high"), &after, times)?;
+        let costs = page.app.world().resource::<OptionPreview>().costs;
+        let [low, high] =
+            costs.map(|cost| cost.map_or(f64::NAN, |cost| cost.as_secs_f64() * 1000.0));
+        let all = before.pixels().count();
+        let other = before
+            .pixels()
+            .zip(after.pixels())
+            .filter(|(one, other)| one != other);
+        let sky = page.app.world().resource::<Sky>().0.as_ref();
+        let sun = sky.map_or(f32::NAN, |sky| sky.sun.direction.y.asin().to_degrees());
+        let memory = page.app.world().resource::<OptionPreview>().memory;
+        let [less, more] = memory.map(|bytes| bytes.unwrap_or(0) / 1_000_000);
+        println!(
+            "{option}: {low:.2} ms, {high:.2} ms, {less} MB, {more} MB, {} of {all} pixels differ, sun {sun:.1} degrees up",
+            other.count()
+        );
+        if pages {
+            let picture = page.picture();
+            write(folder, &format!("page-{option}"), &picture)?;
+        }
+        if whole {
+            page.presses(WHOLE);
+            page.settle();
+            let picture = page.picture();
+            write(folder, &format!("whole-{option}"), &picture)?;
+            page.app
+                .world_mut()
+                .resource_mut::<nvengine_ui_bevy::Menus>()
+                .0
+                .back();
+            page.settle();
+        }
+        page.puts_back(&option);
+    }
+    Ok(())
+}
+
+/// Writes a picture with each pixel so many times as large, as the page shows it.
+fn write_larger(
+    folder: &Path,
+    name: &str,
+    picture: &Picture,
+    times: u32,
+) -> Result<(), Box<dyn Error>> {
+    let times = times.max(1);
+    let [wide, high] = size(picture);
+    let larger = [wide * times, high * times];
+    let rows: Vec<_> = picture
+        .pixels()
+        .map(|(_, [r, g, b, _])| [r, g, b])
+        .collect();
+    let row = |y: u32| (y / times * wide) as usize;
+    let pixels =
+        (0..larger[1]).flat_map(|y| (0..larger[0]).map(move |x| row(y) + (x / times) as usize));
+    let pixels: Vec<_> = pixels.map(|at| rows[at]).collect();
+    std::fs::write(
+        folder.join(format!("{name}.png")),
+        png::png(larger, &pixels),
+    )?;
+    Ok(())
+}
+
+fn write(folder: &Path, name: &str, picture: &Picture) -> Result<(), Box<dyn Error>> {
+    let pixels: Vec<_> = picture
+        .pixels()
+        .map(|(_, [r, g, b, _])| [r, g, b])
+        .collect();
+    std::fs::write(
+        folder.join(format!("{name}.png")),
+        png::png(size(picture), &pixels),
+    )?;
+    Ok(())
+}
+
+/// A value as the file of the player has it, without quotes.
+fn setting(value: &str) -> SettingValue {
+    let number = || value.parse().map(SettingValue::Integer);
+    let word = |_| SettingValue::Text(value.to_owned());
+    let switch = value.parse().map(SettingValue::Bool);
+    switch.or_else(|_| number()).unwrap_or_else(word)
+}

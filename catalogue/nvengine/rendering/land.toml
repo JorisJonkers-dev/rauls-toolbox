@@ -28,35 +28,38 @@ notes = "Original: a cell can hide each quarter of its land [documented] fopdoc,
 [[item]]
 id = "grass"
 title = "Grows grass where the texture of the land allows it"
-status = "missing"
-notes = "Original: a land texture lists its grasses [documented] record layout LTEX, and a grass has a density, a slope range, a distance from water and a spread of size and colour [documented] GECK Wiki, GetGrassTraitNumeric. Bevy: names no grass in its documentation. Needs: rendering.land.land_textures, rendering.scene.view_culling."
+status = "partial"
+notes = "Original: a land texture lists its grasses [documented] record layout LTEX, and a grass has a density, a slope range, a distance from water and a spread of size and colour [documented] GECK Wiki, GetGrassTraitNumeric. Bevy: names no grass in its documentation. Built: the grass of a cell as a function of its land, its water and the records, and all tufts of a kind drawn together. How far apart the spots are and how the density is read are a [hypothesis]. Missing: a comparison with the game. Needs: rendering.land.land_textures, rendering.scene.view_culling."
+evidence = ["crates/nvsim-scenery/src/plants/grow/tests.rs#fn on_a_hill_grass_stands_where_its_texture_lies_and_nowhere_else", "engine/crates/nvengine-wgpu-plants/tests/drawn/grass.rs#fn where_it_is"]
 
 [[item]]
 id = "grass_distance"
 title = "Fades grass out at the distance that the player sets"
-status = "missing"
-notes = "Original: a slider from 0 to 7, where 0 removes all grass [documented] NVIDIA tweak guide, Grass Fade. Needs: rendering.land.grass, rendering.settings.draw_distances."
+status = "partial"
+notes = "Original: a slider from 0 to 7, where 0 removes all grass [documented] NVIDIA tweak guide, Grass Fade. Built: a setting in metres, from 0 to 300. Grass gets thinner towards that distance and ends without a line. Missing: a comparison with the slider of the game. Needs: rendering.land.grass, rendering.settings.draw_distances."
+evidence = ["engine/crates/nvengine-wgpu-plants/tests/drawn/grass.rs#fn from_afar"]
 
 [[item]]
 id = "trees"
 title = "Draws trees near the player"
-status = "missing"
-notes = "Original: trees can come from files of a tree program, next to normal models [documented] GECK Wiki, BSA Files; a tree record has a size for its flat picture and values for its leaves [documented] fopdoc, TREE. No public page describes the tree files, so how many trees need them is [hypothesis], settled by counting the file kinds that tree records name. Until then: the flat picture stands in. Needs: rendering.materials.transparency, Foundations: tree files (not described)."
+status = "partial"
+notes = "Original: trees can come from files of a tree program, next to normal models [documented] GECK Wiki, BSA Files; a tree record has a size for its flat picture and values for its leaves [documented] fopdoc, TREE. No public page describes the tree files, and every tree record of both games names one [observed] (3 of 3 and 9 of 9 records, 2026-12-27). Until then: the flat picture stands in. Built: two crossed pictures of the whole tree, from the picture that each kind has or from that of the far trees, in the size of the record and as bright as its leaves. Missing: trees from their own files, a tree whose picture no file has, and a tree record that names a plain model. Needs: rendering.materials.transparency, Foundations: tree files (not described)."
+evidence = ["engine/crates/nvengine-places/src/plants/tests.rs#fn a_tree_has_the_picture_of_its_kind_and_the_size_of_its_record", "engine/crates/nvengine-wgpu-plants/tests/drawn/trees.rs#fn with_its_part"]
 
 [[item]]
 id = "plants_in_the_wind"
 title = "Moves grass and leaves in the wind"
-status = "deferred"
-reason = "Later: looks only."
-notes = "Original: a grass has a wave period and a tree has a speed for its branches and its leaves [documented] GECK Wiki, GetGrassTraitNumeric, and fopdoc, TREE. Needs: rendering.land.grass, rendering.land.trees, rendering.sky.weather_choice."
+status = "partial"
+notes = "Original: a grass has a wave period and a tree has a speed for its branches and its leaves [documented] GECK Wiki, GetGrassTraitNumeric, and fopdoc, TREE. Built: gusts of the wind of the scene run over the land, each blade bends from its root, and trees sway and their leaves flutter. The wind is that of the weather. That the period of a grass is in tenths of a second is a [hypothesis]. Missing: the numbers of a tree for its branches and its leaves are read and not used. Needs: rendering.land.grass, rendering.land.trees, rendering.sky.weather_choice."
+evidence = ["engine/crates/nvengine-wgpu-plants/tests/drawn/wind.rs#fn bends", "engine/crates/nvengine-wgpu-plants/tests/drawn/wind.rs#fn is_still"]
 
 [[item]]
 id = "light_through_leaves"
 title = "Lets the sun shine through leaves and blades of grass"
-status = "deferred"
+status = "partial"
 origin = "ours"
-reason = "Later: an addition of the beautiful look, and its package has no ticket yet."
-notes = "Bevy: light that goes through a thin surface [documented] Bevy 0.20.1 documentation, StandardMaterial. Needs: rendering.land.grass, rendering.land.trees."
+notes = "Bevy: light that goes through a thin surface [documented] Bevy 0.20.1 documentation, StandardMaterial. Built: with the setting graphics.foliage-quality at high, which the style Enhanced switches on from the preset Medium on. Missing: how thick a leaf is, which no file says. Needs: rendering.land.grass, rendering.land.trees."
+evidence = ["engine/crates/nvengine-wgpu-plants/tests/drawn/trees.rs#fn against_the_sun"]
 
 [[item]]
 id = "grass_bends"

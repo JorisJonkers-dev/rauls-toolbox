@@ -24,7 +24,7 @@ too. They are counted anew with every change.
 | Group | Today | Comes |
 | --- | --- | --- |
 | Sharpness | The ground stays sharp at a slant | The same for every texture, in steps from 1 to 16; smooth edges in several kinds; sharpening; a smaller inner picture that is scaled up, on every graphics card |
-| Light | The sun by day and the moon at night, with shadows of land, things and people, under [the real sky](engine-sky.md); the light and the fog of each room; every lamp with its colour, its reach and its flicker | Shadows from more lamps than those that the files mark; shade in corners and where things touch; signs that light the street, also from far away; a dim light from the stars |
+| Light | The sun by day and the moon at night, with shadows of land, things and people, under [the real sky](engine-sky.md) and by day in the light of the weather; with the enhanced look round things are shaded as in the real world; the light and the fog of each room; every lamp with its colour, its reach and its flicker | Shadows from more lamps than those that the files mark; shade in corners and where things touch; signs that light the street, also from far away; a dim light from the stars |
 | Air | The air of the real sky | The fog and the clouds of the weather; god rays; light that is seen in dust; fog that lies in valleys; clouds that throw shadows |
 | Surfaces | The colours of land, things and people with their bumps, their shine and their glow; glass, beams of light and painted shadows as the files have them | Reflections, moving textures, stains and signs on walls, wet roads, and finer skin, hair and eyes |
 | Water | nothing | The surface with its waves and colours, the sky in it; later things in the reflection and a soft shore |
@@ -44,7 +44,8 @@ No program of the engine that you can play has it yet. When one does, two settin
 | `graphics.preset`: how fine it is drawn, and so what it costs | `low`, `medium`, `high`, `ultra` | `high` | at once |
 | `input.bind.graphics.toggle-style`: the key that shows the other look | keys and buttons | F8 | at once |
 
-They will be on the page of settings of the engine ([engine-settings.md](engine-settings.md)).
+They are on the page of settings of the engine ([engine-settings.md](engine-settings.md)), and beside each option of the picture
+is [a preview of what it does](graphics-previews.md).
 
 - **Compare the two looks with one key while you play.** It changes no setting, so the next start shows
   the look that you chose.

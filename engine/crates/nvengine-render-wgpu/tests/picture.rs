@@ -10,12 +10,15 @@
 //! Drivers round differently, so nothing here compares one pixel with a number: a thing is known by
 //! its colour, and its edges have room for a pixel or two.
 //!
-//! It is one test with steps on one app, because most of its time goes to the shaders: some drivers
-//! compile them for every program anew, and take long. A step finds the world as the one before it left it.
+//! It is three tests, each with steps on one app of its own: one for what is in the world and where,
+//! one for the people and the light and the surfaces, and one for the pictures drawn before the scene.
+//! A step finds the world as the one before it in the same test left it, and takes back what it set.
 //!
 //! A machine without a graphics driver has nothing to draw with. This program then has another test,
 //! whose name says that everything is left out.
 
+#[path = "picture/before.rs"]
+mod before;
 #[path = "picture/ground.rs"]
 mod ground;
 #[path = "picture/light.rs"]
@@ -47,7 +50,7 @@ use bevy::render::error_handler::{RenderErrorHandler, RenderErrorPolicy};
 use bevy::render::renderer::RenderAdapterInfo;
 use bevy::time::TimeUpdateStrategy;
 use nvdata_testkit::TempDir;
-use nvengine_assets::{AssetReport, Loads, Model, Skeleton, SkinnedModel};
+use nvengine_assets::{AssetReport, FaceColours, FaceShapes, Loads, Model, Skeleton, SkinnedModel};
 use nvengine_loop::RunningGame;
 use nvengine_render::{CameraState, RenderBackend, RenderCaps, Renderer, SceneFrame, Sky};
 use nvengine_render_wgpu::{Picture, Target, adapter};
@@ -57,6 +60,7 @@ use nvengine_testkit::MadeUpWorld;
 use nvengine_testkit::places::yard::{BOARD, BOX, POST};
 use nvengine_testkit::places::{Hills, Place, Room, Size, Yard};
 use nvengine_testkit::things::LOST;
+use nvengine_wgpu_seam::pane::PanePlugin;
 use nvsim_core::CommandSource;
 use nvsim_testkit::id;
 use nvsim_world::WorldCommand;
@@ -64,95 +68,147 @@ use nvsim_world::commands::place;
 
 type Test = (&'static str, fn());
 
-const DRAWN: Test = ("the_made_up_world_is_in_the_picture", all_steps);
+const DRAWN_WORLD: Test = ("the_made_up_world_is_in_the_picture", world_steps);
+const DRAWN_PEOPLE: Test = (
+    "drawn::the_people_and_the_light_are_in_the_picture",
+    people_steps,
+);
+const DRAWN_MOVEMENT: Test = (
+    "drawn::the_normals_and_the_movement_are_in_the_picture",
+    movement_steps,
+);
 const LEFT_OUT: Test = ("all_left_out_because_there_is_no_graphics_driver", say_why);
 
-fn all_steps() {
+/// What a step proves, and how.
+type Named = (&'static str, fn(&mut Shown));
+
+/// The steps that share one app, and what each leaves behind is taken back before the next.
+fn all_in_one(steps: &[Named]) {
     let mut shown = Shown::new();
-    let mut step = |name: &str, step: fn(&mut Shown)| {
+    for (name, step) in steps {
         println!("{name}");
         step(&mut shown);
         shown.app.update();
         let world = shown.app.world();
         assert_eq!(world.resource::<Sky>().0, None, "the sky is plain again");
         assert!(!world.resource::<Settings>().get(REAL));
-    };
-    step("each thing is where the plugin puts it", each_thing);
-    step("a thing that moved is somewhere else", what_moved);
-    step("the picture is seen from the camera", another_camera);
-    step("shadows lie away from the sun and the moon", sky::shadows);
-    step("a model that is missing is a magenta cube", missing_model);
-    step(
-        "a real sky that is off again leaves nothing",
-        sky::off_again,
-    );
-    step("the sun, the moon and a star are in place", sky::bodies);
-    step(
-        "the sun and the moon are brighter than white for a camera that keeps it",
-        sky::brighter_than_white,
-    );
-    step(
-        "a bright star is wider than a faint one",
-        sky::width_of_stars,
-    );
-    step("the moon hides what is behind it", sky::hidden);
-    step("the Milky Way is in place", sky::milky_way);
-    step("another picture is seen at once", sky::other_maps);
-    step("the moon of 2021 is that of NASA", sky::year_of_nasa);
-    step(
-        "the hills are where their rule has them",
-        ground::hills_in_place,
-    );
-    step("there is no hole between two cells", ground::no_hole);
-    step("a cell that is far away is gone", ground::far_is_gone);
-    step("a hill throws its shadow on the ground", ground::shadows);
-    step("each point mixes the textures by itself", ground::mixed);
-    step("the room has only what is in it", ground::room);
-    step("an arrow points where it is solid", turned::arrows);
-    step(
-        "a small and a large thing hold a body where they are drawn",
-        turned::sizes,
-    );
-    step(
-        "a thing is there as long as a part of it is seen",
-        turned::at_the_edge,
-    );
-    step("somebody is there in every frame", people::comes_in);
-    step(
-        "a skin is ready before the camera sees it",
-        people::out_of_sight,
-    );
-    step("an arm bends in the frame of its pose", people::bends);
-    step("with wrong files somebody is there", people::wrong_files);
-    step("who is not seen has nothing on the card", people::forty);
-    step("people throw shadows", people::shadows);
-    step(
-        "a lamp gets darker by its radius and its exponent",
-        light::falls_off,
-    );
-    step(
-        "no lamp goes out because of another one",
-        light::none_goes_out,
-    );
-    step(
-        "a lamp that is switched off is out at once",
-        light::switched_off,
-    );
-    step("a lamp can take light away", light::takes_light_away);
-    step("a lamp throws a shadow when it is marked", light::spots);
-    step(
-        "the light of a room is as bright as it says",
-        light::of_a_room,
-    );
-    step("the fog grows from its near end to its far one", light::fog);
-    step("a room has the lamps of its plugin", light::of_a_plugin);
-    step("the ground leans as its textures say", shapes::leaning);
-    step("the ground shines as its textures say", shapes::shining);
-    step("a thing leans as its textures say", surfaces::leaning);
-    step("a thing shines as its textures say", surfaces::shining);
-    step("a thing glows in the dark", surfaces::glowing);
-    step("a thing is mixed with what is behind it", surfaces::mixing);
-    step("another backend leaves nothing", another_backend);
+    }
+}
+
+/// What is in the world and where: things, the sky, the ground, and the camera that sees them.
+fn world_steps() {
+    all_in_one(&[
+        ("each thing is where the plugin puts it", each_thing),
+        ("a thing that moved is somewhere else", what_moved),
+        ("the picture is seen from the camera", another_camera),
+        ("shadows lie away from the sun and the moon", sky::shadows),
+        ("a model that is missing is a magenta cube", missing_model),
+        (
+            "a real sky that is off again leaves nothing",
+            sky::off_again,
+        ),
+        ("the sun, the moon and a star are in place", sky::bodies),
+        (
+            "the sun and the moon are brighter than white for a camera that keeps it",
+            sky::brighter_than_white,
+        ),
+        (
+            "a bright star is wider than a faint one",
+            sky::width_of_stars,
+        ),
+        ("the moon hides what is behind it", sky::hidden),
+        ("the Milky Way is in place", sky::milky_way),
+        ("another picture is seen at once", sky::other_maps),
+        ("the moon of 2021 is that of NASA", sky::year_of_nasa),
+        (
+            "the hills are where their rule has them",
+            ground::hills_in_place,
+        ),
+        ("there is no hole between two cells", ground::no_hole),
+        ("a cell that is far away is gone", ground::far_is_gone),
+        ("a hill throws its shadow on the ground", ground::shadows),
+        ("each point mixes the textures by itself", ground::mixed),
+        ("the room has only what is in it", ground::room),
+        ("an arrow points where it is solid", turned::arrows),
+        (
+            "a small and a large thing hold a body where they are drawn",
+            turned::sizes,
+        ),
+        (
+            "a thing is there as long as a part of it is seen",
+            turned::at_the_edge,
+        ),
+        ("another backend leaves nothing", another_backend),
+    ]);
+}
+
+/// Who is in the world and how the light falls on them: people, lamps, and the surfaces of things.
+fn people_steps() {
+    all_in_one(&[
+        ("somebody is there in every frame", people::comes_in),
+        (
+            "a skin is ready before the camera sees it",
+            people::out_of_sight,
+        ),
+        ("an arm bends in the frame of its pose", people::bends),
+        ("with wrong files somebody is there", people::wrong_files),
+        (
+            "a person has the hair, the skin and the face of the record",
+            people::own_looks,
+        ),
+        ("who is not seen has nothing on the card", people::forty),
+        ("people throw shadows", people::shadows),
+        (
+            "a lamp gets darker by its radius and its exponent",
+            light::falls_off,
+        ),
+        (
+            "no lamp goes out because of another one",
+            light::none_goes_out,
+        ),
+        (
+            "a lamp that is switched off is out at once",
+            light::switched_off,
+        ),
+        ("a lamp can take light away", light::takes_light_away),
+        ("a lamp throws a shadow when it is marked", light::spots),
+        (
+            "the light of a room is as bright as it says",
+            light::of_a_room,
+        ),
+        (
+            "the light of a weather is added in the numbers of a file",
+            light::of_a_weather,
+        ),
+        ("the fog grows from its near end to its far one", light::fog),
+        ("a room has the lamps of its plugin", light::of_a_plugin),
+        ("the ground leans as its textures say", shapes::leaning),
+        ("the ground shines as its textures say", shapes::shining),
+        ("a thing leans as its textures say", surfaces::leaning),
+        ("a thing shines as its textures say", surfaces::shining),
+        (
+            "the gloss of a thing takes no light away",
+            surfaces::in_a_weather,
+        ),
+        ("a thing glows in the dark", surfaces::glowing),
+        ("a thing is mixed with what is behind it", surfaces::mixing),
+        ("a thing that moves has its movement", before::of_a_thing),
+    ]);
+}
+
+/// The pictures of the normals and of the movement that are drawn before the scene.
+fn movement_steps() {
+    all_in_one(&[
+        (
+            "nothing changes when somebody asks for the normals and the movement",
+            before::change_nothing,
+        ),
+        ("so has an arm that bends", before::of_people),
+        ("so has the hair of one person", before::of_own_looks),
+        ("the ground faces where it leans", before::of_the_ground),
+        ("so do things", before::of_things),
+        ("both pictures are gone", before::gone),
+    ]);
 }
 
 fn say_why() {
@@ -161,22 +217,33 @@ fn say_why() {
 
 /// The part of the interface of Rust's test programs that a test runner uses.
 fn main() -> ExitCode {
-    let (name, test) = adapter().map_or(LEFT_OUT, |_| DRAWN);
+    let tests: &[Test] = if adapter().is_some() {
+        &[DRAWN_WORLD, DRAWN_PEOPLE, DRAWN_MOVEMENT]
+    } else {
+        &[LEFT_OUT]
+    };
     let words: Vec<String> = std::env::args().skip(1).collect();
     let has = |word: &str| words.iter().any(|one| one == word);
     if has("--list") {
         // It is not one that has to be asked for.
         if !has("--ignored") {
-            println!("{name}: test");
+            for (name, _) in tests {
+                println!("{name}: test");
+            }
         }
         return ExitCode::SUCCESS;
     }
-    let mut names = words
-        .iter()
-        .filter(|word| !word.starts_with('-'))
-        .peekable();
-    if names.peek().is_none() || names.any(|one| name.contains(one.as_str())) {
-        test();
+    let names: Vec<&String> = words.iter().filter(|word| !word.starts_with('-')).collect();
+    if names.is_empty() {
+        for (_, test) in tests {
+            test();
+        }
+    } else {
+        for (name, test) in tests {
+            if names.iter().any(|one| name.contains(one.as_str())) {
+                test();
+            }
+        }
     }
     ExitCode::SUCCESS
 }
@@ -221,6 +288,7 @@ impl Shown {
             println!("{:?} error of the card: {}", error.ty, error.description);
             RenderErrorPolicy::StopRendering
         }));
+        app.add_plugins(PanePlugin);
         // What `App::run` does before the first frame.
         app.finish();
         app.cleanup();
@@ -259,6 +327,8 @@ impl Shown {
                 + world.resource::<Loads<Image>>().pending()
                 + world.resource::<Loads<Skeleton>>().pending()
                 + world.resource::<Loads<SkinnedModel>>().pending()
+                + world.resource::<Loads<FaceShapes>>().pending()
+                + world.resource::<Loads<FaceColours>>().pending()
         };
         while loading(&self.app) > 0 {
             self.app.update();

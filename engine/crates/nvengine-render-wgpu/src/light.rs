@@ -29,23 +29,24 @@ use bevy::light::{
 };
 use bevy::math::{EulerRot, Quat, Vec3};
 use bevy::transform::components::Transform;
+use nvengine_looks::{Line, add_line};
 use nvengine_loop::Stage;
 use nvengine_render::LightState;
 use nvengine_render::place::{LampState, SourceId};
-use nvengine_wgpu_seam::{PartSystems, SceneLamp, SceneSun, ViewValues};
+use nvengine_settings::{SettingDef, SettingKey, Settings, declare};
+use nvengine_wgpu_seam::{PartSystems, SceneLamp, SceneSun, Sunlight, ViewValues};
 
 use crate::backend::{Inbox, WgpuBackend};
 use crate::draw::{FAR, NEAR};
+
+/// Whether light gets less with the angle as real light does, also in the light of a weather of the game.
+pub const NATURAL_SHADING: SettingKey<bool> = SettingKey::new("graphics.natural-shading");
 
 /// The sun in lux and the light of the sky in candela per square metre. They are a choice of this
 /// engine and say nothing about the game. Together they show a white surface that faces the sun as
 /// nearly white.
 const SUN: f32 = 2000.0;
 pub const SKY: f32 = 300.0;
-/// How much of the light of a sky a white surface gives back. The strength of the plain sky and of the real one were chosen
-/// under Bevy's own light around, of which a rough surface gives back this share. So a place outside looks as it did there.
-/// The light of a room is that of its record, and a white wall gives back all of it.
-pub const OF_A_SKY: f32 = 0.452_4;
 
 /// The widest cone that Bevy can have, in radians from its middle to its side. That is 170 degrees from side to side.
 const WIDEST: f32 = 85.0 / 180.0 * PI;
@@ -81,6 +82,8 @@ struct Lights {
 
 /// Adds the systems that keep the lights up to date with this backend.
 pub fn add(app: &mut App, backend: &WgpuBackend) {
+    declare(app, [def()]);
+    add_line(app, Line::of(NATURAL_SHADING).beautiful([true; 4]));
     app.insert_resource(Lights {
         inbox: backend.inbox(),
         sun: None,
@@ -92,6 +95,12 @@ pub fn add(app: &mut App, backend: &WgpuBackend) {
             .after(Stage::Present)
             .before(PartSystems),
     );
+}
+
+fn def() -> SettingDef {
+    let about = "Outside by day a side that the sun only grazes is as light as in the real world. Without it such a side is \
+                 darker, as in the game. What faces the sun and what lies in the shade is the same with both.";
+    SettingDef::switch(NATURAL_SHADING, "Natural shading", about, false).graphics_addition()
 }
 
 /// Adds the one light from one side. The light from all sides is not Bevy's: the shared piece of shader adds it.
@@ -168,8 +177,13 @@ fn shine(
         let way = Transform::default().looking_to(-light.from, light.from.any_orthonormal_vector());
         (sun, way)
     });
+    let (now, place) = sun;
     for (mut light, mut way) in &mut suns {
-        (*light, *way) = sun;
+        // The rest is what a part switched on.
+        light.color = now.color;
+        light.illuminance = now.illuminance;
+        light.shadow_maps_enabled = now.shadow_maps_enabled;
+        *way = place;
     }
 }
 
@@ -188,8 +202,14 @@ fn linear(colour: Vec3) -> Color {
     LinearRgba::rgb(colour.x, colour.y, colour.z).into()
 }
 
-/// Hangs up, changes and takes away the lamps that a frame names, and touches no other.
-fn hang(mut commands: Commands<'_, '_>, mut lights: ResMut<'_, Lights>) {
+/// Hangs up, changes and takes away the lamps that a frame names, and touches no other. One that changes keeps what a part switched
+/// on.
+fn hang(
+    mut commands: Commands<'_, '_>,
+    mut lights: ResMut<'_, Lights>,
+    bulbs: Query<'_, '_, &PointLight>,
+    spots: Query<'_, '_, &SpotLight>,
+) {
     let (changes, off) = lights
         .inbox
         .with(|news| (std::mem::take(&mut news.lamps), news.off));
@@ -209,9 +229,9 @@ fn hang(mut commands: Commands<'_, '_>, mut lights: ResMut<'_, Lights>) {
         let Some(state) = state else { continue };
         let lamp = same.map_or_else(|| commands.spawn(SceneLamp(id)).id(), |(lamp, _)| lamp);
         let mut entity = commands.entity(lamp);
-        match spot(&state) {
+        match spot(&state, spots.get(lamp).copied().unwrap_or_default()) {
             Some(spot) => entity.insert(spot),
-            None => entity.insert(bulb(&state)),
+            None => entity.insert(bulb(&state, bulbs.get(lamp).copied().unwrap_or_default())),
         };
         lights.lamps.insert(id, (lamp, is_spot));
     }
@@ -220,24 +240,24 @@ fn hang(mut commands: Commands<'_, '_>, mut lights: ResMut<'_, Lights>) {
 /// The strength of a lamp for Bevy. It counts a lamp by the light that goes to all sides, and spreads that over them.
 const ALL_SIDES: f32 = 4.0 * PI * LampState::WHITE;
 
-/// A lamp that shines to all sides.
+/// A lamp that shines to all sides, with the rest of what it was before.
 ///
 /// Its exponent stands where Bevy has the size of a lamp, because `light.wesl` has nothing else from this side. Bevy itself
 /// uses the size for gloss and for soft shadows, and neither is on.
-fn bulb(lamp: &LampState) -> (PointLight, Transform) {
+fn bulb(lamp: &LampState, before: PointLight) -> (PointLight, Transform) {
     let light = PointLight {
         color: linear(lamp.colour),
         intensity: ALL_SIDES,
         range: lamp.radius,
         radius: lamp.exponent,
         shadow_maps_enabled: lamp.shadow,
-        ..PointLight::default()
+        ..before
     };
     (light, Transform::from_translation(lamp.place))
 }
 
-/// A lamp that shines in a cone. Nothing for one that does not.
-fn spot(lamp: &LampState) -> Option<(SpotLight, Transform)> {
+/// A lamp that shines in a cone, with the rest of what it was before. Nothing for one that does not.
+fn spot(lamp: &LampState, before: SpotLight) -> Option<(SpotLight, Transform)> {
     let cone = lamp.spot.as_ref()?;
     let outer_angle = (cone.angle / 2.0).min(WIDEST);
     let light = SpotLight {
@@ -248,7 +268,7 @@ fn spot(lamp: &LampState) -> Option<(SpotLight, Transform)> {
         shadow_maps_enabled: lamp.shadow,
         outer_angle,
         inner_angle: outer_angle * EVEN,
-        ..SpotLight::default()
+        ..before
     };
     let any = cone.direction.any_orthonormal_vector();
     let way = Transform::from_translation(lamp.place).looking_to(cone.direction, any);
@@ -256,8 +276,11 @@ fn spot(lamp: &LampState) -> Option<(SpotLight, Transform)> {
 }
 
 /// Writes what every surface shares, before a part reads it.
-fn share(lights: Res<'_, Lights>, mut values: ResMut<'_, ViewValues>) {
-    let now = lights.inbox.with(|news| news.view);
+fn share(lights: Res<'_, Lights>, settings: Res<'_, Settings>, mut values: ResMut<'_, ViewValues>) {
+    let mut now = lights.inbox.with(|news| news.view);
+    if now.sunlight == Sunlight::ByNumbers && settings.get(NATURAL_SHADING) {
+        now.sunlight = Sunlight::AsLight;
+    }
     if *values != now {
         *values = now;
     }

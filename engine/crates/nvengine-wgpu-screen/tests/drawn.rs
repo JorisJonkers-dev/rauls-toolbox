@@ -111,10 +111,12 @@ fn folder(app: &mut App) {
     let edges = Effect {
         switch: EDGES.name(),
         passes: |settings| settings.get(EDGES).then_some(&["fxaa"]),
-        // The filter needs neither of the two. They show that the camera gives them back.
+        // The filter needs none of them. They show that the camera gives them back.
         needs: CameraNeeds {
             depths: true,
             brighter_than_white: true,
+            normals: true,
+            movement: true,
         },
     };
     add_folder(app, "example", vec![edges]);

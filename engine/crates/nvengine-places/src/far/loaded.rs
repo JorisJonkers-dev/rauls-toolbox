@@ -284,7 +284,14 @@ impl Loaded {
                     let far: Vec<TreeState> = far.map(|(_, tree)| *tree).collect();
                     let picture = Arc::clone(&state.picture);
                     let trees = far.into();
-                    place.far_trees.insert(id, TreesState { picture, trees });
+                    place.far_trees.insert(
+                        id,
+                        TreesState {
+                            picture,
+                            bright: 1.0,
+                            trees,
+                        },
+                    );
                 }
             }
         }
@@ -350,6 +357,7 @@ impl Loaded {
                     let picture = image(tree_atlas_path(&self.name), COLOURS);
                     let all: Vec<TreeState> = trees.iter().map(|(_, tree)| *tree).collect();
                     let state = TreesState {
+                        bright: 1.0,
                         picture: Arc::clone(&picture.0),
                         trees: all.into(),
                     };

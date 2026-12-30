@@ -136,15 +136,15 @@ A number that a file claims never decides how much memory is taken: no list is m
 
 ### C8
 
-- claim: The four numbers of a picture in C2 are where it lies in the texture, as parts of its width and height from 0 to 1: a place and a size. This reader gives them in the order of the file and does not name them.
-- tag: hypothesis
-- source: none
-- method: none: no source states it
-- tried: rung 1: the description calls them the parts of the texture and gives no order. Request: particle-files
-- date: 2026-12-26
+- claim: The four numbers of a picture in C2 are its left edge, its width, its upper edge and its height, as parts of the texture from 0 to 1. This reader gives them in the order of the file and does not name them.
+- tag: observed
+- source: observation:particle-files
+- method: counted in the model files of both games, read as data, 2026-12-27
+- tried: rung 1: the description calls them the parts of the texture and gives no order. rung 2: observation:particle-files. In its first count, where a model in two archives counts twice, all 662 systems of New Vegas and all 570 of Fallout 3 with several pictures have no number outside of 0 to 1, and the first two and the last two never go beyond 1 when they are added; the first and the third together, or the second and the fourth, do in 459 and 466. In its second count, each model once, the systems with several pictures are 662 of New Vegas and 563 of Fallout 3. A system with a single one has 0, 1, 0, 1
+- date: 2026-12-27
 - by: JorisJonkers-dev
-- confidence: low
-- falsified-by: A file where one of the four is far above 1, or where no pair of them can be a place and the other a size.
+- confidence: high
+- falsified-by: A system whose first and second, or third and fourth, number go beyond 1 when they are added.
 
 ### C9
 
@@ -152,7 +152,7 @@ A number that a file claims never decides how much memory is taken: no list is m
 - tag: documented
 - source: https://github.com/niftools/nifxml/blob/292bb9403cbf4052c58d66e80906b6bde1700779/nif.xml
 - method: read, 2026-12-26
-- tried: rung 1
+- tried: rung 1. In the files 1,512 of 1,591 systems of New Vegas and 871 of 907 of Fallout 3 have a 1 (observation:particle-files)
 - date: 2026-12-26
 - by: JorisJonkers-dev
 - confidence: medium
@@ -178,10 +178,10 @@ A number that a file claims never decides how much memory is taken: no list is m
 - tag: hypothesis
 - source: none
 - method: none: no source states it
-- tried: rung 1: the description calls the number a priority in a chain and does not say which end is first, nor what a tie does. Request: particle-files
-- date: 2026-12-26
+- tried: rung 1: the description calls the number a priority in a chain and does not say which end is first, nor what a tie does. rung 2: observation:particle-files. The list of every system of both games is in that order already, so that it is the same whether one sorts it or not
+- date: 2026-12-27
 - by: JorisJonkers-dev
-- confidence: low
+- confidence: medium
 - falsified-by: A system whose particles move as if a higher number came first.
 
 ### C12
@@ -298,8 +298,8 @@ A number that a file claims never decides how much memory is taken: no list is m
 - tag: documented
 - source: https://github.com/niftools/nifxml/blob/292bb9403cbf4052c58d66e80906b6bde1700779/nif.xml
 - method: read, 2026-12-26
-- tried: rung 1
-- date: 2026-12-26
+- tried: rung 1. No model of the two games has one (observation:particle-files), although 1,225 systems have several pictures: C50 says what they do then
+- date: 2026-12-27
 - by: JorisJonkers-dev
 - confidence: medium
 - falsified-by: A block of this type in the game's files that these fields do not use up exactly.
@@ -417,13 +417,13 @@ A number that a file claims never decides how much memory is taken: no list is m
 ### C31
 
 - claim: The declination and the planar angle are in radians.
-- tag: hypothesis
-- source: none
-- method: none: no source states it
-- tried: rung 1: the description says it of the turn of C18 and not of these two. Request: particle-files
-- date: 2026-12-26
+- tag: observed
+- source: observation:particle-files
+- method: counted in the model files of both games, read as data, 2026-12-27
+- tried: rung 1: the description says it of the turn of C18 and not of these two. rung 2: observation:particle-files. In 1,597 of 1,599 emitters of New Vegas and 918 of 920 of Fallout 3 both angles stay within one turn of 6.28 together with their variations. The other two of each game go beyond it by the variation alone
+- date: 2026-12-27
 - by: JorisJonkers-dev
-- confidence: low
+- confidence: medium
 - falsified-by: Files whose angles are far above 6.3, or by far most of them whole numbers of degrees.
 
 ### C32
@@ -588,15 +588,110 @@ A number that a file claims never decides how much memory is taken: no list is m
 - confidence: medium
 - falsified-by: A file of one of the games that reads only by a rule for the other.
 
+## Nodes with a number
+
+### C45
+
+- claim: `BSValueNode` is a node. Behind the fields of a node it has a whole number (32 bits) and one byte of flags, of which bit 0 turns it with the camera (claim C45 of [surfaces.md](surfaces.md)).
+- tag: documented
+- source: https://github.com/niftools/nifxml/blob/292bb9403cbf4052c58d66e80906b6bde1700779/nif.xml
+- method: read, 2026-12-26
+- tried: rung 1
+- date: 2026-12-26
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A block of this type in the game's files that these fields do not use up exactly.
+
+### C46
+
+- claim: The number of C45 is the index of an addon node, a record of a plugin (`ADDN`), and the model of that record stands in the place of the node.
+- tag: hypothesis
+- source: none
+- method: none: no source states it
+- tried: rung 1: the description of the file has a number without a use, and that of the record an index without one. Request: addon-node-index. rung 2: a record has the number of 274 of the 292 nodes of New Vegas and of 175 of the 176 of Fallout 3. The numbers without one are 45, 46, 47 and 80 there and 51 here, so a node can have nothing in its place
+- date: 2026-12-27
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A model of the games whose number is that of a record with something else than what is seen there.
+
+### C47
+
+- claim: The last number of C17 is the share of its size that a particle begins and ends with: it grows from there to the whole and shrinks back to it.
+- tag: hypothesis
+- source: none
+- method: none: no source states it
+- tried: rung 1: the description calls it a scale of the base and says no more. rung 2: observation:particle-files. It is from 0 to 1 in all 1,161 blocks of New Vegas and all 647 of Fallout 3, and 0 in 418 and 117 of them. What is multiplied with 0 is never seen, so it is no factor for the whole life
+- date: 2026-12-27
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A steam of the game with a small number there whose particles stay small.
+
+### C48
+
+- claim: A sequence of the file gives a system its births: a track with the name of the system, the controller of C35, the name of the modifier, and `BirthRate` or `EmitterActive` for which of the two curves it is. It counts in place of what the controller has of its own, with the times of the sequence. The other controllers of C36 have a track without the last name, and so have the one of C39 and the one that changes the alpha of the material.
+- tag: observed
+- source: observation:particle-files
+- method: counted in the model files of both games, read as data, 2026-12-27
+- tried: rung 1: the description of a sequence has the names and not what they are for. rung 2: observation:particle-files. Of the controllers with births 1,147 of 1,591 in New Vegas and 699 of 907 in Fallout 3 have no curve of their own. Each of them has such tracks in a sequence of its file, and none is without births altogether
+- date: 2026-12-27
+- by: JorisJonkers-dev
+- confidence: high
+- falsified-by: A controller without a curve of its own for which no sequence of its file has a track.
+
+### C49
+
+- claim: A model that nobody plays an animation with plays its sequence `Idle`, and without one its sequence `SpecialIdle`. Large and small letters are the same.
+- tag: hypothesis
+- source: none
+- method: none: no source states it
+- tried: rung 1: no page says which sequence plays by itself. rung 2: observation:particle-files. Of the 81 models of New Vegas and the 93 of Fallout 3 that stand somewhere and have births in a sequence alone, most have one sequence, `Idle`, which begins again at its end. Those named after a way, or after opening and closing, belong to doors and switches
+- date: 2026-12-27
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A chimney of the game with a sequence `Idle` alone that has no smoke until a script plays it.
+
+### C50
+
+- claim: Without the modifier of C21 each particle has one of the pictures of its texture by chance, and keeps it.
+- tag: hypothesis
+- source: none
+- method: none: no source states it
+- tried: rung 1: nothing says it. rung 2: 1,225 systems of the two games have several pictures, up to 16, and none has the modifier. If all showed the first one, the others would be there for nothing
+- date: 2026-12-27
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A smoke of the game whose particles all look alike, or change while they live.
+
+### C51
+
+- claim: Of the three colours of C20 the alphas change at other times than red, green and blue. The alpha goes from the first to the second while the particle appears, stays, and goes to the third while it vanishes. The colour goes from the first to the second between the end and the start of the first change, stays, and goes to the third between those of the second one. When the four times are 0 the second colour stays.
+- tag: hypothesis
+- source: none
+- method: none: no source states it
+- tried: rung 1: the description has the names alone. rung 2: observation:particle-files. The four times are all 0 in 513 of 1,270 systems of New Vegas and 366 of 904 of Fallout 3. Most of those have an alpha of 0 in the first and the third colour and black in both, and their second one is the only one to see, so nothing of them would ever be seen in another reading. A change without a length is always one at 0. Whether the colour is still the second one there, or black, a count does not say
+- date: 2026-12-27
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A steam of the game with four times of 0 that is black, or that is there at once.
+
+### C52
+
+- claim: The alpha of a particle counts whether the shader has the flag for the alpha of the vertices or not (bit 3, C11 of [surfaces.md](surfaces.md)), and it is multiplied with the alpha of the material, which a controller can change with the time.
+- tag: hypothesis
+- source: none
+- method: none: no source states it
+- tried: rung 1: nothing says what a particle has of the flags. rung 2: 370 of the 679 systems of New Vegas without the flag have colours with several alphas, which would be there for nothing. 103 of its materials have an alpha below 1
+- date: 2026-12-27
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A system of the game without the flag whose particles vanish at once.
+
 ## Open questions
 
-- In which order the four numbers of a picture come (C8).
-- What the count of C21 is about: pictures for each second, or pictures for a life.
+- What the count of C21 is about: pictures for each second, or pictures for a life. No model of the two games asks.
 - What the most particles of C2 do when the births ask for more.
 - What the answers of C2 on lists that are not there are for. The reader gives them and nothing of it needs them.
-- What the names of the two halves of C20 are for a particle that lives longer than its colours.
 - What the generations of C4 count, and whether the link of C4 or the list of C23 decides how a particle looks when they differ.
 - What the most emitters of C6 and of C35 do.
 - Whether a system that is hidden still makes particles.
 - What another modifier is for in `BSPSysHavokUpdateModifier`.
-- Nodes for effects of a plugin record (`BSValueNode` with a number of an addon) are not here: the number is in the file, and what stands there is in the record.

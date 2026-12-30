@@ -11,6 +11,8 @@ use bevy::math::{FloatExt, Vec3};
 use nvengine_render::StarlightState;
 use nvsim_almanac::Planet;
 
+use crate::weather::DayLight;
+
 /// The air when the sun is this high.
 struct Hour {
     /// How high the sun is, in degrees.
@@ -134,6 +136,10 @@ const AIR: Vec3 = Vec3::new(0.045, 0.095, 0.21);
 
 /// The light of a high sun on the ground, in lux.
 const SUN: f32 = 2000.0;
+/// Below this height of the sun the light of a night counts and none of the weather, in degrees.
+const DARK: f32 = -8.0;
+/// Between these heights the light of the sun comes, when a weather says how strong it is.
+const SUN_COMES: [f32; 2] = [-0.6, 3.0];
 /// The light of the full moon on the ground, in lux, by colour. It is bluish, as eyes see it.
 const MOON: Vec3 = Vec3::new(700.0, 860.0, 1150.0);
 /// What the full moon adds to the air when it is high at night, and to the light of the whole sky.
@@ -198,6 +204,15 @@ pub struct Look {
     pub sun_light: Vec3,
     pub moon_light: Vec3,
     pub around: Vec3,
+}
+
+impl Look {
+    /// Takes the light of a weather in the place of that of this file, with the sun so many degrees high. The light of a
+    /// night stays as it is: `docs/design/original-places.md` says why.
+    pub fn lights_by(&mut self, weather: &DayLight, sun: f32) {
+        self.around = self.around.lerp(weather.around, smooth(DARK, 0.0, sun));
+        self.sun_light = weather.direct * smooth(SUN_COMES[0], SUN_COMES[1], sun);
+    }
 }
 
 /// The look for the height of the sun and of the moon, in radians, and for how much of the moon is lit.

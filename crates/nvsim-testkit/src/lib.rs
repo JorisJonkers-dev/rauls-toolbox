@@ -7,12 +7,14 @@
 //! [`Replay`] is a whole game from a seed: its plugins and every command that is sent to it. The [`systems()`] move
 //! everything about in every tick. A [`Script`](script::Script) is a compiled script that code makes. A [`ChaosNet`] is
 //! a bad link between the machines of one test, which a seed decides. The [`village`] is a made-up place that players play
-//! from the start to the end, and [`records`] is what such a place is made of.
+//! from the start to the end, and [`records`] is what such a place is made of. [`looks`] has the records that say how
+//! people look.
 
 #![forbid(unsafe_code)]
 
 mod cells;
 mod chaos;
+pub mod looks;
 mod plugins;
 pub mod records;
 mod replay;

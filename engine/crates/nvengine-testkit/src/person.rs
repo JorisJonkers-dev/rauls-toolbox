@@ -9,7 +9,6 @@ mod body;
 mod motion;
 
 use std::f32::consts::TAU;
-use std::sync::Arc;
 
 use bevy::math::{Affine3A, EulerRot, Quat, Vec3};
 use nvdata_nif::figure::{Figure, Node};
@@ -232,7 +231,7 @@ pub fn person(feet: Vec3, towards: f32, models: &[&str], stance: &Stance) -> Fig
         plain: plain(),
         skin: Some(SkinState {
             skeleton: SKELETON.into(),
-            models: models.iter().map(|model| Arc::from(*model)).collect(),
+            models: models.iter().map(|model| (*model).into()).collect(),
             bones: stance.places().into(),
         }),
     }

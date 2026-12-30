@@ -2,7 +2,7 @@
 //! The fire, smoke, steam and dust of a model, as its file says it: every system of particles with its modifiers in
 //! the order of the file, and the things of the model that they name.
 //!
-//! What is known of these blocks is in `specs/nif/particles.md`, and the claims C1 to C44 here are its claims. The
+//! What is known of these blocks is in `specs/nif/particles.md`, and the claims C1 to C52 here are its claims. The
 //! numbers are those of the file and nothing is worked out of them: how particles move is the business of whoever moves
 //! them. [`Model`](crate::model::Model) gives the parts of the same file that stand still.
 
@@ -11,6 +11,7 @@ mod emitters;
 mod forces;
 mod modifiers;
 mod pass;
+mod play;
 mod read;
 mod system;
 mod write;
@@ -55,6 +56,8 @@ pub struct Object {
     /// What shows and hides it with the time, and all that is below it (claims C39 and C40). What is above it has its
     /// own.
     pub shown: Vec<SurfaceMotion>,
+    /// The number of a `BSValueNode`, which names something that a plugin has (claim C45).
+    pub addon: Option<u32>,
     /// Whether it is a thing of the model. One that is not is the look of a single particle (claims C4 and C23).
     pub in_model: bool,
     /// What it is.

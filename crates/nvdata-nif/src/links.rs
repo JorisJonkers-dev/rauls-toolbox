@@ -6,12 +6,15 @@ use std::collections::HashSet;
 
 use crate::block::{Body, Profile};
 use crate::error::NifError;
-use crate::file::NifFile;
+use crate::file::{Block, NifFile};
 use crate::io::Reader;
 use crate::model::{LeftOut, ModelError, Why};
 
-/// The longest name of a block type that [`LeftOut::kind`] repeats, in bytes.
+/// The longest name of a block type that [`LeftOut::kind`] repeats, and the longest text with a name, in bytes.
 const MAX_KIND: usize = 64;
+
+/// A text with a name.
+pub(crate) const TEXT: &[u8] = b"NiStringExtraData";
 
 /// The newest stream that is read: the second user version of Fallout: New Vegas. A later one belongs to a later game,
 /// whose shapes name their textures in another way.
@@ -151,6 +154,30 @@ impl<'a> Links<'a> {
         let text = String::from_utf8_lossy(entry);
         self.spend(block, text.len())?;
         Ok(text.into_owned())
+    }
+
+    /// The name and the text of a `NiStringExtraData`, when the block is one that is sound.
+    pub(crate) fn named_text(&self, block: usize) -> Option<(String, String)> {
+        let Block {
+            body: Body::Opaque(bytes),
+            ..
+        } = self.file.blocks.get(block)?
+        else {
+            return None;
+        };
+        if self.kind(block) != TEXT {
+            return None;
+        }
+        let ([name, text_at], []) = bytes.as_chunks::<4>() else {
+            return None;
+        };
+        let text = |index: &[u8; 4]| {
+            let index = usize::try_from(i32::from_le_bytes(*index)).ok()?;
+            let entry = self.file.header.strings.get(index)?;
+            let entry = entry.get(..entry.len().min(MAX_KIND))?;
+            Some(String::from_utf8_lossy(entry).into_owned())
+        };
+        Some((text(name)?, text(text_at)?))
     }
 
     pub(crate) fn leave_out(&mut self, block: usize, why: Why) {

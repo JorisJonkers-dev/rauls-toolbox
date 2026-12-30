@@ -67,6 +67,10 @@ fn what_shows_an_object_and_what_turns_with_the_camera_come_back() {
     }
     particles.objects[0].kind = ObjectKind::Node(Some(BillboardKind::Node(1)));
     particles.objects[PLACE].kind = ObjectKind::Node(Some(BillboardKind::Value(3)));
+    particles.objects[PLACE].addon = Some(7);
+    assert_eq!(again(&particles), particles);
+    // One that rests has its number all the same.
+    particles.objects[PLACE].kind = ObjectKind::Node(None);
     assert_eq!(again(&particles), particles);
 }
 
@@ -175,7 +179,15 @@ fn what_names_something_that_is_not_there_is_not_written() {
     });
     refused(|one| one.systems.push(one.systems[0].clone()));
     refused(|one| one.systems[1].listed = 2);
-    refused(|one| one.objects[PLACE].kind = ObjectKind::Node(Some(BillboardKind::Value(2))));
+    // A node of values without its number, without its flag, and a number of something else.
+    refused(|one| one.objects[PLACE].kind = ObjectKind::Node(Some(BillboardKind::Value(3))));
+    for kind in [BillboardKind::Value(2), BillboardKind::Node(1)] {
+        refused(|one| {
+            one.objects[PLACE].kind = ObjectKind::Node(Some(kind));
+            one.objects[PLACE].addon = Some(7);
+        });
+    }
+    refused(|one| one.objects[SHAPE].addon = Some(7));
     for number in [100, PLACE] {
         refused(|one| {
             let ObjectKind::Master { systems, .. } = &mut one.objects[3].kind else {

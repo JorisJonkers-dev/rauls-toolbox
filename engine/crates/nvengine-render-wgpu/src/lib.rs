@@ -39,6 +39,7 @@ use nvengine_wgpu_seam::SeamPlugin;
 
 pub use adapter::adapter;
 pub use backend::WgpuBackend;
+pub use light::NATURAL_SHADING;
 pub use picture::Picture;
 
 /// Where the pictures go.

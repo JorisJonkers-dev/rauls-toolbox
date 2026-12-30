@@ -9,15 +9,17 @@ use std::time::Duration;
 
 use bevy::app::{App, AppExit, PostStartup, PreUpdate};
 use bevy::camera::{Camera, Camera3d};
-use bevy::ecs::query::With;
+use bevy::ecs::entity::Entity;
+use bevy::ecs::query::{Has, With};
 use bevy::ecs::resource::Resource;
-use bevy::ecs::system::{Query, Res};
+use bevy::ecs::system::{Commands, Query, Res};
 use bevy::ecs::world::World;
 use bevy::image::Image as Texture;
-use bevy::post_process::auto_exposure::AutoExposure;
 use bevy::time::TimeUpdateStrategy;
 use nvengine_app::{Play, play};
-use nvengine_assets::{Animation, EngineAsset, Loads, Model, Skeleton, SkinnedModel};
+use nvengine_assets::{
+    Animation, EngineAsset, FaceColours, FaceShapes, Loads, Model, Skeleton, SkinnedModel,
+};
 use nvengine_looks::{LOOK, Look, LooksPlugins, QUALITY, Quality};
 use nvengine_loop::RunningGame;
 use nvengine_places::far::FarLand;
@@ -27,6 +29,7 @@ use nvengine_ui::screens::start;
 use nvengine_ui::{Owner, UiRequest};
 use nvengine_ui_bevy::Menus;
 use nvengine_wgpu_screen::ScreenPlugins;
+use nvengine_wgpu_screen::eye::AdaptsAtOnce;
 use nvsim_core::Grants;
 
 use crate::guide::{Guide, GuidePlugin, Stop};
@@ -38,12 +41,9 @@ pub const FRAME: Duration = Duration::from_nanos(16_666_667);
 /// How many ticks go by between the arrival and the picture. Somebody who has a pose is in it by then, a lamp that flickers
 /// does so.
 const TICKS: usize = 90;
-/// In how many of them the camera draws, so that the eye adapts to what it sees, and by how many stops it goes in a second. They
-/// are few, because a software driver is slow, and the eye is fast for that. What a view asks of the eye is less than a stop from
-/// where it rests, so it is there well before the last frame. That is as if somebody had stood there for a while, and no picture
-/// depends on the one before it.
+/// In how many of them the camera draws, so that the eye adapts to what it sees. They are few, because a software driver is slow,
+/// and the eye adapts at once. That is as if somebody had stood there for a while, and no picture depends on the one before it.
 const SEES: usize = 10;
-const EYE: f32 = 60.0;
 /// So many frames in a row nothing may be on its way, because a file can ask for another one.
 const QUIET: usize = 8;
 /// After how many frames somebody who goes to a place has to be there.
@@ -134,20 +134,20 @@ pub fn begins_at(app: &mut App, stop: Stop) {
 // state: presentation
 struct Draws(bool);
 
-/// The camera of a picture is off until one is wanted. This turns it on after that.
+/// The camera of a picture is off until one is wanted. This turns it on after that, and its eye adapts at once.
 #[expect(
     clippy::needless_pass_by_value,
     reason = "Bevy hands a system its parameters by value"
 )]
 fn draw(
     draws: Res<'_, Draws>,
-    mut eyes: Query<'_, '_, (&mut Camera, Option<&mut AutoExposure>), With<Camera3d>>,
+    mut eyes: Query<'_, '_, (Entity, &mut Camera, Has<AdaptsAtOnce>), With<Camera3d>>,
+    mut commands: Commands<'_, '_>,
 ) {
-    for (mut camera, adapts) in &mut eyes {
+    for (eye, mut camera, at_once) in &mut eyes {
         camera.is_active |= draws.0;
-        if let Some(mut adapts) = adapts.filter(|adapts| adapts.speed_darken < EYE) {
-            adapts.speed_brighten = EYE;
-            adapts.speed_darken = EYE;
+        if !at_once {
+            commands.entity(eye).insert(AdaptsAtOnce);
         }
     }
 }
@@ -240,7 +240,9 @@ impl Shown {
                 + pending::<Model>(world)
                 + pending::<Skeleton>(world)
                 + pending::<Animation>(world)
-                + pending::<SkinnedModel>(world);
+                + pending::<SkinnedModel>(world)
+                + pending::<FaceShapes>(world)
+                + pending::<FaceColours>(world);
             let is_far_there = world.resource::<FarLand>().is_settled();
             let is_there = pending == 0 && is_far_there;
             quiet = if is_there { quiet + 1 } else { 0 };

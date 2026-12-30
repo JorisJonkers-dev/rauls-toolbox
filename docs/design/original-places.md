@@ -85,7 +85,7 @@ hash and no save, so this costs memory only: some hundreds of records for each k
 | `nvengine-sky` | `domain` | engine | `today`: the look of the real sky. New: the weather in the picture, and the sky of the original | grows |
 | `nvengine-particles` | `domain` | engine | A particle system as a function of its file, its seed and its age. No Bevy | new |
 | `nvengine-render-wgpu` | `adapter` | engine | `today`: the backend. New: lamps, fog, the normal and gloss of the ground, the sky of the game, marks, effects on a person | grows, three groups |
-| `nvengine-wgpu-seam` | `adapter` | engine | What the backend and its parts share: the mark of the camera, the set of systems, the values of a view, what a part needs of the camera | new, V0 |
+| `nvengine-wgpu-seam` | `adapter` | engine | What the backend and its parts share: the mark of the camera, the set of systems, the values of a view, what a part needs of the camera, the pictures of the normals and the movement, the marks of the lights | `today` |
 | `nvengine-wgpu-screen`, `-far`, `-water`, `-particles`, `-plants` | `adapter` | engine | One part of the backend each, with its own shaders, example and drawing test | new |
 
 **The backend becomes a small family (P36).** P11 keeps Bevy's render graph inside the wgpu
@@ -95,14 +95,17 @@ of its own gets a crate of its own, a **part**. A part is a Bevy plugin that rea
 frame and nothing else of the engine. It gets four things from one small crate, the **seam**,
 `nvengine-wgpu-seam`: the mark of the camera, the set of systems after which the scene is in, the
 values of the view that every surface shares (fog, light around, wind, time, the square of near
-cells), and a way to say what it needs of the camera, such as a picture of the depths. Nothing
-outside the family sees Bevy's renderer, as before. The program lists the parts.
+cells), and a way to say what it needs of the camera, such as a picture of the depths, of the
+normals or of the movement. It finds the sun and the lamps by their marks. Nothing outside the
+family sees Bevy's renderer, as before. The program lists the parts.
 
 V0 makes the seam, before any group draws: its types, and the one shared piece of shader that every
 material of a place calls for fog and the light around. In V0 that piece changes nothing; V1 gives
 it its body, and the backend fills the values. So a part is built and tested against the seam
 alone, with an example that fills the values itself, and waits neither for V1 nor for the
-backend. After V0 only V1 edits the seam, and then once package G5 of [graphics.md](graphics.md).
+backend. After V0 only V1 edited the seam, and then once package G5 of [graphics.md](graphics.md),
+which is done. From here on a part that needs something more of the seam asks for it in a Task of
+its own.
 The other way is one folder for each part inside the one crate, found by the build: fewer crates,
 but every part builds and tests the whole backend.
 
@@ -196,6 +199,13 @@ the place (#549).
   original can come beside the real one. It is the files of the game, so it is used (rule 2). The
   plain sky stays for made-up worlds and for tests. This needs a line in the ADR.
 - **A weather is not an addition.** It is what the files say, so it is on with both skies.
+- **Built since #748: the light by day.** Outside, the light around and that of the sun are those of
+  the weather that is on, mixed by where the real sun stands and by how far one weather has gone over
+  into another, in both looks. How the two are added is a `[hypothesis]`
+  ([C36](../../specs/weather/weather-climate-and-day.md), `light-of-a-weather`). In the enhanced look
+  `graphics.natural-shading` lets a side that the sun grazes be as light as in the real world. A night
+  keeps the light of the real sky until V4: the colours of a weather for the night are about as bright
+  as those for the day, and a modifier of its image space makes the picture dark.
 
 ## Point by point
 
@@ -424,11 +434,13 @@ places and one picture with all kinds ([the far land](#the-far-land)).
   after every load. All blades of one kind are one batch.
 - Grass sways by its period and the wind of the weather, as a move of its upper corners. That is
   cheap, so it is not put off.
-- A tree of a tree record is drawn as two crossed flat pictures of its kind, from the picture of
-  the far trees, in the size of its record (P35). That picture is the only one of a whole tree
-  that the files have: the picture that a tree record names is one of leaves `[documented]` (wiki,
-  Tree). A kind that the list of kinds lacks, such as a tree of a mod without far trees, is left
-  out and named in the report until V13. A tree that is a plain model is a thing like any other.
+- A tree of a tree record is drawn as two crossed flat pictures of its kind, in the size of its
+  record (P35). The picture that a tree record names is one of leaves `[documented]` (wiki, Tree).
+  A picture of the whole tree lies in the folder `textures/trees/billboards`, with the name of the
+  tree file: 3 of 3 records of New Vegas and 9 of 9 of Fallout 3 have one `[observed]` (the records
+  and the names in the archives, counted on 2026-12-27). A tree of a mod that lacks it has the
+  picture of the far trees, and one that has neither is left out and named in the report until
+  V13. A tree that is a plain model is a thing like any other.
 - The normal and the gloss of the land textures are not here. The ground is a material of the
   backend, so V1 draws them with the lamps, for which the ground needs them. V9 edits nothing of
   the backend.
@@ -804,7 +816,7 @@ writes a `[hypothesis]` where the page is missing ([pages to save](#pages-to-sav
 | V0 | The frame of a place: every new kind of thing as a field of `SceneFrame` in a file of its own with its numbers for the digest; the seam for parts, `nvengine-wgpu-seam`, with its types and a shared piece of shader that changes nothing yet; the empty crates `nvengine-places` and `nvsim-scenery` with folders that the build finds; their lines in `areas.toml` | `engine/crates/nvengine-render/src/place/`, `engine/crates/nvengine-testkit/src/digest.rs`, `engine/crates/nvengine-wgpu-seam/`, `engine/crates/nvengine-places/`, `crates/nvsim-scenery/`, `areas.toml` | #504, which holds the frame and the digest. The seam waits for nothing and lands first | 1,200 | The hash of a scene changes with each new field and with nothing else. A made-up part of twenty lines draws through the seam, without the backend | nothing | E |
 | V1 | Light of a place. Parts: the spec and the forms of room light, templates and lamps; the mirror with flicker and pulse; in the backend lamps in clusters with the fade of the file, lamps that take away, the light of the room, fog with its power as the body of the shared piece of the seam, and the normal and gloss of the ground | `specs/light/`, `crates/nvsim-light/`, `engine/crates/nvengine-places/src/light/`, `engine/crates/nvengine-render-wgpu/`, `engine/crates/nvengine-wgpu-seam/`, `catalogue/nvengine/rendering/lighting.toml` | V0; for the backend #504 and #556; #525 for lamps that are switched, which the mirror reads and does not edit | 5,200 | A room of boxes: points on a wall against numbers worked out by hand, at three distances and three exponents. A template gives exactly the values of its bits. 1,000 lamps with 100 in view stay in the budget, and none goes out because another came near | How many rooms and lamps there are, and the most lamps in one view. Whether the fade and the flicker are those of the original (`lamp-falloff`, `lamp-flicker`) | R, E, P |
 | V2 | The weather that is on (#575). Parts: the spec; forms of weather, climate and region; the store with the draw, the change and the wind; the day by the climate; the rows of the documented functions; the save; then, as a Task of its own, the join in `nvsim-game` | `specs/weather/`, `crates/nvsim-weather/`, `crates/nvsim-game/src/domains/weather.rs` | none; a page that is missing is a `[hypothesis]` in its spec | 4,200 | A made-up weather with four times of the day and one with six give the same kind of form. The same seed gives the same weathers for a year on three systems. A region with a higher priority wins. Two players in two worlds have two weathers, and one hash on both machines. Two players in two regions of one world both get the weather that a made-up script sets | How often the original draws and what volatility does (`weather-choice`); the unit of the times (`climate-timing-unit`); four or six times in the plugins of both games in one (`weather-times-of-day`) | R |
-| V3 | The sky of the game. Parts: the weather mirror with the colours by the real sun or by the climate, and its sounds; in the backend four layers of clouds over the real sky, the fog at the horizon, lightning; then the sky of the original for the switch: the dome, sun and glare, moons, the night sky | `engine/crates/nvengine-sky/`, `engine/crates/nvengine-render-wgpu/src/sky/`, `docs/features/engine-sky.md`, `docs/adr/0059-the-sky-is-the-real-one.md` | V0; rows of V2, made by hand at first; V1 for the backend. The sounds go through what #439 built | 5,500 | A day in a minute as 24 small pictures. A cloud of a made-up picture moves by its speed and hides a star. No colour jumps by more than 2 of 255 between two frames of a change. With the switch off the made-up sun is where the made-up climate puts it | The score of pictures with the switch off against the original (T3); how colours go between two times (`day-parts`) | E, P |
+| V3 | The sky of the game. The light by day is built (#748). Parts: the weather mirror with the colours by the real sun or by the climate, and its sounds; in the backend four layers of clouds over the real sky, the fog at the horizon, lightning; then the sky of the original for the switch: the dome, sun and glare, moons, the night sky | `engine/crates/nvengine-sky/`, `engine/crates/nvengine-render-wgpu/src/sky/`, `docs/features/engine-sky.md`, `docs/adr/0059-the-sky-is-the-real-one.md` | V0; rows of V2, made by hand at first; V1 for the backend. The sounds go through what #439 built | 5,500 | A day in a minute as 24 small pictures. A cloud of a made-up picture moves by its speed and hides a star. No colour jumps by more than 2 of 255 between two frames of a change. With the switch off the made-up sun is where the made-up climate puts it | The score of pictures with the switch off against the original (T3); how colours go between two times (`day-parts`) | E, P |
 | V4 | Image spaces. Parts: forms of image spaces and modifiers, the store of modifiers of a player; the mirror, which also takes the modifier of the weather at its time of the day from the rows of V2; one pass of plain sums in the folder `image_space/` of the crate of the screen. Adapting, glow and depth of field are packages G3 and G9 of [graphics.md](graphics.md), which take the numbers from here | `crates/nvsim-light/src/screen/`, `engine/crates/nvengine-places/src/screen/`, `engine/crates/nvengine-wgpu-screen/src/image_space/` | G1 of graphics.md, which makes the crate; the first part of V1, which is its forms; V0 for its fields and the seam; rows of V2, made by hand at first | 4,000 | A grey picture of a known brightness in, a number out, for each value. A modifier at three moments of its curve. Two modifiers at once. A made-up weather changes the tint when its time of the day changes | The curve of the original (`image-space-curve`) | R, E, P |
 | V5 | The far land. Parts: `nvdata-lod` moved through the ledger; the marks of references; which block at which level, and the square of near cells; the part that draws land, things and trees and cuts them at the square | `crates/nvdata-lod/`, `ports/ledger/`, `crates/nvsim-scenery/src/far/`, `engine/crates/nvengine-places/src/far/`, `engine/crates/nvengine-wgpu-far/` | V0 for its fields and the seam | 5,500 | A made-up world with far land from `lodwright-testkit`: a full turn changes no level, a walk over 32 cells shows no hole and no pixel of the sky below the horizon, and no thing is seen twice. A bench with the camera at a corner of the square of near cells, where several far blocks cross it | How many blocks of each world are read, and their memory; `near-far-change` | R, E, P |
 | V6 | Water. Parts: where water is and of which kind, and how deep somebody is in it; the look of a kind; the mirror; the part with the surface, its colours, noise, mirror image and the view from below, and the far sheet | `crates/nvsim-world/src/water/`, `crates/nvsim-physics/src/water/`, `crates/nvsim-scenery/src/water/`, `engine/crates/nvengine-places/src/water/`, `engine/crates/nvengine-wgpu-water/` | V0 for its fields and the seam; #525 for `nvsim-world` | 5,000 | A pool: the colour at three depths, the horizon in the mirror image, the view from below. A far sheet ends where the near cells begin. The share of a body under water, without a screen | How many cells have water, of how many kinds; `water-look` | R, E, P |
@@ -825,7 +837,7 @@ writes a `[hypothesis]` where the page is missing ([pages to save](#pages-to-sav
 | `engine/crates/nvengine-render-wgpu/` | #504, then #556, V1, G7 of graphics.md, V3, V10, then G10 and G11. No other group edits it |
 | `engine/crates/nvengine-render/src/frame.rs`, `builder.rs`, the digest | #504, then V0 alone. After it a kind is its own file |
 | `engine/crates/nvengine-places/`, `crates/nvsim-scenery/` | One folder for each group, found by the build. V0 makes the crates |
-| `engine/crates/nvengine-wgpu-seam/` | V0 makes it, then V1, then once G5 of graphics.md. A part that needs one more value asks V1 or waits for V14 |
+| `engine/crates/nvengine-wgpu-seam/` | V0, V1 and G5 of graphics.md made it, one after the other. A part that needs one more value asks for it in a Task of its own, or waits for V14 |
 | `engine/crates/nvengine-assets/` | It is there `today`. #556 holds it; after it a new kind of converted thing is a file of its own: V8b for particle systems. V5 and V9 use the converters that are there |
 | `crates/nvsim-light/` | V1 makes it; V4 and V11 have a folder each |
 | `crates/nvsim-actors/` | V10 adds one folder, `src/shown/`, and edits no other file of it |
@@ -898,6 +910,7 @@ ruler on a picture that stays private, and waits for the capture machine (#52).
 | `light-amount-rule` | 3 | The documented number for the light on a person, at steps from a lamp, by the hour outside, and in a room with the light around alone. It can share the room of the open request `actor-notice-parts` | V11 |
 | `fog-curve` | 3 | The brightness of a white card at ten distances, for three powers | V1, V3 |
 | `day-parts` | 3 | The documented colour of the sky every ten minutes of a day | V3 |
+| `light-of-a-weather` | 3 | The brightness of grey cards in the sun and in the shade of a made-up weather | #748, V4 |
 | `weather-choice` | 3 | The weather every hour for thirty days, in a climate, in a region, and with two volatilities | V2 |
 | `wind-direction-rule`, `moon-phase-rule` | 3 | The documented direction of the wind at each change; the documented phase each day | V2 |
 | `image-space-curve` | 3 | A grey card of known brightness in, the value on the screen out, for five image spaces; the time of adapting | V4 |

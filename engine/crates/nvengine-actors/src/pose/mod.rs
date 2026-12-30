@@ -24,5 +24,6 @@ mod tests;
 
 pub use does::{Does, Way};
 pub use files::{FilesOfPeople, MoveFiles, PersonFiles};
+pub(crate) use load::ask;
 pub use rig::Rig;
 pub use run::{Moving, PosePlugin, Posed, go_on};

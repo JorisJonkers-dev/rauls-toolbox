@@ -11,7 +11,7 @@
 mod mixing;
 
 use bevy::app::{App, PostUpdate};
-use bevy::asset::{Asset, AssetEvent, AssetEventSystems, Assets, Handle, embedded_asset};
+use bevy::asset::{Asset, AssetEvent, AssetEventSystems, Assets, Handle, uuid_handle};
 use bevy::color::{Alpha, Color, LinearRgba};
 use bevy::ecs::message::MessageReader;
 use bevy::ecs::schedule::IntoScheduleConfigs;
@@ -31,13 +31,12 @@ use bevy::render::render_resource::{
 };
 use bevy::render::storage::ShaderBuffer;
 use bevy::render::texture::GpuImage;
-use bevy::shader::ShaderDefVal;
-use bevy::shader::ShaderRef;
+use bevy::shader::{Shader, ShaderDefVal, ShaderRef};
 use nvengine_assets::material::{Gloss, TextureRole};
 use nvengine_assets::{AlphaUse, DrawnFeatures, Feature, Part};
 use nvengine_looks::{Line, add_line};
 use nvengine_settings::{SettingDef, SettingKey, Settings, declare};
-use nvengine_wgpu_seam::ViewBuffer;
+use nvengine_wgpu_seam::{ViewBuffer, normals};
 
 use mixing::Mixing;
 pub use mixing::{is_seen, throws_a_shadow};
@@ -83,7 +82,7 @@ pub struct InPlace {
     )]
     #[cfg_attr(target_vendor = "apple", storage(50, read_only))]
     values: Handle<ShaderBuffer>,
-    /// What the colour of somebody's skin adds to its texture.
+    /// How much stronger or weaker the colour of somebody's skin makes its texture.
     #[texture(51)]
     #[sampler(52)]
     shade: Option<Handle<Image>>,
@@ -128,6 +127,9 @@ pub fn has_gloss(directions: Option<&Handle<Image>>, images: &RenderAssets<GpuIm
     })
 }
 
+/// The shader of things and people. It has a name, because the same one draws the picture of the normals.
+const SHADER: Handle<Shader> = uuid_handle!("7a0d9c3e-54c1-4c0f-9d0b-3f6f2f1d6072");
+
 /// What another shader is made for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[repr(C)]
@@ -160,7 +162,7 @@ impl From<&InPlace> for SurfaceKey {
 
 impl MaterialExtension for InPlace {
     fn fragment_shader() -> ShaderRef {
-        "embedded://nvengine_render_wgpu/surface.wesl".into()
+        SHADER.into()
     }
 
     fn specialize(
@@ -173,15 +175,19 @@ impl MaterialExtension for InPlace {
             return Ok(());
         };
         let word = |word: &'static str| ShaderDefVal::from(word);
+        let key = key.bind_group_data;
+        let has_places = mesh.0.contains(Mesh::ATTRIBUTE_UV_0);
         if fragment.shader_defs.contains(&word("PREPASS_PIPELINE")) {
             // Shadows and depths are drawn by the shader of Bevy, which knows nothing of these words.
+            if key.has_bumps && has_places {
+                fragment.shader_defs.push(word("BUMPS"));
+                normals::draw_with(descriptor, &SHADER);
+            }
             return Ok(());
         }
-        let key = key.bind_group_data;
         fragment
             .shader_defs
             .extend(key.mixing.words().map(ShaderDefVal::from));
-        let has_places = mesh.0.contains(Mesh::ATTRIBUTE_UV_0);
         // Bevy would read the directions without their alpha. `surface.wesl` reads both at once.
         fragment
             .shader_defs
@@ -199,18 +205,28 @@ impl MaterialExtension for InPlace {
             }
         }
         key.mixing.set(descriptor);
+        normals::work_out(descriptor);
         Ok(())
     }
 }
 
 /// Adds the shader and the material.
 pub fn add(app: &mut App) {
-    embedded_asset!(app, "surface.wesl");
+    name_shader(app, &SHADER, "surface.wesl", include_str!("surface.wesl"));
     app.add_plugins(MaterialPlugin::<SurfaceMaterial>::default())
         .insert_resource(DrawnFeatures(DRAWN.into_iter().collect()))
         .add_systems(PostUpdate, polish.after(AssetEventSystems));
     declare(app, [def()]);
     add_line(app, Line::of(SPECULAR).beautiful([true; 4]));
+}
+
+/// Puts a shader of this crate where [`normals::draw_with`] finds it, which knows it by its name.
+pub fn name_shader(app: &mut App, name: &Handle<Shader>, file: &str, text: &'static str) {
+    let path = format!("embedded://nvengine_render_wgpu/{file}");
+    let mut shaders = app.world_mut().resource_mut::<Assets<Shader>>();
+    shaders
+        .insert(name, Shader::from_wesl(text, path))
+        .expect("it has a name of its own");
 }
 
 fn def() -> SettingDef {
@@ -318,19 +334,17 @@ pub fn images(part: &Part) -> impl Iterator<Item = &Handle<Image>> {
 }
 
 /// What one person has in the place of the looks of a part.
-#[allow(dead_code, reason = "#715 dresses people with it")]
 #[derive(Debug, Clone, Default)]
 pub struct Own {
     /// The texture with the colours.
     pub colour: Option<Handle<Image>>,
     /// Red, green and blue as a texture stores them, with which the colours are multiplied.
     pub tint: Option<[u8; 3]>,
-    /// What is added to the colours: the picture that the shades of a face make for one person, from -1 to 1.
+    /// How much stronger or weaker the colours are: the picture that the shades of a face make for one person, from -1 to 1.
     pub shade: Option<Handle<Image>>,
 }
 
 /// The surface of a part of a model on one person.
-#[allow(dead_code, reason = "#715 dresses people with it")]
 pub fn of_person(part: &Part, own: Own, values: &ViewBuffer) -> SurfaceMaterial {
     let mut surface = of_part(part, values);
     if own.colour.is_some() {

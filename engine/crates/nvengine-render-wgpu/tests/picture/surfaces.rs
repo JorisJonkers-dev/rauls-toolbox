@@ -12,21 +12,22 @@
 use std::f32::consts::{FRAC_PI_2, PI};
 
 use bevy::math::{Quat, Vec3};
+use bevy::transform::components::Transform;
 use nvdata_nif::model::{Alpha, AlphaTest, Model, ModelPart, Tangents};
 use nvdata_nif::surface::{
     AlphaRule, Edges, Fade, Material, Shader, ShaderFlag, ShaderKind, Surface,
 };
 use nvdata_testkit::dds::{Layout, masked_file};
 use nvdata_testkit::plugin_file::{GroupSpec, PluginFile, RecordSpec};
-use nvengine_render::CameraState;
 use nvengine_render::place::{FogState, LampState};
+use nvengine_render::{CameraState, Sky};
 use nvengine_settings::SettingValue;
 use nvengine_world::axes::to_plugin;
 use nvsim_testkit::{CellSpec, id, inner_cells, object};
 use nvsim_world::Space;
 
 use super::Shown;
-use super::light::{falls_to, hang, in_the_dark, is, light_at, place};
+use super::light::{falls_to, hang, in_the_dark, is, light_at, of_number, place, sunny};
 use super::shapes::{LAMP, gives_back, lean};
 use super::world::thing;
 
@@ -154,6 +155,7 @@ fn different() -> [Vec<([&'static str; 3], bool, Material)>; 2] {
             (["black", "", ""], true, spot(200.0, white)),
             (["black", "shiny", ""], true, spot(200.0, [0.0; 3])),
             (["black", "blocks", ""], true, spot(200.0, white)),
+            (["grey", "shiny", ""], true, spot(20.0, white)),
         ],
         vec![
             (["bright", "up", "red"], false, glow(1.0, 1.0)),
@@ -428,6 +430,28 @@ fn above(shown: &mut Shown, sheet: Vec3, step: impl FnOnce(&mut Shown, &CameraSt
     });
 }
 
+/// Goes above both sheets under the lamp, one after the other. The step gets where each tile is that leans, and to where it faces.
+pub fn on_sheets(
+    shown: &mut Shown,
+    mut step: impl FnMut(&mut Shown, &CameraState, Vec<(Vec3, Vec3)>),
+) {
+    for (sheet, turn) in [(SHEET, 0.0), (TURNED, PI)] {
+        let turn = Quat::from_rotation_y(turn);
+        let rows = ROWS.iter().enumerate();
+        let tiles = rows.flat_map(|(row, lies)| {
+            (0..8).zip(0..8).map(move |(column, side)| {
+                let at = sheet + turn * middle(row, column);
+                (at, turn * lies.faces(lean(side)))
+            })
+        });
+        let tiles = tiles.collect();
+        above(shown, sheet, |shown, camera| {
+            hang(shown, [LAMP]);
+            step(shown, camera, tiles);
+        });
+    }
+}
+
 /// Each tile is lit by the way its texture leans, whatever its file says of the ways of a texture, from behind, in a mirror
 /// and when the thing is turned.
 pub fn leaning(shown: &mut Shown) {
@@ -499,6 +523,38 @@ pub fn shining(shown: &mut Shown) {
         assert!(dull > 1.5 * sharp && sharp > 0.0, "{sharp} {dull}");
         specular(shown, false);
         assert_eq!(shine(shown, 0, 0.0, 0.3), Vec3::ZERO);
+    });
+}
+
+/// In the light of a weather a thing is as bright from every side, and its gloss is light on top: it takes nothing away.
+pub fn in_a_weather(shown: &mut Shown) {
+    in_the_dark(shown, room(), CameraState::default(), |shown| {
+        place(shown).light = None;
+        // Half of the light of this sun falls on the tile.
+        let from = Vec3::new(3_f32.sqrt(), 1.0, 0.0);
+        shown.app.insert_resource(sunny(from, true));
+        let at = DIFFERENT + middle(SHINE, 8);
+        let mut seen = |height: f32, specular: bool| {
+            shown.set("graphics.specular", SettingValue::Bool(specular));
+            let to_camera = Vec3::new(0.0, height, 1.0).normalize();
+            let camera = CameraState {
+                place: at + to_camera * 20.0,
+                rotation: Transform::default()
+                    .looking_to(-to_camera, Vec3::Y)
+                    .rotation,
+                field_of_view: 0.5,
+            };
+            shown.go(room(), camera);
+            light_at(&shown.picture(), &camera, at)
+        };
+        for height in [4.0, 1.0, 0.25] {
+            let dull = seen(height, false);
+            is(dull, of_number(0.5) * GREY);
+            let glossy = seen(height, true);
+            assert!(glossy.cmpge(dull).all(), "{glossy} {dull} from {height}");
+        }
+        shown.set("graphics.specular", SettingValue::Bool(false));
+        shown.app.insert_resource(Sky(None));
     });
 }
 

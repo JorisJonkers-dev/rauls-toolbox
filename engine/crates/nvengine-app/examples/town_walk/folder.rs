@@ -233,14 +233,16 @@ fn people(all: &[Person]) -> Result<FilesOfPeople, String> {
             animations: animations.collect::<Result<_, _>>()?,
             head: person.head.clone(),
         };
+        let models = person.models.iter().map(|model| model.as_str().into());
         let files = PersonFiles {
             moves: Arc::new(moves),
-            models: person.models.clone(),
+            models: models.collect(),
+            ..PersonFiles::default()
         };
         Ok((form(person.who)?, Arc::new(files)))
     });
     Ok(FilesOfPeople {
-        others: None,
         own: own.collect::<Result<_, String>>()?,
+        ..FilesOfPeople::default()
     })
 }

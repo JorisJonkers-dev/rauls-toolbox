@@ -1,0 +1,388 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! The light of made-up weathers. What it has to be is worked out by hand from the numbers of the weather.
+
+use std::time::Duration;
+
+use bevy::app::{App, Update};
+use bevy::ecs::schedule::IntoScheduleConfigs;
+use bevy::time::TimeUpdateStrategy;
+use nvdata_testkit::plugin_file::RecordSpec;
+use nvengine_loop::{LoopPlugins, Stage};
+use nvengine_render::{CameraState, Sky, SkyState};
+use nvengine_settings::SettingsPlugins;
+use nvsim_almanac::{Civil, Place, refracted};
+use nvsim_core::{EventSeq, Grants, Tick};
+use nvsim_game::{Setup, Simulation};
+use nvsim_testkit::{Plugins, id, schema};
+
+use super::*;
+use crate::state::sun_place;
+use crate::tests::without_stars;
+use crate::{SkyPlugins, SkyTime};
+
+/// Two weathers of the made-up game: one with a strong sun, and one with none.
+const CLEAR: u32 = 0x10;
+const DARK: u32 = 0x11;
+/// A worldspace, and one without a weather.
+const WORLD: u32 = 0x20;
+const OTHER: u32 = 0x21;
+
+/// Grey colours, all of them black but for the light around and that of the sun at these times of the day.
+fn grey(numbers: impl Fn(TimeOfDay) -> [f32; 2]) -> Colours {
+    use TimeOfDay::{Day, Midnight, Night, Noon, Sunrise, Sunset};
+    let mut colours = Colours([[Vec3::ZERO; TIMES]; KINDS]);
+    for time in [Sunrise, Day, Sunset, Night, Noon, Midnight] {
+        let [around, sun] = numbers(time).map(Vec3::splat);
+        colours.0[ColorKind::Around as usize][time as usize] = around;
+        colours.0[ColorKind::Sunlight as usize][time as usize] = sun;
+    }
+    colours
+}
+
+/// The numbers that a white surface shows on a screen: in the shade, and when it faces the sun.
+fn shows(light: DayLight) -> [Vec3; 2] {
+    let shade = light.around * LightState::OF_A_SKY / LampState::WHITE;
+    let in_the_sun = shade + light.direct / PI / LampState::WHITE;
+    [shade, in_the_sun].map(|light| light.powf(1.0 / 2.2))
+}
+
+#[track_caller]
+fn is(shown: Vec3, expected: Vec3) {
+    assert!(shown.distance(expected) < 1e-4, "{shown} for {expected}");
+}
+
+const fn sun(height: f32, highest: f32, rises: bool) -> SunPlace {
+    SunPlace {
+        height,
+        highest,
+        rises,
+    }
+}
+
+#[test]
+fn a_white_surface_shows_the_numbers_of_the_weather_added_up() {
+    let light = grey(|_| [0.25, 0.5]).light(sun(30.0, 50.0, true));
+    // 0.25 to the power of 2.2 is 0.047366, and 0.75 to that power 0.53105. White is 998.0957 candela per square metre.
+    is(light.around / 100.0, Vec3::splat(1.0450));
+    is(light.direct / 1000.0, Vec3::splat(1.516_66));
+    let [shade, in_the_sun] = shows(light);
+    is(shade, Vec3::splat(0.25));
+    is(in_the_sun, Vec3::splat(0.75));
+    // More than white stays more than white, so a dark texture shows it.
+    let bright = grey(|_| [0.6, 0.8]).light(sun(30.0, 50.0, true));
+    is(shows(bright)[1], Vec3::splat(1.4));
+}
+
+#[test]
+fn each_colour_has_its_own_number() {
+    let mut colours = grey(|_| [0.0; 2]);
+    let (around, of_the_sun) = (Vec3::new(0.2, 0.4, 0.6), Vec3::new(0.7, 0.3, 0.1));
+    colours.0[ColorKind::Around as usize] = [around; TIMES];
+    colours.0[ColorKind::Sunlight as usize] = [of_the_sun; TIMES];
+    let [shade, in_the_sun] = shows(colours.light(sun(5.0, 50.0, false)));
+    is(shade, around);
+    is(in_the_sun, around + of_the_sun);
+}
+
+#[test]
+fn the_height_of_the_sun_chooses_between_the_times_of_the_day() {
+    use TimeOfDay::{Day, Midnight, Night, Noon, Sunrise, Sunset};
+    let colours = grey(|time| {
+        let around = match time {
+            Sunrise => 0.1,
+            Day => 0.5,
+            Sunset => 0.3,
+            Noon => 0.7,
+            Night | Midnight => 0.9,
+        };
+        [around, 0.0]
+    });
+    for (height, highest, rises, expected) in [
+        // Below the horizon and just above it are the colours of the rising and of the setting sun.
+        (-10.0, 60.0, true, 0.1),
+        (2.0, 60.0, true, 0.1),
+        (2.0, 60.0, false, 0.3),
+        // Half of the way to 14 degrees, and there.
+        (8.0, 60.0, true, 0.3),
+        (8.0, 60.0, false, 0.4),
+        (14.0, 60.0, true, 0.5),
+        (14.0, 60.0, false, 0.5),
+        // Half of the way to the highest place of the day, and there.
+        (37.0, 60.0, true, 0.6),
+        (60.0, 60.0, false, 0.7),
+        // In a winter in the north the day never gets to its noon, and the colours of its rising and of its
+        // setting sun meet at its highest point.
+        (8.0, 9.0, true, 0.4778),
+        (8.0, 9.0, false, 0.4889),
+        (9.0, 9.0, true, 0.5),
+        (9.0, 9.0, false, 0.5),
+        (14.5, 14.5, true, 0.6),
+    ] {
+        let light = colours.light(sun(height, highest, rises));
+        let [shade, _] = shows(light);
+        assert!(
+            (shade.x - expected).abs() < 1e-4,
+            "{shade} for {expected} at {height}"
+        );
+    }
+}
+
+#[test]
+fn on_a_day_whose_sun_stays_low_the_light_does_not_jump_at_noon() {
+    // The colours of the rising and of the setting sun are not alike, so a jump between them would be seen.
+    let colours = grey(|time| match time {
+        TimeOfDay::Sunrise => [0.1, 0.2],
+        TimeOfDay::Day => [0.5, 0.6],
+        TimeOfDay::Sunset => [0.3, 0.4],
+        _ => [0.0, 0.0],
+    });
+    // A winter day on which the sun gets no higher than these degrees, and days whose sun stays at or
+    // below the horizon. At the highest point the two sides of the noon give the same light, and just
+    // below it nearly the same.
+    for highest in [3.0, 7.0, 9.0, 13.0, 0.0, -6.0] {
+        for below in [0.0, 0.01] {
+            let height = highest - below;
+            let [before, after] =
+                [true, false].map(|rises| shows(colours.light(sun(height, highest, rises))));
+            for (one, other) in before.iter().zip(after.iter()) {
+                assert!(
+                    (one - other).abs().max_element() < 0.01,
+                    "{before:?} for {after:?} at {height} of {highest}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn the_sun_gets_as_high_on_a_day_as_it_says_all_day() {
+    for (place, month, day) in [
+        (Place::LAS_VEGAS, 10, 13),
+        (Place::WASHINGTON, 8, 17),
+        (Place::WASHINGTON, 12, 21),
+        (Place::LAS_VEGAS, 6, 21),
+    ] {
+        let day = (0..24 * 12_u32).map(|step| {
+            let civil = Civil::new(2281, month, day, f64::from(step) * 300.0).unwrap();
+            let sky = nvsim_almanac::Sky::at(civil, place);
+            let seen = Vec3::from_array(refracted(sky.sun.direction).map(|part| {
+                #[allow(clippy::cast_possible_truncation, reason = "a part from -1 to 1")]
+                let part = part as f32;
+                part
+            }));
+            sun_place(seen, place)
+        });
+        let day: Vec<SunPlace> = day.collect();
+        let top = day
+            .iter()
+            .max_by(|one, other| one.height.total_cmp(&other.height))
+            .unwrap();
+        for now in day.iter().filter(|now| now.height > 1.0) {
+            assert!((now.highest - top.height).abs() < 0.5, "{now:?} of {top:?}");
+        }
+        // It rises until then, and not after it.
+        let ups = day.iter().filter(|now| now.height > 1.0 && now.rises);
+        let ways: Vec<f32> = ups.map(|now| now.height).collect();
+        assert!(ways.is_sorted() && ways.len() > 30, "{ways:?}");
+    }
+}
+
+fn civil(minute: u32) -> Civil {
+    Civil::new(2281, 10, 13, f64::from(minute) * 60.0).unwrap()
+}
+
+#[test]
+fn a_weather_changes_the_light_of_the_day_and_nothing_of_the_sky_or_the_night() {
+    let weather = grey(|_| [0.4, 0.7]);
+    let is_the_same = |minute: u32| {
+        let [without, with] =
+            [None, Some(&weather)].map(|weather| without_stars(civil(minute), weather));
+        let of_the_other = SkyState {
+            light: without.light,
+            is_of_weather: false,
+            ..with.clone()
+        };
+        assert_eq!(of_the_other, without, "only the light is another one");
+        with.light == without.light
+    };
+    assert!(is_the_same(0) && is_the_same(4 * 60) && is_the_same(22 * 60));
+    assert!(!is_the_same(7 * 60) && !is_the_same(13 * 60) && !is_the_same(16 * 60));
+}
+
+#[test]
+fn the_light_of_a_weather_comes_and_goes_without_a_jump() {
+    // The times have nothing in common, so that a jump between two of them would be seen.
+    let weather = grey(|time| {
+        let one = f32::from(u8::try_from(time as usize).unwrap());
+        [0.2 + one * 0.05, 0.9 - one * 0.1]
+    });
+    let lights = (0..24 * 60).map(|minute| without_stars(civil(minute), Some(&weather)).light);
+    let lights: Vec<LightState> = lights.collect();
+    let most = |of: fn(&LightState) -> f32| lights.iter().map(of).fold(0.0, f32::max);
+    let (direct, around) = (most(|light| light.direct.x), most(|light| light.around.x));
+    for two in lights.windows(2) {
+        assert!((two[0].direct - two[1].direct).abs().max_element() < 0.1 * direct);
+        assert!((two[0].around - two[1].around).abs().max_element() < 0.03 * around);
+        // One light goes out before another one comes from somewhere else.
+        if two[0].from.distance(two[1].from) > 0.1 {
+            assert!(two[0].direct.min(two[1].direct) == Vec3::ZERO, "{two:?}");
+        }
+    }
+}
+
+/// A weather with six times of the day, all alike: the light around and that of the sun are grey with these bytes.
+fn record(local: u32, around: u8, sun: u8) -> RecordSpec {
+    let kinds = (0..KINDS).flat_map(|kind| {
+        let grey = match kind {
+            kind if kind == ColorKind::Around as usize => around,
+            kind if kind == ColorKind::Sunlight as usize => sun,
+            _ => 0,
+        };
+        [[grey, grey, grey, 0]; TIMES].concat()
+    });
+    let colours: Vec<u8> = kinds.collect();
+    // The fog and the other numbers count for nothing here, and a weather has to have them.
+    RecordSpec::new(b"WTHR", local)
+        .sub(b"NAM0", &colours)
+        .sub(b"FNAM", &[0; 24])
+        .sub(b"DATA", &[0; 15])
+}
+
+fn game() -> RunningGame {
+    let records = [record(CLEAR, 51, 153), record(DARK, 51, 0)];
+    let plugins = Plugins::new(&[("Made.esm", &[], &records)]);
+    let setup = Setup {
+        order: plugins.order().clone(),
+        records: plugins.records(),
+        schema: schema(),
+        plan_digest: [7; 32].into(),
+        mods: Vec::new(),
+        grants: Grants::new(),
+        systems: Vec::new(),
+    };
+    let started = Simulation::start(setup, |plugin| plugins.open(plugin));
+    let (simulation, problems) = started.unwrap();
+    assert!(problems.is_empty(), "{problems:?}");
+    RunningGame::new(simulation)
+}
+
+/// What the next frame gets in the place of what the simulation says.
+#[derive(Resource, Default)]
+// state: presentation
+struct Next(Vec<ProjectionDelta<WeatherRow>>);
+
+fn hand_in(mut next: ResMut<'_, Next>, mut rows: ResMut<'_, Deltas<WeatherRow>>) {
+    (rows.start, rows.ticks) = (None, std::mem::take(&mut next.0));
+}
+
+/// An app at noon in which this game runs, seen from the worldspace with a weather.
+fn app() -> App {
+    let mut app = App::new();
+    app.add_plugins((SettingsPlugins, LoopPlugins, SkyPlugins))
+        .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::ZERO))
+        .init_resource::<CameraState>()
+        .init_resource::<Next>()
+        .insert_resource(CameraSpace(Some(Space::World(id(0, WORLD)))))
+        .insert_resource(SkyTime(Some(civil(12 * 60))))
+        .insert_resource(game())
+        .add_systems(Update, hand_in.after(Stage::Step).before(Stage::Mirror));
+    app
+}
+
+/// What a player in this worldspace has over them.
+fn row(space: u32, on: u32, from: Option<u32>, share: f32) -> WeatherRow {
+    WeatherRow {
+        is_outside: true,
+        space: id(0, space),
+        cell: None,
+        climate: None,
+        source: None,
+        on: Some(id(0, on)),
+        from: from.map(|local| id(0, local)),
+        share,
+        wind: 0.0,
+    }
+}
+
+fn delta(full: bool, rows: &[(u32, WeatherRow)], removed: &[u32]) -> ProjectionDelta<WeatherRow> {
+    ProjectionDelta {
+        tick: Tick(1),
+        events: EventSeq(0),
+        full,
+        added: Vec::new(),
+        changed: rows
+            .iter()
+            .map(|(player, row)| (id(0, *player), *row))
+            .collect(),
+        removed: removed.iter().map(|player| id(0, *player)).collect(),
+    }
+}
+
+/// What a white surface shows in the shade and in the sun after a frame with these changes, or nothing when the light is
+/// none of a weather.
+fn after(app: &mut App, deltas: Vec<ProjectionDelta<WeatherRow>>) -> Option<[f32; 2]> {
+    app.world_mut().resource_mut::<Next>().0 = deltas;
+    app.update();
+    let sky = app.world().resource::<Sky>().0.clone().unwrap();
+    let LightState { around, direct, .. } = sky.light;
+    let shown = shows(DayLight { around, direct }).map(|shown| shown.x);
+    sky.is_of_weather.then_some(shown)
+}
+
+#[track_caller]
+fn shown_is(shown: Option<[f32; 2]>, expected: [f32; 2]) {
+    let shown = shown.expect("there is a weather");
+    let is_near = |(one, other): (&f32, f32)| (one - other).abs() < 1e-3;
+    assert!(
+        shown.iter().zip(expected).all(is_near),
+        "{shown:?} for {expected:?}"
+    );
+}
+
+#[test]
+fn the_light_is_that_of_the_weather_where_the_camera_is() {
+    const ANN: u32 = 0x800;
+    const BOB: u32 = 0x801;
+    let mut app = app();
+    assert_eq!(after(&mut app, vec![]), None, "nobody has a weather yet");
+    let clear = delta(true, &[(ANN, row(WORLD, CLEAR, None, 1.0))], &[]);
+    shown_is(after(&mut app, vec![clear]), [0.2, 0.8]);
+    // It stays until it changes, and half of the way the numbers are half of both.
+    shown_is(after(&mut app, vec![]), [0.2, 0.8]);
+    let change = |share| {
+        let row = row(WORLD, DARK, Some(CLEAR), share);
+        vec![delta(false, &[(ANN, row)], &[])]
+    };
+    shown_is(after(&mut app, change(0.0)), [0.2, 0.8]);
+    shown_is(after(&mut app, change(0.5)), [0.2, 0.5]);
+    shown_is(after(&mut app, change(1.0)), [0.2, 0.2]);
+    // Somebody in another worldspace has another weather, and nobody in a room has one.
+    let apart = row(OTHER, CLEAR, None, 1.0);
+    shown_is(
+        after(&mut app, vec![delta(false, &[(BOB, apart)], &[])]),
+        [0.2, 0.2],
+    );
+    let inside = WeatherRow {
+        is_outside: false,
+        ..row(WORLD, CLEAR, None, 1.0)
+    };
+    assert_eq!(
+        after(&mut app, vec![delta(false, &[(ANN, inside)], &[])]),
+        None
+    );
+    let space = CameraSpace(Some(Space::World(id(0, OTHER))));
+    app.insert_resource(space);
+    shown_is(after(&mut app, vec![]), [0.2, 0.8]);
+    // A weather that no plugin has gives no light, and neither does a player who left.
+    let unknown = row(OTHER, 0x999, None, 1.0);
+    assert_eq!(
+        after(&mut app, vec![delta(false, &[(BOB, unknown)], &[])]),
+        None
+    );
+    shown_is(
+        after(&mut app, vec![delta(false, &[(BOB, apart)], &[])]),
+        [0.2, 0.8],
+    );
+    assert_eq!(after(&mut app, vec![delta(false, &[], &[BOB])]), None);
+}

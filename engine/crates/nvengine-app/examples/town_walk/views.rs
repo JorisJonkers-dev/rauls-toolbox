@@ -40,7 +40,7 @@ pub struct Views {
     /// The views, in the order in which one goes through them.
     #[serde(default, rename = "views")]
     pub all: Vec<View>,
-    /// The files of the people, until the engine reads them from the records.
+    /// The files of people whose records do not say how they look.
     #[serde(default)]
     pub people: Vec<Person>,
 }

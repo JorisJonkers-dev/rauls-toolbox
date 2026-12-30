@@ -35,7 +35,7 @@ pub fn systems() -> impl IntoScheduleConfigs<ScheduleSystem, ()> {
         ask_the_game
             .run_if(resource_exists::<GameFiles>)
             .run_if(resource_exists::<Loads<Image>>),
-        (find_free, arrive, fit)
+        (follow_roles, find_free, arrive, fit)
             .chain()
             .run_if(resource_exists::<Assets<Image>>),
         (take_turns, come_up),
@@ -126,6 +126,23 @@ struct ComesUp(Duration);
 
 /// How long that takes.
 const COMES_UP: Duration = Duration::from_millis(250);
+
+/// A box whose role got another picture looks for it anew, like a new one.
+fn follow_roles(
+    mut commands: Commands<'_, '_>,
+    mut pictures: ResMut<'_, Pictures>,
+    boxes: Query<'_, '_, (Entity, &Shows), With<ImageNode>>,
+) {
+    if !pictures.has_changed() {
+        return;
+    }
+    let changed = pictures.take_changed();
+    for (entity, shows) in &boxes {
+        if matches!(&shows.what, What::File(Source::Free(role)) if changed.contains(role)) {
+            commands.entity(entity).remove::<(ImageNode, Fitted)>();
+        }
+    }
+}
 
 /// Finds the pictures that have a role, and draws the moon.
 fn find_free(

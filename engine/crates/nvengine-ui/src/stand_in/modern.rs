@@ -40,8 +40,13 @@ pub struct Page {
 
 impl Page {
     pub fn of(menu: &Asked<'_>) -> Self {
-        let shares = Shares::of(menu);
-        let [wide, high] = menu.screen.map(|length| length / px(1.0));
+        Self::on(menu.screen)
+    }
+
+    /// A screen of this size, in the unit of a theme.
+    pub fn on(screen: [f32; 2]) -> Self {
+        let shares = Shares::on(screen);
+        let [wide, high] = screen.map(|length| length / px(1.0));
         Self {
             shares,
             wide,

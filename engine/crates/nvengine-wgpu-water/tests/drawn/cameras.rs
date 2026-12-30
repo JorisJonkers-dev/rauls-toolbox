@@ -2,9 +2,10 @@
 
 //! Water before cameras that draw in another way.
 
-use bevy::camera::MainPassResolutionOverride;
+use bevy::camera::{Camera, MainPassResolutionOverride};
+use bevy::core_pipeline::prepass::{MotionVectorPrepass, NormalPrepass};
 use bevy::ecs::entity::Entity;
-use bevy::ecs::query::With;
+use bevy::ecs::query::{Has, With};
 use bevy::ecs::system::{Commands, Query};
 use bevy::math::{Quat, UVec2, Vec3};
 use bevy::render::camera::ExtractedCamera;
@@ -13,8 +14,8 @@ use bevy::render::{ExtractSchedule, RenderApp};
 use bevy::transform::components::Transform;
 use nvengine_render::place::WaterLook;
 use nvengine_settings::{SettingDef, SettingKey, SettingValue, Settings, declare};
-use nvengine_wgpu_seam::SceneCamera;
 use nvengine_wgpu_seam::alone::SIDE;
+use nvengine_wgpu_seam::{CameraNeeds, SceneCamera};
 
 use crate::lake::{Lake, QUALITIES, QUALITY, at, level, still};
 
@@ -91,6 +92,34 @@ pub fn in_half_the_size() {
         // The mirror image is finer with the higher ones, so its edges are not the same.
         assert!(others * 20 < want.len() / 4, "{quality}: {others}");
     }
+}
+
+/// Whether it is that of the scene, and whether it draws the normals and the movement.
+type Pictures = (
+    Has<SceneCamera>,
+    Has<NormalPrepass>,
+    Has<MotionVectorPrepass>,
+);
+
+/// The camera of the mirror image draws neither the normals nor the movement when a part asks for them, because nobody reads them
+/// there. And the water looks the same.
+pub fn with_the_normals_and_the_movement() {
+    let mut lake = lake();
+    let want = picture(&mut lake);
+    let mut needs = lake.0.world_mut().resource_mut::<CameraNeeds>();
+    (needs.normals, needs.movement) = (true, true);
+    let have = picture(&mut lake);
+    assert!(want == have, "it looks the same");
+    let world = lake.0.world_mut();
+    let mut cameras = world.query_filtered::<Pictures, With<Camera>>();
+    let mut cameras: Vec<_> = cameras.iter(world).collect();
+    cameras.sort_unstable();
+    assert_eq!(cameras.first(), Some(&(false, false, false)));
+    assert_eq!(cameras.last(), Some(&(true, true, true)));
+    let both = cameras
+        .iter()
+        .filter(|(_, normals, movement)| *normals || *movement);
+    assert_eq!(both.count(), 1);
 }
 
 const RENDER_SCALE: SettingKey<i64> = SettingKey::new("graphics.render-scale");

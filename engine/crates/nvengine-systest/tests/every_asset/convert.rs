@@ -254,6 +254,11 @@ impl Contexts {
         }
     }
 
+    /// For a file of which nothing else has to be known.
+    pub const fn plain(self) -> ConvertCtx<()> {
+        self.plain
+    }
+
     /// The same, for textures that a part mirrors.
     pub const fn of_surroundings(self) -> Self {
         Self {
