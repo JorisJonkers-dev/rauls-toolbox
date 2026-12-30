@@ -25,6 +25,7 @@ mod ground;
 mod grouped;
 mod joined;
 mod kept;
+mod leaving;
 mod light;
 mod pages;
 mod picture;
@@ -150,6 +151,7 @@ impl Plugin for BackendPlugin {
         shot::add(app);
         flow::add(app);
         grouped::add(app);
+        leaving::add(app);
         turns::add(app);
         shaders::add(app);
         room::add(app);

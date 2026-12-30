@@ -225,4 +225,4 @@ impl Plugin for BystanderPlugin {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
