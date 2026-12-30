@@ -23,12 +23,24 @@ pub struct Person {
     pub look: u16,
 }
 
+/// A place on a piece of furniture for one person, as it stands in the world: claims C2 to C4 of
+/// `specs/nif/furniture.md`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Mark {
+    /// The number of its kind.
+    pub kind: u8,
+    /// Where somebody stands before he sits down there.
+    pub spot: Spot,
+    /// Which way he looks then, in steps of which a whole turn has 65,536.
+    pub look: u16,
+}
+
 /// The people, their places, and what they know of the game.
 ///
 /// This domain does not know which cells are attended, and no function of a condition. Whoever joins the domains answers for
 /// that from their stores, and a test answers with a list. Every answer follows from the state alone.
 pub trait Around<E>: Send + Sync {
-    /// Adds the stores that the other functions read, and those that [`Around::through`] writes to.
+    /// Adds the stores that the other functions read, and those that [`Around::through`] and [`Around::put`] write to.
     fn access(&self, access: Access) -> Access;
 
     /// Everybody in an attended cell whom no player plays, in the order of the ids. Whoever is not in the list stands still
@@ -54,4 +66,15 @@ pub trait Around<E>: Send + Sync {
     /// Puts a person behind the door that he stands at, and gives whether that is done. When it is not, he gives up and says
     /// so.
     fn through(&self, change: &mut Change<'_, E>, person: FormId, door: FormId, to: Spot) -> bool;
+
+    /// The marks of a piece of furniture in the order of its model, where it stands now. None for one without a model or
+    /// without marks. An answer follows from the files and the state.
+    fn marks(&self, change: &Change<'_, E>, furniture: FormId) -> Vec<Mark>;
+
+    /// Where somebody is and which way he looks when he begins the animation in the file `comes` at this mark and rests in
+    /// the pose of the file `rests` after it. Nothing when the files do not bring anybody anywhere, or cannot be read.
+    fn after(&self, mark: &Mark, comes: &str, rests: &str) -> Option<(Spot, u16)>;
+
+    /// Puts a person there at once, turned this way, and gives whether that is done. What holds a body does not count.
+    fn put(&self, change: &mut Change<'_, E>, person: FormId, to: Spot, look: u16) -> bool;
 }

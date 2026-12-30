@@ -61,7 +61,7 @@ A game in which people stand, travel, patrol and wander needs these claims, in t
 | Somebody patrols | C13, C24, C25, C26 | none |
 | Somebody wanders | C11, C22 | C22 |
 
-A hypothesis here is also the choice for a first version: build it as it is written, in one place, until its request is answered. No page gives a speed (C28), so a first version picks its own for walking and running and marks them as its own. The way over the ground, also through a door, is in [ground-for-paths](../world/ground-for-paths.md). What can wait: the marks for doors and talk (C16, C17), Sandbox with its furniture (C23, C27), Follow and the other kinds (C18), and people far away (C30): until then a person whose cell comes to life starts at his place in the plugin.
+A hypothesis here is also the choice for a first version: build it as it is written, in one place, until its request is answered. No page gives a speed (C28), so a first version picks its own for walking and running and marks them as its own. The way over the ground, also through a door, is in [ground-for-paths](../world/ground-for-paths.md). What can wait: the marks for doors and talk (C16, C17), Sandbox with its furniture (C23, C27), Follow and the other kinds (C18), and people far away (C30): until then a person whose cell comes to life starts at his place in the plugin, unless the place of his task is a piece of furniture. Then he starts on it.
 
 ## Claims
 
@@ -437,6 +437,18 @@ A hypothesis here is also the choice for a first version: build it as it is writ
 - confidence: low
 - falsified-by: A person who is met half way between two places, at the point that his speed and the time give.
 
+### C31
+
+- claim: A task whose place is a piece of furniture, as the reference that it names or as the linked one of the person, and whose radius is 0, has the person on that piece. He takes a mark of it that nobody else has. When his cell is loaded in the hours of the task he is there already.
+- tag: hypothesis
+- source: none
+- method: in the plugins of [furniture-marks](../observations/furniture-marks.md) people whose only task is of this kind are put 46 to 81 units beside poles, which nobody walks onto. Where they are in the original is part of the request [actor-task-unloaded](../observations/actor-task-unloaded.md)
+- tried: rung 1, 2
+- date: 2026-12-28
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: Such a person of the original who stands beside his chair in the first frame, or two of them on one mark.
+
 ## Open questions
 
 - In which order the list is searched, and how often (C3, C4, C5). This decides how the whole system is built. Request: [actor-task-choice](../observations/actor-task-choice.md).
@@ -444,7 +456,7 @@ A hypothesis here is also the choice for a first version: build it as it is writ
 - At which distance a Travel is done, what a person does then, and how fast he walks and runs (C21, C28). Request: [actor-task-arrival](../observations/actor-task-arrival.md).
 - What a person does at the end of a patrol that does not repeat, and where he goes on after a fight (C24, C26). Request: [actor-task-patrol](../observations/actor-task-patrol.md).
 - How far and how often a person in a Wander moves, and how a Sandbox chooses among the things near him (C22, C23). Request: [actor-task-wander](../observations/actor-task-wander.md).
-- What happens to the people whose cell is not loaded (C30). Request: [actor-task-unloaded](../observations/actor-task-unloaded.md).
+- What happens to the people whose cell is not loaded (C30), and what somebody does whose chair is taken (C31). The first version leaves him where he is. Request: [actor-task-unloaded](../observations/actor-task-unloaded.md).
 - What the mark 0x100000 is (C15). It concerns looks alone, so it has no request.
 - Whether a task that was interrupted starts from its beginning or goes on. The page on the change says that it is replaced only for a time. For a patrol it is part of [actor-task-patrol](../observations/actor-task-patrol.md).
 - What the hours of the meals and of sleep in a Sandbox are: the settings for breakfast, lunch, dinner and sleep are known by name (GECK Wiki, Settings), their values are not.

@@ -32,6 +32,10 @@ pub const STOREY: f64 = 100.0;
 /// they meet. It is less than a step of a stair, so a stage never counts as the floor in front of it.
 pub const SAME_FLOOR: f64 = 16.0;
 
+/// How far from his mark somebody can be who still sits there. The longest way of an animation from a mark to the place
+/// where one rests is less than 80 units, and whoever was put farther away by a script does not sit there any more.
+pub const SEAT: f64 = 128.0;
+
 /// How much a step costs on ordinary ground, on preferred ground and in water.
 ///
 /// A cost is a length times one of these. So a person takes preferred ground when the way over it is no more than a third
