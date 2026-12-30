@@ -14,6 +14,7 @@ role = "testkit"
 [dependencies]
 nvbase-digest = { path = "../nvbase-digest" }
 nvdata-land = { path = "../nvdata-land", features = ["writer"] }
+nvdata-nif = { path = "../nvdata-nif" }
 nvdata-records = { path = "../nvdata-records" }
 nvdata-resolve = { path = "../nvdata-resolve" }
 nvdata-script = { path = "../nvdata-script" }

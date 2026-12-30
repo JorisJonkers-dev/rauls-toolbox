@@ -2,7 +2,9 @@
 
 //! Skeletons from NIF files: the nodes of a file are its bones.
 
+use nvdata_nif::NifFile;
 use nvdata_nif::figure::Figure;
+use nvdata_nif::joints::JointedBones;
 
 use super::{ConvertCtx, Converter};
 use crate::figure::{Bone, Place, Skeleton};
@@ -16,7 +18,11 @@ impl Converter for SkeletonConverter {
     type Out = Skeleton;
 
     fn convert(bytes: &[u8], _: &ConvertCtx<()>) -> Result<Skeleton, String> {
-        let figure = Figure::read(bytes).map_err(|error| error.to_string())?;
+        let file =
+            NifFile::read_ignoring_trailing_bytes(bytes).map_err(|error| error.to_string())?;
+        let figure = Figure::of(&file).map_err(|error| error.to_string())?;
+        // The simulation has the same ones for a fall: `nvsim-game`, `src/models.rs`.
+        let bodies = JointedBones::of(&file).map(|bodies| bodies.or_one_for_all(&figure));
         // Only a file with too many bones has a number that is too large.
         let number = |parent| u16::try_from(parent).unwrap_or(u16::MAX);
         let bones = figure.nodes.into_iter().map(|node| Bone {
@@ -24,7 +30,14 @@ impl Converter for SkeletonConverter {
             parent: node.parent.map(number),
             name: node.name,
         });
-        Skeleton::new(bones.collect())
+        let mut skeleton = Skeleton::new(bones.collect())?;
+        match bodies {
+            Ok(bodies) if !bodies.bones.is_empty() => skeleton.has_bodies(bodies),
+            Ok(_) => {}
+            // The bones are as good as before. Whoever has them only cannot fall down.
+            Err(error) => tracing::warn!(%error, "the bodies of a skeleton cannot be read"),
+        }
+        Ok(skeleton)
     }
 }
 

@@ -21,6 +21,8 @@ Each engine crate exports one plugin group. `EnginePlugins` lists the groups, so
 
 What is in front of the player is found by his look and a rough size for everything of one kind, up to three metres away. A wall does not stop the look yet. The size, the distance, the six seconds of a note and the key are choices of this engine.
 
+`LetFallPlugin` is for programs that show something and for no game: with the key K the person or creature in the middle of the picture falls down limp, up to 40 metres away, with a push away from the player. The two walks of `examples/` have it. It gives the player at this machine the permission `physics.write`, which `GamePlugins` does not.
+
 ## The run log
 
 `run_log::start` starts the log of a run with `nvdiag-log`, or joins the run of the launcher that started the engine. It is here because one crate has to do it for the program; every other crate of the engine writes with the `tracing` macros. The folders of the launch plan have a name in the log, such as `$GAME` and `$MODS`, and other paths are hidden.

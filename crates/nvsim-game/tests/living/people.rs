@@ -213,7 +213,8 @@ fn whoever_is_switched_off_or_dead_does_nothing() {
         by: None,
     };
     game.lab(ActorCommand::from(dies));
-    game.ticks(60);
+    // She falls down, and then she lies there.
+    game.ticks(420);
     assert!(!moves(&mut game, 30));
 }
 

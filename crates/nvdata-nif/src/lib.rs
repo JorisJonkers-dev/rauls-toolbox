@@ -24,6 +24,7 @@ mod fields;
 pub mod figure;
 mod file;
 mod io;
+pub mod joints;
 mod links;
 pub mod model;
 pub mod motion;

@@ -3,7 +3,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use super::read::{lengths, number};
+use super::read::{Found, lengths, number};
 use super::{LARGEST, SolidBody, UNITS};
 use crate::io::Reader;
 use crate::links::{Links, Result, Wrong, ended};
@@ -62,7 +62,7 @@ const GIVES_WAY_NUMBER: u32 = 13;
 const OLD_STREAM: u32 = 16;
 
 /// Which vectors of four numbers a kind has, and what follows them.
-pub(super) struct Layout {
+pub(crate) struct Layout {
     pub vectors: usize,
     /// Which of them are the points on the two bodies.
     pub points: [usize; 2],
@@ -110,7 +110,25 @@ impl JointKind {
         }
     }
 
-    pub(super) const fn layout(self, old: bool) -> Layout {
+    /// Which vectors say how a joint can turn, as a line and a direction across it for each body (claims C3 and C5 of
+    /// `specs/nif/joints.md`). Nothing for a joint that turns every way or not at all.
+    pub(crate) const fn turns(self, old: bool) -> Option<TurnVectors> {
+        let (along, across, is_second) = match self {
+            Self::Ball | Self::Spring => return None,
+            Self::LimitedHinge if old => ([1, 5], [3, 6], true),
+            Self::Ragdoll if old => ([2, 5], [1, 4], false),
+            Self::Hinge | Self::LimitedHinge | Self::Slide | Self::Ragdoll => {
+                ([0, 4], [1, 5], false)
+            }
+        };
+        Some(TurnVectors {
+            along,
+            across,
+            is_second,
+        })
+    }
+
+    pub(crate) const fn layout(self, old: bool) -> Layout {
         let (vectors, points, axes, numbers) = match self {
             Self::Ball => (2, [0, 1], None, 0),
             Self::Spring => (2, [0, 1], None, 1),
@@ -132,36 +150,51 @@ impl JointKind {
     }
 }
 
-/// A joint as its block has it: with the blocks of the bodies, and each point in the space of its body.
-struct Raw {
-    kind: JointKind,
-    bodies: [i32; 2],
-    points: [[f32; 3]; 2],
+/// The vectors by which a joint turns, by their number.
+pub(crate) struct TurnVectors {
+    pub along: [usize; 2],
+    pub across: [usize; 2],
+    /// Whether that across is the second one of the two that a hinge has, a quarter turn further on than the first.
+    pub is_second: bool,
+}
+
+/// The most single numbers that a kind has.
+const MOST_NUMBERS: usize = 6;
+
+/// A joint as its block has it: with the blocks of the bodies, and each vector in the space of its body.
+pub(crate) struct Raw {
+    pub kind: JointKind,
+    pub bodies: [i32; 2],
+    pub points: [[f32; 3]; 2],
     axes: Option<[[f32; 3]; 2]>,
+    /// The line and the direction across it of each body, of any length and as the file has them.
+    pub turns: Option<[[[f32; 3]; 2]; 2]>,
+    /// What follows the vectors, in its order, and then zeros. Any of them can be no number.
+    pub numbers: [f32; MOST_NUMBERS],
 }
 
 /// The joints that were met, until the places of all bodies are known.
 #[derive(Default)]
-pub(super) struct Joints {
+pub(crate) struct Joints {
     /// The blocks that were looked at. Both bodies can name one.
     seen: HashSet<usize>,
     /// Each with its block and the number of the body that names it.
-    raw: Vec<(usize, usize, Raw)>,
+    pub raw: Vec<(usize, usize, Raw)>,
     /// The number and the place of each body, by its block.
-    bodies: HashMap<usize, (usize, Transform)>,
+    pub bodies: HashMap<usize, (usize, Transform)>,
 }
 
 impl Joints {
     /// Notes a body that was read, and reads the joints that it names. One that does not read costs only itself.
-    pub(super) fn of_body(
+    pub(crate) fn of_body(
         &mut self,
         links: &mut Links<'_>,
-        (block, number, place): (usize, usize, Transform),
-        joints: &[i32],
+        number: usize,
+        found: &Found,
     ) -> Result<()> {
-        self.bodies.insert(block, (number, place));
-        for joint in joints {
-            let Some(joint) = links.link(block, *joint)? else {
+        self.bodies.insert(found.block, (number, found.place));
+        for joint in &found.joints {
+            let Some(joint) = links.link(found.block, *joint)? else {
                 continue;
             };
             if !self.seen.insert(joint) {
@@ -282,7 +315,10 @@ fn inner(r: &mut Reader<'_>, number: u32, outer: [i32; 2], old: bool) -> Read<Ra
 fn fields(r: &mut Reader<'_>, kind: JointKind, bodies: [i32; 2], old: bool) -> Read<Raw> {
     let layout = kind.layout(old);
     let vectors: Vec<[f32; 4]> = r.vecs(layout.vectors)?;
-    r.take(4 * layout.numbers)?;
+    let mut numbers = [0.0; MOST_NUMBERS];
+    for number in &mut numbers[..layout.numbers] {
+        *number = r.f32()?;
+    }
     if layout.motor {
         // Claim C40: how long what drives it is, by its kind.
         let motor = match r.u8()? {
@@ -300,12 +336,38 @@ fn fields(r: &mut Reader<'_>, kind: JointKind, bodies: [i32; 2], old: bool) -> R
     };
     let both =
         |[first, second]: [usize; 2], unit| Read::Ok([vector(first, unit)?, vector(second, unit)?]);
+    let turns = kind.turns(old).map(|turns| {
+        [0, 1].map(|end| {
+            let along = xyz(vectors[turns.along[end]]);
+            let across = xyz(vectors[turns.across[end]]);
+            let across = if turns.is_second {
+                cross(across, along)
+            } else {
+                across
+            };
+            [along, across]
+        })
+    });
     Ok(Raw {
         kind,
         bodies,
         points: both(layout.points, UNITS)?,
         axes: layout.axes.map(|axes| both(axes, 1.0)).transpose()?,
+        turns,
+        numbers,
     })
+}
+
+const fn xyz([x, y, z, _]: [f32; 4]) -> [f32; 3] {
+    [x, y, z]
+}
+
+pub(crate) fn cross(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
+    [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]
 }
 
 /// A chain (claim C42): two points for each link, and one body more than links.
@@ -330,6 +392,8 @@ fn chain(r: &mut Reader<'_>) -> Read<Vec<Raw>> {
             bodies: [bodies[0], bodies[1]],
             points: [point(points[0])?, point(points[1])?],
             axes: None,
+            turns: None,
+            numbers: [0.0; MOST_NUMBERS],
         })
     });
     links.collect()

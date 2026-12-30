@@ -7,6 +7,7 @@
 //! and every reason are looked up in a list, and no name of a file and nothing from inside one can get there.
 
 mod blocks;
+mod bones;
 mod kinds;
 mod menus_faces_trees;
 mod moving;

@@ -6,6 +6,7 @@
 //! - [`Moving`] says what a person does: they stand, walk, run, are in the air or land. Somebody who has files gets a
 //!   [`Posed`] with one place for each bone in this frame. `Figures` of `nvengine-render` gets all of them, each with the
 //!   skin and with a plain figure for as long as the skin is not there.
+//! - Whoever has fallen down limp has the pose of the simulation instead: [`LimpPlugin`].
 //! - [`Bystanders`] are people whom a plugin put somewhere and whom the simulation does not move yet.
 //! - The picture is seen from the eyes of the player's [`OwnBody`]. Where the player looks is known at once; where the
 //!   body is comes from the simulation. When that answers late, as for a guest, [`MoverOf`] moves the body on until then.
@@ -18,6 +19,7 @@
 mod bystander;
 mod eyes;
 mod figure;
+mod limp;
 mod looks;
 mod own;
 mod person;
@@ -41,6 +43,7 @@ use nvsim_actors::rows::person::PersonRow;
 
 pub use bystander::{BystanderPlugin, Bystanders};
 pub use figure::{Figure, FigurePlugin, FigureShapes};
+pub use limp::LimpPlugin;
 pub use looks::{LooksPlugin, files_of};
 pub use own::{FreeCamera, Me, MoverOf, OwnBody, WishCommand, Wishes};
 pub use person::{LooksUp, Person, PersonMirror, PlayedBy};
@@ -98,6 +101,7 @@ impl PluginGroup for ActorPlugins {
             .add(MirrorPlugin::<PersonMirror>::default())
             .add(BystanderPlugin)
             .add(FigurePlugin)
+            .add(LimpPlugin)
             .add(LooksPlugin)
             .add(PosePlugin)
             .add(OwnBodyPlugin)

@@ -10,8 +10,9 @@ use nvdata_testkit::TempDir;
 use nvengine_actors::{Does, FilesOfPeople, MoveFiles, PersonFiles, Way};
 use nvengine_app::{Enters, Names, Play};
 use nvengine_assets::Layers;
+use nvengine_testkit::places::village::RUSK;
 use nvengine_testkit::places::{Hills, Place, Size, Village, village};
-use nvengine_testkit::{MadeUpWorld, person};
+use nvengine_testkit::{MadeUpWorld, hound, person};
 use nvengine_ui::Game;
 use nvengine_world::axes::to_plugin;
 use nvsim_testkit::id;
@@ -58,7 +59,7 @@ pub fn saltwell(size: Size, hour: f32, home: &Path) -> Saltwell {
     }
 }
 
-/// Everybody has a body of their own, and all move alike.
+/// Everybody has a body of their own, and all people move alike.
 fn people() -> FilesOfPeople {
     let animations = [
         (Does::Stands, person::STANDS),
@@ -80,8 +81,16 @@ fn people() -> FilesOfPeople {
         };
         (who, Arc::new(files))
     });
+    let hound = PersonFiles {
+        moves: Arc::new(MoveFiles {
+            skeleton: hound::SKELETON.to_owned(),
+            ..MoveFiles::default()
+        }),
+        models: [hound::BODY.to_owned().into()].into(),
+        ..PersonFiles::default()
+    };
     FilesOfPeople {
-        own: own.collect(),
+        own: own.chain([(RUSK.id(), Arc::new(hound))]).collect(),
         ..FilesOfPeople::default()
     }
 }

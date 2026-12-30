@@ -14,7 +14,7 @@ mod files;
 mod head;
 mod load;
 #[cfg(test)]
-mod made;
+pub mod made;
 mod playing;
 mod rig;
 mod run;

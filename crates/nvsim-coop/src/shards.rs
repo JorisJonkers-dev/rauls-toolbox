@@ -6,6 +6,7 @@ use nvdata_resolve::FormId;
 use nvsim_actors::{Players, Values, Wishes};
 use nvsim_core::{Place, ShardMap, Sharding, StoreKey};
 use nvsim_physics::Motions;
+use nvsim_physics::limp::FallenBodies;
 use nvsim_save::{SaveError, SectionId, SectionReader, SectionWriter, SessionKeys};
 use nvsim_world::stores::positions::POSITIONS;
 use nvsim_world::{Attended, Centres, Position};
@@ -26,6 +27,7 @@ pub fn shards() -> ShardMap {
         .with::<Wishes>()
         .with::<Values>()
         .with::<Motions>()
+        .with::<FallenBodies>()
 }
 
 /// Where every placed reference stands.

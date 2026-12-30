@@ -27,6 +27,7 @@ the owner confirms a page, the decisions on it that pass the test in
 | [existing-mods.md](existing-mods.md) | The mods for graphics, HUD and menus that people already use: by which means each works, what of that the engine does, what "AIO" means, how a HUD mod stands beside our own display, what Raul says of mods that cannot work, and the packages of work |
 | [graphics.md](graphics.md) | Everything that makes the picture more beautiful than the original: two looks, Original and Beautiful, four steps of quality, every feature with its row, its cost, its setting and its package, and the order of the thirteen packages |
 | [wind-and-plants.md](wind-and-plants.md) | Everything that moves in the wind, and plants with a shape made from the flat pictures of the player's files: one wind, what moves and how it is known, the settings, the costs, and the packages N1 to N6 |
+| [bodies-that-fall.md](bodies-that-fall.md) | Who dies falls limp: what the simulation owns and what each machine draws, the joints from the skeleton files, the solver with its sources, when a body rests, and the choices for the owner |
 | [old-mods.md](old-mods.md) | The kinds of old mods, the families of script functions and their counted order, what a missing function does, plugin DLLs, and the packages R1 to R14 |
 | [making-mods.md](making-mods.md) | New mods: who makes mods elsewhere, languages in the game and outside, one generator from the function table, old and new together, the kit, the licence question, and the packages W1 to W16 |
 

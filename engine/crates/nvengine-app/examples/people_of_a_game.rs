@@ -23,21 +23,23 @@ use bevy::image::Image;
 use bevy::math::{Mat3, Quat, Vec3};
 use bevy::time::TimeUpdateStrategy;
 use nvdata_nif::figure::Figure;
-use nvdata_nif::model::{Model as ModelFile, ModelPart, Transform};
+use nvdata_nif::model::{ModelPart, Transform};
 use nvdata_resolve::FormId;
 use nvdata_testkit::TempDir;
 use nvdata_testkit::dds::{Layout, masked_file};
 use nvdata_testkit::plugin_file::{GroupSpec, PluginFile, RecordSpec};
 use nvdata_testkit::tempdir::write_file;
 use nvengine_actors::{Bystanders, files_of};
-use nvengine_app::{Enters, Play, play};
+use nvengine_app::{Enters, LetFallPlugin, Play, play};
 use nvengine_assets::{
     Animation, AssetSource, EngineAsset, FaceColours, FaceShapes, Layers, Loads, Model, Skeleton,
     SkinnedModel,
 };
-use nvengine_loop::{PluginFiles, Stage};
+use nvengine_input::send;
+use nvengine_loop::{PluginFiles, RunningGame, Stage};
 use nvengine_render::CameraState;
 use nvengine_render_wgpu::{Picture, Target};
+use nvengine_testkit::solid_model;
 use nvengine_ui::screens::start;
 use nvengine_ui::{Did, Owner, UiAction, UiAnswer};
 use nvengine_ui_bevy::{Answered, Menus};
@@ -46,6 +48,10 @@ use nvengine_world::axes::{to_bevy, to_plugin};
 use nvplay_contract::plan::LaunchPlan;
 use nvsim_actors::forms::looks::{CreatureLook, Look, PersonLook};
 use nvsim_core::{Forms, Grants};
+use nvsim_physics::PhysicsCommand;
+use nvsim_physics::commands::fall;
+use nvsim_physics::limp::Hit;
+use nvsim_physics::stores::fallen::FALLEN;
 use nvsim_testkit::{CellSpec, worldspace};
 use nvsim_world::Space;
 
@@ -53,10 +59,22 @@ use nvsim_world::Space;
 mod game;
 
 const HELP: &str = "\
-<folder of a game> <folder for the pictures> [--mods <folder> ...] [creatures | <FormID> ...]
+<folder of a game> <folder for the pictures> [--fall] [--mods <folder> ...] [creatures | <FormID> ...]
 Without a FormID the example takes people of different races, men and women. With `creatures` it takes one creature of each
 kind, the small ones first. A FormID can be that of a person or of a creature. `--mods` puts the folder of a mod over the game,
-and the last one wins.";
+and the last one wins. With --fall each of them is pushed over, and there is one row of pictures of it.";
+
+#[path = "first_walk/falls/row.rs"]
+mod row;
+
+/// The size of one picture of a fall, and how many ticks after the push it is taken. The last one is taken when everybody lies.
+const FALLS: [u32; 2] = [640, 560];
+const MOMENTS: [usize; 5] = [0, 12, 24, 42, 72];
+/// After so many ticks everybody has to lie.
+const LONGEST: usize = 1200;
+/// How hard and how high above the feet they are pushed: in kilograms times metres a second, and in metres.
+const PUSH: f32 = 120.0;
+const HIGH: f32 = 1.2;
 
 const PLUGIN: &str = "People beside each other.esm";
 const SIZE: [u32; 2] = [2560, 1440];
@@ -104,6 +122,8 @@ fn main() -> ExitCode {
         return ExitCode::FAILURE;
     };
     let mut words: Vec<_> = words.collect();
+    let is_falling = words.iter().any(|word| word == "--fall");
+    words.retain(|word| word != "--fall");
     let mut mods = Vec::new();
     while let Some(at) = words.iter().position(|word| word == "--mods") {
         let mut two = words.drain(at..words.len().min(at + 2)).skip(1);
@@ -122,6 +142,7 @@ fn main() -> ExitCode {
     let game = Files {
         game: game.into(),
         mods,
+        is_falling,
     };
     match everybody(&game, Path::new(&folder), who) {
         Ok(()) => ExitCode::SUCCESS,
@@ -138,6 +159,8 @@ struct Files {
     game: PathBuf,
     /// The folders of the mods over it.
     mods: Vec<PathBuf>,
+    /// Whether they are pushed over.
+    is_falling: bool,
 }
 
 impl Files {
@@ -299,16 +322,10 @@ fn make(own: &Path, slot: u32, plugins: &[String], people: &[Somebody]) -> Resul
         textures: vec!["textures\\made\\ground.dds".to_owned()],
         ..ModelPart::default()
     };
-    let model = ModelFile {
-        parts: vec![floor],
-        left_out: Vec::new(),
-    };
-    let file = model.to_file().and_then(|file| file.write());
-    write_file(
-        &folder,
-        "meshes/made/ground.nif",
-        &file.map_err(|why| why.to_string())?,
-    );
+    // Whoever falls lies on it, so it is as solid as it is seen.
+    let holds = [Vec3::new(-40.0, -1.0, -40.0), Vec3::new(40.0, 0.0, 40.0)];
+    let (name, model) = solid_model("ground", vec![floor], &[holds]);
+    write_file(&folder, &name, &model);
     // Plates of a metre with a dark joint, so that it is seen how large somebody is.
     let plates = masked_file(64, 64, 7, &Layout::XRGB8888, |level, x, y| {
         if level < 4 && (x == 0 || y == 0) {
@@ -474,8 +491,10 @@ fn pictures(game: &Files, folder: &Path, name: &str, people: &[Somebody]) -> Res
         around: 0,
     };
     let play_of = Play::of_plan(&plan.sealed(), enters).map_err(|why| why.to_string())?;
-    let [width, height] = SIZE;
+    let [width, height] = if game.is_falling { FALLS } else { SIZE };
     let mut app = play(play_of, Some(Target::Memory { width, height }));
+    // Without it nobody may let them fall.
+    app.add_plugins(LetFallPlugin);
     let mut views = views(name, people).into_iter().peekable();
     if let Some((_, first)) = views.peek() {
         app.insert_resource(View(first.0));
@@ -521,6 +540,9 @@ fn pictures(game: &Files, folder: &Path, name: &str, people: &[Somebody]) -> Res
     }
 
     std::fs::create_dir_all(folder).map_err(|why| why.to_string())?;
+    if game.is_falling {
+        return falls(&mut app, folder, slot, people);
+    }
     for (name, view) in views {
         app.insert_resource(view);
         waits(&mut app);
@@ -536,6 +558,74 @@ fn pictures(game: &Files, folder: &Path, name: &str, people: &[Somebody]) -> Res
         );
     }
     Ok(())
+}
+
+/// Pushes one after the other over, and writes a row of pictures of each.
+fn falls(app: &mut App, folder: &Path, slot: u32, people: &[Somebody]) -> Result<(), String> {
+    for ((number, local), person) in (0..).zip(PEOPLE..).zip(people) {
+        let body = FormId::from_parts(slot, local).map_err(|why| why.to_string())?;
+        let (feet, _) = stands(number, people);
+        let Somebody {
+            id: person, reach, ..
+        } = person;
+        // As large as a person, or how many times as large.
+        let size = (reach.high / PERSON.high)
+            .max(reach.aside / 1.2)
+            .clamp(0.15, 4.0);
+        let aside = to_the_sun() * Vec3::X;
+        // They fall away from whoever looks, and a little aside.
+        let push = to_the_sun() * Vec3::new(0.4, 0.0, -1.0).normalize() * PUSH * size * size;
+        let middle = feet + (Vec3::Y * 0.55 + aside * 0.2) * size;
+        let from = middle + to_the_sun() * Vec3::new(-1.6, 0.9, 2.9) * size;
+        app.insert_resource(view(from, middle, 0.75));
+        waits(app);
+        passes(app, 24);
+        let mut row = vec![taken(app)];
+        let command = fall::Command {
+            body,
+            hit: Hit {
+                push: to_plugin(push),
+                place: Some(to_plugin(
+                    feet + Vec3::Y * HIGH * (reach.high / PERSON.high),
+                )),
+            },
+        };
+        let mut game = app.world_mut().resource_mut::<RunningGame>();
+        let next = game.next_tick();
+        send(&mut game, next, PhysicsCommand::from(command).into());
+        let mut passed = 0;
+        for moment in &MOMENTS[1..] {
+            passes(app, moment - passed);
+            passed = *moment;
+            row.push(taken(app));
+        }
+        let lies = |app: &App| {
+            let stores = app.world().resource::<RunningGame>().world().stores();
+            stores
+                .get(FALLEN)
+                .get(body)
+                .is_some_and(|fallen| fallen.rests)
+        };
+        while !lies(app) {
+            if passed > LONGEST {
+                return Err(format!("{person} does not come to rest"));
+            }
+            passes(app, 1);
+            passed += 1;
+        }
+        passes(app, 24);
+        row.push(taken(app));
+        let file = folder.join(format!("falls-{person}.ppm"));
+        row::save(&file, FALLS, &row)?;
+        println!("{}: lies after {passed} ticks", file.display());
+    }
+    Ok(())
+}
+
+/// What is seen now. No time passes for it.
+fn taken(app: &mut App) -> Picture {
+    app.insert_resource(TimeUpdateStrategy::ManualDuration(Duration::ZERO));
+    Picture::of(app)
 }
 
 /// Writes a picture as a file that every viewer reads, and says how much of it has the colour of what is missing.

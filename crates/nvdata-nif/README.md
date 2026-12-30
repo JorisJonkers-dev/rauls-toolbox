@@ -118,6 +118,12 @@ What it reads rests on the claims C1 to C44 of the spec. 19 of them are hypothes
 
 `SolidModel::to_file` makes a file from shapes that were made in code. It is for tests: a hull is written without its planes and a mesh with an empty search tree, and nobody has tried such a file in the game.
 
+## The bodies of bones
+
+`joints::JointedBones::read` gives the bodies on the bones of a skeleton and what holds two of them together, with which a person or a creature falls down limp. A body has the name of its bone, its place at rest, its weight and the middle of it, its shapes, and how it slides, springs back and slows down. A joint names its two bones, the lower one first, and has for each the point, the line and the direction from which angles count, all in the space of the model at rest, and how far the two can turn: about one line, about a point within a lean, a plane and a twist, or every way. A joint that is damaged, or that names a body which is not read, is left out by name. `JointedBones::or_one_for_all` gives a skeleton without bodies one box around all of its bones, so that somebody who has it falls over in one piece. The simulation and the picture both ask for it, so that they have the same parts.
+
+What it reads rests on [the spec of the joints](../../specs/nif/joints.md) and on the claims of the solid shapes. `JointedBones::to_file_with` writes made-up bodies onto the bones of a made-up figure, for tests.
+
 ## Limits
 
 A damaged file is refused with the block and the reason: a tree that contains itself, a bone that is not in the tree, a weight for a bone or a vertex that is not there, a triangle without its corners, a key before the one in front of it, a curve that runs past its list. Every count is compared with what is left of the block before anything is made, and what a file leaves to the reader, such as the triangles of a strip, counts as well. All skins of a file together may take 64 MiB, and so may its animations, its solid shapes and the curves of its surfaces (`MAX_BYTES`). A curve of a surface beyond that is named and not read. A property has up to 64 controllers, and of two turning nodes above a part only the inner one goes with it, and the outer one is named. Solid shapes may stand in each other up to 32 deep, and a shape that contains itself is refused.

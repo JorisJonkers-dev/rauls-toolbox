@@ -6,7 +6,7 @@
 //! its claims. [`Model`](crate::model::Model) is for what stands still: it gives the parts in the space of the model.
 
 mod skin;
-mod write;
+pub(crate) mod write;
 
 use std::collections::HashMap;
 

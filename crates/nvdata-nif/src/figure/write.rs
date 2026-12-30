@@ -19,6 +19,12 @@ impl Figure {
     /// [`NifError::Inconsistent`] when a node does not come after the one above it, a part or a skin names what is not
     /// there, or the lists of a part or of a partition do not fit together.
     pub fn to_file(&self) -> Result<NifFile> {
+        let (blocks, roots) = self.to_blocks()?;
+        Ok(blocks.file(roots))
+    }
+
+    /// The blocks of that file and its roots. The first blocks are the nodes, in their order.
+    pub(crate) fn to_blocks(&self) -> Result<(Blocks, Vec<i32>)> {
         let mut out = Blocks::default();
         let mut roots = Vec::new();
         let mut children = vec![Vec::new(); self.nodes.len()];
@@ -67,7 +73,7 @@ impl Figure {
                 node.children = children;
             }
         }
-        Ok(out.file(roots))
+        Ok((out, roots))
     }
 
     fn part(&self, out: &mut Blocks, part: &FigurePart) -> Result<i32> {

@@ -2216,6 +2216,7 @@ dependencies = [
  "nvdata-esm",
  "nvdata-face",
  "nvdata-inflate",
+ "nvdata-land",
  "nvdata-menu",
  "nvdata-nif",
  "nvdata-records",
@@ -2228,6 +2229,7 @@ dependencies = [
  "nvmod-testkit",
  "nvplay-install",
  "nvplay-ownership",
+ "nvsim-physics",
  "nvsim-scenery",
  "raul-cli",
  "raul-jobs",
@@ -3117,6 +3119,7 @@ version = "0.0.0"
 dependencies = [
  "nvbase-digest",
  "nvdata-land",
+ "nvdata-nif",
  "nvdata-records",
  "nvdata-resolve",
  "nvdata-script",
