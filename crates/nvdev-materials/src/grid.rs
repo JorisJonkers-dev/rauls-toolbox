@@ -7,6 +7,8 @@
 
 use rayon::prelude::*;
 
+/// Below this many pixels one thread does it alone: on macOS and Windows it costs more to hand out a piece than to do it.
+const SMALL: usize = 1024;
 /// The size of a tile, in pixels and in metres.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct Tile {
@@ -75,6 +77,12 @@ impl Tile {
             tile: self.metres,
         };
         let count = self.wide * self.high;
+        if count < SMALL {
+            return Grid {
+                tile: self,
+                values: (0..count).map(|pixel| rule(spot(pixel))).collect(),
+            };
+        }
         let values = (0..count).into_par_iter().with_min_len(self.wide);
         Grid {
             tile: self,
@@ -210,7 +218,7 @@ fn smear(values: &[f32], wide: usize, reach: f32) -> Vec<f32> {
         return out;
     }
     let part = 1.0 / (2 * half + 1) as f32;
-    out.par_chunks_mut(wide).for_each(|row| {
+    let work = move |row: &mut [f32]| {
         let mut from = vec![0.0; wide];
         for _ in 0..3 {
             from.copy_from_slice(row);
@@ -221,7 +229,12 @@ fn smear(values: &[f32], wide: usize, reach: f32) -> Vec<f32> {
                 sum += from[(x + half + 1) % wide] - from[(x + wide - half) % wide];
             }
         }
-    });
+    };
+    if out.len() < SMALL {
+        out.chunks_mut(wide).for_each(work);
+    } else {
+        out.par_chunks_mut(wide).for_each(work);
+    }
     out
 }
 
@@ -229,6 +242,14 @@ fn smear(values: &[f32], wide: usize, reach: f32) -> Vec<f32> {
 fn turn(values: &[f32], wide: usize) -> Vec<f32> {
     let high = values.len() / wide;
     let mut out = vec![0.0; values.len()];
+    if out.len() < SMALL {
+        for x in 0..wide {
+            for y in 0..high {
+                out[x * high + y] = values[y * wide + x];
+            }
+        }
+        return out;
+    }
     out.par_chunks_mut(high)
         .enumerate()
         .for_each(|(x, column)| {
