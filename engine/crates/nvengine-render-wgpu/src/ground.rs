@@ -74,7 +74,7 @@ pub type GroundMaterial = ExtendedMaterial<StandardMaterial, Cover>;
 #[derive(Asset, TypePath, AsBindGroup, Debug, Clone)]
 #[cfg_attr(
     not(target_vendor = "apple"),
-    bindless(index_table(range(100..127), binding(127)))
+    bindless(index_table(range(55..126), binding(127)))
 )]
 #[data(115, Shines, binding_array(128))]
 #[bind_group_data(CoverKey)]
@@ -123,10 +123,11 @@ pub struct Cover {
     )]
     #[cfg_attr(target_vendor = "apple", storage(125, read_only))]
     roofs: Handle<ShaderBuffer>,
-    /// Where the light of lamps ends. `walls.wesl` of the seam says at which numbers it is, in a list and by itself.
+    /// Where the light of lamps ends. `walls.wesl` of the seam says at which numbers it is, in a list and by itself. A card that
+    /// has no lists of buffers, as with Direct3D 12, takes the second one.
     #[cfg_attr(
         not(target_vendor = "apple"),
-        storage(126, read_only, binding_array(104))
+        storage(55, read_only, binding_array(104))
     )]
     #[cfg_attr(target_vendor = "apple", storage(55, read_only))]
     walls: Handle<ShaderBuffer>,
