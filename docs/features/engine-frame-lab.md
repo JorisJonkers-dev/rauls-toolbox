@@ -37,7 +37,7 @@ a game is only read. The two suites are:
 | Suite | Does |
 | --- | --- |
 | `quick` | Each place once, in less than a minute with everything. |
-| `soak` | Far ways one after another and a walk, again and again for ten minutes or for `--minutes <number>`. It also says whether the engine needs more and more memory, its own and that of the card. |
+| `soak` | Far ways one after another and a walk, again and again for ten minutes or for `--minutes <number>`. In each round a new game begins, one is loaded in the pause, and one continues from the first screen. It also says whether the engine needs more and more memory, its own and that of the card. It refuses to begin when the shell has settings for the allocator of the system. |
 
 Words after that change the run:
 
@@ -79,7 +79,9 @@ direction in degrees and `--hour` the hour of the day.
 | `menu` | Opens and closes the pause: once for half a second and once for more than a second, because the game has more to do after a longer rest. |
 | `hours` | Stands while 6 hours go by in a second, or `--speed`. |
 | `come` | Is at the place of the line before, and comes to this one at once, as through a door. What is loaded then is in the frames. |
-| `load` | Stands there, saves the game and loads it again, as from the pause. |
+| `load` | Stands there, saves the game and loads it again, as from the pause. The place lasts until all is there, a minute at most. |
+| `begin` | Leaves the game for the first screen, and half a second later begins a new one there. The time until all is there counts from then. The place lasts until then, a minute at most. |
+| `continue` | Saves the game and leaves it for the first screen, and half a second later continues it there. The rest is as with `begin`. |
 
 ## What it says
 
@@ -126,6 +128,20 @@ took more than usual in it, when that is at least a third of the delay:
 | other programs | The system gave the processor to another program. Such a run says little. |
 | unknown | Nothing of this has a third. |
 
+A late frame need not be the fault of the engine: its threads can be ready while no processor is free, because another program or
+another thread has them all. So the verdict says how many of the frames over 8 ms had a thread that waited for a processor for half
+a millisecond or more, and how many of them would not be late without that. They still count. Below the stutters stand the longest
+of them with the thread that waited:
+
+```text
+lake: 4 over 8 ms (4 of them waited 0.8 to 2.0 ms for a processor, and 3 would not be late without that)
+  frame 812 took 9.4 ms; for a processor waited the main world 0.0, the render world 1.9, one of the pool 0.2
+```
+
+Of the pool that works for both worlds only the thread that waited longest counts, because its threads wait beside each other. The
+row `waited for a processor` of the second table has what is usual. Only Linux counts it; elsewhere the verdict says that nobody
+knows it.
+
 To know which systems a cause was, build the lab with the feature `systems`. Then every line of a stutter ends with the systems that
 took 2 ms or more by themselves while its frame went on, the four longest first:
 
@@ -144,6 +160,26 @@ The last line is the verdict. It has the slowest place, the worst frame, and wha
 
 ```text
 TOO SLOW: 143 frames in a second at street, half within 7.01 ms (2), 99 of 100 within 9.80 (3), the worst 41.0 at door (8); ...
+```
+
+`MORE AND MORE` stands before a memory that does not stay. That is so when it grew by more than a tenth and 300 MB since the second
+round. For games that began or were loaded at a place it is 400 MB since the third one, or 100 MB since the tenth. So an engine that
+keeps a whole game is found at the next one, and one that keeps a little after some more. Thirteen of each take six minutes in a
+large game:
+
+```sh
+frame_lab soak --only anew --minutes 6 --game <folder>
+```
+
+It says `STOPPED` when the system had stopped the whole program for more than a second, as with `kill -STOP`. The lab waits as much
+longer then, and leaves out the frame in which that was. A program that gets no processor at all for a second looks the same.
+
+It says `THE ALLOCATOR IS SET` when the shell has a variable such as `MALLOC_ARENA_MAX`. A player has none. It changes how much memory
+the engine takes, and how long a game takes to begin, to load and to leave. The usual ways take the same time with it. Take it away for
+a run that counts:
+
+```sh
+env -u MALLOC_ARENA_MAX -u MALLOC_TRIM_THRESHOLD_ <the lab>
 ```
 
 It begins with `NOT QUIET` when other programs had more than two threads of the processor at a place, and then the numbers say
@@ -196,12 +232,13 @@ The folder of a run has these files:
 | `stability.json` | How the run ended, and how often the engine warned. It is written again every two seconds while the run goes on, so one that somebody kills, or that the system ends, has left a report with the place where it was. |
 | `benchmark.json` | The numbers of each slice of each place. |
 | `stutters.txt` | Every stutter with what each part of its frame took. |
+| `stops.txt` | Only when a frame took more than 100 ms: what every thread of the program did meanwhile, in ten looks that are 10 ms apart, with the part of the frame in which both worlds were. A thread that waits for the disk names the file, which can be one of your game, so keep it to yourself. At the end it says what the whole machine did meanwhile: memory that went to the disk, waiting for the disk, and the memory of the card. A program with the feature `systems` also names the system in which each thread was. |
 | `warnings.txt` | What the engine warned of. In a run with your own game that can have names from it, so keep it to yourself. |
 
 ## Limits and known faults
 
 - The picture goes to memory and not to a window, so the time to show it is not measured, and neither is what the desktop does.
-- A place of `quick` is seen after everything there is loaded. Only `come`, `walk` and `load` have loading in their frames.
+- A place of `quick` is seen after everything there is loaded. Only `come`, `walk`, `load` and `begin` have loading in their frames.
 - The recorder has the time of each pass only of the last frames of a place, and not for every stutter.
 - A stutter is one by reading files when the main thread read them. When a system on another thread did and the main thread waited
   for it, the stutter is one of the ticks or of the main world.

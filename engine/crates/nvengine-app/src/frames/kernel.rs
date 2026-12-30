@@ -90,6 +90,17 @@ impl Thread {
         Counters { ran, waited, read }
     }
 
+    /// How long it was ready to run while others had the processor, in billionths of a second.
+    #[must_use]
+    pub fn waited(&self) -> u64 {
+        let mut bytes = [0; 256];
+        let schedule = text(self.schedule.as_ref(), &mut bytes).unwrap_or_default();
+        let waited = schedule.split_ascii_whitespace().nth(1);
+        waited
+            .and_then(|waited| waited.parse().ok())
+            .unwrap_or_default()
+    }
+
     /// What it does now: whether it runs or sleeps, and where in the system it sleeps.
     #[must_use]
     pub fn does(&self) -> String {
@@ -136,11 +147,83 @@ impl Thread {
         }
     }
 
+    /// How long it was ready to run while others had the processor.
+    #[must_use]
+    pub const fn waited(&self) -> u64 {
+        0
+    }
+
     /// What it does now.
     #[must_use]
     pub fn does(&self) -> String {
         "is unknown to the system".to_owned()
     }
+}
+
+/// The numbers of the threads of this program whose names begin with this. Only Linux says it.
+#[must_use]
+pub fn named(name: &str) -> Vec<u64> {
+    let Ok(all) = std::fs::read_dir("/proc/self/task") else {
+        return Vec::new();
+    };
+    let threads = all.flatten().filter_map(|thread| {
+        let has = std::fs::read_to_string(thread.path().join("comm")).ok()?;
+        let number = thread.file_name().to_str()?.parse().ok()?;
+        has.starts_with(name).then_some(number)
+    });
+    threads.collect()
+}
+
+/// Every thread of this program: its name, and what it does now. Only Linux says it.
+#[must_use]
+pub fn threads() -> Vec<(String, String)> {
+    let Ok(all) = std::fs::read_dir("/proc/self/task") else {
+        return Vec::new();
+    };
+    let threads = all.flatten().filter_map(|thread| {
+        let read = |name| std::fs::read_to_string(thread.path().join(name));
+        let name = read("comm").ok()?.trim().to_owned();
+        let number = thread.file_name().to_str()?.parse().ok()?;
+        let does = Thread::of(number).does();
+        let asks = read("syscall").ok().and_then(|text| asks(&text, file));
+        let does = match asks {
+            Some(asks) => format!("{does}, {asks}"),
+            None => does,
+        };
+        Some((name, does))
+    });
+    threads.collect()
+}
+
+/// The file or device behind a number that this program has for it.
+fn file(number: u64) -> Option<String> {
+    let link = std::fs::read_link(format!("/proc/self/fd/{number}")).ok()?;
+    Some(link.to_string_lossy().into_owned())
+}
+
+/// What a thread asked of the system, when it waits for that. The system says the number of the call and then what it was given:
+/// first the number of the file, and second what a driver has to do. `named` says which file that is.
+fn asks(text: &str, named: impl Fn(u64) -> Option<String>) -> Option<String> {
+    let mut words = text.split_ascii_whitespace();
+    let call: u32 = words.next()?.parse().ok()?;
+    let mut given = || words.next().unwrap_or_default();
+    let (first, second) = (given(), given());
+    let does = match call {
+        _ if !cfg!(target_arch = "x86_64") => None,
+        0 | 17 | 19 => Some("reads"),
+        1 | 18 | 20 => Some("writes to"),
+        74 | 75 => Some("waits for the disk with"),
+        16 => return Some(format!("a call {second} of a driver")),
+        202 => return Some("for another thread".to_owned()),
+        _ => None,
+    };
+    let number = first.strip_prefix("0x");
+    let number = number.and_then(|number| u64::from_str_radix(number, 16).ok());
+    let file = does.zip(number.and_then(named));
+    Some(file.map_or_else(
+        || format!("call {call}"),
+        |(does, file)| format!("{does} {file}"),
+    ))
 }
 
 /// How long the thread that asks had the processor since it began. Nothing when the system does not say it.
@@ -228,6 +311,27 @@ mod tests_of_the_texts {
         let own = "12 (a) name) S 1 2 3 4 5 6 7 8 9 10 250 50 9 9";
         assert!((of_program(own).unwrap() - 3.0).abs() < 1e-9);
         assert_eq!(of_program("12"), None);
+    }
+
+    #[cfg(target_arch = "x86_64")]
+    #[test]
+    fn a_thread_that_waits_for_a_file_says_which_one() {
+        let named = |number| (number == 0x1a).then(|| "/home/raul/run.log".to_owned());
+        let asks = |text: &str| asks(text, named);
+        assert_eq!(
+            asks("1 0x1a 0x7f00 0x200 0x0 0x0 0x0 0x7ffc 0x7f01\n"),
+            Some("writes to /home/raul/run.log".to_owned())
+        );
+        assert_eq!(asks("0 0x1b 0x7f00 0x200\n"), Some("call 0".to_owned()));
+        assert_eq!(
+            asks("16 0x1a 0xc0206440 0x7f00\n"),
+            Some("a call 0xc0206440 of a driver".to_owned())
+        );
+        assert_eq!(
+            asks("202 0x7f00 0x80"),
+            Some("for another thread".to_owned())
+        );
+        assert_eq!(asks("running\n"), None);
     }
 
     #[test]

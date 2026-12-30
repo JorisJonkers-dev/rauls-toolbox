@@ -8,6 +8,7 @@ use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use super::kernel;
+use super::looks::Waited;
 
 /// Of so many frames nothing is thrown away before somebody takes them.
 const KEPT: usize = 60_000;
@@ -147,6 +148,9 @@ pub struct Frame {
     pub card: Option<f64>,
     /// When the card was ready with it, by the clock of the card.
     pub card_ends: Option<f64>,
+    /// How long its threads waited for a processor. Nothing until a [`Watch`](super::Watch) has seen it, or when the system does
+    /// not say it.
+    pub waited: Option<Waited>,
 }
 
 impl Frame {
@@ -269,7 +273,7 @@ impl Track {
     clippy::cast_precision_loss,
     reason = "a program runs for some days, which are 53 bits of billionths"
 )]
-fn milliseconds(nanos: u64) -> f64 {
+pub(super) fn milliseconds(nanos: u64) -> f64 {
     nanos as f64 / 1e6
 }
 
@@ -393,7 +397,7 @@ impl Clock {
         let now = self.now();
         self.main.goes_on(Part::Early, now);
         let began = self.began.swap(now, Ordering::Relaxed);
-        let number = self.frame.fetch_add(1, Ordering::Relaxed);
+        let number = self.frame.fetch_add(1, Ordering::Release);
         self.write(number, |frame| {
             frame.begins = milliseconds(began);
             frame.took = milliseconds(now.saturating_sub(began));
@@ -438,6 +442,16 @@ impl Clock {
     #[must_use]
     pub fn number(&self) -> u64 {
         self.frame.load(Ordering::Relaxed)
+    }
+
+    /// The number of the frame that the main world is in, and how long it goes on.
+    #[must_use]
+    pub fn goes(&self) -> (u64, Duration) {
+        // In this order: when the frame ends between the two, the old one seems short, and not the new one long.
+        let number = self.frame.load(Ordering::Acquire);
+        let began = self.began.load(Ordering::Relaxed);
+        let took = self.now().saturating_sub(began);
+        (number, Duration::from_nanos(took))
     }
 
     /// All frames that are whole and that nobody has taken, the oldest first.
