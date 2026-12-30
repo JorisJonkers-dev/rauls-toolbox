@@ -13,9 +13,11 @@ use nvengine_ui::bindings::{Binding, Bindings};
 use nvengine_ui::{Decor, Drawn, Game, spoken};
 
 use super::*;
+use crate::art::Shows;
+use crate::display::OnDisplay;
 use crate::engine_menus::{Playing, open_pause, open_start};
 use crate::files::BindingsOfMenus;
-use crate::settings::{LESS_MOTION, MENU_FILES};
+use crate::settings::{LESS_MOTION, MENU_FILES, SHADE};
 
 struct Folders {
     game: TempDir,
@@ -43,7 +45,8 @@ fn made_up(
         of_a_mod: TempDir::new("menus-of-a-mod"),
     };
     let mut bindings = Bindings::default();
-    for menu in screens::screens(hand) {
+    let menus = screens::screens(hand).into_iter();
+    for menu in menus.chain([screens::display(hand)]) {
         write(&folders.game, menu.file, &menu.part.bytes());
         bindings = bindings.with(menu.menu.into(), Binding::read(&menu.binding).unwrap());
     }
@@ -338,6 +341,28 @@ fn the_player_chooses_between_our_menus_and_those_of_files() {
         assert_eq!(laid.is_from_a_file(), !pause, "{face} and then {word}");
         laid.close();
     }
+}
+
+#[test]
+fn a_shade_behind_the_display_is_a_part_of_its_pictures_and_no_box_more() {
+    let (mut laid, _folders) = made_up(Game::NewVegas, Hand::Right, "game", &[]);
+    laid.app
+        .insert_resource(OnDisplay(Some(super::display::plays())));
+    laid.settle();
+    let count = |laid: &mut Laid| {
+        let world = laid.app.world_mut();
+        let mut all = world.query::<&Shows>();
+        let shaded = all.iter(world).filter(|shows| shows.shaded).count();
+        [all.iter(world).count(), shaded]
+    };
+    let [pictures, shaded] = count(&mut laid);
+    assert!(pictures > 2, "{pictures}");
+    assert_eq!(shaded, 0);
+    let boxes = laid.boxes().0.len();
+    laid.set(SHADE.name(), SettingValue::Bool(true));
+    laid.settle();
+    assert_eq!(count(&mut laid), [pictures, pictures]);
+    assert_eq!(laid.boxes().0.len(), boxes);
 }
 
 #[test]

@@ -171,6 +171,18 @@ impl Vfs {
             .filter_map(|(path, providers)| providers.last().map(|winner| (path, winner)))
     }
 
+    /// Every path in a folder and deeper in it, with its copies, sorted by path. The folder is in lower case, with `/` and with one
+    /// at its end.
+    pub fn below(&self, folder: &str) -> impl Iterator<Item = (&VPath, &[Provider])> {
+        let first = self
+            .files
+            .partition_point(|(path, _)| path.as_str() < folder);
+        self.files[first..]
+            .iter()
+            .take_while(move |(path, _)| path.as_str().starts_with(folder))
+            .map(|(path, providers)| (path, providers.as_slice()))
+    }
+
     /// Every path that more than one source provides, with its providers, sorted by path.
     pub fn conflicts(&self) -> impl Iterator<Item = (&VPath, &[Provider])> {
         self.files

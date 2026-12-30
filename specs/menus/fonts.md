@@ -212,6 +212,18 @@ The reader is [`nvdata-font`](../../crates/nvdata-font/README.md).
 - confidence: medium
 - falsified-by: A sheet of font 2 of the game with solid pixels that are white.
 
+### C17
+
+- claim: The letters of font 2 stand 17 units below the y of their text, which is 5 higher than C12 gives for it. In the pictures of a container and of the skills at a new level, whose rows are 51 units high with the text at 20, the line under the letters is 16.6 to 17 units below that place, and the capitals are in the middle of the frame within a unit. For fonts 6 and 7 the pictures of a talk and of the first menu agree with C12 within 1 to 4 units.
+- tag: documented
+- source: https://store.steampowered.com/manual/22380
+- method: measured in the pictures of the manual of the PC version of New Vegas, which the store serves to everybody. The scale of each picture is the width of the frame around the chosen row, which the menu file has as a number; the widths of the words, by the table of the font, give the same scale within 1 in 100
+- tried: rung 1: these pictures. The files agree: menus/prefabs/text_box.xml puts its text into the middle of its frame and moves it down by 7 units with font 7 and by 10 with font 2, and with C12 alone only the first of the two would be in the middle. No number in the table of the font says why.
+- date: 2026-12-28
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A row of a list in the running game whose capitals are not in the middle of its frame.
+
 ## Open questions
 
 - How far apart two lines of a text are, and where the first one begins (C11, C12): the request [menu-screen-units](../observations/menu-screen-units.md) puts texts of known fonts on the screen of the running game.

@@ -6,7 +6,8 @@
 use nvdata_testkit::game_data::RootKind;
 use nvengine_assets::{AssetError, AssetSource};
 use nvengine_ui::bindings::survey;
-use nvengine_ui::screens::{pause, settings, start};
+use nvengine_ui::screens::wrist::Section;
+use nvengine_ui::screens::{display, pause, settings, start};
 use nvengine_ui::tiles::{MenuFiles, NoFile};
 use nvplay_contract::game::Game;
 
@@ -52,6 +53,19 @@ pub fn menus(part: &Part, seen: &mut Seen) {
         ("the first screen, out of its file", start::id()),
         ("the pause, out of its file", pause::id()),
         ("the settings, out of their file", settings::id()),
+        ("the display while playing, out of its file", display::id()),
+        (
+            "the state of the player in the wrist computer, out of its file",
+            Section::Stats.id(),
+        ),
+        (
+            "the things in the wrist computer, out of their file",
+            Section::Items.id(),
+        ),
+        (
+            "the map and the notes in the wrist computer, out of their file",
+            Section::Data.id(),
+        ),
     ];
     for (what, menu) in menus {
         let Some(found) = survey(game, &menu, &Mounted(&part.source)) else {
@@ -114,6 +128,12 @@ pub fn menus(part: &Part, seen: &mut Seen) {
             let row = [UNUSED_ROWS, thing, why, what];
             table.add(part.root, row, "files", 1);
             table.add(part.root, row, "times", times as u64);
+        }
+        // Each by its name, so that whoever builds the missing part finds it. The names are those of our binding, which is a text
+        // of the program, and there are a few of them once.
+        for absent in found.absent {
+            let row = [UNUSED_ROWS, absent.leak(), "nothing says it yet", what];
+            table.add(part.root, row, "files", 1);
         }
     }
 }

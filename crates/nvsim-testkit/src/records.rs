@@ -3,6 +3,7 @@
 //! Records of quests, conversations and land, for a made-up place in which somebody plays.
 
 use nvdata_land::write::{Heights, encode_vhgt};
+use nvdata_resolve::{FormId, LocalId};
 use nvdata_testkit::plugin_file::{GroupSpec, RecordSpec};
 use nvsim_actors::commands::join;
 use nvsim_actors::{ActorCommand, CharacterId};
@@ -151,11 +152,31 @@ pub fn players(count: u16) -> Vec<CommandSource> {
 /// Lets a player come into the [`WORLD`] with a character of the same number, as the person of this record.
 #[must_use]
 pub fn joins(player: u16, base: u32, at: [f32; 3]) -> ActorCommand {
+    joins_at(player, base, Space::World(id(0, WORLD)), at)
+}
+
+/// The same for a room. A player is near everything that is in the same room, so the scripts there run.
+#[must_use]
+pub fn joins_in(room: u32, player: u16, base: u32, at: [f32; 3]) -> ActorCommand {
+    joins_at(player, base, Space::Inside(id(0, room)), at)
+}
+
+/// The first reference that is made in play in a game: the body of whoever comes first.
+///
+/// # Panics
+///
+/// Never: 0 is the number of a form.
+#[must_use]
+pub fn first_made() -> FormId {
+    FormId::run_time(LocalId::new(0).expect("the first number"))
+}
+
+fn joins_at(player: u16, base: u32, space: Space, at: [f32; 3]) -> ActorCommand {
     let command = join::Command {
         player: PeerId(player),
         character: CharacterId(player.into()),
         base: id(0, base),
-        space: Space::World(id(0, WORLD)),
+        space,
         at,
         around: 0,
     };

@@ -44,9 +44,16 @@ fn a_made_up_menu_is_read_as_it_was_written() {
 
 #[test]
 fn a_menu_as_large_as_the_limit_is_read_and_one_element_more_is_not() {
-    let most = Limits::default().elements;
-    assert_eq!(read(&largest(most).bytes()).expect("a menu").len(), most);
-    assert!(read(&largest(most + 1).bytes()).is_err());
+    let limits = Limits::default();
+    let most = limits.elements;
+    // The groups here are longer than those in most files, so together they are more than one file has.
+    let limits = Limits {
+        file_bytes: 2 * limits.file_bytes,
+        ..limits
+    };
+    let read = |menu: Part| MenuDoc::read("made up.xml", &menu.bytes(), &mut NoIncludes, &limits);
+    assert_eq!(read(largest(most)).expect("a menu").len(), most);
+    assert!(read(largest(most + 1)).is_err());
 }
 
 #[test]

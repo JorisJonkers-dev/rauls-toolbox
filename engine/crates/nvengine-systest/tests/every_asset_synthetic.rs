@@ -248,7 +248,7 @@ fn install(world: &Path) -> Roots {
         ..part()
     });
     let [faulty, small] = menus();
-    let damaged = format!("<menu name=\"{SECRET}\"><{SECRET}></menu>");
+    let damaged = format!("<menu name=\"{SECRET}\"><rect name=\"{SECRET}\"></menu>");
     // The piece asks for a tile that only the whole menu has.
     let piece = Element::called("rect", SECRET)
         .works("x", [Element::from("copy", "parent()", "y")])
@@ -448,7 +448,7 @@ fn a_texture_that_a_part_mirrors_needs_six_sides() {
 fn a_menu_that_the_engine_shows_is_counted_with_the_reason_for_which_it_is_not() {
     let world = TempDir::new("every-asset-shown");
     let data = world.path().join("fnv").join("Data");
-    let damaged = format!("<menu name=\"{SECRET}\"><{SECRET}></menu>");
+    let damaged = format!("<menu name=\"{SECRET}\"><rect name=\"{SECRET}\"></menu>");
     write_file(&data, "menus/options/start_menu.xml", damaged.as_bytes());
     let shared = Element::called("menu", SECRET);
     write_file(&data, "menus/globals.xml", &shared.bytes());
@@ -462,7 +462,7 @@ fn a_menu_that_the_engine_shows_is_counted_with_the_reason_for_which_it_is_not()
     let row = [MADE_ROWS, first, "xml", ""];
     let made = ["made", "refused"].map(|column| table.number(GAME, row, column));
     assert_eq!(made, [0, 1], "{}", table.text());
-    let row = [REFUSED_ROWS, first, "crossed", ""];
+    let row = [REFUSED_ROWS, first, "not closed", ""];
     assert_eq!(table.number(GAME, row, "files"), 1);
     assert!(!table.text().contains(SECRET), "{}", table.text());
 }
@@ -594,6 +594,8 @@ fn the_start_says_what_became_of_the_records_and_what_stands_in_the_world() {
     assert_eq!(start("things placed whose model the engine makes"), 2);
     assert_eq!(start("things placed whose model the engine refuses"), 1);
     assert_eq!(start("cells whose ground the engine makes"), 1);
+    let plain = "quarters of the ground without a texture of their own";
+    assert_eq!(start(plain), 3);
 
     let record = |kind| {
         let row = [RECORD_ROWS, kind, "", ""];

@@ -3,7 +3,8 @@
 use std::collections::BTreeMap;
 
 use crate::{
-    Content, Element, Fault, Includes, Kind, Limits, MenuDoc, MenuProblem, NoIncludes, Object, Why,
+    Added, Content, Element, Fault, Includes, Kind, Limits, MenuDoc, MenuProblem, More, NoIncludes,
+    Object, Place, Why,
 };
 
 fn read(text: &str) -> Result<MenuDoc, MenuProblem> {
@@ -138,28 +139,11 @@ fn a_file_that_is_no_xml_is_refused_with_the_line() {
                 name: "rect".into(),
             },
         ),
-        (
-            "<menu>\n<rect>\n<x>5</rect>\n</menu>",
-            3,
-            Why::Crossed {
-                closed: "rect".into(),
-                open: "x".into(),
-                line: 3,
-            },
-        ),
+        // One closing tag too few, which ends the inner one.
         (
             "<menu>\n<rect>\n</menu>",
-            3,
-            Why::Crossed {
-                closed: "menu".into(),
-                open: "rect".into(),
-                line: 2,
-            },
-        ),
-        (
-            "<menu></menu>\n</menu>",
-            2,
-            Why::NeverOpened {
+            1,
+            Why::NotClosed {
                 name: "menu".into(),
             },
         ),
@@ -248,6 +232,92 @@ fn a_fault_with_one_meaning_does_not_stop_the_reading() {
         assert_eq!(shape(&doc), is, "{text}");
         assert_eq!(faults(&doc), notes, "{text}");
     }
+}
+
+#[test]
+fn a_trait_that_its_own_name_closes_without_a_slash_is_closed_there() {
+    let doc = read("<menu>\n<x><copy>1</copy><x>\n<y>2</y>\n<rect><x> 3 <x></rect></menu>");
+    let doc = doc.expect("a menu");
+    assert_eq!(shape(&doc), "menu(x(copy) y rect(x))");
+    assert_eq!(faults(&doc), [(2, "no slash"), (4, "no slash")]);
+    // An operator can stand in one of its kind, an object in one too, and a tag that says more is meant to open something.
+    let doc = read("<menu><rect><rect><x><add><add>1</add></add></x></rect></rect></menu>");
+    let doc = doc.expect("a menu");
+    assert_eq!(shape(&doc), "menu(rect(rect(x(add(add)))))");
+    assert_eq!(faults(&doc), []);
+    let doc = read("<menu><x><x/><x name=\"a\"></x></x></menu>").expect("a menu");
+    assert_eq!(faults(&doc), [(1, "no operator"), (1, "no operator")]);
+}
+
+#[test]
+fn a_closing_tag_with_another_name_closes_the_innermost_element_of_its_sort() {
+    for (text, is, notes) in [
+        (
+            "<menu><rect><image><x>1</x></rect>\n<y/></rect></menu>",
+            "menu(rect(image(x) y))",
+            vec![(1, "other name")],
+        ),
+        (
+            "<menu><rect><x><add>1</sub><sub>2</sub></y><y/></rect></menu>",
+            "menu(rect(x(add sub) y))",
+            vec![(1, "other name"), (1, "other name")],
+        ),
+        // The closing tag of the trait also ends the step that was forgotten.
+        (
+            "<menu><x>\n<add><copy>1</copy>\n</x><y/></menu>",
+            "menu(x(add(copy)) y)",
+            vec![(2, "not closed")],
+        ),
+        // What puts a file in never holds anything.
+        (
+            "<menu><image><include src='b.xml'><y/></image></menu>",
+            "menu(image(z y))",
+            vec![],
+        ),
+        // The first tag of this one stands in a comment.
+        (
+            "<menu>\n</x><rect/><y/></menu>\n</menu>",
+            "menu(rect y)",
+            vec![(2, "nothing to close"), (3, "nothing to close")],
+        ),
+    ] {
+        let doc = with(text, &[("b.xml", "<z/>")]);
+        assert_eq!(shape(&doc), is, "{text}");
+        assert_eq!(faults(&doc), notes, "{text}");
+    }
+}
+
+#[test]
+fn a_trait_that_is_not_closed_ends_where_the_next_one_begins() {
+    for (text, is, line) in [
+        (
+            "<menu><rect>\n<x> 1 <y>2</y><rect><y/></rect></rect></menu>",
+            "menu(rect(x y rect(y)))",
+            2,
+        ),
+        (
+            "<menu><rect>\n<x><copy>1</copy><y/><rect/></rect></menu>",
+            "menu(rect(x(copy) y rect))",
+            2,
+        ),
+        ("<menu><rect>\n\n<x> 1 </rect></menu>", "menu(rect(x))", 3),
+    ] {
+        let doc = read(text).expect(text);
+        assert_eq!(shape(&doc), is, "{text}");
+        assert_eq!(faults(&doc), [(line, "not closed")], "{text}");
+    }
+    // This one is closed, so what stands in it is no part of what is around it.
+    let doc = read("<menu><x> 1 <y>2</y><rect><y/></rect></x></menu>").expect("a menu");
+    assert_eq!(shape(&doc), "menu(x(y rect(y)))");
+    assert_eq!(faults(&doc), [(1, "no operator"), (1, "no operator")]);
+}
+
+#[test]
+fn a_file_of_nothing_but_first_tags_is_refused_in_a_short_time() {
+    // The first tags lie in each other without end, so the depth limit refuses the file after a few dozen elements,
+    // however many of the 20,000 follow.
+    let text = format!("<menu>{}</menu>", "<x> 1 <y> 2 ".repeat(20_000));
+    assert_eq!(refused(&text), (1, Why::TooDeep { most: 64 }));
 }
 
 #[test]
@@ -418,6 +488,15 @@ fn files_are_put_in_as_deep_and_as_often_as_the_limits_say() {
     assert_eq!(shape(&large), "menu(a a)");
 }
 
+/// The menus of the games put a line or a frame in more than a hundred places, and what is at their end counts too.
+#[test]
+fn a_small_file_can_be_put_in_a_few_hundred_times() {
+    let menu = format!("<menu>{}<b/></menu>", "<include src='1'/>".repeat(300));
+    let doc = with(&menu, &[("1", "<a/>")]);
+    assert_eq!(faults(&doc), []);
+    assert_eq!(shape(&doc), format!("menu({}b)", "a ".repeat(300)));
+}
+
 #[test]
 fn the_elements_and_the_depth_count_through_the_files() {
     let limits = Limits {
@@ -536,4 +615,138 @@ fn no_caller_gets_a_document_that_is_too_deep_to_walk() {
     assert_eq!(deep(255), Ok(256));
     let refused = deep(5_000).map_err(|problem| problem.why);
     assert_eq!(refused, Err(Why::TooDeep { most: 256 }));
+}
+
+/// Files, and at the end of which tile of which file somebody adds which: an empty name is the file itself.
+struct Adds {
+    files: BTreeMap<String, Vec<u8>>,
+    more: Vec<(&'static str, &'static str, &'static str)>,
+    asked: Vec<String>,
+}
+
+impl Includes for Adds {
+    fn open(&mut self, name: &str, from: &str, most: usize) -> Option<Vec<u8>> {
+        self.files.open(name, from, most)
+    }
+
+    fn more(&mut self, place: &Place<'_>) -> Vec<More> {
+        let tile = place.tile.unwrap_or("the file");
+        let is_menu = if place.is_menu { "!" } else { "" };
+        let line = format!("{}/{}:{tile}{is_menu}", place.menu, place.file.0);
+        self.asked.push(line);
+        let more = self.more.iter().enumerate();
+        more.filter(|(_, (file, of, _))| *file == place.file.0 && *of == place.tile.unwrap_or(""))
+            .map(|(number, (_, _, file))| More {
+                number,
+                file: (*file).to_owned(),
+            })
+            .collect()
+    }
+}
+
+fn with_more(
+    menu: &str,
+    files: &[(&str, &str)],
+    more: &[(&'static str, &'static str, &'static str)],
+) -> (MenuDoc, Vec<String>) {
+    let files = files
+        .iter()
+        .map(|(name, text)| ((*name).to_owned(), text.as_bytes().to_vec()));
+    let mut adds = Adds {
+        files: files.collect(),
+        more: more.to_vec(),
+        asked: Vec::new(),
+    };
+    let doc = MenuDoc::read("a.xml", menu.as_bytes(), &mut adds, &Limits::default());
+    (doc.expect("a menu"), adds.asked)
+}
+
+#[test]
+fn a_file_is_added_at_the_end_of_a_tile_and_of_a_file() {
+    let menu = "<menu name='M'><rect name='r'><x>1</x></rect><image name='i'/><include src='b.xml'/></menu>";
+    let files = [
+        ("b.xml", "<text name='t'/>"),
+        ("one", "<x>2</x>"),
+        ("two", "<rect name='of two'/><y/>"),
+    ];
+    let more = [
+        ("a.xml", "r", "one"),
+        ("a.xml", "M", "two"),
+        ("a.xml", "i", "one"),
+        ("b.xml", "", "one"),
+        ("b.xml", "t", "two"),
+    ];
+    let (doc, asked) = with_more(menu, &files, &more);
+    assert_eq!(
+        shape(&doc),
+        "menu(rect(x x) image(x) text(rect y) x rect y)"
+    );
+    let added: Vec<_> = doc
+        .added()
+        .iter()
+        .map(|added| (added.number, doc.files()[added.file].name.as_str()))
+        .collect();
+    assert_eq!(
+        added,
+        [(0, "one"), (2, "one"), (4, "two"), (3, "one"), (1, "two")]
+    );
+    assert!(doc.added().iter().all(|added| added.why.is_none()));
+    // Each tile and each file that is put in is asked for once, and the menu says that it is the menu.
+    assert_eq!(
+        asked,
+        [
+            "M/a.xml:r",
+            "M/one:the file",
+            "M/a.xml:i",
+            "M/one:the file",
+            "M/b.xml:t",
+            "M/two:of two",
+            "M/two:the file",
+            "M/b.xml:the file",
+            "M/one:the file",
+            "M/a.xml:M!",
+            "M/two:of two",
+            "M/two:the file",
+        ]
+    );
+}
+
+#[test]
+fn no_file_is_added_at_the_end_of_a_template() {
+    // A template is not shown where it stands, so nobody is asked at its end: a file added there would stand in
+    // every use of the template and be kept from the tile with its name.
+    let menu =
+        "<menu name='M'><template name='t'><rect name='in'/></template><rect name='t'/></menu>";
+    let files = [("one", "<x>2</x>")];
+    let more = [("a.xml", "t", "one")];
+    let (doc, asked) = with_more(menu, &files, &more);
+    assert_eq!(shape(&doc), "menu(template(rect) rect(x))");
+    assert_eq!(
+        asked,
+        ["M/a.xml:in", "M/a.xml:t", "M/one:the file", "M/a.xml:M!"]
+    );
+}
+
+#[test]
+fn a_file_that_is_added_and_damaged_costs_only_itself() {
+    let files = [("bad", "<rect><y/>"), ("good", "<y/>")];
+    let more = [
+        ("a.xml", "M", "gone"),
+        ("a.xml", "M", "bad"),
+        ("a.xml", "M", "a.xml"),
+        ("a.xml", "M", "good"),
+    ];
+    let (doc, _) = with_more("<menu name='M'><x>1</x></menu>", &files, &more);
+    assert_eq!(shape(&doc), "menu(x y)");
+    assert_eq!(faults(&doc), []);
+    let why = |added: &Added| added.why.as_ref().map(|why| (why.why.kind(), why.line));
+    assert_eq!(
+        doc.added().iter().map(why).collect::<Vec<_>>(),
+        [
+            Some(("missing", 0)),
+            Some(("not closed", 1)),
+            Some(("circle of files", 0)),
+            None
+        ]
+    );
 }

@@ -6,6 +6,10 @@
 
 use std::time::Duration;
 
+mod wrist;
+
+pub use wrist::WristTexts;
+
 /// Every text that the engine itself puts on the screen. A language is one more table, and the compiler
 /// says when a text is missing in it. The texts of a mod are in the mod.
 ///
@@ -58,6 +62,10 @@ pub struct Texts {
     pub moon: &'static str,
     pub health: &'static str,
     pub action_points: &'static str,
+    /// The two in the few letters that the display has room for.
+    pub health_short: &'static str,
+    pub action_points_short: &'static str,
+    pub compass: &'static str,
     /// With the word `time`, as in `saved_until`.
     pub last_saved: &'static str,
     pub not_saved_yet: &'static str,
@@ -218,6 +226,8 @@ pub struct Texts {
     pub erase: &'static str,
     pub done: &'static str,
     pub cancel: &'static str,
+    /// The wrist computer.
+    pub wrist: WristTexts,
     // What a part is and how it stands. The plain text says it, and the screen too where it is not drawn.
     pub on: &'static str,
     pub off: &'static str,
@@ -327,6 +337,9 @@ pub const ENGLISH: Texts = Texts {
     moon: "Moon: {number}% lit",
     health: "Health",
     action_points: "Action points",
+    health_short: "HP",
+    action_points_short: "AP",
+    compass: "Compass",
     last_saved: "Last saved {time} ago",
     not_saved_yet: "Not saved yet",
     what_you_do: "Current quest",
@@ -480,6 +493,7 @@ pub const ENGLISH: Texts = Texts {
     cancel: "Cancel",
     on: "On",
     off: "Off",
+    wrist: wrist::ENGLISH,
     button: "button",
     switch: "switch",
     slider: "slider",

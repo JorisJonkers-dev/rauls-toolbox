@@ -87,7 +87,7 @@ group or ticket that has it already.
 | W2 | Files in archives | SALVO 2 | Read, `today` (`nvdata-bsa`) | The archive that loads first wins `[documented]` GECK, and those of the game load first. A pack turns that round with an empty file `<archive>.override` beside its archive, which JIP LN reads `[documented]` GECK, page "BSA Files". Our general rule does not know that file: E1 |
 | W3 | Records in a plugin: weathers, light of rooms, image spaces, grass, texture sets | Nevada Skies, Atmospheric Lighting Tweaks | By design: the record that wins is the form | What the records mean on the screen: V1 to V4, V6, V9 |
 | W4 | A whole new set of menu files | Vanilla UI Plus, DarNified UI, MTUI | The files are read `today`; drawing them is #555 | Which tile is which part of a menu (`menu-bound-traits`), the menus one by one (M9 to M14) |
-| W5 | Pieces that are added to menu files of others | JAM, oHUD, everything on UIO | Planned as M15; row `mod_menus` is missing | The list of pieces, extra operators: E4. How they stand beside our display: E5 |
+| W5 | Pieces that are added to menu files of others | JAM, oHUD, everything on UIO | Built for the menus that are drawn out of files; row `mod_menus` | Extra operators: E4. How they stand beside our display: E5 |
 | W6 | Fonts and their lines in the settings files | Vanilla Fonts Revisited, Vanilla UI Plus | Planned as M5 | Nobody published the layout of a font file (`menu-font-file-layout`). The numbers of fonts beyond eight: E6 |
 | W7 | Scripts with functions of an extender | JAM, MCM | Rows of the function table, D2 and [ADR 0012](../adr/0012-extender-interfaces-are-implemented-natively.md) | Most rows have no body. For menus: E6 |
 | W8 | Text files that an extender runs as scripts | aWRP, B42 Weapon Inertia | A spec exists ([jip-script-runner](../../specs/script/jip-script-runner.md)) | Everything else: E7 |
@@ -99,11 +99,18 @@ group or ticket that has it already.
 | W14 | A changed game program | 4GB Patcher | **Not needed**: the engine is a 64-bit program of its own | A word of Raul: E9 |
 
 **How UIO joins.** Each mod leaves a small text file in one folder. A line of it names a piece and the
-menu into which it goes. At the start of the game UIO puts all pieces into their menus and takes out
-what is not there or is there twice. It also adds operators that the game does not have. All of this is
-`[hypothesis]` LIST, until its page is saved. The wiki tells makers of mods to leave menu files out of
-archives `[documented]` GECK, so most of these files
-are probably loose `[hypothesis]`.
+menu into which it goes, perhaps with a tile of that menu, and the line under it says when: always, or
+when a file, a plugin or another menu mod is there `[observed]` C69 and C70 of
+[menu-files](../../specs/menus/menu-files.md). At the start of the game UIO puts all pieces into their
+menus and takes out what is not there or is there twice `[hypothesis]` LIST; which of two pieces counts
+and at which end they go in is C71. It also adds operators that the game does not have `[hypothesis]` LIST,
+until its page is saved; none was found in the lists that were read. The wiki tells makers of mods to
+leave menu files out of archives `[documented]` GECK, so most of these files are probably loose
+`[hypothesis]`.
+
+**Built since #729**: the engine reads these text files itself and joins the pieces, see
+[the feature page](../features/hud-and-menu-mods.md). Missing are what scripts do to a menu (E6) and the
+pages of the configuration menu (M15).
 
 ## The mods that people use
 
@@ -224,7 +231,7 @@ What our readers do with them `today`. The last column is the package, or none.
 | Marks in animations that only kNVSE knows ([text-keys](../../specs/knvse/text-keys.md)) | `nvdata-nif` | Read as text, nobody acts on them | E8 |
 | Pictures for menus, several in one file | `nvengine-ui-bevy` | With #555 | none |
 | Operators in menu files that UIO adds `[hypothesis]` LIST | `nvdata-menu`, `nvsim-menu` | Read, and skipped when worked out | E4 |
-| Menu files | `nvdata-menu` | Up to 2 MiB, 20,000 parts and 64 files in one | E12 counts whether a real mod is larger |
+| Menu files | `nvdata-menu` | Up to 2 MiB, 20,000 parts and 1,000 files in one | E12 counts whether a real mod is larger |
 | Fonts | none | No | M5, E6 |
 | Files of trees and faces | `nvdata-tree`, `nvdata-face` | In part | V13, #504 |
 | Archives of the older or newer version (103, 105) | `nvdata-bsa` | Refused, and named | none: the original does not read them `[hypothesis]` |

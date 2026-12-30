@@ -30,6 +30,9 @@ pub enum TextureKind {
     /// The picture with the letters of a font, for those that are drawn much larger than they are in it. It has more pixels, the
     /// edges of its letters are narrow, and there is less of a glow around them.
     LargeLetters,
+    /// The same as [`TextureKind::Colour`] with a soft dark shade behind everything in it, for thin lines and letters that are seen
+    /// over any place. It does not repeat.
+    Shaded,
 }
 
 /// Whether a texture goes on beyond its edges.
@@ -81,7 +84,7 @@ impl TextureKind {
             Self::Colour | Self::Values => Edges::REPEAT,
             Self::ColourTo(edges) | Self::ValuesTo(edges) => edges,
             // Between two sides nothing repeats, and beyond the letters there is nothing.
-            Self::Surroundings | Self::LargeLetters => Edges {
+            Self::Surroundings | Self::LargeLetters | Self::Shaded => Edges {
                 across: false,
                 down: false,
             },
@@ -149,7 +152,10 @@ impl EngineAsset for Image {
     /// on all sides.
     fn placeholder(kind: TextureKind) -> Self {
         match kind {
-            TextureKind::Colour | TextureKind::ColourTo(_) | TextureKind::LargeLetters => {
+            TextureKind::Colour
+            | TextureKind::ColourTo(_)
+            | TextureKind::LargeLetters
+            | TextureKind::Shaded => {
                 let colour = |at: u32| {
                     let (x, y) = (at % SIDE / SQUARE, at / SIDE / SQUARE);
                     if (x + y).is_multiple_of(2) {

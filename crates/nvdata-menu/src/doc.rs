@@ -77,6 +77,9 @@ pub(crate) struct Node {
 pub struct FileOfMenu {
     /// The name under which it was opened.
     pub name: String,
+    /// The path under which it was opened: the file itself, and not the name as the file that puts it in writes it.
+    /// A file that is not there has none.
+    pub path: String,
     /// How large it is.
     pub bytes: usize,
     /// The place of the file that puts it in; the menu file itself has none.
@@ -85,6 +88,18 @@ pub struct FileOfMenu {
     pub nested: usize,
     /// It was left out; a note says why.
     pub left_out: bool,
+}
+
+/// A file that somebody added to a menu, whose own files do not name it (C71).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Added {
+    /// What whoever added it calls it.
+    pub number: usize,
+    /// Its place in [`MenuDoc::files`]. One that was refused before anybody looked for it has none, and this is the place that
+    /// it would have.
+    pub file: usize,
+    /// Why it was left out.
+    pub why: Option<MenuProblem>,
 }
 
 impl fmt::Display for FileOfMenu {
@@ -98,6 +113,7 @@ impl fmt::Debug for FileOfMenu {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let Self {
             name,
+            path: _,
             bytes,
             from,
             nested,
@@ -118,6 +134,7 @@ pub struct MenuDoc {
     pub(crate) text: String,
     pub(crate) menu: Option<u32>,
     pub(crate) files: Vec<FileOfMenu>,
+    pub(crate) added: Vec<Added>,
     pub(crate) notes: Vec<Note>,
     pub(crate) more_notes: usize,
     pub(crate) other_attributes: usize,
@@ -206,6 +223,12 @@ impl MenuDoc {
     #[must_use]
     pub fn files(&self) -> &[FileOfMenu] {
         &self.files
+    }
+
+    /// The files that [`Includes::more`] added, in the order in which they were put in, those that were left out too.
+    #[must_use]
+    pub fn added(&self) -> &[Added] {
+        &self.added
     }
 
     /// What was wrong and did not stop the reading, at most as many as the limit says.

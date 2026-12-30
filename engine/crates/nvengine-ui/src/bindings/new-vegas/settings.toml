@@ -82,5 +82,5 @@ rows.slider = { template = "lb_meter_template", gives = { user3 = 25 }, sets = {
 rows.switch = { template = "lb_toggle_template", sets = { text = "string", value = "user0", ways = "user2", usable = "_enabled" } }
 rows.choice = { template = "lb_toggle_template", sets = { text = "string", value = "user0", aside = "user4", ways = "user2", usable = "_enabled" } }
 # The row in which the games show a key. Its text has room for one letter of a controller, and here it ends where the row does.
-rows.field = { template = "lb_item_template", gives = { user0 = 1, "lb_item_button_text/justify" = 4, "lb_item_button_text/x" = 770 }, sets = { text = "string", value = "user1", usable = "_enabled" } }
-rows.any = { template = "lb_item_template", sets = { text = "string", usable = "_enabled" } }
+rows.field = { template = "lb_item_template", gives = { user0 = 1, "ListItemText/x" = 10, "lb_item_button_text/justify" = 4, "lb_item_button_text/x" = 770 }, sets = { text = "string", value = "user1", usable = "_enabled" } }
+rows.any = { template = "lb_item_template", gives = { "ListItemText/x" = 10 }, sets = { text = "string", usable = "_enabled" } }

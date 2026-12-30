@@ -10,7 +10,7 @@ Role: `adapter`, because it binds Bevy. The design is in [engine-side.md](../../
 | `MenusPlugin`, `DrawMenusPlugin` | The two halves of it. The first one works without anything that draws. |
 | `Menus` | The `UiHost` of the player at this machine. Whoever has a menu asks here and says who owns it. What hands on the menus of mods has to state the mod that asks, and it hands a mod only the answers for its own menus. |
 | `Answered` | A message: the player did something with a menu |
-| `MenuSystems` | The order in `Stage::Present`: hear the player, let the owners follow, draw |
+| `MenuSystems` | The order in `Stage::Present`: hear the player, let the engine's own menus and then the other owners follow, settle which menu is open, draw |
 | `LoadingScreen`, `Coming` | [The loading screen](#the-loading-screen). Whoever loads says there what is loaded and how much of it is there. `OwnScreen` is one that comes from elsewhere, with its own picture, text and colour of the letters. |
 | `DarkSystems` | The dark over everything while the loading screen comes and goes. Whoever opens it at the end of a frame runs before this set. |
 | `show_loading`, `close_loading` | They show the menu of the loading screen as it is given, and take it away: for who draws one without a game, such as the example. |
@@ -20,12 +20,14 @@ Role: `adapter`, because it binds Bevy. The design is in [engine-side.md](../../
 | `BindingsOfMenus` | Which part of a menu is which tile, for a game that is made up |
 | `Pictures` | The pictures of our own, each by its role, such as `first screen new-vegas`. A role without one shows what lies behind it. `put_saves` gives it the pictures beside the saves; it reads one when it is seen, and keeps the last 16. |
 | `OptionPreview` | The preview beside an option of the picture: which option has the focus, where the line is, and what each picture costs. The page that was drawn last says in `place` how large it is, in our own look or in that of a file. Whoever draws it, such as [nvengine-wgpu-preview](../nvengine-wgpu-preview), sets `is_drawn` while there is such a place. Then an option of the picture is only tried until the player applies it; without a preview it counts at once |
-| `SIZE`, `CLEAR_COLOURS`, `LOOK`, `COLOUR`, `MENU_FILES`, `LESS_MOTION`, `SPINNER`, `HINTS` | The settings of the menus |
+| `Wrist`, `WithThing`, `Does` | The wrist computer: whether it is open, what it has to show, whether its light is on, and what the player wants with a thing. Whoever has the simulation fills it while it is open |
+| `OnDisplay`, `Heading` | What is on the display while somebody plays, and where he looks. Whoever has the simulation says both |
+| `SIZE`, `CLEAR_COLOURS`, `LOOK`, `COLOUR`, `CROSSHAIR`, `MENU_FILES`, `LESS_MOTION`, `SPINNER`, `HINTS` | The settings of the menus and of the display |
 
 ## A frame
 
 1. The steps of `nvengine-input`, the letters and the mouse go to the menu on top. A step back with no menu open opens the pause menu while a game runs, and that is what the action `ui.menu` is.
-2. What the player did is an `Answered`. The systems in `MenuSystems::Follow` read it.
+2. What the player did is an `Answered`. The systems in `MenuSystems::Engine` and `MenuSystems::Follow` read it.
 3. The menu becomes a list of boxes as plain data: `pieces.rs`, and `pieces/placed.rs` for what has a place in its arrangement. Only the boxes that are other than before go to Bevy, and all of them when the menu has another shape. Those of the menu that was closed last stay out of sight for ten seconds, so it is there at once when it opens again.
 4. Bevy lays them out at the end of the frame. In the next one the host hears where the parts are.
 5. The input hears whether the player plays, goes through a menu or writes.
@@ -58,6 +60,14 @@ The settings are made from the declarations in `Settings`: the kind of a setting
 So a text can need six lines on a small screen, and `lines` in `screens/loading.rs` of nvengine-ui makes that room. A picture is twice as wide as high, and is cut at its sides on a screen of 16:9. Each game has one model in the folder `interface/loading`; what it shows was not looked at.
 
 **To add a spinner**: a line in `Spinner::ALL` of `nvengine-ui`, how it moves in `motion.rs`, and a `.wesl` file with a function that `spinner.wesl` calls. `cargo run -p nvengine-ui-bevy --example spinners` draws them into files, at any size and any moment.
+
+## The display while playing
+
+`display.rs` draws it beside the menus: its boxes are its own, below those of every menu, and no part of it can have the focus. It is worked out anew only when `OnDisplay`, the files, the screen or a setting is another one, and then only the boxes that are other than before go to Bevy. Turning changes none of them: the band of the compass is one picture, and `Heading` moves the part of it that is seen. The soft shade behind it (`ui.display-shade`) is a part of its textures: the loader makes it beside the frame (`TextureKind::Shaded`), so there is no box and no draw call more for it. A menu that shows the same picture has the one without.
+
+## The wrist computer
+
+`wrist.rs` opens a section of it as a menu of the engine and keeps it as it is known. The key for it opens it when it is let go, and switches the light when it is held for 0.35 seconds. While it is closed its systems look at two flags in a frame and at nothing else, no box of it is there, and it keeps nothing that somebody carries.
 
 ## The files of a game
 
@@ -106,7 +116,7 @@ The tests need no graphics card but two. `src/menus/tests.rs` goes from a key to
 | Its boxes go, 500 in a frame | 0.8 and 1.0 | 3.1 and 6.3 | 2.5 and 7.8 | |
 | They are gone | 0.8 and 2.4 | 0.8 and 1.5 | 0.8 and 1.0 | |
 
-20,000 elements are the most that the reader of menu files takes.
+20,000 elements are as many as the largest page of the wrist computer has with a mod that makes all menus anew. The reader of menu files takes up to 80,000.
 
 The first time varies most from run to run: 6 to 17 for the pause and 108 to 179 for the made-up menu.
 

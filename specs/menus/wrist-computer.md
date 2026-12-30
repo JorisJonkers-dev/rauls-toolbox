@@ -523,6 +523,58 @@ What the wrist computer of Fallout 3 and New Vegas shows: its three sections wit
 - confidence: medium
 - falsified-by: A fourth part can be put on a weapon in the unchanged New Vegas, or a part can be taken off.
 
+**One game out of both**
+
+### C42
+
+- claim: With Tale of Two Wastelands the player has the same wrist computer and the same colours in both lands: those of New Vegas. There is one thing for the wrist computer of the player, with the number 00015038 and one pair of models. The main file of New Vegas has it, and the plugin of Tale of Two Wastelands has it again with the same models; its copy of the main file of Fallout 3 has none. The golden one is a thing of its own (0011BACB), which is only worn when somebody got it. No script in the three files sets a colour of the display or of the wrist computer. The 125 menu files are those of New Vegas, byte for byte, and it brings no other picture of the display.
+- tag: observed
+- source: observation:tale-of-two-wastelands-interface
+- method: read as data in the plugins, the archives and the loose files of an installation of Tale of Two Wastelands beside those of New Vegas: the records of things that are worn on the arm, the names of the functions that scripts call, and the files under menus and textures/interface
+- tried: rung 1: its pages say that both games are played in the engine of New Vegas, and not what the wrist computer looks like. rung 2: this reading.
+- date: 2026-12-28
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: The wrist computer or the colour of the display changes when the player goes from one land to the other in the unchanged Tale of Two Wastelands.
+
+**The files of the three sections**
+
+### C43
+
+- claim: Each section has a menu file of its own: menus/main/inventory_menu.xml for the things, stats_menu.xml for the figures of the character and map_menu.xml for maps, quests, notes and radio. All three draw into one tile of 1024 by 768 with a background of its own (interface/shared/background/pipboy.dds). In the files for the things and for the maps the names of the pages are rows made from a template: a row says itself how wide it is, the program puts them beside each other, and the line between them has the width of the gap, so the gaps are equal. The file for the figures has a tile for each of its five names. In all three a number in one trait says which page is shown.
+- tag: observed
+- source: observation:menu-folder-inventory
+- method: read as data in the unchanged archives of both games: the names, the numbers and the operators of the traits, no text
+- tried: rung 1: the pages on menu files say how a menu is built and not what these three hold. rung 2: this reading. That the gaps are equal is worked out from the one width that the file has for all of them, and not measured.
+- date: 2026-12-28
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A picture of the running game in which the gaps between the names of the pages differ.
+
+### C44
+
+- claim: The picture of the map of the world is named by the record of the worldspace, so with Tale of Two Wastelands each land has its own: 2048 by 2048 for both, from the cells -35, 35 to 25, -25 for the Mojave and from -30, 30 to 20, -20 for the Capital Wasteland. A worldspace inside a larger one uses the map of that when its record says so. Every such record has as many cells from the west to the east as from the north to the south, or nearly.
+- tag: observed
+- source: observation:tale-of-two-wastelands-interface
+- method: the fields ICON, MNAM and ONAM of the records of worldspaces, read as data in the plugins of an installation of Tale of Two Wastelands and in the main file of New Vegas; what the fields are called is in the layouts of nvdata-records
+- tried: rung 1: the documentation of the format names the fields and not how a place becomes a point of the picture. rung 2: this reading. That the two cells are the corners of the picture, and that a place is multiplied and moved by the numbers in ONAM first, is a guess that fits the numbers and that the engine is built on.
+- date: 2026-12-28
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: In the running game the mark of the player stands somewhere else on the map of the world than this gives for his place.
+
+### C45
+
+- claim: The main file of each of the two games has a record of a lamp whose editor id says that it is the light of the wrist computer: 768 units far, of a pale green (194, 245, 209), with an exponent of 1 for how it falls off, a fade of 1.2 and no marks. Its number and its values are the same in both. With Tale of Two Wastelands the one of New Vegas counts, and no plugin changes it.
+- tag: observed
+- source: observation:tale-of-two-wastelands-interface
+- method: the records of lamps read as data in the main files of both games and in the plugins of an installation of Tale of Two Wastelands; what the fields are called is in the layouts of nvdata-records
+- tried: rung 1: no page names the record that the light uses. rung 2: this reading. That the game uses this record for the light, and that the light is where the player looks from, are guesses by its id that the engine is built on.
+- date: 2026-12-28
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A plugin that changes this record changes nothing of the light of the wrist computer in the running game.
+
 ## Open questions
 
 - The places on every page: request menu-layout-wrist-computer.

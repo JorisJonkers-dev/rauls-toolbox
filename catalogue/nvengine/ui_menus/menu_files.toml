@@ -57,9 +57,10 @@ evidence = ["engine/crates/nvengine-ui-bevy/tests/drawn.rs#fn all_steps"]
 [[item]]
 id = "mod_menus"
 title = "Join the menu changes of several mods without edits by hand"
-status = "missing"
+status = "partial"
 origin = "ours"
-notes = "Later. [documented] docs/PLAN.md 18. [hypothesis] Two mods that change one part: the later one in the load order wins."
+notes = "[observed] specs/menus/menu-files.md C69 and C70; [hypothesis] C71: the later mod in the list wins. Built: the pieces that mods name in text files go into the display, the wrist computer, the first screen, the pause and the settings, with their conditions, and what is left out is named with the reason. Missing: what scripts put in, and menus that are not drawn out of their files."
+evidence = ["crates/nvsim-menu/src/join/tests.rs#fn two_mods_add_to_one_menu_and_the_order_of_the_mods_decides", "engine/crates/nvengine-ui/src/tiles/tests/joined.rs#fn a_piece_that_is_damaged_costs_only_itself_and_a_line"]
 
 [[item]]
 id = "menu_scripts"

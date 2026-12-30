@@ -29,6 +29,15 @@ fn tree(menu: &Part) -> TileTree {
     tree_with(menu, &[])
 }
 
+/// The tiles of a menu with the values that all menus share.
+fn tree_that_shares(menu: &Part, shared: &str) -> TileTree {
+    let none = &mut NoIncludes;
+    let doc = MenuDoc::read("made up.xml", &menu.bytes(), none, &Limits::default());
+    let shared = MenuDoc::read_piece("shared", shared.as_bytes(), none, &Limits::default());
+    let (doc, shared) = (doc.expect("a menu"), shared.expect("a piece"));
+    TileTree::build_with(&doc, Some(&shared), &Setup::default()).expect("tiles")
+}
+
 fn menu() -> Part {
     Part::called("menu", "Menu")
 }
@@ -77,6 +86,42 @@ fn c6_the_last_value_counts_and_what_is_not_given_is_nothing() {
         panic!("no text")
     };
     assert_eq!(&*words.text, "");
+}
+
+#[test]
+fn c6_a_text_that_copies_what_nobody_gave_shows_nothing() {
+    let copies = |name: &str, of: &str| {
+        Part::called("text", name).works("string", [Part::from("copy", "io()", of)])
+    };
+    let mut tree = tree(
+        &menu()
+            .works("_far", [Part::from("copy", "sibling(nobody)", "_said")])
+            .with("_none", 0)
+            .works(
+                "_sum",
+                [Part::from("copy", "io()", "_absent"), Part::step("add", 3)],
+            )
+            .put(copies("absent", "_absent"))
+            .put(copies("far", "_far"))
+            .put(copies("zero", "_none")),
+    );
+    let mut says = |name: &str| {
+        tree.read(&format!("Menu/{name}/string"))
+            .expect("there")
+            .text()
+    };
+    assert_eq!(
+        [says("absent"), says("far"), says("zero")].map(|text| text.to_string()),
+        ["", "", "0"]
+    );
+    // Where a number is asked for it is 0.
+    assert_eq!(
+        [
+            number(&mut tree, "Menu/_sum"),
+            number(&mut tree, "Menu/_far")
+        ],
+        [3.0, 0.0]
+    );
 }
 
 #[test]
@@ -256,6 +301,33 @@ fn c12_a_tile_takes_the_colour_of_the_interface_from_the_tile_around_it() {
 }
 
 #[test]
+fn c76_an_element_that_copies_no_colour_keeps_that_of_the_interface() {
+    let line = ["red", "green", "blue"]
+        .into_iter()
+        .fold(Part::called("image", "line"), |line, name| {
+            line.works(name, [Part::from("copy", "parent()", name)])
+        });
+    let mut tree = tree(
+        &menu().put(
+            rect("frame")
+                .with("systemcolor", "&main;")
+                .put(rect("box").put(line)),
+        ),
+    );
+    let tint = |tree: &TileTree| {
+        tree.seen(tile(tree, "Menu/frame/box/line"))
+            .expect("seen")
+            .tint
+            .clone()
+    };
+    let main = Tint::System(Value::Word(Word::Other("main".into(), None)));
+    assert_eq!(tint(&tree), main);
+    tree.write("Menu/frame/box/green", 40.0.into());
+    tree.settle();
+    assert_eq!(tint(&tree), Tint::Own([255, 40, 255]));
+}
+
+#[test]
 fn c13_the_pointer_and_a_click_set_a_trait_of_a_target() {
     let target = |name: &str| {
         rect(name)
@@ -340,7 +412,7 @@ fn c14_a_picture_says_what_is_drawn_and_hears_how_large_it_is() {
     let What::Picture(plain) = what(&tree, "Menu/plain") else {
         panic!("no picture")
     };
-    assert_eq!((plain.zoom, plain.repeat), (Zoom::Percent(100.0), false));
+    assert_eq!((plain.zoom, plain.repeat), (Zoom::Unsaid, false));
 
     // Without a zoom it is the size of the texture, and the same size again is no change.
     let plain = tile(&tree, "Menu/plain");
@@ -349,6 +421,10 @@ fn c14_a_picture_says_what_is_drawn_and_hears_how_large_it_is() {
     tree.settle();
     assert!(tree.picture_size(plain, 200.0, 80.0));
     assert_eq!(tree.settle(), Settled::default());
+    let What::Picture(plain) = what(&tree, "Menu/plain") else {
+        panic!("no picture")
+    };
+    assert_eq!(plain.zoom, Zoom::Unsaid);
 
     let a = tile(&tree, "Menu/a");
     assert!(tree.picture_size(a, 200.0, 80.0));
@@ -478,6 +554,32 @@ fn c19_steps_are_done_one_after_the_other_and_those_in_a_step_first() {
 }
 
 #[test]
+fn c75_a_step_that_rounds_and_comes_first_rounds_its_own_content() {
+    let whole = |name: &str| Part::of(name, [Part::step("copy", 13), Part::step("div", 5)]);
+    let mut tree = tree(
+        &menu()
+            .works("_down", [whole("floor")])
+            .works("_up", [whole("ceil")])
+            .works(
+                "_line",
+                [
+                    Part::step("copy", 2),
+                    Part::of("mul", [whole("floor"), Part::step("max", 1)]),
+                ],
+            )
+            // Behind a value it rounds that one, whatever its content is.
+            .works(
+                "_value",
+                [Part::step("copy", 7.25), Part::step("floor", 0.5)],
+            )
+            .works("_empty", [Part::step("floor", 0)]),
+    );
+    let mut is = |name: &str| number(&mut tree, &format!("Menu/{name}"));
+    assert_eq!([is("_down"), is("_up"), is("_line")], [2.0, 3.0, 4.0]);
+    assert_eq!([is("_value"), is("_empty")], [7.0, 0.0]);
+}
+
+#[test]
 fn c20_a_source_names_a_tile_in_seven_ways() {
     let reads = |name: &str, src: &str| Part::of(name, [Part::from("copy", src, "_v")]);
     let mut tree = tree(
@@ -520,29 +622,24 @@ fn c20_a_source_names_a_tile_in_seven_ways() {
 #[test]
 fn c45_the_files_of_the_games_name_a_tile_in_three_more_ways() {
     let reads = |name: &str, src: &str, of: &str| Part::of(name, [Part::from("copy", src, of)]);
-    let mut tree = tree(
-        &menu().with("_v", 1).put(
-            rect("outer").with("_v", 2).put(
-                rect("middle").with("_v", 3).put(
-                    rect("me")
-                        .put(reads("_grand", "grandparent()", "_v"))
-                        .put(reads("_own", "io()", "_v"))
-                        .put(reads("_shared", "globals()", "_thick"))
-                        .put(reads("_word", "strings()", "_thick")),
-                ),
+    let menu = menu().with("_v", 1).put(
+        rect("outer").with("_v", 2).put(
+            rect("middle").with("_v", 3).put(
+                rect("me")
+                    .put(reads("_grand", "grandparent()", "_v"))
+                    .put(reads("_own", "io()", "_v"))
+                    .put(reads("_shared", "globals()", "_thick"))
+                    .put(reads("_word", "strings()", "_thick")),
             ),
         ),
     );
+    let mut alone = tree(&menu);
+    assert_eq!(number(&mut alone, "Menu/outer/middle/me/_shared"), 0.0);
+    let mut tree = tree_that_shares(&menu, "<rect name=\"Shared\"><_thick>4</_thick></rect>");
     let mut read = |name: &str| number(&mut tree, &format!("Menu/outer/middle/me/{name}"));
     assert_eq!(read("_grand"), 2.0);
     // What the menu itself has counts for more than what no script set.
     assert_eq!(read("_own"), 1.0);
-    assert_eq!(read("_shared"), 0.0);
-    let globals = b"<rect name=\"Shared\"><_thick>4</_thick></rect>";
-    let globals = MenuDoc::read_piece("g", globals, &mut NoIncludes, &Limits::default());
-    tree.share(&globals.expect("a piece"))
-        .expect("there is room");
-    let mut read = |name: &str| number(&mut tree, &format!("Menu/outer/middle/me/{name}"));
     assert_eq!((read("_shared"), read("_word")), (4.0, 4.0));
     // Around the tiles at the top is the screen.
     assert_eq!(read("_grand"), 2.0);
@@ -834,4 +931,78 @@ fn c55_a_trait_that_ends_in_a_line_is_one_of_a_series() {
     assert!(tree.write("Menu/part/_size_2", 7.0.into()));
     assert_eq!(text(&mut tree, "_kind").as_deref(), Some("full"));
     assert_eq!(text(&mut tree, "_size").as_deref(), Some("7"));
+}
+
+#[test]
+fn c55_a_series_can_be_among_the_values_that_all_menus_share() {
+    let at = [
+        Part::step("copy", 2),
+        Part::from("copy", "globals()", "_high_"),
+    ];
+    let shared = "<rect name=\"Shared\"><_high_1>4</_high_1><_high_2>7</_high_2></rect>";
+    let mut tree = tree_that_shares(&menu().works("_at", at), shared);
+    assert_eq!(number(&mut tree, "Menu/_at"), 7.0);
+}
+
+#[test]
+fn c62_a_font_that_is_not_given_is_worth_nothing_and_drawn_as_the_first() {
+    // The text takes the font of the tile around it, and another one when that has none.
+    let label = Part::called("text", "label").works(
+        "font",
+        [
+            Part::from("copy", "parent()", "font"),
+            Part::of(
+                "add",
+                [
+                    Part::step("copy", 7),
+                    Part::of(
+                        "onlyif",
+                        [Part::from("copy", "parent()", "font"), Part::step("eq", 0)],
+                    ),
+                ],
+            ),
+        ],
+    );
+    let mut tree = tree(
+        &menu()
+            .put(rect("a").put(label.clone()))
+            .put(rect("b").with("font", 3).put(label)),
+    );
+    assert_eq!(number(&mut tree, "Menu/a/label/font"), 7.0);
+    assert_eq!(number(&mut tree, "Menu/b/label/font"), 3.0);
+}
+
+#[test]
+fn c65_a_hotrect_that_names_a_file_is_a_picture_and_any_other_is_not_seen() {
+    let map = Part::called("hotrect", "map").with("filename", "made/up.dds");
+    let mut tree = tree(&menu().put(map).put(Part::called("hotrect", "button")));
+    let What::Picture(map) = what(&tree, "Menu/map") else {
+        panic!("no picture")
+    };
+    assert_eq!(&*map.file, "made/up.dds");
+    assert_eq!(what(&tree, "Menu/button"), What::Nothing);
+    tree.write("Menu/button/filename", "made/other.dds".into());
+    tree.settle();
+    assert!(matches!(what(&tree, "Menu/button"), What::Picture(_)));
+}
+
+#[test]
+fn c63_the_name_of_a_key_means_yes_and_an_empty_one_no() {
+    let label = Part::called("text", "label").works(
+        "visible",
+        [
+            Part::from("not", "parent()", "_pad"),
+            Part::from("and", "parent()", "_key"),
+        ],
+    );
+    let mut tree = tree(&menu().put(rect("a").with("_pad", 0).with("_key", "").put(label)));
+    tree.settle();
+    let label = tile(&tree, "Menu/a/label");
+    assert_eq!(tree.seen(label), None);
+    assert!(tree.write("Menu/a/_key", "E".into()));
+    tree.settle();
+    assert!(tree.seen(label).is_some());
+    assert!(tree.write("Menu/a/_pad", 1.0.into()));
+    tree.settle();
+    assert_eq!(tree.seen(label), None);
 }

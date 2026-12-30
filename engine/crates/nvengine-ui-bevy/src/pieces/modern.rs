@@ -662,20 +662,24 @@ impl Build<'_> {
     }
 
     /// The names of the pages beside each other, between the keys that lead to the one before and to the next. When there is no
-    /// room for all, those around the one that is shown are there.
-    pub fn row_of_tabs(&mut self, within: usize, names: &[usize], page: usize) {
+    /// room for all, those around the one that is shown are there. Pages that lie in a page have no keys of their own.
+    pub fn row_of_tabs(&mut self, within: usize, at: usize, page: usize) {
         /// No name is longer than this.
         const LONGEST: f32 = drawn(330.0);
         const BETWEEN: f32 = drawn(6.0);
         let theme = self.theme;
-        let parts = self.shown.tree.parts();
+        let tree = self.shown.tree;
+        let parts = tree.parts();
+        let names = &parts[at].children;
         let row = Node {
             flex_shrink: 0.0,
             ..beside(BETWEEN)
         };
         let row = self.put(Some(within), row);
         let keys = self.shown.keys;
-        let is_seen = |key: &str| !key.is_empty();
+        let mut around = tree.around(at);
+        let is_inner = around.any(|part| matches!(parts[part].kind, Kind::Tabs { .. }));
+        let is_seen = |key: &str| !key.is_empty() && !is_inner;
         let mut room = self.room;
         for key in [&keys.previous, &keys.next] {
             if is_seen(key) {
@@ -697,7 +701,7 @@ impl Build<'_> {
             *width += 2.0 * inside + BETWEEN;
         }
         let shown = names.iter().position(|&name| name == page);
-        let seen = around(&widths, shown.unwrap_or_default(), room);
+        let seen = self::around(&widths, shown.unwrap_or_default(), room);
         if is_seen(&keys.previous) {
             let cap = self.cap(row, &keys.previous);
             self.pieces[cap].node.margin = UiRect::right(px(drawn(18.0)));

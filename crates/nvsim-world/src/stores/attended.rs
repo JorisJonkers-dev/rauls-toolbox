@@ -2,6 +2,8 @@
 
 //! Which cells are near a player.
 
+use std::collections::BTreeSet;
+
 use nvdata_resolve::FormId;
 use nvsim_core::{Change, Start, Store, StoreKey};
 
@@ -71,6 +73,13 @@ impl Near {
     #[must_use]
     pub fn holds(&self, space: Space, position: Position) -> bool {
         CellPlace::at(space, position).is_some_and(|place| self.has(place))
+    }
+
+    /// Every place near a player, each once. There need not be a cell at each: a thing that stands there acts all the same.
+    pub fn places(&self) -> impl Iterator<Item = CellPlace> {
+        let around = |centre: &CellPlace| centre.around(self.reach);
+        let places: BTreeSet<_> = self.centres.iter().flat_map(around).collect();
+        places.into_iter()
     }
 
     /// Whether this cell is near a player.

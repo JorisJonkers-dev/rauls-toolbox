@@ -33,6 +33,11 @@ const SHIPPED: [&str; 8] = [
     "glow_futura_caps_large",
 ];
 
+/// The font whose letters stand higher in a line than its table says, and by how much, in the unit of the table
+/// `[documented]`: claim C17 of `specs/menus/fonts.md`, measured in the pictures of the manual. The menu files of both games
+/// make up for it wherever they use this font.
+const RAISED: (u8, f32) = (2, 5.0);
+
 /// Which file each font is, by its number in a menu file.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FontFiles(BTreeMap<u8, String>);
@@ -112,6 +117,25 @@ impl GameFont {
     #[must_use]
     pub fn sheet(&self) -> &str {
         &self.sheet
+    }
+
+    /// How far below the upper end of a text the letters of its first line stand, in the unit of the table.
+    #[must_use]
+    pub fn stands(&self) -> f32 {
+        let (raised, by) = RAISED;
+        let baseline = self.table.baseline();
+        if self.number == raised {
+            baseline - by
+        } else {
+            baseline
+        }
+    }
+
+    /// How far down a line of text has to go so that the middle of its capitals is where the middle of the line was, in the unit
+    /// of the table.
+    #[must_use]
+    pub fn to_the_middle(&self) -> f32 {
+        f32::midpoint(self.table.height(), self.table.baseline()) - self.stands()
     }
 
     /// How high the letters of the free font are where they stand in for one that is lacking, in the unit of the table.

@@ -83,10 +83,15 @@ pub struct At {
     pub look: Option<f32>,
 }
 
+/// The number of a record as tools write it: two digits for the plugin, then six.
+pub fn number(id: &str) -> Option<FormId> {
+    let id = u32::from_str_radix(id, 16).ok()?;
+    FormId::from_parts(id >> 24, id & 0xff_ffff).ok()
+}
+
 impl At {
-    /// The number of a record as tools write it: two digits for the plugin, then six. The place is that of the eyes.
+    /// The number of a worldspace or of a room, and the place of the eyes in there.
     pub fn of(id: &str, at: [&str; 3]) -> Option<Self> {
-        let id = u32::from_str_radix(id, 16).ok()?;
         let mut numbers = [0.0; 3];
         for (number, text) in numbers.iter_mut().zip(at) {
             *number = text
@@ -95,7 +100,7 @@ impl At {
                 .filter(|number: &f32| number.is_finite())?;
         }
         Some(Self {
-            space: FormId::from_parts(id >> 24, id & 0xff_ffff).ok()?,
+            space: number(id)?,
             place: numbers,
             look: None,
         })
@@ -336,7 +341,7 @@ impl<'a> Finder<'a> {
         let mut rooms: Vec<_> = rooms.map(|(id, count)| (*count, *id)).collect();
         rooms.sort_by_key(|(count, id)| (Reverse(*count), *id));
         let mut rooms = rooms.into_iter();
-        let mut taken: Vec<Vec3> = Vec::new();
+        let mut taken: Vec<(Space, Vec3)> = Vec::new();
         let mut turn = 0;
         while found.len() < count && (outside.len() > 0 || rooms.len() > 0) {
             if (turn % 3 == 2 || outside.len() == 0)
@@ -355,12 +360,14 @@ impl<'a> Finder<'a> {
             let Some((things, id, space, middle)) = outside.next() else {
                 continue;
             };
-            if taken.iter().any(|other| other.distance(middle) < APART) {
+            let is_near =
+                |(of, other): &(Space, Vec3)| *of == space && other.distance(middle) < APART;
+            if taken.iter().any(is_near) {
                 continue;
             }
             let feet = self.feet(space, middle);
             if let Some(view) = self.best(space, middle, &feet) {
-                taken.push(middle);
+                taken.push((space, middle));
                 add(&mut found, Why::Mark(id), space, view, things);
                 turn += 1;
             }
@@ -369,7 +376,8 @@ impl<'a> Finder<'a> {
         found
     }
 
-    /// The marks of the worldspace that has the most of them, those with the most things around them first.
+    /// The marks of the large worldspaces in turn, in each of them those with the most things around them first. Large is one with
+    /// half as many marks as the one with the most, so two games that are played as one are both looked at.
     fn marks(&self) -> Vec<(usize, FormId, Space, Vec3)> {
         let mark = form(MARK).ok();
         let marks: Vec<_> = all(self.forms)
@@ -380,17 +388,27 @@ impl<'a> Finder<'a> {
         for (_, space, _) in &marks {
             *worlds.entry(*space).or_default() += 1;
         }
-        let main = worlds.iter().max_by_key(|(_, count)| **count);
-        let main = main.map(|(space, _)| *space);
-        let of_main = marks
+        let most = worlds.values().copied().max().unwrap_or_default();
+        worlds.retain(|_, count| *count * 2 >= most);
+        let of_large = marks
             .into_iter()
-            .filter(|(_, space, _)| Some(*space) == main);
+            .filter(|(_, space, _)| worlds.contains_key(space));
         let count = |space, middle| self.things.near(space, middle, AROUND).count();
-        let mut marks: Vec<_> = of_main
+        let mut marks: Vec<_> = of_large
             .map(|(id, space, middle)| (count(space, middle), id, space, middle))
             .collect();
         marks.sort_by_key(|(count, id, ..)| (Reverse(*count), *id));
-        marks
+        let mut turns: BTreeMap<Space, usize> = BTreeMap::new();
+        let mut marks: Vec<_> = marks
+            .into_iter()
+            .map(|mark| {
+                let turn = turns.entry(mark.2).or_default();
+                *turn += 1;
+                (*turn, mark)
+            })
+            .collect();
+        marks.sort_by_key(|(turn, (_, _, space, _))| (*turn, *space));
+        marks.into_iter().map(|(_, mark)| mark).collect()
     }
 }
 

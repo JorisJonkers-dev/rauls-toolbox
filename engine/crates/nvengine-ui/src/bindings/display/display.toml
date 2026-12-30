@@ -1,0 +1,244 @@
+# SPDX-License-Identifier: GPL-3.0-only
+
+# The display while playing, of both games: this part of the file is the same in both (specs/menus/display-while-playing.md, C38).
+#
+# The file has a region for each corner and no place for any of them, and templates for what is in them. The program of the game
+# puts both together, and here is what this engine does in its place. The numbers are measured in the pictures of the manual of New
+# Vegas, which the store serves to everybody (C39 there), or follow from the sizes of the pictures in the file.
+file = "menus/main/hud_main_menu.xml"
+around = "nothing"
+only = true
+
+[[given]]
+tile = ""
+sets = { visible = 1 }
+
+# Health and the compass, in the lower left corner.
+[[stand]]
+tile = "HitPoints"
+across = { from = "start", by = 40 }
+down = { from = "end", by = -157 }
+
+[[given]]
+tile = "HitPoints"
+sets = { locus = 1 }
+
+[[put]]
+template = "template_left_bracket"
+into = "HitPoints"
+
+[[put]]
+template = "template_meter"
+into = "HitPoints"
+gives = { x = 18, y = 45, width = 0 }
+
+[[put]]
+template = "template_justify_left_text"
+into = "HitPoints"
+gives = { x = 28, y = 8, visible = 1, alpha = 255 }
+
+[[put]]
+template = "template_compass_window"
+into = "HitPoints"
+
+[[part]]
+part = "health"
+tile = "HitPoints"
+needed = false
+sets = { text = "justify_left_text/string", amount = "meter/width", most = 296, step = 8 }
+
+# So many units of the file is the picture once around, and under the mark in the frame is where the player looks.
+[[part]]
+part = "compass"
+tile = "HitPoints/compass_window"
+needed = false
+sets = { turns = { whole = 1024, ahead = 145 } }
+
+# Action points, in the lower right corner. They fill from the right.
+[[stand]]
+tile = "ActionPoints"
+across = { from = "end", by = -421 }
+down = { from = "end", by = -157 }
+
+[[given]]
+tile = "ActionPoints"
+sets = { locus = 1 }
+
+[[put]]
+template = "template_right_bracket"
+into = "ActionPoints"
+
+[[put]]
+template = "template_meter"
+into = "ActionPoints"
+gives = { y = 45, width = 0 }
+
+[[put]]
+template = "template_justify_right_text"
+into = "ActionPoints"
+gives = { x = 352, y = 8 }
+
+[[part]]
+part = "action-points"
+tile = "ActionPoints"
+needed = false
+sets = { text = "justify_right_text/string", amount = "meter/width", most = 296, step = 8, back = { begins = "meter/x", ends = 362 } }
+
+# The crosshair has two pictures, and the program shows the second one when something there can be used.
+[[stand]]
+tile = "ReticleCenter"
+across = { from = "middle", by = -34 }
+down = { from = "middle", by = -41 }
+
+[[given]]
+tile = "ReticleCenter"
+sets = { locus = 1 }
+
+[[put]]
+template = "template_reticle_center"
+into = "ReticleCenter"
+takes = { filename = "user0" }
+
+[[put]]
+template = "template_reticle_center"
+into = "ReticleCenter"
+takes = { filename = "user1" }
+
+[[part]]
+part = "crosshair"
+tile = "ReticleCenter"
+needed = false
+sets = { off = "reticle_center:0/visible", usable = "reticle_center:1/visible", tint = "systemcolor" }
+
+# What can be used: what the key does, with the key before it, and the name below.
+[[stand]]
+tile = "Info"
+across = { from = "middle", by = 0 }
+down = { from = "end", by = -131 }
+
+[[given]]
+tile = "Info"
+sets = { locus = 1 }
+
+[[given]]
+tile = "Info/justify_center_hotrect"
+sets = { visible = 1, target = 0, _box_visible = 0 }
+
+[[put]]
+template = "template_justify_center_text"
+into = "Info"
+gives = { x = 0, y = -5 }
+
+[[part]]
+part = "key"
+tile = "Info/justify_center_hotrect"
+needed = false
+sets = { text = "_pcbuttontext" }
+
+[[part]]
+part = "use"
+tile = "Info/justify_center_hotrect"
+needed = false
+sets = { text = "string", tint = "systemcolor" }
+
+[[part]]
+part = "name"
+tile = "Info/justify_center_text"
+needed = false
+sets = { text = "string", tint = "systemcolor" }
+
+# Messages, in the upper left corner.
+[[stand]]
+tile = "Messages"
+across = { from = "start", by = 40 }
+down = { from = "start", by = 50 }
+
+[[put]]
+template = "template_message_bracket"
+into = "Messages"
+gives = { alpha = 255 }
+
+[[put]]
+template = "template_justify_left_text"
+into = "Messages"
+gives = { x = 48, y = 10, visible = 1, alpha = 255, wrapwidth = 400 }
+
+[[part]]
+part = "messages"
+tile = "Messages"
+needed = false
+sets = { text = "justify_left_text/string" }
+
+# What the file has a place for and the simulation of this engine cannot say yet. None of it is on the screen, and the report on
+# the files of a player counts it by these names.
+[[absent]]
+name = "ammunition"
+tile = "AmmoTypeLabel"
+
+[[absent]]
+name = "the state of the weapon"
+tile = "CNDArrows"
+
+[[absent]]
+name = "the health of the target"
+tile = "EnemyHealth"
+
+[[absent]]
+name = "the armour of the player"
+tile = "DDTIcon"
+
+[[absent]]
+name = "a shot that goes through the armour of the player"
+tile = "DDTIconAP"
+
+[[absent]]
+name = "the armour of the target"
+tile = "DDTIconEnemy"
+
+[[absent]]
+name = "a shot that goes through the armour of the target"
+tile = "DDTIconEnemyAP"
+
+[[absent]]
+name = "sneaking"
+tile = "SneakMeter"
+
+[[absent]]
+name = "objectives"
+tile = "QuestReminder"
+
+[[absent]]
+name = "subtitles"
+tile = "Subtitles"
+
+[[absent]]
+name = "the hotkeys"
+tile = "Hokeys"
+
+[[absent]]
+name = "the name of a place that somebody comes to"
+tile = "Region_Location"
+
+[[absent]]
+name = "experience"
+tile = "XPMeter"
+
+[[absent]]
+name = "radiation"
+tile = "RadiationMeter"
+
+[[absent]]
+name = "breath"
+tile = "BreathMeter"
+
+[[absent]]
+name = "where an explosive is"
+tile = "Explosive_positioning_rect"
+
+[[absent]]
+name = "a crippled limb"
+tile = "crippled_limb_indicator"
+
+[[absent]]
+name = "hunger, thirst and sleep"
+tile = "HardcoreMode"
