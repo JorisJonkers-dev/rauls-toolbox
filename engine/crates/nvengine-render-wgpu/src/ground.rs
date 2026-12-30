@@ -74,9 +74,9 @@ pub type GroundMaterial = ExtendedMaterial<StandardMaterial, Cover>;
 #[derive(Asset, TypePath, AsBindGroup, Debug, Clone)]
 #[cfg_attr(
     not(target_vendor = "apple"),
-    bindless(index_table(range(100..126), binding(126)))
+    bindless(index_table(range(100..127), binding(127)))
 )]
-#[data(115, Shines, binding_array(127))]
+#[data(115, Shines, binding_array(128))]
 #[bind_group_data(CoverKey)]
 pub struct Cover {
     /// How every texture of the ground is read. Only its sampler is used: one for all of them, because some graphics
@@ -112,19 +112,23 @@ pub struct Cover {
     /// The values of the view.
     #[cfg_attr(
         not(target_vendor = "apple"),
-        storage(114, read_only, binding_array(128))
+        storage(114, read_only, binding_array(129))
     )]
     #[cfg_attr(target_vendor = "apple", storage(114, read_only))]
     values: Handle<ShaderBuffer>,
     /// What is under a roof, and stays dry.
     #[cfg_attr(
         not(target_vendor = "apple"),
-        storage(125, read_only, binding_array(129))
+        storage(125, read_only, binding_array(130))
     )]
     #[cfg_attr(target_vendor = "apple", storage(125, read_only))]
     roofs: Handle<ShaderBuffer>,
-    /// Where the light of lamps ends.
-    #[storage(55, read_only)]
+    /// Where the light of lamps ends. `walls.wesl` of the seam says at which numbers it is, in a list and by itself.
+    #[cfg_attr(
+        not(target_vendor = "apple"),
+        storage(126, read_only, binding_array(104))
+    )]
+    #[cfg_attr(target_vendor = "apple", storage(55, read_only))]
     walls: Handle<ShaderBuffer>,
     /// What the records say. A file without a gloss is found when the graphics card has it.
     shines: Shines,
