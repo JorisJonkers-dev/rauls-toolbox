@@ -2,6 +2,7 @@
 
 //! The ground of a frame.
 
+use bevy::ecs::resource::Resource;
 use bevy::math::Vec3;
 use nvdata_resolve::FormId;
 use nvengine_world::axes::{direction_to_bevy, to_bevy};
@@ -20,6 +21,12 @@ impl Digest for CellId {
         self.0.digest(step, to);
     }
 }
+
+/// The texture for ground of which no plugin says with what it is covered. It is that which the settings files of a game name:
+/// `[hypothesis]`, claim C21 of `specs/records/cell-world-land.md`. Whoever starts a game puts it in before the first frame.
+#[derive(Resource, Debug, Clone, PartialEq, Eq, Default)]
+// state: presentation
+pub struct DefaultGround(pub Option<LandTexture>);
 
 /// The ground of one cell: a grid of points, and what each quarter of it is covered with.
 #[derive(Debug, Clone, PartialEq)]
@@ -47,8 +54,8 @@ pub struct GroundPoint {
 /// What a quarter is covered with.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct QuarterState {
-    /// The texture that covers all of it. Without one the quarter has a plain colour that the backend
-    /// chooses.
+    /// The texture that covers all of it. Without one, which is so when there is no [`DefaultGround`] either, the quarter
+    /// has a plain colour that the backend chooses.
     pub base: Option<LandTexture>,
     /// The textures on it, each on top of those before it.
     pub layers: Vec<LayerState>,
@@ -70,9 +77,10 @@ impl GroundState {
     /// The points along one side of a quarter. Quarters that touch share theirs.
     pub const QUARTER_SIDE: usize = Ground::QUARTER_SIDE;
 
-    /// The ground at this place on the grid of a worldspace.
+    /// The ground at this place on the grid of a worldspace. What names no texture, or one without a file, has the default
+    /// one.
     #[must_use]
-    pub fn new(grid: [i32; 2], land: &LandRow) -> Self {
+    pub fn new(grid: [i32; 2], land: &LandRow, default: &DefaultGround) -> Self {
         let ground = &land.ground;
         let points = (0..Self::SIDE).flat_map(|y| (0..Self::SIDE).map(move |x| (x, y)));
         let points = points.map(|(x, y)| GroundPoint {
@@ -82,7 +90,10 @@ impl GroundState {
                 .map_or_else(|| slope(ground, [x, y]), direction_to_bevy),
             colour: ground.colour(x, y),
         });
-        let files = |texture: Option<FormId>| texture.and_then(|id| land.files(id)).cloned();
+        let files = |texture: Option<FormId>| {
+            let files = texture.and_then(|id| land.files(id));
+            files.or(default.0.as_ref()).cloned()
+        };
         let quarter = |quarter: &Quarter| QuarterState {
             base: files(quarter.base),
             layers: quarter

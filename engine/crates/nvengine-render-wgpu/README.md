@@ -115,7 +115,7 @@ What this engine chose, because nothing is known about the game:
 - **A texture is there once in 3.7 metres**, eight times along a side of a quarter.
 - **How strongly the ground shines**: as [things do](#surfaces).
 - Light is mixed, and not the numbers of the file. In the middle between two textures that is a little brighter.
-- A quarter without a texture has a plain colour, and so has a layer whose land texture names no file. That the ini file of the game names a texture for the first case is a `[hypothesis]` (claim C21), and it is not read yet. A file that is named and missing is seen as magenta and black squares, like on a model. When a file of directions is missing the ground is smooth, and where it may shine it shines everywhere. `AssetReport` names the file.
+- A quarter without a texture has the default one that the ini files of the game name, and so has a layer whose land texture names no file: `DefaultGround` of `nvengine-render`. That the game does so for the first case is a `[hypothesis]` (claim C21), and for a layer nobody asked yet. When no ini file names one, both have a plain colour. A file that is named and missing is seen as magenta and black squares, like on a model. When a file of directions is missing the ground is smooth, and where it may shine it shines everywhere. `AssetReport` names the file.
 
 A cell comes and goes as four entities, four meshes, four materials and at most eight small pictures. A test flies over a hundred cells and finds no more of them than those near the camera.
 

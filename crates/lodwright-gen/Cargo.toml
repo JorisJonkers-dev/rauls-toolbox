@@ -25,6 +25,7 @@ lodwright-core = { path = "../lodwright-core" }
 nvbase-files = { path = "../nvbase-files" }
 lodwright-contract = { path = "../lodwright-contract" }
 nvdata-dds = { path = "../nvdata-dds" }
+nvdata-ini = { path = "../nvdata-ini" }
 nvdata-bsa = { path = "../nvdata-bsa" }
 nvdata-lod = { path = "../nvdata-lod" }
 nvdata-nif = { path = "../nvdata-nif" }
