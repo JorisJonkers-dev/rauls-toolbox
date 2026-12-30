@@ -89,6 +89,45 @@ const DRAWN_MOVEMENT: Test = (
 );
 const LEFT_OUT: Test = ("all_left_out_because_there_is_no_graphics_driver", say_why);
 
+/// How long each part of a drawing test takes, printed as `PART <test> <part> <seconds> <count>` (thrown away with the
+/// measurement patch).
+pub mod parts {
+    #![allow(missing_docs, reason = "the measurement patch is thrown away again")]
+    use std::sync::atomic::{AtomicU64, Ordering};
+    use std::time::Instant;
+
+    pub const START: usize = 0;
+    pub const FRAMES: usize = 1;
+    pub const FIXED: usize = 2;
+    pub const WAIT: usize = 3;
+    pub const READBACK: usize = 4;
+    pub const COMPARE: usize = 5;
+    const ALL: [&str; 6] = ["start", "frames", "fixed", "wait", "readback", "compare"];
+
+    static NANOS: [AtomicU64; ALL.len()] = [const { AtomicU64::new(0) }; ALL.len()];
+    static COUNTS: [AtomicU64; ALL.len()] = [const { AtomicU64::new(0) }; ALL.len()];
+
+    pub fn begin() -> Instant {
+        Instant::now()
+    }
+
+    pub fn end(part: usize, since: Instant) {
+        NANOS[part].fetch_add(since.elapsed().as_nanos() as u64, Ordering::Relaxed);
+        COUNTS[part].fetch_add(1, Ordering::Relaxed);
+    }
+
+    /// Says the parts of one test and makes the counters ready for the next one.
+    pub fn said(test: &str) {
+        for (part, name) in ALL.iter().enumerate() {
+            let nanos = NANOS[part].swap(0, Ordering::Relaxed);
+            let count = COUNTS[part].swap(0, Ordering::Relaxed);
+            if nanos > 0 || count > 0 {
+                println!("PART {test} {name} {:.3} {count}", nanos as f64 / 1e9);
+            }
+        }
+    }
+}
+
 /// What a step proves, and how.
 type Named = (&'static str, fn(&mut Shown));
 
@@ -98,7 +137,9 @@ fn all_in_one(steps: &[Named]) {
     for (name, step) in steps {
         println!("{name}");
         step(&mut shown);
+        let frame = parts::begin();
         shown.app.update();
+        parts::end(parts::FRAMES, frame);
         let world = shown.app.world();
         assert_eq!(world.resource::<Sky>().0, None, "the sky is plain again");
         assert!(!world.resource::<Settings>().get(REAL));
@@ -280,6 +321,7 @@ fn main() -> ExitCode {
         for (name, test) in tests {
             if names.iter().any(|one| name.contains(one.as_str())) {
                 test();
+                parts::said(name);
             }
         }
     }
@@ -298,6 +340,13 @@ struct Shown {
 
 impl Shown {
     fn new() -> Self {
+        let since = parts::begin();
+        let shown = Self::build();
+        parts::end(parts::START, since);
+        shown
+    }
+
+    fn build() -> Self {
         let mut app = App::new();
         app.insert_resource(TimeUpdateStrategy::ManualDuration(Duration::ZERO));
         let target = Target::Memory {
@@ -351,7 +400,9 @@ impl Shown {
     fn pass(&mut self, time: Duration) {
         self.app
             .insert_resource(TimeUpdateStrategy::ManualDuration(time));
+        let frame = parts::begin();
         self.app.update();
+        parts::end(parts::FRAMES, frame);
         self.app
             .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::ZERO));
     }
@@ -367,6 +418,7 @@ impl Shown {
             let world = self.app.world();
             let game = world.resource::<RunningGame>();
             // The smallest wall time that makes due the tick that the clock is in.
+            let wait = parts::begin();
             let (mut low, mut high) = (0_u64, 1_000_000_000_u64);
             while low < high {
                 let mid = low.midpoint(high);
@@ -376,6 +428,7 @@ impl Shown {
                     low = mid + 1;
                 }
             }
+            parts::end(parts::WAIT, wait);
             low
         };
         self.pass(Duration::from_nanos(left));
@@ -389,7 +442,9 @@ impl Shown {
     /// The picture of the game as it is now, with everything that it needs loaded.
     fn picture(&mut self) -> Picture {
         // The first frame asks for the models.
+        let frame = parts::begin();
         self.app.update();
+        parts::end(parts::FRAMES, frame);
         let loading = |app: &App| {
             let world = app.world();
             world.resource::<Loads<Model>>().pending()
@@ -400,9 +455,14 @@ impl Shown {
                 + world.resource::<Loads<FaceColours>>().pending()
         };
         while loading(&self.app) > 0 {
+            let frame = parts::begin();
             self.app.update();
+            parts::end(parts::FRAMES, frame);
         }
-        Picture::of(&mut self.app)
+        let read = parts::begin();
+        let picture = Picture::of(&mut self.app);
+        parts::end(parts::READBACK, read);
+        picture
     }
 }
 
@@ -428,6 +488,13 @@ impl Area {
 
 /// Where the pixels of one colour are.
 fn area(picture: &Picture, colour: impl Fn([f32; 3]) -> bool) -> Option<Area> {
+    let since = parts::begin();
+    let area = area_in(picture, colour);
+    parts::end(parts::COMPARE, since);
+    area
+}
+
+fn area_in(picture: &Picture, colour: impl Fn([f32; 3]) -> bool) -> Option<Area> {
     let mut area: Option<Area> = None;
     for ([x, y], [r, g, b, _]) in picture.pixels() {
         if colour([r, g, b].map(f32::from)) {

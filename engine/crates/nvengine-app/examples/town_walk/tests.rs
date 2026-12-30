@@ -32,6 +32,7 @@ use crate::folder::Town;
 use crate::pictures::{sights, stop};
 use crate::places::{At, Finder, Why};
 use crate::png::Image;
+use crate::shown::parts;
 use crate::shown::{FRAME, Shown, set};
 use crate::stage::{Stage, file, find, put, side, with_model};
 use crate::tour::Round;
@@ -320,7 +321,9 @@ fn the_eye_has_adapted_to_a_view_whatever_was_seen_before() {
         return;
     }
     let folder = TempDir::new("eye");
+    let world = parts::begin();
     let town = town(&folder);
+    parts::end(parts::WORLD, world);
     // One game serves all four pictures: it begins without the eye, so the first view is seen
     // plainly, and then the eye comes on and is fresh, as in a game that began with it. The
     // dark room comes before the bright view is seen again, so the eye has to adapt back to it.
@@ -339,6 +342,7 @@ fn the_eye_has_adapted_to_a_view_whatever_was_seen_before() {
     assert!((alone - after).abs() < 1.0, "{alone} and {after}");
     // Without the eye the same view is another brightness.
     assert!((alone - plain).abs() > 3.0, "{alone} and {plain}");
+    parts::said("tests::the_eye_has_adapted_to_a_view_whatever_was_seen_before");
 }
 
 #[test]

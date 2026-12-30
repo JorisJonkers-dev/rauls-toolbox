@@ -24,6 +24,44 @@ use nvengine_wgpu_screen::ScreenPlugins;
 use nvengine_world::CameraSpace;
 use nvsim_core::{CommandSource, Grants};
 
+/// How long each part of a drawing test takes, printed as `PART <test> <part> <seconds> <count>` (thrown away with the
+/// measurement patch).
+pub mod parts {
+    #![allow(missing_docs, reason = "the measurement patch is thrown away again")]
+    use std::sync::atomic::{AtomicU64, Ordering};
+    use std::time::Instant;
+
+    pub const START: usize = 0;
+    pub const FRAMES: usize = 1;
+    pub const FIXED: usize = 2;
+    pub const READBACK: usize = 3;
+    pub const COMPARE: usize = 4;
+    const ALL: [&str; 5] = ["start", "frames", "fixed", "readback", "compare"];
+
+    static NANOS: [AtomicU64; ALL.len()] = [const { AtomicU64::new(0) }; ALL.len()];
+    static COUNTS: [AtomicU64; ALL.len()] = [const { AtomicU64::new(0) }; ALL.len()];
+
+    pub fn begin() -> Instant {
+        Instant::now()
+    }
+
+    pub fn end(part: usize, since: Instant) {
+        NANOS[part].fetch_add(since.elapsed().as_nanos() as u64, Ordering::Relaxed);
+        COUNTS[part].fetch_add(1, Ordering::Relaxed);
+    }
+
+    /// Says the parts of one test and makes the counters ready for the next one.
+    pub fn said(test: &str) {
+        for (part, name) in ALL.iter().enumerate() {
+            let nanos = NANOS[part].swap(0, Ordering::Relaxed);
+            let count = COUNTS[part].swap(0, Ordering::Relaxed);
+            if nanos > 0 || count > 0 {
+                println!("PART {test} {name} {:.3} {count}", nanos as f64 / 1e9);
+            }
+        }
+    }
+}
+
 /// A made-up place between its hills under the real sky, as somebody sees it who stands there. No time passes by itself.
 pub struct MadeUp {
     pub app: App,
@@ -36,6 +74,17 @@ impl MadeUp {
     /// The village is for a picture that people look at, and the street for a test. In the village a wall meets the ground in
     /// one row of pixels, where two pictures of the same can differ.
     pub fn new(
+        [width, height]: [u32; 2],
+        place: &'static dyn Place,
+        more: impl FnOnce(&mut App),
+    ) -> Self {
+        let since = parts::begin();
+        let made_up = Self::build([width, height], place, more);
+        parts::end(parts::START, since);
+        made_up
+    }
+
+    fn build(
         [width, height]: [u32; 2],
         place: &'static dyn Place,
         more: impl FnOnce(&mut App),
@@ -93,15 +142,22 @@ impl MadeUp {
     /// Draws what is seen now, with every file loaded.
     pub fn picture(&mut self) -> Picture {
         // The first frame asks for the files.
+        let frame = parts::begin();
         self.app.update();
+        parts::end(parts::FRAMES, frame);
         let loading = |app: &App| {
             let world = app.world();
             world.resource::<Loads<Model>>().pending() + world.resource::<Loads<Image>>().pending()
         };
         while loading(&self.app) > 0 {
+            let frame = parts::begin();
             self.app.update();
+            parts::end(parts::FRAMES, frame);
         }
-        Picture::of(&mut self.app)
+        let read = parts::begin();
+        let picture = Picture::of(&mut self.app);
+        parts::end(parts::READBACK, read);
+        picture
     }
 }
 

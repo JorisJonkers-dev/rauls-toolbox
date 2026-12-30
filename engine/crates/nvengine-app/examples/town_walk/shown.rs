@@ -152,6 +152,45 @@ fn draw(
     }
 }
 
+/// How long each part of a drawing test takes, printed as `PART <test> <part> <seconds> <count>` (thrown away with the
+/// measurement patch).
+pub mod parts {
+    #![allow(missing_docs, reason = "the measurement patch is thrown away again")]
+    use std::sync::atomic::{AtomicU64, Ordering};
+    use std::time::Instant;
+
+    pub const START: usize = 0;
+    pub const FRAMES: usize = 1;
+    pub const FIXED: usize = 2;
+    pub const WAIT: usize = 3;
+    pub const READBACK: usize = 4;
+    pub const WORLD: usize = 5;
+    const ALL: [&str; 6] = ["start", "frames", "fixed", "wait", "readback", "world"];
+
+    static NANOS: [AtomicU64; ALL.len()] = [const { AtomicU64::new(0) }; ALL.len()];
+    static COUNTS: [AtomicU64; ALL.len()] = [const { AtomicU64::new(0) }; ALL.len()];
+
+    pub fn begin() -> Instant {
+        Instant::now()
+    }
+
+    pub fn end(part: usize, since: Instant) {
+        NANOS[part].fetch_add(since.elapsed().as_nanos() as u64, Ordering::Relaxed);
+        COUNTS[part].fetch_add(1, Ordering::Relaxed);
+    }
+
+    /// Says the parts of one test and makes the counters ready for the next one.
+    pub fn said(test: &str) {
+        for (part, name) in ALL.iter().enumerate() {
+            let nanos = NANOS[part].swap(0, Ordering::Relaxed);
+            let count = COUNTS[part].swap(0, Ordering::Relaxed);
+            if nanos > 0 || count > 0 {
+                println!("PART {test} {name} {:.3} {count}", nanos as f64 / 1e9);
+            }
+        }
+    }
+}
+
 /// A game whose pictures go to memory.
 pub struct Shown {
     pub app: App,
@@ -166,6 +205,19 @@ impl Shown {
 
     /// Starts it like [`Shown::new`], with what somebody adds before the first frame.
     pub fn with(
+        game: Play,
+        [width, height]: [u32; 2],
+        look: Look,
+        quality: Quality,
+        adds: impl FnOnce(&mut App),
+    ) -> Result<Self, String> {
+        let since = parts::begin();
+        let shown = Self::build(game, [width, height], look, quality, adds)?;
+        parts::end(parts::START, since);
+        Ok(shown)
+    }
+
+    fn build(
         game: Play,
         [width, height]: [u32; 2],
         look: Look,
@@ -196,7 +248,9 @@ impl Shown {
             if is_there(&self.app) {
                 break;
             }
+            let frame = parts::begin();
             self.app.update();
+            parts::end(parts::FRAMES, frame);
             if let Some(why) = self.app.world().resource::<Guide>().refused() {
                 return Err(format!("the game does not go there: {why}"));
             }
@@ -205,20 +259,26 @@ impl Shown {
             return Err("the player never came there".to_owned());
         }
         // A frame may name what the last tick changed.
+        let fixed = parts::begin();
         for _ in 0..4 {
             self.app.update();
         }
+        parts::end(parts::FIXED, fixed);
         self.waits_for_files();
         // The eye adapts only in a frame that draws, and a frame draws the whole view only
         // once its shaders are made; before that it adapts to a picture that is not whole,
         // or not at all. One picture waits for every shader, and no time passes in it, so
         // the eye stands still until the frames that count begin, on every driver.
         self.passes(Duration::ZERO);
+        let read = parts::begin();
         let _ = Picture::of(&mut self.app);
+        parts::end(parts::READBACK, read);
         self.passes(FRAME);
         for tick in 0..TICKS {
             self.draws(tick + SEES >= TICKS);
+            let frame = parts::begin();
             self.app.update();
+            parts::end(parts::FRAMES, frame);
         }
         self.draws(false);
         self.waits_for_files();
@@ -238,6 +298,7 @@ impl Shown {
 
     /// Lets the world stand still until every file that is needed here is loaded, however long the disk takes.
     pub fn waits_for_files(&mut self) {
+        let wait = parts::begin();
         self.passes(Duration::ZERO);
         let mut quiet = 0;
         while quiet < QUIET {
@@ -246,6 +307,7 @@ impl Shown {
             quiet = if is_there { quiet + 1 } else { 0 };
             std::thread::sleep(Duration::from_millis(u64::from(!is_there)));
         }
+        parts::end(parts::WAIT, wait);
     }
 
     /// Whether no file is on its way in this frame. The next one can ask for more.
@@ -264,7 +326,9 @@ impl Shown {
     /// What is seen now. No time passes for it.
     pub fn picture(&mut self) -> Image {
         self.passes(Duration::ZERO);
+        let read = parts::begin();
         let picture = Picture::of(&mut self.app);
+        parts::end(parts::READBACK, read);
         let pixels = picture
             .pixels()
             .map(|(_, [red, green, blue, _])| [red, green, blue]);

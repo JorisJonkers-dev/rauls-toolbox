@@ -53,6 +53,48 @@ pub struct OnThePage {
     _folder: Option<TempDir>,
 }
 
+/// How long each part of a drawing test takes, printed as `PART <test> <part> <seconds> <count>` (thrown away with the
+/// measurement patch).
+pub mod parts {
+    #![allow(missing_docs, reason = "the measurement patch is thrown away again")]
+    use std::sync::atomic::{AtomicU64, Ordering};
+    use std::time::Instant;
+
+    pub const START: usize = 0;
+    pub const NAVIGATE: usize = 1;
+    pub const FRAMES: usize = 2;
+    pub const FIXED: usize = 3;
+    pub const WAIT: usize = 4;
+    pub const READBACK: usize = 5;
+    pub const COMPARE: usize = 6;
+    const ALL: [&str; 7] = [
+        "start", "navigate", "frames", "fixed", "wait", "readback", "compare",
+    ];
+
+    static NANOS: [AtomicU64; ALL.len()] = [const { AtomicU64::new(0) }; ALL.len()];
+    static COUNTS: [AtomicU64; ALL.len()] = [const { AtomicU64::new(0) }; ALL.len()];
+
+    pub fn begin() -> Instant {
+        Instant::now()
+    }
+
+    pub fn end(part: usize, since: Instant) {
+        NANOS[part].fetch_add(since.elapsed().as_nanos() as u64, Ordering::Relaxed);
+        COUNTS[part].fetch_add(1, Ordering::Relaxed);
+    }
+
+    /// Says the parts of one test and makes the counters ready for the next one.
+    pub fn said(test: &str) {
+        for (part, name) in ALL.iter().enumerate() {
+            let nanos = NANOS[part].swap(0, Ordering::Relaxed);
+            let count = COUNTS[part].swap(0, Ordering::Relaxed);
+            if nanos > 0 || count > 0 {
+                println!("PART {test} {name} {:.3} {count}", nanos as f64 / 1e9);
+            }
+        }
+    }
+}
+
 /// A game that the player has: which one it is, and its data folder. The menus come out of its files then.
 pub type OfAGame = (Game, PathBuf);
 
@@ -81,6 +123,7 @@ fn playing(of: Option<&OfAGame>) -> Playing {
 impl OnThePage {
     /// At the first screen, where no game runs.
     pub fn new(screen: [u32; 2], of: Option<&OfAGame>) -> Self {
+        let since = parts::begin();
         let app = engine(screen, |app| {
             app.add_plugins(ActorPlugins).insert_resource(playing(of));
             if of.is_some() {
@@ -91,11 +134,13 @@ impl OnThePage {
         let playing = page.app.world().resource::<Playing>().clone();
         open_start(&mut page.menus(), &playing);
         page.app.update();
+        parts::end(parts::START, since);
         page
     }
 
     /// In a street that code made up, by day. No menu is open, and no time passes.
     pub fn in_a_game(screen: [u32; 2], of: Option<&OfAGame>) -> Self {
+        let since = parts::begin();
         let folder = TempDir::new("option-previews");
         let archive = folder.path().join("Made Up.bsa");
         let world = MadeUpWorld::of(&[&Hills, &Street]);
@@ -123,6 +168,7 @@ impl OnThePage {
             _folder: Some(folder),
         };
         page.load();
+        parts::end(parts::START, since);
         page
     }
 
@@ -146,9 +192,11 @@ impl OnThePage {
 
     /// Opens the pause menu.
     pub fn pauses(&mut self) {
+        let since = parts::begin();
         let playing = self.app.world().resource::<Playing>().clone();
         open_pause(&mut self.menus(), &playing);
         self.app.update();
+        parts::end(parts::NAVIGATE, since);
     }
 
     /// From now on the player has a controller in the hand.
@@ -236,6 +284,12 @@ impl OnThePage {
     /// Goes down to a part from where the focus is, and on to the next page at the end of one. The second time it begins with the
     /// first page.
     pub fn go_to(&mut self, part: &str) {
+        let since = parts::begin();
+        self.leads_to(part);
+        parts::end(parts::NAVIGATE, since);
+    }
+
+    fn leads_to(&mut self, part: &str) {
         for round in 0..2 {
             if round > 0 {
                 for _ in 0..12 {
@@ -265,31 +319,42 @@ impl OnThePage {
     }
 
     pub fn uses(&mut self, part: &str) {
-        self.go_to(part);
+        let since = parts::begin();
+        self.leads_to(part);
         self.menus().0.activate();
         self.app.update();
+        parts::end(parts::NAVIGATE, since);
     }
 
     /// Presses the key of a button, wherever the focus is.
     pub fn presses(&mut self, button: &str) {
+        let since = parts::begin();
         let mut menus = self.app.world_mut().resource_mut::<Menus>();
         menus.0.use_button(&button.into());
         self.app.update();
+        parts::end(parts::NAVIGATE, since);
     }
 
     /// Waits until both pictures are there and measured.
     pub fn settle(&mut self) {
         // The page tells the preview its option, and the preview begins in the frame after that.
+        let mut since = parts::begin();
         for _ in 0..4 {
-            self.frame();
+            self.app.update();
+            parts::end(parts::FIXED, since);
+            since = parts::begin();
         }
         for _ in 0..4000 {
-            self.frame();
+            let frame = parts::begin();
+            self.app.update();
+            parts::end(parts::FRAMES, frame);
             let preview = self.app.world().resource::<OptionPreview>();
             if preview.is_shown {
                 return;
             }
+            let sleep = parts::begin();
             std::thread::sleep(Duration::from_millis(1));
+            parts::end(parts::WAIT, sleep);
         }
         panic!("the preview never came");
     }
@@ -306,33 +371,43 @@ impl OnThePage {
     /// One frame of the screen. The picture is not taken: no one looks at it, and taking it
     /// would wait for the graphics card and copy every pixel for nothing.
     pub fn frame(&mut self) {
+        let since = parts::begin();
         self.app.update();
+        parts::end(parts::FRAMES, since);
     }
 
     /// The whole screen as a player sees it, with the page.
     pub fn picture(&mut self) -> Picture {
+        let since = parts::begin();
         self.app.world_mut().resource_mut::<ShowsPage>().0 = true;
         let picture = Picture::of(&mut self.app);
         self.app.world_mut().resource_mut::<ShowsPage>().0 = false;
+        parts::end(parts::READBACK, since);
         picture
     }
 
     /// The game as it was when the settings were opened, which stays behind the page.
     #[allow(dead_code, reason = "only a test asks for it")]
     pub fn behind(&mut self) -> Option<Picture> {
+        let since = parts::begin();
         let world = self.app.world_mut();
         let mut nodes = world.query::<(&ImageNode, &GlobalZIndex)>();
         let mut nodes = nodes.iter(world);
         let image = nodes.find_map(|(node, z)| (z.0 == i32::MIN).then(|| node.image.clone()))?;
-        Some(Picture::copy_of(&self.app, &image))
+        let picture = Picture::copy_of(&self.app, &image);
+        parts::end(parts::READBACK, since);
+        Some(picture)
     }
 
     /// The two pictures of the preview.
     pub fn both(&self) -> [Picture; 2] {
+        let since = parts::begin();
         let images: &[Handle<Image>; 2] = &self.app.world().resource::<OptionPreview>().images;
-        images
+        let both = images
             .each_ref()
-            .map(|image| Picture::copy_of(&self.app, image))
+            .map(|image| Picture::copy_of(&self.app, image));
+        parts::end(parts::READBACK, since);
+        both
     }
 }
 

@@ -26,6 +26,7 @@ use nvengine_testkit::MadeUpWorld;
 use nvengine_ui::screens::settings::WHOLE;
 use nvengine_ui_bevy::{Menus, OptionPreview};
 use nvengine_wgpu_preview::views;
+use on_the_page::parts;
 use on_the_page::{OnThePage, size};
 
 const TESTS: &[(&str, fn())] = &[
@@ -119,12 +120,14 @@ fn changes(part: usize) {
             is_drawn(&before) && is_drawn(&after),
             "{option} shows nothing"
         );
+        let compare = parts::begin();
         let by = if views::view(&option).is_some_and(|view| view.is_faint) {
             1
         } else {
             SEEN
         };
         let (all, other) = (before.pixels().count(), differ(&before, &after, by));
+        parts::end(parts::COMPARE, compare);
         if other * 100 < all {
             same.push(format!("{option}: {other} of {all} pixels"));
         }
@@ -145,10 +148,12 @@ fn same() {
     let strong = page.picture();
     page.choose(option, SettingValue::Integer(0));
     let none = page.picture();
+    let compare = parts::begin();
     assert!(
         differ(&strong, &none, SEEN) * 900 > strong.pixels().count(),
         "the street has nothing to sharpen"
     );
+    parts::end(parts::COMPARE, compare);
 
     page.pauses();
     page.uses("settings");
@@ -165,6 +170,7 @@ fn same() {
     page.menus().0.back();
     page.settle();
     let [part, _] = page.both();
+    let compare = parts::begin();
     let all: Vec<[u8; 4]> = none.pixels().map(|(_, colour)| colour).collect();
     let [wide, high] = size(&part);
     let first = [(SCREEN[0] - wide) / 2, (SCREEN[1] - high) / 2];
@@ -182,6 +188,7 @@ fn same() {
         })
     });
     let share = near.count() * 100 / (wide * high) as usize;
+    parts::end(parts::COMPARE, compare);
     assert!(
         share > 90,
         "{share} percent of the pixels are in the picture of the game"
@@ -208,21 +215,27 @@ fn leaves() {
     let [_, tried] = page.both();
     assert!(is_drawn(&tried));
     let behind = page.behind().expect("the game stays behind the page");
+    let compare = parts::begin();
     assert_eq!(differ_at_all(&before, &behind), 0);
     // The page is in a picture of the screen, so it would be seen below if it stayed.
     let without = Picture::of(&mut page.app);
     assert!(differ(&without, &page.picture(), SEEN) > 0);
+    parts::end(parts::COMPARE, compare);
+    let fixed = parts::begin();
     while page.app.world().resource::<Menus>().0.is_open() {
         page.menus().0.back();
         page.frame();
     }
+    parts::end(parts::FIXED, fixed);
     let world = page.app.world();
     assert!(!world.resource::<Settings>().is_chosen(option));
     assert_eq!(*world.resource::<CameraState>(), seen_from);
     let preview = world.resource::<OptionPreview>();
     assert!(!preview.is_open && preview.option.is_none());
     let after = page.picture();
+    let compare = parts::begin();
     assert_eq!(differ_at_all(&before, &after), 0);
+    parts::end(parts::COMPARE, compare);
 }
 
 /// How many cameras draw the world now.
@@ -243,15 +256,19 @@ fn one() {
     page.takes_no_times();
     page.uses("settings");
     page.go_to("graphics.style");
+    let fixed = parts::begin();
     for _ in 0..40 {
         assert!(worlds(&mut page) <= 1);
     }
     assert_eq!(worlds(&mut page), 1);
+    parts::end(parts::FIXED, fixed);
     // Back to the name of the page, which is no option, so nothing is drawn beside it.
     page.menus().0.back();
+    let fixed = parts::begin();
     for _ in 0..3 {
         page.frame();
     }
+    parts::end(parts::FIXED, fixed);
     let preview = page.app.world().resource::<OptionPreview>();
     assert!(preview.is_open && preview.option.is_none(), "{preview:?}");
     assert_eq!(worlds(&mut page), 0);
@@ -268,9 +285,11 @@ fn one() {
     page.go_to("graphics.natural-shading");
     page.settle();
     page.choose("sky.real", SettingValue::Bool(false));
+    let fixed = parts::begin();
     for _ in 0..3 {
         page.frame();
     }
+    parts::end(parts::FIXED, fixed);
     assert!(sky(&page).is_none());
     page.puts_back("sky.real");
     page.menus().0.back();
@@ -304,6 +323,7 @@ fn one() {
             let (ours, lamp) = place.lamps.pop_first().unwrap();
             place.lamps.insert(SourceId { number: 99, ..ours }, lamp);
         }
+        let fixed = parts::begin();
         while !begins && page.app.world().resource::<OptionPreview>().is_open {
             page.menus().0.back();
             page.frame();
@@ -311,6 +331,7 @@ fn one() {
         for _ in 0..3 {
             page.frame();
         }
+        parts::end(parts::FIXED, fixed);
         let left = (false, [0; 2], [0; 2], usize::from(begins));
         assert_eq!(stands(&page), left, "a game begins: {begins}");
         // The time of a game that began goes on from its own beginning.
@@ -355,6 +376,7 @@ fn main() -> ExitCode {
     };
     for (name, test) in tests.iter().filter(|(name, _)| is_wanted(name)) {
         test();
+        parts::said(name);
         println!("test {name} ... ok");
     }
     ExitCode::SUCCESS

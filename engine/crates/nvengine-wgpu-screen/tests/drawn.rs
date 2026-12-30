@@ -31,6 +31,7 @@ use nvengine_wgpu_screen::{Effect, add_folder};
 use nvengine_wgpu_seam::{CameraNeeds, PartSystems, SceneCamera};
 
 use made_up::{MadeUp, looks};
+use made_up::parts;
 
 include!(concat!(env!("OUT_DIR"), "/drawn.rs"));
 
@@ -57,8 +58,11 @@ const BY_THE_DRIVER: usize = 8;
 
 /// How many pixels of two pictures are not the same to the last bit.
 fn differ(one: &Picture, other: &Picture) -> usize {
+    let since = parts::begin();
     let both = one.pixels().zip(other.pixels());
-    both.filter(|(one, other)| one != other).count()
+    let differing = both.filter(|(one, other)| one != other).count();
+    parts::end(parts::COMPARE, since);
+    differing
 }
 
 /// The picture of an app with the looks and this crate is that of an app without them, but for what a [driver](BY_THE_DRIVER)
@@ -173,12 +177,14 @@ fn timed() {
         .contains(WgpuFeatures::TIMESTAMP_QUERY | WgpuFeatures::TIMESTAMP_QUERY_INSIDE_ENCODERS)
         && !cfg!(target_os = "macos");
     // The numbers come some frames later.
+    let fixed = parts::begin();
     for _ in 0..100 {
         if has_a_clock && matches!(cost(&made_up), Some(Cost::Measured(_))) {
             break;
         }
         let _ = made_up.picture();
     }
+    parts::end(parts::FIXED, fixed);
     let measured = cost(&made_up).expect("the folder is on");
     println!("the edges: {measured}");
     assert_eq!(matches!(measured, Cost::Measured(_)), has_a_clock);
@@ -220,6 +226,7 @@ fn main() -> ExitCode {
     for (name, test) in tests.into_iter().filter(|(name, _)| is_meant(name)) {
         println!("{name}");
         test();
+        parts::said(name);
     }
     ExitCode::SUCCESS
 }

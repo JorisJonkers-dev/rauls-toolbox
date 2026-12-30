@@ -53,6 +53,45 @@ type Test = (&'static str, fn());
 const DRAWN: Test = ("the_menus_are_in_the_picture", all_steps);
 const LEFT_OUT: Test = ("all_left_out_because_there_is_no_graphics_driver", say_why);
 
+/// How long each part of a drawing test takes, printed as `PART <test> <part> <seconds> <count>` (thrown away with the
+/// measurement patch).
+pub mod parts {
+    #![allow(missing_docs, reason = "the measurement patch is thrown away again")]
+    use std::sync::atomic::{AtomicU64, Ordering};
+    use std::time::Instant;
+
+    pub const START: usize = 0;
+    pub const FRAMES: usize = 1;
+    pub const FIXED_MARK: usize = 2;
+    pub const WAIT: usize = 3;
+    pub const READBACK: usize = 4;
+    pub const COMPARE: usize = 5;
+    const ALL: [&str; 6] = ["start", "frames", "fixed", "wait", "readback", "compare"];
+
+    static NANOS: [AtomicU64; ALL.len()] = [const { AtomicU64::new(0) }; ALL.len()];
+    static COUNTS: [AtomicU64; ALL.len()] = [const { AtomicU64::new(0) }; ALL.len()];
+
+    pub fn begin() -> Instant {
+        Instant::now()
+    }
+
+    pub fn end(part: usize, since: Instant) {
+        NANOS[part].fetch_add(since.elapsed().as_nanos() as u64, Ordering::Relaxed);
+        COUNTS[part].fetch_add(1, Ordering::Relaxed);
+    }
+
+    /// Says the parts of one test and makes the counters ready for the next one.
+    pub fn said(test: &str) {
+        for (part, name) in ALL.iter().enumerate() {
+            let nanos = NANOS[part].swap(0, Ordering::Relaxed);
+            let count = COUNTS[part].swap(0, Ordering::Relaxed);
+            if nanos > 0 || count > 0 {
+                println!("PART {test} {name} {:.3} {count}", nanos as f64 / 1e9);
+            }
+        }
+    }
+}
+
 fn say_why() {
     println!("no graphics driver was found, so nothing was drawn and nothing was checked");
 }
@@ -75,6 +114,7 @@ fn main() -> ExitCode {
         .peekable();
     if names.peek().is_none() || names.any(|one| name.contains(one.as_str())) {
         test();
+        parts::said(name);
     }
     ExitCode::SUCCESS
 }
@@ -84,6 +124,7 @@ const HEIGHT: u32 = 720;
 
 fn all_steps() {
     println!("drawing with {}", adapter().unwrap());
+    let since = parts::begin();
     let mut app = App::new();
     let (width, height) = (WIDTH, HEIGHT);
     app.add_plugins((EnginePlugins, AssetPlugins))
@@ -97,6 +138,7 @@ fn all_steps() {
     let mut cameras = app.world_mut().query_filtered::<Entity, With<Camera>>();
     let camera = cameras.single(app.world()).unwrap();
     app.world_mut().entity_mut(camera).insert(IsDefaultUiCamera);
+    parts::end(parts::START, since);
 
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets");
     let mut pictures = app.world_mut().resource_mut::<Pictures>();
@@ -728,10 +770,15 @@ fn count_in(picture: &Picture, colour: Colour, within: [u32; 4]) -> usize {
 
 /// What the app shows when every part has come to its place.
 fn seen(app: &mut App) -> Picture {
+    let fixed = parts::begin();
     for _ in 0..4 {
         app.update();
     }
-    Picture::of(app)
+    parts::end(parts::FIXED_MARK, fixed);
+    let read = parts::begin();
+    let picture = Picture::of(app);
+    parts::end(parts::READBACK, read);
+    picture
 }
 
 /// What the app shows as soon as it has what is read beside the frames, or in the end without it.
@@ -741,7 +788,9 @@ fn wait_for(app: &mut App, is_there: impl Fn(&Picture) -> bool) -> Picture {
         if is_there(&picture) {
             break;
         }
+        let sleep = parts::begin();
         std::thread::sleep(std::time::Duration::from_millis(5));
+        parts::end(parts::WAIT, sleep);
         picture = seen(app);
     }
     picture
@@ -765,11 +814,25 @@ fn places(picture: &Picture, colour: Colour) -> impl Iterator<Item = [u32; 2]> {
 }
 
 fn count(picture: &Picture, colour: Colour) -> usize {
+    let since = parts::begin();
+    let count = count_all(picture, colour);
+    parts::end(parts::COMPARE, since);
+    count
+}
+
+fn count_all(picture: &Picture, colour: Colour) -> usize {
     places(picture, colour).count()
 }
 
 /// The left, the upper, the right and the lower end of everything with this colour.
 fn around(picture: &Picture, colour: Colour) -> Option<[u32; 4]> {
+    let since = parts::begin();
+    let around = around_in(picture, colour);
+    parts::end(parts::COMPARE, since);
+    around
+}
+
+fn around_in(picture: &Picture, colour: Colour) -> Option<[u32; 4]> {
     places(picture, colour).fold(None, |around, [x, y]| {
         let [left, top, right, bottom] = around.unwrap_or([x, y, x, y]);
         Some([left.min(x), top.min(y), right.max(x), bottom.max(y)])
