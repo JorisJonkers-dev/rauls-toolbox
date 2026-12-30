@@ -63,15 +63,21 @@ fn comes_through(mark: f32, lamp: vec3<f32>, reach: f32, place: vec3<f32>, norma
         if all(near * 0.997 + BEFORE.x + BEFORE.y * away >= vec4(away)) {
             return 1.0;
         }
-        for (var i = 0u; i < 4u; i++) {
-            let there = direction(first + vec2(i & 1u, i >> 1u));
-            takes[i] = taken_by(there * near[i], way, away, normal);
-            let all = numbers[i] >> 26u;
-            if all < 63u {
-                let beside = f32((numbers[i] >> 13u) & 0x1fffu) / 8191.0 * reach;
-                takes[i] = mix(taken_by(there * beside, way, away, normal), takes[i], f32(all) / 63.0);
-            }
-        }
+        // All four numbers around the place are worked out at once, in the lanes of `vec4`, so that no compiler unrolls a loop
+        // around them and `taken_by` is not written into the shader again and again: `taken_by_all`.
+        let corner = direction(first);
+        let east = direction(first + vec2(1u, 0u));
+        let south = direction(first + vec2(0u, 1u));
+        let south_east = direction(first + vec2(1u, 1u));
+        let x = vec4(corner.x, east.x, south.x, south_east.x);
+        let y = vec4(corner.y, east.y, south.y, south_east.y);
+        let z = vec4(corner.z, east.z, south.z, south_east.z);
+        let of_near = taken_by_all(x * near, y * near, z * near, way, away, normal);
+        // Where the edge of a thing goes through a number, what is beside it takes its place by so much, as the last six bits
+        // of the number say.
+        let beside = vec4<f32>((numbers >> vec4(13u)) & vec4(0x1fffu)) / 8191.0 * reach;
+        let of_beside = taken_by_all(x * beside, y * beside, z * beside, way, away, normal);
+        takes = mix(of_beside, of_near, vec4<f32>(numbers >> vec4(26u)) / 63.0);
     } else {
         let beside = vec4<f32>((numbers >> vec4(13u)) & vec4(0x1fffu)) / 8191.0 * reach;
         let shares = vec4<f32>(numbers >> vec4(26u)) / 63.0;
@@ -82,12 +88,12 @@ fn comes_through(mark: f32, lamp: vec3<f32>, reach: f32, place: vec3<f32>, norma
     return 1.0 - dot(parts, takes) * saturate(fract(mark) * 2.0);
 }
 
-/// How much light something takes from a place that faces the lamp, both seen from the lamp. What ends on the plane of the surface
-/// itself has no height over it, however slant the light is. And what ends over it but behind the place, such as on the wall that a
-/// floor goes to, is not in the way.
-fn taken_by(there: vec3<f32>, way: vec3<f32>, away: f32, normal: vec3<f32>) -> f32 {
-    let high = dot(there - way, normal);
-    let nearer = away - dot(there, way) / away;
+/// How much light something takes from four places at once, each of which faces the lamp, both seen from the lamp: `x`, `y` and `z`
+/// hold the parts of the four directions. What ends on the plane of the surface itself has no height over it, however slant the light
+/// is. And what ends over it but behind the place, such as on the wall that a floor goes to, is not in the way.
+fn taken_by_all(x: vec4<f32>, y: vec4<f32>, z: vec4<f32>, way: vec3<f32>, away: f32, normal: vec3<f32>) -> vec4<f32> {
+    let high = x * normal.x + y * normal.y + z * normal.z - dot(way, normal);
+    let nearer = away - (x * way.x + y * way.y + z * way.z) / away;
     return saturate(high / (ABOVE.x + ABOVE.y * away) - 1.0) * saturate(nearer / (BEFORE.x + BEFORE.y * away) - 1.0);
 }
 
