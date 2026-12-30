@@ -198,6 +198,16 @@ impl Places {
             .is_some_and(|(first, second)| second.top >= first.top + first.height / 2.0)
     }
 
+    /// Whether a part begins above another one. When it is in a list, that is what counts, wherever the part is scrolled to.
+    pub(crate) fn is_above(&self, tree: &UiTree, part: usize, other: usize) -> bool {
+        let top = |part: usize| Some(self.parts.get(&tree.parts()[part].id)?.top);
+        // A menu file can have a tile for each name of a page and none around them.
+        let area = tree.scrolled_by(part).filter_map(top).last();
+        area.or_else(|| top(part))
+            .zip(top(other))
+            .is_some_and(|(area, other)| area < other)
+    }
+
     /// The part that is next to this one in a direction. What is in the same list comes first, however
     /// far it is scrolled away. When the renderer has not said yet where the parts are, it is the next
     /// one or the one before in the order of reading.
@@ -243,14 +253,19 @@ impl Places {
                 if is_straight && (rect.left >= start.right() || rect.right() <= start.left) {
                     return None;
                 }
-                Some((part, how_far(&towards, &rect.towards(direction))? + away))
+                let away = how_far(&towards, &rect.towards(direction))? + away;
+                // To the sides what stands in the same line comes before what is nearer but higher or lower.
+                let is_aside = matches!(direction, Direction::Left | Direction::Right)
+                    && (rect.top >= start.bottom() || rect.bottom() <= start.top);
+                Some((part, is_aside, away))
             });
-            let nearest = ahead.min_by(|(_, one), (_, other)| one.total_cmp(other));
+            let nearest = ahead
+                .min_by(|(_, one, near), (_, other, far)| one.cmp(other).then(near.total_cmp(far)));
             // The way out of a list begins at what is seen of the part, or else of the list.
             if let Some(view) = self.parts.get(&tree.parts()[outer].id) {
                 start = start.common(view).unwrap_or(*view);
             }
-            nearest.map(|(part, _)| part)
+            nearest.map(|(part, ..)| part)
         })
     }
 }

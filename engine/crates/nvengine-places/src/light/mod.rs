@@ -38,6 +38,7 @@ use bevy::ecs::resource::Resource;
 use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::schedule::common_conditions::resource_exists;
 use bevy::ecs::system::{Res, ResMut};
+use bevy::math::Vec3;
 use nvdata_resolve::FormId;
 use nvengine_loop::{Deltas, Frame, RunningGame, Stage, follow as follow_rows};
 use nvengine_render::place::{LampState, SourceId};
@@ -45,7 +46,8 @@ use nvengine_render::{CameraState, Place};
 use nvengine_settings::{Settings, declare};
 use nvengine_world::axes::to_plugin;
 use nvengine_world::{CELLS_AROUND, CameraSpace, CameraSystems, Spot};
-use nvsim_core::ProjectionDelta;
+use nvsim_core::{Forms, ProjectionDelta};
+use nvsim_light::Lamp;
 use nvsim_light::rows::lamp::LampRow;
 use nvsim_light::rows::room::RoomRow;
 use nvsim_light::stores::near::{HangingLamp, LitRoom};
@@ -135,6 +137,14 @@ impl Lights {
             }
         }
     }
+}
+
+/// The light of this lamp when somebody carries it here: to all sides and without a shadow. Nothing for a form that is no lamp, and
+/// for one that gives no light. The simulation does not know that it is carried, so whoever hangs it up takes it away too.
+#[must_use]
+pub fn carried(forms: Forms<'_>, lamp: FormId, at: Vec3) -> Option<LampState> {
+    let light = lamp::light(lamp, forms.get::<Lamp>(lamp)?, 0.0)?;
+    Some(LampState { place: at, ..light })
 }
 
 /// Reads what the ticks of this frame changed.

@@ -719,6 +719,90 @@ The tutorial says of itself that it is incomplete, and it points to the pages on
 - confidence: low
 - falsified-by: A black shade with an alpha of 128 leaves a white wall behind it brighter than 128 in a picture of the running game.
 
+### C59
+
+- claim: A template can be put in by the program too, not only by a tile of the file: the file of the display has more than ten templates, and no tile that names them. The program gives each a name of its own and fills in the properties, such as filename, width and string. The template of the crosshair has the paths of both of its pictures as the properties user0 and user1, and shows one of them.
+- tag: observed
+- source: observation:menu-folder-inventory
+- method: read as data in the unchanged archives of both games; that the program does it follows from what is seen in the pictures of the manual and is in no tile of the file
+- tried: rung 1: the tutorial has templates only for the rows of a list. rung 2: this reading.
+- date: 2026-12-28
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A tile of the file of the display names one of its templates.
+
+### C60
+
+- claim: The property systemcolor of a group of the display is the word hudmain, and the words hudmain and hudalt mean the first and the second colour of the display. So a program that gives a group the word hudalt gives everything in it the second colour.
+- tag: observed
+- source: observation:menu-folder-inventory
+- method: read as data in the unchanged archives of both games, with the list of colours in C30 and C51
+- tried: rung 1: C30 has the names of the colours. rung 2: this reading. That a thing of somebody else is shown in this way is a guess: the manual says only that the text is red.
+- date: 2026-12-28
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: The text about a thing of somebody else has a red in the running game that is not the second colour of the display.
+
+### C61
+
+- claim: The program reads a file with an element whose first tag lacks its last mark and which is closed right after it. The file of the display while playing of New Vegas has one such element, the property systemcolor in the group with the arrows for the state of the weapon.
+- tag: observed
+- source: observation:menu-folder-inventory
+- method: read as data in the unchanged archive of New Vegas; that the program reads the file all the same follows from the display, which every player sees
+- tried: rung 1: no page says what the program does with a file that is not XML. rung 2: this reading.
+- date: 2026-12-28
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: The display while playing of New Vegas comes from another file than menus/main/hud_main_menu.xml.
+
+### C62
+
+- claim: A font that is not given is worth 0 to whoever reads it, and not 1. The file menus/prefabs/text_box.xml has a text whose font is that of the tile around it, and 2 when that is 0, or 7 when that is 0 and the tile glows. The tiles that put the file in mostly give no font, so with 1 the text would never have one of the two.
+- tag: observed
+- source: observation:menu-folder-inventory
+- method: read as data in the unchanged archives of both games
+- tried: rung 1: C15 has the tutorial, which says that a text with a missing font has font 1. rung 2: this reading. Both agree when a font of 0 is drawn as one that does not exist.
+- date: 2026-12-28
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: The line for what can be used has font 1 in the running game.
+
+### C63
+
+- claim: A text that is not empty and is no number counts as yes for an operator that asks. In the file menus/prefabs/text_box.xml the label with the key is visible when the menu has no controller and the property with the name of the key holds, and that property is a text such as a letter.
+- tag: observed
+- source: observation:menu-folder-inventory
+- method: read as data in the unchanged archives of both games; that the label is seen is in the pictures of the manual of New Vegas ([display-while-playing](display-while-playing.md), C43)
+- tried: rung 1: C22 says only which numbers are true. rung 2: this reading. What a text that begins with a digit is worth is not known.
+- date: 2026-12-28
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: The key for using something is not beside the line in the running game.
+
+### C64
+
+- claim: Of the 91 pictures in the shared one (textures/interface/interfaceshared.tai) 6 are there at half the size of the file of their own that the game has too: the frames at the left and at the right of the display, the frame of a message, that of experience, that of radiation and a divider. All others are there in the size of their own file, or are lines and shades that are drawn at any length. The menu files give those 6 places of the size of their own file, so such a picture fills its place and does not end in the middle of it. With it the double line of the left frame is where the pictures of the manual have it (C39 of [display-while-playing](display-while-playing.md)): 68 units below the upper end of its place, and 34 with the picture as it is in the shared one.
+- tag: observed
+- source: observation:menu-folder-inventory
+- method: the sizes in the headers of the textures and in the list of the shared one, in the unchanged archives of both games, which are the same in this
+- tried: rung 1: no page says it. rung 2: this measurement. Which of the two files the program shows is not known.
+- date: 2026-12-28
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: The frame around health in the running game ends in the middle of the marks.
+
+### C65
+
+- claim: A hotrect that names a texture shows it, as an image does. The map of the world on the wrist computer is such an element in both games, and no other element of that file names a picture of a map. So are the cursors and some backgrounds of the menus for computers, for breaking into them and for making a face, and in New Vegas the wheel for companions.
+- tag: observed
+- source: observation:menu-folder-inventory
+- method: read as data in the unchanged archives of both games; that the map is seen follows from the manual, which has a page for it
+- tried: rung 1: C4 has the tutorial, which does not say how a hotrect differs from a rect. rung 2: this reading.
+- date: 2026-12-28
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: The page with the map of the world is empty in the running game although a texture for it is there.
+
 ## Open questions
 
 - C22 and C13 do not agree as they stand: by C22 only the number 2 is true and 1 is false, while by C13 the program sets mouseover to 1 for yes, and in [mcm/menu-protocol](../mcm/menu-protocol.md) a script shows a tile with visible set to 1. A file that shows something only if mouseover holds would never show it under C22. The files of both games count true as 1 and false as 0 (C54), which agrees with C13, so a reader builds that and not C22. C41 is the guess that every number but 0 is a yes, and request menu-screen-units measures it.

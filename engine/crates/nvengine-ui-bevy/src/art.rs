@@ -61,6 +61,8 @@ pub struct Shows {
     pub unit: f32,
     /// Its turn, when it is one of several.
     pub turn: Option<Turn>,
+    /// Whether a soft dark shade lies behind everything in it. It counts for a picture of the player.
+    pub shaded: bool,
 }
 
 impl Shows {
@@ -78,6 +80,7 @@ impl Shows {
             size,
             unit: 1.0,
             turn: None,
+            shaded: false,
         }
     }
 }
@@ -118,6 +121,7 @@ fn ask_the_game(
 ) {
     for (entity, shows) in &new {
         let (path, kind) = match &shows.what {
+            What::File(Source::Game(path)) if shows.shaded => (path, TextureKind::Shaded),
             What::File(Source::Game(path)) => (path, TextureKind::Colour),
             What::LargeLetters(path) => (path, TextureKind::LargeLetters),
             What::File(Source::Free(_)) | What::Moon(_) => continue,

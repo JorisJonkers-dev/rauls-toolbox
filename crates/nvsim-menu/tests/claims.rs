@@ -835,3 +835,66 @@ fn c55_a_trait_that_ends_in_a_line_is_one_of_a_series() {
     assert_eq!(text(&mut tree, "_kind").as_deref(), Some("full"));
     assert_eq!(text(&mut tree, "_size").as_deref(), Some("7"));
 }
+
+#[test]
+fn c62_a_font_that_is_not_given_is_worth_nothing_and_drawn_as_the_first() {
+    // The text takes the font of the tile around it, and another one when that has none.
+    let label = Part::called("text", "label").works(
+        "font",
+        [
+            Part::from("copy", "parent()", "font"),
+            Part::of(
+                "add",
+                [
+                    Part::step("copy", 7),
+                    Part::of(
+                        "onlyif",
+                        [Part::from("copy", "parent()", "font"), Part::step("eq", 0)],
+                    ),
+                ],
+            ),
+        ],
+    );
+    let mut tree = tree(
+        &menu()
+            .put(rect("a").put(label.clone()))
+            .put(rect("b").with("font", 3).put(label)),
+    );
+    assert_eq!(number(&mut tree, "Menu/a/label/font"), 7.0);
+    assert_eq!(number(&mut tree, "Menu/b/label/font"), 3.0);
+}
+
+#[test]
+fn c65_a_hotrect_that_names_a_file_is_a_picture_and_any_other_is_not_seen() {
+    let map = Part::called("hotrect", "map").with("filename", "made/up.dds");
+    let mut tree = tree(&menu().put(map).put(Part::called("hotrect", "button")));
+    let What::Picture(map) = what(&tree, "Menu/map") else {
+        panic!("no picture")
+    };
+    assert_eq!(&*map.file, "made/up.dds");
+    assert_eq!(what(&tree, "Menu/button"), What::Nothing);
+    tree.write("Menu/button/filename", "made/other.dds".into());
+    tree.settle();
+    assert!(matches!(what(&tree, "Menu/button"), What::Picture(_)));
+}
+
+#[test]
+fn c63_the_name_of_a_key_means_yes_and_an_empty_one_no() {
+    let label = Part::called("text", "label").works(
+        "visible",
+        [
+            Part::from("not", "parent()", "_pad"),
+            Part::from("and", "parent()", "_key"),
+        ],
+    );
+    let mut tree = tree(&menu().put(rect("a").with("_pad", 0).with("_key", "").put(label)));
+    tree.settle();
+    let label = tile(&tree, "Menu/a/label");
+    assert_eq!(tree.seen(label), None);
+    assert!(tree.write("Menu/a/_key", "E".into()));
+    tree.settle();
+    assert!(tree.seen(label).is_some());
+    assert!(tree.write("Menu/a/_pad", 1.0.into()));
+    tree.settle();
+    assert_eq!(tree.seen(label), None);
+}

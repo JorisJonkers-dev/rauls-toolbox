@@ -21,6 +21,7 @@ mod game;
 mod models;
 mod played;
 mod plugins;
+mod records;
 mod saves;
 mod settings;
 #[cfg(test)]
@@ -37,6 +38,7 @@ pub use deltas::{Deltas, Followed, follow};
 pub use frame::Frame;
 pub use game::{LOG_LIMIT, NoNumberLeft, RunningGame};
 pub use plugins::{PluginFiles, PluginFilesError, PluginProblem};
+pub use records::{Described, Records, WorldMap};
 pub use saves::{Draws, NotSaved, SaveFolder, Saved, Saves};
 pub use settings::{MOST_TICKS_PER_FRAME, TICKS_PER_SECOND};
 

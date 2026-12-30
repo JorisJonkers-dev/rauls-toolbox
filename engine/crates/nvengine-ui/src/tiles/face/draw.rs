@@ -11,13 +11,13 @@ use super::{
     units,
 };
 use crate::arrange::{
-    Arrangement, Asked, Cut, Decor, Drawn, Font, Letters, Paint, Picture, Placed, Side, Source,
-    Tint, Within,
+    Arrangement, Asked, Band, Cut, Decor, Drawn, Font, Letters, Paint, Picture, Placed, Side,
+    Source, Tint, Within,
 };
-use crate::bindings::Sets;
+use crate::bindings::{Sets, Turns};
 use crate::looks::REST;
 use crate::model::NodeId;
-use crate::parts::Kind;
+use crate::parts::{Kind, Look};
 use crate::places::{Rect, usable};
 use crate::screens::settings::name_of_part;
 use crate::stand_in;
@@ -209,7 +209,8 @@ pub fn drawn(seen: &Seen, solid: u8, art: &mut Art<'_>) -> Option<(Drawn, Rect, 
                 (_, Zoom::Percent(percent), _) if percent <= 0.0 => return None,
                 (Some(part), Zoom::Fit, _) => Cut::Share(part, Within::Whole),
                 (Some(part), Zoom::Percent(percent), _) => {
-                    Cut::Share(part, Within::Part(picture.from, percent))
+                    let from = picture.from.map(|from| from / texture.times);
+                    Cut::Share(part, Within::Part(from, percent * texture.times))
                 }
                 (None, _, true) => Cut::Repeat,
                 (None, Zoom::Fit, false) => Cut::Whole,
@@ -232,6 +233,35 @@ pub fn drawn(seen: &Seen, solid: u8, art: &mut Art<'_>) -> Option<(Drawn, Rect, 
             Some((picture, there, there))
         }
     }
+}
+
+/// The picture of a tile as a band that goes past, with all of it in its own size.
+fn band(seen: &Seen, what: &Drawn, turns: Turns, art: &mut Art<'_>) -> Drawn {
+    let (What::Picture(tile), Drawn::Picture(shown)) = (&seen.what, what) else {
+        return what.clone();
+    };
+    #[expect(clippy::cast_precision_loss, reason = "no picture is so high")]
+    let high = match (tile.zoom, art.size(tile)) {
+        (Zoom::Percent(percent), Some([_, high])) => high as f32 * percent / 100.0,
+        _ => seen.rect.height,
+    };
+    let whole = Rect {
+        width: turns.whole,
+        height: high,
+        ..Rect::default()
+    };
+    let picture = Picture {
+        cut: match shown.cut {
+            Cut::Share(part, _) => Cut::Share(part, Within::Whole),
+            _ => Cut::Whole,
+        },
+        ..shown.clone()
+    };
+    Drawn::Band(Band {
+        things: vec![(whole, Drawn::Picture(picture))],
+        whole: turns.whole,
+        ahead: turns.ahead,
+    })
 }
 
 /// What is seen beyond the end of a picture that is smaller than its place: its last dots go on. The files of both games make
@@ -308,6 +338,25 @@ fn edges(seen: &Seen, what: &Drawn, place: Rect, art: &mut Art<'_>) -> Vec<(Rect
 /// A picture that is less than this smaller than its place has its size.
 const GAP: f32 = 0.5;
 
+/// How much smaller the letters are made at once when there is more to read than the file has room for, and how small they get.
+const SMALLER: [f32; 5] = [1.0, 0.92, 0.84, 0.76, 0.7];
+
+/// How large the letters of a text are, as a share of what the file says, so that all of it is in the window of its tile. The games
+/// have a bar beside it that the player moves, and here nobody has to.
+fn share_that_fits(words: &nvsim_menu::Words, seen: &Seen, font: Option<&GameFont>) -> f32 {
+    let Some(cut) = seen.cut else { return 1.0 };
+    let room = cut.y + cut.height - seen.rect.y;
+    let mut shares = SMALLER.into_iter();
+    let fits = |share: &f32| {
+        let words = nvsim_menu::Words {
+            wrap: words.wrap.map(|wrap| wrap / share),
+            ..words.clone()
+        };
+        letters::extent(&words, font)[1] * share <= room
+    };
+    shares.find(fits).unwrap_or(SMALLER[SMALLER.len() - 1])
+}
+
 /// Where the text about the part with the focus goes, when the file has a tile for it.
 fn place_of_about(
     asked: &Asked<'_>,
@@ -322,7 +371,17 @@ fn place_of_about(
             let font = art.font(words.font);
             let font = font.as_deref();
             let place = rect(letters::place(words, seen.rect, font));
-            Placed::at(place).with(letters_of(words, paint(seen, solid), font))
+            let about = asked.focus.map(|part| &asked.tree.parts()[part]);
+            let about = about.and_then(|part| part.about.as_deref());
+            let says = nvsim_menu::Words {
+                text: about.unwrap_or_default().into(),
+                ..words.clone()
+            };
+            let letters = letters_of(words, paint(seen, solid), font);
+            Placed::at(place).with(Letters {
+                size: letters.size * share_that_fits(&says, seen, font),
+                ..letters
+            })
         }
         _ => Placed::at(rect(seen.rect)).with(about_letters(asked, unit, art)),
     };
@@ -406,8 +465,15 @@ impl Face {
             })
             .collect();
         let windows = filled.areas.iter().zip(&areas).map(|(area, view)| {
-            let is_box = made(area).is_some_and(|made| made.list_box.is_some());
-            if is_box {
+            let made = made(area);
+            if made.is_some_and(|made| made.beside.is_some()) {
+                // They do not go past each other, and the files of the games let them stand half above their tile.
+                Rect {
+                    top: 0.0,
+                    height: tall,
+                    ..*view
+                }
+            } else if made.is_some_and(|made| made.list_box.is_some()) {
                 Rect {
                     left: 0.0,
                     width: wide,
@@ -431,9 +497,14 @@ impl Face {
             ours: our_letters(unit, art),
             lowest: 0.0,
         };
+        if self.binding.veil {
+            let paint = stand_in::modern::paint_of_a_veil(asked.theme);
+            all.decor.push(Decor::below(screen, Drawn::Veil(paint)));
+        }
         all.decor.extend(self.behind(screen, art));
         let mut placing = self.draw_tiles(asked, filled, art, &mut drawings, &mut all);
         self.place_parts(asked, filled, &drawings, (&mut all, &mut placing), art);
+        self.place_ours(asked, unit, art, &mut all);
         let lists = lists(asked, &all);
         self.find_added(asked, &free, &drawings, &lists, &mut all);
         if all.about.is_none() {
@@ -443,7 +514,8 @@ impl Face {
         }
         let preview = Self::show_preview(asked, &drawings.reach, &mut all, art);
         let of_ours = our_letters(unit, art);
-        let is_whole = put_aside(asked, &self.binding.parts, unit, of_ours, &mut all);
+        let is_whole =
+            self.binding.only || put_aside(asked, &self.binding.parts, unit, of_ours, &mut all);
         // The directions lead into a list only when it is somewhere.
         for (list, place) in self::lists(asked, &all) {
             all.placed.insert(list, Placed::shown_by_decor(place));
@@ -565,6 +637,9 @@ impl Face {
             let Some((what, rect, there)) = drawn(seen, solid, art) else {
                 continue;
             };
+            let turns = held.filter(|held| held.tile == *tile);
+            let turns = turns.and_then(|held| held.sets.turns);
+            let what = turns.map_or_else(|| what.clone(), |turns| band(seen, &what, turns, art));
             let drawing = match of.held {
                 Some(held) => Some(&mut drawings.parts[held]),
                 None => drawings.free.get_mut(tile),
@@ -695,6 +770,52 @@ impl Face {
                 ..placed
             };
             all.placed.insert(id.clone(), placed);
+        }
+    }
+
+    /// Puts the parts for which the file has no tile where the binding says, in letters of the game.
+    fn place_ours(&self, asked: &Asked<'_>, unit: f32, art: &mut Art<'_>, all: &mut Arrangement) {
+        if self.binding.ours.is_empty() {
+            return;
+        }
+        let height = stand_in::line(asked, stand_in::ENTRY) * unit;
+        for ours in &self.binding.ours {
+            let part = asked.tree.find(&ours.part.as_str().into());
+            let Some(part) = part.filter(|part| asked.tree.is_shown(*part)) else {
+                continue;
+            };
+            let place = Rect {
+                left: ours.across.on(all.units[0]),
+                top: ours.down.on(all.units[1]),
+                width: ours.width,
+                height,
+            };
+            let letters = numbered_letters(ours.font.unwrap_or(OF_OURS), unit, art);
+            let like = find::tile(&self.tree, self.tree.menu(), &ours.like);
+            let like = like.and_then(|tile| self.tree.seen(tile));
+            let tint = like.map_or(letters.paint.tint, |seen| paint(seen, u8::MAX).tint);
+            let letters = Letters {
+                paint: Paint {
+                    tint,
+                    ..letters.paint
+                },
+                set: ours.set,
+                lines: 1,
+                ..letters
+            };
+            #[expect(clippy::cast_precision_loss, reason = "no menu has so many parts")]
+            let placed = Placed {
+                depth: all.decor.len() as f32,
+                ..Placed::at(place).with(letters)
+            };
+            let part = &asked.tree.parts()[part];
+            // What was said is a sentence. The others are the buttons for the sections, and the name of the one where the player is.
+            let is_a_sentence = matches!(part.kind, Kind::Text { look, .. } if look != Look::Plain);
+            let placed = Placed {
+                in_a_row: !is_a_sentence,
+                ..placed
+            };
+            all.placed.insert(part.id.clone(), placed);
         }
     }
 
@@ -1013,13 +1134,18 @@ fn put_aside(
 /// The letters of what the engine writes beside the tiles of a file: those of the game, so that all of the menu looks the
 /// same, and free ones when the player does not have them.
 pub fn our_letters(unit: f32, art: &mut Art<'_>) -> Letters {
+    numbered_letters(OF_OURS, unit, art)
+}
+
+/// Letters of the font with this number, or free ones where the player does not have it.
+fn numbered_letters(number: u8, unit: f32, art: &mut Art<'_>) -> Letters {
     let letters = Letters {
         paint: Paint::new(Tint::FirstScreen, REST),
         ..stand_in::letters(stand_in::ENTRY * unit, REST, Side::Start)
     };
-    match art.font(OF_OURS.into()) {
+    match art.font(number.into()) {
         Some(font) => Letters {
-            font: Font::Game(OF_OURS),
+            font: Font::Game(number),
             size: font.table().height(),
             ..letters
         },

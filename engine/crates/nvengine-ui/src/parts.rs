@@ -182,6 +182,13 @@ pub enum Kind {
         /// What turns.
         spinner: Spinner,
     },
+    /// Where somebody is on a picture. It is seen where somebody says its place, and always said.
+    Spot {
+        /// The name of the place.
+        text: String,
+        /// How far it is from the left and from the upper end of the picture, as a part of [`u16::MAX`].
+        at: [u16; 2],
+    },
     /// A part that this engine does not know. It shows the fallback text with the parts in it below, and
     /// it is a button when something happens with it.
     Unknown {
@@ -211,6 +218,7 @@ impl Kind {
             | Self::Bar { text, .. }
             | Self::Goal { text, .. }
             | Self::Moon { text, .. }
+            | Self::Spot { text, .. }
             | Self::Unknown { text } => text,
         }
     }
@@ -258,12 +266,7 @@ impl Kind {
             "page" => Self::Page { title: text()? },
             "text" => Self::Text {
                 text: text()?,
-                look: {
-                    let name = values.text_or("look", "plain")?;
-                    let look = LOOKS.iter().find(|(look, _)| *look == name);
-                    // A look that is not known is no reason to show nothing.
-                    look.map_or_default(|(_, look)| *look)
-                },
+                look: values.look()?,
             },
             "button" => Self::Button { text: text()? },
             "switch" => Self::Switch {
@@ -314,6 +317,10 @@ impl Kind {
                     most,
                 }
             }
+            "spot" => Self::Spot {
+                text: text()?,
+                at: [values.share("across")?, values.share("down")?],
+            },
             "goal" => Self::Goal {
                 text: text()?,
                 done: values.bool("done")?,
@@ -353,6 +360,18 @@ pub(crate) fn clean(text: impl AsRef<str>) -> String {
 struct Read<'a>(&'a Values);
 
 impl<'a> Read<'a> {
+    /// How large a text is and how loud. A look that is not known is no reason to show nothing.
+    fn look(&self) -> Result<Look, String> {
+        let name = self.text_or("look", "plain")?;
+        let look = LOOKS.iter().find(|(look, _)| *look == name);
+        Ok(look.map_or_default(|(_, look)| *look))
+    }
+
+    /// A part of [`u16::MAX`].
+    fn share(&self, name: &str) -> Result<u16, String> {
+        Ok(u16::try_from(self.int(name)?.max(0)).unwrap_or(u16::MAX))
+    }
+
     fn find<T>(
         &self,
         name: &str,
@@ -526,6 +545,17 @@ pub fn picture(id: &str, role: &str) -> Branch {
 #[must_use]
 pub fn spinner(id: &str, spinner: Spinner) -> Branch {
     Branch::new(id, "spinner", "").with("turns", spinner.word())
+}
+
+/// Where somebody is on a picture, in parts of 1 from its left and from its upper end.
+#[must_use]
+pub fn spot(id: &str, text: &str, at: [f32; 2]) -> Branch {
+    #[expect(clippy::cast_possible_truncation, reason = "it is cut to what fits")]
+    let [across, down] =
+        at.map(|share| (share.clamp(0.0, 1.0) * f32::from(u16::MAX)).round() as i64);
+    Branch::new(id, "spot", text)
+        .with("across", across)
+        .with("down", down)
 }
 
 /// How much there is of something, from nothing to the most.

@@ -36,6 +36,7 @@ use nvengine_ui::{Owner, Places, Rect, Shown, Side, Theme, UiRenderer};
 
 use crate::OptionPreview;
 use crate::art::{self, Fitted};
+use crate::display::{self, Heading, OnDisplay};
 use crate::free::{self, Fonts};
 use crate::letters::{self, Sheets};
 use crate::loading;
@@ -53,11 +54,11 @@ const GO: usize = 500;
 /// What was drawn, and what has to be drawn.
 #[derive(Resource, Debug, Default)]
 // state: presentation
-struct Drawing {
+pub struct Drawing {
     /// How wide and how high the screen is, in the unit of the theme.
-    screen: Option<[f32; 2]>,
+    pub screen: Option<[f32; 2]>,
     /// How large one of its dots is in that unit.
-    dot: f32,
+    pub dot: f32,
     /// The boxes that are there, each with its entity. Those of the menu that was closed last stay for a while.
     there: Vec<(Entity, Piece)>,
     /// How long nobody sees them already.
@@ -101,6 +102,8 @@ pub fn add(app: &mut App) {
     app.init_resource::<Drawing>()
         .init_resource::<Spinning>()
         .init_resource::<Sheets>()
+        .init_resource::<OnDisplay>()
+        .init_resource::<Heading>()
         .add_systems(
             Update,
             (
@@ -108,6 +111,7 @@ pub fn add(app: &mut App) {
                 show,
                 bring_up_to_date,
                 let_go,
+                display::systems(),
                 letters::systems(),
                 art::systems(),
                 spinner::systems(),
@@ -201,39 +205,51 @@ fn bring_up_to_date(
         return;
     }
     drawing.hidden_for = None;
+    bring(&mut commands, &mut drawing.there, wanted, &fonts, ON_TOP);
+}
+
+/// Makes these entities the boxes that are wanted. The first box holds all others, and stands at this height above the world.
+pub fn bring(
+    commands: &mut Commands<'_, '_>,
+    there: &mut Vec<(Entity, Piece)>,
+    wanted: Vec<Piece>,
+    fonts: &Fonts,
+    height: i32,
+) {
     let shape = |piece: &Piece| {
         let has = [
             piece.words.is_some(),
             piece.written.is_some(),
             piece.shows.is_some(),
             piece.spins.is_some(),
+            piece.turns.is_some(),
         ];
         (piece.within, has)
     };
-    let there = drawing.there.iter().map(|(_, piece)| shape(piece));
-    if there.eq(wanted.iter().map(shape)) {
-        for ((entity, old), new) in drawing.there.iter_mut().zip(wanted) {
+    let before = there.iter().map(|(_, piece)| shape(piece));
+    if before.eq(wanted.iter().map(shape)) {
+        for ((entity, old), new) in there.iter_mut().zip(wanted) {
             if *old != new {
-                dress(&mut commands.entity(*entity), &new, Some(&*old), &fonts);
+                dress(&mut commands.entity(*entity), &new, Some(&*old), fonts);
                 *old = new;
             }
         }
         return;
     }
-    if let Some((first, _)) = drawing.there.first() {
+    if let Some((first, _)) = there.first() {
         commands.entity(*first).despawn();
     }
-    let mut there: Vec<(Entity, Piece)> = Vec::with_capacity(wanted.len());
+    there.clear();
+    there.reserve(wanted.len());
     for piece in wanted {
         let mut entity = commands.spawn_empty();
         match piece.within {
             Some(outer) => entity.insert(ChildOf(there[outer].0)),
-            None => entity.insert(GlobalZIndex(ON_TOP)),
+            None => entity.insert(GlobalZIndex(height)),
         };
-        dress(&mut entity, &piece, None, &fonts);
+        dress(&mut entity, &piece, None, fonts);
         there.push((entity.id(), piece));
     }
-    drawing.there = there;
 }
 
 /// Lets the boxes of a menu go that is closed for a while. They cost time in every frame, and then the player plays. When the game
@@ -303,6 +319,9 @@ fn dress(entity: &mut EntityCommands<'_>, piece: &Piece, before: Option<&Piece>,
     }
     if let Some(spins) = piece.spins {
         entity.insert(spins);
+    }
+    if let Some(turns) = piece.turns {
+        entity.insert(turns);
     }
     match &piece.spot {
         Some(spot) => entity.insert(Where(spot.clone())),

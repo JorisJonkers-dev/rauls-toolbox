@@ -25,7 +25,7 @@ The values are those for low, medium, high and ultra. Where a look has none, the
 
 - **An addition to the picture has no value in the original look.** `Table::faults` finds one that has.
 - **A setting of the game, and one that counts later, cannot be in the table**, because a look changes nothing in the game and is seen at once.
-- One line is here, that of `world.cells-around`: 2, 3, 4 and 6 cells. `nvengine-world` can take it over.
+- Two lines are here, for crates that do not know this one: `world.cells-around` with 2, 3, 4 and 6 cells, and `ui.display-shade`, which is on in the enhanced look. A test of `nvengine-app` checks both names against a whole game.
 
 ## Which value counts
 

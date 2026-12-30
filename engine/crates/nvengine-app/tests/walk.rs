@@ -26,9 +26,9 @@ use nvengine_testkit::places::village::{
     ASKED, CLAPPER, COIN, DONE, FOUND, ODO, QUEST, REWARD, TESSA, Village, talk,
 };
 use nvengine_testkit::places::{Place as _, Size};
-use nvengine_ui::screens::{conversation, pause, start};
+use nvengine_ui::screens::{conversation, pause, start, wrist};
 use nvengine_ui::{ENGLISH, Moon, When};
-use nvengine_ui_bevy::{LoadingScreen, Playing};
+use nvengine_ui_bevy::{LoadingScreen, Menus, Playing, Wrist};
 use nvengine_world::CameraSpace;
 use nvsim_actors::stores::players::{PLAYERS, body_of};
 use nvsim_core::PeerId;
@@ -340,6 +340,49 @@ fn the_pointer_is_held_while_somebody_plays_and_free_in_a_menu() {
     assert!(is_held(&mut hands, true));
     hands.presses(KeyCode::Escape);
     assert!(!is_held(&mut hands, true));
+}
+
+#[test]
+fn what_he_took_is_in_the_wrist_computer_and_he_drops_it_there() {
+    let home = TempDir::new("walk-wrist");
+    let (mut hands, _village) = begin(&home);
+    walk::begins(&mut hands, "new-game");
+    walk::goes_into_the_house(&mut hands);
+    walk::takes(&mut hands, CLAPPER);
+    hands.presses(KeyCode::Tab);
+    let items = wrist::Section::Items.id().to_string();
+    hands.waits_until("it is open", |app| Hands::is_in(app, &items));
+    let has_it = |app: &App| {
+        let things = &app.world().resource::<Wrist>().known.things;
+        things.iter().any(|thing| thing.name == CLAPPER.name)
+    };
+    hands.waits_until("his things are in it", has_it);
+    let name = hands.app.world().resource::<Wrist>().known.name.clone();
+    assert!(name.is_some_and(|name| !name.is_empty()));
+    let menus = |hands: &Hands| {
+        let menus = &hands.app.world().resource::<Menus>().0;
+        let page = menus.page().map(ToString::to_string);
+        let is_at_a_thing = menus.focus().and_then(wrist::thing_of).is_some();
+        (page.unwrap_or_default(), is_at_a_thing)
+    };
+    for _ in 0..5 {
+        if menus(&hands).0 != "page misc" {
+            hands.presses(KeyCode::PageDown);
+        }
+    }
+    for _ in 0..12 {
+        if !menus(&hands).1 {
+            hands.presses(KeyCode::ArrowDown);
+        }
+    }
+    assert_eq!(menus(&hands), ("page misc".to_owned(), true));
+    hands.presses(KeyCode::KeyQ);
+    hands.waits_until("it is dropped", |app| !has_it(app));
+    assert_eq!(carries(&hands, CLAPPER.local()), 0);
+    hands.presses(KeyCode::Tab);
+    assert!(Hands::is_in(&hands.app, ""));
+    // It keeps nothing while it is closed.
+    assert_eq!(hands.app.world().resource::<Wrist>().known.things, []);
 }
 
 #[test]

@@ -68,7 +68,7 @@ The menus are made up by `nvdata-testkit` and as large as the limits of `nvdata-
 
 ## What it takes from the claims
 
-The claims are those of [the spec](../../specs/menus/menu-files.md). `tests/claims.rs` has one test for each from C6 to C24, and for C45 to C48, C50 and C53 to C55, which are counts over the files of the games.
+The claims are those of [the spec](../../specs/menus/menu-files.md). `tests/claims.rs` has one test for each from C6 to C24, and for C45 to C48, C50, C53 to C55, C62 and C63, which are counts over the files of the games.
 
 | Claim | Where |
 | --- | --- |
@@ -82,6 +82,7 @@ The claims are those of [the spec](../../specs/menus/menu-files.md). `tests/clai
 | C53 (what a condition decides about) | `Machine::run` in `src/settle.rs` |
 | C54 (yes is 1 and no is 0) | `src/value.rs` |
 | C55 (one of a series of traits) | `Maker::series` in `src/pattern.rs`, `Machine` in `src/settle.rs` |
+| C62 (the font of a text that names none) | `standard` in `src/names.rs`, `src/look.rs` |
 | C48 | `TileTree::set_of_the_screen` in `src/tree.rs` |
 | C23 | `nvdata-menu` |
 | C24, C27 | `src/tree.rs` |
@@ -93,6 +94,7 @@ Each stands in one place, so a measurement changes one line.
 | Guess | Where |
 | --- | --- |
 | A value means yes when it is any number but 0 (C41) | `Value::holds` |
+| A text that is no number, such as the name of a key, means yes (C63) | `Value::holds` |
 | A division by zero, a number that is too large, and a step that reads a tile which is not there leave the value as it was. A tile that is not there does not hold as a condition | `apply` in `src/value.rs`, `Machine` in `src/settle.rs` |
 | `io()` means the menu itself for a trait that the file writes there, and else what a script set (C45) | `find_tile` in `src/link.rs` |
 | `floor`, `ceil`, `round` and `abs` do nothing with their content (C46) | `apply` |

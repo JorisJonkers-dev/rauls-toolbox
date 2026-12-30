@@ -8,6 +8,7 @@ use bevy::image::Image;
 use nvdata_font::Sheet;
 use wgpu_types::TextureFormat;
 
+use super::shade::shaded;
 use super::{ConvertCtx, Converter};
 use crate::texture::{Edges, TextureKind, image};
 
@@ -47,7 +48,10 @@ impl Converter for LettersConverter {
 
     fn convert(bytes: &[u8], ctx: &ConvertCtx<TextureKind>) -> Result<Image, String> {
         let (format, kind) = match ctx.kind {
-            TextureKind::Colour | TextureKind::ColourTo(_) | TextureKind::LargeLetters => {
+            TextureKind::Colour
+            | TextureKind::ColourTo(_)
+            | TextureKind::LargeLetters
+            | TextureKind::Shaded => {
                 let edges = Edges {
                     across: false,
                     down: false,
@@ -77,6 +81,9 @@ impl Converter for LettersConverter {
             )]
             let solid = (solid * 255.0).round() as u8;
             pixel[3] = solid;
+        }
+        if ctx.kind == TextureKind::Shaded {
+            pixels = shaded(pixels, sheet.width as usize);
         }
         Ok(image(kind, sheet.width, sheet.height, 1, format, pixels))
     }
@@ -114,6 +121,16 @@ mod tests {
             image.data.map(|data| data.len()),
             Some(9 * (sheet.len() - 8))
         );
+    }
+
+    #[test]
+    fn over_a_place_they_have_a_shade_and_as_many_pixels() {
+        let sheet = FontMaker::new("made_up").sheet();
+        let [plain, shaded] = [TextureKind::Colour, TextureKind::Shaded]
+            .map(|kind| convert(&sheet, kind).unwrap().data.unwrap());
+        let seen = |all: &[u8]| all.chunks(4).filter(|pixel| pixel[3] > 0).count();
+        assert_eq!(plain.len(), shaded.len());
+        assert!(seen(&shaded) > seen(&plain));
     }
 
     #[test]

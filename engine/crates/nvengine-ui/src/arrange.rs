@@ -134,6 +134,9 @@ pub struct Placed {
     /// It is only as high as what is in it, never higher than its place, and stands at this end of it. Nothing: it is as
     /// high as its place.
     pub snug: Option<Side>,
+    /// It is one of the buttons that stand beside each other, each as high as a row. A text among them is the one where the player
+    /// is, and gets a frame.
+    pub in_a_row: bool,
     /// What lies outside of this is not seen.
     pub clip: Option<Rect>,
     /// Nothing of it is drawn, because the decoration at its place is all there is to see of it, as in a menu file. The
@@ -384,6 +387,20 @@ pub enum Drawn {
     Turns(Vec<Picture>, Duration, Duration),
     /// Words that belong to no part.
     Words(String, Letters),
+    /// Things that go past as the player turns, such as the letters of a compass.
+    Band(Band),
+}
+
+/// A band that goes around the player, seen through its place as through a window. What draws moves it by itself when he turns,
+/// so that nothing is laid out anew for that.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Band {
+    /// What is on it. Each place is counted from where the band begins, in the north, and from the upper end of the window.
+    pub things: Vec<(Rect, Drawn)>,
+    /// How long it is once around. The window is never wider.
+    pub whole: f32,
+    /// How far from the left end of the window the direction is in which he looks.
+    pub ahead: f32,
 }
 
 /// Where each part of a menu stands, how it looks, and what else is drawn.

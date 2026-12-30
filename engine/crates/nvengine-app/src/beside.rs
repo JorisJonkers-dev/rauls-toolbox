@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! What stands beside the world while the player plays: the point in the middle, the line about the thing in front of him,
-//! and short notes about what happened.
+//! What stands beside the world while the player plays: how he is, where he looks, the thing in front of him, and short notes
+//! about what happened.
 //!
-//! It is the stand-in for the display of the original. When the menu file of the game that has the display is shown, that
-//! takes the place of [`draw`], and [`front`] and [`notes`] go on saying what there is.
+//! [`front`] and [`notes`] find out what there is, and [`draw`] tells it to the display, which `nvengine-ui-bevy` draws out of
+//! the menu file of the game or in our own look.
 
 mod draw;
 mod front;
@@ -18,6 +18,8 @@ use nvengine_loop::{Stage, follow};
 use nvengine_ui_bevy::MenuSystems;
 
 use nvsim_world::rows::reference::ReferenceRow;
+
+use crate::rest::rest;
 
 pub use front::{Front, InFront, USE};
 pub use let_fall::LetFallPlugin;
@@ -40,7 +42,7 @@ impl Plugin for FrontPlugin {
                     front::use_it.after(Stage::Input).before(Stage::Step),
                     (front::keep, front::find, notes::hear, notes::pass)
                         .chain()
-                        .after(MenuSystems::Follow)
+                        .after(rest)
                         .before(MenuSystems::Draw)
                         .in_set(Stage::Present),
                 ),
@@ -56,7 +58,14 @@ impl Plugin for DrawBesidePlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(
             Update,
-            draw::draw.after(MenuSystems::Draw).in_set(Stage::Present),
+            (
+                // After the thing in front and the notes were found, and before the display is drawn.
+                (draw::tell, draw::look)
+                    .after(notes::pass)
+                    .before(MenuSystems::Draw),
+                draw::draw.after(MenuSystems::Draw),
+            )
+                .in_set(Stage::Present),
         );
     }
 }

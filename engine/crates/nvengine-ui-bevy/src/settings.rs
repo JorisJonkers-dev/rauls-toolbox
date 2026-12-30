@@ -24,6 +24,13 @@ pub const SPINNER: SettingKey<String> = SettingKey::new("ui.loading-spinner");
 /// Whether the loading screen says how to play.
 pub const HINTS: SettingKey<bool> = SettingKey::new("ui.loading-hints");
 
+/// How solid the display while playing is, in percent. At nothing there is none.
+pub const SOLID: SettingKey<i64> = SettingKey::new("ui.display-solid");
+/// Whether a soft dark shade lies behind the display.
+pub const SHADE: SettingKey<bool> = SettingKey::new("ui.display-shade");
+/// Whether there is a crosshair.
+pub const CROSSHAIR: SettingKey<bool> = SettingKey::new("ui.crosshair");
+
 /// The word for what the game says, and its mods.
 const OF_THE_GAME: &str = "auto";
 /// The word for a look that leans on the original menus of the game that is played.
@@ -42,7 +49,7 @@ const FACES: [(&str, WhichFace); 3] = [
     ("ours", WhichFace::Ours),
 ];
 
-pub fn defs() -> [SettingDef; 8] {
+pub fn defs() -> [SettingDef; 11] {
     let looks: Vec<_> = [OF_THE_GAME]
         .into_iter()
         .chain([LIKE_THE_ORIGINAL])
@@ -112,6 +119,27 @@ pub fn defs() -> [SettingDef; 8] {
             HINTS,
             "Loading screen hints",
             "Shows hints on how to play while a place loads.",
+            true,
+        ),
+        // The first value is that of the original: `[documented]`, C27 of `specs/menus/start-pause-settings.md`.
+        SettingDef::number(
+            SOLID,
+            "HUD opacity",
+            "How solid the HUD is, in percent. At 0 it is hidden.",
+            0..=100,
+            80,
+        ),
+        SettingDef::switch(
+            SHADE,
+            "HUD shadow",
+            "Puts a soft shadow behind the HUD, so that it can be read over bright ground.",
+            false,
+        )
+        .graphics_addition(),
+        SettingDef::switch(
+            CROSSHAIR,
+            "Crosshair",
+            "Shows the crosshair in the middle of the screen.",
             true,
         ),
     ]

@@ -13,9 +13,10 @@
 use bevy::app::{App, Plugin, Update};
 use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::system::{Local, Res, ResMut};
-use nvengine_audio::Sounds;
+use nvengine_audio::{SoundSystems, Sounds};
 use nvengine_input::send;
 use nvengine_loop::{Frame, RunningGame, Stage};
+use nvengine_render::SceneSystems;
 use nvengine_ui::screens::conversation;
 use nvengine_ui::screens::pause::Company;
 use nvengine_ui::{MenuId, Owner};
@@ -32,7 +33,10 @@ impl Plugin for RestPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(
             Update,
-            rest.after(MenuSystems::Follow).in_set(Stage::Present),
+            rest.after(MenuSystems::Settle)
+                .before(SceneSystems)
+                .before(SoundSystems)
+                .in_set(Stage::Present),
         );
     }
 }
@@ -52,7 +56,7 @@ fn is_in_a_menu(menus: &Menus) -> bool {
 
 /// Says to the simulation what is so now, when it knows something else: also after a load, because a save that was made
 /// in the pause has the pause in it.
-fn rest(
+pub(crate) fn rest(
     menus: Res<'_, Menus>,
     playing: Res<'_, Playing>,
     frame: Res<'_, Frame>,

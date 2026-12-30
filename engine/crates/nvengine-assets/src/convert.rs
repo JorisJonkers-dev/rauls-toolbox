@@ -11,6 +11,7 @@ mod kf;
 mod material;
 mod nif;
 mod segments;
+mod shade;
 mod skeleton;
 mod skin;
 

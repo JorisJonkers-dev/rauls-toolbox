@@ -7,7 +7,7 @@ use std::fmt;
 use std::fs::File;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use nvdata_records::table::{
     Limits, LoadedTable, Problem, TableLoader, scan_plugin, unreadable_plugin,
@@ -22,6 +22,7 @@ use nvsim_game::{GameTable, Setup, Simulation, StartError, ValueNames};
 use nvsim_time::FirstDay;
 
 use crate::models::{ModelFiles, Opened};
+use crate::records::Records;
 
 /// The plugins of a launch plan: their order, and the file of each.
 ///
@@ -33,6 +34,8 @@ pub struct PluginFiles {
     files: HashMap<PluginKey, PathBuf>,
     /// What holds a body is in the models.
     models: Arc<ModelFiles>,
+    /// What the records say for the player. It is read with the first game that starts.
+    said: Arc<OnceLock<Arc<Records>>>,
     played: &'static Played,
 }
 
@@ -117,6 +120,7 @@ impl PluginFiles {
             order,
             files,
             models: Arc::new(ModelFiles::of(folders, archives)),
+            said: Arc::default(),
             played,
         })
     }
@@ -203,11 +207,20 @@ impl PluginFiles {
         };
         let open = |plugin: &_| self.open(plugin);
         let (simulation, forms) = Simulation::start_as(&self.table(), setup, open)?;
+        let describe = || Arc::new(self.describe(&records, &schema));
+        self.said.get_or_init(describe);
         let models = Arc::clone(&self.models);
         let simulation = simulation.with_models(move |path| models.read(path));
         let records = records.problems.into_iter().map(PluginProblem::Records);
         let forms = forms.into_iter().map(PluginProblem::Form);
         Ok((simulation, records.chain(forms).collect()))
+    }
+
+    /// What the plugins say about things, people and places for the player: their names, what they are worth and what they look
+    /// like in a menu. It is read when a game [starts](Self::start), and before the first one there is nothing.
+    #[must_use]
+    pub fn said(&self) -> Option<Arc<Records>> {
+        self.said.get().cloned()
     }
 
     /// Every version of every record. One file is open at a time.
@@ -311,6 +324,112 @@ mod tests {
         // What was written while the game ran wins over every mod.
         write_file(root.path(), "overwrite/DOORS.esp", &at(5.0));
         assert_eq!(started(&plan(&root, &names)).0[2], place(2, 5.0));
+    }
+
+    #[test]
+    fn the_records_say_what_a_player_reads_of_things_and_the_last_plugin_counts() {
+        let root = TempDir::new("engine-plugins-said");
+        let named = |kind, local, name: &[u8]| RecordSpec::new(kind, local).sub(b"FULL", name);
+        // A thing is worth 7 and weighs 1.5, and the other kinds have the two numbers elsewhere.
+        let both = [7_i32.to_le_bytes(), 1.5_f32.to_le_bytes()].concat();
+        let whole = |number: u32| number.to_le_bytes();
+        let half = 0.5_f32.to_le_bytes();
+        let kinds = GroupSpec::top(b"MISC");
+        let cup = named(b"MISC", 0x20, b" A cup \0").sub(b"DATA", &both);
+        let cup = cup.sub(b"ICON", b"made up\\cup.dds\0");
+        let drink = named(b"ALCH", 0x21, b"A drink\0").sub(b"DATA", &half);
+        let drink = drink.sub(b"ENIT", &[whole(12).to_vec(), vec![0; 16]].concat());
+        let value = named(b"AVIF", 0x22, b"Walking\0").sub(b"EDID", b"AVWalking\0");
+        let value = value.sub(b"DESC", b"How well somebody walks.\0");
+        let nobody = RecordSpec::new(b"DOOR", 0x23);
+        let records = [cup, drink, value, nobody];
+        let first = records.into_iter().fold(kinds, GroupSpec::record);
+        write_file(
+            root.path(),
+            "game/Base.esm",
+            &PluginFile::new().group(first).build(),
+        );
+        let other = GroupSpec::top(b"MISC").record(named(b"MISC", 0x20, b"A mug\0"));
+        let other = PluginFile::new().master("Base.esm").group(other);
+        write_file(root.path(), "mod/Mug.esp", &other.build());
+
+        let said = |names: &[&str]| {
+            let plugins = PluginFiles::find(&plan(&root, names)).unwrap();
+            assert!(plugins.said().is_none());
+            let copy = plugins.clone();
+            plugins.start(Vec::new(), Grants::new()).unwrap();
+            copy.said().unwrap()
+        };
+        let all = said(&["Base.esm"]);
+        let numbers = |local| {
+            let one = &all[&id(0, local)];
+            (&*one.name, one.value, one.weight)
+        };
+        assert_eq!(numbers(0x20), ("A cup", Some(7), Some(1.5)));
+        assert_eq!(numbers(0x21), ("A drink", Some(12), Some(0.5)));
+        assert_eq!(numbers(0x22), ("Walking", None, None));
+        assert_eq!(
+            all[&id(0, 0x20)].picture.as_deref(),
+            Some("made up\\cup.dds")
+        );
+        let walking = &all[&id(0, 0x22)];
+        assert_eq!(walking.id.as_deref(), Some("AVWalking"));
+        assert_eq!(walking.about.as_deref(), Some("How well somebody walks."));
+        assert_eq!(all.len(), 3);
+
+        let all = said(&["Base.esm", "Mug.esp"]);
+        assert_eq!(&*all[&id(0, 0x20)].name, "A mug");
+    }
+
+    #[test]
+    fn the_records_say_what_nobody_has_in_a_list_and_what_a_map_shows() {
+        let root = TempDir::new("engine-plugins-maps");
+        // The marks are the second number of what a thing to wear has for its place on the body.
+        let worn = |local, marks: u8| {
+            let body = [vec![0; 4], vec![marks, 0, 0, 0]].concat();
+            RecordSpec::new(b"ARMO", local)
+                .sub(b"FULL", b"A hat\0")
+                .sub(b"BMDT", &body)
+        };
+        let things = [worn(0x20, 0), worn(0x21, 0x40)];
+        let things = things
+            .into_iter()
+            .fold(GroupSpec::top(b"ARMO"), GroupSpec::record);
+        // From the cell 2 to the west and 1 to the north, to the one 2 to the east and 3 to the south.
+        let corners = [-2_i16, 1, 2, -3].map(i16::to_le_bytes).concat();
+        let corners = [vec![0; 8], corners].concat();
+        let twice = [2.0_f32, 4096.0, 0.0].map(f32::to_le_bytes).concat();
+        let land = |local| RecordSpec::new(b"WRLD", local).sub(b"FULL", b"A land\0");
+        let own = land(0x30).sub(b"MNAM", &corners).sub(b"ONAM", &twice);
+        let of_another = land(0x31)
+            .sub(b"WNAM", &0x30_u32.to_le_bytes())
+            .sub(b"PNAM", &0x04_u16.to_le_bytes());
+        let none = land(0x32).sub(b"WNAM", &0x30_u32.to_le_bytes());
+        let flat = land(0x33).sub(b"MNAM", &[0; 16]);
+        let lands = [own, of_another, none, flat];
+        let lands = lands
+            .into_iter()
+            .fold(GroupSpec::top(b"WRLD"), GroupSpec::record);
+        let file = PluginFile::new().group(things).group(lands);
+        write_file(root.path(), "game/Base.esm", &file.build());
+
+        let plugins = PluginFiles::find(&plan(&root, &["Base.esm"])).unwrap();
+        let copy = plugins.clone();
+        plugins.start(Vec::new(), Grants::new()).unwrap();
+        let all = copy.said().unwrap();
+        assert_eq!(
+            [0x20, 0x21].map(|at| all[&id(0, at)].is_hidden),
+            [false, true]
+        );
+        let map = all[&id(0, 0x30)].map.expect("it has a map");
+        assert_eq!(map.sides, [-8192.0, 4096.0, 8192.0, -12288.0]);
+        // The middle of the picture, and a place that is moved by a cell after it is made twice as far.
+        assert_eq!(map.share([-2048.0, -2048.0]), [0.5, 0.5]);
+        assert_eq!(map.share([-6144.0, 2048.0]), [0.0, 0.0]);
+        let of = |local| (all[&id(0, local)].map.is_some(), all[&id(0, local)].map_of);
+        assert_eq!(of(0x31), (false, Some(id(0, 0x30))));
+        assert_eq!(of(0x32), (false, None));
+        assert_eq!(of(0x33), (false, None));
     }
 
     #[test]

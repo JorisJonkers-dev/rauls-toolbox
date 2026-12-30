@@ -15,6 +15,7 @@ fn shows(cut: Cut) -> Shows {
         size: [100.0, 50.0],
         unit: 2.0,
         turn: None,
+        shaded: false,
     }
 }
 

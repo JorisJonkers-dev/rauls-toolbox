@@ -19,8 +19,8 @@ const MOST_LINES: usize = 100;
 impl Play {
     /// The game of a launch plan, which begins there. The plugins are looked for now, and read when the player begins.
     ///
-    /// People look as their records say, and whoever wants somebody to look otherwise puts their files in. What nobody reads
-    /// from the records yet is missing in it: things and people have no names.
+    /// People look as their records say, and whoever wants somebody to look otherwise puts their files in. Things, people and
+    /// places have the names of their records.
     ///
     /// # Errors
     ///
@@ -33,10 +33,11 @@ impl Play {
             name: played.name.to_owned(),
             files: files_of(plan),
             inis: plan.inis.iter().map(PathBuf::from).collect(),
-            starts: starts(plugins),
+            starts: starts(plugins.clone()),
             enters,
             people: FilesOfPeople::default(),
             names: Names::default(),
+            plugins: Some(plugins),
             settings: None,
             chosen: plan.setting_overrides.clone(),
             saves: PathBuf::from(&plan.saves_folder),

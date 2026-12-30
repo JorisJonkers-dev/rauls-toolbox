@@ -30,6 +30,7 @@ use nvsim_actors::commands::use_;
 use nvsim_actors::{ActorCommand, REACH};
 use nvsim_core::Forms;
 use nvsim_items::CARRIED;
+use nvsim_world::forms::reference;
 use nvsim_world::rows::reference::ReferenceRow;
 
 use crate::Names;
@@ -39,6 +40,8 @@ pub const USE: &str = "play.use";
 
 /// The records of people.
 const PERSON: [u8; 4] = *b"NPC_";
+/// The records of doors.
+const DOOR: [u8; 4] = *b"DOOR";
 
 /// The action. Its keys are a choice of this engine.
 pub fn action() -> ActionDef {
@@ -57,8 +60,10 @@ pub struct InFront(pub Option<Front>);
 pub struct Front {
     /// The reference.
     pub thing: FormId,
-    /// What the line says.
-    pub line: String,
+    /// What using it does.
+    pub does: &'static str,
+    /// What it is called. It can be empty.
+    pub name: String,
     /// Whether using it is a crime.
     pub is_owned: bool,
 }
@@ -68,13 +73,17 @@ pub struct Front {
 // state: presentation
 pub struct Usable(Things);
 
-/// What a player does with a reference of this object, or nothing.
-fn using(forms: Forms<'_>, base: FormId) -> Option<Using> {
+/// What a player does with this reference of this object, or nothing.
+///
+/// A door that leads nowhere is none of them: the simulation cannot open it yet (#616).
+fn using(forms: Forms<'_>, thing: FormId, base: FormId) -> Option<Using> {
     let kind = forms.record_kind(base)?.signature();
     if kind == PERSON {
         Some(Using::Talk)
     } else if CARRIED.contains(&kind) {
         Some(Using::Take)
+    } else if kind == DOOR && reference::find(forms, thing)?.door.is_some() {
+        Some(Using::Open)
     } else {
         None
     }
@@ -98,7 +107,7 @@ pub fn keep(
             usable.0.put(*id, None);
         }
         let there = delta.added.iter().chain(&delta.changed);
-        for (id, row) in there.filter(|(_, row)| using(forms, row.base).is_some()) {
+        for (id, row) in there.filter(|(id, row)| using(forms, *id, row.base).is_some()) {
             let spot = |space| Spot::of(space, row.position.xyz());
             let space = row.space.filter(|_| !row.is_disabled);
             usable.0.put(*id, space.and_then(spot));
@@ -139,7 +148,7 @@ impl Around<'_> {
             let row = self.references.current(id)?;
             let far = Vec3::from(row.position.xyz()).distance(feet.into());
             // The cells around have many things, and only for the few in reach somebody looks for the record.
-            let using = (far <= reach).then(|| using(forms, row.base))??;
+            let using = (far <= reach).then(|| using(forms, id, row.base))??;
             Some((id, row.clone(), using, far))
         });
         there.collect()
@@ -165,11 +174,11 @@ impl Around<'_> {
 }
 
 /// How high a thing is of which this is done, and how far from its middle it is still hit, in metres. A rough size for
-/// all of them.
+/// all of them. The place of a door can be at the edge on which it turns, so it is hit from farther away.
 const fn size_of(using: Using) -> (f32, f32) {
     match using {
         Using::Talk => (1.7, 0.35),
-        Using::Open => (2.0, 0.6),
+        Using::Open => (2.0, 0.9),
         Using::Take | Using::Use => (0.2, 0.3),
     }
 }
@@ -218,11 +227,11 @@ pub fn find(around: Around<'_>, menus: Res<'_, Menus>, mut front: ResMut<'_, InF
             reach: REACH,
         };
         let before = front.0.as_ref().map(|front| front.thing);
-        let model = in_front::menu(menus.0.texts(), Some(&looked_at), before)?;
-        let line = model.nodes.into_iter().next()?.fallback;
+        let (does, name) = in_front::using(menus.0.texts(), Some(&looked_at), before)?;
         Some(Front {
             thing,
-            line,
+            does,
+            name,
             is_owned: looked_at.is_owned,
         })
     });
@@ -249,7 +258,41 @@ pub fn use_it(acts: Res<'_, Acts>, front: Res<'_, InFront>, game: Option<ResMut<
 
 #[cfg(test)]
 mod tests {
+    use nvdata_testkit::plugin_file::RecordSpec;
+    use nvsim_core::Grants;
+    use nvsim_game::{Setup, Simulation};
+    use nvsim_testkit::{Plugins, id, placed, schema};
+
     use super::*;
+
+    #[test]
+    fn a_door_can_be_used_when_it_leads_somewhere() {
+        // The other door, and where one comes out: a place, a turn and marks.
+        let way = [&0x31_u32.to_le_bytes()[..], &[0; 28]].concat();
+        let records = [
+            RecordSpec::new(b"DOOR", 0x20),
+            RecordSpec::new(b"STAT", 0x21),
+            placed(0x30, 0x20, [0.0; 3]).sub(b"XTEL", &way),
+            placed(0x31, 0x20, [0.0; 3]),
+            placed(0x32, 0x21, [0.0; 3]).sub(b"XTEL", &way),
+        ];
+        let plugins = Plugins::new(&[("Base.esm", &[], &records)]);
+        let setup = Setup {
+            order: plugins.order().clone(),
+            records: plugins.records(),
+            schema: schema(),
+            mods: Vec::new(),
+            grants: Grants::new(),
+            systems: Vec::new(),
+        };
+        let started = Simulation::start(setup, |plugin| plugins.open(plugin));
+        let game = RunningGame::new(started.unwrap().0);
+        let forms = game.world().stores().forms();
+        let using = |thing, base| using(forms, id(0, thing), id(0, base));
+        assert_eq!(using(0x30, 0x20), Some(Using::Open));
+        assert_eq!(using(0x31, 0x20), None);
+        assert_eq!(using(0x32, 0x21), None);
+    }
 
     #[test]
     fn a_look_passes_a_person_where_it_comes_nearest() {

@@ -9,6 +9,8 @@ use nvengine_app::EnginePlugins;
 use nvengine_assets::AssetPlugins;
 use nvengine_looks::{Looks, LooksPlugins};
 use nvengine_settings::Settings;
+use nvengine_ui::PlayerId;
+use nvengine_ui_bevy::MenusPlugin;
 use nvengine_wgpu_screen::ScreenPlugins;
 
 /// A folder needs no code here. It registers its settings, and what is wrong with a line of it is told by name.
@@ -16,8 +18,11 @@ use nvengine_wgpu_screen::ScreenPlugins;
 fn every_setting_that_a_look_names_is_declared_and_takes_the_value() {
     let mut app = App::new();
     // A folder can have a shader or a small table, which are files for the engine.
+    let menus = MenusPlugin {
+        player: PlayerId(0),
+    };
     app.add_plugins((TaskPoolPlugin::default(), EnginePlugins, AssetPlugins))
-        .add_plugins((LooksPlugins, ScreenPlugins));
+        .add_plugins((LooksPlugins, ScreenPlugins, menus));
     let settings = app.world().resource::<Settings>();
     let table = app.world().resource::<Looks>().table();
     let faults = table.faults(settings);

@@ -114,14 +114,14 @@ pub struct InFront<'a> {
     pub reach: f32,
 }
 
-/// The line about the thing in front of the player, or nothing when nothing there can be used. `before` is the
-/// thing that the line was about in the frame before.
+/// What using the thing in front of the player does and its name, or nothing when nothing there can be used. The name can be
+/// empty. `before` is the thing that this was about in the frame before.
 #[must_use]
-pub fn menu(
+pub fn using(
     texts: &Texts,
     in_front: Option<&InFront<'_>>,
     before: Option<FormId>,
-) -> Option<UiModel> {
+) -> Option<(&'static str, String)> {
     let thing = in_front?;
     let within = if before == Some(thing.thing) {
         thing.reach
@@ -139,7 +139,19 @@ pub fn menu(
         Using::Open => texts.use_open,
         Using::Use => texts.use_it,
     };
-    let name = short(thing.name);
+    Some((does, short(thing.name)))
+}
+
+/// The line about the thing in front of the player, or nothing when nothing there can be used. `before` is the
+/// thing that the line was about in the frame before.
+#[must_use]
+pub fn menu(
+    texts: &Texts,
+    in_front: Option<&InFront<'_>>,
+    before: Option<FormId>,
+) -> Option<UiModel> {
+    let thing = in_front?;
+    let (does, name) = using(texts, in_front, before)?;
     let line = if name.is_empty() {
         does.to_owned()
     } else {

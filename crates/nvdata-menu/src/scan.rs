@@ -88,7 +88,7 @@ impl<'a> Scanner<'a> {
                     name: close[..end].trim(),
                 }));
             } else if rest[1..].starts_with(begins_a_name) {
-                return self.open(rest).map(Some);
+                return self.open(rest, notes).map(Some);
             } else {
                 notes.add(self.file, self.line, Fault::BareMark);
                 return Ok(Some(Piece::Text(self.take(1))));
@@ -96,7 +96,16 @@ impl<'a> Scanner<'a> {
         }
     }
 
-    fn open(&mut self, rest: &'a str) -> Result<Piece<'a>, Why> {
+    fn open(&mut self, rest: &'a str, notes: &mut Notes) -> Result<Piece<'a>, Why> {
+        if let Some(name) = closed_at_once(rest) {
+            notes.add(self.file, self.line, Fault::NoLastMark(name.to_owned()));
+            self.take(1 + name.len());
+            return Ok(Piece::Open {
+                name,
+                attributes: "",
+                empty: false,
+            });
+        }
         let end = end_of_tag(rest)?;
         self.take(end + 1);
         let inside = &rest[1..end];
@@ -130,6 +139,20 @@ pub(crate) fn blank(letter: char) -> bool {
 
 fn begins_a_name(letter: char) -> bool {
     letter.is_ascii_alphabetic() || letter == '_' || letter == ':' || !letter.is_ascii()
+}
+
+/// The name in the tag at the start of `text` when that lacks its last mark and the tag that closes the same element comes right
+/// after it. The game has such a line in its own display while playing, and shows the menu all the same.
+fn closed_at_once(text: &str) -> Option<&str> {
+    let (name, after) = text[1..].split_once("</")?;
+    let is_name =
+        !name.is_empty() && !name.contains(|letter| blank(letter) || "<>/=".contains(letter));
+    (is_name
+        && after
+            .strip_prefix(name)?
+            .trim_start_matches(blank)
+            .starts_with('>'))
+    .then_some(name)
 }
 
 /// The place of the mark that ends the tag at the start of `text`.
@@ -281,7 +304,7 @@ pub(crate) fn letter_of(name: &str) -> Option<char> {
 #[cfg(test)]
 mod tests {
     use super::{Attributes, Piece, Scanner, letters};
-    use crate::problem::{Notes, Why};
+    use crate::problem::{Fault, Notes, Why};
 
     fn scan(text: &str) -> Result<Vec<(u32, Piece<'_>)>, (u32, Why)> {
         let mut scanner = Scanner::new(text, 0);
@@ -321,6 +344,35 @@ mod tests {
             scan("<![CDATA[<a> & </b>]]>"),
             Ok(vec![(1, Piece::Plain("<a> & </b>"))])
         );
+    }
+
+    #[test]
+    fn an_element_that_is_closed_at_once_may_lack_the_last_mark_of_its_tag() {
+        let mut scanner = Scanner::new("<a>\n<b</b><c/></a>", 0);
+        let mut notes = Notes {
+            most: 5,
+            ..Notes::default()
+        };
+        let mut pieces = Vec::new();
+        while let Some(piece) = scanner.next(&mut notes).unwrap() {
+            pieces.push(piece);
+        }
+        let middle = [
+            open("b", "", false),
+            Piece::Close { name: "b" },
+            open("c", "", true),
+        ];
+        assert_eq!(pieces[2..5], middle);
+        let notes: Vec<_> = notes
+            .list
+            .into_iter()
+            .map(|note| (note.line, note.what))
+            .collect();
+        assert_eq!(notes, [(2, Fault::NoLastMark("b".to_owned()))]);
+        // Nothing else says so clearly where the tag ends.
+        for text in ["<b</c>", "<b x</b>", "<b<b></b>", "<b</b", "<b</bc>"] {
+            assert_eq!(scan(text), Err((1, Why::NoEnd)), "{text}");
+        }
     }
 
     #[test]
