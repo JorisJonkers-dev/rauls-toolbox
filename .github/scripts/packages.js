@@ -75,7 +75,7 @@ function unoptimised(metadata) {
   }
   // No job prints a backtrace, and a panic names its file and line without debug information.
   return ['[profile.ci]', 'debug = 0', '', '[profile.ci.package]',
-    ...ours.map((name) => `${name}.opt-level = ${OPTIMISED.includes(name) ? 1 : 0}`)].join('\n');
+    ...ours.map((name) => `${name}.opt-level = ${OPTIMISED.includes(name) || name.startsWith("nvengine") ? 1 : 0}`)].join('\n');
 }
 
 module.exports = { namedPackages, divide, cargoArguments, unoptimised, OPTIMISED };
