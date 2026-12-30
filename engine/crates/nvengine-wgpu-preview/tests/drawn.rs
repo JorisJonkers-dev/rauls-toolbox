@@ -127,6 +127,17 @@ fn changes(part: usize) {
         let (all, other) = (before.pixels().count(), differ(&before, &after, by));
         if other * 100 < all {
             same.push(format!("{option}: {other} of {all} pixels"));
+            for (name, picture) in [("before", &before), ("after", &after)] {
+                let hex: String = picture
+                    .pixels()
+                    .flat_map(|(_, one)| [one[0], one[1], one[2]])
+                    .map(|n| format!("{n:02x}"))
+                    .collect();
+                println!("TRIAL {option} {name} {}", picture.pixels().count());
+                for line in hex.as_bytes().chunks(6000) {
+                    println!("PIXELS {}", std::str::from_utf8(line).unwrap());
+                }
+            }
         }
         page.puts_back(&option);
     }
