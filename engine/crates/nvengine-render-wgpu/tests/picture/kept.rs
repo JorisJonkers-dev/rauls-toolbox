@@ -130,14 +130,17 @@ pub fn over_a_border(shown: &mut Shown) {
     shown.app.world_mut().remove_resource::<EachFrame>();
 }
 
-/// Whether two pictures show the same. A card may round a colour to the step beside it: with Metal a few pixels are one off between
-/// two pictures of the same place, also when both have new bindings.
+/// Whether two pictures show the same. A card may round a colour to the step beside it: with Metal up to six pixels were one off
+/// between two pictures of the same place, also when both had new bindings. One in a thousand may be.
 fn look_alike(one: &Picture, other: &Picture) -> bool {
-    let mut pairs = one.pixels().zip(other.pixels());
-    pairs.all(|((_, one), (_, other))| {
-        let mut parts = one.iter().zip(other);
-        parts.all(|(one, other)| one.abs_diff(other) <= 1)
-    })
+    let all = one.pixels().count();
+    let mut off = 0;
+    let are_close = one.pixels().zip(other.pixels()).all(|(one, other)| {
+        off += usize::from(one != other);
+        let mut parts = one.1.iter().zip(other.1);
+        one.0 == other.0 && parts.all(|(one, other)| one.abs_diff(other) <= 1)
+    });
+    are_close && all == other.pixels().count() && off * 1000 <= all
 }
 
 /// While things only move and the camera turns nothing is made. Gives whether anything is made at all, which it is not when the
