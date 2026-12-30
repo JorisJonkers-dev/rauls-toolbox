@@ -99,6 +99,16 @@ fn wait_for_the_screen(settings: Res<'_, Settings>, mut windows: Query<'_, '_, &
     }
 }
 
+/// From now on the program waits for the card after it has a few frames, whether it draws beside the game or after it.
+/// A picture in memory needs it: nothing else would stop the frames from piling up before the card, and each of them
+/// keeps its memory until the card is done with it. A card without a graphics chip is slower than the program, so the
+/// frames would take all the memory of the machine.
+pub fn keep_the_card_near(app: &mut App) {
+    if let Some(drawing) = app.get_sub_app_mut(RenderApp) {
+        drawing.insert_resource(Given::default());
+    }
+}
+
 /// From now on another thread draws while the game goes on, as in a window. It changes nothing when that is so already, and when the
 /// app draws nothing.
 ///
