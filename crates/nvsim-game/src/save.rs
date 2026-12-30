@@ -22,7 +22,7 @@ impl Simulation {
     /// Turns the ids of this game into keys and back, for whoever writes a form for another program.
     #[must_use]
     pub fn keys(&self) -> SessionKeys<'_> {
-        SessionKeys::new(&self.loader.order)
+        SessionKeys::new(self.order())
     }
 
     /// The present state as a save, which is a copy: the game can go on while it is written. It is the state at the end
@@ -33,7 +33,7 @@ impl Simulation {
     /// Returns [`SaveError::TooLarge`] when a section has more bytes than a save can hold, and
     /// [`SaveError::UnknownForm`] when a store has a form of no plugin, which is a fault in the code.
     pub fn save(&self) -> Result<SaveFile, SaveError> {
-        let keys = SessionKeys::new(&self.loader.order);
+        let keys = SessionKeys::new(self.order());
         let mut save = self.asleep.clone();
         save.header = SaveHeader {
             tick: self.sim.world().tick().0,
@@ -106,7 +106,8 @@ impl Simulation {
         shards: &ShardMap,
         snapshot: &ShardSnapshot,
     ) -> Result<RepairReport, SaveError> {
-        let keys = SessionKeys::new(&self.loader.order);
+        let loader = Arc::clone(&self.loader);
+        let keys = SessionKeys::new(&loader.plugins.order);
         self.sim.repair(shards, snapshot, &keys)
     }
 
