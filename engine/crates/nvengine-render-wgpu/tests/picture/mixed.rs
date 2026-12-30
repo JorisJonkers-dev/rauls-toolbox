@@ -288,7 +288,7 @@ pub fn one_side_and_two(shown: &mut Shown) {
             assert!(seen.abs_diff_eq(expected, 0.012), "{at}: {seen}");
         }
         // The sheets are of one kind, and the glass is of another one.
-        if parts > 0 && cfg!(not(target_vendor = "apple")) {
+        if parts > 0 && has_lists(shown) {
             assert!(work.mixed <= 2);
         }
         let mut under = |shadow| {

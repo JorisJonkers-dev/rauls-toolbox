@@ -7,7 +7,7 @@
 
 use std::time::Duration;
 
-use bevy::camera::visibility::ViewVisibility;
+use bevy::camera::visibility::{NoCpuCulling, ViewVisibility};
 use bevy::ecs::change_detection::{DetectChanges, Tick};
 use bevy::ecs::component::Component;
 use bevy::ecs::query::With;
@@ -232,13 +232,22 @@ fn meshes(shown: &mut Shown) -> [usize; 2] {
     [all.len(), all.iter().filter(|is_seen| **is_seen).count()]
 }
 
+/// Whether the card finds out what is seen. Then every mesh counts as seen for the processor. Otherwise, as with Direct3D 12, only what
+/// is in the picture does.
+fn card_looks(shown: &mut Shown) -> bool {
+    let world = shown.app.world_mut();
+    let mut left_to_it = world.query_filtered::<(), (With<Mesh3d>, With<NoCpuCulling>)>();
+    left_to_it.iter(world).next().is_some()
+}
+
 /// Whoever leaves the place sees nothing of it in the next one from the first frame on, though it takes some frames until all of its
 /// things are taken away.
 pub fn left_behind(shown: &mut Shown) {
     shown.go(Space::World(id(SLOT, WORLD)), before_them());
     shown.picture();
-    let [_, seen] = meshes(shown);
-    assert!(seen > 5_000, "{seen}");
+    let [there, seen] = meshes(shown);
+    let enough = if card_looks(shown) { 5_000 } else { 3_000 };
+    assert!(there > 5_000 && seen > enough, "{seen} of {there}");
     shown.go(Yard.space(), Yard.stands()[0].camera());
     let _ = Picture::at_once(&mut shown.app);
     let [there, seen] = meshes(shown);

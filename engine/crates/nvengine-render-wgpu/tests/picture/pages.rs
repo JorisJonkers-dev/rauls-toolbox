@@ -25,6 +25,7 @@ use nvsim_world::Space;
 
 use super::Shown;
 use super::light::{in_the_dark, is, light_at};
+use super::many::has_lists;
 use super::world::thing;
 
 /// The slot of the plugin, and what is in it.
@@ -50,6 +51,8 @@ const SIDE: u32 = 96;
 
 /// How many draws the picture of the sheet may take. All tiles are of one kind, and the two with halves too.
 const DRAWS: usize = 2;
+/// How many parts the sheet has: the tiles, and the two with halves. Without lists each of them is a draw.
+const PARTS: usize = (COLUMNS * ROWS) as usize + HALVES.len();
 
 /// Where a tile is. The row after the last one has those with halves.
 #[allow(clippy::cast_precision_loss, reason = "there are a few of them")]
@@ -247,10 +250,14 @@ pub fn odd_sizes(shown: &mut Shown) {
         println!("{work:?}, {lists} lists, {textures} textures on {pages} pages");
         // No two of the sheet can share a page, so there is one for each and a few for the rest of the engine.
         assert!(pages >= 600 && textures >= pages, "{textures} on {pages}");
-        // There each material is drawn by itself: see `InPlace`.
-        if cfg!(not(target_vendor = "apple")) {
+        if has_lists(shown) {
             assert_eq!(lists, 1);
             assert!(work.picture <= DRAWS && work.before <= DRAWS, "{work:?}");
+        } else {
+            // There each material is drawn by itself: see `InPlace`.
+            assert_eq!(lists, 0);
+            assert_eq!(work.picture, PARTS, "{work:?}");
+            assert!(work.before <= DRAWS, "{work:?}");
         }
     });
 }
