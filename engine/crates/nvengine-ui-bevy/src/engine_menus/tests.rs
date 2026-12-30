@@ -14,13 +14,13 @@ use nvengine_ui::{Direction, PlainText, PlayerId, Theme};
 use super::*;
 use crate::menus::MenusPlugin;
 
-struct Player {
-    app: App,
+pub(crate) struct Player {
+    pub(crate) app: App,
     screen: PlainText,
 }
 
 impl Player {
-    fn new(playing: Playing) -> Self {
+    pub(crate) fn new(playing: Playing) -> Self {
         let mut app = App::new();
         app.add_plugins((SettingsPlugins, LoopPlugins, InputPlugins))
             .add_plugins(MenusPlugin {
@@ -37,14 +37,14 @@ impl Player {
         }
     }
 
-    fn opens(&mut self, menu: fn(&mut Menus, &Playing)) -> String {
+    pub(crate) fn opens(&mut self, menu: fn(&mut Menus, &Playing)) -> String {
         let playing = self.app.world().resource::<Playing>().clone();
         menu(&mut self.app.world_mut().resource_mut::<Menus>(), &playing);
         self.after(1)
     }
 
     /// What is on the screen after so many frames.
-    fn after(&mut self, frames: usize) -> String {
+    pub(crate) fn after(&mut self, frames: usize) -> String {
         for _ in 0..frames {
             self.app.update();
         }
@@ -54,7 +54,7 @@ impl Player {
     }
 
     /// Goes down to this part and uses it.
-    fn uses(&mut self, part: &str) -> String {
+    pub(crate) fn uses(&mut self, part: &str) -> String {
         for _ in 0..20 {
             let host = &mut self.app.world_mut().resource_mut::<Menus>().0;
             if host.focus().is_some_and(|focus| focus.as_str() == part) {
@@ -67,7 +67,7 @@ impl Player {
         panic!("{part} is not below");
     }
 
-    fn back(&mut self) -> String {
+    pub(crate) fn back(&mut self) -> String {
         self.app.world_mut().resource_mut::<Menus>().0.back();
         self.after(1)
     }
@@ -83,11 +83,11 @@ fn the_first_screen_leads_to_the_settings_and_back() {
         ..Playing::default()
     });
     let start = player.opens(open_start);
-    assert!(start.starts_with("# Nine Bells\n> [Continue] (cannot be used now)\n"));
+    assert!(start.starts_with("# Nine Bells\n  [Continue] (cannot be used now)\n"));
+    let settings = player.uses("settings");
     assert!(
-        player
-            .uses("settings")
-            .starts_with("# Settings\n> [Gameplay*]")
+        settings.starts_with("# Settings\n  [Gameplay*]"),
+        "{settings}"
     );
     // The step back leads to where one was.
     assert!(player.back().contains("> [Settings]"));

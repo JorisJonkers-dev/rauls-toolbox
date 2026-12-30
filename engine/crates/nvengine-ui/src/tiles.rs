@@ -21,6 +21,7 @@ mod atlas;
 mod colours;
 mod face;
 mod find;
+mod fonts;
 mod letters;
 mod read;
 
@@ -28,22 +29,26 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+use nvdata_menu::{MenuDoc, Source};
 use nvplay_contract::game::Game;
 
 use crate::arrange::{Arrangement, Asked, Faces, Placed};
 use crate::bindings::{Binding, Bindings};
 use crate::model::{MenuId, NodeId, Owner, UiAction, UiModel};
+use crate::outfit::Outfit;
 use crate::parts::button;
 use crate::places::Rect;
+use crate::screens::{load, loading, pause, settings, start};
 
 use face::{Face, TILE};
 
 pub(crate) use art::{Art, Known};
 pub(crate) use face::{Face as FaceOfMenu, Placing, units};
-pub(crate) use read::{menu as read_menu, pieces};
+pub(crate) use read::{menu as read_menu, pieces, shared as read_shared};
 
 pub use atlas::{Atlas, InAtlas};
 pub use colours::palette;
+pub use fonts::{FontFiles, GameFont, GameFonts, Read as FontsRead, StandsIn};
 pub use read::{MenuFiles, NoFile, Refused};
 
 /// Which face the menus of the engine have.
@@ -69,8 +74,18 @@ pub enum Why {
     Tiles(&'static str),
     /// The file has no tile for this part, although the binding names one. A mod can have taken it out.
     Lacks(String),
+    /// The menu reads values that all menus share, and their file gives none. Without them it has no colours.
+    Shared(Refused),
     /// There is no room for what the file does not have.
     NoRoom,
+}
+
+impl Why {
+    /// Whether the player simply has no such file.
+    #[must_use]
+    pub const fn is_no_file(&self) -> bool {
+        matches!(self, Self::File(Refused::NoFile(NoFile::Missing)))
+    }
 }
 
 impl fmt::Display for Why {
@@ -80,12 +95,9 @@ impl fmt::Display for Why {
                 f,
                 "not built yet: nobody knows which tiles {parts} of its parts are"
             ),
-            Self::File(Refused::NoFile(NoFile::Missing)) => f.write_str("file missing"),
-            Self::File(Refused::NoFile(NoFile::Unreadable)) => {
-                f.write_str("the file is there and cannot be read")
-            }
-            Self::File(Refused::Damaged(kind, line)) => {
-                write!(f, "the file is damaged: {kind}, line {line}")
+            Self::File(why) => why.fmt(f),
+            Self::Shared(why) => {
+                write!(f, "the values that all menus share are not there: {why}")
             }
             Self::Tiles(kind) => write!(f, "the file cannot be used: {kind}"),
             Self::Lacks(part) => write!(f, "the file has no tile for the part `{part}`"),
@@ -103,13 +115,26 @@ pub struct Note {
     pub file: String,
     /// Why it has our own face, or nothing when it has that of the file.
     pub why: Option<Why>,
+    /// Whether it has only the look of the file, in our own arrangement.
+    pub is_dressed: bool,
 }
 
 impl fmt::Display for Note {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let Self { menu, file, why } = self;
+        let Self {
+            menu,
+            file,
+            why,
+            is_dressed,
+        } = self;
         match why {
             Some(why) => write!(f, "the menu `{menu}` is our own and not {file}: {why}"),
+            None if *is_dressed => {
+                write!(
+                    f,
+                    "the menu `{menu}` is arranged by us in the look of {file}"
+                )
+            }
             None => write!(f, "the menu `{menu}` comes from {file}"),
         }
     }
@@ -124,19 +149,55 @@ pub(crate) const fn tree_problem(problem: nvsim_menu::TreeProblem) -> &'static s
     }
 }
 
+/// The values that all menus share, when this one reads any.
+pub(crate) fn shared_by<'a, E>(
+    doc: &MenuDoc,
+    shared: Result<&'a MenuDoc, E>,
+) -> Result<Option<&'a MenuDoc>, E> {
+    let mut elements = doc.elements();
+    if elements.any(|element| element.source() == Some(Source::Globals)) {
+        shared.map(Some)
+    } else {
+        Ok(None)
+    }
+}
+
+/// Whether a menu of ours looks as if it were of the game: the settings, the saved games, every question, and the loading screen.
+fn wears(menu: &MenuId) -> bool {
+    let all = [
+        settings::id(),
+        settings::id_of_the_preview(),
+        settings::id_of_question(),
+        load::id(),
+        load::id_of_saves(),
+        load::id_of_save(),
+        load::id_of_question(),
+        load::id_of_name(),
+        load::id_of_new(),
+        start::id_of_question(),
+        pause::id_of_question(),
+        loading::id(),
+    ];
+    all.contains(menu)
+}
+
 /// What is known of the menus.
 #[derive(Debug, Default)]
 struct State {
     which: WhichFace,
     /// The menu files that were read, by their path. A menu that opens again is not read again.
     read: BTreeMap<String, read::Read>,
+    /// The values that they share.
+    shared: Option<read::Read>,
     known: Known,
     /// The menus that are open or were.
     faces: BTreeMap<MenuId, Face>,
+    /// What a menu in our arrangement wears of the file with this name. Nothing: the player has not what it needs for that.
+    outfits: BTreeMap<String, Option<Arc<Outfit>>>,
     /// Why the file of a menu that is open is not used, and on which screen that was.
     refused: BTreeMap<MenuId, (Why, [f32; 2])>,
     /// The last line for each menu.
-    said: BTreeMap<MenuId, Option<Why>>,
+    said: BTreeMap<MenuId, (Option<Why>, bool)>,
     notes: Vec<Note>,
     /// The menus whose added buttons are others than those that they have.
     other_buttons: BTreeSet<MenuId>,
@@ -145,18 +206,22 @@ struct State {
 impl State {
     /// Keeps why a menu does not come from its file, and says it once.
     fn say(&mut self, asked: &Asked<'_>, file: &str, why: Option<&Why>) {
-        let menu = asked.menu;
         if let Some(why) = why {
             let refused = (why.clone(), asked.screen);
-            self.refused.insert(menu.clone(), refused);
+            self.refused.insert(asked.menu.clone(), refused);
         }
-        let why = why.cloned();
-        if self.said.get(menu) != Some(&why) {
-            self.said.insert(menu.clone(), why.clone());
+        self.note(asked.menu, file, why.cloned(), false);
+    }
+
+    fn note(&mut self, menu: &MenuId, file: &str, why: Option<Why>, is_dressed: bool) {
+        let now = (why, is_dressed);
+        if self.said.get(menu) != Some(&now) {
+            self.said.insert(menu.clone(), now.clone());
             self.notes.push(Note {
                 menu: menu.clone(),
                 file: file.to_owned(),
-                why,
+                why: now.0,
+                is_dressed,
             });
         }
     }
@@ -191,6 +256,20 @@ impl FileMenus {
             ours,
             state: Mutex::default(),
         }
+    }
+
+    /// The same menus with these files for the fonts of the game, and with the widths of the free letters that stand in for
+    /// what those lack.
+    #[must_use]
+    pub fn with_fonts(self, files: FontFiles, stands_in: StandsIn) -> Self {
+        self.state().known.fonts = fonts::Read::new(files, stands_in);
+        self
+    }
+
+    /// The fonts that were refused since the last call: the file, and why.
+    #[must_use]
+    pub fn refused_fonts(&self) -> Vec<(String, String)> {
+        std::mem::take(&mut self.state().known.fonts.refused)
     }
 
     fn state(&self) -> MutexGuard<'_, State> {
@@ -284,6 +363,53 @@ impl FileMenus {
         read.or_insert_with_key(|file| read::menu(self.files.as_ref(), file))
     }
 
+    /// A menu in our arrangement and in the look of the file with the settings, as long as the player has the modern look. Nothing
+    /// for a menu that does not wear it, where the player has not the letters for it, and for the settings themselves when a mod
+    /// brings their file.
+    fn in_its_look(&self, asked: &Asked<'_>, state: &mut State) -> Option<Arrangement> {
+        if !asked.theme.modern || !wears(asked.menu) || state.which != WhichFace::Files {
+            return None;
+        }
+        let binding = self.bindings.get(&settings::id())?;
+        let wears = binding.outfit.as_ref()?;
+        let read = self.read(&binding.file, &mut state.read);
+        if read.is_of_a_mod && *asked.menu == settings::id() {
+            return None;
+        }
+        if !state.outfits.contains_key(&binding.file) {
+            let face = self.new_face(binding, state).ok();
+            let mut art = Art {
+                files: self.files.as_ref(),
+                known: &mut state.known,
+            };
+            let outfit = face.and_then(|mut face| face.outfit(binding, wears, asked, &mut art));
+            let outfit = outfit.map(Arc::new);
+            state.outfits.insert(binding.file.clone(), outfit);
+        }
+        let outfit = Arc::clone(state.outfits.get(&binding.file)?.as_ref()?);
+        state.note(asked.menu, &binding.file, None, true);
+        outfit.on(asked, |asked| {
+            if *asked.menu == settings::id() {
+                Some(settings::dressed(asked, &outfit))
+            } else {
+                self.ours.arrange(asked)
+            }
+        })
+    }
+
+    /// The tiles of a menu file as they are when its menu opens.
+    fn new_face(&self, binding: &Arc<Binding>, state: &mut State) -> Result<Face, Why> {
+        let read = self.read(&binding.file, &mut state.read);
+        let doc = Arc::clone(read.doc.as_ref().map_err(|why| Why::File(*why))?);
+        let shared = state
+            .shared
+            .get_or_insert_with(|| read::shared(self.files.as_ref()));
+        let shared = shared.doc.as_deref();
+        let shared = shared_by(&doc, shared).map_err(|why| Why::Shared(*why))?;
+        let face = Face::new(&doc, shared, Arc::clone(binding));
+        face.map_err(|problem| Why::Tiles(tree_problem(problem)))
+    }
+
     /// The arrangement out of the file.
     fn out_of_the_file(&self, asked: &Asked<'_>, state: &mut State) -> Result<Arrangement, Why> {
         let binding = self.bindings.get(asked.menu).ok_or(Why::NotBuilt(0))?;
@@ -292,10 +418,7 @@ impl FileMenus {
             return Err(Why::NotBuilt(unknown));
         }
         if !state.faces.contains_key(asked.menu) {
-            let read = self.read(&binding.file, &mut state.read);
-            let doc = read.doc.as_ref().map_err(|why| Why::File(*why))?;
-            let face = Face::new(doc, Arc::clone(binding));
-            let face = face.map_err(|problem| Why::Tiles(tree_problem(problem)))?;
+            let face = self.new_face(binding, state)?;
             state.faces.insert(asked.menu.clone(), face);
         }
         let face = state.faces.get_mut(asked.menu).ok_or(Why::NotBuilt(0))?;
@@ -323,10 +446,12 @@ impl FileMenus {
 impl Faces for FileMenus {
     fn arrange(&self, asked: &Asked<'_>) -> Option<Arrangement> {
         let is_ours = *asked.owner == Owner::Engine;
+        let dressed = is_ours.then(|| self.in_its_look(asked, &mut self.state()));
+        let dressed = dressed.flatten();
         let binding = self.bindings.get(asked.menu).filter(|_| is_ours);
         if let Some(binding) = binding {
             let mut state = self.state();
-            if self.wants_the_file(binding, &mut state) {
+            if dressed.is_none() && self.wants_the_file(binding, &mut state) {
                 // It would be refused again, until it opens again. But on another screen there can be room.
                 let refused = state.refused.get(asked.menu);
                 let refused = refused.filter(|(why, screen)| {
@@ -349,7 +474,10 @@ impl Faces for FileMenus {
                 state.other_buttons.insert(asked.menu.clone());
             }
         }
-        let mut ours = self.ours.arrange(asked)?;
+        let mut ours = match dressed {
+            Some(dressed) => dressed,
+            None => self.ours.arrange(asked)?,
+        };
         // Those buttons are nowhere until the menu has them no more.
         let gone: Vec<_> = ours.lacks(asked.tree).cloned().collect();
         for part in gone

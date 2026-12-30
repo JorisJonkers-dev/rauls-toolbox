@@ -6,9 +6,11 @@ use std::collections::BTreeMap;
 use std::time::Duration;
 
 use super::*;
+use crate::Font;
 use crate::arrange::{Picture, Source};
 use crate::model::{NodeId, Owner, UiAction, UiModel};
 use crate::moment::{Moon, When};
+use crate::outfit::{Numbers, Outfit};
 use crate::parts::Kind;
 use crate::screens::loading::hints::{HINTS, actions};
 use crate::screens::loading::spinner::Spinner;
@@ -18,6 +20,7 @@ use crate::screens::settings::{self, Setting};
 use crate::screens::start::{self, LastSave, SavedAt, Start};
 use crate::stand_in::StandIns;
 use crate::texts::ENGLISH;
+use crate::tiles::GameFonts;
 use crate::tree::{Limits, UiTree};
 use crate::{DisplayColour, Faces as _, Game, GameLook, Keys};
 
@@ -54,6 +57,7 @@ fn when() -> When {
 
 fn first_screen(name: &str) -> UiModel {
     let save = LastSave {
+        name: "Ada".to_owned(),
         picture: Some("last save".to_owned()),
         place: "Saltwell, the square".to_owned(),
         when: Some(when()),
@@ -184,6 +188,7 @@ fn keys() -> Keys {
         put_back: key("R"),
         preview: key("F"),
         apply: key("E"),
+        pad: false,
     }
 }
 
@@ -340,11 +345,71 @@ fn no_hint_is_longer_than_two_lines_on_any_screen() {
                 text = text.replace(&format!("{{{action}}}"), "Numpad subtract");
             }
             assert!(
-                loading::lines(&text, wide) <= 2,
+                loading::lines(theme, &text, wide) <= 2,
                 "{text}: {wide} on {screen:?}"
             );
         }
     });
+}
+
+/// How wide the letters of a game are, as a part of the size that this project says for them: those of names in large letters, and
+/// all others `[observed]`, in pictures of its menus that this engine drew.
+const OF_A_GAME: [f32; 2] = [0.59, 0.645];
+
+#[test]
+fn the_loading_screen_has_room_for_the_wider_letters_of_a_game() {
+    let wide = |text: &str, letter: f32, size: f32, theme: &Theme| {
+        letter * size / theme.letter * f32::from(u16::try_from(text.chars().count()).unwrap())
+    };
+    let numbers = Numbers {
+        title: 2,
+        names: 1,
+        text: 1,
+        filled: 1,
+    };
+    let outfit = Outfit {
+        numbers,
+        fonts: GameFonts::default(),
+        notch: None,
+        arrows: [None, None],
+        line: None,
+    };
+    for look in LOOKS {
+        let theme = outfit.dress(&look.theme(DisplayColour::OfTheLook, false));
+        let menus = pages().into_iter().filter(|menu| menu.id == loading::id());
+        for (menu, screen) in menus.flat_map(|menu| SCREENS.map(|screen| (menu.clone(), screen))) {
+            let (tree, all) = arranged(&menu, &theme, screen, None);
+            let text_of = |id: &str| tree.parts()[tree.find(&id.into()).unwrap()].kind.text();
+            let [title, tip] = ["title", "tip"].map(|id| &all.placed[&NodeId::from(id)]);
+            let here = format!("{:?} on {screen:?}", text_of("title"));
+            let letters = title.letters.unwrap();
+            let longest = text_of("title")
+                .split(' ')
+                .map(|word| wide(word, OF_A_GAME[0], letters.size, &theme));
+            let is_least = letters.size <= px(40.0 * theme.letter) + 0.01;
+            assert!(
+                is_least || longest.fold(0.0, f32::max) <= title.rect.width,
+                "{here}"
+            );
+            assert!(title.rect.bottom() <= tip.rect.top + 0.01, "{here}");
+            let Some(day) = all.placed.get(&NodeId::from("day")) else {
+                continue;
+            };
+            let begins = day.rect.right()
+                - wide(
+                    text_of("day"),
+                    OF_A_GAME[1],
+                    day.letters.unwrap().size,
+                    &theme,
+                );
+            let moon = all
+                .decor
+                .iter()
+                .find(|decor| matches!(decor.what, Drawn::Moon(_)));
+            assert!(day.rect.left <= begins + 0.01, "{here}");
+            assert!(moon.is_none_or(|moon| moon.rect.right() < begins), "{here}");
+        }
+    }
 }
 
 /// How high a line is, as a part of its letters.
@@ -423,7 +488,9 @@ fn behind(all: &Arrangement, theme: &Theme, [x, y]: [f32; 2]) -> [f64; 3] {
     decor.sort_by(|one, other| one.depth.total_cmp(&other.depth));
     for one in decor.into_iter().filter(|decor| is_here(decor.rect)) {
         match &one.what {
-            Drawn::Fill(paint) => light = over(light, theme.palette.paint(*paint)),
+            Drawn::Fill(paint) | Drawn::Veil(paint) => {
+                light = over(light, theme.palette.paint(*paint));
+            }
             Drawn::Panel(_) => light = over(light, theme.ground),
             Drawn::Picture(picture) => light = brightest(picture),
             Drawn::Turns(pictures, ..) => {
@@ -509,7 +576,7 @@ fn every_text_can_be_read_over_the_brightest_picture() {
                         .wide
                             * px(1.0)
                     } else {
-                        about_as_wide(text, letters.size)
+                        about_as_wide(theme, text, letters.size)
                     };
                     let wide = wide.min(rect.width);
                     if letters.set == Side::End {
@@ -527,7 +594,8 @@ fn every_text_can_be_read_over_the_brightest_picture() {
         }
         if let Some(about) = &all.about {
             let text = "x".repeat(60);
-            let width = about_as_wide(&text, about.letters.unwrap().size).min(about.rect.width);
+            let width =
+                about_as_wide(theme, &text, about.letters.unwrap().size).min(about.rect.width);
             let rect = Rect {
                 width,
                 ..about.rect
@@ -544,7 +612,7 @@ fn every_text_can_be_read_over_the_brightest_picture() {
                     read("keys", rect, theme.quiet_letters);
                 }
                 Drawn::Words(text, letters) => {
-                    assert!(about_as_wide(text, letters.size) <= decor.rect.width + 0.01);
+                    assert!(about_as_wide(theme, text, letters.size) <= decor.rect.width + 0.01);
                     read(text, decor.rect, theme.palette.paint(letters.paint));
                 }
                 _ => {}
@@ -720,7 +788,9 @@ fn a_preview_has_its_line_and_its_buttons_and_apply_is_there_as_long_as_somethin
         [settings::BEFORE, settings::AFTER].map(|role| roles.iter().any(|one| one.contains(role)))
     };
     for screen in SCREENS {
-        if settings::place_of_the_preview(screen).is_none() {
+        let menu = settings_with(false, false);
+        let (_, all) = arranged(&menu, &theme, screen, Some("graphics.god-rays"));
+        if all.preview.is_none() {
             continue;
         }
         for (preview, tried) in [(true, true), (true, false), (false, true), (false, false)] {

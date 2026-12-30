@@ -13,7 +13,7 @@ Files of the game as engine assets. The engine gets every file from here, and no
 | `Model`, `Part`, `Look` | What is seen of a model: parts with a mesh, a texture and the way they are drawn |
 | `Material` | All that a file says of how a part looks, in plain fields. See [below](#the-material-of-the-game) |
 | `DrawnFeatures` | Resource: what the backend draws of it beyond a plain picture |
-| `TextureKind`, `Edges` | What a texture is read as: colours or values, repeating or not, or six sides |
+| `TextureKind`, `Edges` | What a texture is read as: colours or values, repeating or not, or six sides, or the letters of a font for a title that is much larger than they are |
 | `AssetReport` | Resource: every file that is missing or refused, with the mod and the reason, and what the models have that is not shown |
 
 ## How it behaves
@@ -31,7 +31,7 @@ Files of the game as engine assets. The engine gets every file from here, and no
 
 ## Limits
 
-- There are converters for DDS, and for the geometry, the skins, the skeletons and the animations of NIF and KF. Sounds are not converted here: `nvengine-audio` reads them.
+- There are converters for DDS, for the pictures of the letters of a game (`.tex`), and for the geometry, the skins, the skeletons and the animations of NIF and KF. Sounds are not converted here: `nvengine-audio` reads them.
 - A `Model` rests. A shape with a skin has the pose of the file in it; `SkinnedModel` is what a skeleton moves. Particles and movement inside a `.nif` are left out, and `AssetReport::gaps` counts them.
 - No backend draws more than a plain picture yet. The [material](#the-material-of-the-game) of a part has the rest, and the report counts what is not shown.
 - That the colours of vertices are stored like those of a texture is a `[hypothesis]`.

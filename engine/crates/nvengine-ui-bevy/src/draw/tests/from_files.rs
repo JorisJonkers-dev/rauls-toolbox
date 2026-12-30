@@ -131,7 +131,7 @@ const GAMES: [(Game, Hand); 2] = [(Game::NewVegas, Hand::Right), (Game::Fallout3
 #[test]
 fn a_controller_reaches_every_part_of_the_menus_out_of_files() {
     for (game, hand) in GAMES {
-        let (mut laid, _folders) = made_up(game, hand, "files", &[]);
+        let (mut laid, _folders) = made_up(game, hand, "game", &[]);
         for (menu, stays) in [(open_start as fn(&mut _, &_), false), (open_pause, true)] {
             laid.opens(menu);
             assert!(laid.is_from_a_file(), "{game:?}");
@@ -144,6 +144,7 @@ fn a_controller_reaches_every_part_of_the_menus_out_of_files() {
         }
         laid.to("settings");
         laid.uses();
+        laid.goes_to_the_names();
         assert_eq!(laid.go(&[]), "page play");
         // The page is shown whose name has the focus, and its options are at the other side.
         let names = laid.far(Direction::Down);
@@ -187,7 +188,7 @@ fn a_controller_reaches_every_part_of_the_menus_out_of_files() {
 
 #[test]
 fn the_mouse_and_its_wheel_work_in_a_menu_out_of_a_file() {
-    let (mut laid, _folders) = made_up(Game::NewVegas, Hand::Right, "files", &[]);
+    let (mut laid, _folders) = made_up(Game::NewVegas, Hand::Right, "game", &[]);
     laid.opens(open_start);
     laid.menus().use_device(Device::Mouse);
     let at = middle(laid.place("settings"));
@@ -237,7 +238,7 @@ fn a_mod_adds_a_button_and_another_one_replaces_a_menu() {
     let (mut laid, _folders) = made_up(
         Game::NewVegas,
         Hand::Right,
-        "auto",
+        "mods",
         &[(screens::OF_A_MOD, button)],
     );
     for menu in [open_start, open_pause] {
@@ -279,7 +280,7 @@ fn a_mod_adds_a_button_and_another_one_replaces_a_menu() {
 
 #[test]
 fn an_option_in_a_menu_out_of_a_file_changes_its_setting() {
-    let (mut laid, _folders) = made_up(Game::NewVegas, Hand::Right, "files", &[]);
+    let (mut laid, _folders) = made_up(Game::NewVegas, Hand::Right, "game", &[]);
     laid.opens(open_start);
     laid.to("settings");
     laid.uses();
@@ -314,11 +315,11 @@ fn the_player_chooses_between_our_menus_and_those_of_files() {
     let files = [(other.file, other.part.bytes())];
     // The mod replaces the first screen, and everything stands at the left there. The pause is that of the game.
     let cases = [
-        ("auto", [true, false]),
+        ("mods", [true, false]),
         ("ours", [false, false]),
-        ("files", [true, true]),
+        ("game", [true, true]),
     ];
-    let (mut laid, _folders) = made_up(Game::NewVegas, Hand::Right, "auto", &files);
+    let (mut laid, _folders) = made_up(Game::NewVegas, Hand::Right, "mods", &files);
     // Our own has its entries at the right in this look.
     laid.set(LOOK.name(), SettingValue::Text("original".to_owned()));
     for (face, [start, pause]) in cases {
@@ -331,7 +332,7 @@ fn the_player_chooses_between_our_menus_and_those_of_files() {
         laid.opens(open_pause);
         assert_eq!(laid.is_from_a_file(), pause, "{face}");
         // It is another one while the menu is open, too.
-        let word = if pause { "ours" } else { "files" };
+        let word = if pause { "ours" } else { "game" };
         laid.set(MENU_FILES.name(), SettingValue::Text(word.to_owned()));
         laid.settle();
         assert_eq!(laid.is_from_a_file(), !pause, "{face} and then {word}");
@@ -343,7 +344,7 @@ fn the_player_chooses_between_our_menus_and_those_of_files() {
 fn a_damaged_menu_is_there_all_the_same() {
     let other = screens::start(Hand::Left);
     let files = [(other.file, b"<menu name=\"half".to_vec())];
-    let (mut laid, _folders) = made_up(Game::Fallout3, Hand::Left, "auto", &files);
+    let (mut laid, _folders) = made_up(Game::Fallout3, Hand::Left, "mods", &files);
     laid.opens(open_start);
     assert!(!laid.is_from_a_file());
     assert_eq!(laid.all_around(), laid.on_this_page());

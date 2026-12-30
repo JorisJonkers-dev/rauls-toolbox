@@ -23,6 +23,10 @@ pub struct Open {
     pub scroll: BTreeMap<NodeId, Scroll>,
     /// A number that no other menu had.
     pub number: u64,
+    /// The part that got the focus without the player, when the menu opened.
+    pub began: Option<NodeId>,
+    /// Whether the player has gone to a page or to its name since then.
+    pub turned: bool,
 }
 
 impl Open {
@@ -35,6 +39,8 @@ impl Open {
             focus: None,
             scroll: BTreeMap::new(),
             number,
+            began: None,
+            turned: false,
         };
         open.settle();
         Ok(open)
@@ -77,7 +83,22 @@ impl Open {
         inside
     }
 
-    /// Gives the focus to the part that says so, or else to the first one that can have it.
+    /// The first part in this one with which something happens now, or else the first one that can have the focus. When that one is
+    /// on a page, both are on that page, so nobody begins with a button beside it.
+    fn first_in(&self, outer: usize) -> Option<usize> {
+        let is_page = |part: &usize| matches!(self.tree.parts()[*part].kind, Kind::Page { .. });
+        let mut inside = self.inside(outer);
+        let page = self.tree.around(*inside.first()?).find(is_page);
+        if let Some(page) = page {
+            inside = self.inside(page);
+        }
+        let mut open = inside
+            .iter()
+            .filter(|&&part| !self.tree.parts()[part].locked);
+        open.next().or(inside.first()).copied()
+    }
+
+    /// Gives the focus to the part that says so, or else to the first one with which something happens.
     fn settle(&mut self) {
         let starts = Some(&Value::Bool(true));
         let mut nodes = self.model.nodes.iter();
@@ -85,11 +106,22 @@ impl Open {
         let starts = starts.and_then(|node| self.tree.find(&node.id));
         let starts = starts.filter(|starts| usable(&self.tree).any(|part| part == *starts));
         let first = usable(&self.tree).next().filter(|&part| part == 0);
-        self.focus = starts.or(first).or(self.inside(0).first().copied());
+        self.focus = starts.or(first).or(self.first_in(0));
+        self.began = self.focused().cloned();
     }
 
-    /// The name of the page on which the focus is, when a step back leads there first.
+    /// Remembers that the player went to the name of a page.
+    pub fn sees_the_names(&mut self) {
+        let kind = self.focus.map(|part| &self.tree.parts()[part].kind);
+        self.turned |= matches!(kind, Some(Kind::Page { .. }));
+    }
+
+    /// The name of the page on which the focus is, when a step back leads there first. Whoever is still on the page with which the
+    /// menu opened gets out at once.
     pub fn page_before(&self) -> Option<usize> {
+        if !self.turned {
+            return None;
+        }
         let parts = self.tree.parts();
         let is_page = |part: &usize| matches!(parts[*part].kind, Kind::Page { .. });
         let focus = self.focus.filter(|part| !is_page(part))?;
@@ -100,8 +132,13 @@ impl Open {
     }
 
     /// Takes another tree. The part with the focus keeps it when it is still there, and otherwise the
-    /// one that stands in its place gets it.
+    /// one that stands in its place gets it. As long as the player did not move it, it goes to a part that was locked when the
+    /// menu opened and is not any more: the saved games are known a moment after the first screen is there.
     pub fn becomes(&mut self, model: UiModel, tree: Arc<UiTree>) {
+        let is_as_it_began = self.focused() == self.began.as_ref();
+        let parts = self.tree.parts().iter();
+        let locked: Vec<_> = parts.filter(|part| part.locked).collect();
+        let locked: Vec<_> = locked.into_iter().map(|part| part.id.clone()).collect();
         let name = |part: usize| self.tree.parts()[part].id.clone();
         let place = |outer: usize| {
             let before = self.inside(outer).into_iter();
@@ -127,6 +164,12 @@ impl Open {
         match same.or(near) {
             Some(part) => self.focus = Some(part),
             None => self.settle(),
+        }
+        let first = self.first_in(0).filter(|_| is_as_it_began);
+        let first = first.map(|part| (part, self.tree.parts()[part].id.clone()));
+        if let Some((part, id)) = first.filter(|(_, id)| locked.contains(id)) {
+            self.focus = Some(part);
+            self.began = Some(id);
         }
         let tree = &self.tree;
         self.scroll.retain(|list, _| tree.find(list).is_some());
@@ -166,9 +209,10 @@ impl Open {
             .find(is_tabs)
     }
 
-    /// Gives the focus to the first part of a page, or to its name when nothing in it can have it.
+    /// Gives the focus to the first part of a page with which something happens, or to its name when nothing in it can have it.
     pub fn enter(&mut self, page: usize) {
-        self.focus = self.inside(page).first().copied().or(Some(page));
+        self.focus = self.first_in(page).or(Some(page));
+        self.turned = true;
     }
 
     /// Shows this page of the tabs that it is in, when it is one.

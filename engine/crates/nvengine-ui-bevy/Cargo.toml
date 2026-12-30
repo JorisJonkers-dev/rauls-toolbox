@@ -17,6 +17,7 @@ controller = ["bevy/bevy_gilrs"]
 
 [dependencies]
 bevy = { workspace = true, features = ["bevy_ui_render", "jpeg"] }
+nvdata-font = { path = "../../../crates/nvdata-font" }
 nvengine-assets = { path = "../nvengine-assets" }
 nvengine-input = { path = "../nvengine-input" }
 nvengine-loop = { path = "../nvengine-loop" }

@@ -7,7 +7,6 @@ use std::fmt;
 use std::io::{self, Read, Seek};
 use std::sync::Arc;
 
-use nvbase_digest::Sha256;
 use nvdata_records::Schema;
 use nvdata_records::table::LoadedTable;
 use nvdata_resolve::{FormId, LoadOrder, PluginKey};
@@ -41,8 +40,6 @@ pub struct Setup<'a> {
     pub records: &'a LoadedTable,
     /// The layouts of the records.
     pub schema: &'a Schema,
-    /// The digest of the launch plan with which the game runs. Every save names it.
-    pub plan_digest: Sha256,
     /// The code mods in their order, which is the same on every machine of a session.
     pub mods: Vec<ModId>,
     /// What each source of commands may do. A code mod or a DLL that is not in it may do nothing, and neither may the
@@ -165,7 +162,6 @@ impl Simulation {
             order,
             records,
             schema,
-            plan_digest,
             mods,
             grants,
             systems,
@@ -204,11 +200,7 @@ impl Simulation {
             _ => command.apply(change),
         };
         let world = SimWorld::new(stores, schedule, apply, grants, KEEP)?;
-        let header = SaveHeader {
-            plan_digest,
-            plugins: order.iter().cloned().collect(),
-            tick: 0,
-        };
+        let header = SaveHeader::new(order.iter().cloned().collect(), 0);
         let simulation = Self {
             sim: SimLoop::new(world, TickClock::default(), mods),
             order,

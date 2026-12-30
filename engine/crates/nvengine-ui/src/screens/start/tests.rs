@@ -2,7 +2,7 @@
 
 use super::super::MOMENT;
 use super::*;
-use crate::places::Direction::Down;
+use crate::places::Direction::{Down, Up};
 use crate::testing::Screen;
 use crate::texts::ENGLISH;
 
@@ -65,6 +65,7 @@ fn it_says_what_is_known_about_the_last_save_and_nothing_else() {
         minute: 30,
     };
     let save = LastSave {
+        name: String::new(),
         picture: Some("last save".to_owned()),
         place: "Saltwell, the square".to_owned(),
         when: Some(when),
@@ -97,6 +98,14 @@ fn it_says_what_is_known_about_the_last_save_and_nothing_else() {
     let known = "Saltwell, the square\n19 October 2281, 09:30\nMoon: 38% lit\nLevel 7  14 h 22 min played  Saved \
                  today, 08:51\n1 mod enabled";
     assert!(seen.ends_with(known), "{seen}");
+    // It says whose it is, above the place.
+    let named = LastSave {
+        name: "Ada".to_owned(),
+        ..save.clone()
+    };
+    let seen = screen.show(menu(&ENGLISH, &start(&named, None)));
+    let known = "Ada\nSaltwell, the square\n19 October 2281, 09:30\n";
+    assert!(seen.contains(known), "{seen}");
     // Somebody only knows where it is.
     let save = LastSave {
         place: "Saltwell".to_owned(),
@@ -150,11 +159,36 @@ fn without_a_saved_game_going_on_is_there_and_says_why_it_does_nothing() {
         ..ALL
     };
     let mut screen = Screen::with_lists_of(99);
-    let seen = screen.show(of("", can));
-    assert_eq!(screen.focus(), "go-on");
+    screen.show(of("", can));
+    // It begins with the first entry that does something.
+    assert_eq!(screen.focus(), "new-game");
+    assert_eq!(screen.go(&[Up]), "go-on");
+    let seen = screen.sees();
     assert!(seen.contains(ENGLISH.nothing_saved), "{seen}");
     assert_eq!(screen.press(), []);
     screen.reaches_everything();
+}
+
+#[test]
+fn going_on_has_the_focus_as_soon_as_the_saved_games_are_known() {
+    let can = Can {
+        go_on: May::NotNow,
+        ..ALL
+    };
+    let begins = || {
+        let mut screen = Screen::with_lists_of(99);
+        screen.show(of("", can));
+        screen
+    };
+    let mut screen = begins();
+    screen.show(of("", ALL));
+    assert_eq!(screen.focus(), "go-on");
+    // Whoever went to another entry stays there.
+    let mut screen = begins();
+    screen.go(&[Down, Down]);
+    let focus = screen.focus().to_owned();
+    screen.show(of("", ALL));
+    assert_eq!(screen.focus(), focus);
 }
 
 #[test]
@@ -169,6 +203,7 @@ fn only_an_entry_that_needs_a_saved_game_says_that_there_is_none() {
     };
     let mut screen = Screen::with_lists_of(99);
     screen.show(of("", can));
+    screen.go(&[Up; 8]);
     for (entry, why) in [
         ("go-on", ENGLISH.nothing_saved),
         ("new-game", ENGLISH.not_now),

@@ -26,6 +26,7 @@ use crate::arrange::{
 };
 use crate::looks::{DisplayColour, GameLook, REST, drawn as px, page_for_play};
 use crate::model::{Branch, MenuId, NodeId, UiAction, UiModel};
+use crate::outfit::Outfit;
 use crate::parts::{Kind, Look, button, column, list, page, slider, tabs, text};
 use crate::picture::{self, Is};
 use crate::places::Rect;
@@ -230,13 +231,6 @@ pub fn is_seen(name: &str) -> bool {
         )
 }
 
-/// The place of the preview on a screen of this size, in the unit of a theme. There is none on a screen without room for it.
-#[must_use]
-pub fn place_of_the_preview(screen: [f32; 2]) -> Option<Rect> {
-    let places = Places::on(Page::on(screen));
-    places.preview().map(|[picture, _]| picture)
-}
-
 /// The preview beside an option of the picture, for the page.
 #[derive(Debug, Clone)]
 pub struct Preview {
@@ -249,13 +243,13 @@ pub struct Preview {
 }
 
 /// The name of the line between the two pictures.
-const SPLIT: &str = "preview split";
+pub(crate) const SPLIT: &str = "preview split";
 /// The name of the button that shows the preview on the whole screen, and of the one there that leads back. So one key does both.
 pub const WHOLE: &str = "preview whole";
 /// The name of the button that keeps what is tried.
 pub const APPLY: &str = "preview apply";
 /// The name of the words that say how much larger the preview is.
-const ENLARGED: &str = "preview enlarged";
+pub(crate) const ENLARGED: &str = "preview enlarged";
 
 /// The name of the preview on the whole screen.
 #[must_use]
@@ -357,17 +351,23 @@ pub fn menu_with_preview(
     };
     let pages = pages.into_iter().filter_map(|(name, title)| {
         let mut rows = Vec::new();
+        let mut is_built = false;
         let of_page = play.clone().chain(OTHERS);
         for option in of_page.filter(|option| option.page == name) {
             let mut here = take(&|setting| setting == option.is);
             match here.next() {
-                Some(part) => rows.push(part.called((option.text)(texts))),
+                Some(part) => {
+                    is_built = true;
+                    rows.push(part.called((option.text)(texts)));
+                }
                 None => rows.push(option.not_built(texts, game)),
             }
             rows.extend(here);
         }
         if name == "controls" {
-            rows.extend(take(&|setting| setting.starts_with(KEYS)));
+            let keys: Vec<_> = take(&|setting| setting.starts_with(KEYS)).collect();
+            is_built |= !keys.is_empty();
+            rows.extend(keys);
         }
         // The id of a mod can be longer than the name of a part.
         let id = name_of_part(&name);
@@ -376,17 +376,15 @@ pub fn menu_with_preview(
             let id = format!("additions {id}");
             rows.push(text(&id, Look::Heading, texts.additions));
         }
+        is_built |= !added.is_empty();
         rows.extend(added);
         if rows.is_empty() {
             return None;
         }
-        let defaults = button(&format!("reset {id}"), texts.use_defaults, reset(&name));
         // It is the last row, so the way down the page leads to it.
-        rows.push(defaults.about(texts.use_defaults_about));
+        rows.push(defaults(texts, &id, reset(&name), is_built));
         let rows = [list(&format!("list {id}"), rows)];
-        let page = page(&format!("page {id}"), &title, rows).about(about_page(texts, &name));
-        // The names of the pages are where one begins, as in the column that was there before.
-        Some(if name == "play" { page.starts() } else { page })
+        Some(page(&format!("page {id}"), &title, rows).about(about_page(texts, &name)))
     });
     let all = [
         text("title", Look::Plain, texts.settings),
@@ -414,6 +412,17 @@ pub fn menu_with_preview(
     });
     let all = all.into_iter().chain(changed).chain(preview).chain(apply);
     UiModel::new(id(), column("all", all).with("wide", true)).drawn_by(PICTURE)
+}
+
+/// The row that gives a page its defaults. As long as the engine has no option of this page, there is nothing to put back, and the
+/// page begins with its first row and not here.
+fn defaults(texts: &Texts, id: &str, reset: UiAction, is_built: bool) -> Branch {
+    let row = button(&format!("reset {id}"), texts.use_defaults, reset);
+    if is_built {
+        row.about(texts.use_defaults_about)
+    } else {
+        row.locked(texts.not_now)
+    }
 }
 
 /// What is on a page.
@@ -535,7 +544,7 @@ fn stand_in(menu: &Asked<'_>) -> Arrangement {
     }
     all.about = Some(about);
     all.around = Around::Backdrop;
-    all.decor.push(stand_in::dark(shares, 215));
+    all.decor.push(stand_in::veil(shares, Paint::dark(215)));
     // A thin line above the rows.
     let rule = Rect {
         top: top - 0.8 * menu.theme.gap,
@@ -547,22 +556,48 @@ fn stand_in(menu: &Asked<'_>) -> Arrangement {
     all
 }
 
+/// The settings in our arrangement and in the look of a game: its letters and its colour, its bars, arrows and lines. What is
+/// behind them stays in sight, evenly darker.
+pub(crate) fn dressed(menu: &Asked<'_>, outfit: &Outfit) -> Arrangement {
+    // How wide the title is says the font.
+    let font = outfit.fonts.get(outfit.numbers.title);
+    let wide = font.zip(Page::words(menu, "title")).map(|(font, title)| {
+        let lacking = |letter| font.lacking(letter);
+        let table = font.table();
+        table.width(&title.to_uppercase(), &lacking) / table.height() * menu.theme.letter
+    });
+    let mut all = page_of_ours(menu, wide.unwrap_or(TITLE_OF_OURS));
+    // Many a part is only there when somebody knows what it says.
+    all.placed.retain(|id, _| menu.tree.find(id).is_some());
+    all
+}
+
+/// How wide the title is in our letters, as they are high.
+const TITLE_OF_OURS: f32 = 2.87;
+
+/// The settings in our own look.
+fn modern(menu: &Asked<'_>) -> Arrangement {
+    page_of_ours(menu, TITLE_OF_OURS)
+}
+
 /// How the modern one stands: the names of the pages at the top, the rows of the one that is shown on the left, and on the right
 /// a panel that says everything about the row with the focus. Without room for the panel there is only its sentence, below the
-/// rows.
-fn modern(menu: &Asked<'_>) -> Arrangement {
+/// rows. The title is so wide as its letters are high.
+fn page_of_ours(menu: &Asked<'_>, title: f32) -> Arrangement {
     let page = Page::of(menu);
     let theme = menu.theme;
     let mut all = page.arrangement();
-    let places = Places::on(page);
+    let places = Places::on(page, title);
     let shown = page_that_is_shown(menu);
     // Whoever tries something can apply it, also from an option without a preview, so that button has its place then too.
     let has = |id: &str| menu.tree.find(&id.into()).is_some();
-    let beside = places.preview().filter(|_| has(SPLIT) || has(APPLY));
+    let beside = places.preview();
+    all.preview = beside.map(|[picture, _]| picture);
+    let beside = beside.filter(|_| has(SPLIT) || has(APPLY));
     if let Some([picture, about]) = beside {
         let box_below = panel(theme, page, about, shown);
         if has(SPLIT) {
-            compare(menu, picture, &mut all);
+            compare(menu, picture, &Compared::of_ours(menu), &mut all);
         } else {
             let photograph = crate::looks::beside_the_settings(shown);
             let photograph = Drawn::Picture(Picture::toned(photograph));
@@ -570,7 +605,7 @@ fn modern(menu: &Asked<'_>) -> Arrangement {
         }
         all.about_box = Some(AboutBox {
             picture: None,
-            inside: px(24.0),
+            inside: px(24.0).min(box_below.inside),
             ..box_below
         });
     } else if places.panel.width > 0.0 {
@@ -588,7 +623,7 @@ fn modern(menu: &Asked<'_>) -> Arrangement {
     let preview = has(SPLIT).then_some(&keys.preview);
     let apply = has(APPLY).then_some(&keys.apply);
     all.decor.extend([
-        modern::veil(menu, 0.90),
+        modern::veil_of_a_page(menu),
         modern::hints(
             menu,
             &[
@@ -603,9 +638,75 @@ fn modern(menu: &Asked<'_>) -> Arrangement {
     all
 }
 
+/// How the two pictures of the preview and what is on them look: as the menus of this project, or as those of a game.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Compared {
+    /// How many units of the arrangement a length in the drawings of the menus is.
+    pub unit: f32,
+    /// How deep all of it lies.
+    pub depth: f32,
+    /// The line between the two, without the focus and with it.
+    pub line: [Paint; 2],
+    /// The line around them.
+    pub around: Paint,
+    /// The letters of the words on them.
+    pub letters: Letters,
+    /// How high the dark ground of such a word is, and how far below its upper end the word begins.
+    pub ground: [f32; 2],
+    /// How wide the words for before and after are.
+    pub wide: [f32; 2],
+}
+
+impl Compared {
+    fn of_ours(menu: &Asked<'_>) -> Self {
+        let theme = menu.theme;
+        let wide = |word: &str| {
+            let letters = u8::try_from(word.chars().count()).unwrap_or(20);
+            px(12.5 * f32::from(letters))
+        };
+        Self {
+            unit: px(1.0),
+            depth: 0.0,
+            line: [theme.letters, theme.accent].map(modern::ours),
+            around: modern::ours(theme.line),
+            letters: Letters {
+                set: Side::Middle,
+                ..strong(theme, 21.0)
+            },
+            // A line of a font of a game has room around its letters already.
+            ground: if theme.worn { [36.0, 4.0] } else { [38.0, 5.0] }.map(px),
+            wide: [menu.texts.before, menu.texts.after].map(wide),
+        }
+    }
+
+    /// Something of it at this place.
+    pub(crate) fn put(&self, rect: Rect, what: Drawn) -> Decor {
+        Decor {
+            depth: self.depth,
+            ..Decor::among(rect, what)
+        }
+    }
+
+    /// Dark ground for a word on a picture, so wide and with this corner of it here, and where the word goes on it.
+    pub(crate) fn ground(&self, [left, top]: [f32; 2], wide: f32) -> (Decor, Rect) {
+        let [high, begins] = self.ground;
+        let ground = Rect {
+            left,
+            top,
+            width: wide,
+            height: high,
+        };
+        let inside = Rect {
+            top: top + begins,
+            ..ground
+        };
+        let ground = self.put(ground, Drawn::Fill(Paint::dark(190)));
+        (ground, inside)
+    }
+}
+
 /// The two pictures in one place, with the line between them. What the player moves is the line, all over the picture.
-fn compare(menu: &Asked<'_>, at: Rect, all: &mut Arrangement) {
-    let theme = menu.theme;
+pub(crate) fn compare(menu: &Asked<'_>, at: Rect, how: &Compared, all: &mut Arrangement) {
     let parts = menu.tree.parts();
     let split = menu.tree.find(&SPLIT.into()).map(|part| &parts[part]);
     let Some(Kind::Slider { value, .. }) = split.map(|part| &part.kind) else {
@@ -624,96 +725,88 @@ fn compare(menu: &Asked<'_>, at: Rect, all: &mut Arrangement) {
         width: line - at.left,
         ..at
     };
-    all.decor
-        .push(Decor::among(at, Drawn::Fill(Paint::dark(255))));
-    all.decor.push(Decor::among(at, picture(AFTER)));
+    all.decor.push(how.put(at, Drawn::Fill(Paint::dark(255))));
+    all.decor.push(how.put(at, picture(AFTER)));
     // The one from before is as large as the other one, and seen only up to the line.
     all.decor.push(Decor {
         clip: Some(left),
-        ..Decor::among(at, picture(BEFORE))
+        ..how.put(at, picture(BEFORE))
     });
     let has_focus = menu
         .focus
         .is_some_and(|focus| parts[focus].id.as_str() == SPLIT);
-    let bright = if has_focus {
-        theme.accent
-    } else {
-        theme.letters
-    };
-    let wide = px(if has_focus { 5.0 } else { 3.0 });
+    let bright = how.line[usize::from(has_focus)];
+    let wide = how.unit * if has_focus { 5.0 } else { 3.0 };
     let middle = at.top + at.height / 2.0;
-    let knob = px(36.0);
+    let knob = 36.0 * how.unit;
     let on_the_knob = Rect {
         left: line - knob,
-        top: middle - px(19.0),
+        top: middle - 19.0 * how.unit,
         width: 2.0 * knob,
         height: knob,
     };
     let arrows = Letters {
         set: Side::Middle,
         paint: Paint::dark(255),
-        ..strong(theme, 25.0)
+        font: Font::Strong,
+        size: 25.0 * how.unit,
+        lines: 1,
     };
     all.decor.extend([
-        Decor::among(
+        how.put(
             Rect {
                 left: line - wide / 2.0,
                 width: wide,
                 ..at
             },
-            Drawn::Fill(modern::ours(bright)),
+            Drawn::Fill(bright),
         ),
-        Decor::among(
+        how.put(
             Rect {
                 left: line - knob / 2.0,
                 top: middle - knob / 2.0,
                 width: knob,
                 height: knob,
             },
-            Drawn::Fill(modern::ours(bright)),
+            Drawn::Fill(bright),
         ),
-        Decor::among(on_the_knob, Drawn::Words("‹ ›".to_owned(), arrows)),
-        Decor::among(at, Drawn::Frame(modern::ours(theme.line), 1.0)),
+        how.put(on_the_knob, Drawn::Words("‹ ›".to_owned(), arrows)),
+        how.put(at, Drawn::Frame(how.around, 1.0)),
     ]);
-    names_of_the_sides(menu, at, line, all);
-    all.placed.insert(SPLIT.into(), Placed::shown_by_decor(at));
+    names_of_the_sides(menu, at, line, how, all);
+    let placed = Placed {
+        depth: how.depth,
+        ..Placed::shown_by_decor(at)
+    };
+    all.placed.insert(SPLIT.into(), placed);
 }
 
 /// What each side is, on dark ground so that it can be read on any picture. A side without room for its word has none.
-fn names_of_the_sides(menu: &Asked<'_>, at: Rect, line: f32, all: &mut Arrangement) {
-    let high = px(38.0);
+fn names_of_the_sides(
+    menu: &Asked<'_>,
+    at: Rect,
+    line: f32,
+    how: &Compared,
+    all: &mut Arrangement,
+) {
     let words = [
-        (menu.texts.before, at.left, line - at.left, false),
-        (menu.texts.after, at.right(), at.right() - line, true),
+        (menu.texts.before, line - at.left, false),
+        (menu.texts.after, at.right() - line, true),
     ];
-    for (word, end, room, is_right) in words {
-        let wide = px(24.0 + 12.5 * f32::from(u8::try_from(word.chars().count()).unwrap_or(20)));
-        if room < wide + px(28.0) {
+    for ((word, room, is_right), wide) in words.into_iter().zip(how.wide) {
+        let wide = wide + 24.0 * how.unit;
+        if room < wide + 28.0 * how.unit {
             continue;
         }
-        let gap = px(14.0);
-        let ground = Rect {
-            left: if is_right {
-                end - wide - gap
-            } else {
-                end + gap
-            },
-            top: at.top + gap,
-            width: wide,
-            height: high,
+        let gap = 14.0 * how.unit;
+        let left = if is_right {
+            at.right() - wide - gap
+        } else {
+            at.left + gap
         };
-        let letters = Letters {
-            set: Side::Middle,
-            ..strong(menu.theme, 21.0)
-        };
-        let inside = Rect {
-            top: ground.top + px(5.0),
-            ..ground
-        };
-        all.decor
-            .push(Decor::among(ground, Drawn::Fill(Paint::dark(190))));
-        let word = Drawn::Words(word.to_owned(), letters);
-        all.decor.push(Decor::among(inside, word));
+        let (ground, inside) = how.ground([left, at.top + gap], wide);
+        let word = Drawn::Words(word.to_owned(), how.letters);
+        all.decor.extend([ground, how.put(inside, word)]);
     }
 }
 
@@ -740,14 +833,22 @@ fn button_at(
         let frame = Drawn::Frame(modern::ours(line), px(wide));
         all.decor.push(Decor::among(at, frame));
     }
-    let letters = Letters {
+    let mut letters = Letters {
         set: Side::Middle,
         paint,
         ..strong(theme, 23.0)
     };
+    if is_strong {
+        letters.font = theme.filled;
+    }
+    let above = if theme.worn {
+        (at.height - letters.size) / 2.0
+    } else {
+        px(8.0)
+    };
     let inside = Rect {
-        top: at.top + px(8.0),
-        height: at.height - px(8.0),
+        top: at.top + above,
+        height: at.height - above,
         ..at
     };
     let word = Drawn::Words(word.to_owned(), letters);
@@ -759,7 +860,7 @@ fn whole(menu: &Asked<'_>) -> Arrangement {
     let page = Page::of(menu);
     let theme = menu.theme;
     let mut all = page.arrangement();
-    compare(menu, page.all(), &mut all);
+    compare(menu, page.all(), &Compared::of_ours(menu), &mut all);
     let foot = Page::at(
         0.0,
         page.foot() - 18.0,
@@ -830,7 +931,8 @@ impl Places {
         })
     }
 
-    fn on(page: Page) -> Self {
+    /// The title is so wide as its letters are high.
+    fn on(page: Page, title: f32) -> Self {
         /// How high the letters of the title are.
         const TITLE: f32 = 88.0;
         /// How high the name of a page is.
@@ -841,9 +943,10 @@ impl Places {
         let top = 72.0 * page.low * page.low;
         let end = page.wide - page.side;
         // The title is about so wide.
-        let beside = page.side + 2.87 * size + 56.0;
+        let wide = title * size;
+        let beside = page.side + wide + 56.0;
         let is_wide = end - beside > 1200.0;
-        let title = Page::at(page.side, top, 3.2 * size, 0.95 * size);
+        let title = Page::at(page.side, top, wide + 0.33 * size, 0.95 * size);
         let names = if is_wide {
             let down = top + (0.95 * size - NAME) / 2.0;
             [beside, down, end - beside, NAME]
@@ -895,10 +998,26 @@ fn page_that_is_shown<'a>(menu: &Asked<'a>) -> &'a str {
     name.unwrap_or_default()
 }
 
+/// The place of the title. A line of a font of a game is higher than its letters, which are in the middle of it.
+fn place_of_the_title(theme: &crate::Theme, at: Places) -> Placed {
+    let title = modern::title(theme, at.size);
+    let high = if theme.worn {
+        title.size
+    } else {
+        at.title.height
+    };
+    let rect = Rect {
+        top: at.title.top - (high - at.title.height) / 2.0,
+        height: high,
+        ..at.title
+    };
+    Placed::at(rect).with(title)
+}
+
 /// Puts the parts where they belong, and says which page is shown.
 fn place_parts(menu: &Asked<'_>, page: Page, at: Places, all: &mut Arrangement) {
     let theme = menu.theme;
-    let title = Placed::at(at.title).with(modern::title(theme, at.size));
+    let title = place_of_the_title(theme, at);
     let names = Placed::at(at.names).with(strong(theme, 28.0));
     let parts = menu.tree.parts();
     for part in parts {
@@ -908,11 +1027,15 @@ fn place_parts(menu: &Asked<'_>, page: Page, at: Places, all: &mut Arrangement) 
         let placed = match part.kind {
             Kind::Tabs { .. } => names,
             Kind::List { .. } if of_page.is_some() => {
-                let letters = Letters {
-                    lines: 0,
-                    ..modern::letters(theme, 24.0)
+                let letters = if theme.worn {
+                    strong(theme, 24.0)
+                } else {
+                    modern::letters(theme, 24.0)
                 };
-                Placed::at(at.rows).with(letters)
+                Placed::at(at.rows).with(Letters {
+                    lines: 0,
+                    ..letters
+                })
             }
             // Below the preview, the one at its left end and the other one at its right end.
             Kind::Button { .. } if [WHOLE, APPLY].contains(&part.id.as_str()) => {
@@ -995,20 +1118,28 @@ fn place_parts(menu: &Asked<'_>, page: Page, at: Places, all: &mut Arrangement) 
 /// The panel about the row with the focus, with the picture of the page that is shown.
 fn panel(theme: &crate::Theme, page: Page, rect: Rect, shown: &str) -> AboutBox {
     let picture = Picture {
-        round: [px(7.0), 0.0],
+        round: if theme.worn { [0.0; 2] } else { [px(7.0), 0.0] },
         ..Picture::toned(crate::looks::beside_the_settings(shown))
     };
     let lines = |letters: Letters, lines| Letters { lines, ..letters };
+    // On a screen of 4:3 the longest sentence needs every line that there is.
+    let is_narrow = theme.worn && rect.width < px(560.0);
+    // In the letters of a game, which are wider, it has room for as much.
+    let [name, sentence, label, value] = match (theme.worn, is_narrow) {
+        (false, _) => [34.0, 24.0, 20.0, 24.0],
+        (true, false) => [28.0, 21.0, 20.0, 24.0],
+        (true, true) => [26.0, 19.5, 18.0, 22.0],
+    };
     AboutBox {
         rect,
         picture: (page.high > 800.0).then_some((picture, 0.564 * rect.width)),
         letters: [
-            lines(strong(theme, 34.0), 2),
-            lines(quiet(theme, 24.0), 7),
-            quiet(theme, 20.0),
-            strong(theme, 24.0),
+            lines(strong(theme, name), 2),
+            lines(quiet(theme, sentence), 7),
+            quiet(theme, label),
+            strong(theme, value),
         ],
-        inside: px(32.0),
+        inside: px(if is_narrow { 20.0 } else { 32.0 }),
         round: px(8.0),
     }
 }

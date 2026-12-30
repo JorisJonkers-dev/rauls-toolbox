@@ -27,6 +27,9 @@ pub enum TextureKind {
     /// with one side is refused. The sides are as the file has them, so whoever looks one up needs a
     /// direction in the axes of the game, where Z is up.
     Surroundings,
+    /// The picture with the letters of a font, for those that are drawn much larger than they are in it. It has more pixels, the
+    /// edges of its letters are narrow, and there is less of a glow around them.
+    LargeLetters,
 }
 
 /// Whether a texture goes on beyond its edges.
@@ -70,15 +73,15 @@ impl TextureKind {
     /// Whether its numbers are colours, which the graphics card turns into linear light.
     #[must_use]
     pub const fn is_colour(self) -> bool {
-        matches!(self, Self::Colour | Self::ColourTo(_) | Self::Surroundings)
+        !matches!(self, Self::Values | Self::ValuesTo(_))
     }
 
     const fn edges(self) -> Edges {
         match self {
             Self::Colour | Self::Values => Edges::REPEAT,
             Self::ColourTo(edges) | Self::ValuesTo(edges) => edges,
-            // Between two sides nothing repeats.
-            Self::Surroundings => Edges {
+            // Between two sides nothing repeats, and beyond the letters there is nothing.
+            Self::Surroundings | Self::LargeLetters => Edges {
                 across: false,
                 down: false,
             },
@@ -146,7 +149,7 @@ impl EngineAsset for Image {
     /// on all sides.
     fn placeholder(kind: TextureKind) -> Self {
         match kind {
-            TextureKind::Colour | TextureKind::ColourTo(_) => {
+            TextureKind::Colour | TextureKind::ColourTo(_) | TextureKind::LargeLetters => {
                 let colour = |at: u32| {
                     let (x, y) = (at % SIDE / SQUARE, at / SIDE / SQUARE);
                     if (x + y).is_multiple_of(2) {

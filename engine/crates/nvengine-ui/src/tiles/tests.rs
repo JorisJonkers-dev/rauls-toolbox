@@ -8,6 +8,11 @@ use std::collections::BTreeSet;
 use nvdata_testkit::menu::Part;
 use nvdata_testkit::menu::screens::{self, Hand, MadeUpMenu};
 
+mod grounds;
+mod lists;
+mod outfits;
+mod previews;
+
 use super::*;
 use crate::arrange::{Cut, Drawn, Source};
 use crate::bindings::Binding;
@@ -218,6 +223,14 @@ impl Front {
         focus.expect("something has the focus").to_string()
     }
 
+    /// Goes to the name of the page that is shown.
+    fn goes_to_the_names(&mut self) {
+        self.host.turn(true);
+        self.host.turn(false);
+        self.host.back();
+        self.draw();
+    }
+
     fn go(&mut self, way: Direction) -> String {
         self.host.navigate(way);
         self.draw();
@@ -345,6 +358,24 @@ fn games() -> [(Game, Hand); 2] {
 }
 
 #[test]
+fn what_a_binding_gives_stays_when_the_file_works_out_something_else() {
+    let mut menus = screens::screens(Hand::Right);
+    // The file says that this picture is as wide as the screen, which it learns after the menu is made.
+    menus[0].binding += "\n[[given]]\ntile = \"sky\"\nsets = { width = 5 }\n";
+    let mut front = Front::new(Game::NewVegas, Folder::of(&menus), &menus);
+    front.open(&start_menu());
+    let seen = front.seen();
+    let widths = seen.decor.iter().filter_map(|decor| match &decor.what {
+        Drawn::Picture(picture) => match &picture.from {
+            Source::Game(path) if path.contains("sky") => Some(decor.rect.width),
+            _ => None,
+        },
+        _ => None,
+    });
+    assert_eq!(widths.collect::<Vec<_>>(), [5.0]);
+}
+
+#[test]
 fn a_controller_reaches_every_entry_of_a_menu_out_of_a_file() {
     for (game, hand) in games() {
         let menus = screens::screens(hand);
@@ -393,7 +424,9 @@ fn the_line_with_the_focus_is_lit_by_the_file() {
         });
         solid.collect::<Vec<_>>()
     };
-    assert_eq!(front.focus(), "go-on");
+    while front.focus() != "go-on" {
+        front.go(Direction::Up);
+    }
     // Nothing happens with it yet, so all of it is less solid.
     assert_eq!(plate_of(&front, "go-on"), [81]);
     while front.focus() != "settings" {
@@ -417,6 +450,7 @@ fn the_settings_are_filled_from_templates_and_scroll() {
         let menus = screens::screens(hand);
         let mut front = Front::new(game, Folder::of(&menus), &menus);
         front.open(&settings_menu(game));
+        front.goes_to_the_names();
         assert_eq!(front.focus(), "page play");
         while front.focus() != "page display" {
             front.go(Direction::Down);
@@ -495,6 +529,7 @@ fn a_file_says_values_and_which_page_is_shown() {
     assert_eq!(marks(&front), 1, "one page is shown");
     let count =
         |front: &Front, word: &str| front.words().iter().filter(|one| **one == word).count();
+    front.goes_to_the_names();
     front.go(Direction::Down);
     front.press();
     front.draw();
@@ -721,7 +756,7 @@ fn a_damaged_file_of_a_mod_gives_our_own_face_and_one_line() {
 }
 
 #[test]
-fn a_mod_that_replaces_a_menu_of_which_nobody_knows_the_tiles_is_named_in_the_log() {
+fn a_mod_that_replaces_a_menu_with_one_that_lacks_a_part_is_named_in_the_log() {
     let files = Arc::new(Folder::default());
     let menu = screens::start(Hand::Right).part.bytes();
     files.put_as_a_mod("menus/options/start_menu.xml", menu);
@@ -736,7 +771,7 @@ fn a_mod_that_replaces_a_menu_of_which_nobody_knows_the_tiles_is_named_in_the_lo
     assert!(!front.has_the_file());
     let notes = front.notes();
     assert!(
-        notes.len() == 1 && notes[0].contains("not built yet"),
+        notes.len() == 1 && notes[0].contains("no tile for the part `entries`"),
         "{notes:?}"
     );
 }
@@ -958,6 +993,7 @@ fn the_rows_of_a_page_go_with_it_when_each_page_has_a_window_of_its_own() {
         front.words().into_iter().map(ToOwned::to_owned).collect()
     };
     let before = words(&front);
+    front.goes_to_the_names();
     while front.focus() != "page display" {
         front.go(Direction::Down);
     }

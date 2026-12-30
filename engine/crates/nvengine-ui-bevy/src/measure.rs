@@ -104,7 +104,8 @@ static ALL: LazyLock<Vec<(Font, Option<Widths>)>> = LazyLock::new(|| {
 /// How wide a letter is that no font here has.
 const UNKNOWN: f32 = 1.0;
 
-fn letter(font: Font, letter: char) -> f32 {
+/// How wide a letter is, as a part of how high the letters are.
+pub fn letter(font: Font, letter: char) -> f32 {
     let font = free::in_place_of(font);
     // What a font lacks comes from the first one.
     let of = |one: Font| ALL.iter().find(|(font, _)| *font == one)?.1?.of(letter);

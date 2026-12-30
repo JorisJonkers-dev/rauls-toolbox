@@ -55,8 +55,9 @@ impl Contract for Message {
     const NAME: &'static str = "co-op protocol";
     /// Version 4 covers two changes. A newcomer says what it plays and not the digest of its launch plan (#554), and the
     /// clock in a copy of the state has the first day of the game (#549). In version 5 the bytes are the same, and the
-    /// rules that follow from the settings of the game are part of the state that is compared (#570).
-    const CURRENT: u32 = 5;
+    /// rules that follow from the settings of the game are part of the state that is compared (#570). In
+    /// version 6 a copy of the state has the head of version 2 of the save file (#602).
+    const CURRENT: u32 = 6;
     const POLICY: ReadPolicy = ReadPolicy::ExactlyCurrent;
 }
 

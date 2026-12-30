@@ -307,6 +307,7 @@ const MODERN: Theme = Theme {
     font: Font::Display,
     title_font: Font::Heading,
     strong: Font::Strong,
+    filled: Font::Strong,
     ..Theme::CALM
 };
 
@@ -326,6 +327,38 @@ impl GameLook {
             Self::NewVegas | Self::Plain | Self::Original(Game::NewVegas) => DisplayColour::Amber,
             Self::Fallout3 | Self::Original(Game::Fallout3) => DisplayColour::Green,
         }
+    }
+
+    /// The colours of the game itself, as long as the player chose none there. `[documented]` for the display, claim C42 of
+    /// `specs/menus/menu-files.md`; the others are `[observed]` in the settings file that the game comes with (observation
+    /// menu-default-colours).
+    #[must_use]
+    pub const fn original_palette(self) -> Palette {
+        let main = match self.colour() {
+            DisplayColour::Green => Colour::solid(0x1A_FF_80),
+            _ => Colour::solid(0xFF_B6_42),
+        };
+        let own = Palette {
+            second: Colour::solid(0xFF_43_2A),
+            computer: Colour::solid(0x21_E7_79),
+            ..Palette::of_one(main)
+        };
+        if self.first_screen_is_as_the_display() {
+            own
+        } else {
+            Palette {
+                first_screen: Colour::solid(0xC7_FF_A5),
+                ..own
+            }
+        }
+    }
+
+    /// Whether the first screen and the pause have the colour of the display. Those of Fallout 3 are nearly white, as the
+    /// settings file of that game says. The one of New Vegas says the same, but its first screen is amber `[hypothesis]`: that
+    /// is how the public descriptions of the game show it.
+    #[must_use]
+    pub const fn first_screen_is_as_the_display(self) -> bool {
+        !matches!(self, Self::Fallout3 | Self::Original(Game::Fallout3))
     }
 
     /// The roles of the pictures behind the first screen. When there are several, one gives way to the next: `[hypothesis]`, C8
@@ -349,15 +382,30 @@ impl GameLook {
         }
     }
 
+    /// The colours of a menu out of a file of the game: the one that the player chose here, or those that the settings files of
+    /// the game say, or those that the game has by itself.
+    #[must_use]
+    pub fn of_files(self, colour: DisplayColour, clear: bool, said: Option<Palette>) -> Palette {
+        match colour {
+            _ if clear => Palette::of_one(Colour::solid(0xFF_FF_FF)),
+            DisplayColour::OfTheLook => said.unwrap_or_else(|| self.original_palette()),
+            chosen => Palette::of_one(chosen.colour()),
+        }
+    }
+
     /// How everything looks. With `clear` the letters are white on black, and the part with the focus has a frame.
     #[must_use]
     pub fn theme(self, colour: DisplayColour, clear: bool) -> Theme {
+        let of_files = self.of_files(colour, clear, None);
         let colour = match colour {
             DisplayColour::OfTheLook => self.colour(),
             chosen => chosen,
         };
         match self {
-            Self::NewVegas | Self::Fallout3 => Self::modern(self, &colour.colours(), clear),
+            Self::NewVegas | Self::Fallout3 => Theme {
+                of_files,
+                ..Self::modern(self, &colour.colours(), clear)
+            },
             Self::Original(_) | Self::Plain => {
                 self.theme_in(Palette::of_one(colour.colour()), clear)
             }
@@ -411,7 +459,7 @@ impl GameLook {
     }
 
     /// The same in these colours, such as those that the player chose in the original game. The modern look keeps its own, and
-    /// only a menu out of a file gets these there.
+    /// only a menu out of a file gets these there ([`Theme::of_files`]).
     #[must_use]
     pub fn theme_in(self, palette: Palette, clear: bool) -> Theme {
         if self == Self::Plain {
@@ -420,7 +468,7 @@ impl GameLook {
         if let Self::NewVegas | Self::Fallout3 = self {
             let theme = self.theme(DisplayColour::OfTheLook, clear);
             return Theme {
-                palette: if clear { theme.palette } else { palette },
+                of_files: if clear { theme.of_files } else { palette },
                 ..theme
             };
         }
@@ -445,6 +493,7 @@ impl GameLook {
             bright: main.lighter(Theme::BRIGHTER),
             warning: Colour::solid(0xFF_9B_7A),
             palette,
+            of_files: palette,
             levels: if clear { [92, 78] } else { BARE.levels },
             framed: clear,
             ..BARE

@@ -157,6 +157,8 @@ pub struct Theme {
     pub faint: Colour,
     /// The colours that an arrangement names.
     pub palette: Palette,
+    /// Those that a menu out of a file of the game names: the colours of the game itself, or the one that the player chose.
+    pub of_files: Palette,
     /// How bright the letters beside the point are and those of what cannot be used, in percent of the others. It counts
     /// where an arrangement gives a part its letters.
     pub levels: [u8; 2],
@@ -189,6 +191,14 @@ pub struct Theme {
     pub lines: u16,
     /// Whether nothing on the screen moves by itself.
     pub still: bool,
+    /// Whether it is the modern look in the letters, the colour and the lines of the game whose files the player has
+    /// ([`Outfit`](crate::Outfit)).
+    pub worn: bool,
+    /// The letters on something that is full of `accent`.
+    pub filled: Font,
+    /// How large letters are for their size in the drawings of the menus. A font of a game counts how high a line is, and one
+    /// of ours how high its letters are.
+    pub letter: f32,
 }
 
 impl Theme {
@@ -220,6 +230,7 @@ impl Theme {
         bright: Colour::solid(0xED_F1_F5),
         faint: Colour::solid(0xA3_AF_BD),
         palette: Palette::of_one(Colour::solid(0xED_F1_F5)),
+        of_files: Palette::of_one(Colour::solid(0xED_F1_F5)),
         levels: [70, 70],
         bare: false,
         framed: true,
@@ -235,6 +246,9 @@ impl Theme {
         set: Side::Start,
         lines: 0,
         still: false,
+        worn: false,
+        filled: Font::Plain,
+        letter: 1.0,
     };
 
     /// Colours that are further apart, for whoever sees the calm ones badly.
@@ -250,6 +264,7 @@ impl Theme {
         bright: Colour::solid(0xFF_FF_FF),
         faint: Colour::solid(0xDA_DA_DA),
         palette: Palette::of_one(Colour::solid(0xFF_FF_FF)),
+        of_files: Palette::of_one(Colour::solid(0xFF_FF_FF)),
         levels: [85, 85],
         ..Self::CALM
     };
@@ -262,7 +277,7 @@ impl Theme {
             let colour = self.palette.paint(paint);
             return Self {
                 letters: colour,
-                bright: colour,
+                bright: if self.worn { self.bright } else { colour },
                 plain: letters.size,
                 font: letters.font,
                 set: letters.set,

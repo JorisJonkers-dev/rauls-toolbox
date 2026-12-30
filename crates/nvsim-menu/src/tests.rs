@@ -416,7 +416,7 @@ fn a_name_means_the_nearest_tile_that_has_it() {
     assert_eq!(number_of(&mut tree, "Menu/part:0/_read"), 1.0);
     assert_eq!(number_of(&mut tree, "Menu/part:1/_read"), 2.0);
     assert_eq!(number_of(&mut tree, "Menu/_last"), 2.0);
-    // A step that reads a tile that is not there is left out, and as a condition it does not hold.
+    // A step that reads a tile that is not there is left out, and as a condition it does not hold (C53).
     assert_eq!(number_of(&mut tree, "Menu/_none"), 9.0);
     assert_eq!(number_of(&mut tree, "Menu/_not"), 0.0);
     let gone: Vec<_> = tree.names_without_a_tile().collect();

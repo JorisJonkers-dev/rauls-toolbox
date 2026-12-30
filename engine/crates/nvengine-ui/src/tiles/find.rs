@@ -3,8 +3,9 @@
 //! How a binding names a tile: by its id, or by the names on the way to it.
 //!
 //! `#12` is the tile whose id is 12, because the program finds its tiles by their id: `[documented]`, claim C18 of
-//! `specs/menus/menu-files.md`. `list/label` is the tile `label` in the tile `list`, counted from the menu, or in a row from
-//! the row. `label:2` is the third one of that name, and an empty path is the tile itself. Upper and lower case do not matter.
+//! `specs/menus/menu-files.md`. `#12/label` is the tile `label` in it. `list/label` is the tile `label` in the tile `list`,
+//! counted from the menu, or in a row from the row. `label:2` is the third one of that name, and an empty path is the tile
+//! itself. Upper and lower case do not matter.
 
 use nvsim_menu::{TileId, TileTree, Value};
 
@@ -14,8 +15,9 @@ pub fn tile(tree: &TileTree, from: TileId, path: &str) -> Option<TileId> {
     if path.is_empty() {
         return Some(from);
     }
-    if let Some(number) = path.strip_prefix('#') {
-        return tree.by_id(number.trim().parse().ok()?);
+    if let Some(path) = path.strip_prefix('#') {
+        let (number, rest) = path.split_once('/').unwrap_or((path, ""));
+        return tile(tree, tree.by_id(number.trim().parse().ok()?)?, rest);
     }
     let (first, rest) = path.split_once('/').unwrap_or((path, ""));
     let (name, number) = first

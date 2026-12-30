@@ -31,8 +31,9 @@ use bevy::image::ImagePlugin;
 use bevy::mesh::MeshPlugin;
 
 pub use convert::{
-    ColoursConverter, ConvertCtx, Converter, DdsConverter, EngineAsset, KfConverter, NifConverter,
-    SEGMENT, ShapesConverter, SkeletonConverter, SkinConverter,
+    ColoursConverter, ConvertCtx, Converter, DdsConverter, EngineAsset, KfConverter,
+    LettersConverter, NifConverter, SEGMENT, ShapesConverter, SkeletonConverter, SkinConverter,
+    solid_in_light,
 };
 pub use face::{FaceColours, FaceShapes};
 pub use figure::{
@@ -78,6 +79,7 @@ impl PluginGroup for AssetPlugins {
             .add(GameFilesPlugin)
             // One line for each file format.
             .add(ConverterPlugin::<DdsConverter>::default())
+            .add(ConverterPlugin::<LettersConverter>::default())
             .add(ConverterPlugin::<NifConverter>::default())
             .add(ConverterPlugin::<SkeletonConverter>::default())
             .add(ConverterPlugin::<SkinConverter>::default())

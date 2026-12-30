@@ -296,11 +296,10 @@ impl Game {
     /// A save with the section of this domain.
     pub fn save(&self) -> SaveFile {
         let (stores, keys) = (self.sim.world().stores(), self.keys());
-        let mut save = SaveFile::new(SaveHeader {
-            plan_digest: [0; 32].into(),
-            plugins: self.plugins.order().iter().cloned().collect(),
-            tick: self.sim.world().tick().0,
-        });
+        let mut save = SaveFile::new(SaveHeader::new(
+            self.plugins.order().iter().cloned().collect(),
+            self.sim.world().tick().0,
+        ));
         let section = WeatherSection::of(stores, &keys, self.asleep.clone()).unwrap();
         save.put::<WeatherSection>(&section, &keys).unwrap();
         save

@@ -409,15 +409,15 @@ The tutorial says of itself that it is incomplete, and it points to the pages on
 
 ### C33
 
-- claim: A font is two files with one name: a table of a fixed size with one entry for each letter code, which says where the letter is in a picture and how wide it is, and the picture with all letters.
-- tag: hypothesis
-- source: none
-- method: none; a guess from the page SetFontFile, which names one file with a path, and from the common build of such fonts
-- tried: rung 1: no saved page and neither manual says. rung 2: request menu-font-file-layout, not run.
-- date: 2026-12-25
+- claim: A font is two files with one name: a table of a fixed size with one entry for each letter code, which says where the letter is in a picture and how wide it is, and the picture with all letters. What they hold is in [fonts](fonts.md).
+- tag: observed
+- source: observation:menu-font-file-layout
+- method: counted in the owner's font files of New Vegas and Fallout 3, read as data; the numbers are in the observation
+- tried: rung 1: no saved page and neither manual says. rung 2: observation:menu-font-file-layout.
+- date: 2026-12-27
 - by: JorisJonkers-dev
-- confidence: low
-- falsified-by: Request menu-font-file-layout finds font files of the game whose sizes differ by more than the length of a name, or no second file of the same name.
+- confidence: medium
+- falsified-by: A font file of one of the two games with another size, or without a picture of its letters beside it.
 
 ### C34
 
@@ -529,12 +529,12 @@ The tutorial says of itself that it is incomplete, and it points to the pages on
 
 ### C43
 
-- claim: The number of a font in a menu file is that of one of eight settings in the section for fonts, SFontFile_1 to SFontFile_8, each of which names a font file. By their names the fifth is one whose letters are all equally wide, and the eighth is one of capital letters for headings.
+- claim: The number of a font in a menu file is that of one of eight settings in the section for fonts, SFontFile_1 to SFontFile_8, each of which names a font file. New Vegas has a ninth. By their names the fifth is one whose letters are all equally wide, and the eighth is one of capital letters for headings.
 - tag: hypothesis
 - source: none
 - method: read; https://stepmodifications.org/forum/topic/14866-fallout-new-vegas-default-values-for-all-valid-ini-settings/ has the eight settings with the names of their files. That the number in a menu file is that of the setting is a guess
-- tried: rung 1. rung 2: request menu-font-file-layout, not run.
-- date: 2026-12-26
+- tried: rung 1. rung 2: observation:menu-font-file-layout: the settings files of both games name the fonts so. That the number in a menu file is that of the setting needs the running game.
+- date: 2026-12-27
 - by: JorisJonkers-dev
 - confidence: low
 - falsified-by: A made-up menu with two texts of the numbers 5 and 8 shows letters of other files than those of the settings with these numbers.
@@ -551,13 +551,181 @@ The tutorial says of itself that it is incomplete, and it points to the pages on
 - confidence: low
 - falsified-by: A new installation of one of the games that has a file in its folder of menus and none of that name in an archive.
 
+### C45
+
+- claim: The files of both games use forms of src that the tutorial does not have or has in another meaning: grandparent() in 46 places of New Vegas and 37 of Fallout 3, globals() in 180 and 141, and strings() in 10 of each. All but 7 of the 176 names that are asked of globals() are properties of the first element in menus/globals.xml of the same game. Of the properties that are asked of io(), 111 of 121 and 106 of 113 are written at the menu element of the same file.
+- tag: observed
+- source: observation:menu-folder-inventory
+- method: counted over the 121 menu files of New Vegas and the 99 of Fallout 3 in their unchanged archives
+- tried: rung 1: the tutorial has neither globals() nor strings(), and it names the element around the one around in one sentence only. rung 2: this count.
+- date: 2026-12-27
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A count over the same files that has another number.
+
+### C46
+
+- claim: The files of both games use five operators that the tutorial does not have: mult (120 places in New Vegas, 84 in Fallout 3), floor (8), ceil (5), abs (2) and round (1).
+- tag: observed
+- source: observation:menu-folder-inventory
+- method: counted over the 121 menu files of New Vegas and the 99 of Fallout 3 in their unchanged archives
+- tried: rung 1: the tutorial has twelve operators for numbers and none of these. rung 2: this count. That mult multiplies, and that the four others do what their names say and ignore their content, is a guess: mult stands where only a product gives a place on the screen, and the four are written with a 0.
+- date: 2026-12-27
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A count over the same files that has another number; for the guess, a menu whose parts stand in other places in the running game than this gives.
+
+### C47
+
+- claim: Elements of both games have a property brightness, which the tutorial does not have: 143 in 45 files of New Vegas and 120 in 39 of Fallout 3. Where it is a number it is from 0 to 255.
+- tag: observed
+- source: observation:menu-folder-inventory
+- method: counted over the 121 menu files of New Vegas and the 99 of Fallout 3 in their unchanged archives
+- tried: rung 1: not in the tutorial. rung 2: this count. That it is how much of the light of the colour is left is a guess from its name and from the values for something that cannot be used, which are about half of the others.
+- date: 2026-12-27
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A count over the same files that has another number, or a number above 255.
+
+### C48
+
+- claim: The files of both games ask the screen for five properties: width, height, cropx, cropy and resolutionconverter. The third is asked 40 times in New Vegas and 29 times in Fallout 3, the fourth 54 and 43 times, the last once in each.
+- tag: observed
+- source: observation:menu-folder-inventory
+- method: counted over the 121 menu files of New Vegas and the 99 of Fallout 3 in their unchanged archives
+- tried: rung 1: the tutorial has the first two. rung 2: this count. The settings file that each game comes with has the number 15 in four settings for a safe zone; that cropx and cropy are these, and that the last one is 1 on a screen of 4:3, are guesses.
+- date: 2026-12-27
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A count over the same files that has another number; for the guess, a setting of the safe zone that leaves the first screen as it was.
+
+### C49
+
+- claim: The menus of both games share one list, in menus/prefabs/list_box.xml (37 lists in New Vegas, 30 in Fallout 3), and one row for it, in menus/prefabs/list_box_template.xml (28 and 23 templates). The list has a frame around one row, which stands at _highlight_y and is as high as _selected_height, and a scroll bar with _number_of_items, _number_of_visible_items and _current_value. A row stands at its _y less the number of the scroll bar times _scroll_delta of the list, is seen from listindex 0 on, and can be used with _enabled. None of these has a value in the file that depends on the rows.
+- tag: observed
+- source: observation:menu-folder-inventory
+- method: counted over the 121 menu files of New Vegas and the 99 of Fallout 3 in their unchanged archives; how one property follows from another was read as data, with every text left out
+- tried: rung 1: no page has it. rung 2: this count. That the program fills them, and with these meanings, is a guess that follows from what is worked out from them. Request menu-bound-traits asks for it.
+- date: 2026-12-27
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: The running game shows a row in another place than the one that follows from these properties.
+
+### C50
+
+- claim: A file adds up two sides of a text, of which a condition always leaves out one, and compares the sum with a side: 8 sides are copied or added and 28 are compared in each game. So left, right and center are numbers, and no two of them are the same. A picture whose zoom is the word scale fills its place: 146 such pictures in New Vegas and 91 in Fallout 3.
+- tag: observed
+- source: observation:menu-folder-inventory
+- method: counted over the 121 menu files of New Vegas and the 99 of Fallout 3 in their unchanged archives
+- tried: rung 1: the tutorial has the three words and says that a zoom of -1 fills the place, and does not name the word scale. rung 2: this count. Which numbers they are is not known, and no file depends on it.
+- date: 2026-12-27
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A file in which the sum of two sides is a third one.
+
+### C51
+
+- claim: The words for the colours of the interface in the files of both games are hudmain (71 in New Vegas, 49 in Fallout 3), hudalt (3), terminal (4), pipboy (7 and 5), mainmenu (2) and nosystemcolor (10 and 9). Two more words, system and main, are in 5 places and 1 place.
+- tag: observed
+- source: observation:menu-folder-inventory
+- method: counted over the 121 menu files of New Vegas and the 99 of Fallout 3 in their unchanged archives
+- tried: rung 1: the tutorial has the first word. rung 2: this count. That hudalt is the second colour of the display, terminal that of computers, pipboy that of the wrist computer, mainmenu that of the first screen and the pause, and that nosystemcolor leaves a picture as it is, is a guess from the names and from the five colours of C30.
+- date: 2026-12-27
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A count over the same files that has another number; for the guess, the colour of the wrist computer changes the first screen.
+
+### C52
+
+- claim: In menus/options/start_menu.xml the elements have the same ids in both games, 24 of them, and New Vegas has two more. The lists of C49 in it are 0, which stands at the right end of the screen, 1, which stands to the left of it and is narrow, and 2, which is in the middle, nine rows high and in front of a dark picture. The picture 3 stands at the left end of the screen, the button 5 at the lower right. Three templates in the file make rows with a text (lb_item_template), with a text and a line (lb_meter_template), and with a text, a value and an arrow on both sides (lb_toggle_template). Rows of the last two show the arrow on the left while their user2 is less than 2, and the one on the right while it is more than 0.
+- tag: observed
+- source: observation:menu-folder-inventory
+- method: counted over the 121 menu files of New Vegas and the 99 of Fallout 3 in their unchanged archives; where an element stands was worked out from its properties for a screen of 1280 by 960
+- tried: rung 1: no page has it. rung 2: this count. That 0 has the entries of the first screen and of the pause, 1 the pages of the settings, 2 the options of a page, that 3 is the name of the game and 5 the way back, is a guess from their names and places. Request menu-bound-traits asks for it.
+- date: 2026-12-27
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: The running game shows an entry of the first screen in another list than 0.
+
+### C53
+
+- claim: A condition (onlyif, onlyifnot) decides about all of the value that the steps before it made, not only about the last of them: when it does not count, the value is 0 and the next step goes on from there. New Vegas has 103 formulas with a condition after more than one step and Fallout 3 has 99. Many of them are sums with one part for each case, where every part is a formula of its own that ends with its condition, and only this reading leaves out the parts of the other cases.
+- tag: observed
+- source: observation:menu-folder-inventory
+- method: counted over the 121 menu files of New Vegas and the 99 of Fallout 3 in their unchanged archives; the places of the bar of a list and of the text of a button were worked out by both readings
+- tried: rung 1: the tutorial says that a condition is for the element before it, and its example has one step before the condition, where both readings give the same (C21). rung 2: this count.
+- date: 2026-12-27
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: The running game places the bar of a list whose scroll bar is hidden at the width of that scroll bar.
+
+### C54
+
+- claim: In the files of both games the word true counts as 1 and false as 0, and so does the result of a comparison. In each game 10 series of properties (C55) are chosen by a yes or a no, one of them by the result of a comparison, and all of them begin at 0 and end at 1. A list says false, -1 or 1 for its scroll bar, and only 1 always shows one.
+- tag: observed
+- source: observation:menu-folder-inventory
+- method: counted over the 121 menu files of New Vegas and the 99 of Fallout 3 in their unchanged archives
+- tried: rung 1: the tutorial has 1 and 0 for the two words where it explains them, and 2 and 1 where it explains the comparisons (C22). rung 2: this count. Two series that a yes chooses begin at 1; what chooses there is not known.
+- date: 2026-12-27
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A script reads a property that is the result of a comparison that holds, and gets another number than 1.
+
+### C55
+
+- claim: A step whose property ends in the sign _ reads one of several: the value so far is the number behind that sign, so that a value of 3 and the property _filename_ give _filename_3. New Vegas has 60 such steps and Fallout 3 has 57, all of them with copy and with me() or parent(). No file gives a property whose name ends so without a number. 58 and 55 elements have such a series; each begins at 0 or at 1 and has no gap.
+- tag: observed
+- source: observation:menu-folder-inventory
+- method: counted over the 121 menu files of New Vegas and the 99 of Fallout 3 in their unchanged archives
+- tried: rung 1: the tutorial does not have it. rung 2: this count. What a number does that the series has not, and one with a part behind the dot, is not known.
+- date: 2026-12-27
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: The line of a slider in the settings of the running game has another picture than the one with the number 0.
+
+### C56
+
+- claim: menus/prefabs/text_box.xml has a picture for a button of a controller beside its text. In New Vegas it is seen only while the property _Has360Controller of what all menus share holds, and the file has false there. In Fallout 3 the picture asks its own property _360Controller, which the file fills with the word for the console. The picture comes from a series (C55) of 13 in New Vegas and 11 in Fallout 3, and as many again that glow; the number is that of the button less that of the word default_accept, and 1. By the names of the pictures the buttons follow each other as a, b, x, y, lt, rt, lb, rb, ls, rs, back, and in New Vegas l and r.
+- tag: observed
+- source: observation:menu-folder-inventory
+- method: read as data in the unchanged archives of both games
+- tried: rung 1: no page has it. rung 2: this reading. That the words for the buttons are numbers in this order is a guess from the calculation, as is that the property user5 of the first screen, which has the word for the console, stands for a controller in the hand: with it that file makes room for the picture, in both games, so the picture of Fallout 3 is taken to be seen then too.
+- date: 2026-12-27
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: The button for the way back in the running game shows another picture than that for b.
+
+### C57
+
+- claim: A picture without a zoom is as large as its texture. When its place is smaller it is cut off, and when its place is larger its last dots go on to the end. The arrows of the settings are 11 by 21 dots at the upper left of a texture of 16 by 32, in a place of 13 by 23; the ramp for the brightness ends at 140 of 256 dots, in a place of 146. The lines of a frame, the ground of a bar and the edge of the screen are pictures of 4 by 4 dots or a small part of a larger picture, in places of any size: 15 such pictures with sizes written as numbers in each game, and more with sizes that are worked out.
+- tag: observed
+- source: observation:menu-folder-inventory
+- method: measured in the textures and counted in the menu files of both games in their unchanged archives
+- tried: rung 1: the tutorial says that a zoom of -1 fits a picture into its place instead of cutting it, and not what fills a larger place. rung 2: this measurement. One picture of New Vegas, a tick, does not fit it: it is 111 dots wide in a place of 64.
+- date: 2026-12-27
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: The frame around the chosen entry of the first screen has gaps in the running game.
+
+### C58
+
+- claim: The games mix a picture or a letter that is half solid with what is behind it by the numbers in the files, from 0 to 255, and not by the light that those stand for. So the dark edge of a letter and the shade behind the options are darker than when the light is mixed.
+- tag: hypothesis
+- source: none
+- method: none; a guess from the pages of Microsoft on the time of both games: Direct3D 9 mixes the numbers unless a program asks it to change them to light and back (D3DRS_SRGBWRITEENABLE in the reference of Microsoft), and few programs asked for that then.
+- tried: rung 1: no page on the menus of the games says it. rung 3: not measured; request menu-half-solid-mixing asks for it.
+- date: 2026-12-27
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A black shade with an alpha of 128 leaves a white wall behind it brighter than 128 in a picture of the running game.
+
 ## Open questions
 
-- C22 and C13 do not agree as they stand: by C22 only the number 2 is true and 1 is false, while by C13 the program sets mouseover to 1 for yes, and in [mcm/menu-protocol](../mcm/menu-protocol.md) a script shows a tile with visible set to 1. A file that shows something only if mouseover holds would never show it under C22. C41 is the guess that joins them, and request menu-screen-units measures it. Until then a reader builds C22 for the results of comparisons and joins, and takes a switch of the program as on for every number but 0.
+- C22 and C13 do not agree as they stand: by C22 only the number 2 is true and 1 is false, while by C13 the program sets mouseover to 1 for yes, and in [mcm/menu-protocol](../mcm/menu-protocol.md) a script shows a tile with visible set to 1. A file that shows something only if mouseover holds would never show it under C22. The files of both games count true as 1 and false as 0 (C54), which agrees with C13, so a reader builds that and not C22. C41 is the guess that every number but 0 is a yes, and request menu-screen-units measures it.
 - What hotrect is for, what a template may hold and when it is used, where the path of an include counts from, and every property that the tutorial leaves out: the pages on the menu files of Oblivion that the tutorial links (the category "Oblivion XML" of the Construction Set wiki, with its pages on object, property and operator elements and on entities) answer part of it. They refuse automated readers and are asked for in [the design page](../../docs/design/menus-like-the-original.md#pages-to-save).
-- Which elements, properties, operators, entities and forms of src the files of the two games really use, and how often: request menu-folder-inventory (rung 2). It also says whether the files of Fallout 3 and of New Vegas use the same set.
+- Which elements and properties the files of the two games really use, and how often: request menu-folder-inventory (rung 2). The forms of src, the operators, the words for sides and colours and the ids of the first screen are counted (C45 to C57); both games use the same.
 - The layout of a font file: request menu-font-file-layout (rung 2).
 - The units of the screen: request menu-screen-units (rung 3).
 - Which id means what in each menu, and which properties the program fills in: request menu-bound-traits (rung 3), run menu by menu.
-- Whether the number for true is 2, as C22 has it from the tutorial.
+- Whether the program counts true as 1 everywhere, as the files do (C54), or as 2, as C22 has it from the tutorial.
 - What a circle of properties does (C40).

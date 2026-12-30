@@ -32,6 +32,7 @@ impl Play {
             game: played.runs(),
             name: played.name.to_owned(),
             files: files_of(plan),
+            inis: plan.inis.iter().map(PathBuf::from).collect(),
             starts: starts(plugins),
             enters,
             people: FilesOfPeople::default(),

@@ -86,6 +86,8 @@ pub fn of(kind: Kind) -> Option<Reader> {
         "tri" => |bytes, _, _| Outcome::of(others::face("tri", bytes)),
         "ctl" => |bytes, _, _| Outcome::of(others::face("ctl", bytes)),
         "spt" => |bytes, _, _| Outcome::of(others::tree(bytes)),
+        "fnt" => |bytes, _, _| Outcome::of(others::font(bytes)),
+        "tex" => |bytes, _, _| Outcome::of(others::letters(bytes)),
         _ => return None,
     })
 }

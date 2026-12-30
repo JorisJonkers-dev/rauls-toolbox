@@ -15,8 +15,9 @@ notes = "First version. [documented] LEGAL.md."
 [[item]]
 id = "game_fonts"
 title = "Use the fonts that the game names"
-status = "missing"
-notes = "First version. [documented] GECK wiki 'Tutorial: Understanding XML'; GECK wiki 'GetFontFile'."
+status = "partial"
+notes = "First version. [documented] GECK wiki 'Tutorial: Understanding XML'; GECK wiki 'GetFontFile'. [observed] specs/menus/fonts.md. Built: the font files are read, a text is measured, broken and drawn with them, and the numbers of the fonts come from the settings files of the game. The first screen, the pause and the settings of both games were drawn with them. Missing: every other menu, and the functions with which a script changes a font."
+evidence = ["crates/nvdata-font/src/tests.rs#fn a_text_is_as_wide_as_its_letters_and_breaks_at_blanks", "engine/crates/nvengine-ui-bevy/src/letters/tests.rs#fn each_letter_that_is_seen_has_its_place_and_its_part_of_the_picture"]
 
 [[item]]
 id = "sharp_letters"
@@ -28,8 +29,9 @@ notes = "First version. [hypothesis] The game's fonts are pictures and blur on l
 [[item]]
 id = "letters_of_languages"
 title = "Show letters outside of English"
-status = "missing"
-notes = "First version. [hypothesis] The shipped languages use one letter table each, and translations by players bring their own fonts."
+status = "partial"
+notes = "First version. [hypothesis] The shipped languages use one letter table each, and translations by players bring their own fonts. Built: a letter that a font of the game lacks comes from the free font that stands for it. Missing: the letter tables of other languages."
+evidence = ["engine/crates/nvengine-ui-bevy/src/letters/tests.rs#fn what_the_font_lacks_is_written_in_free_letters_between_the_others"]
 
 [[item]]
 id = "filled_text"

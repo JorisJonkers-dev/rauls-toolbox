@@ -247,11 +247,10 @@ impl Game {
     /// the test are copied.
     pub fn saved_and_loaded(&self) -> Self {
         let keys = SessionKeys::new(self.plugins.order());
-        let mut save = SaveFile::new(SaveHeader {
-            plan_digest: [0; 32].into(),
-            plugins: self.plugins.order().iter().cloned().collect(),
-            tick: self.sim.world().tick().0,
-        });
+        let mut save = SaveFile::new(SaveHeader::new(
+            self.plugins.order().iter().cloned().collect(),
+            self.sim.world().tick().0,
+        ));
         let section = PhysicsSection::of(self.stores(), &keys, PhysicsSection::default()).unwrap();
         save.put::<PhysicsSection>(&section, &keys).unwrap();
         let read = save.get::<PhysicsSection>(&keys).unwrap().unwrap();

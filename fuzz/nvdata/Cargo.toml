@@ -11,6 +11,7 @@ cargo-fuzz = true
 [dependencies]
 libfuzzer-sys = "0.4.13"
 nvdata-esm = { path = "../../crates/nvdata-esm" }
+nvdata-font = { path = "../../crates/nvdata-font" }
 nvdata-inflate = { path = "../../crates/nvdata-inflate" }
 nvdata-land = { path = "../../crates/nvdata-land" }
 nvdata-lod = { path = "../../crates/nvdata-lod" }
@@ -123,6 +124,13 @@ bench = false
 [[bin]]
 name = "far_land"
 path = "fuzz_targets/far_land.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "font_files"
+path = "fuzz_targets/font_files.rs"
 test = false
 doc = false
 bench = false

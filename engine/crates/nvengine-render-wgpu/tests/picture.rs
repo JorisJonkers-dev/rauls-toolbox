@@ -31,6 +31,8 @@ mod moon;
 mod people;
 #[path = "picture/shapes.rs"]
 mod shapes;
+#[path = "picture/shot.rs"]
+mod shot;
 #[path = "picture/sky.rs"]
 mod sky;
 #[path = "picture/surfaces.rs"]
@@ -99,6 +101,10 @@ fn all_in_one(steps: &[Named]) {
 fn world_steps() {
     all_in_one(&[
         ("each thing is where the plugin puts it", each_thing),
+        (
+            "the small picture for a save is what was seen",
+            shot::is_what_was_seen,
+        ),
         ("a thing that moved is somewhere else", what_moved),
         ("the picture is seen from the camera", another_camera),
         ("shadows lie away from the sun and the moon", sky::shadows),

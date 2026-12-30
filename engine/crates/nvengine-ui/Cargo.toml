@@ -12,6 +12,7 @@ build = "build.rs"
 role = "domain"
 
 [dependencies]
+nvdata-font = { path = "../../../crates/nvdata-font" }
 nvdata-ini = { path = "../../../crates/nvdata-ini" }
 nvdata-menu = { path = "../../../crates/nvdata-menu" }
 nvdata-resolve = { path = "../../../crates/nvdata-resolve" }

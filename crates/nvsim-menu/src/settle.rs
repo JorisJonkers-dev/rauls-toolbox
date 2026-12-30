@@ -13,7 +13,7 @@ use nvdata_menu::Operator;
 
 use crate::pattern::{Operand, Work};
 use crate::tree::{Link, NONE, TileId, TileTree, Trait};
-use crate::value::{Value, apply};
+use crate::value::{Value, apply, equal};
 
 /// What a settle did.
 #[derive(Clone, Default, PartialEq)]
@@ -265,13 +265,15 @@ struct Machine<'a> {
 
 impl Machine<'_> {
     fn run(&mut self, work: &Work) -> Value {
-        let mut so_far = self.operand(&work.start).unwrap_or(Value::ZERO);
-        let mut before = so_far.clone();
+        let mut so_far = self
+            .operand(&work.start, &Value::ZERO)
+            .unwrap_or(Value::ZERO);
         for (operator, operand) in &work.steps {
             self.steps += 1;
-            let with = self.operand(operand);
-            // These let the step before them count only under a condition [documented] (C21). Several after one step
-            // must all agree [hypothesis]. What is not there does not hold.
+            let with = self.operand(operand, &so_far);
+            // By the tutorial these are a condition for what stands before them [documented] (C21), and that is all of
+            // the value so far: when it does not count, nothing is left of it [observed] (C53). What is not there does
+            // not hold.
             let counts_if = match operator {
                 Operator::OnlyIf => Some(true),
                 Operator::OnlyIfNot => Some(false),
@@ -279,29 +281,40 @@ impl Machine<'_> {
             };
             if let Some(counts_if) = counts_if {
                 if with.is_some_and(|with| with.holds()) != counts_if {
-                    so_far = before.clone();
+                    so_far = Value::ZERO;
                 }
                 continue;
             }
             let chance = &mut *self.chance;
             let next = apply(*operator, &so_far, with.as_ref(), || part_of_one(chance));
-            before = so_far;
-            so_far = next.unwrap_or_else(|| before.clone());
+            if let Some(next) = next {
+                so_far = next;
+            }
         }
         so_far
     }
 
     /// What a step works with, or nothing when the operator is empty or the tile that it names is not there.
-    fn operand(&mut self, operand: &Operand) -> Option<Value> {
+    fn operand(&mut self, operand: &Operand, so_far: &Value) -> Option<Value> {
         match operand {
             Operand::Nothing => None,
             Operand::Plain(value) => Some(value.clone()),
-            Operand::Source(at) => {
-                let to = self.links[*at].to;
-                (to != NONE).then(|| self.traits[to as usize].value.clone())
+            Operand::Source(at) => self.read(*at),
+            // A number that no name has gives nothing, and of one with a dot the whole part counts [hypothesis].
+            Operand::Series(series) => {
+                let asked = so_far.number().trunc();
+                let one = series.iter();
+                let mut one = one.filter(|(number, _)| equal(f32::from(*number), asked));
+                let one = one.next().and_then(|(_, at)| self.read(*at));
+                Some(one.unwrap_or(Value::ZERO))
             }
             Operand::Work(work) => Some(self.run(work)),
         }
+    }
+
+    fn read(&self, at: usize) -> Option<Value> {
+        let to = self.links[at].to;
+        (to != NONE).then(|| self.traits[to as usize].value.clone())
     }
 }
 

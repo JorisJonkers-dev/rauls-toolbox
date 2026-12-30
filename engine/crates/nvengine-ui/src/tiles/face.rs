@@ -3,29 +3,74 @@
 //! The tiles of one menu that is open: they get the values of the parts of ours, and are worked out.
 
 mod draw;
+mod ground;
+mod list_box;
+mod outfit;
+mod preview;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
 use nvdata_menu::MenuDoc;
-use nvsim_menu::{Settled, Setup, TileId, TileTree, TreeProblem, Value, What, Zoom};
+use nvsim_menu::{Settled, Setup, TileId, TileTree, TreeProblem, Value, What, Words, Zoom};
 
 use super::art::Art;
 use super::{find, letters};
 use crate::arrange::Asked;
-use crate::bindings::{Binding, Bound, Row, Rows, Sets, word_of};
+use crate::bindings::{Binding, Bound, ListBox, Plain, Row, Rows, Sets, word_of};
 use crate::model::NodeId;
 use crate::parts::Kind;
 use crate::texts::Texts;
+use crate::tree::Part;
 
 pub use draw::Placing;
 
 /// How high the screen is in the units of a menu file. That it is the same on every screen, and that the width follows the
 /// shape, is a `[hypothesis]` (C29 of `specs/menus/menu-files.md`).
 const HIGH: f32 = 960.0;
+/// What the program says of the screen beside its size. Both games ship with 15 for the two settings of the edge that stays
+/// free, and menu files read twice `cropx` where something begins at the side `[observed]`; that they are the same is a
+/// `[hypothesis]`, as is the 1 (C48 of `specs/menus/menu-files.md`).
+const OF_THE_SCREEN: [(&str, f32); 3] = [
+    ("cropx", 15.0),
+    ("cropy", 15.0),
+    ("resolutionconverter", 1.0),
+];
+/// The numbers of words that menu files calculate with. The first is `[documented]` (C14); that the sides have these is a
+/// `[hypothesis]`: any three that differ do, because a file only adds one of them to nothing (C50).
+const WORDS: [(&str, f32); 4] = [
+    ("scale", -1.0),
+    ("left", 1.0),
+    ("center", 2.0),
+    ("right", 4.0),
+];
+/// The buttons of a controller in the order of the pictures that a file chooses from: the number of a button is counted from the
+/// first one, and with none in its place the first picture would be another one `[observed]` (C56).
+const BUTTONS: [&str; 13] = [
+    "xbuttona",
+    "xbuttonb",
+    "xbuttonx",
+    "xbuttony",
+    "xbuttonlt",
+    "xbuttonrt",
+    "xbuttonlb",
+    "xbuttonrb",
+    "xbuttonls",
+    "xbuttonrs",
+    "xbuttonback",
+    "xbuttonl",
+    "xbuttonr",
+];
+/// The first of them, by the word with which files count.
+const FIRST_BUTTON: &str = "default_accept";
+/// What all menus share says with this whether the player has a controller `[observed]` (C56).
+const HAS_A_PAD: &str = "_Has360Controller";
 /// How often a menu is worked out until nothing in it changes any more: the size of a text follows the text, and other
 /// tiles follow the size.
 const ROUNDS: usize = 8;
+
+/// So much room there is between the widest value of a choice and an arrow.
+const BESIDE: f32 = 16.0;
 
 /// The words with which the parts begin that are tiles of the file and no parts of ours.
 pub const TILE: &str = "tile ";
@@ -47,13 +92,19 @@ pub struct Added {
 #[derive(Debug)]
 struct Made {
     into: TileId,
-    /// The parts that they are for, each with its template.
+    /// The parts that they are for, each with the word for its kind of row in the binding.
     of: Vec<(NodeId, String)>,
     rows: Vec<TileId>,
     /// Whether the template says nothing about where a row stands, so that each goes below the one before.
     stacks: bool,
     /// How far they are up from where they would stand.
     down: f32,
+    /// How it follows its rows, when it is the list of the games.
+    list_box: Option<ListBox>,
+    /// How high the rows of it are together that are seen as a whole.
+    whole: Option<f32>,
+    /// Whether each row says how high it is.
+    says_its_height: Vec<bool>,
 }
 
 /// A part of ours and its tile.
@@ -96,7 +147,15 @@ enum Clicked {
 pub struct Face {
     tree: TileTree,
     binding: Arc<Binding>,
+    /// What the binding gives to the tiles of the file, whatever the file works out.
+    given: Vec<(TileId, String, Value)>,
+    /// How many values the binding gives to a tile that the file does not have.
+    in_vain: usize,
     rows: BTreeMap<NodeId, Made>,
+    /// Whether the file says how high a list of the games is, as it was before anything was in it.
+    says_its_height: HashMap<TileId, bool>,
+    /// How far the arrows of a choice are from the middle of its value in the file.
+    aside: HashMap<TileId, f32>,
     /// The tiles whose size this engine gives, because it is that of their letters.
     measured: HashSet<(TileId, &'static str)>,
     /// The tiles that know the size of their picture.
@@ -108,6 +167,8 @@ pub struct Face {
     /// The tile of each part of the last arrangement.
     tiles: BTreeMap<NodeId, TileId>,
     clicked: Clicked,
+    /// Whether the player has a controller in the hand, once the file knows it.
+    pad: Option<bool>,
 }
 
 /// The screen in the units of a menu file, and how many of them one of the theme is.
@@ -116,23 +177,79 @@ pub fn units(screen: [f32; 2]) -> ([f32; 2], f32) {
     ([HIGH * wide / high, HIGH], HIGH / high)
 }
 
+/// The numbers of the words of the program.
+fn words() -> HashMap<String, f32> {
+    let buttons = BUTTONS.iter().zip(1_u8..);
+    let buttons = buttons.map(|(word, number)| (*word, f32::from(number)));
+    let words = WORDS
+        .into_iter()
+        .chain(buttons)
+        .chain([(FIRST_BUTTON, 1.0)]);
+    words
+        .map(|(word, number)| (word.to_owned(), number))
+        .collect()
+}
+
 impl Face {
-    pub fn new(doc: &MenuDoc, binding: Arc<Binding>) -> Result<Self, TreeProblem> {
+    /// The tiles of a menu file, with the values that all menus of the game share.
+    pub fn new(
+        doc: &MenuDoc,
+        globals: Option<&MenuDoc>,
+        binding: Arc<Binding>,
+    ) -> Result<Self, TreeProblem> {
+        let setup = Setup {
+            words: words(),
+            fonts: (1..=u16::from(u8::MAX)).collect(),
+            ..Setup::default()
+        };
+        let mut tree = TileTree::build(doc, &setup)?;
+        for (name, value) in OF_THE_SCREEN {
+            tree.set_of_the_screen(name, value.into());
+        }
+        if let Some(globals) = globals {
+            tree.share(globals)?;
+        }
+        let (mut given, mut in_vain) = (Vec::new(), 0);
+        for to in &binding.given {
+            let tile = find::tile(&tree, tree.menu(), &to.tile);
+            for (path, value) in &to.sets {
+                // A mod can have taken the tile out, and then nothing is there to be shown.
+                if let Some((tile, name)) = tile.and_then(|tile| find::of_trait(&tree, tile, path))
+                {
+                    given.push((tile, name.to_owned(), value_of(value)));
+                } else {
+                    in_vain += 1;
+                }
+            }
+        }
+        for (tile, name, value) in &given {
+            tree.set(*tile, name, value.clone());
+        }
         Ok(Self {
-            tree: TileTree::build(doc, &Setup::default())?,
+            tree,
             binding,
+            given,
+            in_vain,
             rows: BTreeMap::new(),
+            says_its_height: HashMap::new(),
+            aside: HashMap::new(),
             measured: HashSet::new(),
             sized: HashMap::new(),
             lit: None,
             added: Vec::new(),
             tiles: BTreeMap::new(),
             clicked: Clicked::No,
+            pad: None,
         })
     }
 
     pub const fn tree(&self) -> &TileTree {
         &self.tree
+    }
+
+    /// How many values the binding gives to a tile that the file does not have.
+    pub const fn in_vain(&self) -> usize {
+        self.in_vain
     }
 
     /// How many rows the lists have.
@@ -154,6 +271,14 @@ impl Face {
     ) -> Filled<'b> {
         let (screen, unit) = units(asked.screen);
         self.tree.set_screen(screen[0], screen[1]);
+        if self.pad.replace(asked.keys.pad) != Some(asked.keys.pad) {
+            let is = f32::from(u8::from(asked.keys.pad));
+            self.tree.set_shared(HAS_A_PAD, is.into());
+            let menu = self.tree.menu();
+            for path in &binding.pad {
+                find::set(&mut self.tree, menu, path, is.into());
+            }
+        }
         let mut filled = Filled::default();
         for bound in &binding.parts {
             self.bind(bound, asked, &mut filled);
@@ -191,7 +316,8 @@ impl Face {
             self.take_away(&list);
         }
         self.settle(art);
-        self.stand_the_rows(asked, unit);
+        self.stand_the_rows(asked, unit, &filled);
+        self.stand_the_arrows(asked, &filled, art);
         self.settle(art);
         self.point(asked, &filled, art);
         filled
@@ -231,22 +357,23 @@ impl Face {
         let parts = asked.tree.parts();
         let id = &parts[list].id;
         let mut of: Vec<(usize, &Row)> = Vec::new();
+        let mut names = Vec::new();
         for &child in &parts[list].children {
             let word = word_of(&parts[child].kind);
-            let Some(row) = rows.rows.get(word).or_else(|| rows.rows.get("any")) else {
+            let Some((word, row)) = [word, "any"]
+                .into_iter()
+                .find_map(|word| rows.rows.get_key_value(word))
+            else {
                 return false;
             };
             of.push((child, row));
+            names.push((parts[child].id.clone(), word.clone()));
         }
-        let names = of
-            .iter()
-            .map(|(child, row)| (parts[*child].id.clone(), row.template.clone()));
-        let names: Vec<_> = names.collect();
         let is_as_before = self
             .rows
             .get(id)
             .is_some_and(|made| made.into == into && made.of == names);
-        if !is_as_before && !self.make_again(id, into, names) {
+        if !is_as_before && !self.make_again(id, into, names, rows) {
             return false;
         }
         let Some(made) = self.rows.get(id) else {
@@ -278,19 +405,29 @@ impl Face {
         }
         self.measured.retain(|(tile, _)| self.tree.is_there(*tile));
         self.sized.retain(|tile, _| self.tree.is_there(*tile));
+        self.aside.retain(|tile, _| self.tree.is_there(*tile));
         self.lit = None;
     }
 
-    fn make_again(&mut self, list: &NodeId, into: TileId, of: Vec<(NodeId, String)>) -> bool {
+    fn make_again(
+        &mut self,
+        list: &NodeId,
+        into: TileId,
+        of: Vec<(NodeId, String)>,
+        binding: &Rows,
+    ) -> bool {
         self.take_away(list);
         let mut rows = Vec::with_capacity(of.len());
-        for (_, template) in &of {
-            let Ok(row) = self.tree.row(template, into, None) else {
+        for (_, word) in &of {
+            let kind = binding.rows.get(word);
+            let made = kind.and_then(|kind| self.tree.row(&kind.template, into, None).ok());
+            let (Some(kind), Some(row)) = (kind, made) else {
                 for row in rows {
                     self.tree.remove(row);
                 }
                 return false;
             };
+            gives(&mut self.tree, row, &kind.gives);
             rows.push(row);
         }
         let first = rows.first().copied();
@@ -301,6 +438,9 @@ impl Face {
             rows,
             stacks,
             down: 0.0,
+            list_box: binding.list_box,
+            whole: None,
+            says_its_height: Vec::new(),
         };
         self.rows.insert(list.clone(), made);
         true
@@ -320,9 +460,12 @@ impl Face {
         let writing = asked.writing.filter(|_| asked.focus == Some(at));
         set(
             &sets.value,
-            said(&part.kind, asked.texts, writing).as_str().into(),
+            said(part, asked.texts, writing).as_str().into(),
         );
-        set(&sets.amount, amount(&part.kind).into());
+        let amount = amount(&part.kind) * sets.most.unwrap_or(1.0);
+        set(&sets.amount, amount.into());
+        set(&sets.ways, ways(&part.kind).into());
+        set(&sets.usable, yes(!part.off && !part.locked));
         set(
             &sets.on,
             yes(matches!(part.kind, Kind::Switch { on: true, .. })),
@@ -348,12 +491,24 @@ impl Face {
             for &tile in &changed {
                 again |= self.measure(tile, art);
             }
+            again |= self.give_again();
             all.extend(changed);
             if !again {
                 break;
             }
         }
         all
+    }
+
+    /// Gives what the binding gives once more where the file worked out a value of its own meanwhile, and says whether it did.
+    fn give_again(&mut self) -> bool {
+        let mut again = false;
+        for (tile, name, value) in &self.given {
+            if self.tree.value(*tile, name).as_ref() != Some(value) {
+                again |= self.tree.set(*tile, name, value.clone());
+            }
+        }
+        again
     }
 
     /// Tells a tile how large its text or its picture is, and says whether that is new to it.
@@ -364,7 +519,8 @@ impl Face {
         match &seen.what {
             What::Words(words) => {
                 let is = [seen.rect.width, seen.rect.height];
-                let [wide, high] = letters::extent(words);
+                let font = art.font(words.font);
+                let [wide, high] = letters::extent(words, font.as_deref());
                 let mut again = false;
                 for (name, is, size) in [("width", is[0], wide), ("height", is[1], high)] {
                     // The file can say it by itself.
@@ -393,11 +549,31 @@ impl Face {
     }
 
     /// Puts rows that have no place of their own below each other, and moves those of a list that is scrolled.
-    fn stand_the_rows(&mut self, asked: &Asked<'_>, unit: f32) {
+    fn stand_the_rows(&mut self, asked: &Asked<'_>, unit: f32, filled: &Filled<'_>) {
+        let parts = asked.tree.parts();
+        let focus = asked.focus.map(|focus| &parts[focus].id);
+        let is_in = |made: &Made| {
+            let mut rows = made.of.iter();
+            focus.and_then(|focus| rows.position(|(row, _)| row == focus))
+        };
+        let boxes = filled
+            .areas
+            .iter()
+            .filter_map(|area| self.rows.get(&parts[area.list].id));
+        let mut boxes = boxes.filter(|made| made.list_box.is_some());
+        let is_in_one = boxes.any(|made| is_in(made).is_some());
         for (list, made) in &mut self.rows {
             let scroll = asked.scroll.get(list).copied().unwrap_or_default();
             let down = scroll.down * unit;
-            if made.stacks {
+            if let Some(how) = made.list_box {
+                let lit = is_in(made);
+                let now = list_box::Now {
+                    down,
+                    lit,
+                    is_aside: is_in_one && lit.is_none(),
+                };
+                list_box::follow(&mut self.tree, &mut self.says_its_height, made, how, now);
+            } else if made.stacks {
                 let mut y = -down;
                 for &row in &made.rows {
                     let high = high(&self.tree, row);
@@ -417,6 +593,63 @@ impl Face {
             }
             made.down = down;
         }
+    }
+
+    /// Puts the arrows of a choice so far from the middle that the widest of its values has room between them. A file has them
+    /// where its own values, such as on and off, have room.
+    fn stand_the_arrows(&mut self, asked: &Asked<'_>, filled: &Filled<'_>, art: &mut Art<'_>) {
+        let parts = asked.tree.parts();
+        for held in &filled.held {
+            let part = held.part.map(|part| &parts[part].kind);
+            let (
+                Some(path),
+                Some(Kind::Choice {
+                    options, chosen, ..
+                }),
+            ) = (&held.sets.aside, part)
+            else {
+                continue;
+            };
+            let Some((tile, name)) = find::of_trait(&self.tree, held.tile, path) else {
+                continue;
+            };
+            let value = options.get(*chosen).cloned().unwrap_or_default();
+            let says = self.tile_that_says(held.tile, &value);
+            let says = says.and_then(|tile| self.tree.seen(tile));
+            let Some(What::Words(words)) = says.map(|seen| &seen.what) else {
+                continue;
+            };
+            let font = art.font(words.font);
+            let widths = options.iter().map(|option| {
+                let words = Words {
+                    text: option.as_str().into(),
+                    ..words.clone()
+                };
+                letters::extent(&words, font.as_deref())[0]
+            });
+            let widest = widths.fold(0.0, f32::max);
+            let in_the_file = || {
+                let value = self.tree.value(tile, name);
+                value.map_or(0.0, |value| value.number())
+            };
+            let least = *self.aside.entry(tile).or_insert_with(in_the_file);
+            let aside = least.max(widest / 2.0 + BESIDE);
+            self.tree.set(tile, name, aside.into());
+        }
+    }
+
+    /// The first tile in this one that says this.
+    fn tile_that_says(&self, from: TileId, text: &str) -> Option<TileId> {
+        let mut next = vec![from];
+        while let Some(tile) = next.pop() {
+            match self.tree.seen(tile).map(|seen| &seen.what) {
+                Some(What::Words(words)) if words.text.as_ref() == text => {
+                    return Some(tile);
+                }
+                _ => next.extend(self.tree.children(tile)),
+            }
+        }
+        None
     }
 
     /// Puts the pointer on the tile of the part with the focus, and finds out whether the file shows that.
@@ -448,7 +681,12 @@ impl Face {
             // The tile that hears the pointer can lie in the one that is the part.
             let tile = tile.and_then(|tile| hears(&mut self.tree, tile));
             self.tree.point(tile);
-            (focus.clone(), !self.settle(art).is_empty())
+            // The list of the games has a frame around its row.
+            let is_framed = self
+                .rows
+                .values()
+                .any(|made| made.list_box.is_some() && made.of.iter().any(|(row, _)| row == focus));
+            (focus.clone(), !self.settle(art).is_empty() || is_framed)
         });
     }
 
@@ -472,6 +710,20 @@ impl Face {
                 true
             }
         }
+    }
+}
+
+/// Gives a tile what is the same for as long as the menu is open.
+fn gives(tree: &mut TileTree, tile: TileId, sets: &BTreeMap<String, Plain>) {
+    for (path, value) in sets {
+        find::set(tree, tile, path, value_of(value));
+    }
+}
+
+fn value_of(plain: &Plain) -> Value {
+    match plain {
+        Plain::Number(number) => (*number).into(),
+        Plain::Text(text) => text.as_str().into(),
     }
 }
 
@@ -513,9 +765,9 @@ fn high(tree: &TileTree, row: TileId) -> f32 {
     }
 }
 
-/// The value of a part as the player reads it.
-fn said(kind: &Kind, texts: &Texts, writing: Option<&str>) -> String {
-    match kind {
+/// The value of a part as the player reads it. The keys for a step have their names in the note of the part.
+fn said(part: &Part, texts: &Texts, writing: Option<&str>) -> String {
+    match &part.kind {
         Kind::Switch { on, .. } => if *on { texts.on } else { texts.off }.to_owned(),
         Kind::Slider { value, .. } => value.to_string(),
         Kind::Choice {
@@ -524,10 +776,32 @@ fn said(kind: &Kind, texts: &Texts, writing: Option<&str>) -> String {
         Kind::Field { value, .. } => match writing {
             Some(writing) => format!("{writing}|"),
             None if value.is_empty() => texts.empty.to_owned(),
-            None => value.clone(),
+            None => part.note.clone().unwrap_or_else(|| value.clone()),
         },
-        Kind::Bar { value, most, .. } => format!("{value} / {most}"),
+        Kind::Bar { value, most, .. } => {
+            let note = part.note.clone();
+            note.unwrap_or_else(|| format!("{value} / {most}"))
+        }
         _ => String::new(),
+    }
+}
+
+/// Which ways a value can still go: 0 for only down, 1 for both, 2 for only up.
+fn ways(kind: &Kind) -> f32 {
+    let (is_first, is_last) = match kind {
+        Kind::Switch { on, .. } => (!on, *on),
+        Kind::Choice {
+            options, chosen, ..
+        } => (*chosen == 0, chosen + 1 >= options.len()),
+        Kind::Slider {
+            value, least, most, ..
+        } => (value <= least, value >= most),
+        _ => return 1.0,
+    };
+    match (is_first, is_last) {
+        (true, false) => 2.0,
+        (false, true) => 0.0,
+        _ => 1.0,
     }
 }
 

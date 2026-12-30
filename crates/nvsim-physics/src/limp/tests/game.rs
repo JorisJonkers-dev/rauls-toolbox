@@ -234,7 +234,7 @@ fn a_save_in_the_middle_of_a_fall_changes_nothing() {
         let keys = SessionKeys::new(plugins.order());
         let section = FallenSection::of(&game.stores, &keys, FallenSection::default()).unwrap();
         let mut file = SaveFile::new(SaveHeader {
-            plan_digest: [0; 32].into(),
+            card: None,
             plugins: plugins.order().iter().cloned().collect(),
             tick: 7,
         });

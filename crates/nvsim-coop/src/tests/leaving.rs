@@ -254,7 +254,7 @@ fn a_machine_that_stands_still_is_not_silent() {
     };
     let waits = table.add(game(vec![Box::new(wrong)]));
     let slow = Weather {
-        bulk_per_second: 20,
+        bulk_per_second: 15,
         ..Weather::FINE
     };
     table.net.set_weather(slow);

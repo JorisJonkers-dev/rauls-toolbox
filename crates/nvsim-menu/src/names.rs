@@ -230,6 +230,7 @@ pub(crate) fn standard(name: NameId) -> Value {
     const RED: NameId = NameId::of_format("red");
     const GREEN: NameId = NameId::of_format("green");
     const BLUE: NameId = NameId::of_format("blue");
+    const BRIGHTNESS: NameId = NameId::of_format("brightness");
     const ZOOM: NameId = NameId::of_format("zoom");
     const FONT: NameId = NameId::of_format("font");
     const JUSTIFY: NameId = NameId::of_format("justify");
@@ -238,7 +239,7 @@ pub(crate) fn standard(name: NameId) -> Value {
     const ATLAS: NameId = NameId::of_format("texatlas");
     match name {
         VISIBLE => true.into(),
-        ALPHA | RED | GREEN | BLUE => Value::Number(255.0),
+        ALPHA | RED | GREEN | BLUE | BRIGHTNESS => Value::Number(255.0),
         ZOOM => Value::Number(100.0),
         FONT => Value::Number(1.0),
         JUSTIFY => Value::Word(Word::Other("left".into(), None)),

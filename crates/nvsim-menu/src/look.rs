@@ -9,7 +9,7 @@ use nvdata_menu::Object;
 
 use crate::names::NameId;
 use crate::tree::{HEIGHT, MENU, NONE, TileId, TileTree, WIDTH};
-use crate::value::{Length, Value};
+use crate::value::{Length, Value, equal};
 
 /// A rectangle in the units of menu files. The corner is the upper left one, and y goes down.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -58,6 +58,8 @@ pub struct Seen {
     pub alpha: u8,
     /// Its colour.
     pub tint: Tint,
+    /// How bright that colour is, from 0 to 255 (C47).
+    pub light: u8,
     /// What is drawn there.
     pub what: What,
 }
@@ -210,6 +212,7 @@ const SYSTEM_COLOR: NameId = NameId::of_format("systemcolor");
 const RED: NameId = NameId::of_format("red");
 const GREEN: NameId = NameId::of_format("green");
 const BLUE: NameId = NameId::of_format("blue");
+const BRIGHTNESS: NameId = NameId::of_format("brightness");
 const FILE: NameId = NameId::of_format("filename");
 const ATLAS: NameId = NameId::of_format("texatlas");
 const ZOOM: NameId = NameId::of_format("zoom");
@@ -345,6 +348,7 @@ impl TileTree {
             cut,
             alpha: byte(number(ALPHA)),
             tint,
+            light: byte(number(BRIGHTNESS)),
             what: self.what(slot),
         };
         (Some(seen), inside)
@@ -368,11 +372,7 @@ impl TileTree {
             Object::Text => What::Words(Words {
                 text: text(STRING),
                 font: self.font(number(FONT)),
-                justify: match &*text(JUSTIFY) {
-                    "center" => Justify::Center,
-                    "right" => Justify::Right,
-                    _ => Justify::Left,
-                },
+                justify: self.justify(&self.worth(slot, JUSTIFY)),
                 // Nothing given means that nothing limits it [hypothesis].
                 wrap: Some(number(WRAP_WIDTH)).filter(|wrap| *wrap > 0.0),
                 lines: Some(whole(number(WRAP_LINES))).filter(|lines| *lines > 0),
@@ -380,6 +380,22 @@ impl TileTree {
             // Which trait names the file of a model is not published; the one of a picture is [hypothesis].
             Object::Nif => What::Model(text(FILE)),
             Object::Menu | Object::Rect | Object::HotRect | Object::Template => What::Nothing,
+        }
+    }
+
+    /// The side that a value means: a word, or the number that somebody gave that word. A file can add up two of them of which
+    /// one is always left out, and then only the number is there.
+    fn justify(&self, value: &Value) -> Justify {
+        let is = |word: &str| {
+            let number = self.words.get(word);
+            *value.text() == *word || number.is_some_and(|number| equal(*number, value.number()))
+        };
+        if is("center") {
+            Justify::Center
+        } else if is("right") {
+            Justify::Right
+        } else {
+            Justify::Left
         }
     }
 

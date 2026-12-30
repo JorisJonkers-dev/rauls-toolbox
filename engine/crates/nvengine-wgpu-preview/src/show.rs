@@ -39,8 +39,8 @@ use nvengine_render::place::{GrassId, GrassState};
 use nvengine_render::{CameraState, LightState, Place, SceneStage, Sky, SkyState};
 use nvengine_settings::{SettingValue, Settings};
 use nvengine_sky::{Civil, REAL, SkyTime};
-use nvengine_ui::screens::settings::{AFTER, BEFORE, place_of_the_preview};
-use nvengine_ui_bevy::{OptionPreview, Pictures, ThemeOfMenus};
+use nvengine_ui::screens::settings::{AFTER, BEFORE};
+use nvengine_ui_bevy::{OptionPreview, Pictures};
 use nvengine_wgpu_particles::Effects;
 use nvengine_wgpu_plants::GRASS_DENSITY;
 use nvengine_wgpu_screen::air::FogBox;
@@ -90,23 +90,12 @@ pub fn add(app: &mut App) {
                 .after(FarSystems)
                 .before(Stage::Present),
         );
-    app.world_mut().resource_mut::<OptionPreview>().is_drawn = true;
 }
 
 /// Whether the page has a place for the preview. Without one every option counts at once, because nothing would be there to
 /// apply it with.
-fn is_there_room(
-    mut preview: ResMut<'_, OptionPreview>,
-    (theme, scale): (Res<'_, ThemeOfMenus>, Res<'_, UiScale>),
-    cameras: Query<'_, '_, &Camera, With<IsDefaultUiCamera>>,
-    scene: Query<'_, '_, &Camera, With<SceneCamera>>,
-) {
-    let of_menus = cameras.iter().next().or_else(|| scene.iter().next());
-    let Some(size) = of_menus.and_then(Camera::logical_target_size) else {
-        return;
-    };
-    let place = place_of_the_preview((size / scale.0).to_array());
-    let is_drawn = theme.0.modern && place.is_some();
+fn is_there_room(mut preview: ResMut<'_, OptionPreview>) {
+    let is_drawn = preview.place.is_some();
     if preview.is_drawn != is_drawn {
         preview.is_drawn = is_drawn;
     }
@@ -327,9 +316,10 @@ impl Turning<'_, '_> {
             (physical, 1.0)
         } else {
             let unit = self.scale.0 * physical.y as f32 / logical.y;
-            let place = place_of_the_preview((logical / self.scale.0).to_array())?;
-            let sides = [place.width, place.height];
-            let size = sides.map(|side| whole(side * unit).div_ceil(enlarged));
+            let size = self
+                .preview
+                .place?
+                .map(|side| whole(side * unit).div_ceil(enlarged));
             let part = size[1] as f32 / physical.y as f32;
             (UVec2::from(size), if enlarged > 1 { part } else { 1.0 })
         };

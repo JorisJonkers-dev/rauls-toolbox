@@ -76,7 +76,6 @@ fn game(cells: Vec<([i32; 2], Vec<RecordSpec>)>) -> (RunningGame, Vec<FormProble
         order: plugins.order().clone(),
         records: plugins.records(),
         schema: schema(),
-        plan_digest: [7; 32].into(),
         mods: Vec::new(),
         grants: Grants::new().with_everything(CommandSource::Lab),
         systems: Vec::new(),

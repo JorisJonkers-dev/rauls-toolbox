@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! One test for each claim C6 to C24 of `specs/menus/menu-files.md` that says how a menu behaves, on made-up files.
+//! One test for each claim C6 to C24 of `specs/menus/menu-files.md`, and for those from C45 to C50, that says how a menu behaves, on made-up files.
 //! The reader has its own tests in `nvdata-menu`; here a file is read and worked out as the engine does it.
 
 use std::collections::BTreeMap;
 
-use nvdata_menu::{Limits, MenuDoc};
+use nvdata_menu::{Limits, MenuDoc, NoIncludes};
 use nvdata_testkit::menu::{Part, list_of};
 use nvsim_menu::{
     Justify, Picture, Rect, Settled, Setup, TileId, TileTree, Tint, TreeProblem, Value, What, Word,
@@ -435,7 +435,8 @@ fn c18_a_tile_is_found_by_its_id_and_has_places_with_numbers() {
         &menu()
             .put(rect("a").with("id", 1).with("user3", 5))
             .put(rect("b").put(rect("c").with("id", 2)))
-            .put(rect("none")),
+            .put(rect("none"))
+            .put(rect("word").with("id", "&made_up;")),
     );
     assert_eq!(tree.by_id(2.0), tree.find("Menu/b/c"));
     assert_eq!(tree.by_id(0.0), None);
@@ -492,7 +493,7 @@ fn c20_a_source_names_a_tile_in_seven_ways() {
                     .put(reads("_before", "sibling()"))
                     .put(reads("_beside", "sibling(far)"))
                     .put(reads("_child", "child(deep)"))
-                    .put(reads("_io", "io()"))
+                    .works("_io", [Part::from("copy", "io()", "_set")])
                     .works("_screen", [Part::from("copy", "screen()", "width")])
                     .put(rect("deep").with("_v", 4))
                     .put(rect("box").put(rect("deep").with("_v", 5))),
@@ -510,15 +511,119 @@ fn c20_a_source_names_a_tile_in_seven_ways() {
     assert_eq!(read("_screen"), 1280.0);
     assert_eq!(read("_io"), 0.0);
     // The file need not declare what a script sets.
-    tree.set_io("_v", 7.0.into());
+    tree.set_io("_set", 7.0.into());
     assert_eq!(number(&mut tree, "Menu/me/_io"), 7.0);
     tree.set_screen(1920.0, 960.0);
     assert_eq!(number(&mut tree, "Menu/me/_screen"), 1920.0);
 }
 
 #[test]
-fn c21_every_operator_is_there_and_a_condition_is_for_the_step_before() {
-    let mut menu = menu().with("_on", "&true;").with("_off", 0);
+fn c45_the_files_of_the_games_name_a_tile_in_three_more_ways() {
+    let reads = |name: &str, src: &str, of: &str| Part::of(name, [Part::from("copy", src, of)]);
+    let mut tree = tree(
+        &menu().with("_v", 1).put(
+            rect("outer").with("_v", 2).put(
+                rect("middle").with("_v", 3).put(
+                    rect("me")
+                        .put(reads("_grand", "grandparent()", "_v"))
+                        .put(reads("_own", "io()", "_v"))
+                        .put(reads("_shared", "globals()", "_thick"))
+                        .put(reads("_word", "strings()", "_thick")),
+                ),
+            ),
+        ),
+    );
+    let mut read = |name: &str| number(&mut tree, &format!("Menu/outer/middle/me/{name}"));
+    assert_eq!(read("_grand"), 2.0);
+    // What the menu itself has counts for more than what no script set.
+    assert_eq!(read("_own"), 1.0);
+    assert_eq!(read("_shared"), 0.0);
+    let globals = b"<rect name=\"Shared\"><_thick>4</_thick></rect>";
+    let globals = MenuDoc::read_piece("g", globals, &mut NoIncludes, &Limits::default());
+    tree.share(&globals.expect("a piece"))
+        .expect("there is room");
+    let mut read = |name: &str| number(&mut tree, &format!("Menu/outer/middle/me/{name}"));
+    assert_eq!((read("_shared"), read("_word")), (4.0, 4.0));
+    // Around the tiles at the top is the screen.
+    assert_eq!(read("_grand"), 2.0);
+}
+
+#[test]
+fn c46_the_files_of_the_games_have_five_more_operators() {
+    let mut menu = menu();
+    for (name, operator, of) in [
+        ("_mult", "mult", 2.5),
+        ("_floor", "floor", 0.0),
+        ("_ceil", "ceil", 0.0),
+        ("_round", "round", 0.0),
+        ("_abs", "abs", 0.0),
+    ] {
+        let steps = [Part::step("copy", -7.75), Part::step(operator, of)];
+        menu = menu.works(name, steps);
+    }
+    let mut tree = tree(&menu);
+    let mut read = |name: &str| number(&mut tree, &format!("Menu/{name}"));
+    assert_eq!(read("_mult"), -19.375);
+    assert_eq!((read("_floor"), read("_ceil")), (-8.0, -7.0));
+    assert_eq!((read("_round"), read("_abs")), (-8.0, 7.75));
+}
+
+#[test]
+fn c47_a_tile_says_how_bright_its_colour_is() {
+    let text = |name: &str| Part::called("text", name).with("string", "a");
+    let tree = tree(
+        &menu()
+            .put(text("full"))
+            .put(text("half").with("brightness", 128)),
+    );
+    let light = |path: &str| tree.seen(tile(&tree, path)).expect(path).light;
+    assert_eq!((light("Menu/full"), light("Menu/half")), (255, 128));
+}
+
+#[test]
+fn c48_the_screen_has_more_than_its_size() {
+    let reads = Part::of("_edge", [Part::from("copy", "screen()", "cropx")]);
+    let mut tree = tree(&menu().put(reads));
+    assert_eq!(number(&mut tree, "Menu/_edge"), 0.0);
+    assert!(tree.set_of_the_screen("cropx", 15.0.into()));
+    assert_eq!(number(&mut tree, "Menu/_edge"), 15.0);
+}
+
+#[test]
+fn c50_two_sides_of_which_one_is_left_out_are_added_up() {
+    let side = |is_left: u8| {
+        let of = |word: &str, step: &str| {
+            Part::of(
+                "add",
+                [Part::step("copy", word), Part::from(step, "me()", "_left")],
+            )
+        };
+        let text = Part::called("text", "label")
+            .with("string", "a")
+            .with("_left", f32::from(is_left));
+        let menu = menu().put(text.works(
+            "justify",
+            [of("&center;", "onlyif"), of("&right;", "onlyifnot")],
+        ));
+        let doc = MenuDoc::read("a", &menu.bytes(), &mut NoIncludes, &Limits::default());
+        let words = [("left", 1.0), ("center", 2.0), ("right", 4.0)];
+        let setup = Setup {
+            words: words.map(|(word, number)| (word.to_owned(), number)).into(),
+            ..Setup::default()
+        };
+        let mut tree = TileTree::build(&doc.expect("a menu"), &setup).expect("tiles");
+        tree.settle();
+        match what(&tree, "Menu/label") {
+            What::Words(words) => words.justify,
+            other => panic!("{other:?}"),
+        }
+    };
+    assert_eq!((side(1), side(0)), (Justify::Center, Justify::Right));
+}
+
+#[test]
+fn c21_every_operator_is_there() {
+    let mut menu = menu().with("_on", "&true;");
     for (name, steps) in [
         ("_min", vec![Part::step("copy", 7), Part::step("min", 3)]),
         ("_max", vec![Part::step("copy", 7), Part::step("max", 30)]),
@@ -526,36 +631,13 @@ fn c21_every_operator_is_there_and_a_condition_is_for_the_step_before() {
         ("_mod", vec![Part::step("copy", 7), Part::step("mod", 4)]),
         (
             "_if",
+            vec![Part::step("copy", 7), Part::from("onlyif", "me()", "_on")],
+        ),
+        (
+            "_if_not",
             vec![
-                Part::step("copy", 1),
-                Part::from("onlyif", "me()", "_on"),
-                Part::step("copy", 2),
-                Part::from("onlyif", "me()", "_off"),
-                Part::step("add", 10),
-                Part::from("onlyifnot", "me()", "_off"),
-                Part::step("add", 100),
+                Part::step("copy", 7),
                 Part::from("onlyifnot", "me()", "_on"),
-            ],
-        ),
-        (
-            "_twice",
-            vec![
-                Part::step("copy", 1),
-                Part::step("copy", 2),
-                Part::from("onlyif", "me()", "_off"),
-                Part::from("onlyif", "me()", "_on"),
-            ],
-        ),
-        (
-            "_on_then_off",
-            vec![
-                Part::step("copy", 1),
-                Part::step("copy", 2),
-                Part::from("onlyif", "me()", "_on"),
-                Part::from("onlyif", "me()", "_off"),
-                Part::step("add", 10),
-                Part::from("onlyifnot", "me()", "_off"),
-                Part::from("onlyif", "me()", "_on"),
             ],
         ),
         ("_rand", vec![Part::step("rand", 10)]),
@@ -568,9 +650,8 @@ fn c21_every_operator_is_there_and_a_condition_is_for_the_step_before() {
         ("_max", 30.0),
         ("_div", 3.5),
         ("_mod", 3.0),
-        ("_if", 11.0),
-        ("_twice", 1.0),
-        ("_on_then_off", 11.0),
+        ("_if", 7.0),
+        ("_if_not", 0.0),
     ] {
         assert_eq!(number(&mut tree, &format!("Menu/{name}")), is, "{name}");
     }
@@ -579,7 +660,7 @@ fn c21_every_operator_is_there_and_a_condition_is_for_the_step_before() {
 }
 
 #[test]
-fn c22_a_comparison_gives_true_for_2_or_false_for_1() {
+fn c22_and_c54_a_comparison_gives_true_for_1_or_false_for_0() {
     let mut tree = tree(
         &menu()
             .with("_a", 5)
@@ -601,10 +682,9 @@ fn c22_a_comparison_gives_true_for_2_or_false_for_1() {
             .put(rect("shown").works("visible", [Part::from("copy", "Menu", "_no")])),
     );
     assert_eq!(tree.read("Menu/_yes"), Some(true.into()));
-    assert_eq!(number(&mut tree, "Menu/_yes"), 2.0);
-    assert_eq!(number(&mut tree, "Menu/_no"), 1.0);
-    assert_eq!(number(&mut tree, "Menu/_both"), 1.0);
-    // The word false switches off, although the number that it stands for is not 0.
+    assert_eq!(number(&mut tree, "Menu/_yes"), 1.0);
+    assert_eq!(number(&mut tree, "Menu/_no"), 0.0);
+    assert_eq!(number(&mut tree, "Menu/_both"), 0.0);
     assert_eq!(tree.seen(tile(&tree, "Menu/shown")), None);
 }
 
@@ -658,4 +738,100 @@ fn c24_a_template_is_not_shown_and_makes_a_row_each_time_it_is_asked_for() {
     assert_eq!(tree.find("MadeUp/rows/mine"), Some(named));
     assert_eq!(tree.row("nobody", rows, None), Err(TreeProblem::NoTemplate));
     assert_eq!(tree.row("row", made[0], None), Err(TreeProblem::NoTile));
+}
+
+#[test]
+fn c53_a_condition_decides_about_all_of_the_value_so_far() {
+    // The shape in which the files of the games have the place of a text: a sum of one part for each side, of which only
+    // one counts.
+    let part = |steps: &[(&str, i32)], side: i32| {
+        let mut steps: Vec<_> = steps
+            .iter()
+            .map(|(step, with)| Part::step(step, *with))
+            .collect();
+        let is_it = [Part::from("copy", "me()", "_side"), Part::step("eq", side)];
+        steps.push(Part::of("onlyif", is_it));
+        Part::of("add", steps)
+    };
+    let of = |side: i32| {
+        let menu = menu().with("_side", side).works(
+            "_x",
+            [
+                part(&[("copy", 10), ("div", 2)], 1),
+                part(&[("copy", 100), ("sub", 30), ("div", 2)], 2),
+                part(&[("copy", 100), ("sub", 5)], 4),
+            ],
+        );
+        number(&mut tree(&menu), "Menu/_x")
+    };
+    assert_eq!([of(1), of(2), of(4), of(3)], [5.0, 35.0, 95.0, 0.0]);
+
+    // What follows a condition goes on from what it left, and several conditions must all agree.
+    let menu = menu()
+        .with("_on", "&true;")
+        .with("_off", 0)
+        .works(
+            "_goes_on",
+            [
+                Part::step("copy", 1),
+                Part::step("add", 2),
+                Part::from("onlyif", "me()", "_off"),
+                Part::step("add", 40),
+            ],
+        )
+        .works(
+            "_both",
+            [
+                Part::step("copy", 1),
+                Part::from("onlyif", "me()", "_off"),
+                Part::from("onlyif", "me()", "_on"),
+            ],
+        );
+    let mut tree = tree(&menu);
+    assert_eq!(number(&mut tree, "Menu/_goes_on"), 40.0);
+    assert_eq!(number(&mut tree, "Menu/_both"), 0.0);
+}
+
+#[test]
+fn c55_a_trait_that_ends_in_a_line_is_one_of_a_series() {
+    // The value so far is the number at the end of the name. A series can begin at 0, for a choice by yes or no, and its
+    // traits can stand behind the one that asks, or at the tile around.
+    let chosen = |name: &str| Part::from("copy", "me()", name);
+    let menu = menu().with("_Way_1", "a").put(
+        rect("part")
+            .with("_solid", "&false;")
+            .with("_at", 2)
+            .works("_kind", [chosen("_solid"), chosen("_kind_")])
+            .works("_size", [chosen("_at"), chosen("_Size_")])
+            .works(
+                "_gone",
+                [chosen("_at"), Part::step("add", 9), chosen("_size_")],
+            )
+            .works(
+                "_outer",
+                [
+                    Part::step("copy", 1),
+                    Part::from("copy", "parent()", "_way_"),
+                ],
+            )
+            .with("_kind_0", "lines")
+            .with("_kind_1", "full")
+            .with("_size_1", 10)
+            .works("_size_2", [Part::step("copy", 10), Part::step("mul", 3)]),
+    );
+    let mut tree = tree(&menu);
+    let text = |tree: &mut TileTree, name: &str| {
+        tree.settle();
+        tree.read(&format!("Menu/part/{name}"))
+            .map(|value| value.text())
+    };
+    assert_eq!(text(&mut tree, "_kind").as_deref(), Some("lines"));
+    assert_eq!(text(&mut tree, "_size").as_deref(), Some("30"));
+    assert_eq!(text(&mut tree, "_gone").as_deref(), Some("0"));
+    assert_eq!(text(&mut tree, "_outer").as_deref(), Some("a"));
+    // It follows what chooses, and the one that is chosen.
+    assert!(tree.write("Menu/part/_solid", true.into()));
+    assert!(tree.write("Menu/part/_size_2", 7.0.into()));
+    assert_eq!(text(&mut tree, "_kind").as_deref(), Some("full"));
+    assert_eq!(text(&mut tree, "_size").as_deref(), Some("7"));
 }

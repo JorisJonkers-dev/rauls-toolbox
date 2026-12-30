@@ -116,7 +116,6 @@ impl Replay {
             order: self.plugins.order().clone(),
             records: self.plugins.records(),
             schema: schema(),
-            plan_digest: [0; 32].into(),
             mods: self.mods.clone(),
             grants: self
                 .sent

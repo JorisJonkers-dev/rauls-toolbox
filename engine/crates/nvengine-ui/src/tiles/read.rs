@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::sync::Arc;
 
-use nvdata_menu::{Includes, Limits, MenuDoc};
+use nvdata_menu::{Includes, Limits, MenuDoc, MenuProblem};
 
 /// Why a file of the player gives no bytes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -88,6 +88,10 @@ pub fn folder_of(path: &str) -> String {
     folder.map_or_else(String::new, |(folder, _)| format!("{folder}/"))
 }
 
+/// The file with the values that all menus of a game share. Both games have it `[observed]` (C45 of
+/// `specs/menus/menu-files.md`).
+pub const SHARED: &str = "menus/globals.xml";
+
 /// Why a menu file gives no menu.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Refused {
@@ -95,6 +99,16 @@ pub enum Refused {
     NoFile(NoFile),
     /// Its reader refused it, or one that it puts in: the kind of the fault, and the line.
     Damaged(&'static str, u32),
+}
+
+impl fmt::Display for Refused {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NoFile(NoFile::Missing) => f.write_str("file missing"),
+            Self::NoFile(NoFile::Unreadable) => f.write_str("the file is there and cannot be read"),
+            Self::Damaged(kind, line) => write!(f, "the file is damaged: {kind}, line {line}"),
+        }
+    }
 }
 
 /// A menu file that was read.
@@ -107,6 +121,18 @@ pub struct Read {
 
 /// Reads the menu file at this path.
 pub fn menu(files: &dyn MenuFiles, path: &str) -> Read {
+    of(files, path, MenuDoc::read)
+}
+
+/// Reads the values that all menus share. Their file holds no menu.
+pub fn shared(files: &dyn MenuFiles) -> Read {
+    of(files, SHARED, MenuDoc::read_piece)
+}
+
+/// How a file is read.
+type Reads = fn(&str, &[u8], &mut dyn Includes, &Limits) -> Result<MenuDoc, MenuProblem>;
+
+fn of(files: &dyn MenuFiles, path: &str, reads: Reads) -> Read {
     let mut pieces = Pieces {
         files,
         folders: BTreeMap::from([(path.to_owned(), folder_of(path))]),
@@ -114,7 +140,7 @@ pub fn menu(files: &dyn MenuFiles, path: &str) -> Read {
     };
     let bytes = files.open(path).map_err(Refused::NoFile);
     let doc = bytes.and_then(|bytes| {
-        MenuDoc::read(path, &bytes, &mut pieces, &Limits::default())
+        reads(path, &bytes, &mut pieces, &Limits::default())
             .map_err(|problem| Refused::Damaged(problem.why.kind(), problem.line))
     });
     Read {

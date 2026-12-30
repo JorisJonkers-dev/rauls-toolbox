@@ -85,7 +85,7 @@ fn is_drawn(picture: &Picture) -> bool {
 
 /// Whoever adds an option of the picture reads here what to write.
 fn have_views() {
-    let page = OnThePage::new([64, 64]);
+    let page = OnThePage::new([64, 64], None);
     let options = page.options();
     assert!(options.len() > 15, "{options:?}");
     let missing = views::missing(options.iter().map(String::as_str));
@@ -95,7 +95,7 @@ fn have_views() {
 /// Between its lowest and its highest value one sees what each option does: at least one of 100 pixels is clearly another one.
 /// One part of [`PARTS`] in a test, because all together take long without a graphics card.
 fn changes(part: usize) {
-    let mut page = OnThePage::new(SCREEN);
+    let mut page = OnThePage::new(SCREEN, None);
     page.takes_no_times();
     page.uses("settings");
     let mut same = Vec::new();
@@ -140,7 +140,7 @@ fn changes(part: usize) {
 /// pixels too, so the two can be compared.
 fn same() {
     let option = "graphics.sharpening";
-    let mut page = OnThePage::in_a_game(SCREEN);
+    let mut page = OnThePage::in_a_game(SCREEN, None);
     page.choose(option, SettingValue::Integer(80));
     let strong = page.picture();
     page.choose(option, SettingValue::Integer(0));
@@ -196,7 +196,7 @@ fn differ_at_all(one: &Picture, other: &Picture) -> usize {
 /// Whoever tries a value and leaves has the game as it was: its picture, where it is seen from, and the value.
 fn leaves() {
     let option = "graphics.style";
-    let mut page = OnThePage::in_a_game(SMALL);
+    let mut page = OnThePage::in_a_game(SMALL, None);
     page.takes_no_times();
     let before = page.picture();
     let seen_from = *page.app.world().resource::<CameraState>();
@@ -237,7 +237,7 @@ fn worlds(page: &mut OnThePage) -> usize {
 }
 
 fn one() {
-    let mut page = OnThePage::new(SMALL);
+    let mut page = OnThePage::new(SMALL, None);
     let time = |page: &OnThePage| page.app.world().resource::<Place>().time;
     let time_before = time(&page);
     page.takes_no_times();

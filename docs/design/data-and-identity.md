@@ -203,10 +203,16 @@ classDiagram
   }
   class SaveHeader {
     +magic and container version
-    +plan_digest: Digest
+    +card: Option~SaveCard~
     +plugins: Vec~PluginKey~
     +tick: Tick
     +session: Option~SessionId~
+  }
+  class SaveCard {
+    <<what a player knows a save by>>
+    +characters: Vec~SavedCharacter~, whose save it is first
+    +kind: by hand, quick, by itself
+    +title, place, clock, level, played, saved, game
   }
   class Section {
     +owner: SectionId
@@ -246,6 +252,7 @@ classDiagram
     +read(name) bytes
   }
   SaveFile *-- SaveHeader
+  SaveHeader *-- SaveCard
   SaveFile *-- Section
   SaveSection ..> Section : makes and reads
   SaveSection ..> SaveView
@@ -272,11 +279,11 @@ classDiagram
 - The writer takes a `StableKey` for a form and has no way to write a `FormId`, so a section cannot
   store an id that means something else after the load order changed.
 - The head names the plugins in their order, and that is all a load needs: which game it was, whose forms
-  sleep now, and what a peer compares when it gets a copy of the state. The digest of the launch plan stands
-  beside them today and **nobody reads it**. It covers the folders of one computer, so it cannot say whether
-  a save fits, and what is played has a digest of its own ([co-op.md](co-op.md#what-is-compared-before-anybody-plays)).
-  That one does not belong in the head either: a save goes on with other versions of its plugins, and
-  the load report says what changed. So the field goes with the next version of the head.
+  sleep now, and what a peer compares when it gets a copy of the state. Version 1 of the file had the digest
+  of the launch plan beside them. That covers the folders of one computer, so it cannot say whether a save
+  fits, and version 2 has none. The digest of what is played
+  ([co-op.md](co-op.md#what-is-compared-before-anybody-plays)) does not belong in the head either: a save
+  goes on with other versions of its plugins, and the load report says what changed.
 - A test save of every version is generated from code by the testkit and kept as a small file of
   synthetic data, so that an old version stays readable.
 - A section whose owner is unknown is carried along byte for byte. That is how a save survives an
@@ -296,8 +303,18 @@ classDiagram
 - A save is written to a new file and then renamed, so a crash or a full disk leaves the old one
   whole. An autosave copies the state at the end of a tick, and `Saves` of `nvengine-loop` turns the
   copy into a file on another thread while the game goes on. One save is written at a time, and a
-  load and the end of the program wait for it. When the game saves by itself, and how many of those
-  it keeps, is not settled here.
+  load and the end of the program wait for it. The app says when the game
+  saves by itself, and a setting says how many of those saves a character keeps.
+- **A character has a number, and its name is only shown.** The number is random and has 64 bits. The app makes
+  it once, when the player begins a new game, and it enters the simulation in the command `Join` like
+  everything else that comes from outside. From then on it is in the state. No system ever makes one, so two
+  machines that get the same commands have the same state.
+- The head has a card with that number, so a list of saves reads the start of each file and no state. The saves
+  of a character have a folder with its number as the name, and each character has its own turns of quicksaves
+  and autosaves. The state and the card can only differ after a load of a save without a card: then the app
+  makes a number, and the command `Renumber` puts it into the state before the next save.
+- The name of a character, the title of a save, and the picture beside it are for the player alone. No system
+  reads them, so they are not in the state.
 - Original saves are read only by `nvdata-fos`, on explicit import, into the same stores.
 
 ## Tests

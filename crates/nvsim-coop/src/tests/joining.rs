@@ -253,7 +253,7 @@ fn who_has_another_version_is_told_so() {
     pair.there.send(Loopback::LINK, Channel::Ordered, old);
     assert_eq!(pair.host.poll(pair.now, &mut pair.here), []);
     let heard = pair.there.poll();
-    let refuse = Message::Refuse(vec![Refusal::Version(5)])
+    let refuse = Message::Refuse(vec![Refusal::Version(6)])
         .to_bytes()
         .unwrap();
     assert!(
@@ -352,7 +352,6 @@ fn a_list_that_is_too_long_for_a_message_keeps_nobody_out() {
             order: plugins.order().clone(),
             records: plugins.records(),
             schema: schema(),
-            plan_digest: [7; 32].into(),
             mods: Vec::new(),
             grants: Grants::new(),
             systems: Vec::new(),

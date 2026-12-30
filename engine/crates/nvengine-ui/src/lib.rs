@@ -24,12 +24,14 @@
 
 mod arrange;
 pub mod bindings;
+pub mod contrast;
 mod host;
 mod keyboard;
 mod keys;
 pub mod looks;
 mod model;
 mod moment;
+mod outfit;
 pub mod parts;
 mod picture;
 mod places;
@@ -58,6 +60,7 @@ pub use model::{
 };
 pub use moment::{Moon, When};
 pub use nvplay_contract::game::Game;
+pub use outfit::{Numbers, Outfit, Worn};
 pub use parts::{Kind, Look};
 pub use places::{Direction, Places, Rect, Scroll};
 pub use plain::{PlainText, spoken};

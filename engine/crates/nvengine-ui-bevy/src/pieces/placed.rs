@@ -8,19 +8,42 @@ use bevy::ui::{
     AlignSelf, BorderRadius, FlexDirection, JustifyContent, Node, Overflow, PositionType, UiRect,
     percent, px,
 };
+use nvengine_assets::solid_in_light;
 use nvengine_ui::{
-    Arrangement, Decor, Drawn, Kind, Letters, Picture, Placed, Rect, Shown, Side, Theme,
+    Arrangement, Colour, Decor, Drawn, Font, Kind, Letters, Picture, Placed, Rect, Shown, Side,
+    Theme,
 };
 
-use super::{Build, LINE, LINE_OF_TEXT, colour};
+use super::{Build, LINE, LINE_OF_TEXT, Spot, colour};
 use crate::art::{Shows, Turn, What};
+use crate::letters::{Setting, Written};
 use crate::spinner::Spins;
+
+/// A soft edge of Bevy is a bell curve around the end of the box, and this counts its widths: so many further in the field is
+/// even ([`EVEN`](nvengine_ui::contrast::EVEN)), and so many further out nobody sees it any more.
+const SOFT_INSIDE: f32 = 3.0;
+/// See [`SOFT_INSIDE`].
+const SOFT_OUTSIDE: f32 = 2.5;
 
 /// How the numbers of an arrangement come to the screen: how large one of them is, and where its left and upper end are.
 #[derive(Clone, Copy)]
 pub struct Unit {
     pub size: f32,
     start: [f32; 2],
+}
+
+/// The colour of letters of the game, so solid that dim ones look here as they do there.
+pub fn as_the_game_mixes(Colour([red, green, blue, solid]): Colour) -> Colour {
+    let share = |number: u8| f32::from(number) / 255.0;
+    let bright = 0.3 * share(red) + 0.59 * share(green) + 0.11 * share(blue);
+    let solid = solid_in_light(bright, share(solid));
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "it is from 0 to 255"
+    )]
+    let solid = (solid * 255.0).round() as u8;
+    Colour([red, green, blue, solid])
 }
 
 impl Unit {
@@ -110,6 +133,18 @@ impl<'a> Build<'a> {
         self.all(root, arrangement, screen);
     }
 
+    /// From now on everything is in the fonts and the colours of this one.
+    fn of(&mut self, arrangement: &'a Arrangement) {
+        self.fonts = Some(&arrangement.fonts);
+        self.outfit = arrangement.outfit.as_deref();
+        if let Some(outfit) = self.outfit {
+            self.theme = outfit.dress(&self.theme);
+        }
+        if arrangement.is_of_a_file {
+            self.theme.palette = self.theme.of_files;
+        }
+    }
+
     /// Only what lies below the parts of a menu, with this one above it.
     fn backdrop(
         &mut self,
@@ -118,12 +153,17 @@ impl<'a> Build<'a> {
         above: &Arrangement,
         screen: [f32; 2],
     ) {
+        self.of(arrangement);
         let unit = Unit::new(arrangement.units, screen);
         let mut decor: Vec<_> = arrangement.decor.iter().collect();
         let is_shade = |decor: &Decor| matches!(decor.what, Drawn::Shade { .. });
         // What makes it dark behind the letters is there once. A menu out of a file brings none.
         let is_dark = above.decor.iter().any(is_shade);
-        decor.retain(|decor| decor.depth < 0.0 && !(is_dark && is_shade(decor)));
+        // A ground goes with the letters on it.
+        let is_ground = |decor: &Decor| matches!(decor.what, Drawn::Soft(..));
+        decor.retain(|decor| {
+            decor.depth < 0.0 && !is_ground(decor) && !(is_dark && is_shade(decor))
+        });
         decor.sort_by(|one, other| one.depth.total_cmp(&other.depth));
         for decor in decor {
             self.decor(root, decor, unit);
@@ -132,6 +172,7 @@ impl<'a> Build<'a> {
 
     fn all(&mut self, root: usize, arrangement: &'a Arrangement, screen: [f32; 2]) {
         self.arrangement = Some(arrangement);
+        self.of(arrangement);
         let unit = Unit::new(arrangement.units, screen);
         self.unit = unit.size;
         let tree = self.shown.tree;
@@ -150,6 +191,16 @@ impl<'a> Build<'a> {
                 Stands::Decor(decor) => self.decor(root, decor, unit),
                 Stands::Part(at, placed) => self.placed(root, at, placed, unit),
             }
+        }
+        // Nobody uses a menu that another one is above.
+        let lines = if self.is_below {
+            None
+        } else {
+            Some(&arrangement.lines)
+        };
+        for (id, line) in lines.into_iter().flatten() {
+            let line = self.put(Some(root), at(unit.of(*line)));
+            self.pieces[line].spot = Some(Spot::Line(id.clone()));
         }
         if let Some(about) = &arrangement.about {
             let (within, rect) = self.clipped(root, about.clip, about.rect, unit);
@@ -226,6 +277,29 @@ impl<'a> Build<'a> {
         size: f32,
         letters: nvengine_ui::Colour,
     ) -> usize {
+        // On a page of ours a text that is too long ends with dots, whatever its letters are.
+        if let Font::Game(number) = self.theme.font
+            && !self.theme.worn
+            && let Some(font) = self.fonts.and_then(|fonts| fonts.get(number))
+        {
+            let how = Setting {
+                room: rect.width,
+                unit: size / font.table().height(),
+                colour: colour(as_the_game_mixes(letters)),
+                set: self.theme.set,
+                lines: self.theme.lines,
+            };
+            let written = Written::new(text, font, self.theme.font, how);
+            let node = Node {
+                height: px(written.height),
+                flex_shrink: 0.0,
+                ..Node::DEFAULT
+            };
+            let holder = self.put(Some(within), at(rect));
+            let words = self.put(Some(holder), node);
+            self.pieces[words].written = Some(written);
+            return holder;
+        }
         // Bevy puts a text that has one line at the left, so one that ends at the right is as wide as its letters.
         let ends_elsewhere = self.theme.lines == 1 && self.theme.set != Side::Start;
         if self.theme.modern || ends_elsewhere {
@@ -261,7 +335,7 @@ impl<'a> Build<'a> {
         let (within, rect) = self.clipped(root, decor.clip, decor.rect, unit);
         let palette = self.theme.palette;
         match &decor.what {
-            Drawn::Fill(paint) => {
+            Drawn::Fill(paint) | Drawn::Veil(paint) => {
                 self.filled(within, at(rect), palette.paint(*paint));
             }
             Drawn::Fade { from, to, across } => {
@@ -275,6 +349,19 @@ impl<'a> Build<'a> {
                 let stops = stops.iter();
                 let stops = stops.map(|(at, paint)| (*at, colour(palette.paint(*paint))));
                 self.pieces[node].fade = Some((stops.collect(), *across));
+            }
+            Drawn::Soft(paint, over) => {
+                let [inside, outside] = [SOFT_INSIDE, SOFT_OUTSIDE];
+                let soft = over * unit.size / (inside + outside);
+                let more = inside * soft;
+                let rect = Rect {
+                    left: rect.left - more,
+                    top: rect.top - more,
+                    width: rect.width + 2.0 * more,
+                    height: rect.height + 2.0 * more,
+                };
+                let node = self.put(Some(within), at(rect));
+                self.pieces[node].soft = Some((colour(palette.paint(*paint)), soft));
             }
             Drawn::Panel(round) => {
                 self.panel(within, at(rect), round * unit.size, self.theme.ground);
@@ -299,12 +386,8 @@ impl<'a> Build<'a> {
                 self.hints(within, rect, hints, letters.size * unit.size);
             }
             Drawn::Frame(paint, wide) => {
-                let node = Node {
-                    border: UiRect::all(px(wide * unit.size)),
-                    ..at(rect)
-                };
-                let node = self.put(Some(within), node);
-                self.pieces[node].border = colour(palette.paint(*paint));
+                let node = self.put(Some(within), at(rect));
+                self.lines(node, wide * unit.size, palette.paint(*paint));
             }
             Drawn::Picture(picture) => self.picture(within, rect, picture, unit, None),
             Drawn::Turns(pictures, each, over) => {
@@ -433,11 +516,7 @@ impl<'a> Build<'a> {
                 ..fits.clone()
             };
             holder = self.filled(holder, node, theme.ground);
-            self.pieces[holder].border = colour(if theme.modern {
-                theme.line
-            } else {
-                theme.accent
-            });
+            self.pieces[holder].border = colour(self.line_of_a_box());
         }
         let first = self.pieces.len();
         self.part(holder, part);

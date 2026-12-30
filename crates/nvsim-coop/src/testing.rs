@@ -90,7 +90,6 @@ pub fn game(systems: Systems) -> Simulation {
         order: plugins.order().clone(),
         records: plugins.records(),
         schema: schema(),
-        plan_digest: [7; 32].into(),
         mods: Vec::new(),
         grants: Grants::new().with_everything(CommandSource::Input),
         systems,

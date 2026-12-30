@@ -26,7 +26,7 @@ use nvengine_assets::{Animation, FaceColours, FaceShapes, Loads, Model, Skeleton
 use nvengine_loop::RunningGame;
 use nvengine_render::CameraState;
 use nvengine_ui::UiAnswer;
-use nvengine_ui::screens::{pause, start};
+use nvengine_ui::screens::{load, start};
 use nvengine_ui_bevy::{Answered, Coming, DarkSystems, LoadingScreen, Playing};
 use nvengine_world::CameraSpace;
 use nvsim_world::Space;
@@ -154,12 +154,10 @@ impl Answers<'_, '_> {
 
 /// Whether a game begins with this answer: a new one, or one that was saved.
 fn begins(answer: &UiAnswer) -> Option<bool> {
-    match (start::Wish::of(answer), pause::Wish::of(answer)) {
-        (Some(start::Wish::NewGame), _) => Some(true),
-        (Some(start::Wish::GoOn | start::Wish::Load), _) | (_, Some(pause::Wish::Load)) => {
-            Some(false)
-        }
-        _ => None,
+    match load::Wish::of(answer) {
+        Some(load::Wish::Begin(_)) => Some(true),
+        Some(load::Wish::Load(_)) => Some(false),
+        _ => (start::Wish::of(answer) == Some(start::Wish::GoOn)).then_some(false),
     }
 }
 

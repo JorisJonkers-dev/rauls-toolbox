@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! What the readers of menus, faces and trees make of the bytes of one file, in words of this program. Names that a
+//! What the readers of menus, fonts, faces and trees make of the bytes of one file, in words of this program. Names that a
 //! file has, such as those of its tiles, its expressions and its controls, stay in the reader.
 
 use nvdata_face::FaceError;
@@ -7,6 +7,7 @@ use nvdata_face::ctl::Controls;
 use nvdata_face::egm::Shapes;
 use nvdata_face::egt::Colours;
 use nvdata_face::tri::FaceMesh;
+use nvdata_font::{Font, FontProblem, Sheet, SheetProblem};
 use nvdata_menu::{Fault, Includes, Limits, MenuDoc, Why};
 use nvdata_tree::TreeError;
 use nvdata_tree::tree::Tree;
@@ -28,6 +29,28 @@ impl Includes for EachByItself {
     fn open(&mut self, _: &str, _: &str, _: usize) -> Option<Vec<u8>> {
         Some(Vec::new())
     }
+}
+
+/// Reads the table of a font.
+pub fn font(bytes: &[u8]) -> Result<Left, &'static str> {
+    let font = Font::read(bytes).map_err(|problem| match problem {
+        FontProblem::Short { .. } => CUT_OFF,
+        FontProblem::Height | FontProblem::Number { .. } => NO_NUMBER,
+        FontProblem::Sheets(_) => "it has more than one picture, or none",
+        FontProblem::Name => "the name of its picture is none",
+        FontProblem::Outside { .. } => NOT_THERE,
+        FontProblem::Empty => "it has no letter",
+    });
+    font.map(|_| Left::new())
+}
+
+/// Reads the picture with the letters of a font.
+pub fn letters(bytes: &[u8]) -> Result<Left, &'static str> {
+    let sheet = Sheet::read(bytes).map_err(|problem| match problem {
+        SheetProblem::Short { .. } => CUT_OFF,
+        SheetProblem::Size { .. } => NO_NUMBER,
+    });
+    sheet.map(|_| Left::new())
 }
 
 /// Reads a menu, or a piece that menus put in.

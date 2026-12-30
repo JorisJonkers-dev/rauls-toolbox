@@ -133,8 +133,8 @@ const LINE: f32 = 60.0;
 const CREDIT: f32 = 18.0;
 /// The least room between the words and what turns.
 const GAP: f32 = 40.0;
-/// How wide the day may be.
-const DAY: f32 = 230.0;
+/// How wide the day may be, in our letters and in those of a game.
+const DAY: [f32; 2] = [230.0, 270.0];
 /// How wide the key for the next hint is with its words.
 const NEXT: f32 = 220.0;
 
@@ -159,7 +159,7 @@ fn stand_in(menu: &Asked<'_>) -> Arrangement {
     let has_clock = is_wide && part(menu, "clock").is_some();
     let [mut clock, mut day] = [0.0; 2];
     if has_clock {
-        clock = DAY;
+        clock = DAY[usize::from(theme.worn)];
         day = moment(menu, theme, &page, below, &mut all);
     }
     // The middle of what turns is over that of the moon and the day, as far as the side of the screen leaves room.
@@ -172,7 +172,7 @@ fn stand_in(menu: &Asked<'_>) -> Arrangement {
         _ => 0.0,
     };
     let words = (wide - beside.max(clock)).min(900.0);
-    let lines = Page::words(menu, "tip").map_or(0, |tip| lines(&tip, words));
+    let lines = Page::words(menu, "tip").map_or(0, |tip| lines(theme, &tip, words));
     let tip = 39.0 * f32::from(lines);
     let gap = if tip > 0.0 { 14.0 } else { 0.0 };
     // What turns has no room beside the words of a narrow screen, so it is above them.
@@ -246,7 +246,7 @@ fn foot(menu: &Asked<'_>, theme: &Theme, page: &Page, credit: Option<&str>, all:
     if let Some(credit) = credit {
         let wide = page.wide - page.side - from;
         // All of it has to be there, also beside the key on a narrow screen. Then it is a little smaller.
-        let size = (CREDIT * wide / modern::about_as_wide(credit, CREDIT)).min(CREDIT);
+        let size = (CREDIT * wide / modern::about_as_wide(theme, credit, CREDIT)).min(CREDIT);
         let rect = Page::at(from, line + 10.0, wide, 1.4 * CREDIT);
         let letters = at_the_right(quiet(theme, size));
         all.decor
@@ -276,12 +276,12 @@ fn behind(menu: &Asked<'_>) -> (Picture, Option<Colour>) {
 
 /// How many lines a text needs in this room, six at most. A text of ours has two, and the longest in the files of the two games has
 /// 248 letters `[observed]`, by a count of all their loading screens.
-pub(crate) fn lines(text: &str, wide: f32) -> u16 {
+pub(crate) fn lines(theme: &Theme, text: &str, wide: f32) -> u16 {
     let mut lines = 1;
     let mut line = String::new();
     for word in text.split_whitespace() {
         let longer = format!("{line} {word}").trim_start().to_owned();
-        if line.is_empty() || modern::about_as_wide(&longer, 28.0) <= wide {
+        if line.is_empty() || modern::about_as_wide(theme, &longer, 28.0) <= wide {
             line = longer;
         } else {
             word.clone_into(&mut line);
@@ -329,17 +329,19 @@ fn at_the_right(letters: crate::Letters) -> crate::Letters {
 
 /// The clock, the day and the moon at the right, down to there. Says how wide the day and the moon are together.
 fn moment(menu: &Asked<'_>, theme: &Theme, page: &Page, below: f32, all: &mut Arrangement) -> f32 {
-    let from = page.wide - page.side - DAY;
+    let most = DAY[usize::from(theme.worn)];
+    let from = page.wide - page.side - most;
     let mut place = |id: &str, placed: Placed| all.placed.insert(id.into(), placed);
-    let rect = Page::at(from, below - 72.0, DAY, 36.0);
+    let rect = Page::at(from, below - 72.0, most, 36.0);
     let letters = at_the_right(strong(theme, 26.0));
     place("clock", Placed::at(rect).with(letters));
-    let rect = Page::at(from, below - 36.0, DAY, 31.0);
+    let rect = Page::at(from, below - 36.0, most, 31.0);
     let letters = at_the_right(quiet(theme, 22.0));
     place("day", Placed::at(rect).with(letters));
-    // A day is a little shorter than its letters say.
+    // A day is a little shorter than its letters say, but not where each letter is as wide as every other one.
     let day = Page::words(menu, "day").unwrap_or_default();
-    let day = (0.85 * modern::about_as_wide(&day, 22.0)).min(DAY);
+    let shorter = if theme.worn { 1.0 } else { 0.85 };
+    let day = (shorter * modern::about_as_wide(theme, &day, 22.0)).min(most);
     let Some(Kind::Moon { moon, .. }) = part(menu, "moon") else {
         return day;
     };

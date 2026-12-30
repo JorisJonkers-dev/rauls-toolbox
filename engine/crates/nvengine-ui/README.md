@@ -34,7 +34,8 @@ A screen is a pure function: what the simulation says and what the player chose 
 | `conversation.rs` | Who speaks, the line, and then the answers. In a session also who leads, what each would answer, and how to get out. For who does not lead a press is a vote | The row of the conversation, the votes, the names of who is here, and a `Seen` that it calls in every frame |
 | `start.rs` | The first screen: the name of the game or of the made-up world, the entries, a card with the last save, and behind them a picture | The name, what the player can do there, and what it knows about the last save |
 | `pause.rs` | The pause with its entries, where the player is, his quest and how he stands; and as a second menu on top of it the question before he leaves | Whether he plays alone, as the host or as a guest; whether he can save and load; what is saved; a `Here` with what the simulation knows; how long the question is there |
-| `settings.rs` | The pages of the original with its options, and those of ours below them, which of them are changed, and a panel about the one with the focus; the question before a page gets its defaults; and the preview on the whole screen. Beside an option that `is_seen` the panel has two pictures with a line between them, by the roles `BEFORE` and `AFTER`, and `place_of_the_preview` says how large they are | Each setting that the engine has, with its part and its default, and the game that is played |
+| `settings.rs` | The pages of the original with its options, and those of ours below them, which of them are changed, and a panel about the one with the focus; the question before a page gets its defaults; and the preview on the whole screen. Beside an option that `is_seen` the panel has two pictures with a line between them, by the roles `BEFORE` and `AFTER`, and `preview` of the arrangement says how large they are, whoever made that | Each setting that the engine has, with its part and its default, and the game that is played |
+| `load.rs` | The characters, and the saves of one, each with a panel about the row with the focus and its picture; what can be done with a save; the questions before something is deleted; the name of a save, and that of a new character | The characters with their saves, how much of the running game is saved, what is written, and how long a question is there |
 | `loading.rs` | [The place that is loaded](#the-loading-screen), a hint, the day and the moon there, something that turns, and how far it is | A `Loading`, whenever more of it is there |
 
 What is not known is `None` in all of them, and then the panel, the line or the card for it is not there. Nothing is made up.
@@ -98,7 +99,7 @@ A menu of the engine has two faces, our own and that of its menu file. `WhichFac
 | `Ours` | Always our own |
 | `Files` | Always the file, also that of the game itself |
 
-Who brings a file says `MenuFiles::is_of_a_mod`. The two faces know nothing of each other: `FileMenus` gets ours as a `Faces`, so another design of our menus is another one of those.
+Who brings a file says `MenuFiles::is_of_a_mod`: one that a mod brings as the game has it is still that of the game. The two faces know nothing of each other: `FileMenus` gets ours as a `Faces`, so another design of our menus is another one of those.
 
 The menu stays the one of `screens`, with its entries, its words and what follows from a press. Only where its parts stand and what is seen there comes from the file. So the ways of a controller, a screen reader and the tests are those of every other menu.
 
@@ -108,13 +109,31 @@ The menu stays the one of `screens`, with its entries, its words and what follow
 4. Every tile that is seen becomes a fill of the arrangement, and each bound one is the place of its part. Such a part is `hollow`: nothing of it is drawn again.
 5. A tile that can be clicked and that nothing is bound to becomes a button (`with_added`). When it stands between the entries of a list, it is one of that list.
 
-**A binding is data**, in `src/bindings/<game>/<menu>.toml`. The top of `src/bindings.rs` says how one is written. For the two games none has a tile yet: which tile is which part is in no public page, and request `menu-bound-traits` asks for it. Whoever has an answer changes only these files, with where it is from.
+**A binding is data**, in `src/bindings/<game>/<menu>.toml`. The top of `src/bindings.rs` says how one is written. For the two games the first screen, the pause and the settings have one, all in the file of the first screen. Which tile is which part is in no public page: it was found in the files of both games by their ids and by how the tiles stand to each other (C49, C52), and request `menu-bound-traits` measures it in the running game. Whoever knows better changes only these files, with where it is from.
+
+**The list of the games** (`src/tiles/face/list_box.rs`) is the one that both have in `menus/prefabs/list_box.xml`. What their program tells it, this engine does: how many rows there are, where each one stands, around which one the frame is, and how far it is scrolled. It shows only whole rows.
+
+Where the options of this engine need more than those of the game, the row gets it: the arrows of a choice stand so far apart that its widest value has room (`aside`), the number of a slider stands at the end of its row (`number`), and the keys for a step are written as words, from the note of their part.
+
+**The fonts of the game** (`src/tiles/fonts.rs`, `nvdata-font`): `FontFiles` says which number is which file, from the settings files of the game, and `GameFonts` holds those that a menu is written in. A text is measured and broken with the table of the font, so everything that counts on its size is where the file means it. `StandsIn` says how wide a letter is that the font lacks.
+
+**The colours of the game**: `tiles::palette` reads them out of its settings files, and `looks.rs` has those of a game that says none.
+
+**With a controller in the hand** (`Keys::pad`) the values that all menus share say so, and the file shows its pictures of the buttons (C56).
+
+**The settings wear the look of the file** (`src/outfit.rs`): with `[outfit]` in the binding, `WhichFace::Files` and a modern theme they keep the arrangement of `screens/settings.rs`. `tiles/face/outfit.rs` fills the tiles of the file with a page that is made up for it, with one full bar and one choice that has the focus, and takes the fonts and the pictures of the bar, the arrows and the line from those tiles. `Outfit::dress` makes the theme: `worn`, with the fonts and the colours of the game. `Outfit::veil` is the even dark behind the page. It lets through no more of white than the thinnest letters bear with a contrast of 4.5 to 1, and never more than a twentieth, so a white picture is as dark behind the letters of every look. Whoever draws has a shape of its own for each picture that is not there. The file itself is shown when a mod brings it, and with the look `original`. The saved games, every question and the loading screen wear the same (`wears` in `src/tiles.rs`), also when a mod brings the settings; `Outfit::on` arranges them.
+
+`survey` counts what comes of a menu with the files of a player: pictures and fonts that are missing, parts that are outside the screen or over each other, and why a menu is refused. It names nothing of the files.
+
+**The ground behind what is read** (`src/tiles/face/ground.rs`) lies there when the binding says `ground = true`. `src/contrast.rs` says how dark it is for a colour: a text without the focus keeps the contrast of 4.5 to 1 that the W3C asks for, with white behind the ground. No text on it is dimmer than that. The bindings of the three menus have it, because their texts stand on the picture or on the world.
+
+**The preview of an option** (`src/tiles/face/preview.rs`) has no tile in any file of a game. It gets the largest place in the shape of a screen that nothing of the file is in, as near to the options as it can be, with its buttons and what it costs below it. A screen without such a place has none, and then the arrangement says so.
 
 **Our own face is there** when a file that is wanted is missing or damaged, when a part that the menu needs has no tile, or when there is no room for the parts that the file lacks. `FileMenus::notes` says once which menu and why.
 
-**What this engine draws in a menu out of a file**: a slider, because the mouse takes hold of its line; a switch, a choice, a field or a bar whose value the binding leaves out; what the file lacks; and a frame around the part with the focus when nothing in the file changes there or the player wants clear colours.
+**What this engine draws in a menu out of a file**: a slider whose binding names no line; a switch, a choice, a field or a bar whose value the binding leaves out; what the file lacks; and a frame around the part with the focus when nothing in the file changes there or the player wants clear colours.
 
-**Guesses** stand beside the code with their claims: the screen is 960 high and as wide as its shape says (C29), a font has one of eight sizes by its number, and any word for a colour but that of the display gives that one too.
+**Guesses** stand beside the code with their claims: the screen is 960 high and as wide as its shape says (C29), a font that is not there has one of eight sizes by its number, and which colour each word of a file means (C51).
 
 ## The parts
 

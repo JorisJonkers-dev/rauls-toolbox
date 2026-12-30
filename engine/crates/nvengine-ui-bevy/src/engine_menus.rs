@@ -10,6 +10,7 @@
     reason = "Bevy hands a system its parameters by value"
 )]
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use bevy::app::AppExit;
@@ -21,6 +22,7 @@ use bevy::time::{Real, Time};
 use nvengine_loop::RunningGame;
 use nvengine_settings::Settings;
 use nvengine_ui::looks::UNSAID;
+use nvengine_ui::screens::load::Character;
 use nvengine_ui::screens::loading::{self, Loading};
 use nvengine_ui::screens::pause::{self, Company, Here, Leaving, Pause, Saved};
 use nvengine_ui::screens::start::{self, LastSave, Start};
@@ -49,6 +51,8 @@ pub struct Playing {
     pub mods: Option<u32>,
     /// How many saves there are, when somebody counted them.
     pub saves: Option<u32>,
+    /// The characters with their saves, as the page for loading shows them.
+    pub characters: Arc<[Character]>,
     /// What there is to know about the last save.
     pub last_save: Option<LastSave>,
     /// Where the player is, what he is doing and how he is. Whoever has the simulation says it, and leaves out what that does
@@ -74,6 +78,7 @@ impl Default for Playing {
             line: String::new(),
             mods: None,
             saves: None,
+            characters: Arc::default(),
             last_save: None,
             here: Here::default(),
             players: None,
@@ -114,7 +119,7 @@ pub fn close_loading(menus: &mut Menus) {
 }
 
 /// Opens a menu that can come from a file.
-fn open_own(menus: &mut Menus, menu: UiModel) {
+pub(crate) fn open_own(menus: &mut Menus, menu: UiModel) {
     let menu = menus.begins(menu);
     open(menus, menu);
 }
@@ -191,7 +196,7 @@ impl Question {
 }
 
 /// What the settings show: the [`Settings::revision`], what was refused, and whether a game runs.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Page {
     revision: u64,
     refused: Option<Refused>,
@@ -472,14 +477,14 @@ fn put_back(answer: &UiAnswer) -> Option<&UiAction> {
 }
 
 /// Closes a menu of the engine, when it is open.
-fn close(menus: &mut Menus, menu: MenuId) {
+pub(crate) fn close(menus: &mut Menus, menu: MenuId) {
     if menus.0.has(&Owner::Engine, &menu) {
         ask(menus, UiRequest::Close(menu));
     }
 }
 
 /// Shows a menu of the engine as it is now, when it is open.
-fn update(menus: &mut Menus, id: &MenuId, menu: impl FnOnce() -> UiModel) {
+pub(crate) fn update(menus: &mut Menus, id: &MenuId, menu: impl FnOnce() -> UiModel) {
     if menus.0.has(&Owner::Engine, id) {
         let menu = menus.with_added(menu());
         let patch = UiPatch(vec![UiChange::Put(menu.nodes)]);
@@ -488,4 +493,4 @@ fn update(menus: &mut Menus, id: &MenuId, menu: impl FnOnce() -> UiModel) {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

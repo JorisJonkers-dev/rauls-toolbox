@@ -25,7 +25,8 @@ use nvengine_settings::{SettingValue, Settings};
 use nvengine_testkit::MadeUpWorld;
 use nvengine_testkit::places::village::{TESSA, VISITOR};
 use nvengine_testkit::places::{Hills, Place, Village};
-use nvengine_ui::Game;
+use nvengine_ui::{Colour, Game};
+use nvengine_ui_bevy::{ColoursOfTheGame, FontsOfTheGame};
 use nvengine_world::axes::to_plugin;
 use nvplay_contract::plan::LaunchPlan;
 use nvsim_testkit::id;
@@ -48,10 +49,15 @@ fn a_launch_plan_starts_a_game() {
         let archive = BsaBuilder::new().file("textures\\sign.dds", text.as_bytes());
         std::fs::write(path(name), archive.build()).unwrap();
     }
+    let said =
+        "[Interface]\nuHUDColor=1090519295\n[Fonts]\nsFontFile_3=Textures\\Fonts\\Made_Up.fnt\n";
+    std::fs::write(path("made up.ini"), said).unwrap();
     let plan = LaunchPlan {
         archives: vec![path("weak.bsa"), path("strong.bsa")],
         data_folders: vec![folder.path().to_string_lossy().into_owned()],
         plugins: vec![MadeUpWorld::PLUGIN.to_owned()],
+        // Whatever a settings file says or lacks, the game starts.
+        inis: vec![path("made up.ini"), path("nowhere.ini")],
         saves_folder: path("saves"),
         overwrite_folder: path("overwrite"),
         setting_overrides: [(speed, SettingValue::Integer(59))].into(),
@@ -79,6 +85,13 @@ fn a_launch_plan_starts_a_game() {
     let mut hands = Hands::on(village, None);
     let settings = hands.app.world().resource::<Settings>();
     assert_eq!(settings.get(MOUSE_SPEED), 59);
+    // The menus have the colour and the fonts that the settings files of the game say.
+    let colours = hands.app.world().resource::<ColoursOfTheGame>();
+    let main = colours.0.map(|palette| palette.main);
+    assert_eq!(main, Some(Colour::solid(0x41_00_00)));
+    let fonts = hands.app.world().resource::<FontsOfTheGame>();
+    let third = fonts.0.iter().find(|(number, _)| *number == 3);
+    assert_eq!(third, Some((3, "Textures/Fonts/Made_Up.fnt")));
     walk::begins(&mut hands, "new-game");
     assert!(hands.feet().distance(gate.feet) < 0.1);
     hands.walks_to(TESSA.feet + Vec3::new(0.3, 0.0, 1.8));

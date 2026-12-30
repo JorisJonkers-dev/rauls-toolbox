@@ -188,7 +188,7 @@ fn use_the_largest_file(app: &mut App, folder: &TempDir) {
     let binding = Binding::read(&menu.binding).expect("it is a binding");
     let bindings = Bindings::default().with(menu.menu.into(), binding);
     let mut settings = app.world_mut().resource_mut::<Settings>();
-    let files = SettingValue::Text("files".to_owned());
+    let files = SettingValue::Text("game".to_owned());
     let set = settings.set(MENU_FILES.name(), files);
     set.expect("it is one of the values");
     app.insert_resource(GameFiles(Arc::new(AssetSource::mount(&layers))))
