@@ -32,5 +32,6 @@ notes = "Later. [documented] specs/tweaks/settings-movement.md C27."
 [[item]]
 id = "furniture_marks"
 title = "Line a character up with a chair or a bed"
-status = "missing"
-notes = "First version. [hypothesis] The point of the furniture and the start of the animation meet at the end of the walk."
+status = "partial"
+notes = "First version. [hypothesis] specs/nif/furniture.md C2, C3, C7: the mark is where somebody begins to sit down, and the end of that animation is where he rests. Built: the place and the turn of whoever rests. The animation of sitting down is not played."
+evidence = ["crates/nvdata-nif/src/furniture/tests.rs#fn c1_c2_the_marks_of_a_model_come_in_the_order_of_the_file", "crates/nvsim-game/src/on_places/tests.rs#fn a_way_is_read_from_the_two_animations_and_only_from_whole_ones"]

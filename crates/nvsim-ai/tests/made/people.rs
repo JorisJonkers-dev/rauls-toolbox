@@ -77,6 +77,20 @@ pub fn condition(function: u16, number: f32) -> Vec<u8> {
     bytes
 }
 
+/// The record of a piece of furniture. Bit 31 says that people lie on it, and the lowest ones switch its marks on.
+pub fn furniture(form_id: u32, marks: u32) -> RecordSpec {
+    RecordSpec::new(b"FURN", form_id).sub(b"MNAM", &marks.to_le_bytes())
+}
+
+/// An animation that somebody plays by himself, or a group of them: in which group it is, what comes before it there, and
+/// its path.
+pub fn idle(form_id: u32, parent: Option<u32>, previous: Option<u32>, path: &str) -> RecordSpec {
+    let place = [parent, previous].map(|id| id.unwrap_or_default().to_le_bytes());
+    RecordSpec::new(b"IDLE", form_id)
+        .sub(b"MODL", &[path.as_bytes(), b"\0"].concat())
+        .sub(b"ANAM", &place.concat())
+}
+
 /// The record of a person with these tasks.
 pub fn person(form_id: u32, tasks: &[u32]) -> RecordSpec {
     let record = RecordSpec::new(b"NPC_", form_id);
