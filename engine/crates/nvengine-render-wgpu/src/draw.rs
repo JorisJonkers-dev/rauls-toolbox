@@ -30,7 +30,7 @@ use bevy::pbr::MeshMaterial3d;
 use bevy::render::RenderApp;
 use bevy::render::batching::gpu_preprocessing::GpuPreprocessingSupport;
 use bevy::render::renderer::RenderAdapterInfo;
-use bevy::render::view::Msaa;
+use bevy::render::view::{Msaa, NoIndirectDrawing};
 use bevy::transform::components::{GlobalTransform, Transform};
 use nvengine_assets::{AssetLoader, Model, Part};
 use nvengine_loop::Stage;
@@ -132,8 +132,9 @@ pub fn add(app: &mut App, backend: &WgpuBackend) {
 
 /// Lets the graphics card find out what is in the picture, when it can. That is known when Bevy knows the card.
 ///
-/// Not with Direct3D 12: the driver that Windows has for a machine without a graphics card then leaves things out of the picture,
-/// other ones each time. Nobody has tried yet whether a real card does it right there, so the processor looks with that one too.
+/// Not with Direct3D 12. The driver that Windows has for a machine without a graphics card draws things in the place of others, or
+/// not at all, when the card itself writes how many of them there are. Nobody has tried yet whether a real card does it right there
+/// (#877). So the processor finds what is in the picture with that one, and says how much to draw.
 pub fn ask_the_card(app: &mut App) {
     let Some(drawing) = app.get_sub_app(RenderApp) else {
         return;
@@ -141,8 +142,9 @@ pub fn ask_the_card(app: &mut App) {
     let support = drawing.world().get_resource::<GpuPreprocessingSupport>();
     let can = support.is_some_and(GpuPreprocessingSupport::is_culling_supported);
     let card = drawing.world().get_resource::<RenderAdapterInfo>();
-    let is_direct3d = card.is_some_and(|card| card.backend == Backend::Dx12);
-    if can && !is_direct3d {
+    if card.is_some_and(|card| card.backend == Backend::Dx12) {
+        app.register_required_components::<Camera3d, NoIndirectDrawing>();
+    } else if can {
         app.world_mut().resource_mut::<Drawn>().card_looks = true;
     }
 }
