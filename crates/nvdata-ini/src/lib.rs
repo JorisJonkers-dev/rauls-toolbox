@@ -4,7 +4,11 @@
 //! writes: Qt-written files are edited line by line by the installer, not re-serialised (research, 2.12 item 5).
 #![forbid(unsafe_code)]
 
+mod default_land;
+
 use std::collections::HashMap;
+
+pub use default_land::DefaultLand;
 
 /// Parsed sections and keys, in file order. Section and key lookups ignore case.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]

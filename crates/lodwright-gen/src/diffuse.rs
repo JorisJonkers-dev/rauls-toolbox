@@ -140,30 +140,10 @@ pub struct LandTiles {
 /// `Fallout_default.ini`); a name without a folder is in `textures\landscape`.
 pub const DEFAULT_LAND_TEXTURE: &str = "DirtWasteland01.dds";
 
-/// The value of `SDefaultLandDiffuseTexture` in the `[Landscape]` section of an ini file's text, when it has one.
+/// The file with the colours of the default land texture that an ini file names, by its path in `textures`.
 #[must_use]
 pub fn default_land_texture_from_ini(text: &str) -> Option<String> {
-    let mut in_section = false;
-    for line in text.lines().map(str::trim) {
-        if let Some(name) = line.strip_prefix('[').and_then(|l| l.strip_suffix(']')) {
-            in_section = name.eq_ignore_ascii_case("Landscape");
-            continue;
-        }
-        let value = line
-            .split_once('=')
-            .filter(|(key, _)| {
-                in_section
-                    && key
-                        .trim()
-                        .eq_ignore_ascii_case("SDefaultLandDiffuseTexture")
-            })
-            .map(|(_, value)| value.trim())
-            .filter(|value| !value.is_empty());
-        if let Some(value) = value {
-            return Some(value.to_owned());
-        }
-    }
-    None
+    nvdata_ini::DefaultLand::of(&[text]).colours
 }
 
 impl LandTiles {

@@ -21,6 +21,7 @@ use nvengine_actors::MOUSE_SPEED;
 use nvengine_app::{Enters, Play};
 use nvengine_assets::AssetSource;
 use nvengine_loop::PluginFilesError;
+use nvengine_render::DefaultGround;
 use nvengine_settings::{SettingValue, Settings};
 use nvengine_testkit::MadeUpWorld;
 use nvengine_testkit::places::village::{TESSA, VISITOR};
@@ -49,8 +50,9 @@ fn a_launch_plan_starts_a_game() {
         let archive = BsaBuilder::new().file("textures\\sign.dds", text.as_bytes());
         std::fs::write(path(name), archive.build()).unwrap();
     }
-    let said =
-        "[Interface]\nuHUDColor=1086390271\n[Fonts]\nsFontFile_3=Textures\\Fonts\\Made_Up.fnt\n";
+    let said = "[Interface]\nuHUDColor=1086390271\n\
+                [Fonts]\nsFontFile_3=Textures\\Fonts\\Made_Up.fnt\n\
+                [Landscape]\nSDefaultLandDiffuseTexture=made.dds\nSDefaultLandNormalTexture=made_n.dds\n";
     std::fs::write(path("made up.ini"), said).unwrap();
     let plan = LaunchPlan {
         archives: vec![path("weak.bsa"), path("strong.bsa")],
@@ -92,6 +94,12 @@ fn a_launch_plan_starts_a_game() {
     let fonts = hands.app.world().resource::<FontsOfTheGame>();
     let third = fonts.0.iter().find(|(number, _)| *number == 3);
     assert_eq!(third, Some((3, "Textures/Fonts/Made_Up.fnt")));
+    // So has the ground that has no texture of its own.
+    let DefaultGround(ground) = hands.app.world().resource();
+    let ground = ground.as_ref().unwrap();
+    assert_eq!(&*ground.colours, "textures\\landscape\\made.dds");
+    let directions = ground.directions.as_ref().unwrap();
+    assert_eq!(&*directions.file, "textures\\landscape\\made_n.dds");
     walk::begins(&mut hands, "new-game");
     assert!(hands.feet().distance(gate.feet) < 0.1);
     hands.walks_to(TESSA.feet + Vec3::new(0.3, 0.0, 1.8));

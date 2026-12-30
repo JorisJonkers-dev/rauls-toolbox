@@ -33,7 +33,8 @@ pub use figure::{
 };
 pub use frame::{CameraState, InstanceId, MeshState, SceneFrame, Tracked};
 pub use ground::{
-    CellId, GroundPoint, GroundState, LandDirections, LandTexture, LayerState, QuarterState,
+    CellId, DefaultGround, GroundPoint, GroundState, LandDirections, LandTexture, LayerState,
+    QuarterState,
 };
 pub use place::{Place, PlaceFrame};
 pub use sky::{
@@ -49,6 +50,7 @@ impl Plugin for ScenePlugin {
     fn build(&self, app: &mut App) {
         let present = (builder::build, backend::submit).chain();
         app.init_resource::<CameraState>()
+            .init_resource::<DefaultGround>()
             .init_resource::<Figures>()
             .init_resource::<Place>()
             .init_resource::<Scene>()
