@@ -13,7 +13,7 @@
 # took four times as long as alone, and one ran into its limit on Windows on 26 December 2026.
 [test-groups]
 game-data = { max-threads = 1 }
-drawing = { max-threads = 1 }
+drawing = { max-threads = 2 }
 
 [profile.default]
 fail-fast = true
