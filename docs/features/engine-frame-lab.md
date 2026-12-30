@@ -156,6 +156,13 @@ measure again. Below the first table stands how much was taken before the engine
 The processor sees 256 MiB of the memory of the card. 87 of them were taken before the engine began, and 118 at most, at people.
 ```
 
+The line after it says in how many of its first frames the engine made room for the commands of a frame. When it says that no room
+was made, the first frames with something new take 2 to 5 ms longer, so do not compare such a run with others:
+
+```text
+Room for the commands of a frame was made in the first 20 frames.
+```
+
 The numbers in brackets are what the engine has to reach at 1920x1080 with `ultra` on the graphics card RX 7900 XTX. The exit code
 is 0 when it does, nothing is slower than the baseline and no error was logged, 2 when not, 3 when the engine hung, and 1
 when it could not be measured.

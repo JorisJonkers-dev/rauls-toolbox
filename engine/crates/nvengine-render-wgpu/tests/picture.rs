@@ -239,6 +239,7 @@ fn people_steps() {
             "smoke behind glass and before it is as it was",
             mixed::smoke_and_glass,
         ),
+        ("there is room for the commands of a frame", flow::room),
         ("one thread draws", flow::one_thread),
         ("what is drawn beside the game is the same", flow::beside),
         ("so are shadows that are kept", flow::kept_shadows),

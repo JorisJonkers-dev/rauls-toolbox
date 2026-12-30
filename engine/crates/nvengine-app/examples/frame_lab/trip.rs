@@ -22,7 +22,7 @@ use nvengine_app::frames::{
 use nvengine_assets::GameFiles;
 use nvengine_input::send;
 use nvengine_loop::RunningGame;
-use nvengine_render_wgpu::{Work, draw_after_the_game, draw_beside_the_game};
+use nvengine_render_wgpu::{RoomForCommands, Work, draw_after_the_game, draw_beside_the_game};
 use nvengine_settings::Settings;
 use nvengine_world::axes::{to_bevy, to_plugin};
 use nvsim_core::Tick;
@@ -233,6 +233,12 @@ impl Trip {
     /// The memory of the card that the processor sees, when its driver says it.
     pub const fn room(&self) -> Option<Room> {
         self.room
+    }
+
+    /// How many frames made room for the commands of a frame.
+    pub fn frames_that_made_room(&self) -> usize {
+        let world = self.shown.app.world();
+        world.resource::<RoomForCommands>().frames()
     }
 
     /// The places of the suite in this town or game.

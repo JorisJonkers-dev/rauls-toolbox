@@ -2,17 +2,25 @@
 
 //! Models as engine assets, and what stands in for one.
 
+use std::mem::take;
+use std::time::Duration;
+
 use bevy::asset::{Asset, Assets, Handle};
 use bevy::ecs::system::{Res, ResMut, SystemParam, SystemParamItem};
 use bevy::image::Image;
 use bevy::mesh::Mesh;
 use bevy::reflect::TypePath;
 use bevy::shape::Cuboid;
+use nvengine_world::{Portion, Taking};
 
 use crate::convert::EngineAsset;
 use crate::loader::AssetLoader;
 use crate::material::{DrawnFeatures, Feature, Material, TextureRole};
 use crate::report::Gaps;
+
+/// How long a mesh of no size takes on its way to the card. In a place far away, on a Ryzen 7 5800X3D, that was more than its
+/// bytes.
+const LATER: Duration = Duration::from_micros(30);
 
 /// What is seen of a model of the game, with the axes and the unit of `nvengine_world::axes`. It
 /// rests: nothing in it moves by itself.
@@ -90,6 +98,11 @@ impl Model {
 }
 
 impl Draft {
+    /// How long it takes on its way to the graphics card.
+    pub(crate) fn later(&self) -> Duration {
+        LATER + Portion::on_the_way(self.mesh.get_vertex_buffer_size())
+    }
+
     /// A magenta cube of a metre, which nobody mistakes for a model of a mod.
     pub(crate) fn cube() -> Self {
         let mut mesh = Mesh::from(Cuboid::from_length(SIDE));
@@ -113,52 +126,68 @@ pub struct ModelParts<'w> {
 }
 
 impl ModelParts<'_> {
-    /// Makes an asset of every mesh, and asks for the textures that the backend looks at. What it does not
-    /// draw is counted.
-    pub(crate) fn make(&mut self, drafts: &mut Vec<Draft>, gaps: &mut Gaps) -> Vec<Part> {
+    /// Makes parts of as many drafts as the frame has room for, at least of one, and says whether none is left.
+    pub(crate) fn make(
+        &mut self,
+        drafts: &mut Vec<Draft>,
+        parts: &mut Vec<Part>,
+        gaps: &mut Gaps,
+        frame: &Taking,
+    ) -> bool {
+        let mut left = take(drafts).into_iter();
+        for draft in left.by_ref() {
+            frame.costs(draft.later());
+            parts.push(self.part(draft, gaps));
+            if frame.is_over() {
+                break;
+            }
+        }
+        *drafts = left.collect();
+        drafts.is_empty()
+    }
+
+    /// Makes an asset of the mesh, and asks for the textures that the backend looks at. What it does not draw is counted.
+    fn part(&mut self, draft: Draft, gaps: &mut Gaps) -> Part {
         let DrawnFeatures(drawn) = *self.drawn;
-        let parts = drafts.drain(..).map(|draft| {
-            let Draft {
-                mut mesh,
-                tangents,
-                look,
-                mut material,
-            } = draft;
-            for feature in material.features().without(drawn).iter() {
-                gaps.add(feature.name());
+        let Draft {
+            mut mesh,
+            tangents,
+            look,
+            mut material,
+        } = draft;
+        for feature in material.features().without(drawn).iter() {
+            gaps.add(feature.name());
+        }
+        for at in 0..material.textures.len() {
+            let role = material.textures[at].role;
+            let looked_at = role.feature().is_none_or(|feature| drawn.has(feature));
+            if looked_at && material.looks_at(role) {
+                let texture = &mut material.textures[at];
+                texture.image = Some(self.images.load(&texture.path, texture.kind));
             }
-            for at in 0..material.textures.len() {
-                let role = material.textures[at].role;
-                let looked_at = role.feature().is_none_or(|feature| drawn.has(feature));
-                if looked_at && material.looks_at(role) {
-                    let texture = &mut material.textures[at];
-                    texture.image = Some(self.images.load(&texture.path, texture.kind));
-                }
-            }
-            let needed = drawn.has(Feature::Directions) || drawn.has(Feature::Parallax);
-            if let Some(tangents) = tangents.filter(|_| needed) {
-                mesh.insert_attribute(Mesh::ATTRIBUTE_TANGENT, tangents);
-            }
-            let has = |role| {
-                material
-                    .texture(role)
-                    .is_some_and(|one| one.image.is_some())
-            };
-            let missing = Missing {
-                places: !material.textures.iter().any(|one| one.image.is_some()),
-                tangents: needed && !has(TextureRole::Direction),
-            };
-            fill_up(&mut mesh, missing);
-            Part {
-                mesh: self.meshes.add(mesh),
-                colour: material
-                    .texture(TextureRole::Colour)
-                    .and_then(|texture| texture.image.clone()),
-                look,
-                material,
-            }
-        });
-        parts.collect()
+        }
+        let needed = drawn.has(Feature::Directions) || drawn.has(Feature::Parallax);
+        if let Some(tangents) = tangents.filter(|_| needed) {
+            mesh.insert_attribute(Mesh::ATTRIBUTE_TANGENT, tangents);
+        }
+        let has = |role| {
+            material
+                .texture(role)
+                .is_some_and(|one| one.image.is_some())
+        };
+        let missing = Missing {
+            places: !material.textures.iter().any(|one| one.image.is_some()),
+            tangents: needed && !has(TextureRole::Direction),
+        };
+        fill_up(&mut mesh, missing);
+        Part {
+            mesh: self.meshes.add(mesh),
+            colour: material
+                .texture(TextureRole::Colour)
+                .and_then(|texture| texture.image.clone()),
+            look,
+            material,
+        }
     }
 }
 
@@ -198,8 +227,16 @@ impl EngineAsset for Model {
         Self::of(vec![Draft::cube()], Gaps::default())
     }
 
-    fn complete(&mut self, needs: &mut SystemParamItem<'_, '_, Self::Needs>) {
-        self.parts = needs.make(&mut self.drafts, &mut self.gaps);
+    fn later(&self) -> Duration {
+        self.drafts.first().map_or_default(Draft::later)
+    }
+
+    fn complete_in_parts(
+        &mut self,
+        needs: &mut SystemParamItem<'_, '_, Self::Needs>,
+        frame: &Taking,
+    ) -> bool {
+        needs.make(&mut self.drafts, &mut self.parts, &mut self.gaps, frame)
     }
 
     fn gaps(&self) -> Option<&Gaps> {

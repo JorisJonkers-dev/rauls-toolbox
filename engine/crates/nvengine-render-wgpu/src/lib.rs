@@ -28,6 +28,8 @@ mod kept;
 mod light;
 mod pages;
 mod picture;
+mod room;
+mod shaders;
 mod shot;
 mod sky;
 mod surface;
@@ -53,6 +55,7 @@ pub use backend::WgpuBackend;
 pub use flow::{draw_after_the_game, draw_beside_the_game};
 pub use light::{LAMP_SHADOWS, NATURAL_SHADING, SOFT_UNDER_CLOUDS};
 pub use picture::Picture;
+pub use room::RoomForCommands;
 pub use shot::{Shot, Shots, TakesShot};
 pub use sky::RAIN_AND_SNOW;
 pub use wet::WET_SURFACES;
@@ -148,6 +151,8 @@ impl Plugin for BackendPlugin {
         flow::add(app);
         grouped::add(app);
         turns::add(app);
+        shaders::add(app);
+        room::add(app);
         if let Target::Memory { width, height } = self.0 {
             picture::add(app, width, height);
             // The frames cannot be handed over faster than the card draws, so their memory cannot pile up.

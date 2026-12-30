@@ -138,6 +138,7 @@ pub fn from_the_sky(shown: &mut Shown) {
 
     shown.set(RAIN_AND_SNOW.name(), SettingValue::Bool(false));
     assert_eq!(with(shown, 1.0, 1.0), nothing);
+    // The camera keeps what is bright, as the scene has it everywhere: whoever comes later mixes by the numbers.
     let mut place = place(shown);
     (place.falls, place.fog, place.light, place.dome) = (None, None, None, None);
     place.time = time;

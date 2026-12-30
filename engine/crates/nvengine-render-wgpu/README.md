@@ -24,7 +24,7 @@ Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-s
 Bevy draws entities. The systems of this crate run after the stage `Present` and bring entities of their own up to date with what the backend was given:
 
 1. **What changed** is made, moved or removed. Nothing else is touched, so Bevy sends nothing else to the graphics card.
-2. **A thing whose model is on its way** gets its parts when the model is there. Things with one model share its meshes and materials.
+2. **A thing whose model is on its way** gets its parts when the model is there. Things with one model share its meshes and materials. New things, the materials of a model, their parts and the ground of new cells come in as many frames as they need: each frame takes a `Portion` of them, and `StillToCome` counts the rest. A thing gets all of its parts in one frame, so nobody sees half of it. What moves or goes does so at once.
 3. **What moves or turns** stands between its last two places and turns, as far as `SceneFrame::fraction` says. A thing is as many times as large as its model as the scene says. Things of any size share the meshes of one model.
 4. **People** stand where the frame says, each bone too.
 5. **The camera** goes where the frame is seen from.
@@ -59,6 +59,12 @@ A window waits for the screen as long as the setting `window.v-sync` is on, whic
 A program that draws into memory and wants to know how fast a window would be calls `draw_beside_the_game`, then `App::update` as often as it likes, and at the end `draw_after_the_game`. Between the two nobody can look at the render world, because the other thread has it. The card may have two frames before it, as with a window of Bevy, and then the drawing waits. Without that the frames would pile up before the card, and the time of one would say nothing.
 
 **One thread does the drawing**, one step after the other. A frame has some hundred steps, and most take a few microseconds, so handing them to other threads takes longer than they do. Only copying from the game stays with many threads, because the game waits for it. On the systems of Apple nothing of this holds: there the main thread has to open a window, and Bevy can hand a step to it only when it has many threads.
+
+### Room for the commands
+
+Each step that draws writes into an encoder of its own, and wgpu gives it one that the card is done with. For each pass an encoder needs two command buffers. It keeps them, and makes those that it does not have yet when the step is finished, which takes about 0.1 ms for each. The glow of Bevy has 16 passes and most other steps 7 at most. Each frame with something new gave the glow another encoder, which had too few, and so the first 5 to 20 of them took 2 to 4 ms longer.
+
+So the first 20 frames of the program make room for 19 passes in 8 encoders each (`src/room.rs`). They hold them for 12 frames, so that each frame gets others, and nobody gives them to the card. That is done once: an encoder keeps its room, and the glow has as many passes in every size of the window. The resource `RoomForCommands` says how many frames made it. The log of the engine says when it is there, and so does the report of the frame lab.
 
 ### Textures share pages
 

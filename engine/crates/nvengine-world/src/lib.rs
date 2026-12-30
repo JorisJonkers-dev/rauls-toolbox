@@ -6,7 +6,8 @@
 //! [`Stands`], which is between the last two places of the reference, and between its last two
 //! turns. It has nothing to see of its own.
 //!
-//! [`Cells`] has the land of the cells, and [`Near`] says which cells and which things are near the camera.
+//! [`Cells`] has the land of the cells, and [`Near`] says which cells and which things are near the camera. [`Portion`]
+//! says how much of a new place one frame takes in.
 //!
 //! [`WorldPlugins`] is this crate's one plugin group.
 
@@ -16,6 +17,7 @@ pub mod axes;
 mod camera;
 mod cells;
 mod near;
+mod portion;
 mod reference;
 
 use bevy::app::{App, Plugin, PluginGroup, PluginGroupBuilder, Update};
@@ -27,6 +29,7 @@ use nvengine_settings::declare;
 pub use camera::CameraSystems;
 pub use cells::Cells;
 pub use near::{CELLS_AROUND, CameraSpace, Near, Spot, Things};
+pub use portion::{Portion, Taking};
 pub use reference::{PlacedReference, ReferenceMirror, Stands};
 
 /// Keeps the [`Cells`] of the game, and declares how far the camera sees. What draws moves [`Near`] to where the camera
@@ -41,6 +44,7 @@ impl Plugin for CellsPlugin {
         app.init_resource::<Cells>()
             .init_resource::<CameraSpace>()
             .init_resource::<Near>()
+            .init_resource::<Portion>()
             .configure_sets(Update, camera)
             .add_systems(
                 Update,
