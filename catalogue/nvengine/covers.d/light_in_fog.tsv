@@ -4,4 +4,4 @@ test	covers
 engine/crates/nvengine-wgpu-screen/src/air/fog/numbers.rs::a_box_reaches_from_its_nearest_to_its_farthest_corner	rendering.air.fog_banks
 engine/crates/nvengine-wgpu-screen/src/air/fog/numbers.rs::only_fog_in_the_picture_is_worked_out	rendering.air.fog_banks
 engine/crates/nvengine-wgpu-screen/src/air/tests.rs::light_is_seen_best_in_the_air_from_a_low_sun_and_least_from_the_moon	rendering.lighting.light_shafts
-engine/crates/nvengine-wgpu-screen/src/air/tests.rs::the_original_look_has_no_light_in_the_air_but_that_of_the_files	rendering.lighting.light_shafts
+engine/crates/nvengine-wgpu-screen/src/air/tests.rs::the_original_look_has_no_light_in_the_air	rendering.lighting.light_shafts
