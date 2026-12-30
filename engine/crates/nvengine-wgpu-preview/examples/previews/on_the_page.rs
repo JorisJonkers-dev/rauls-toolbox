@@ -6,11 +6,14 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use bevy::app::{App, PluginGroup};
+use bevy::app::{App, Last, PluginGroup};
 use bevy::asset::Handle;
+use bevy::camera::{Camera, Camera2d};
 use bevy::ecs::change_detection::Mut;
 use bevy::ecs::entity::Entity;
-use bevy::ecs::query::With;
+use bevy::ecs::query::{With, Without};
+use bevy::ecs::resource::Resource;
+use bevy::ecs::system::{Query, Res};
 use bevy::image::Image;
 use bevy::render::error_handler::RenderErrorHandler;
 use bevy::time::TimeUpdateStrategy;
@@ -181,7 +184,14 @@ impl OnThePage {
 
     pub fn step(&mut self, way: Direction) {
         self.menus().0.navigate(way);
+        self.update_navigating();
+    }
+
+    /// One frame while navigating: no one looks at the preview, so its camera stays off.
+    fn update_navigating(&mut self) {
+        self.app.world_mut().resource_mut::<SkipScene>().0 = true;
         self.app.update();
+        self.app.world_mut().resource_mut::<SkipScene>().0 = false;
     }
 
     /// Goes down to a part from where the focus is, and on to the next page at the end of one. The second time it begins with the
@@ -191,7 +201,7 @@ impl OnThePage {
             if round > 0 {
                 for _ in 0..12 {
                     self.menus().0.turn(false);
-                    self.app.update();
+                    self.update_navigating();
                 }
             }
             for _ in 0..600 {
@@ -205,7 +215,7 @@ impl OnThePage {
                     .is_some_and(|focus| focus.starts_with("reset "));
                 if focus == self.focus() || is_last {
                     self.menus().0.turn(true);
-                    self.app.update();
+                    self.update_navigating();
                     if focus == self.focus() {
                         break;
                     }
@@ -245,9 +255,10 @@ impl OnThePage {
         panic!("the preview never came");
     }
 
-    /// One frame of the screen.
+    /// One frame of the screen. The picture is not taken: no one looks at it, and taking it
+    /// would wait for the graphics card and copy every pixel for nothing.
     pub fn frame(&mut self) {
-        let _ = Picture::at_once(&mut self.app);
+        self.app.update();
     }
 
     /// The two pictures of the preview.
@@ -256,6 +267,28 @@ impl OnThePage {
         images
             .each_ref()
             .map(|image| Picture::copy_of(&self.app, image))
+    }
+}
+
+/// Whether the camera of the scene may be kept off: while navigating no one looks at the preview.
+#[derive(Resource, Default)]
+pub struct SkipScene(pub bool);
+
+/// The tests never look at the page itself, only at the preview that the camera of the scene draws.
+/// Keeping the camera of the menus off spares drawing the whole page in every frame that waits.
+/// While navigating, the camera of the scene is kept off too: no one looks at the preview then.
+fn stop_the_page(
+    mut menus: Query<'_, '_, &mut Camera, (With<IsDefaultUiCamera>, With<Camera2d>)>,
+    mut scene: Query<'_, '_, &mut Camera, (With<SceneCamera>, Without<Camera2d>)>,
+    skip: Option<Res<'_, SkipScene>>,
+) {
+    for mut camera in &mut menus {
+        camera.is_active = false;
+    }
+    if skip.is_some_and(|skip| skip.0) {
+        for mut camera in &mut scene {
+            camera.is_active = false;
+        }
     }
 }
 
@@ -274,6 +307,8 @@ fn engine([width, height]: [u32; 2], more: impl FnOnce(&mut App)) -> App {
         });
     more(&mut app);
     app.add_plugins((LooksPlugins, ScreenPlugins, WaterPlugins, PreviewPlugins));
+    app.init_resource::<SkipScene>();
+    app.add_systems(Last, stop_the_page);
     // What `App::run` does before the first frame.
     app.finish();
     app.cleanup();
