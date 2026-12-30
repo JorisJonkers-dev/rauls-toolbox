@@ -61,7 +61,8 @@ They come from the file of the skeleton: [the spec](../../specs/nif/joints.md) s
 is. A part has the shapes, the weight, the middle of the weight and the friction of its body. A joint has the two parts, the
 point that they share and how far they turn against each other: an elbow about one line between two angles, a shoulder within a
 cone, within two angles towards one side, and with a twist. `Limbs` is made once for a skeleton and a size of a person. It
-follows from the files alone, so it is no state.
+follows from the files alone, so it is no state. It is made before somebody dies, beside the game, for everybody around a player:
+the [README of the game](../../crates/nvsim-game/README.md#what-holds-a-body) says how.
 
 The solver does not take everything as it stands:
 

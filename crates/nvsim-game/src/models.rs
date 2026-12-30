@@ -16,6 +16,7 @@ use nvdata_nif::solid::{Filter, SolidModel};
 use nvsim_physics::Shapes;
 
 use crate::on_places::{self, OfFiles};
+use crate::skeletons::Skeleton;
 
 /// Gives the bytes of a file of the game by its path, such as `meshes\made\up.nif`.
 type Read = Box<dyn Fn(&str) -> io::Result<Vec<u8>> + Send + Sync>;
@@ -101,9 +102,14 @@ impl Models {
         self.get(path, false);
     }
 
+    /// Whether somebody has said where the files are.
+    pub(crate) fn can_read(&self) -> bool {
+        self.reader().is_some()
+    }
+
     /// Whether nobody has read this model yet, so that it is worth to call [`Models::warm`].
     pub(crate) fn lacks(&self, path: &str) -> bool {
-        self.reader().is_some() && !self.held().models.contains_key(&path.to_ascii_lowercase())
+        self.can_read() && !self.held().models.contains_key(&path.to_ascii_lowercase())
     }
 
     /// Reads one of the [`files_of_places`](crate::files_of_places) before somebody sits down, as [`Models::warm`] does it.
@@ -111,8 +117,9 @@ impl Models {
         on_places::warm(self, path);
     }
 
-    /// How often a tick had to read a file itself. It is no part of the game: it says whether whoever calls
-    /// [`Models::warm`] and [`Models::warm_place`] is early enough.
+    /// How often a tick had to read a file itself, or to make what follows from one for whoever falls down. It is no part of
+    /// the game: it says whether whoever calls [`Models::warm`] and [`Models::warm_place`], and whoever makes what
+    /// [`NeededSoon`](crate::NeededSoon) gives, is early enough.
     #[must_use]
     pub fn late(&self) -> u64 {
         self.late.load(Ordering::Relaxed)
@@ -129,31 +136,13 @@ impl Models {
         self.get(path, true)
     }
 
-    /// The bodies on the bones of a skeleton, by the path in small letters, or one for all of it when its file has none. It is
-    /// not kept here.
-    pub(crate) fn bones(&self, path: &str) -> Option<JointedBones> {
-        let reader = self.reader();
-        let read = reader.as_ref()?;
-        let bones = read(path).map_err(|error| error.to_string());
-        let bones = bones.and_then(|bytes| fallible(&bytes).map_err(|error| error.to_string()));
-        match bones {
-            Ok(bones) => Some(bones).filter(|bones| !bones.bones.is_empty()),
-            Err(error) => {
-                let what = format!("nobody with this skeleton can fall down: {error}");
-                let path = path.to_owned();
-                self.held().left_out.insert(ModelLeftOut { path, what });
-                None
-            }
-        }
-    }
-
     /// The bytes of a file by its path, for a part of the game that needs something else of it. Nothing before somebody says
     /// where the files are. Whoever asks keeps what he finds: this reads the file again every time.
     pub(crate) fn bytes(&self, path: &str) -> Option<io::Result<Vec<u8>>> {
         self.reader().as_ref().map(|read| read(path))
     }
 
-    /// A tick has to read a file now.
+    /// A tick has to read a file now, or to make what follows from one.
     pub(crate) fn is_late(&self) {
         self.late.fetch_add(1, Ordering::Relaxed);
     }
@@ -167,6 +156,24 @@ impl Models {
     pub(crate) fn leave_out(&self, path: &str, what: String) {
         let path = path.to_ascii_lowercase();
         self.held().left_out.insert(ModelLeftOut { path, what });
+    }
+
+    /// What a fall needs of the file of a skeleton, by the path in small letters. It is not kept here.
+    pub(crate) fn skeleton(&self, path: &str) -> Option<Skeleton> {
+        let bytes = self.bytes(path)?.map_err(|error| error.to_string());
+        let read = bytes.and_then(|bytes| skeleton(&bytes).map_err(|error| error.to_string()));
+        let (bodies, bones) = match read {
+            Ok(read) => read,
+            Err(error) => {
+                let what = format!("nobody with this skeleton can fall down: {error}");
+                self.leave_out(path, what);
+                return None;
+            }
+        };
+        let left_out = |error| self.leave_out(path, format!("its bones cannot be read: {error}"));
+        let bones = bones.map_err(left_out).ok();
+        let has_any = !bodies.bones.is_empty();
+        has_any.then_some(Skeleton { bodies, bones })
     }
 
     fn get(&self, path: &str, is_late: bool) -> Option<Solid> {
@@ -204,14 +211,16 @@ impl Models {
     }
 }
 
-/// The bodies of a skeleton with these bytes. The picture has the same ones: `SkeletonConverter` of `nvengine-assets`.
-fn fallible(bytes: &[u8]) -> Result<JointedBones, ModelError> {
+/// The bodies and the bones of a skeleton with these bytes. The picture has the same bodies: `SkeletonConverter` of
+/// `nvengine-assets`.
+fn skeleton(bytes: &[u8]) -> Result<(JointedBones, Result<Figure, ModelError>), ModelError> {
     let file = NifFile::read_ignoring_trailing_bytes(bytes)?;
-    let bones = JointedBones::of(&file)?;
-    Ok(if bones.bones.is_empty() {
-        bones.or_one_for_all(&Figure::of(&file)?)
-    } else {
-        bones
+    let bodies = JointedBones::of(&file)?;
+    let bones = Figure::of(&file);
+    Ok(match bones {
+        Ok(bones) => (bodies.or_one_for_all(&bones), Ok(bones)),
+        Err(error) if bodies.bones.is_empty() => return Err(error),
+        Err(error) => (bodies, Err(error)),
     })
 }
 
