@@ -11,7 +11,7 @@ use nvsim_actors::stores::players::PLAYERS;
 use nvsim_actors::stores::values::VALUES;
 use nvsim_actors::stores::wishes::{self, WISHES};
 use nvsim_actors::{ActorValue, NOTICES, People, Wish as Wants};
-use nvsim_ai::stores::seats::SEATS;
+use nvsim_ai::stores::seats::{SEATS, leave};
 use nvsim_core::{Access, Change, SimSystem, SystemId, Tick};
 use nvsim_physics::limp::{Fall, FallenSection, Hit, Limp, Stands};
 use nvsim_physics::stores::fallen::{FALLEN, fall};
@@ -35,7 +35,7 @@ impl Around<Any> for World {
     fn access(&self, access: Access) -> Access {
         let access = Ground::reads(access).writes(POSITIONS);
         let access = access.reads(WISHES).reads(PLAYERS).reads(RATE);
-        access.reads(CENTRES).reads(SIDE).reads(SEATS)
+        access.reads(CENTRES).reads(SIDE).writes(SEATS)
     }
 
     /// Whoever is far from every player stands still, and so does who is switched off. Whoever sits or lies is held by the
@@ -68,24 +68,33 @@ impl Around<Any> for World {
         let (space, at) = moves_at(change, &near, body)?;
         let stands = stands(change, &near, body, (space, at));
         let (space, room) = room_of(space);
+        let limbs = self.0.limbs(change.forms(), body);
+        // Only until the fall begins: then somebody else can have the seat.
+        let seat = change.read(SEATS).get(body).zip(limbs.as_ref());
+        let on = seat.map(|(seat, limbs)| self.0.fell_off(change.forms(), body, seat, limbs));
         Some(Limp {
             space,
             room,
             stands,
-            limbs: self.0.limbs(change.forms(), body),
+            limbs,
+            on,
         })
     }
 
     fn moved(&self, change: &mut Change<'_, Any>, body: FormId, to: [f32; 3]) {
         // It is there, because it was in the list, and what the mover gives is a place.
         let _ = move_reference(change, body, to);
+        // Whoever falls off a chair leaves it free in the tick in which the fall begins. Nobody else has a seat here, because
+        // the mover leaves them out. And whoever does not fall, because nothing can move him or nobody can read his skeleton,
+        // is not moved, and keeps the seat.
+        leave(change, body);
     }
 }
 
 /// How somebody stands who begins to fall. The picture has them like that as well, so the fall does not turn them round.
 ///
-/// Whoever walks looks where they go. Everybody else looks at the nearest player who is so near that they notice them. When
-/// there is none, they look where they wanted to, or as the plugin has put them.
+/// Whoever walks looks where they go, and whoever sits looks as their place wants it. Everybody else looks at the nearest player
+/// who is so near that they notice them. When there is none, they look where they wanted to, or as the plugin has put them.
 fn stands(
     change: &Change<'_, Any>,
     near: &Near,
@@ -106,8 +115,9 @@ fn stands(
     let nearest = there.min_by(|one, other| far(*one).total_cmp(&far(*other)));
     let noticed = nearest.filter(|to| (1.0..NOTICES * NOTICES).contains(&far(*to)));
     let walks = wish.is_some_and(|wish| wish.walk.share > 0);
+    let sits = change.read(SEATS).get(body).is_some();
     match (noticed, wish) {
-        (Some(player), _) if !walks => Stands::looking(from, player),
+        (Some(player), _) if !walks && !sits => Stands::looking(from, player),
         (_, Some(wish)) => {
             let around = f32::from(wish.look.around());
             Stands::turned(from, around * (std::f32::consts::TAU / 65_536.0))

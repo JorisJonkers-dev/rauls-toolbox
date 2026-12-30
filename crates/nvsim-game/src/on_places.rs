@@ -28,6 +28,11 @@ use crate::Event;
 use crate::models::Models;
 use crate::parts::Parts;
 
+mod postures;
+
+use postures::Begins;
+pub use postures::Postures;
+
 /// What the node is called whose movement is not that of the body over the ground, behind the name of the root.
 const NOT_THE_ROOT: &str = " NonAccum";
 
@@ -46,7 +51,7 @@ pub struct OfFiles {
     /// The marks of the models, by the path in small letters.
     marks: BTreeMap<String, Arc<[furniture::Mark]>>,
     /// What the animations do with the body, by the path in small letters. Nothing for one that cannot be read.
-    ends: BTreeMap<String, Option<Ends>>,
+    ends: BTreeMap<String, Option<(Ends, Arc<Begins>)>>,
 }
 
 /// How an animation begins and ends, as far as the body as a whole goes.
@@ -161,15 +166,27 @@ fn marks_of(models: &Models, path: &str, is_late: bool) -> Arc<[furniture::Mark]
 
 /// What the animation with this path does with the body.
 fn ends_in(models: &Models, path: &str, is_late: bool) -> Option<Ends> {
+    motion_in(models, path, is_late).map(|(ends, _)| ends)
+}
+
+/// Where the animation with this path has the nodes of a skeleton in its first moment.
+fn begins_in(models: &Models, path: &str) -> Option<Arc<Begins>> {
+    motion_in(models, path, true).map(|(_, begins)| begins)
+}
+
+/// What is kept of the animation with this path.
+fn motion_in(models: &Models, path: &str, is_late: bool) -> Option<(Ends, Arc<Begins>)> {
     let path = path.to_ascii_lowercase();
     if let Some(known) = models.places().ends.get(&path) {
-        return *known;
+        return known.clone();
     }
     let motion = read(models, &path, is_late, "the way of its body", |bytes| {
         Motion::read(bytes)
     });
-    let ends = motion.and_then(|motion| motion.sequences.first().map(ends_of));
-    *models.places().ends.entry(path).or_insert(ends)
+    let of = |sequence: &Sequence| (ends_of(sequence), Arc::new(Begins::of(sequence)));
+    let ends = motion.and_then(|motion| motion.sequences.first().map(of));
+    let mut places = models.places();
+    places.ends.entry(path).or_insert(ends).clone()
 }
 
 /// Reads a file, or says what is left out of it.

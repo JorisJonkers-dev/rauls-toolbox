@@ -14,6 +14,7 @@ use nvsim_ai::{
 };
 use nvsim_conditions::{Asked, Condition, Doubt};
 use nvsim_core::{Access, Change, Forms, Guarded, Permission, Refusal, SaveCommand};
+use nvsim_physics::stores::fallen::FALLEN;
 use nvsim_quests::holds_for;
 use nvsim_save::{SaveError, SectionReader, SectionWriter, SessionKeys};
 use nvsim_world::forms::reference::find;
@@ -121,12 +122,13 @@ impl Around<Any> for World {
     }
 }
 
-/// Somebody who does things by himself: no player plays him, and he is alive as far as anybody knows.
+/// Somebody who does things by himself: no player plays him, he is alive as far as anybody knows, and he does not lie there limp.
 fn person(change: &Change<'_, Any>, id: FormId) -> Option<Person> {
     let forms = change.forms();
     let is_played = change.read(PLAYERS).get(id).is_some();
     let health = People::during(change).now(id, ActorValue::HEALTH);
-    if is_played || health.is_ok_and(|health| health <= 0.0) {
+    let is_limp = change.read(FALLEN).get(id).is_some();
+    if is_played || is_limp || health.is_ok_and(|health| health <= 0.0) {
         return None;
     }
     let form = find(forms, id)?;

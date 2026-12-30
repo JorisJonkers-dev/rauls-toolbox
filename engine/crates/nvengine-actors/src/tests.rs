@@ -164,8 +164,18 @@ pub fn frame(app: &mut App, people: Vec<Delta>, fraction: f32) {
 
 /// Shows a frame after a tick in which nobody walked and this is where the bodies are.
 pub fn frame_with_fallen(app: &mut App, fallen: ProjectionDelta<FallenRow>, fraction: f32) {
+    frame_with_rows(app, Vec::new(), fallen, fraction);
+}
+
+/// The same after a tick in which these people were put elsewhere.
+pub fn frame_with_rows(
+    app: &mut App,
+    people: Rows,
+    fallen: ProjectionDelta<FallenRow>,
+    fraction: f32,
+) {
     app.insert_resource(Next {
-        people: vec![go_on(Vec::new())],
+        people: vec![go_on(people)],
         fallen: vec![fallen],
         fraction,
         ..Next::default()

@@ -4,6 +4,7 @@
 
 #![allow(dead_code, reason = "every test uses a part of it")]
 
+use nvdata_nif::furniture::Furniture;
 use nvdata_nif::model::{Model, ModelPart, Transform};
 use nvdata_nif::solid::{Filter, Form, SolidBody, SolidModel, SolidShape};
 use nvdata_nif::{Block, Body, NiTriShape, NifFile};
@@ -62,6 +63,19 @@ pub fn drawn((low, high): Corners) -> Model {
 /// The bytes of a file with both.
 pub fn file(solid: &SolidModel, drawn: Option<&Model>) -> Vec<u8> {
     with(solid.to_file().unwrap(), drawn).write().unwrap()
+}
+
+/// The bytes of a file of something solid with places for people.
+pub fn seats(solid: &SolidModel, marks: &Furniture) -> Vec<u8> {
+    let mut file = solid.to_file().unwrap();
+    let link = i32::try_from(file.blocks.len()).unwrap();
+    let marks = marks.to_file().unwrap().blocks.remove(1);
+    add(&mut file, b"BSFurnitureMarker", marks.body);
+    let Body::Node(root) = &mut file.blocks[0].body else {
+        panic!("the root is a node");
+    };
+    root.av.net.extra_data.push(link);
+    file.write().unwrap()
 }
 
 /// The bytes of a file whose solid shapes no reader knows.
