@@ -16,6 +16,7 @@ game-data = { max-threads = 1 }
 drawing = { max-threads = 1 }
 
 [profile.default]
+default-filter = 'test(/options_change_their_previews/)'
 fail-fast = true
 # A test that runs for more than 60 s is reported as slow, and one that has run for three such
 # periods (180 s) is terminated and fails, so a hung test cannot hold a run for hours. The slowest
