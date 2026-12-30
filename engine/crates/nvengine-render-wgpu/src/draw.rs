@@ -38,11 +38,11 @@ use nvengine_render::{InstanceId, MeshState};
 use nvengine_wgpu_seam::{SceneCamera, ViewBuffer};
 
 use crate::backend::{Inbox, News, WgpuBackend};
-use crate::surface::SurfaceMaterial;
+use crate::surface::{FromOutside, SurfaceMaterial};
 use crate::{light, surface};
 
 /// What is seen where nothing is drawn, under a plain sky.
-const BACKGROUND: Color = Color::srgb(0.42, 0.55, 0.68);
+pub const BACKGROUND: Color = Color::srgb(0.42, 0.55, 0.68);
 /// The nearest and the farthest that is drawn, in metres. Nothing asks for less yet.
 pub const NEAR: f32 = 0.1;
 pub const FAR: f32 = 10_000.0;
@@ -60,6 +60,8 @@ struct Drawn {
     placed: Vec<Entity>,
     /// The graphics card finds out by itself what is in the picture, so the processor does not look at each part for that.
     card_looks: bool,
+    /// The light that the place gives to a thing whose model asks for it.
+    glows: HashMap<InstanceId, Vec3>,
 }
 
 /// What a part of a model is drawn with.
@@ -69,6 +71,7 @@ struct DrawnPart {
     throws_a_shadow: bool,
     /// It is mixed with what is behind it, so it is drawn after everything else, the farthest first.
     is_mixed: bool,
+    from_outside: Option<FromOutside>,
 }
 
 struct Thing {
@@ -100,7 +103,7 @@ struct Stands(Transform);
 /// The model of a thing. This keeps it loaded.
 #[derive(Component)]
 // state: presentation
-struct Shows(Handle<Model>);
+struct Shows(Handle<Model>, InstanceId);
 
 /// The parts of the thing are still to be made, because its model is on its way.
 #[derive(Component)]
@@ -121,10 +124,13 @@ pub fn add(app: &mut App, backend: &WgpuBackend) {
         models: HashMap::new(),
         placed: Vec::new(),
         card_looks: false,
+        glows: HashMap::new(),
     })
     .add_systems(
         Update,
-        (take, dress, glide, look).chain().after(Stage::Present),
+        (take, shine, dress, glide, look)
+            .chain()
+            .after(Stage::Present),
     );
 }
 
@@ -183,6 +189,7 @@ fn take(
         for (_, thing) in drawn.things.drain() {
             commands.entity(thing.entity).despawn();
         }
+        drawn.glows.clear();
         return;
     }
     for (id, states) in changes {
@@ -199,8 +206,9 @@ fn take(
                 if let Some(thing) = other {
                     commands.entity(thing.entity).despawn();
                 }
-                let shows = Shows(loader.load(&current.model, ()));
+                let shows = Shows(loader.load(&current.model, ()), id);
                 let entity = commands.spawn((shows, Waits)).id();
+
                 let model = Arc::clone(&current.model);
                 Thing { entity, model }
             }
@@ -236,9 +244,10 @@ fn dress(
     let Drawn {
         models: known,
         card_looks,
+        glows,
         ..
     } = &mut *drawn;
-    for (entity, Shows(handle), Stands(place)) in &waiting {
+    for (entity, Shows(handle, id), Stands(place)) in &waiting {
         let Some(model) = models.get(handle) else {
             continue;
         };
@@ -250,6 +259,7 @@ fn dress(
                     is_mixed: surface::is_mixed(&material),
                     material: materials.add(material),
                     throws_a_shadow: surface::throws_a_shadow(part),
+                    from_outside: FromOutside::of(part),
                 }
             };
             let seen = model.parts.iter().filter(|part| surface::is_seen(part));
@@ -268,9 +278,34 @@ fn dress(
             if !part.throws_a_shadow {
                 drawn.insert(NotShadowCaster);
             }
+            if let Some(one) = part.from_outside {
+                drawn.insert(one.in_light(glows.get(id).copied()));
+            }
             // What is mixed is put in order anew for every frame, part for part, so only what is in the picture is.
             if *card_looks && !part.is_mixed {
                 drawn.insert(NoCpuCulling);
+            }
+        }
+    }
+}
+
+/// Gives the parts of a thing the light that comes from its place now.
+fn shine(
+    mut drawn: ResMut<'_, Drawn>,
+    things: Query<'_, '_, &Parts>,
+    mut lit: Query<'_, '_, &mut FromOutside>,
+) {
+    let news = drawn.inbox.with(|news| std::mem::take(&mut news.glows));
+    for (id, light) in news {
+        match light {
+            Some(light) => drawn.glows.insert(id, light),
+            None => drawn.glows.remove(&id),
+        };
+        let thing = drawn.things.get(&id);
+        let parts = thing.and_then(|thing| things.get(thing.entity).ok());
+        for part in parts.into_iter().flat_map(|parts| &parts.0) {
+            if let Ok(mut one) = lit.get_mut(*part) {
+                *one = one.in_light(light);
             }
         }
     }
@@ -317,7 +352,7 @@ fn look(
     drawn: Res<'_, Drawn>,
     mut eyes: Query<'_, '_, (&mut Transform, &mut Projection, &mut Camera), With<SceneCamera>>,
 ) {
-    let news = |news: &mut News| (news.camera.take(), news.view.fog, news.in_a_room);
+    let news = |news: &mut News| (news.camera.take(), news.view.fog, news.view.is_a_room);
     let (Some(camera), fog, in_a_room) = drawn.inbox.with(news) else {
         return;
     };

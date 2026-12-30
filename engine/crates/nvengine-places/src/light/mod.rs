@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The light of a room, its fog, and the lamps around the camera.
+//! The light of a room, the fog of a room or of the weather, and the lamps around the camera.
 //!
 //! The rows of `nvsim-light` say what is there. Here they become [`Place::light`], [`Place::fog`] and [`Place::lamps`], in the
 //! axes and the units of the scene and as they are at the moment of the frame. How the light of a lamp falls off on its way
@@ -10,14 +10,16 @@
 //! | --- | --- |
 //! | `room.rs` | The light and the fog of a room |
 //! | `lamp.rs` | One lamp: its light, its place and its cone |
+//! | `model.rs` | Where the light is in the model of a lamp |
 //! | [`flicker`] | How a lamp flickers and pulses: the request `lamp-flicker` |
 //! | [`settings`] | How far away lamps still give light |
+//! | [`walls`] | Where the light of a lamp ends |
 //!
 //! **Which lamps.** Those of the space of the camera that are on. In a worldspace those of the cells that are shown and of one
 //! more all around, because light goes over a border. No lamp is ever left out because there are too many.
 //!
 //! **In which room.** That of [`CameraSpace`]. A room that states no light and one that behaves like the outside write
-//! nothing, and then the light of the sky counts: claim C6 of `specs/light/rooms-and-lamps.md`, a `[hypothesis]`.
+//! nothing, and then the light of the sky and the fog of the weather count: claim C6 of `specs/light/rooms-and-lamps.md`, a `[hypothesis]`.
 
 #![allow(
     clippy::needless_pass_by_value,
@@ -26,10 +28,12 @@
 
 pub mod flicker;
 mod lamp;
+mod model;
 mod room;
 pub mod settings;
 #[cfg(test)]
 mod tests;
+pub mod walls;
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -39,11 +43,14 @@ use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::schedule::common_conditions::resource_exists;
 use bevy::ecs::system::{Res, ResMut};
 use bevy::math::Vec3;
+use bevy::time::{Real, Time};
 use nvdata_resolve::FormId;
+use nvengine_assets::Loads;
 use nvengine_loop::{Deltas, Frame, RunningGame, Stage, follow as follow_rows};
 use nvengine_render::place::{LampState, SourceId};
-use nvengine_render::{CameraState, Place};
+use nvengine_render::{CameraState, Place, Scene};
 use nvengine_settings::{Settings, declare};
+use nvengine_sky::{WeatherDome, WeatherFog, WeatherSystems};
 use nvengine_world::axes::to_plugin;
 use nvengine_world::{CELLS_AROUND, CameraSpace, CameraSystems, Spot};
 use nvsim_core::{Forms, ProjectionDelta};
@@ -52,6 +59,7 @@ use nvsim_light::rows::lamp::LampRow;
 use nvsim_light::rows::room::RoomRow;
 use nvsim_light::stores::near::{HangingLamp, LitRoom};
 use nvsim_world::Space;
+use walls::Shadows;
 
 /// What the rows say, and what of it is in the scene.
 #[derive(Resource, Debug, Default)]
@@ -59,14 +67,21 @@ use nvsim_world::Space;
 struct Lights {
     rooms: BTreeMap<FormId, LitRoom>,
     lamps: BTreeMap<FormId, Kept>,
+    models: model::Models,
     /// The lamps whose row the last tick changed. All others have two equal rows.
     moving: Vec<FormId>,
     /// The lamps that have to be worked out again.
     due: BTreeSet<FormId>,
     /// From where the scene was seen in the last frame.
     seen_from: Option<View>,
-    /// The light and the fog of the scene are those of a room.
-    in_a_room: bool,
+    /// Where the light of the lamps ends, when the player wants to see that.
+    shadows: Option<Shadows>,
+    /// The light of the scene is that of a room or of the sky of the original.
+    has_light: bool,
+    /// The scene has the sky of the original.
+    has_dome: bool,
+    /// The fog of the scene is that of a room or of a weather.
+    has_fog: bool,
 }
 
 /// The rows of a lamp after the last two ticks.
@@ -119,16 +134,19 @@ impl Lights {
         }
         if delta.full {
             self.due.extend(self.lamps.keys());
+            self.models.due.extend(self.lamps.keys());
             self.lamps.clear();
         }
         for id in &delta.removed {
             self.lamps.remove(id);
             self.due.insert(*id);
+            self.models.due.insert(*id);
         }
         for (id, row) in &delta.added {
             let [previous, current] = [*row; 2];
             self.lamps.insert(*id, Kept { previous, current });
             self.due.insert(*id);
+            self.models.due.insert(*id);
         }
         for (id, row) in &delta.changed {
             if let Some(kept) = self.lamps.get_mut(id) {
@@ -161,9 +179,13 @@ fn follow(
     }
 }
 
-/// Writes the light and the fog of the room in which the camera is, and nothing where there is none.
+/// Writes the light and the fog of the room in which the camera is. Outside there is the fog of the weather, and its light comes
+/// with the sky: the real one has it with it, and that of the original is written here. Where none of them says anything it writes
+/// nothing.
 fn show_room(
     space: Res<'_, CameraSpace>,
+    weather: Option<Res<'_, WeatherFog>>,
+    dome: Option<Res<'_, WeatherDome>>,
     mut lights: ResMut<'_, Lights>,
     mut place: ResMut<'_, Place>,
 ) {
@@ -174,19 +196,42 @@ fn show_room(
     let light = room
         .filter(|room| !room.is_like_outside)
         .and_then(|room| room.light);
-    if light.is_none() && !lights.in_a_room {
-        // Outside somebody else can write these two.
-        return;
+    // Where there is no room and no weather a program can have a light and a fog of its own.
+    let sky = dome.as_ref().and_then(|dome| dome.0.as_ref());
+    let sky = sky.filter(|_| light.is_none());
+    let shines = light.as_ref().map(room::light);
+    let shines = shines.or_else(|| sky.map(|(_, light)| *light));
+    if shines.is_some() || lights.has_light {
+        place.light = shines;
     }
-    lights.in_a_room = light.is_some();
-    place.light = light.as_ref().map(room::light);
-    place.fog = light.as_ref().and_then(room::fog);
+    let sky = sky.map(|(dome, _)| dome);
+    if (sky.is_some() || lights.has_dome) && place.dome.as_ref() != sky {
+        place.dome = sky.cloned();
+    }
+    let fog = match &light {
+        Some(light) => room::fog(light),
+        None => weather.and_then(|weather| weather.0),
+    };
+    if light.is_some() || fog.is_some() || lights.has_fog {
+        place.fog = fog;
+    }
+    lights.has_light = shines.is_some();
+    lights.has_dome = sky.is_some();
+    lights.has_fog = fog.is_some();
+}
+
+/// How a lamp is called in the scene.
+const fn source(lamp: FormId) -> SourceId {
+    SourceId {
+        form: lamp,
+        number: 0,
+    }
 }
 
 /// Writes the lamps that others are now than in the last frame.
 fn show_lamps(
     game: Option<Res<'_, RunningGame>>,
-    frame: Res<'_, Frame>,
+    (frame, time): (Res<'_, Frame>, Res<'_, Time<Real>>),
     space: Res<'_, CameraSpace>,
     camera: Res<'_, CameraState>,
     settings: Res<'_, Settings>,
@@ -210,27 +255,48 @@ fn show_lamps(
         lights.seen_from = view;
     }
     lights.due.extend(&lights.moving);
-    let seconds = game.map_or(0.0, |game| seconds(&game, &frame));
+    let now = time.elapsed();
+    let has_shadows = walls::are_wanted(&settings);
+    if has_shadows != lights.shadows.is_some() {
+        lights.shadows = has_shadows.then(Shadows::default);
+        lights.due.extend(lights.lamps.keys());
+    }
+    if let Some(shadows) = &mut lights.shadows {
+        lights.due.extend(shadows.take(now));
+    }
+    let seconds = game.as_ref().map_or(0.0, |game| seconds(game, &frame));
     let mut due = std::mem::take(&mut lights.due);
+    // Those whose shadows come in, and those that move.
+    let mut again = Vec::new();
     for id in &due {
         let kept = lights
             .lamps
             .get(id)
             .filter(|kept| view.is_some_and(|view| view.has(&kept.current)));
         let state = kept.and_then(|Kept { previous, current }| {
-            let state = lamp::state(*id, [previous, current], frame.fraction, seconds)?;
+            let off = lights.models.off(*id);
+            let state = lamp::state(*id, [previous, current], off, frame.fraction, seconds)?;
             dim(state, &camera, limit)
         });
-        let source = SourceId {
-            form: *id,
-            number: 0,
-        };
-        match state {
-            Some(state) => {
+        let source = source(*id);
+        match (state, &mut lights.shadows) {
+            (Some(mut state), Some(shadows)) => {
+                let before = place.lamps.get(&source);
+                let rests = before.is_none_or(|before| before.place == state.place);
+                state.walls = shadows.of(*id, &state, rests, now);
+                if !rests || state.walls.as_ref().is_some_and(|walls| walls.share < 1.0) {
+                    again.push(*id);
+                }
                 place.lamps.insert(source, state);
             }
-            None => {
+            (Some(state), None) => {
+                place.lamps.insert(source, state);
+            }
+            (None, shadows) => {
                 place.lamps.remove(&source);
+                if let Some(shadows) = shadows.as_mut().filter(|_| !lights.lamps.contains_key(id)) {
+                    shadows.forget(*id);
+                }
             }
         }
     }
@@ -239,7 +305,11 @@ fn show_lamps(
         let kept = lights.lamps.get(id);
         kept.is_some_and(|kept| kept.current.is_on && flicker::changes(kept.current.shines.marks))
     });
+    due.extend(again);
     lights.due = due;
+    if let (Some(shadows), Some(game), Some(view)) = (&mut lights.shadows, &game, view) {
+        shadows.go_on(game, view.spot.space, camera.place, &place);
+    }
 }
 
 /// Makes a lamp darker that is far away. Nothing when it is out.
@@ -268,15 +338,21 @@ pub fn register(app: &mut App) {
     declare(app, settings::defs());
     follow_rows::<RoomRow>(app);
     follow_rows::<LampRow>(app);
+    app.add_plugins(model::ReadsModels);
+    let models = (model::ask, model::take_in)
+        .chain()
+        .run_if(resource_exists::<Loads<model::Shines>>)
+        .run_if(resource_exists::<Scene>);
     let show = (show_room, show_lamps)
         .run_if(resource_exists::<CameraSpace>)
         .run_if(resource_exists::<Place>);
     app.init_resource::<Lights>().add_systems(
         Update,
-        (follow, show)
+        (follow, models, show)
             .chain()
             .after(Stage::Mirror)
             .after(CameraSystems)
+            .after(WeatherSystems)
             .before(Stage::Present),
     );
 }

@@ -52,7 +52,7 @@ use nvengine_render::{
 use nvengine_wgpu_seam::{SceneCamera, ViewBuffer};
 
 use crate::backend::{Inbox, WgpuBackend};
-use crate::surface::{self, Own, SurfaceKey, SurfaceMaterial};
+use crate::surface::{self, FromOutside, Own, SurfaceKey, SurfaceMaterial};
 
 use self::own::{Faces, Files, Loaders};
 
@@ -134,6 +134,8 @@ struct FittedPart {
     /// The numbers of its bones in the skeleton.
     bones: Vec<u16>,
     throws_a_shadow: bool,
+    /// Nothing says a light for somebody, so what asks for one gets its own.
+    from_outside: Option<FromOutside>,
     kind: Kind,
 }
 
@@ -528,6 +530,9 @@ impl Worn {
             if !part.throws_a_shadow {
                 entity.insert(NotShadowCaster);
             }
+            if let Some(one) = part.from_outside {
+                entity.insert(one);
+            }
             entity.id()
         };
         let fits = fits.into_iter().map(|fitted| {
@@ -617,6 +622,7 @@ impl Workshop<'_> {
                 binds: self.binds.add(SkinnedMeshInverseBindposes::from(fit.binds)),
                 bones: fit.bones,
                 throws_a_shadow: surface::throws_a_shadow(part),
+                from_outside: FromOutside::of(part),
             });
         }
         let rest = skeleton.places(&skeleton.rest());

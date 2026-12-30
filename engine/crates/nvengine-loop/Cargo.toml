@@ -24,6 +24,7 @@ nvsim-game = { path = "../../../crates/nvsim-game" }
 nvsim-net = { path = "../../../crates/nvsim-net" }
 nvsim-save = { path = "../../../crates/nvsim-save" }
 nvsim-time = { path = "../../../crates/nvsim-time" }
+nvsim-world = { path = "../../../crates/nvsim-world" }
 tracing.workspace = true
 
 [dev-dependencies]
@@ -31,7 +32,6 @@ nvbase-digest = { path = "../../../crates/nvbase-digest" }
 nvdata-testkit = { path = "../../../crates/nvdata-testkit" }
 nvsim-coop = { path = "../../../crates/nvsim-coop" }
 nvsim-testkit = { path = "../../../crates/nvsim-testkit" }
-nvsim-world = { path = "../../../crates/nvsim-world" }
 
 [lints]
 workspace = true

@@ -26,6 +26,7 @@ mod parts;
 mod reads;
 mod report;
 mod rest;
+mod roofs;
 mod rules;
 mod save;
 mod settings;
@@ -33,6 +34,7 @@ mod simulation;
 mod skeletons;
 #[cfg(test)]
 mod testing;
+mod walls;
 
 pub use domains::{Command, Event};
 pub use models::{ModelLeftOut, Models};
@@ -45,8 +47,10 @@ pub use nvsim_time::stores::rules::TimeRules;
 pub use on_places::files_of_places;
 use parts::Parts;
 pub use report::LoadReport;
+pub use roofs::Roofs;
 pub use rules::{GameRules, GameTable, used_settings};
 pub use simulation::{Setup, Simulation, StartError};
+pub use walls::{Floor, UnreadModels, Walls};
 
 /// Lets a player play: steer their own body, use what is in reach, and take part in conversations. Whoever starts the game
 /// gives that to everybody, and more only to the one who runs it.

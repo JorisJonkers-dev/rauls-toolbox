@@ -2,14 +2,19 @@
 
 //! What the player can choose.
 
-use bevy::app::App;
+use bevy::app::{App, Update};
+use bevy::ecs::schedule::IntoScheduleConfigs;
+use bevy::ecs::system::{Res, ResMut};
 use nvengine_looks::{Line, add_line};
 use nvengine_settings::{SettingDef, SettingKey, SettingValue, Settings, declare};
 use nvengine_wgpu_screen::{Effect, add_folder};
-use nvengine_wgpu_seam::CameraNeeds;
+use nvengine_wgpu_seam::{CameraNeeds, PartSystems, ViewValues};
 
 /// The setting for how many particles there are.
 pub const PARTICLE_DENSITY: SettingKey<String> = SettingKey::new("graphics.particle-density");
+
+/// Whether smoke and mist get thinner where they touch something. The game has nothing like it.
+pub const SOFT_PARTICLES: SettingKey<bool> = SettingKey::new("graphics.soft-particles");
 
 /// How many particles there are.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -59,9 +64,10 @@ impl Density {
     }
 }
 
-/// Declares the setting, and says what it is in the two looks.
+/// Declares the settings, and says what they are in the two looks.
 pub fn add(app: &mut App) {
     let words = Density::WORDS.map(|(word, _)| word);
+    app.init_resource::<ViewValues>();
     declare(
         app,
         [SettingDef::choice(
@@ -71,16 +77,39 @@ pub fn add(app: &mut App) {
              twice as much in one picture.",
             &words,
             words[2],
-        )],
+        ),
+        SettingDef::switch(
+            SOFT_PARTICLES,
+            "Soft particles",
+            "Smoke and mist get thinner where they touch a wall or the ground. Without it they end there in a hard line, as in \
+             the game.",
+            false,
+        )
+        .graphics_addition()],
     );
     add_line(app, Line::of(PARTICLE_DENSITY).both(words));
-    let effect = Effect {
+    add_line(app, Line::of(SOFT_PARTICLES).beautiful([true; 4]));
+    let density = Effect {
         switch: PARTICLE_DENSITY.name(),
         // They are drawn together with all other things that one can see through, so they have no time of their own.
         passes: |_| Some(&[]),
         needs: CameraNeeds::default(),
     };
-    add_folder(app, "particles", vec![effect]);
+    let soft = Effect {
+        switch: SOFT_PARTICLES.name(),
+        passes: |settings| settings.get(SOFT_PARTICLES).then_some(&[]),
+        needs: CameraNeeds {
+            depths: true,
+            ..CameraNeeds::default()
+        },
+    };
+    add_folder(app, "particles", vec![density, soft]);
+    app.add_systems(Update, soften.in_set(PartSystems));
+}
+
+/// Tells the shaders of everything that is smoke, that of a model too.
+fn soften(settings: Res<'_, Settings>, mut values: ResMut<'_, ViewValues>) {
+    values.soft = settings.get(SOFT_PARTICLES);
 }
 
 #[cfg(test)]

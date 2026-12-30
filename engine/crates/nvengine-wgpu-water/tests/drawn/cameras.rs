@@ -3,7 +3,7 @@
 //! Water before cameras that draw in another way.
 
 use bevy::camera::{Camera, MainPassResolutionOverride};
-use bevy::core_pipeline::prepass::{MotionVectorPrepass, NormalPrepass};
+use bevy::core_pipeline::prepass::{DepthPrepass, MotionVectorPrepass, NormalPrepass};
 use bevy::ecs::entity::Entity;
 use bevy::ecs::query::{Has, With};
 use bevy::ecs::system::{Commands, Query};
@@ -44,9 +44,14 @@ fn picture(lake: &mut Lake) -> Vec<[u8; 4]> {
     lake.picture(Vec3::Y * 2.0, Quat::from_rotation_x(-0.4))
 }
 
-/// With several samples for each pixel, only the edges of things change.
+/// With several samples for each pixel, only the edges of things change. A picture with several of them never has numbers, so the
+/// lowest quality is compared with a camera that has light too.
 pub fn with_samples() {
     let mut lake = lake();
+    lake.0
+        .world_mut()
+        .resource_mut::<CameraNeeds>()
+        .brighter_than_white = false;
     // The camera comes with the first picture.
     let _ = picture(&mut lake);
     let camera = camera(&mut lake);
@@ -94,16 +99,17 @@ pub fn in_half_the_size() {
     }
 }
 
-/// Whether it is that of the scene, and whether it draws the normals and the movement.
+/// Whether it is that of the scene, and whether it draws the depths, the normals and the movement.
 type Pictures = (
     Has<SceneCamera>,
+    Has<DepthPrepass>,
     Has<NormalPrepass>,
     Has<MotionVectorPrepass>,
 );
 
-/// The camera of the mirror image draws neither the normals nor the movement when a part asks for them, because nobody reads them
-/// there. And the water looks the same.
-pub fn with_the_normals_and_the_movement() {
+/// The camera of the mirror image draws neither the depths nor the normals nor the movement when a part asks for them, because nobody
+/// reads them there. And the water looks the same.
+pub fn with_all_that_a_part_needs() {
     let mut lake = lake();
     let want = picture(&mut lake);
     let mut needs = lake.0.world_mut().resource_mut::<CameraNeeds>();
@@ -114,12 +120,10 @@ pub fn with_the_normals_and_the_movement() {
     let mut cameras = world.query_filtered::<Pictures, With<Camera>>();
     let mut cameras: Vec<_> = cameras.iter(world).collect();
     cameras.sort_unstable();
-    assert_eq!(cameras.first(), Some(&(false, false, false)));
-    assert_eq!(cameras.last(), Some(&(true, true, true)));
-    let both = cameras
-        .iter()
-        .filter(|(_, normals, movement)| *normals || *movement);
-    assert_eq!(both.count(), 1);
+    assert_eq!(
+        cameras,
+        [(false, false, false, false), (true, true, true, true)]
+    );
 }
 
 const RENDER_SCALE: SettingKey<i64> = SettingKey::new("graphics.render-scale");

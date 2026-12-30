@@ -14,8 +14,11 @@ import bevy_pbr::render::{
     shadows::{get_cascade_index, world_to_directional_light_local},
     view_transformations::{position_world_to_clip, position_world_to_view},
 };
+import bevy_render::maths::PI;
 import nvengine_wgpu_plants::stand::{Corner, kind, leaf, standing, values};
-import nvengine_wgpu_seam::{light::of_lamps, place::{Pixel, in_place}};
+import nvengine_wgpu_seam::{
+    light::{OfLamps, of_lamps_alone}, numbers::{POWER, by_power}, own_light::{brightest, mark_of_lamps}, place::{Pixel, in_place},
+};
 
 struct Passed {
     @invariant @builtin(position) position: vec4<f32>,
@@ -54,7 +57,7 @@ struct Drawn {
 @fragment
 fn fragment(in: Passed) -> Drawn {
     let here = leaf(in.uv, in.left);
-    let colour = min(here.colour * in.colour.rgb * kind.look.w, vec3(1.0));
+    let colour = by_power(min(here.colour * in.colour.rgb * kind.look.w, vec3(1.0)));
 
     var surface = pbr_input_new();
     surface.frag_coord = in.position;
@@ -71,20 +74,28 @@ fn fragment(in: Passed) -> Drawn {
     let view_z = position_world_to_view(in.place).z;
     // The lamps come first, as in `lit`: the other way round Mesa's software driver crashes in a surface with holes.
     let lamps = of_lamps_on(surface, view_z);
-    let light = lamps + of_sun(surface, view_z, in.crown_reach);
+    let sun = of_sun(surface, view_z, in.crown_reach);
+    let light = lamps.light + sun;
+    var hue = lamps.hue;
+    if hue > 0.0 {
+        // Of the sun the lamps know nothing.
+        let others = lamps.light + colour * values.around.rgb;
+        hue *= pow(brightest(others) / max(brightest(others + sun), 1e-6), 1.0 / POWER);
+    }
     // Little light comes down to the foot between the others.
     let open = mix(1.0 - kind.look.z, 1.0, smoothstep(0.0, 0.8, in.colour.a));
-    let pixel = Pixel(light * view.exposure * open, colour * open, in.place);
+    let pixel = Pixel(light * view.exposure * open, colour * open, in.place, hue);
 
     var out: Drawn;
     @if(SEVERAL_SAMPLES)
     out.samples = here.samples;
-    out.colour = main_pass_post_lighting_processing(surface, vec4(in_place(pixel, view.world_position, values), 1.0));
+    let seen = vec4(in_place(pixel, view.world_position, values), 1.0 - mark_of_lamps(pixel, view.world_position, values));
+    out.colour = main_pass_post_lighting_processing(surface, seen);
     return out;
 }
 
 /// The light of the lamps, as every other surface has it, but without any gloss.
-fn of_lamps_on(surface: PbrInput, view_z: f32) -> vec3<f32> {
+fn of_lamps_on(surface: PbrInput, view_z: f32) -> OfLamps {
     var input: LightingInput;
     input.layers[LAYER_BASE].NdotV = max(dot(surface.N, surface.V), 0.0001);
     input.layers[LAYER_BASE].N = surface.N;
@@ -98,7 +109,7 @@ fn of_lamps_on(surface: PbrInput, view_z: f32) -> vec3<f32> {
     // number, which is drawn as black.
     input.F_ab = vec2(1.0, 0.0);
     let has_shadows = (surface.flags & MESH_FLAGS_SHADOW_RECEIVER_BIT) != 0u;
-    return of_lamps(surface, &input, view_z, has_shadows);
+    return of_lamps_alone(surface, &input, view_z, has_shadows, values);
 }
 
 /// The light of the sun on a leaf and through it. Both need the same shadow, so they are worked out together.
@@ -108,6 +119,8 @@ fn of_sun(surface: PbrInput, view_z: f32, crown_reach: f32) -> vec3<f32> {
     // The green and the yellow of a leaf come through, and the blue stays in it.
     let deep = colour * mix(vec3(1.0), colour / brightest, 0.7);
     let has_shadows = (surface.flags & MESH_FLAGS_SHADOW_RECEIVER_BIT) != 0u;
+    // Plants have one look into the map of the sun for the light of clouds too.
+    let of_clouds = colour * values.above.rgb * (0.5 + 0.5 * surface.N.y) * PI;
     var sum = vec3(0.0);
     for (var id = 0u; id < lights.n_directional_lights; id++) {
         let sun = &lights.directional_lights[id];
@@ -118,6 +131,7 @@ fn of_sun(surface: PbrInput, view_z: f32, crown_reach: f32) -> vec3<f32> {
             let against = saturate(dot(-surface.V, to_sun));
             light += deep * kind.look.y * (0.12 + 0.5 * against * against + 0.9 * pow(against, 12.0));
         }
+        light = light * (*sun).color.rgb + of_clouds;
         if all(light <= vec3(0.0)) {
             continue;
         }
@@ -126,10 +140,10 @@ fn of_sun(surface: PbrInput, view_z: f32, crown_reach: f32) -> vec3<f32> {
             // the crown where the sun is.
             light *= sunlit(id, surface.world_position.xyz + to_sun * crown_reach * 1.3, surface.world_normal, view_z);
         }
-        sum += light * (*sun).color.rgb;
+        sum += light;
     }
     // What a surface gives back goes to all sides.
-    return sum * 0.3183099;
+    return sum / PI;
 }
 
 /// How much of the sun reaches this place, from 0 to 1.

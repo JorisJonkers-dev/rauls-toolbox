@@ -8,9 +8,13 @@ Each kind has a folder of its own, so that several can be built side by side wit
 
 | Kind | Writes |
 | --- | --- |
+| [`clouds`](src/clouds/mod.rs) | `clouds` of the place: those of the weather, which [nvengine-sky](../nvengine-sky#the-clouds-of-the-weather) works out. It also reads how thick their pictures are, on another thread, and tells that crate. And it lets [lightning](src/clouds/lightning.rs) light the clouds |
 | [`emitters`](#fire-and-smoke) | `emitters` of the place |
+| [`falls`](#rain-and-roofs) | `falls` of the place: rain, snow, how wet the ground is, and the roofs |
 | [`far`](#the-far-land) | `far_land`, `far_things`, `far_trees` and `near` of the place |
+| [`glow`](#light-from-the-place) | `glows` of the place |
 | [`light`](#the-light) | `light`, `fog` and `lamps` of the place |
+| [`screen`](#the-look-of-the-screen) | `screen` of the place |
 | [`plants`](#grass-and-trees) | `grasses` and `trees` of the place |
 | [`time`](src/time/mod.rs) | `time` of the place: how long the game ran, by which everything moves that moves by itself. It stands still while the world rests, and the other kinds run after it |
 | [`water`](#the-water) | `waters` of the place |
@@ -67,21 +71,66 @@ All of them count while playing. The numbers, and that the finer land is the nea
 | The blocks for very far are seen further than the others, and what is in one is in the other block of its square too | `[documented]`, rows `fnv-lod-object-block-names` and `fnv-lod-folders` of the [provenance records](../../../notices/lodwright-rs/README.md). How much further is a choice of this engine |
 | The picture of far trees, by the name of the worldspace | `[documented]`, row `xedit-tree-lod-files` |
 
+## Rain and roofs
+
+`WeatherStorm` of [nvengine-sky](../nvengine-sky#rain-snow-and-lightning) says how much falls. This kind adds what of it the place knows.
+
+- **How wet the ground is** follows from how long it rains. It takes 20 seconds until it is as wet as the shower is dense, and 180 seconds until a wet ground is dry. Rain that is there from one frame to the next is that of another place or of a saved game, so who comes there finds the ground wet at once. So does who waited.
+- **The roofs** are asked of the simulation, which knows the solid shape of everything around: `RunningGame::roofs_around` gives a handle, and a thread beside the game looks down at each of 256 by 256 points. It looks again when the camera went 16 metres, or when other cells are there. Until it is ready the last ones hold. Nothing is looked at as long as it is dry.
+
+A program that lets it rain by itself, without a weather, writes `falls` of the place and keeps it.
+
+## Light from the place
+
+`src/glow/` gives a thing the light that its place says it has: a window by day, a beam of the sun, the glow around a lamp. A placed thing can name a lamp or a region, and then what asks for a light from outside in its model shows that one: [claim C23](../../../specs/light/rooms-and-lamps.md).
+
+**A lamp** gives its colour and its strength, also when it is switched off. Whether that is so in the game is not known. It can be brighter than white, as a third of those are that a beam names. What is seen of that is for whoever draws.
+
+**A region** gives the light of the sun in its weather at this hour, also in a room: claim C38 there. So a beam through a window is orange in the evening, and at night it has the light of the moon. Of several weathers the likeliest one of the region counts. That is a choice of this engine, and nearly all regions that are named have a single one.
+
+A thing that names nothing is not in the list. Whoever draws knows what its model asks for.
+
 ## The light
 
-`src/light/` shows the light and the fog of a room and the lamps around the camera, from the rows of [nvsim-light](../../../crates/nvsim-light). What the numbers of a record mean is in [rooms-and-lamps.md](../../../specs/light/rooms-and-lamps.md), and most of it is a `[hypothesis]`.
+`src/light/` shows the light of a room, the fog of a room or of the weather outside, and the lamps around the camera, from the rows of [nvsim-light](../../../crates/nvsim-light). What the numbers of a record mean is in [rooms-and-lamps.md](../../../specs/light/rooms-and-lamps.md), and most of it is a `[hypothesis]`.
 
-**The room.** It is the one in which the camera is, in the same frame in which the camera comes through a door. A room that states no light and one that behaves like the outside write nothing, so there the light of the sky counts.
+**The room.** It is the one in which the camera is, in the same frame in which the camera comes through a door. A room that states no light and one that behaves like the outside write nothing, so there the light of the sky counts. The two numbers for the directed light say where it goes, so 270 is a light from straight above.
 
-**The lamps.** Every lamp of a room is in the scene when it is on, and outside every lamp of the cells that are shown and of one more all around. None is ever left out because there are too many. Only the lamps that are other ones now are written again. One that is switched off is out in the frame that shows its tick.
+**The sky of the original** and its light are `WeatherDome` of [nvengine-sky](../nvengine-sky#the-sky-of-the-original). They go into `dome` and `light` of the place, and a room takes both away.
+
+**The fog outside** is that of the weather, which [nvengine-sky](../nvengine-sky#the-fog-of-the-weather) works out as `WeatherFog`. A weather without fog leaves alone what a program has put there.
+
+**The lamps.** The number that a placed lamp has for its radius is added to the radius of its lamp, and the fade multiplies the number of the colour, not the light: a fade of 2 shows a wall with twice the number. Every lamp of a room is in the scene when it is on, and outside every lamp of the cells that are shown and of one more all around. None is ever left out because there are too many. Only the lamps that are other ones now are written again. One that is switched off is out in the frame that shows its tick.
+
+**A lamp with a model** shines from the node that the model has for it, such as over the rim of a burning barrel, and that is a `[hypothesis]`: claim C36 of [rooms-and-lamps.md](../../../specs/light/rooms-and-lamps.md). [`model.rs`](src/light/model.rs) reads the place of that node, once for each model. Until the file is there the lamp shines from its foot. When an animation turns that node, the light does not go along yet.
 
 **Flicker and pulse** are functions of the time of the game and of the id of the lamp. So a lamp looks the same on every machine and after a load, and it rests while the game does. They are in [`flicker.rs`](src/light/flicker.rs), which the request `lamp-flicker` will change and nothing else.
+
+**Where the light of a lamp ends.** With `graphics.lamp-shadows`, which whoever draws it declares, [`walls.rs`](src/light/walls.rs) gives each lamp a map of what is around it: how far something is in 62 by 62 directions. Where a thing ends it looks 13 times within each of them and goes on along that edge, so a board that is thinner than one direction is in all of them that it goes through. `WallsState::map` in `nvengine-render` says where. The simulation knows the solid shape of everything, and `RunningGame::walls_around` gives a handle to it, or the models that nobody has read yet. A thread beside the game reads those, so that no frame opens a file, and looks, once for each lamp and again only when something there was moved, four lamps at a time and the nearest to the camera first. No frame waits for it: a lamp shines through everything until its map is there, and then its shadows come in within half a second. Without the setting nobody looks, and nothing of this costs anything.
+
+| Such a lamp goes on shining through everything | Why |
+| --- | --- |
+| One with something nearer than 30 centimetres on more than half of its sides | Many a lamp in a room is not one that is seen, but light that somebody put there, and some of them are in a wall or below a floor |
+| One that moves, until it rests | Its map would be another one in every frame |
+| One of whose light on the floor less than a tenth gets there without a wall between, and one with no floor in its reach | `[hypothesis]`: it was put there for the other side of the wall, because nothing beside it is lit. The floor is where people walk, at the middle of a body. In 930 rooms of the games 51 lost more than a tenth of their light without this rule, and with it 17 do `[observed]`, by a count from the files, in which light ended right at the first shape |
+| One from which looking takes longer than a second | A mod can have any model. The run log names the lamp |
+| A spot with the mark for a shadow | The backend draws that one, with people in it |
+
+A thing of less than two metres that comes nearer than 30 centimetres holds the lamp, and does not count. [nvsim-game](../../../crates/nvsim-game) says which things stop light. Light also goes a little way into a large thing: half a metre into a wall and one and a half into a ceiling, but never out on the other side. The solid shape of a wall often goes straight over its windows, which lie deeper, and that of a ceiling runs flat below its beams. They would be black otherwise `[observed]`, in pictures of three halls. All these numbers are choices of this engine.
 
 | Setting | Says | Default |
 | --- | --- | --- |
 | `graphics.light-distance` | How many metres away lamps still give light. A lamp gets darker on the last fifth of the way and never goes out at once. With 0 every lamp gives light | 0 |
 
 What is a choice of this engine: that a colour of a record is stored like one of a texture, the speed and the depth of flicker and pulse, that a falloff exponent of 0 or less counts as 1, that a spot without an angle has one of 90 degrees, and that a fog whose far end is not behind its near one is none.
+
+## The look of the screen
+
+`src/screen/` shows the image space of the room or the worldspace in which the camera is, with what the weather changes of it. [nvsim-light](../../../crates/nvsim-light) says what the records mean, and [image-spaces.md](../../../specs/weather/image-spaces.md) has the claims, of which most are a `[hypothesis]`.
+
+- **By the time of the day.** `WeatherNow` of [nvengine-sky](../nvengine-sky) says which weathers are on and at which times of the day, each with its share. Every one of them names a modifier, and the look is the mean of what they make of it. So nothing jumps between two times or two weathers. Where a weather names none for noon or midnight, that of the day or the night counts.
+- **A place without an image space** has no look, and then the picture stays as it is.
+- **Not here yet**: a modifier that a script or an effect switches on. Its record is read, and nothing of the simulation says which ones are on.
 
 ## Grass and trees
 

@@ -16,6 +16,7 @@
     reason = "corners, colours and places in a plane have the names that they have in a drawing"
 )]
 
+mod block;
 mod far;
 pub mod fire;
 mod paint;
@@ -26,7 +27,7 @@ mod water;
 
 use std::collections::BTreeMap;
 use std::f32::consts::FRAC_PI_2;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use bevy::asset::{Assets, Handle};
 use bevy::image::Image;
@@ -35,7 +36,10 @@ use bevy::mesh::Mesh;
 use nvdata_resolve::FormId;
 use nvengine_assets::material::{Gloss, MaterialTexture, TextureRole};
 use nvengine_assets::{AlphaUse, AssetLoader, Look, Material, Model, Part, TextureKind};
-use nvengine_render::place::{EmitterState, LampState, SourceId, WaterId, WaterState};
+use nvengine_render::place::{
+    BloomState, CoverState, EmitterState, EyeState, LampState, ScreenState, SourceId, WallsState,
+    WaterId, WaterState,
+};
 use nvengine_render::{
     CellId, GroundPoint, GroundState, InstanceId, LandDirections, LandTexture, LayerState,
     MeshState, QuarterState,
@@ -43,10 +47,13 @@ use nvengine_render::{
 use nvengine_wgpu_particles::Effects;
 use nvengine_world::axes::to_bevy;
 
+use block::Block;
 use far::Far;
 use paint::between;
 use plants::Meadow;
 use shape::Shape;
+
+use crate::views::Tint;
 
 /// How long a side of a cell is, in the units of a plugin.
 const CELL: f32 = 4096.0;
@@ -65,16 +72,54 @@ pub const DUST: (Vec3, Vec3) = (Vec3::new(-14.0, 2.2, 16.0), Vec3::new(7.8, 4.2,
 pub const DUST_ON_THE_ROAD: (Vec3, Vec3) =
     (Vec3::new(-18.0, 4.0, -4.0), Vec3::new(52.0, 9.0, 46.0));
 
+/// A look of the screen as a game gives it to such a land, for the options that change something of it. The numbers are made up.
+pub fn tint(tint: Tint) -> ScreenState {
+    let cover = |colour, share| CoverState { colour, share };
+    let (saturation, tint) = match tint {
+        Tint::HotLand => (1.0, cover(Vec3::new(1.0, 0.75, 0.3), 0.5)),
+        Tint::ColdNight => (0.5, cover(Vec3::new(0.45, 0.65, 0.6), 0.6)),
+    };
+    ScreenState {
+        eye: EyeState {
+            speed: 0.9,
+            goal: 1.0,
+            most: 1.0,
+        },
+        bloom: BloomState {
+            radius: 7.0,
+            from: 0.35,
+            strength: 1.5,
+        },
+        saturation,
+        contrast: 1.0,
+        contrast_middle: 0.5,
+        brightness: 1.0,
+        tint,
+        fade: cover(Vec3::ZERO, 0.0),
+        blur: 0.0,
+        double: 0.0,
+        from_middle: None,
+        focus: None,
+    }
+}
+
 /// Everything of the place.
 #[derive(Debug, Default)]
 pub struct Landing {
     pub things: BTreeMap<InstanceId, MeshState>,
     pub ground: BTreeMap<CellId, Arc<GroundState>>,
     pub lamps: BTreeMap<SourceId, LampState>,
+    /// The two in the barn. They burn for an option that counts in a room.
+    pub lamps_inside: BTreeMap<SourceId, LampState>,
     pub waters: BTreeMap<WaterId, WaterState>,
     pub emitters: BTreeMap<SourceId, EmitterState>,
+    /// The mist on the ground. It is there for an option that says how mist ends.
+    pub mist: BTreeMap<SourceId, EmitterState>,
     pub meadow: Meadow,
     pub far: Far,
+    /// What stops the light of the lamps, and where it does. Nobody works that out until it is wanted.
+    blocks: Vec<Block>,
+    walls: OnceLock<BTreeMap<SourceId, WallsState>>,
     /// They keep what was made here, because the loader forgets what nobody holds.
     kept: Kept,
 }
@@ -86,17 +131,6 @@ struct Kept {
     images: Vec<Handle<Image>>,
     effects: Vec<Handle<Effects>>,
 }
-
-/// The dead trees: to the east and to the south, and how each is turned.
-const SNAGS: [[f32; 3]; 7] = [
-    [19.0, -14.0, 0.4],
-    [-24.0, -2.0, 2.2],
-    [15.0, -58.0, 1.1],
-    [-19.0, -71.0, 3.0],
-    [-31.0, 27.0, 0.9],
-    [66.0, -17.0, 0.7],
-    [74.0, -41.0, 2.6],
-];
 
 /// Goes from 0 to 1 between two numbers, soft at both ends.
 fn smooth(from: f32, to: f32, at: f32) -> f32 {
@@ -192,8 +226,30 @@ fn is_free(x: f32, z: f32) -> bool {
     !is_at_the_fire && !house(-14.0, 16.0) && !house(-11.5, -17.0) && !house(11.0, -31.0)
 }
 
+/// Where the dead trees stand, and how they are turned.
+fn snags() -> [(Vec3, f32); 7] {
+    let snags = [
+        (19.0, -14.0, 0.4),
+        (-24.0, -2.0, 2.2),
+        (15.0, -58.0, 1.1),
+        (-19.0, -71.0, 3.0),
+        (-31.0, 27.0, 0.9),
+        (66.0, -17.0, 0.7),
+        (74.0, -41.0, 2.6),
+    ];
+    snags.map(|(x, z, turn)| (on(x, z), turn))
+}
+
 /// A part of a model: its shape, its texture and how its alpha counts.
 type Piece = (Shape, &'static str, Look);
+
+/// The images of the textures of the models, by name.
+fn textures(images: &mut AssetLoader<'_, Image>) -> BTreeMap<&'static str, Handle<Image>> {
+    textures::all()
+        .into_iter()
+        .map(|(name, kind, image)| (name, images.put(&file(name), kind, image)))
+        .collect()
+}
 
 impl Landing {
     /// Makes all of it, and gives the loader what has the names of its files.
@@ -203,14 +259,12 @@ impl Landing {
         models: &mut AssetLoader<'_, Model>,
         effects: &mut AssetLoader<'_, Effects>,
     ) -> Self {
-        let mut known = BTreeMap::new();
-        for (name, kind, image) in textures::all() {
-            known.insert(name, images.put(&file(name), kind, image));
-        }
+        let known = textures(images);
         let mut landing = Self::default();
         let mut number = 0;
         let mut add = |name: &str, pieces: Vec<Piece>, places: &[(Vec3, f32)]| {
             let mut model = Model::default();
+            let blocks = block::large(&pieces);
             let parts = pieces.into_iter().map(|(shape, texture, look)| Part {
                 mesh: meshes.add(shape.mesh()),
                 colour: known.get(texture).cloned(),
@@ -228,6 +282,9 @@ impl Landing {
                     rotation: Quat::from_rotation_y(turned),
                     size: 1.0,
                 };
+                landing
+                    .blocks
+                    .extend(blocks.iter().map(|it| it.stands(place, state.rotation)));
                 landing.things.insert(InstanceId(id(number)), state);
             }
         };
@@ -266,8 +323,7 @@ impl Landing {
             &[(on(-6.6, -11.0), 0.4), (on(6.9, -22.0), 1.1)],
         );
         add("bush", bush(), &dry_bushes());
-        let snags: Vec<_> = SNAGS.map(|[x, z, turn]| (on(x, z), turn)).into();
-        add("snag", snag(), &snags);
+        add("snag", snag(), &snags());
         // The model of a tuft stands nowhere by itself: the grass has it.
         add(plants::TUFT, plants::tuft(), &[]);
         let [x, z] = fire::AT;
@@ -275,11 +331,16 @@ impl Landing {
         add(fire::NAME, fire::hearth(), &[(burns, 0.0)]);
         let porch = on(-7.9, -17.0) + Vec3::Y * 2.35;
         landing.lamps = lamps(&posts, porch, fire::lamp(burns));
-        let fire = SourceId {
+        landing.lamps_inside = lamps_inside(on(-14.0, 16.0));
+        let source = |number| SourceId {
             form: id(0x1001),
-            number: 0,
+            number,
         };
-        landing.emitters = BTreeMap::from([(fire, fire::emitter(burns))]);
+        let burning = fire::emitter(fire::NAME, burns);
+        landing.emitters = BTreeMap::from([(source(0), burning)]);
+        let [x, z] = fire::MIST_AT;
+        let mist = fire::emitter(fire::MIST, on(x, z));
+        landing.mist = BTreeMap::from([(source(1), mist)]);
         landing.meadow = Meadow::new();
         landing.far = Far::make(meshes, &known, |name, part| {
             let mut model = Model::default();
@@ -293,10 +354,23 @@ impl Landing {
         let pond = WaterId::Placed(InstanceId(id(number + 1)));
         landing.waters = BTreeMap::from([(pond, water::pond())]);
         landing.kept.images = known.into_values().collect();
-        let burning = Effects::of(&fire::burns(), images);
-        let burning = effects.put(&model(fire::NAME), (), burning);
-        landing.kept.effects = vec![burning];
+        for (name, particles) in [(fire::NAME, fire::burns()), (fire::MIST, fire::mist())] {
+            let made = Effects::of(&particles, images);
+            let made = effects.put(&model(name), (), made);
+            landing.kept.effects.push(made);
+        }
         landing
+    }
+
+    /// Where the light of a lamp of this place ends.
+    pub fn walls(&self, lamp: SourceId) -> Option<WallsState> {
+        let walls = self.walls.get_or_init(|| {
+            let lamps = self.lamps.iter().chain(&self.lamps_inside);
+            lamps
+                .map(|(id, lamp)| (*id, block::walls(&self.blocks, lamp)))
+                .collect()
+        });
+        walls.get(&lamp).cloned()
     }
 }
 
@@ -313,10 +387,27 @@ fn lamps(posts: &[(Vec3, f32)], porch: Vec3, fire: LampState) -> BTreeMap<Source
         exponent: 1.0,
         shadow: false,
         spot: None,
+        walls: None,
     });
     let form = id(0x1000);
     let all = (1..).map(|number| SourceId { form, number });
     all.zip(lamps.chain([fire])).collect()
+}
+
+/// The lamps of the barn, one on each side of its middle. Each lights a part of the floor and of the walls.
+fn lamps_inside(barn: Vec3) -> BTreeMap<SourceId, LampState> {
+    let lamps = [-2.6, 2.6].map(|south| LampState {
+        place: barn + Vec3::new(0.6, 2.5, south),
+        colour: Vec3::new(1.4, 1.1, 0.75),
+        radius: 5.5,
+        exponent: 1.0,
+        shadow: false,
+        spot: None,
+        walls: None,
+    });
+    let form = id(0x1002);
+    let all = (0..).map(|number| SourceId { form, number });
+    all.zip(lamps).collect()
 }
 
 /// What a thing with this texture has besides its colours. The glazed tiles and the painted wood have bumps, and shine.
@@ -573,7 +664,11 @@ fn net_shed() -> Vec<Piece> {
     ]
 }
 
-/// A barn whose side to the west has gaps between its boards, so a low sun shines through it. One can stand in it.
+/// How far the gate of the barn goes to each side of its middle.
+const GATE: f32 = 1.7;
+
+/// A barn whose side to the west has gaps between its boards, so a low sun shines through it. One can stand in it, and look into it
+/// from the road.
 fn barn() -> Vec<Piece> {
     let (mut walls, mut wood, mut tiles) = <(Shape, Shape, Shape)>::default();
     let (x, z, high) = (4.0, 5.0, 3.6);
@@ -581,7 +676,10 @@ fn barn() -> Vec<Piece> {
         let from = -z + 0.555 * f32::from(board);
         walls.upright([-x - 0.05, 0.0, from], [-x + 0.03, high, from + 0.37], 0.42);
     }
-    walls.upright([x - 0.05, -0.4, -z], [x + 0.05, high, z], 0.42);
+    // The gate to the road stands open.
+    for (from, to, below) in [(-z, -GATE, -0.4), (GATE, z, -0.4), (-GATE, GATE, 2.8)] {
+        walls.upright([x - 0.05, below, from], [x + 0.05, high, to], 0.42);
+    }
     walls.upright([-x, -0.4, -z - 0.05], [x, high, -z + 0.05], 0.42);
     walls.upright([-x, -0.4, z - 0.05], [x, high, z + 0.05], 0.42);
     let mut turned = Shape::default();

@@ -5,11 +5,17 @@
 //! A real sky is two things: one triangle over the whole picture, on which `sky.wesl` draws the air, the
 //! sun and the moon, and one small square for each star, which `stars.wesl` puts in its place. Both are
 //! as far away as a picture can show, so everything else is in front of them. The plain sky has neither.
+//! With the real sky off there is that of the original from the files of the game, which is in [`dome`]. In front of every sky are the
+//! clouds of the weather, which are in [`clouds`]. Rain and snow are in [`falls`].
 
 #![allow(
     clippy::needless_pass_by_value,
     reason = "Bevy hands a system its parameters by value"
 )]
+
+mod clouds;
+mod dome;
+mod falls;
 
 use std::sync::Arc;
 
@@ -36,9 +42,13 @@ use bevy::render::render_resource::{
     AsBindGroup, ColorWrites, RenderPipelineDescriptor, ShaderType, SpecializedMeshPipelineError,
     TextureFormat,
 };
+use bevy::render::storage::ShaderBuffer;
 use bevy::shader::ShaderRef;
 use bevy::transform::components::Transform;
+pub use falls::RAIN_AND_SNOW;
 use nvengine_render::{SkyState, StarState};
+use nvengine_wgpu_seam::sun::{Disc, SunBuffer, SunSeen};
+use nvengine_wgpu_seam::{CameraNeeds, ViewBuffer, mixture, own_light};
 
 use crate::backend::{Inbox, WgpuBackend};
 
@@ -53,9 +63,11 @@ struct AirNumbers {
     /// With its strength.
     glow: Vec4,
     above_glow: Vec4,
+    /// With 1 while the light comes from the sun.
     halo: Vec4,
     /// The direction, and half of the width.
     sun: Vec4,
+    /// With how much of the sun and the moon comes through the clouds.
     sun_colour: Vec4,
     moon: Vec4,
     to_sun: Vec4,
@@ -80,6 +92,10 @@ struct AirMaterial {
     #[texture(3)]
     #[sampler(4)]
     milky_way: Handle<Image>,
+    #[storage(5, read_only)]
+    values: Handle<ShaderBuffer>,
+    #[storage(6, read_only)]
+    sun_seen: Handle<ShaderBuffer>,
 }
 
 impl Material for AirMaterial {
@@ -140,6 +156,8 @@ struct StarNumbers {
 struct StarMaterial {
     #[uniform(0)]
     numbers: StarNumbers,
+    #[storage(1, read_only)]
+    values: Handle<ShaderBuffer>,
 }
 
 impl Material for StarMaterial {
@@ -173,7 +191,7 @@ impl Material for StarMaterial {
         _: &MaterialPipeline,
         descriptor: &mut RenderPipelineDescriptor,
         layout: &MeshVertexBufferLayoutRef,
-        _: MaterialPipelineKey<Self>,
+        key: MaterialPipelineKey<Self>,
     ) -> Result<(), SpecializedMeshPipelineError> {
         let attributes = [
             Mesh::ATTRIBUTE_POSITION.at_shader_location(0),
@@ -182,6 +200,12 @@ impl Material for StarMaterial {
         ];
         descriptor.vertex.buffers = vec![layout.0.get_layout(&attributes)?];
         descriptor.primitive.cull_mode = None;
+        // Their light is added in every look, because the real sky is no work of the game. The mark in the alpha says how much.
+        let targets = descriptor.fragment.iter_mut();
+        for target in targets.flat_map(|shows| shows.targets.iter_mut().flatten()) {
+            target.blend = Some(own_light::ADDED);
+        }
+        mixture::draw(descriptor, key.mesh_key);
         Ok(())
     }
 }
@@ -216,18 +240,25 @@ pub fn add(app: &mut App, backend: &WgpuBackend) {
     })
     .add_systems(
         Update,
-        (paint, hide).chain().after(nvengine_loop::Stage::Present),
+        (paint, hide, look_for_the_sun)
+            .chain()
+            .after(nvengine_loop::Stage::Present),
     );
+    app.world_mut().get_resource_or_init::<CameraNeeds>().depths = true;
+    clouds::add(app, backend);
+    dome::add(app, backend);
+    falls::add(app, backend);
 }
 
-/// The mark of the two entities of a real sky.
+/// The mark of what is drawn of a sky: the two entities of a real one, the parts of that of the original, the layers of clouds, and what
+/// falls.
 #[derive(Component, Clone)]
 // state: presentation
 struct Overhead;
 
 /// In a room nothing of the sky is seen. It is kept, because whoever goes out sees it again at once.
 fn hide(painted: Res<'_, Painted>, mut parts: Query<'_, '_, &mut Visibility, With<Overhead>>) {
-    let seen = if painted.inbox.with(|news| news.in_a_room) {
+    let seen = if painted.inbox.with(|news| news.view.is_a_room) {
         Visibility::Hidden
     } else {
         Visibility::Inherited
@@ -237,10 +268,54 @@ fn hide(painted: Res<'_, Painted>, mut parts: Query<'_, '_, &mut Visibility, Wit
     }
 }
 
+/// Says where the sun is, for all that is there only as long as an eye sees it.
+fn look_for_the_sun(painted: Res<'_, Painted>, mut seen: ResMut<'_, SunSeen>) {
+    let disc = painted.inbox.with(|news| {
+        if news.view.is_a_room {
+            return None;
+        }
+        if let Some(sky) = &news.sky {
+            return Some(of_the_real_sky(sky));
+        }
+        let mut discs = news.dome.iter().flat_map(|dome| &dome.discs);
+        discs.find_map(|disc| {
+            Some(Disc {
+                direction: disc.direction,
+                radius: disc.glare_of?,
+            })
+        })
+    });
+    let now = SunSeen { disc, ..*seen };
+    seen.set_if_neq(now);
+}
+
+/// The sun, or the moon while that one gives the light.
+fn of_the_real_sky(sky: &SkyState) -> Disc {
+    let SkyState { sun, moon, .. } = sky;
+    if comes_from_the_moon(sky) {
+        Disc {
+            direction: moon.direction,
+            radius: moon.radius,
+        }
+    } else {
+        Disc {
+            direction: sun.direction,
+            radius: sun.radius,
+        }
+    }
+}
+
+fn comes_from_the_moon(sky: &SkyState) -> bool {
+    sky.light.from == sky.moon.direction
+}
+
 /// Changes the picture when the sky is another one than before, and does nothing when it is the same.
+#[allow(clippy::too_many_arguments, reason = "Bevy hands them in one by one")]
 fn paint(
     mut commands: Commands<'_, '_>,
     mut painted: ResMut<'_, Painted>,
+    values: Res<'_, ViewBuffer>,
+    sun_seen: Res<'_, SunBuffer>,
     mut airs: ResMut<'_, Assets<AirMaterial>>,
     mut stars: ResMut<'_, Assets<StarMaterial>>,
     mut meshes: ResMut<'_, Assets<Mesh>>,
@@ -277,9 +352,12 @@ fn paint(
             numbers: AirNumbers::default(),
             map: Handle::default(),
             milky_way: Handle::default(),
+            values: values.0.clone(),
+            sun_seen: sun_seen.0.clone(),
         });
         let points = stars.add(StarMaterial {
             numbers: StarNumbers::default(),
+            values: values.0.clone(),
         });
         let always = (
             Overhead,
@@ -333,9 +411,11 @@ fn air_numbers(sky: &SkyState) -> AirNumbers {
         horizon: air.horizon.extend(0.0),
         glow: air.glow.extend(air.glow_strength),
         above_glow: air.above_glow.extend(0.0),
-        halo: air.halo.extend(0.0),
+        halo: air
+            .halo
+            .extend(f32::from(u8::from(!comes_from_the_moon(sky)))),
         sun: sun.direction.extend(sun.radius),
-        sun_colour: sun.colour.extend(0.0),
+        sun_colour: sun.colour.extend(sky.clear),
         moon: moon.direction.extend(moon.radius),
         to_sun: moon.to_sun.extend(0.0),
         lit: moon.lit.extend(0.0),

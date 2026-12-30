@@ -22,7 +22,7 @@ const NAMES: [&str; 64] = [
     "alpha of the vertices",
     "",
     "single pass",
-    "",
+    "fades by the angle",
     "environment map",
     "alpha of the texture",
     "",
@@ -87,6 +87,9 @@ impl ShaderFlag {
     pub const SPECULAR: Self = Self(0);
     /// The alpha of the vertices counts.
     pub const VERTEX_ALPHA: Self = Self(3);
+    /// The angle at which it is seen counts for its alpha. The description of the format has no use for this bit, so that is a
+    /// `[hypothesis]` (claim C53).
+    pub const FADES_BY_ANGLE: Self = Self(6);
     /// It mirrors its surroundings, by the scale of the shader.
     pub const ENVIRONMENT: Self = Self(7);
     /// The first texture is a face, with a skin in the third.

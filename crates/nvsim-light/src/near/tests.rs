@@ -70,12 +70,12 @@ fn game() -> Game {
         CellSpec::new(cell(0x1000 + lamp, Some([x, y])), vec![hangs])
     });
     let stand_in = CellSpec::new(RecordSpec::new(b"CELL", 2), Vec::new());
-    let own_radius = placed(IN_HALL + 1, LAMP, [9.0; 3])
+    let goes_farther = placed(IN_HALL + 1, LAMP, [9.0; 3])
         .sub(b"XRDS", &64_f32.to_le_bytes())
         .sub(b"XEMI", &STARTS_OFF.to_le_bytes());
     let hall = CellSpec::new(
         like(room(HALL, &light(1)), TEMPLATE, 1),
-        vec![placed(IN_HALL, LAMP, [1.0, 2.0, 3.0]), own_radius],
+        vec![placed(IN_HALL, LAMP, [1.0, 2.0, 3.0]), goes_farther],
     );
     let cave = CellSpec::new(
         cell(CAVE, None),
@@ -238,7 +238,7 @@ fn a_room_and_its_lamps_are_there_while_somebody_is_in_it() {
     };
     assert_eq!(machine.lamp(IN_HALL), Some(first));
     let second = HangingLamp {
-        shines: shines(64.0),
+        shines: shines(576.0),
         glow: Some(of(STARTS_OFF)),
         position: Position::new([9.0; 3]).unwrap(),
         ..first

@@ -2,18 +2,18 @@
 id: weather-times-of-day
 spec: weather/weather-climate-and-day
 rung: 2
-status: open
+status: done
 requested-by: JorisJonkers-dev
-date: 2026-12-26
-game: none
+date: 2026-12-27
+game: the owner's New Vegas and Fallout 3 data folders, store and edition not read
 oracle-class: none
 provisional: no
 extender: none
-language: none
-mods: none
+language: not read
+mods: none, and Tale of Two Wastelands in the third run
 scenario: none
-capture: none
-runs: 0
+capture: count-of-weathers-2026-12-27
+runs: 3
 reproduced-by: none
 ---
 
@@ -55,4 +55,14 @@ A third length, a weather whose two lengths stand for different numbers of times
 
 ## Result
 
-Not run yet.
+Supported in the lengths, and proved wrong in that every weather of New Vegas has six times.
+
+Fallout 3 and its add-ons have 45 weathers with 160 and 64 bytes, so with four times. None has a modifier for noon or midnight.
+
+New Vegas and its add-ons have 98: 90 with 240 and 96 bytes, and 8 with 160 and 64. Six times are there in every weather of the main plugin. Of the 90, 27 have all modifiers but that for midnight, 26 have all six and 17 the first four.
+
+Many of the 90 leave a time out, although its colours are there. The light around at midnight is black in 67, the one of the night in 14 and another one in 9. At noon it is black in 29.
+
+With Tale of Two Wastelands, which plays both games as one, there are 109, all with 240 and 96 bytes. The light around at midnight is black in 42, the one of the night in 58 and another one in 9. In 29 of the 42 every other colour at midnight is black too, but that of the horizon, which is one and the same in nearly all of them. At noon the light around is black in 6, and in 4 of these by day too.
+
+What the game shows at a time that is left out is not part of this. It is asked in light-of-a-weather.

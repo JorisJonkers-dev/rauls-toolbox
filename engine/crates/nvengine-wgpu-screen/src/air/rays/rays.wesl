@@ -8,6 +8,8 @@
 // 3. `fine`: the same between two of those steps.
 // 4. `shine`: the free part of the glow comes on top of the picture, and where nothing of it is free the air is darker.
 
+import nvengine_wgpu_seam::sun::seen::Seen;
+
 struct Rays {
     height: vec4<f32>,
     colour: vec3<f32>,
@@ -28,6 +30,7 @@ struct Rays {
 @group(0) @binding(4) var smooth_sampler: sampler;
 @group(0) @binding(5) var free: texture_2d<f32>;
 @group(0) @binding(6) var picture: texture_2d<f32>;
+@group(0) @binding(7) var<storage, read> sun: Seen;
 
 /// So many pixels of the picture along each side are one of a small picture.
 const SMALLER: i32 = 4;
@@ -171,7 +174,8 @@ fn shine(in: Corner) -> @location(0) vec4<f32> {
     let seen = mix(at(free, place), at(before, place), smoothstep(0.0, DISC, way));
     // Where nothing is in front of the sun there are no rays.
     let hidden = smoothstep(0.02, 0.35, 1.0 - in.share);
-    let near = exp(-way / REACH) * hidden * rays.strength;
+    // An eye that sees nothing of the sun has no rays, as it has no glare.
+    let near = exp(-way / REACH) * hidden * rays.strength * sun.glare;
     let shade = 1.0 - SHADE * (1.0 - seen) * in.share * near;
     let ray = smoothstep(0.25, 1.0, seen) * near;
     // Light in the air makes what is behind it brighter, and only a little paler.

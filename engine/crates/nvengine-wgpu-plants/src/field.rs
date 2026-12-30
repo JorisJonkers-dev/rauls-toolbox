@@ -31,7 +31,7 @@ use nvengine_assets::{AssetLoader, AssetReport, Edges, Model, TextureKind};
 use nvengine_render::place::{PlaceFrame, Shared, TreeState, TreesState, TuftState};
 use nvengine_render::{CellId, Scene};
 use nvengine_settings::Settings;
-use nvengine_wgpu_seam::ViewBuffer;
+use nvengine_wgpu_seam::{ViewBuffer, WALLS};
 
 use crate::material::{Numbers, PlantMaterial};
 use crate::settings::{Foliage, distance};
@@ -350,6 +350,7 @@ impl Kind {
                     kind: numbers.clone(),
                     stands: self.buffer.clone(),
                     picture: part.picture.clone(),
+                    walls: WALLS,
                 }),
                 numbers,
                 cut: part.cut,

@@ -32,7 +32,7 @@ use bevy::render::render_resource::{
 };
 use bevy::shader::ShaderRef;
 
-use crate::{CameraNeeds, PartSystems};
+use crate::{CameraNeeds, PartSystems, mixture};
 
 /// What the pane shows. As soon as it is one of the two, the camera is asked for it, and that stays so.
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Default)]
@@ -122,10 +122,11 @@ impl Material for Pane {
         _: &MaterialPipeline,
         descriptor: &mut RenderPipelineDescriptor,
         layout: &MeshVertexBufferLayoutRef,
-        _: MaterialPipelineKey<Self>,
+        key: MaterialPipelineKey<Self>,
     ) -> Result<(), SpecializedMeshPipelineError> {
         let corner = Mesh::ATTRIBUTE_POSITION.at_shader_location(0);
         descriptor.vertex.buffers = vec![layout.0.get_layout(&[corner])?];
+        mixture::draw(descriptor, key.mesh_key);
         if let Some(depth) = &mut descriptor.depth_stencil {
             depth.depth_compare = Some(CompareFunction::Always);
             depth.bias = DepthBiasState::default();

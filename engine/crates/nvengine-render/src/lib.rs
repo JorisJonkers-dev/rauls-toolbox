@@ -39,7 +39,7 @@ pub use ground::{
 pub use place::{Place, PlaceFrame};
 pub use sky::{
     AirState, LightState, MilkyWayState, MoonState, Sky, SkyState, StarState, StarlightState,
-    SunState,
+    SunState, light_of_number,
 };
 
 /// Makes the [`Scene`] of a frame out of the game, in [`Stage::Present`]. Whoever begins, ends or stops the game in that stage comes

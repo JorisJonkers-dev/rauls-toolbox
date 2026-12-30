@@ -44,7 +44,7 @@ pub struct NeededSoon {
 pub struct NeededPiece(Vec<Work>);
 
 enum Work {
-    Models(Arc<Models>, Vec<String>),
+    Models(Arc<Models>, BTreeSet<Arc<str>>),
     Solids(Arc<SolidsCache>, CellKey, Contents),
     Bodies(Arc<Bodies>, Vec<Falls>),
 }

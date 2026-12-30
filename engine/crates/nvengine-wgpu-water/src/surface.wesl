@@ -9,7 +9,9 @@ import bevy_pbr::render::shadows::fetch_directional_shadow;
 import bevy_pbr::render::view_transformations::{position_ndc_to_world, uv_to_ndc};
 import bevy_pbr::prepass::utils::prepass_depth;
 import nvengine_wgpu_seam::light::{OF_BEVY, TO_LIGHT};
-import nvengine_wgpu_seam::place::{Pixel, ViewValues, in_place};
+import nvengine_wgpu_seam::mixture::mixture::mixed;
+import nvengine_wgpu_seam::numbers::{by_power, shown};
+import nvengine_wgpu_seam::place::{ViewValues, added_behind_fog, behind_fog};
 import nvengine_wgpu_water::sky::{Sky, colour_of_sky};
 import nvengine_wgpu_water::water::{CLEAR, DEEPEST, PI, Ruffle, Water, around_in_water, depth_of, hides, light_on_level, ruffle};
 
@@ -24,9 +26,9 @@ struct Mirror {
     picture_from_world: mat4x4<f32>,
     /// How high the water is that has it.
     height: f32,
-    /// 1 when there is one, and 0 otherwise.
-    is_there: f32,
-    /// In so many places a pixel looks into it.
+    /// How much it counts: 0 when there is none, and 1 when it is all there.
+    share: f32,
+    /// In so many places a pixel looks into it at most.
     looks: f32,
     /// In so many steps the light is followed down to the ground.
     steps: f32,
@@ -43,8 +45,8 @@ const FAR: f32 = 40.0;
 const FAR_BEFORE_SUN: f32 = 400.0;
 /// How much of the way is made slower in water than in air.
 const DENSE: f32 = 1.33;
-/// A pixel in which much of the mirror image lies looks into it so many times more often.
-const MOST: f32 = 4.0;
+/// So many times the middle slope of the small waves the looks of a pixel go to both sides.
+const SPREAD: f32 = 1.6;
 /// The mirror image comes in over so many metres of water, because it would have an edge at the shore otherwise.
 const EDGE: f32 = 0.04;
 /// What is over the water, and not more than this over the light in it, belongs to the shore, in metres. A long step goes far under
@@ -171,7 +173,7 @@ fn ground_below(place: vec3<f32>, position: vec4<f32>, to: vec3<f32>) -> Ground 
 
 /// A colour of the surface as it is seen from the camera.
 fn from_here(colour: vec3<f32>, place: vec3<f32>) -> vec3<f32> {
-    return in_place(Pixel(colour, vec3(0.0), place), view.world_position, values);
+    return behind_fog(colour, place, view.world_position, values);
 }
 
 /// How much of the light that comes from this side is mirrored.
@@ -201,16 +203,17 @@ struct Shown {
     share: f32,
 }
 
-/// What the mirror image shows in one direction from a place on the water, when that is so far away.
-fn in_image(place: vec3<f32>, to: vec3<f32>, far: f32) -> Shown {
-    if mirror.is_there == 0.0 || abs(place.y - mirror.height) > 0.01 {
+/// What the mirror image shows in one direction from a place on the water, when that is so far away. The size is that of the image to
+/// look into: 0 is the whole one, and each after it is half as large.
+fn in_image(place: vec3<f32>, to: vec3<f32>, far: f32, size: f32) -> Shown {
+    if mirror.share == 0.0 || abs(place.y - mirror.height) > 0.01 {
         return Shown(vec3(0.0), 0.0, 0.0);
     }
     let at = mirror.picture_from_world * vec4(place + to * far, 1.0);
     let on_picture = vec2(at.x, -at.y) / max(at.w, 1.0e-3) * 0.5 + 0.5;
     let inside = min(on_picture, 1.0 - on_picture);
-    let share = smoothstep(0.0, 0.02, min(inside.x, inside.y));
-    let shown = textureSampleLevel(mirror_image, mirror_sampler, on_picture, 0.0);
+    let share = mirror.share * smoothstep(0.0, 0.02, min(inside.x, inside.y));
+    let shown = textureSampleLevel(mirror_image, mirror_sampler, on_picture, size);
     return Shown(shown.rgb, clamp(shown.a, 0.0, 1.0), share);
 }
 
@@ -258,7 +261,7 @@ fn glitter(place: vec4<f32>, pixel: vec2<f32>, normal: vec3<f32>, to_eye: vec3<f
         if ((*one).flags & DIRECTIONAL_LIGHT_FLAGS_SHADOWS_ENABLED_BIT) != 0u {
             light *= fetch_directional_shadow(i, place, vec3(0.0, 1.0, 0.0), ahead, pixel);
         }
-        let before = in_image(place.xyz, to_light, FAR_BEFORE_SUN);
+        let before = in_image(place.xyz, to_light, FAR_BEFORE_SUN, 0.0);
         light *= 1.0 - before.things * before.share;
         let of_light = of_itself((*one).color.rgb) * most * view.exposure;
         let brightest = max(of_light.r, max(of_light.g, of_light.b));
@@ -270,10 +273,13 @@ fn glitter(place: vec4<f32>, pixel: vec2<f32>, normal: vec3<f32>, to_eye: vec3<f
 }
 
 /// What is seen in one direction from a place on the water: the mirror image, or the sky where there is none.
-fn seen_in(place: vec3<f32>, to: vec3<f32>) -> vec3<f32> {
-    let sky = from_here(colour_of_sky(sky, to), place);
+fn seen_in(place: vec3<f32>, to: vec3<f32>, size: f32) -> vec3<f32> {
     // It has the fog of the whole way in it already.
-    let image = in_image(place, to, FAR);
+    let image = in_image(place, to, FAR, size);
+    if image.share == 1.0 {
+        return image.colour;
+    }
+    let sky = from_here(colour_of_sky(sky, to, values), place);
     return mix(sky, image.colour, image.share);
 }
 
@@ -282,7 +288,8 @@ fn seen_in(place: vec3<f32>, to: vec3<f32>) -> vec3<f32> {
 ///
 /// `right` and `down` are how much the slope changes to the next pixels, and `pixel` how far apart their directions are. One step can
 /// turn the light past a whole house. So the looks of a pixel are spread over all of it, and there are more of them the more of the
-/// image lies in it, or the edges there would fall apart into dots.
+/// image lies in it. When even the most do not see all of it, each looks into a smaller image, or the edges there would fall apart
+/// into dots.
 fn mirrored_in(
     place: vec3<f32>,
     to_eye: vec3<f32>,
@@ -291,12 +298,16 @@ fn mirrored_in(
     down: vec2<f32>,
     pixel: f32,
 ) -> vec3<f32> {
-    // A slope turns the light by twice as much. One look sees two pixels of the image, because it mixes those around it.
-    let many = (length(right) + length(down)) / max(pixel, 1.0e-6);
-    let most = select(1.0, MOST, mirror.is_there > 0.0);
-    let looks = clamp(ceil(many), mirror.looks, most * mirror.looks);
     let along = to_eye.xz / max(length(to_eye.xz), 1.0e-3);
     let steep = sqrt(0.5 * surface.unseen);
+    // How many pixels of the picture are mirrored in this one, to both sides. A slope turns the light by twice as much.
+    let sides = 2.0 * vec2(length(right), length(down)) / max(pixel, 1.0e-6);
+    let long = max(sides.x, sides.y) + 4.0 * SPREAD * steep / max(pixel, 1.0e-6);
+    // One look sees two pixels of the image, because it mixes those around it.
+    let looks = clamp(ceil(0.5 * long), 1.0, mirror.looks);
+    let one = max(long / looks, min(sides.x, sides.y));
+    let smaller = f32(textureDimensions(mirror_image).y) / view.main_pass_viewport.w;
+    let size = log2(max(0.5 * one * smaller, 1.0));
     var sum = vec4(0.0);
     for (var i = 0.5; i < looks; i += 1.0) {
         // Slopes of the same number each, when they are spread as those of water are.
@@ -311,7 +322,7 @@ fn mirrored_in(
         to_sky.y = abs(to_sky.y);
         // The more a wave turns to the eye, the more one sees of it.
         let seen = max(dot(normal, to_eye), 1.0e-3);
-        sum += vec4(seen_in(place, to_sky), 1.0) * seen;
+        sum += vec4(seen_in(place, to_sky, size), 1.0) * seen;
     }
     return sum.rgb / sum.a;
 }
@@ -326,8 +337,8 @@ fn from_below(place: vec3<f32>, to_eye: vec3<f32>, surface: Ruffle) -> vec4<f32>
     let in_air = sqrt(max(1.0 - aslant, 0.0));
     let share = share_of_mirror(in_air);
     let mirrored = select(share, 1.0, aslant >= 1.0);
-    let colour = around_in_water(water, reflect(-to_eye, normal), values.around.rgb);
-    return vec4(colour * mirrored, mirrored);
+    let colour = around_in_water(water, reflect(-to_eye, normal), values.around.rgb + values.above.rgb);
+    return vec4(mixed(colour) * mirrored, mirrored);
 }
 
 @fragment
@@ -347,8 +358,8 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let ground = ground_below(place, in.position, refract(-to_eye, normal, 1.0 / DENSE));
     let hidden = hides(water.shallow.a, water.above, ground.way);
     let colour = mix(water.shallow.rgb, water.deep.rgb, depth_of(water.above, ground.way));
-    let light = light_on_level(values.around.rgb);
-    let lit = from_here(colour * light, place);
+    let light = light_on_level(values.around.rgb + values.above.rgb);
+    let lit = from_here(shown(by_power(colour) * light), place);
 
     // From far away one looks at the sides of waves that turn to the eye, and not along the water.
     let across = max(dot(normal, to_eye), 0.0);
@@ -357,16 +368,20 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let mirrored = share * at_shore;
     // A record can say that a part of what it mirrors is one colour of its own. The sun belongs to the other part.
     let image = mirrored_in(place, to_eye, surface, slope_right, slope_down, pixel);
-    let above = mix(from_here(water.mirror.rgb * light, place), image, water.below.w);
+    let above = mix(from_here(shown(by_power(water.mirror.rgb) * light), place), image, water.below.w);
     let sparks = glitter(in.world_position, in.position.xy, normal, to_eye, surface.unseen) * water.below.w;
-    let sparks_here = from_here(sparks, place) - from_here(vec3(0.0), place);
+    let sparks_here = added_behind_fog(sparks, place, view.world_position, values);
 
-    let seen = above * mirrored + sparks_here * at_shore + lit * hidden * (1.0 - mirrored);
+    let body = above * mirrored + lit * hidden * (1.0 - mirrored);
     let through = (1.0 - mirrored) * (1.0 - hidden);
     @if(BENDS) {
         let part = ground.pixel / vec2<f32>(textureDimensions(view_transmission_texture));
         let behind = textureSampleLevel(view_transmission_texture, view_transmission_sampler, part, 0.0).rgb;
-        return vec4(seen + behind * through, 1.0);
+        return vec4(body + sparks_here * at_shore + behind * through, 1.0);
     }
-    return vec4(seen, 1.0 - through);
+    let hides = 1.0 - through;
+    // What the sun and the moon add on the waves hides nothing of what is behind it, so it is not divided by the share that the
+    // water hides. It would be lost where the water hides nothing, as it is when a record says that it mirrors all of the light
+    // from the side.
+    return vec4(mixed(body / max(hides, 1.0e-4)) * hides + mixed(sparks_here * at_shore), hides);
 }

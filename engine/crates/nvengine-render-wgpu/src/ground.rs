@@ -14,13 +14,12 @@ use std::collections::HashMap;
 
 use bevy::app::{App, Update};
 use bevy::asset::{Asset, Assets, Handle, RenderAssetUsages, uuid_handle};
-use bevy::color::{ColorToComponents, LinearRgba, Srgba};
 use bevy::ecs::entity::Entity;
 use bevy::ecs::resource::Resource;
 use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::system::{Commands, Local, ParamSet, Res, ResMut};
 use bevy::image::{Image, ImageAddressMode, ImageSampler, ImageSamplerDescriptor};
-use bevy::math::Vec4;
+use bevy::math::{Vec3, Vec4};
 use bevy::mesh::{Indices, Mesh, Mesh3d, MeshVertexBufferLayoutRef, PrimitiveTopology};
 use bevy::pbr::{
     ExtendedMaterial, MaterialExtension, MaterialExtensionKey, MaterialExtensionPipeline,
@@ -38,9 +37,11 @@ use bevy::shader::{Shader, ShaderRef};
 use nvengine_assets::{AssetLoader, TextureKind};
 use nvengine_looks::{Line, add_line};
 use nvengine_loop::Stage;
-use nvengine_render::{CellId, GroundState, LandTexture, LayerState, QuarterState};
+use nvengine_render::{
+    CellId, GroundState, LandTexture, LayerState, QuarterState, light_of_number,
+};
 use nvengine_settings::{SettingDef, SettingKey, Settings, declare};
-use nvengine_wgpu_seam::{ViewBuffer, normals};
+use nvengine_wgpu_seam::{ROOFS, ViewBuffer, WALLS, normals};
 
 use crate::backend::{Inbox, WgpuBackend};
 use crate::surface;
@@ -73,9 +74,9 @@ pub type GroundMaterial = ExtendedMaterial<StandardMaterial, Cover>;
 #[derive(Asset, TypePath, AsBindGroup, Debug, Clone)]
 #[cfg_attr(
     not(target_vendor = "apple"),
-    bindless(index_table(range(100..125), binding(125)))
+    bindless(index_table(range(100..126), binding(126)))
 )]
-#[data(115, Shines, binding_array(126))]
+#[data(115, Shines, binding_array(127))]
 #[bind_group_data(CoverKey)]
 pub struct Cover {
     /// How every texture of the ground is read. Only its sampler is used: one for all of them, because some graphics
@@ -111,10 +112,20 @@ pub struct Cover {
     /// The values of the view.
     #[cfg_attr(
         not(target_vendor = "apple"),
-        storage(114, read_only, binding_array(127))
+        storage(114, read_only, binding_array(128))
     )]
     #[cfg_attr(target_vendor = "apple", storage(114, read_only))]
     values: Handle<ShaderBuffer>,
+    /// What is under a roof, and stays dry.
+    #[cfg_attr(
+        not(target_vendor = "apple"),
+        storage(125, read_only, binding_array(129))
+    )]
+    #[cfg_attr(target_vendor = "apple", storage(125, read_only))]
+    roofs: Handle<ShaderBuffer>,
+    /// Where the light of lamps ends.
+    #[storage(55, read_only)]
+    walls: Handle<ShaderBuffer>,
     /// What the records say. A file without a gloss is found when the graphics card has it.
     shines: Shines,
     /// The directions of each texture, with the gloss in the alpha. One without them has no picture here, and its shine says
@@ -368,9 +379,9 @@ fn mesh(ground: &GroundState, quarter: usize) -> Mesh {
         places.push(point.place.to_array());
         normals.push(point.normal.to_array());
         uv.push([along(x) * TIMES, (1.0 - along(y)) * TIMES]);
-        let [red, green, blue] = point.colour;
-        let colour = LinearRgba::from(Srgba::rgb_u8(red, green, blue));
-        colours.push(colour.to_f32_array());
+        // The colours of the textures are multiplied by it: `numbers.wesl` of the seam.
+        let number = Vec3::from_array(point.colour.map(f32::from)) / 255.0;
+        colours.push(light_of_number(number).extend(1.0).to_array());
     }
     let triangles = GroundState::triangles().into_flattened();
     Mesh::new(
@@ -439,6 +450,8 @@ fn cover(
         opacity_0: opacity_0.unwrap_or_else(|| laid.nothing.clone()),
         opacity_4: opacity_4.unwrap_or_else(|| laid.nothing.clone()),
         values: values.0.clone(),
+        roofs: ROOFS,
+        walls: WALLS,
         shines: Shines::new(quarter, laid.strength),
         base_way,
         way_0,

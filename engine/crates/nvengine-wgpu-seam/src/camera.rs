@@ -16,6 +16,12 @@ use bevy::ecs::world::Ref;
 // state: presentation
 pub struct SceneCamera;
 
+/// The mark of a second camera that stands near the one of the scene and looks the same way, as that of a mirror image does. It has
+/// no maps of the sun's shadows of its own, but looks into those of the scene.
+#[derive(Component, Debug, Clone, Copy, Default)]
+// state: presentation
+pub struct SharesShadows;
+
 /// What the parts need of the camera. It costs time and memory, so nothing of it is there until a part asks.
 ///
 /// A part sets what it needs to true when its plugin is built, and never anything to false, because another part may need

@@ -63,7 +63,8 @@ pub(crate) fn material(part: &ModelPart) -> Material {
         // Claims C27 and C39.
         let glossy = shader.kind.is_lit() && shader.flags.has(ShaderFlag::SPECULAR);
         material.gloss = (glossy && is_on(surface.specular, true)).then(|| Gloss {
-            colour: linear(colours.specular),
+            // Some models have 255 where 1 is meant.
+            colour: linear(colours.specular.map(|part| part.clamp(0.0, 1.0))),
             sharpness: colours.glossiness,
         });
         material.vertices = part.colours.is_some().then(|| VertexUse {
@@ -71,7 +72,10 @@ pub(crate) fn material(part: &ModelPart) -> Material {
                 .vertex_colours
                 .and_then(surface::VertexColours::role)
                 .unwrap_or(VertexRole::Light),
-            alpha: shader.flags.has(ShaderFlag::VERTEX_ALPHA),
+            // The models of the sky do not have the flag, and their corners say where a cloud ends: claims C41 and C42 of
+            // `specs/weather/weather-climate-and-day.md`.
+            alpha: shader.flags.has(ShaderFlag::VERTEX_ALPHA)
+                || matches!(shader.kind, ShaderKind::Sky(..)),
         });
         material.textures = textures(shader, part);
     }
@@ -199,7 +203,9 @@ fn by_shader(material: &mut Material, shader: &Shader) {
     } else {
         None
     };
+    // Claim C53.
     if let ShaderKind::NoLighting(_, fade) = shader.kind
+        && flags.has(ShaderFlag::FADES_BY_ANGLE)
         && fade.is_there()
     {
         material.fade = Some(Fade {
@@ -400,6 +406,23 @@ mod tests {
     }
 
     #[test]
+    fn a_spot_of_light_is_not_brighter_than_white() {
+        let gloss = |specular| {
+            let kind = ShaderKind::Lighting(Lighting::default());
+            with(&[ShaderFlag::SPECULAR], kind, |surface| {
+                surface.material = Some(surface::Material {
+                    specular,
+                    ..surface::Material::default()
+                });
+            })
+            .gloss
+        };
+        assert_eq!(gloss([255.0; 3]), gloss([1.0; 3]));
+        assert_eq!(gloss([255.0, 0.5, -1.0]), gloss([1.0, 0.5, 0.0]));
+        assert_ne!(gloss([0.5; 3]), gloss([1.0; 3]));
+    }
+
+    #[test]
     fn the_properties_give_the_rest() {
         let kind = ShaderKind::Lighting(Lighting::default());
         let material = with(&[ShaderFlag::SPECULAR], kind, |surface| {
@@ -501,7 +524,8 @@ mod tests {
             stop_alpha: 0.0,
             ..surface::Fade::default()
         };
-        let unlit = of(ShaderKind::NoLighting(edges, fade));
+        let falls = |kind| with(&[ShaderFlag::FADES_BY_ANGLE], kind, |_| {});
+        let unlit = falls(ShaderKind::NoLighting(edges, fade));
         let expected = Fade {
             cosines: [1.0, 0.0],
             alphas: [1.0, 0.0],
@@ -511,7 +535,9 @@ mod tests {
             (Shading::Unlit, Some(expected))
         );
         let without = ShaderKind::NoLighting(edges, surface::Fade::default());
-        assert_eq!(of(without).fade, None);
+        assert_eq!(falls(without).fade, None);
+        // Most signs have such numbers and no flag for them, and stay as they are when they are seen from the side.
+        assert_eq!(of(ShaderKind::NoLighting(edges, fade)).fade, None);
     }
 
     #[test]

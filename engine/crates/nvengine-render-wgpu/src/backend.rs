@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use bevy::math::Vec3;
-use nvengine_render::place::{LampState, SourceId};
+use nvengine_render::place::{CloudsState, DomeState, FallsState, LampState, SourceId};
 use nvengine_render::{
     CameraState, CellId, FigureState, GroundState, InstanceId, LightState, MaterialModel,
     MeshState, RenderBackend, RenderCaps, SceneFrame, SkyState,
@@ -41,12 +41,20 @@ pub struct News {
     pub ground: BTreeMap<CellId, Option<Arc<GroundState>>>,
     /// The sky of the last frame.
     pub sky: Option<Arc<SkyState>>,
-    /// The last frame is in a room, where nothing of the sky is seen.
-    pub in_a_room: bool,
+    /// The sky of the original in the last frame.
+    pub dome: Option<DomeState>,
+    /// The clouds of the last frame.
+    pub clouds: Option<CloudsState>,
+    /// What falls in the last frame.
+    pub falls: Option<FallsState>,
     /// The light from one side in the last frame, and whether it throws shadows. Nothing under the plain sky.
     pub sun: Option<(LightState, bool)>,
+    /// How much the clouds spread that light over the whole sky, from 0 to 1.
+    pub spread: f32,
     /// The states of the lamps that are new or other, and nothing for those that are gone.
     pub lamps: BTreeMap<SourceId, Option<LampState>>,
+    /// The light that comes from the place, for the things that have one now or lost it.
+    pub glows: BTreeMap<InstanceId, Option<Vec3>>,
     /// What every surface shares in the last frame.
     pub view: ViewValues,
     /// The backend is switched off.
@@ -54,24 +62,39 @@ pub struct News {
 }
 
 impl News {
-    /// Takes the light of a frame.
+    /// Takes the light and the clouds of a frame.
     fn light(&mut self, frame: &SceneFrame) {
         let place = &frame.place;
         let sky = frame.sky.as_ref().map(|sky| sky.light);
-        // A place that has a light of its own and nothing above it is a room. Its light throws no shadow: claim C7 of
-        // `specs/light/rooms-and-lamps.md`, a `[hypothesis]`.
-        self.in_a_room = place.light.is_some() && place.dome.is_none();
-        let light = place.light.or(sky);
-        self.sun = light.map(|light| (light, !self.in_a_room));
         self.view = ViewValues::of(frame);
+        let light = place.light.or(sky);
+        // The light of a room throws no shadow: claim C7 of `specs/light/rooms-and-lamps.md`, a `[hypothesis]`.
+        self.sun = light.map(|light| (light, !self.view.is_a_room));
+        self.spread = match (&frame.sky, &place.dome) {
+            (_, Some(dome)) => dome.spread,
+            (Some(sky), None) if place.light.is_none() => sky.spread,
+            _ => 0.0,
+        };
         if place.light.is_none() {
             let sky = sky.map_or(Vec3::splat(light::SKY), |sky| sky.around);
             let flash = place.clouds.as_ref().map(|clouds| clouds.flash);
             self.view.around = sky * LightState::OF_A_SKY + flash.unwrap_or_default();
         }
+        if self.dome != place.dome {
+            self.dome.clone_from(&place.dome);
+        }
+        if self.clouds != place.clouds {
+            self.clouds.clone_from(&place.clouds);
+        }
+        if self.falls != place.falls {
+            self.falls.clone_from(&place.falls);
+        }
         let lamps = &place.lamps;
         let changes = lamps.changed().map(|id| (id, lamps.current(id).cloned()));
         self.lamps.extend(changes);
+        let glows = &place.glows;
+        let light = |id| glows.current(id).map(|glow| glow.colour);
+        self.glows.extend(glows.changed().map(|id| (id, light(id))));
     }
 }
 

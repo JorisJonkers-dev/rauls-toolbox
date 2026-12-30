@@ -47,6 +47,10 @@ const TESTS: &[(&str, fn())] = &[
         waves::the_sky_and_the_sun,
     ),
     (
+        "drawn::the_sun_shines_on_water_that_hides_nothing",
+        waves::the_sun_on_clear_water,
+    ),
+    (
         "drawn::the_path_of_the_moon_is_darker_than_the_moon",
         waves::the_path_of_the_moon,
     ),
@@ -63,6 +67,10 @@ const TESTS: &[(&str, fn())] = &[
         waves::from_a_file,
     ),
     (
+        "drawn::waves_far_away_do_not_repeat",
+        waves::that_do_not_repeat_far_away,
+    ),
+    (
         "drawn::a_post_is_mirrored_where_it_has_to_be",
         mirror::of_a_post,
     ),
@@ -74,14 +82,23 @@ const TESTS: &[(&str, fn())] = &[
         "drawn::people_are_mirrored_when_everything_is",
         mirror::of_people,
     ),
-    (
-        "drawn::shadows_are_mirrored_when_the_water_is_fine_enough",
-        mirror::of_a_shadow,
-    ),
+    ("drawn::shadows_are_mirrored", mirror::of_a_shadow),
     ("drawn::waves_bend_the_mirror_image", mirror::in_waves),
+    (
+        "drawn::water_behind_a_wall_has_no_mirror_image",
+        mirror::behind_a_wall,
+    ),
+    (
+        "drawn::after_a_quick_turn_the_mirror_image_is_there_at_once",
+        mirror::after_a_quick_turn,
+    ),
     (
         "drawn::many_things_in_one_pixel_of_the_mirror_image_are_mixed",
         mirror::of_a_fence_in_steep_waves,
+    ),
+    (
+        "drawn::a_fire_on_the_shore_makes_no_white_field_in_the_water",
+        mirror::of_a_fire_in_steep_waves,
     ),
     (
         "drawn::a_hill_takes_the_sun_out_of_the_water",
@@ -100,6 +117,10 @@ const TESTS: &[(&str, fn())] = &[
         below::from_below,
     ),
     (
+        "drawn::light_from_clouds_is_light_around_for_water",
+        below::under_clouds,
+    ),
+    (
         "drawn::far_water_is_seen_only_where_a_near_one_goes_on",
         below::far_away,
     ),
@@ -112,12 +133,20 @@ const TESTS: &[(&str, fn())] = &[
         cameras::in_half_the_size,
     ),
     (
-        "drawn::the_mirror_image_has_no_normals_and_no_movement",
-        cameras::with_the_normals_and_the_movement,
+        "drawn::the_mirror_image_has_no_depths_no_normals_and_no_movement",
+        cameras::with_all_that_a_part_needs,
     ),
     (
         "drawn::without_water_the_picture_is_the_same",
         village::without_water,
+    ),
+    (
+        "drawn::the_card_gets_all_sheets_of_water_ready_in_one_go",
+        village::in_one_go,
+    ),
+    (
+        "drawn::the_mirror_image_has_the_shadows_of_the_picture",
+        village::the_shadows_of_the_picture,
     ),
     (
         "drawn::the_mirror_image_takes_time_only_when_it_is_wanted",
