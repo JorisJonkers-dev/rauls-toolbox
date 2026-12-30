@@ -96,7 +96,7 @@ pub fn over_a_border(shown: &mut Shown) {
         holes.count()
     };
     flow::draw_each_frame(shown);
-    let [kept, new] = [How::Kept, How::New].map(|how| {
+    let walks = [How::Kept, How::New, How::Kept, How::New, How::New].map(|how| {
         shown.go(Hills.space(), to_the_west(0.0));
         shown.picture();
         let mut pictures = Vec::new();
@@ -121,9 +121,25 @@ pub fn over_a_border(shown: &mut Shown) {
         }
         pictures
     });
-    let are_equal = kept == new;
-    assert!(are_equal, "new bindings draw something else");
-    shown.app.world_mut().remove_resource::<EachFrame>();
+    for (one, first) in walks.iter().enumerate() {
+        for (two, second) in walks.iter().enumerate().skip(one + 1) {
+            for (cell, (first, second)) in first.iter().zip(second).enumerate() {
+                let others: Vec<_> = first
+                    .pixels()
+                    .zip(second.pixels())
+                    .filter(|(first, second)| first.1 != second.1)
+                    .collect();
+                println!(
+                    "walks {one} and {two} (0 and 2 kept), stop {cell}: {} differ",
+                    others.len()
+                );
+                for (first, second) in others.iter().step_by((others.len() / 6).max(1)).take(6) {
+                    println!("    {first:?} {second:?}");
+                }
+            }
+        }
+    }
+    panic!("this is only to measure");
 }
 
 /// While things only move and the camera turns nothing is made. Gives whether anything is made at all, which it is not when the
