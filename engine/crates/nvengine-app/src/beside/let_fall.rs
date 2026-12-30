@@ -15,6 +15,7 @@ use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::system::{Commands, Res};
 use bevy::ecs::world::World;
 use bevy::math::Vec3;
+use nvengine_actors::WishSystems;
 use nvengine_input::{
     Act, ActionChange, ActionDef, ActionId, Acts, InputContext, declare_actions, grant_here, send,
 };
@@ -60,8 +61,15 @@ impl Plugin for LetFallPlugin {
             });
         }
         // Whoever moves or uses something changes the game before.
-        let turn = let_fall.after(Stage::Input).after(use_it);
-        app.add_systems(Update, turn.before(Stage::Step));
+        // What the player wants to do to the one in front comes after his own wishes, and the demo key is one of them.
+        app.add_systems(
+            Update,
+            let_fall
+                .after(Stage::Input)
+                .after(WishSystems)
+                .after(use_it)
+                .before(Stage::Step),
+        );
     }
 }
 

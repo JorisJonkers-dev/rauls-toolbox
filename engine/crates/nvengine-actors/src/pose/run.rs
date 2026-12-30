@@ -34,7 +34,7 @@ use super::rests::{Rests, sit};
 use super::rig::Rig;
 use crate::bystander::Bystanders;
 use crate::eyes::leaps;
-use crate::limp::Limp;
+use crate::limp::{FallenBodies, Limp};
 use crate::own::{Me, see};
 use crate::person::{Person, PersonMirror, PlayedBy};
 use crate::settings::seconds_of_a_tick;
@@ -169,6 +169,7 @@ pub struct Movers<'w> {
     files: Res<'w, FilesOfPeople>,
     rests: Res<'w, Rests>,
     rigs: Res<'w, Rigs>,
+    fallen: Res<'w, FallenBodies>,
 }
 
 impl Movers<'_> {
@@ -266,7 +267,9 @@ pub fn go_on(
                 // Somebody who has other clothes now needs them at once.
                 let same = |posed: &Posed| Arc::ptr_eq(&posed.files, files);
                 let stays = posed.as_deref().is_some_and(same);
-                // Whoever fell down limp has their pose from there.
+                // Whoever fell down limp has their pose from there. Who falls off a chair has lost his seat in the same tick, and
+                // would stand for a frame.
+                let is_limp = is_limp || movers.fallen.has(person.0);
                 if !stays || (!is_limp && picture.can_show(feet.translation)) {
                     let now = Posed {
                         files: Arc::clone(files),
@@ -325,6 +328,7 @@ impl Plugin for PosePlugin {
         app.init_resource::<Me>()
             .init_resource::<Bystanders>()
             .init_resource::<CameraState>()
+            .init_resource::<FallenBodies>()
             .init_resource::<FilesOfPeople>()
             .init_resource::<Rests>()
             .init_resource::<Rigs>()

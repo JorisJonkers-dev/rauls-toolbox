@@ -15,6 +15,8 @@ use crate::{Thing, seconds_per_tick};
 mod energy;
 mod game;
 mod many_legs;
+mod off;
+mod posture;
 
 /// By how much a joint may be out of its limits, as a sine: 17 degrees, for the moment of a hard hit.
 const TURNED: f32 = 0.3;

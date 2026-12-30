@@ -23,7 +23,7 @@ impl Fallen {
     /// Whoever stands is a post for the mover, and that is thinner than a long creature: its head can be in the wall before
     /// it, or through it, and would hang there. So the way from the middle of the post, which is free, to each ball is looked
     /// at, and the body goes back by what the worst one is too far. What lies flat is no wall here, because the feet stand on
-    /// it.
+    /// it. What the body falls off is none either, because it is in that.
     pub fn finds_room(&mut self, limbs: &Limbs, stands: &Stands, solids: &[Arc<Solids>]) {
         let middle = Vector::from_array(stands.at) - Vector::from_array(self.origin);
         for _ in 0..TRIES {
@@ -50,9 +50,9 @@ impl Fallen {
         for (at, radius) in &balls {
             area.merge(&Aabb::new(*at - *radius, *at + *radius));
         }
-        let mut pieces = Vec::new();
+        let (mut pieces, mut own) = (Vec::new(), Vec::new());
         for solids in solids {
-            solids.near(self.origin, &area, &mut pieces);
+            solids.near_apart(self.origin, &area, self.off, [&mut pieces, &mut own]);
         }
         let mut worst = Vector::ZERO;
         for (at, radius) in balls {

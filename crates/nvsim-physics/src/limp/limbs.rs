@@ -575,6 +575,12 @@ fn apart(parts: &[Limb], joints: &[Joint]) -> Vec<[usize; 2]> {
     apart
 }
 
+/// The place of a bone, for somebody who is so many times as large as the skeleton.
+pub(super) fn place_of(bone: &Transform, size: f32) -> Pose {
+    let bone = pose(bone);
+    Pose::from_parts(bone.translation * size, bone.rotation)
+}
+
 fn pose(place: &Transform) -> Pose {
     let rows = place.rotation.map(Vector::from_array);
     let turn = Rotation::from_mat3(&Matrix::from_cols(rows[0], rows[1], rows[2]).transpose());

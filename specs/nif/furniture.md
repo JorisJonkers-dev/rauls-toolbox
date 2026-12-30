@@ -112,3 +112,4 @@ What was counted in the files is in the observation [furniture-marks](../observa
 - Whether the size of a placed chair makes the way of the animation longer. The first version makes the place of the mark longer and not the way.
 - What the bits from the last mark up to bit 29 say, and what a piece is with neither bit 30 nor bit 31.
 - Where somebody rests for whom the files have no way in. The first version leaves him standing at the mark.
+- Whether somebody else can have the mark on which somebody has died, and how the fall of the dead one begins. Request: [furniture-of-the-dead](../observations/furniture-of-the-dead.md).

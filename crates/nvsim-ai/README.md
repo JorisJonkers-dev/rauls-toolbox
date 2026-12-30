@@ -72,6 +72,8 @@ All but the last four are pure functions over plain data and know no store.
   looks again after 10 seconds.
 - **His pose** is the first one in the tree of the plugins whose conditions hold for him on this mark, so what a mod adds
   counts. Where he rests is the end of the animation with which one sits down there. Without a pose he stands at the mark.
+- **Whoever falls down limp loses the mark** with `stores::seats::leave`, which puts him nowhere. This crate does not know who
+  falls, so its caller says it, and whoever lies there has no task.
 - The event `sat_down` has the place, the pose, and every record of the tree about which nobody could say whether it holds.
 - Nobody sits down or gets up in the picture yet: he is on his feet in one tick and on the chair in the next. `Act` and the
   tree have what that needs.

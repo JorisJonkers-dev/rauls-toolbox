@@ -156,6 +156,7 @@ impl Around<PhysicsEvent> for Lies {
             room: false,
             stands: Stands::turned(Self::at(body), 0.0),
             limbs: Some(Arc::clone(&self.limbs)),
+            on: None,
         })
     }
 
