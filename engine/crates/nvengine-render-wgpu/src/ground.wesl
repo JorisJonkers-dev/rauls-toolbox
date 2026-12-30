@@ -141,7 +141,7 @@ fn material_of(in: VertexOutput) -> u32 {
 fn layer_of(material: u32, number: u32) -> u32 {
     let at = number - 100u;
     @if(BINDLESS)
-    return all_shines[numbers[material][15]].layers[at / 4u][at % 4u];
+    return all_shines[numbers[material][115u - FIRST]].layers[at / 4u][at % 4u];
     @else
     return shines.layers[at / 4u][at % 4u];
 }
@@ -348,7 +348,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     @else
     let now = values;
     @if(BINDLESS)
-    of_material = numbers[material][55u - FIRST];
+    of_material = numbers[material][58u - FIRST];
     var water = 0.0;
     if now.weather.x > 0.0 {
         water = wetted(&pbr_input, now.weather.x * open_above(material, in.world_position.xyz));
