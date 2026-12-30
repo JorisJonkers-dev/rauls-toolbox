@@ -106,7 +106,8 @@ jobs:
       fail-fast: true
       matrix:
         # Windows needs the most time to build and run the root tests, so they have three parts there. The engine
-        # draws in software there, and the queue gives up after 60 minutes, so it has two.
+        # draws in software there, one crate of it takes a quarter of an hour on its own, and the queue gives up
+        # after 60 minutes, so it has three parts too, and packages.js weighs the crates that draw by their time.
         include:
           - { os: ubuntu-latest, slice: { workspace: root, part: 1, parts: 2 } }
           - { os: ubuntu-latest, slice: { workspace: root, part: 2, parts: 2 } }
@@ -117,8 +118,9 @@ jobs:
           - { os: windows-latest, slice: { workspace: root, part: 1, parts: 3 } }
           - { os: windows-latest, slice: { workspace: root, part: 2, parts: 3 } }
           - { os: windows-latest, slice: { workspace: root, part: 3, parts: 3 } }
-          - { os: windows-latest, slice: { workspace: engine, part: 1, parts: 2 } }
-          - { os: windows-latest, slice: { workspace: engine, part: 2, parts: 2 } }
+          - { os: windows-latest, slice: { workspace: engine, part: 1, parts: 3 } }
+          - { os: windows-latest, slice: { workspace: engine, part: 2, parts: 3 } }
+          - { os: windows-latest, slice: { workspace: engine, part: 3, parts: 3 } }
           # The window itself: built with the front end on every system, and opened on Linux.
           - { os: ubuntu-latest, slice: { workspace: window } }
           - { os: macos-latest, slice: { workspace: window } }

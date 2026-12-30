@@ -4,7 +4,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { execFileSync } = require('node:child_process');
-const { cargoArguments, divide, namedPackages, unoptimised, OPTIMISED } = require('./packages.js');
+const { cargoArguments, divide, namedPackages, unoptimised, OPTIMISED, DRAWN, weight } = require('./packages.js');
 
 const pkg = (name, programs) => ({
   name,
@@ -83,4 +83,47 @@ test('the parts of this repository hold every package once', () => {
   }
   const dealt = [1, 2].flatMap((part) => names(cargoArguments(all, '', part, 2)));
   assert.deepEqual(dealt.sort(), all.packages.map((each) => each.name).sort());
+});
+
+/** The packages of the engine workspace, or null where there is no Cargo. */
+function realEngine() {
+  const read = ['metadata', '--no-deps', '--format-version', '1', '--locked', '--offline'];
+  try {
+    return JSON.parse(execFileSync('cargo', read, { cwd: 'engine', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore'] }));
+  } catch {
+    return null;
+  }
+}
+
+test('every crate in the table of the tests that draw is there', () => {
+  const there = realEngine()?.packages.map((each) => each.name) ?? [...DRAWN.keys()];
+  assert.deepEqual([...DRAWN.keys()].filter((name) => !there.includes(name)), []);
+});
+
+test('the crates that draw the most land in different parts', () => {
+  // Made-up metadata: three crates that draw much more than the rest of their workspace.
+  const heavy = [...DRAWN.keys()].slice(0, 3).map((name, at) => ({ name, targets: [{ kind: ['test'] }], at }));
+  const small = Array.from({ length: 6 }, (none, at) => ({ name: `small${at}`, targets: [{ kind: ['test'] }] }));
+  const dealt = divide([...heavy, ...small], 3);
+  for (const pkg of heavy) {
+    assert.equal(dealt.findIndex((part) => part.includes(pkg.name)), pkg.at);
+  }
+});
+
+test('the three parts of the engine of this repository weigh about the same, and each has a test that draws', () => {
+  const engine = realEngine();
+  if (!engine) {
+    return;
+  }
+  const parts = divide(engine.packages, 3).map((part) => ({
+    names: part,
+    weight: part.reduce((sum, name) => sum + weight(engine.packages.find((pkg) => pkg.name === name)), 0),
+  }));
+  const least = Math.min(...parts.map((part) => part.weight));
+  const most = Math.max(...parts.map((part) => part.weight));
+  assert.ok((most - least) / most < 1 / 3, `the parts weigh ${JSON.stringify(parts)}`);
+  // A name from the table of the tests that draw in every part, as `drawn.sh part` asks for.
+  for (const part of parts) {
+    assert.ok(part.names.some((name) => DRAWN.has(name)), `the part of ${part.names} draws nothing`);
+  }
 });
