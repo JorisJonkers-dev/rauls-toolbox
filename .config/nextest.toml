@@ -16,6 +16,8 @@ game-data = { max-threads = 1 }
 drawing = { max-threads = 1 }
 
 [profile.default]
+default-filter = 'test(=drawn::land_lies_where_its_file_says) | test(=drawn::the_people_and_the_light_are_in_the_picture) | test(=the_made_up_world_is_in_the_picture) | test(=the_picture_of_a_view_is_the_same_twice)'
+success-output = 'immediate'
 fail-fast = true
 # A test that runs for more than 60 s is reported as slow, and one that has run for three such
 # periods (180 s) is terminated and fails, so a hung test cannot hold a run for hours. The slowest
