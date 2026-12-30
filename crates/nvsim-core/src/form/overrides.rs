@@ -21,7 +21,7 @@ use super::{Form, FormKind, FormTable};
 use crate::event::Origin;
 use crate::hash::{HashState, Precision, StateHash};
 use crate::ids::Tick;
-use crate::store::Store;
+use crate::store::{Store, Written};
 
 /// A form that play can change, for a script function that sets a property of an object. Its kind is added with
 /// [`FormKinds::add_changeable`](super::FormKinds::add_changeable).
@@ -51,7 +51,7 @@ pub trait ChangeableForm: Form + HashState {
 }
 
 /// A changed form whose type is not known.
-pub(super) trait Changed: Any + Send + Sync {
+pub(crate) trait Changed: Any + Send + Sync {
     fn kind(&self) -> FormKind;
     fn hash_state(&self, hash: &mut StateHash);
     fn packed(&self, keys: SessionKeys<'_>) -> Result<Packed, SaveError>;
@@ -177,6 +177,16 @@ impl Overrides {
             forms.insert(id, Arc::new(form));
         }
         true
+    }
+
+    /// The forms that this tick changed or made as their plugins have them.
+    pub(crate) fn written_in(&self, tick: Tick) -> Vec<Written<Arc<dyn Changed>>> {
+        self.forms.written_in(tick)
+    }
+
+    /// Changes the same forms as in the state of which this is a copy.
+    pub(crate) fn write_again(&mut self, tick: Tick, written: &[Written<Arc<dyn Changed>>]) {
+        self.forms.write_again(tick, written);
     }
 
     /// Forgets which forms changed up to the end of `tick`.

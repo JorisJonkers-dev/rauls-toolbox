@@ -9,7 +9,7 @@
 #[cfg(feature = "counted")]
 mod counted;
 pub(crate) mod made;
-mod overrides;
+pub(crate) mod overrides;
 mod problem;
 mod record;
 mod table;

@@ -2,7 +2,7 @@
 
 //! [`Reads`]: the state, in a tick and between two ticks.
 
-use nvsim_core::{Change, Forms, SimWorld, Store, StoreKey, Tick};
+use nvsim_core::{Change, Forms, SimWorld, Store, StoreKey, Tick, WorldState};
 
 use crate::{Command, Event};
 
@@ -31,7 +31,7 @@ impl Reads for Change<'_, Event> {
     }
 }
 
-impl Reads for SimWorld<Command, Event> {
+impl Reads for WorldState<Event> {
     fn store<T: 'static>(&self, key: StoreKey<T>) -> &Store<T> {
         self.stores().get(key)
     }
@@ -42,5 +42,19 @@ impl Reads for SimWorld<Command, Event> {
 
     fn now(&self) -> Tick {
         self.tick()
+    }
+}
+
+impl Reads for SimWorld<Command, Event> {
+    fn store<T: 'static>(&self, key: StoreKey<T>) -> &Store<T> {
+        self.state().store(key)
+    }
+
+    fn forms(&self) -> Forms<'_> {
+        Reads::forms(self.state())
+    }
+
+    fn now(&self) -> Tick {
+        self.state().now()
     }
 }

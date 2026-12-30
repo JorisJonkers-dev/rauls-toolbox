@@ -87,7 +87,7 @@ pub mod stores {
     include!(concat!(env!("OUT_DIR"), "/stores.rs"));
 
     /// A store before the first tick, to put into it what a save says.
-    pub(crate) fn at_start<T: HashState + Send + Sync + 'static>(
+    pub(crate) fn at_start<T: Clone + HashState + Send + Sync + 'static>(
         stores: &mut Stores,
         key: StoreKey<T>,
     ) -> StoreMut<'_, T> {

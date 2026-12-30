@@ -2,7 +2,7 @@
 
 //! The one home of state: values by form, with a mark on everything that changed.
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::marker::PhantomData;
 use std::ops::Deref;
 
@@ -225,6 +225,57 @@ impl<T> Store<T> {
         let old = self.journal.partition_point(|entry| entry.tick <= tick);
         self.journal.drain(..old);
         self.gone.retain(|_, removed| *removed > tick);
+    }
+}
+
+/// What one tick made of one value, for a copy of the store.
+#[derive(Debug, Clone)]
+pub(crate) struct Written<T> {
+    id: FormId,
+    /// Whether the form had a value before the tick.
+    was_there: bool,
+    /// The value after the tick with its mark. Nothing when it was removed.
+    row: Option<Row<T>>,
+}
+
+impl<T: Clone> Store<T> {
+    /// What this tick made of every value that it wrote.
+    pub(crate) fn written_in(&self, tick: Tick) -> Vec<Written<T>> {
+        let from = self.journal.partition_point(|entry| entry.tick < tick);
+        let entries = self.journal.range(from..);
+        let of_the_tick = entries.take_while(|entry| entry.tick == tick);
+        let written = of_the_tick.map(|entry| Written {
+            id: entry.id,
+            was_there: entry.was_there,
+            row: self.rows.get(&entry.id).cloned(),
+        });
+        written.collect()
+    }
+
+    /// Writes the same as the store of which this is a copy wrote in this tick. The two are equal then, also in what they
+    /// say of the ticks before.
+    pub(crate) fn write_again(&mut self, tick: Tick, written: &[Written<T>]) {
+        // A copy that was made between two ticks can have a part of the next one, because of a repair.
+        let from = self.journal.partition_point(|entry| entry.tick < tick);
+        let known: BTreeSet<FormId> = self.journal.range(from..).map(|entry| entry.id).collect();
+        for Written { id, was_there, row } in written {
+            let (id, was_there) = (*id, *was_there);
+            if !known.contains(&id) {
+                self.journal.push_back(Entry {
+                    tick,
+                    id,
+                    was_there,
+                });
+            }
+            if let Some(row) = row {
+                self.gone.remove(&id);
+                self.rows.insert(id, row.clone());
+            } else {
+                self.gone.insert(id, tick);
+                self.rows.remove(&id);
+            }
+            self.latest = tick;
+        }
     }
 }
 
@@ -461,6 +512,36 @@ mod tests {
         store.at(Tick(5), &RULE).insert(form(2), 0);
         assert_eq!(store.changed_since(Tick(3)).changed, forms(&[2]));
         assert_eq!(store.changed_since(Tick(4)).added, forms(&[2]));
+    }
+
+    #[test]
+    fn what_a_tick_wrote_is_named_once_and_nothing_else_is() {
+        let mut store = five();
+        store.at(Tick(1), &RULE).insert(form(1), 1);
+        let before = store.clone();
+        let mut write = store.at(Tick(2), &RULE);
+        *write.get_mut(form(2)).unwrap() += 1;
+        *write.get_mut(form(2)).unwrap() += 1;
+        write.insert(form(7), 70);
+        write.remove(form(7));
+        write.remove(form(3));
+        store.at(Tick(3), &RULE).insert(form(4), 4);
+        let written = store.written_in(Tick(2));
+        let said = written.iter().map(|it| {
+            let value = it.row.as_ref().map(|row| row.value);
+            (it.id, it.was_there, value)
+        });
+        let expected = [
+            (form(2), true, Some(22)),
+            (form(7), false, None),
+            (form(3), true, None),
+        ];
+        assert_eq!(said.collect::<Vec<_>>(), expected);
+
+        let mut copy = before;
+        copy.write_again(Tick(2), &written);
+        copy.write_again(Tick(3), &store.written_in(Tick(3)));
+        assert_eq!(format!("{copy:?}"), format!("{store:?}"));
     }
 
     #[test]

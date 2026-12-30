@@ -10,9 +10,9 @@ use nvdata_resolve::FormId;
 use crate::event::EventSeq;
 use crate::form::Forms;
 use crate::ids::{StoreId, Tick};
+use crate::state::WorldState;
 use crate::store::{Seen, StoreKey};
 use crate::stores::Stores;
-use crate::world::SimWorld;
 
 /// A kind of row that a reader can subscribe to: which store it is made from, and how.
 ///
@@ -44,7 +44,7 @@ pub trait Projection: 'static {
 }
 
 /// The place of one reader: up to which tick of which world it was told. The reader keeps it and hands it in with
-/// every [`SimWorld::project`], so the world keeps no list of readers. Handed to another world, such as the one
+/// every [`WorldState::project`], so the world keeps no list of readers. Handed to another world, such as the one
 /// that a load made, it starts again with a full delivery.
 pub struct Subscription<P> {
     world: u64,
@@ -79,7 +79,7 @@ pub struct ProjectionDelta<R> {
     pub removed: Vec<FormId>,
 }
 
-impl<C, E> SimWorld<C, E> {
+impl<E> WorldState<E> {
     /// Starts a reader of one kind of row. The first delivery comes at once and holds everything.
     ///
     /// # Panics
@@ -100,7 +100,7 @@ impl<C, E> SimWorld<C, E> {
     ///
     /// # Panics
     ///
-    /// Panics like [`SimWorld::subscribe`].
+    /// Panics like [`WorldState::subscribe`].
     pub fn project<P: Projection>(
         &self,
         subscription: &mut Subscription<P>,
@@ -176,6 +176,7 @@ mod tests {
     use super::*;
     use crate::command::{CommandSource, Inbox};
     use crate::testing::{COUNTS, Happened, Order, form, from, world};
+    use crate::world::SimWorld;
     use proptest::prelude::*;
     use std::collections::BTreeMap;
     use std::sync::atomic::{AtomicUsize, Ordering};
@@ -697,7 +698,7 @@ mod tests {
             assert!(next.changed.is_empty() && next.added.is_empty());
             // Not even a list is made for the stores beside it.
             assert_eq!(
-                Noted::beside::<Bare>(world.stores(), Some(Tick(0)))
+                WorldState::<()>::beside::<Bare>(world.stores(), Some(Tick(0)))
                     .unwrap()
                     .capacity(),
                 0
