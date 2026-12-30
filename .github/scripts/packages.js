@@ -9,8 +9,9 @@
 // Cargo then builds only those packages, where `--workspace` with the same filterset would build every one and run a
 // few. Prints `none` when this part has nothing to do.
 //
-// The parts are chosen by the number of programs that a package builds for its tests, because that is what takes the
-// time: no compiler cache keeps them. The choice is the same on every runner.
+// The parts are chosen by the time that the tests take: a crate whose tests draw weighs its share of that time, and the
+// others by the number of programs that a package builds for its tests, because that is what takes the time: no compiler
+// cache keeps them. The choice is the same on every runner.
 //
 // `unoptimised` prints Cargo settings, for `--config`, that build our own crates without optimisation (docs/ci.md, "Our own
 // crates without optimisation"). It names each one, also those that the engine and the window take from `crates/`: Cargo
@@ -26,9 +27,21 @@ function namedPackages(filter) {
   return names.every(Boolean) ? names : null;
 }
 
-/** How many programs the tests of a package need: one for each target, and at least one. */
+// Crates whose tests draw, with their time on Windows as a weight. The unit is that of the program counts of the other
+// crates: one test program of an ordinary crate is about 5 s with its build, so the weight is the seconds divided by 5,
+// rounded. From a run of the merge queue on 30 December 2026.
+const DRAWN = new Map([
+  ['nvengine-wgpu-water', 180],
+  ['nvengine-wgpu-preview', 165],
+  ['nvengine-app', 125],
+  ['nvengine-render-wgpu', 125],
+  ['nvengine-wgpu-screen', 100],
+  ['nvengine-ui-bevy', 60],
+]);
+
+/** How long the tests of a package take, in units of one test program of an ordinary crate with its build. */
 function weight(pkg) {
-  return Math.max(1, pkg.targets.filter((target) => !target.kind.includes('custom-build')).length);
+  return DRAWN.get(pkg.name) ?? Math.max(1, pkg.targets.filter((target) => !target.kind.includes('custom-build')).length);
 }
 
 /** Deals the packages out, the largest first and each to the part with the least so far. */
@@ -78,7 +91,7 @@ function unoptimised(metadata) {
     ...ours.map((name) => `${name}.opt-level = ${OPTIMISED.includes(name) ? 1 : 0}`)].join('\n');
 }
 
-module.exports = { namedPackages, divide, cargoArguments, unoptimised, OPTIMISED };
+module.exports = { namedPackages, divide, cargoArguments, unoptimised, OPTIMISED, DRAWN, weight };
 
 if (require.main === module) {
   const args = process.argv.slice(2);
