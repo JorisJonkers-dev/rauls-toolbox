@@ -36,7 +36,11 @@ impl Shown {
         let world = self.app.world_mut();
         let mut needs = world.resource_mut::<CameraNeeds>();
         (needs.normals, needs.movement) = (both, both);
-        if !both {
+        if both {
+            // Turning the prepasses on needs their shaders, which may not be there yet. Turning
+            // them off goes back to the shaders that are already there.
+            self.settings_dirty = true;
+        } else {
             // A part that asked stays for as long as the program, so nothing else takes them away.
             let mut cameras = world.query_filtered::<Entity, With<SceneCamera>>();
             let camera = cameras.single(world).unwrap();
@@ -48,6 +52,8 @@ impl Shown {
     /// The pane with one of the two, when everything has been at rest for a while.
     fn pane(&mut self, shows: Shows) -> Picture {
         self.app.insert_resource(shows);
+        // The pane asks for its picture through a system, which may need a shader that is not there yet.
+        self.settings_dirty = true;
         self.picture()
     }
 
@@ -121,6 +127,12 @@ fn looks_alike(shown: &mut Shown, what: &str) {
     shown.ask(true);
     let both = shown.picture();
     shown.ask(false);
+    same_pixels(&plain, &both, what);
+}
+
+/// Whether two pictures are the same to the last bit, and something is in them.
+#[track_caller]
+fn same_pixels(plain: &Picture, both: &Picture, what: &str) {
     let differ = plain.pixels().zip(both.pixels());
     let differ = differ.filter(|(plain, both)| plain != both).count();
     assert_eq!(differ, 0, "pixels of {what}");
@@ -193,8 +205,12 @@ pub fn of_own_looks(shown: &mut Shown) {
     let [from, to] = [0.0, 0.05].map(|x| people::with_own_looks(HIGH + Vec3::X * x));
     people::show(shown, [from.0]);
     shown.app.insert_resource(Shows::Nothing);
-    looks_alike(shown, "hair of one person");
+    // The two pictures are asked for once, and stay on for the steps below.
+    shown.ask(false);
+    let plain = shown.picture();
     shown.ask(true);
+    let both = shown.picture();
+    same_pixels(&plain, &both, "hair of one person");
     let picture = shown.pane(Shows::Normals);
     let is = Shows::normal(pixel(&picture, seen(&camera, front(from.1))));
     assert!(is.distance(Vec3::Z) < 0.02, "{is}");
@@ -212,7 +228,8 @@ pub fn of_the_ground(shown: &mut Shown) {
     let _ = shown.pane(Shows::Movement(MOST));
     // Another ground comes, and the camera is where it was.
     shown.go(shapes::space(), camera);
-    for _ in 0..20 {
+    // Three frames are enough: the first with the new ground, and two to see that it stays at rest.
+    for _ in 0..3 {
         rests(&shown.moves(0));
     }
     let picture = shown.pane(Shows::Normals);
@@ -235,14 +252,19 @@ pub fn of_things(shown: &mut Shown) {
     surfaces::on_sheets(shown, |shown, camera, tiles| {
         shown.app.insert_resource(Shows::Nothing);
         specular(shown, true);
-        looks_alike(shown, "a sheet");
-        specular(shown, false);
+        // The two pictures are asked for once and stay on for the normals below.
+        shown.ask(false);
+        let plain = shown.picture();
         shown.ask(true);
+        let both = shown.picture();
+        same_pixels(&plain, &both, "a sheet");
+        specular(shown, false);
         let picture = shown.pane(Shows::Normals);
         for (at, way) in tiles {
             let is = Shows::normal(pixel(&picture, seen(camera, at)));
             assert!(is.distance(way) < 0.02, "{is} and not {way} at {at}");
         }
+        shown.ask(false);
     });
 }
 

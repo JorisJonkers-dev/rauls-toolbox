@@ -33,6 +33,7 @@ impl Shown {
     pub fn set(&mut self, name: &str, value: SettingValue) {
         let mut settings = self.app.world_mut().resource_mut::<Settings>();
         settings.set(name, value).unwrap();
+        self.settings_dirty = true;
     }
 
     pub fn real_sky(&mut self, on: bool) {
@@ -61,8 +62,9 @@ impl Shown {
     fn take_sky(&mut self) -> Arc<SkyState> {
         self.app.update();
         let sky = self.app.world().resource::<Sky>().0.clone();
+        // Turning the real sky off is taken into account by the next picture, which sees the
+        // changed setting and takes a frame without drawing before it draws.
         self.real_sky(false);
-        self.app.update();
         sky.unwrap()
     }
 }
