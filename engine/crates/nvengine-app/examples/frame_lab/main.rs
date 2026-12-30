@@ -33,7 +33,9 @@ mod tour;
 #[allow(dead_code, reason = "the walking program needs more of it")]
 mod views;
 
+mod allocator;
 mod compare;
+mod drawing;
 mod keeps;
 mod memory;
 mod pace;
@@ -53,6 +55,7 @@ use nvdiag_contract::stability::Outcome;
 use nvdiag_core::stability::{Limits, classify};
 use nvengine_render_wgpu::adapter;
 
+use allocator::Allocator;
 use folder::Town;
 use keeps::Keeps;
 use memory::Grows;
@@ -81,7 +84,9 @@ frame_lab soak ...                            the same for ten minutes: far ways
 A line of a suite: what the player does, a name, then where: --view <name> of a town, or
 --at <id> <x> <y> <z> --look <degrees> --hour <0 to 24>, all as `town_walk` has them. After that --seconds <number>. The player
 can stand, turn, walk (--speed <metres in a second>), menu, which opens and closes one, hours, which go by (--speed <hours in a
-second>), or come, which goes there from the place of the line before as through a door. What follows # is a remark.";
+second>), come, which goes there from the place of the line before as through a door, load, which saves and loads the game in the
+pause, begin, which goes to the first screen and begins a new game, or continue, which saves, goes to the first screen and
+continues there. What follows # is a remark.";
 
 fn main() -> ExitCode {
     let Some(words) = Words::of(std::env::args().skip(1)) else {
@@ -101,6 +106,11 @@ fn main() -> ExitCode {
 /// Whether the engine is as fast as it has to be.
 fn run(words: &Words) -> Result<bool, String> {
     let begins = Instant::now();
+    if words.is_soak()
+        && let Some(allocator) = Allocator::of(std::env::vars_os())
+    {
+        return Err(allocator.refuses());
+    }
     let card = adapter().ok_or("there is nothing to draw with: no graphics driver was found")?;
     let home = std::env::temp_dir().join("nvengine-frame-lab");
     std::fs::create_dir_all(&home).map_err(|error| format!("{}: {error}", home.display()))?;
@@ -143,6 +153,12 @@ fn plays(
         begins.elapsed().as_secs_f64()
     );
     println!("{}", load().unwrap_or_default());
+    let allocator = Allocator::of(std::env::vars_os()).map(|set| set.says());
+    if let Some(allocator) = &allocator {
+        println!(
+            "{allocator}, which a player does not have. It changes how long a game takes to begin, to load and to leave."
+        );
+    }
     let (all, grows) = measures(&mut trip, &steps, words)?;
     println!("\n{}", table::of_frames(&all));
     if let Some(room) = trip.room() {
@@ -152,11 +168,22 @@ fn plays(
     println!("{}", table::of_parts(&all));
     println!("{}", table::of_passes(&all));
     println!("{}", table::of_stutters(&all));
-    let is_good = judged(&trip, &all, keeps, scenario, &grows, words, begins)?;
+    println!("{}", table::of_waiting(&all));
+    let is_good = judged(
+        &trip,
+        &all,
+        keeps,
+        scenario,
+        &grows,
+        words,
+        allocator.as_deref(),
+        begins,
+    )?;
     Ok(is_good)
 }
 
 /// Compares the run with its baseline, says what it measured, and tells whether it was good enough to keep.
+#[expect(clippy::too_many_arguments, reason = "what a run is made of")]
 fn judged(
     trip: &Trip,
     all: &[Measured],
@@ -164,6 +191,7 @@ fn judged(
     scenario: &str,
     grows: &Grows,
     words: &Words,
+    allocator: Option<&str>,
     begins: Instant,
 ) -> Result<bool, String> {
     let warnings = keeps.warnings();
@@ -205,8 +233,10 @@ fn judged(
         .flatten()
         .collect();
     println!(
-        "{}; {}; {}; {} errors; {:.0} s",
+        "{}; {}; {}; {}; {}; {} errors; {:.0} s",
         loud.join("; "),
+        stopped(trip.stopped()),
+        allocator.map_or(String::new(), |allocator| format!("{allocator}; ")),
         grows.says(),
         before.map_or("no baseline".to_owned(), |all| compare::says(
             &all,
@@ -246,6 +276,16 @@ fn judged(
     Ok(is_good)
 }
 
+/// That the system had stopped the whole program for so many seconds. The watch cannot tell that from a program that gets no
+/// processor for a second, so nobody may miss it.
+fn stopped(seconds: f64) -> String {
+    if seconds > 0.0 {
+        format!("STOPPED for {seconds:.1} s, and those frames do not count; ")
+    } else {
+        String::new()
+    }
+}
+
 /// How busy the machine was in the last minute.
 fn load() -> Option<String> {
     let text = std::fs::read_to_string("/proc/loadavg").ok()?;
@@ -261,20 +301,24 @@ fn measures(
 ) -> Result<(Vec<Measured>, Grows), String> {
     let mut all: Vec<Measured> = Vec::new();
     let mut grows = Grows::default();
-    let begins = Instant::now();
+    let begins = trip.now();
     let long = f64::from(words.minutes.unwrap_or_default()) * 60.0;
     loop {
         for (at, step) in steps.iter().enumerate() {
             let went = Instant::now();
             let measured = trip.measures(step)?;
             eprintln!("{} took {:.1} s.", step.name, went.elapsed().as_secs_f64());
+            let [own, _] = measured.memory;
             match all.get_mut(at) {
                 Some(place) => place.adds(measured),
                 None => all.push(measured),
             }
+            if step.does.is_anew() {
+                grows.begins(&step.name, own, &all);
+            }
         }
         grows.adds(&all);
-        if begins.elapsed().as_secs_f64() >= long {
+        if trip.now() - begins >= long {
             break;
         }
     }

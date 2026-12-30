@@ -490,6 +490,7 @@ mod tests {
             passes: Vec::new(),
             stutters: vec![Stutter {
                 frame: Frame::new(0, 40.0, 20.0),
+                drawn: Frame::new(0, 40.0, 20.0),
                 usual: 2.0,
                 cause: Cause::Taken,
                 above: 10.0,

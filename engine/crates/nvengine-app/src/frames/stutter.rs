@@ -8,7 +8,7 @@
 use std::collections::VecDeque;
 use std::fmt;
 
-use super::clock::{Frame, Happens, Part};
+use super::clock::{Frame, Happens, Of, Part};
 use super::kernel::Counters;
 
 /// How many frames say what is usual.
@@ -91,6 +91,8 @@ impl Cause {
 pub struct Stutter {
     /// The frame.
     pub frame: Frame,
+    /// The frame whose picture the render world made meanwhile: the one before when it has a thread of its own, or the same one.
+    pub drawn: Frame,
     /// What a frame took at that time.
     pub usual: f64,
     /// Why it was late.
@@ -105,6 +107,17 @@ pub struct Stutter {
     pub before: Vec<(f64, Happens, u32)>,
     /// What the frames before it took, the newest last.
     pub last: Vec<f64>,
+}
+
+impl Stutter {
+    /// What a part took while the frame went on. Those of the render world are parts of the frame that it drew then.
+    #[must_use]
+    pub fn part(&self, part: Part) -> f64 {
+        match part.of() {
+            Of::Main => self.frame.part(part),
+            Of::Render => self.drawn.part(part),
+        }
+    }
 }
 
 /// What is usual, and the frames that say it.
@@ -238,6 +251,7 @@ impl Judge {
         };
         Stutter {
             frame,
+            drawn,
             usual: usual.took,
             cause,
             above: late,
@@ -431,5 +445,8 @@ mod tests {
         waits.took = 8.5;
         let stutter = judge.looks(waits, [Counters::default(); 2]).unwrap();
         assert_eq!(stutter.cause, Cause::Pipelines);
+        // Whoever looks where the time went finds it, although it is a part of another frame.
+        assert!((stutter.part(Part::Record) - 7.0).abs() < 1e-6);
+        assert!((stutter.part(Part::Waits) - 8.0).abs() < 1e-6);
     }
 }
