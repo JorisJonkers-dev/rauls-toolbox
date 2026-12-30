@@ -12,7 +12,9 @@ pub struct Limits {
     pub file_bytes: usize,
     /// Bytes of all files of the menu together, those that were read and left out counted too.
     pub all_bytes: usize,
-    /// Elements of the menu with all its files.
+    /// Elements of the menu with all its files. The first screen of New Vegas has 38,000 with the two mods for menus that most
+    /// players have, and twice as many are let through. Beyond that a file or a list of pieces is broken or a trap: it would hold
+    /// up the frame in which it is read and take memory for tiles that nobody can look at.
     pub elements: usize,
     /// How deep elements may lie in each other, counted through the files.
     pub depth: usize,
@@ -43,7 +45,7 @@ impl Default for Limits {
         Self {
             file_bytes: 2 << 20,
             all_bytes: 16 << 20,
-            elements: 20_000,
+            elements: 80_000,
             depth: 64,
             files: 1_000,
             nested: 8,

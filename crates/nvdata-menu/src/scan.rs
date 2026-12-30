@@ -26,6 +26,7 @@ pub(crate) enum Piece<'a> {
     Plain(&'a str),
 }
 
+#[derive(Clone)]
 pub(crate) struct Scanner<'a> {
     text: &'a str,
     at: usize,

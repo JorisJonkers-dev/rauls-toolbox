@@ -691,8 +691,8 @@ the original in their order.
 | A script names a path that is not there | The documented answer: a fixed number, and no message ([script/xnvse-ui](../../specs/script/xnvse-ui.md)) |
 | A film cannot be read | It is skipped |
 
-Limits of a menu file, as aims: 2 MiB for a file; 20,000 elements for a menu with all its files;
-64 levels of elements; 64 included files and 8 inside each other; 2,000 rows from one template;
+Limits of a menu file, as aims: 2 MiB for a file; 80,000 elements for a menu with all its files;
+64 levels of elements; 1,000 included files and 8 inside each other; 2,000 rows from one template;
 512 pictures; 200,000 steps for one settle. The limits of today for the tree of parts stay.
 
 Speed, as aims on the machine of the benchmarks: a settle of the display while playing, with 1,000

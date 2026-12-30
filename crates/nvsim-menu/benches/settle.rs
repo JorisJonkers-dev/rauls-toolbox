@@ -2,8 +2,8 @@
 
 //! Hand-run benchmark of the tiles: `cargo bench -p nvsim-menu --bench settle`.
 //!
-//! The display that the design has its aim for, 1,000 tiles of which 10 change in each frame, and the largest menu that
-//! the limits allow, 20,000 elements, with one value changed in each frame. Then what a menu costs when it is opened,
+//! The display that the design has its aim for, 1,000 tiles of which 10 change in each frame, and a menu of 20,000
+//! elements, as large as the wrist computer of a large menu mod, with one value changed in each frame. Then what a menu costs when it is opened,
 //! and a list as long as one may be, and the worst files that the limits let through. Each line gives the middle of the runs, what 99 of 100 stay below, and the longest
 //! one, which is often the machine doing something else. Not run in CI (docs/testing.md); the numbers in the README
 //! come from here.
@@ -149,7 +149,7 @@ fn main() {
         },
     );
 
-    let most = largest(Limits::default().elements);
+    let most = largest(20_000);
     frames(
         "a menu of 20,000 elements, one value set",
         &most,

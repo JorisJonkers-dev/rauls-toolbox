@@ -188,14 +188,14 @@ pub fn start(hand: Hand) -> MadeUpMenu {
         .put(heading(hand, "name"))
         .put(column)
         .put(Part::include("made up\\mods.xml"));
-    let mut binding = String::from("file = \"menus/made up/start.xml\"\n");
+    let mut binding = String::from("file = \"menus/made up/made_up_start.xml\"\n");
     binding += "\n[[part]]\npart = \"title\"\ntile = \"name\"\nneeded = false\nsets = { text = \"string\" }\n";
     for (part, id) in START {
         binding += &part_of(part, &format!("#{id}"));
     }
     MadeUpMenu {
         menu: "start",
-        file: "menus/made up/start.xml",
+        file: "menus/made up/made_up_start.xml",
         part,
         binding,
     }
@@ -227,13 +227,13 @@ pub fn pause(hand: Hand) -> MadeUpMenu {
         .put(shade)
         .put(column)
         .put(Part::include("made up\\mods.xml"));
-    let mut binding = String::from("file = \"menus/made up/pause.xml\"\n");
+    let mut binding = String::from("file = \"menus/made up/made_up_pause.xml\"\n");
     for (part, name) in PAUSE {
         binding += &part_of(part, &format!("bell ropes/{name}"));
     }
     MadeUpMenu {
         menu: "pause",
-        file: "menus/made up/pause.xml",
+        file: "menus/made up/made_up_pause.xml",
         part,
         binding,
     }
@@ -329,7 +329,7 @@ pub fn settings(hand: Hand) -> MadeUpMenu {
         .put(template("group", heading_row))
         .put(Part::include("made up\\mods.xml"));
     let binding = r##"
-file = "menus/made up/settings.xml"
+file = "menus/made up/made_up_settings.xml"
 around = "nothing"
 about = "help"
 
@@ -359,7 +359,7 @@ rows.text = { template = "group", sets = { text = "string" } }
 "##;
     MadeUpMenu {
         menu: "settings",
-        file: "menus/made up/settings.xml",
+        file: "menus/made up/made_up_settings.xml",
         part,
         binding: binding.trim_start().to_owned(),
     }
@@ -382,7 +382,7 @@ fn spare(name: &str, part: Part) -> Part {
 pub fn display(hand: Hand) -> MadeUpMenu {
     MadeUpMenu {
         menu: "display",
-        file: "menus/made up/display.xml",
+        file: "menus/made up/made_up_display.xml",
         part: tiles_of_the_display(hand),
         binding: binding_of_the_display(hand),
     }
@@ -460,7 +460,7 @@ fn binding_of_the_display(hand: Hand) -> String {
         Hand::Left => "",
     };
     format!(
-        r#"file = "menus/made up/display.xml"
+        r#"file = "menus/made up/made_up_display.xml"
 around = "nothing"
 only = true
 
@@ -486,44 +486,38 @@ down = {{ from = "middle", by = -16 }}
 [[put]]
 template = "water"
 into = "well"
-name = "water"
 gives = {{ x = 10, y = 40, width = 0 }}
 
 [[put]]
 template = "word"
 into = "well"
-name = "name"
 gives = {{ visible = 1 }}
 
 [[put]]
 template = "ring"
 into = "wind"
-name = "ring"
-gives = {{ filename = "made up\rope.dds" }}
+gives = {{ filename = "made up\\rope.dds" }}
 
 [[put]]
 template = "look"
 into = "eye"
-name = "shut"
 takes = {{ filename = "user0" }}
 
 [[put]]
 template = "look"
 into = "eye"
-name = "open"
 takes = {{ filename = "user1" }}
 
 [[put]]
 template = "word"
 into = "rope"
-name = "does"
 gives = {{ visible = 1 }}
 
 [[part]]
 part = "health"
 tile = "well"
 needed = false
-sets = {{ text = "name/string", amount = "water/width", most = 320, step = 8{fills} }}
+sets = {{ text = "word/string", amount = "water/width", most = 320, step = 8{fills} }}
 
 [[part]]
 part = "compass"
@@ -535,11 +529,11 @@ sets = {{ turns = {{ whole = 256, ahead = 20 }} }}
 part = "crosshair"
 tile = "eye"
 needed = false
-sets = {{ off = "shut/visible", usable = "open/visible", tint = "systemcolor" }}
+sets = {{ off = "look:0/visible", usable = "look:1/visible", tint = "systemcolor" }}
 
 [[part]]
 part = "use"
-tile = "rope/does"
+tile = "rope/word"
 needed = false
 sets = {{ text = "string", tint = "systemcolor" }}
 
@@ -787,14 +781,14 @@ fn wrist_stats(hand: Hand) -> MadeUpMenu {
     let part = slate("MadeUpFigures", 9101, pieces).with("_page", 0);
     MadeUpMenu {
         menu: "wrist stats",
-        file: "menus/made up/figures.xml",
+        file: "menus/made up/made_up_figures.xml",
         part,
         binding: binding_of_somebody(),
     }
 }
 
 fn binding_of_somebody() -> String {
-    let mut binding = slate_binding("menus/made up/figures.xml");
+    let mut binding = slate_binding("menus/made up/made_up_figures.xml");
     // Everything that says where something belongs comes before the first table.
     binding.insert_str(0, "about = \"slate/window/what it is for\"\n");
     for (number, name) in (0..).zip(OF_SOMEBODY) {
@@ -870,7 +864,7 @@ fn wrist_items(hand: Hand) -> MadeUpMenu {
             .works("visible", [Part::from("copy", "sibling(show)", "visible")]),
         heavy.with("visible", 0),
     ];
-    let mut binding = slate_binding("menus/made up/things.xml");
+    let mut binding = slate_binding("menus/made up/made_up_things.xml");
     binding += NAMES_BESIDE;
     binding += r##"
 [[part]]
@@ -911,7 +905,7 @@ width = 280
 "##;
     MadeUpMenu {
         menu: "wrist items",
-        file: "menus/made up/things.xml",
+        file: "menus/made up/made_up_things.xml",
         part: slate("MadeUpThings", 9102, pieces),
         binding,
     }
@@ -943,7 +937,7 @@ fn wrist_data(hand: Hand) -> MadeUpMenu {
         text_of_a_row("place", 3).with("x", 300).with("y", 20),
         shelf("lines", hand),
     ];
-    let mut binding = slate_binding("menus/made up/world.xml");
+    let mut binding = slate_binding("menus/made up/made_up_world.xml");
     binding += NAMES_BESIDE;
     binding += r#"
 [[part]]
@@ -979,7 +973,7 @@ width = 600
 "#;
     MadeUpMenu {
         menu: "wrist data",
-        file: "menus/made up/world.xml",
+        file: "menus/made up/made_up_world.xml",
         part: slate("MadeUpWorld", 9103, pieces),
         binding,
     }

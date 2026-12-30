@@ -48,6 +48,15 @@ fn together(mut places: Vec<Rect>) -> Vec<Rect> {
     all
 }
 
+/// Whether the ground of a place goes as far as what is read here. A text that only touches a list stands beside its ground.
+fn is_on(place: &Rect, read: &Rect) -> bool {
+    let [aside, above] = AROUND;
+    place.left - aside <= read.left
+        && place.top - above <= read.top
+        && place.right() + aside >= read.right()
+        && place.bottom() + above >= read.bottom()
+}
+
 /// What is read in a menu, for the ground behind it.
 pub struct Read<'a> {
     /// The lists that are shown, each with the marks beside it.
@@ -92,7 +101,7 @@ impl Face {
                 solid = solid.max(ground.solid);
                 *paint = ground.readable(*paint);
             }
-            if !is_there && is_dark {
+            if is_dark && !places.iter().any(|place| is_on(place, &rect)) {
                 others.push(rect);
             }
         };
@@ -149,5 +158,9 @@ mod tests {
         let mut all = together(vec![line(0.0), options, line(2.0), pages, line(1.0)]);
         all.sort_by(|one, other| one.left.total_cmp(&other.left));
         assert_eq!(all, [rect(80.0, 800.0, 860.0, 110.0), options, pages]);
+        // A line that begins far beside the list and only touches its lower end is not on its ground. A row of it is, also with
+        // letters that go a little beyond it.
+        assert!(!is_on(&options, &rect(80.0, 680.0, 860.0, 60.0)));
+        assert!(is_on(&options, &rect(475.0, 655.0, 400.0, 36.0)));
     }
 }

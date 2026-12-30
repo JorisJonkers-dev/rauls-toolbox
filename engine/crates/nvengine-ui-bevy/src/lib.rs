@@ -47,7 +47,7 @@ use nvengine_ui::PlayerId;
 
 pub use display::{Heading, OnDisplay};
 pub use engine_menus::{Playing, close_loading, open_pause, open_start, show_loading};
-pub use files::{BindingsOfMenus, ColoursOfTheGame, FontsOfTheGame};
+pub use files::{BindingsOfMenus, ColoursOfTheGame, FontsOfTheGame, PluginsOfTheGame};
 pub use free::{Fonts, Pictures};
 pub use keys::named as key_name;
 pub use load_menus::{close_load, open_load};

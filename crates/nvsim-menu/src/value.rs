@@ -4,7 +4,7 @@
 
 use std::cmp::Ordering;
 use std::fmt;
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 
 use nvdata_menu::{Operator, number};
 
@@ -93,8 +93,14 @@ impl From<bool> for Value {
 }
 
 impl Value {
-    /// Nothing: the standard value of most traits (C6).
+    /// The standard value of most traits of the format (C6).
     pub(crate) const ZERO: Self = Self::Number(0.0);
+
+    /// The empty text, which counts as 0 where a number is asked for: what a trait of the file's own is worth that nobody gave (C6).
+    pub(crate) fn nothing() -> Self {
+        static EMPTY: LazyLock<Arc<str>> = LazyLock::new(|| "".into());
+        Self::Text(Arc::clone(&EMPTY))
+    }
 
     /// The value as a number. A text counts as the number that it begins with, and as 0 when it begins with none; a
     /// word without a number counts as 0 `[hypothesis]`.
@@ -208,7 +214,7 @@ pub(crate) fn apply(
         Operator::Mul | Operator::Mult => number(|a, b| a * b),
         Operator::Div => number(|a, b| a / b),
         Operator::Mod => number(|a, b| a % b),
-        // These are written with a 0 behind them, which says nothing [hypothesis].
+        // What is written behind them says nothing [hypothesis]. One that comes first has its content as the value so far (C75).
         Operator::Floor => alone(f32::floor),
         Operator::Ceil => alone(f32::ceil),
         Operator::Round => alone(f32::round),

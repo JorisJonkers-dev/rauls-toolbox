@@ -138,6 +138,9 @@ pub enum Zoom {
     Fit,
     /// So many per cent of its own size; 0 hides it.
     Percent(f32),
+    /// The file does not say. A picture that is a file of its own is drawn in its own size then (C57), and one that is a part of
+    /// a larger one fills the tile (C77).
+    Unsaid,
 }
 
 /// A text in a tile `[documented]` (C15).
@@ -232,6 +235,31 @@ impl TileTree {
         self.tile(self.slot(tile)?).seen.as_ref()
     }
 
+    /// The words of a text, also of one that is hidden. Nothing for any other tile.
+    #[must_use]
+    pub fn words(&self, tile: TileId) -> Option<Words> {
+        let slot = self.slot(tile)?;
+        if self.tile(slot).kind != Object::Text {
+            return None;
+        }
+        match self.what(slot) {
+            What::Words(words) => Some(words),
+            _ => None,
+        }
+    }
+
+    /// Whether a tile is a text whose width or height another tile reads.
+    fn is_size_read(&self, slot: u32) -> bool {
+        let is_read = |name| {
+            let size = self.find_trait(slot, name);
+            size.is_some_and(|size| {
+                let mut users = self.users[self.users_of(size)].iter();
+                users.any(|user| self.traits[*user as usize].tile != slot)
+            })
+        };
+        self.tile(slot).kind == Object::Text && (is_read(WIDTH) || is_read(HEIGHT))
+    }
+
     /// The tiles that are seen, the one at the back first `[documented]` (C11): by their depth, and of two with one
     /// depth the one that stands first in the file, so that a tile lies above the one that it is in.
     #[must_use]
@@ -249,7 +277,10 @@ impl TileTree {
     /// Works out what is seen of the tiles whose traits changed, and of those in them.
     pub(crate) fn look(&mut self) {
         let mut stale = std::mem::take(&mut self.stale);
-        stale.retain(|slot| *slot >= MENU && self.tile(*slot).alive);
+        // What is in no tile is the screen, or another menu.
+        stale.retain(|slot| {
+            *slot == MENU || (self.tile(*slot).alive && self.tile(*slot).parent != NONE)
+        });
         stale.sort_unstable_by_key(|slot| self.tile(*slot).order);
         let mut next = Vec::new();
         for slot in stale {
@@ -273,6 +304,9 @@ impl TileTree {
         };
         let (seen, inside) = self.see(slot, around);
         let id = self.id(slot);
+        if seen.is_none() && self.is_size_read(slot) {
+            self.settled.hidden.push(id);
+        }
         let tile = &mut self.tiles[slot as usize];
         tile.stale = false;
         if tile.around != inside {
@@ -329,18 +363,19 @@ impl TileTree {
             inside.window = Some(cut.map_or(rect, |cut| cut.and(&rect)));
         }
         let own = [RED, GREEN, BLUE].map(|name| self.given(slot, name));
+        let own = own.map(|value| value.map_or(255, |value| byte(value.number())));
         match self.given(slot, SYSTEM_COLOR) {
             // A 0 names no colour, and ends that of the tile around [hypothesis].
             Some(Value::Number(0.0)) => inside.tint = None,
             Some(tint) => inside.tint = Some(tint.clone()),
             None => {}
         }
-        let of_its_own =
-            own.iter().any(Option::is_some) && self.given(slot, SYSTEM_COLOR).is_none();
+        // An element that copies these from one without a colour gets 255 for each, which names no colour (C76).
+        let of_its_own = own != [255; 3] && self.given(slot, SYSTEM_COLOR).is_none();
         let tint = match &inside.tint {
             // A colour of the file's own counts for more than one that comes from around [hypothesis].
             Some(tint) if !of_its_own => Tint::System(tint.clone()),
-            _ => Tint::Own(own.map(|value| value.map_or(255, |value| byte(value.number())))),
+            _ => Tint::Own(own),
         };
         let seen = Seen {
             rect,
@@ -364,10 +399,11 @@ impl TileTree {
             Object::Image | Object::HotRect => What::Picture(Picture {
                 file,
                 atlas: text(ATLAS),
-                zoom: match number(ZOOM) {
+                zoom: match self.given(slot, ZOOM).map(Value::number) {
+                    None => Zoom::Unsaid,
                     // Less than nothing can only be meant as the one number below it that has a meaning.
-                    zoom if zoom < 0.0 => Zoom::Fit,
-                    zoom => Zoom::Percent(zoom),
+                    Some(zoom) if zoom < 0.0 => Zoom::Fit,
+                    Some(zoom) => Zoom::Percent(zoom),
                 },
                 repeat: self.worth(slot, TILE).holds(),
                 from: [number(CROP_X), number(CROP_Y)],

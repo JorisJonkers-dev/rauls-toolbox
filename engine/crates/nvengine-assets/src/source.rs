@@ -131,6 +131,8 @@ pub struct AssetSource {
     vfs: Vfs,
     /// The folder of the game itself.
     game: Option<PathBuf>,
+    /// The names of the folders, the lowest priority first.
+    mods: Vec<String>,
     archives: HashMap<String, Opened>,
     refused: Vec<AssetProblem>,
 }
@@ -230,6 +232,11 @@ impl AssetSource {
         Self {
             vfs: builder.build(),
             game: layers.folders.first().map(|(_, root)| root.clone()),
+            mods: layers
+                .folders
+                .iter()
+                .map(|(name, _)| name.clone())
+                .collect(),
             archives,
             refused,
         }
@@ -251,6 +258,45 @@ impl AssetSource {
     /// folder.
     pub fn paths(&self) -> impl Iterator<Item = &VPath> {
         self.vfs.winners().map(|(path, _)| path)
+    }
+
+    /// The path of every file in this folder and deeper in it, in the order of the paths. The folder is in lower case, with a
+    /// slash at its end.
+    pub fn below(&self, folder: &str) -> impl Iterator<Item = &str> {
+        self.vfs.below(folder).map(|(path, _)| path.as_str())
+    }
+
+    /// The place of a mod in the order of the folders. The files that were written at run time come last.
+    #[must_use]
+    pub fn place_of(&self, mod_name: &str) -> usize {
+        let mut mods = self.mods.iter();
+        let place = mods.position(|name| name == mod_name);
+        place.unwrap_or(self.mods.len())
+    }
+
+    /// The mods that bring this file, in the order in which they count: that of the last one is used. What lies in the folder of
+    /// the game is not among them, and neither is an archive that a mod puts in the place of one of the game.
+    #[must_use]
+    pub fn mods_with(&self, path: &str) -> Vec<String> {
+        let game = self.game.as_deref();
+        let is_of_the_game = |copy: &Provider| match (self.archive_of(copy), &copy.disk_path) {
+            (Some(archive), _) => {
+                let name = archive.path.file_name();
+                name.zip(game)
+                    .is_some_and(|(name, game)| game.join(name).exists())
+            }
+            (None, Some(file)) => game.is_some_and(|game| file.starts_with(game)),
+            (None, None) => false,
+        };
+        let copies = self.vfs.providers(path).iter();
+        copies
+            .filter(|copy| !is_of_the_game(copy))
+            .map(|copy| {
+                let archive = self.archive_of(copy);
+                archive.map_or(&copy.source, |archive| &archive.from.mod_name)
+            })
+            .cloned()
+            .collect()
     }
 
     fn winner(&self, path: &str) -> Result<&Provider, AssetError> {
@@ -456,6 +502,36 @@ mod tests {
         ] {
             assert!(source.is_of_a_mod(file), "{file}");
         }
+    }
+
+    #[test]
+    fn the_mods_that_bring_a_file_are_named_with_the_one_that_counts_last() {
+        let dir = TempDir::new("assets-all-mods");
+        let menu = "menus/all.xml";
+        let game = folder(&dir, "Game", &[(menu, b"game")]);
+        let bells = folder(&dir, "Bells", &[("Menus/ALL.xml", b"bells")]);
+        let (packs, pots) = (folder(&dir, "Packs", &[]), folder(&dir, "Pots", &[]));
+        let written = folder(&dir, "Written", &[("menus/sub/own.xml", b"own")]).1;
+        archive(&game.1, "Misc.bsa", menu, b"game");
+        let archives = vec![
+            archive(&packs.1, "Packs.bsa", "menus/other.xml", b"packs"),
+            // It stands in the place of an archive of the game, as those of a game in another one do.
+            archive(&pots.1, "Misc.bsa", "menus/other.xml", b"pots"),
+        ];
+        let source = AssetSource::mount(&Layers {
+            folders: vec![game, bells, packs, pots],
+            archives,
+            overwrite: Some(written),
+        });
+        assert_eq!(source.mods_with(menu), ["Bells"]);
+        assert_eq!(source.mods_with("menus/other.xml"), ["Packs"]);
+        assert_eq!(source.mods_with("menus/nobody.xml"), [""; 0]);
+        let below: Vec<_> = source.below("menus/").collect();
+        assert_eq!(below, [menu, "menus/other.xml", "menus/sub/own.xml"]);
+        assert_eq!(source.below("menus/sub/").count(), 1);
+        assert_eq!(source.below("menu/").count(), 0);
+        let places = ["Bells", "Pots", "overwrite"].map(|of| source.place_of(of));
+        assert_eq!(places, [1, 3, 4]);
     }
 
     #[test]

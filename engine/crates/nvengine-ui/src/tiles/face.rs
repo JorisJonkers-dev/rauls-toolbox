@@ -196,17 +196,20 @@ fn words() -> HashMap<String, f32> {
     let words = WORDS
         .into_iter()
         .chain(buttons)
-        .chain([(FIRST_BUTTON, 1.0)]);
+        .chain([(FIRST_BUTTON, 1.0)])
+        .chain(draw::numbers_of_colours());
     words
         .map(|(word, number)| (word.to_owned(), number))
         .collect()
 }
 
 impl Face {
-    /// The tiles of a menu file, with the values that all menus of the game share.
+    /// The tiles of a menu file, with the values that all menus of the game share. `beside` says what another menu has: it gets
+    /// the name of that menu and of the value.
     pub fn new(
         doc: &MenuDoc,
         globals: Option<&MenuDoc>,
+        beside: &mut dyn FnMut(&str, &str) -> Option<Value>,
         binding: Arc<Binding>,
     ) -> Result<Self, TreeProblem> {
         let setup = Setup {
@@ -214,12 +217,14 @@ impl Face {
             fonts: (1..=u16::from(u8::MAX)).collect(),
             ..Setup::default()
         };
-        let mut tree = TileTree::build(doc, &setup)?;
+        let mut tree = TileTree::build_with(doc, globals, &setup)?;
         for (name, value) in OF_THE_SCREEN {
             tree.set_of_the_screen(name, value.into());
         }
-        if let Some(globals) = globals {
-            tree.share(globals)?;
+        for (menu, name) in tree.reads_beside() {
+            if let Some(value) = beside(&menu, &name) {
+                tree.set_beside(&menu, &name, value);
+            }
         }
         let (mut given, mut in_vain) = (Vec::new(), 0);
         for put in &binding.puts {
@@ -296,6 +301,11 @@ impl Face {
     /// What can be clicked and is no part of ours, as the last arrangement found it.
     pub fn added(&self) -> &[Added] {
         &self.added
+    }
+
+    /// What the menu itself has under this name, for another menu that reads it.
+    pub fn of_the_menu(&mut self, name: &str) -> Option<Value> {
+        self.tree.value(self.tree.menu(), name)
     }
 
     /// Gives the tiles the values of the parts, makes the rows of the lists, and works everything out.
@@ -597,12 +607,18 @@ impl Face {
         for _ in 0..ROUNDS {
             let Settled {
                 changed,
+                hidden,
                 unfinished,
                 ..
             } = self.tree.settle();
             let mut again = unfinished;
             for &tile in &changed {
                 again |= self.measure(tile, art);
+            }
+            for tile in hidden {
+                if let Some(words) = self.tree.words(tile) {
+                    again |= self.measure_words(tile, &words, art);
+                }
             }
             again |= self.give_again();
             all.extend(changed);
@@ -631,22 +647,10 @@ impl Face {
         };
         match &seen.what {
             What::Words(words) => {
-                let is = [seen.rect.width, seen.rect.height];
-                let font = art.font(words.font);
-                let [wide, high] = letters::extent(words, font.as_deref());
-                let mut again = false;
-                for (name, is, size) in [("width", is[0], wide), ("height", is[1], high)] {
-                    // The file can say it by itself.
-                    let is_ours = self.measured.contains(&(tile, name))
-                        || self.tree.value(tile, name).is_none();
-                    if is_ours && (is - size).abs() > 0.01 {
-                        self.measured.insert((tile, name));
-                        again |= self.tree.set(tile, name, size.into());
-                    }
-                }
-                again
+                let words = words.clone();
+                self.measure_words(tile, &words, art)
             }
-            What::Picture(picture) if matches!(picture.zoom, Zoom::Percent(_)) => {
+            What::Picture(picture) if picture.zoom != Zoom::Fit => {
                 let Some(size) = art.size(picture) else {
                     return false;
                 };
@@ -659,6 +663,24 @@ impl Face {
             }
             _ => false,
         }
+    }
+
+    /// Tells a text how large it is, and says whether that is new to it.
+    fn measure_words(&mut self, tile: TileId, words: &Words, art: &mut Art<'_>) -> bool {
+        let font = art.font(words.font);
+        let [wide, high] = letters::extent(words, font.as_deref());
+        let mut again = false;
+        for (name, size) in [("width", wide), ("height", high)] {
+            let given = self.tree.value(tile, name);
+            // The file can say it by itself.
+            let is_ours = given.is_none() || self.measured.contains(&(tile, name));
+            let is = given.map_or(0.0, |given| given.number());
+            if is_ours && (is - size).abs() > 0.01 {
+                self.measured.insert((tile, name));
+                again |= self.tree.set(tile, name, size.into());
+            }
+        }
+        again
     }
 
     /// Puts rows that have no place of their own below each other, and moves those of a list that is scrolled.
@@ -830,10 +852,11 @@ impl Face {
     }
 }
 
-/// Makes a tile from a template, as the program of the game does. Nothing when the file has not what that needs.
+/// Makes a tile from a template, as the program of the game does. It keeps its name, because what a mod puts beside it in the
+/// template reads it by that. Nothing when the file has not what that needs.
 fn put_in(tree: &mut TileTree, put: &Put) -> Option<TileId> {
     let into = find::tile(tree, tree.menu(), &put.into)?;
-    let made = tree.row(&put.template, into, Some(&put.name)).ok()?;
+    let made = tree.row(&put.template, into, None).ok()?;
     for (to, from) in &put.takes {
         let (tile, name) = find::of_trait(tree, made, from)?;
         if let Some(value) = tree.value(tile, name) {
