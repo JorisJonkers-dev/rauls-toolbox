@@ -13,7 +13,7 @@
 //! | `batch.rs` | The particles of one system in the world, as the shader reads them |
 //! | `draw.rs` | The systems that are seen now, with what they share |
 //! | `material.rs`, `particles.wesl` | How they are drawn |
-//! | `settings.rs` | Particle density |
+//! | `settings.rs` | Particle density and soft particles |
 //!
 //! [`ParticlesPlugins`] is this crate's one plugin group. It comes after the plugins that draw, which bring the seam with them.
 
@@ -37,13 +37,12 @@ mod effects;
 use bevy::app::{App, Plugin, PluginGroup, PluginGroupBuilder, Update};
 use bevy::asset::embedded_asset;
 use bevy::ecs::schedule::IntoScheduleConfigs;
-use bevy::pbr::MaterialPlugin;
 use nvengine_assets::ConverterPlugin;
-use nvengine_wgpu_seam::PartSystems;
+use nvengine_wgpu_seam::{PartSystems, ReadyMaterialPlugin};
 
 pub use draw::Drawn;
 pub use file::Effects;
-pub use settings::PARTICLE_DENSITY;
+pub use settings::{PARTICLE_DENSITY, SOFT_PARTICLES};
 
 /// Draws the particles of the scene.
 #[derive(Debug, Clone, Copy, Default)]
@@ -53,7 +52,7 @@ impl Plugin for ParticlesPlugin {
     fn build(&self, app: &mut App) {
         settings::add(app);
         embedded_asset!(app, "particles.wesl");
-        app.add_plugins(MaterialPlugin::<material::ParticleMaterial>::default())
+        app.add_plugins(ReadyMaterialPlugin::<material::ParticleMaterial>::default())
             .add_plugins(ConverterPlugin::<file::EffectsConverter>::default())
             .init_resource::<Drawn>()
             .init_resource::<draw::Shared>()

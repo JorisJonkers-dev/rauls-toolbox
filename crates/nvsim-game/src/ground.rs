@@ -76,7 +76,7 @@ impl SimSystem<Event> for Looks {
 
 /// Which things, which people and which scripts are in which cell.
 #[derive(Debug, Default)]
-struct Index {
+pub struct Index {
     /// Up to the end of this tick everything is known. Nothing before the first look.
     seen: Option<Tick>,
     at: HashMap<FormId, CellKey>,
@@ -96,6 +96,8 @@ struct Residents {
     /// The solid things as the mover wants them, until one of them is different. It is cheap to compare a list with
     /// itself, so the mover gets the same one every tick.
     list: Option<Arc<[Thing]>>,
+    /// The doors that hold nobody. As long as none of the things is different it is the same one.
+    doors: Option<Arc<Solids>>,
 }
 
 /// In which lists of a cell a reference is. It follows from the forms, so it never changes.
@@ -175,20 +177,15 @@ impl Ground {
     pub fn forget_solids(&self) {
         let mut index = self.index();
         for cell in index.cells.values_mut() {
-            cell.list = None;
+            (cell.list, cell.doors) = (None, None);
         }
         index.ready.clear();
     }
 
-    /// Finds out anew who is where, which goes through everything that is placed. That is for a game that starts and for stores
-    /// that are others now, because they do not say what is different. No tick has to do it then. It is called between two
-    /// ticks.
-    pub fn begin_again(&self, now: &impl Reads) {
-        let mut index = self.index();
-        *index = Index::default();
-        index.look(now);
-        // Nothing more changes in the last tick, and after a load the stores remember nothing before its end.
-        index.seen = Some(now.now());
+    /// Goes on with who is where in stores that are others now, and gives back what it knew of those before. It is called
+    /// between two ticks.
+    pub fn begin_again(&self, index: Index) -> Index {
+        std::mem::replace(&mut *self.index(), index)
     }
 
     /// The people and the creatures in a cell who are switched on, players too, in the order of the ids.
@@ -236,8 +233,41 @@ impl Ground {
         }
     }
 
+    /// The doors in a cell that hold nobody, because they are only a way through a wall. They are drawn all the same. Nothing where
+    /// no thing is.
+    pub fn doors(&self, now: &impl Reads, cell: CellKey) -> Option<Arc<Solids>> {
+        let mut index = self.index();
+        let Residents { things, doors, .. } = index.cells.get_mut(&cell)?;
+        let doors = doors.get_or_insert_with(|| {
+            let ways = things.iter().filter(|id| is_way(now.forms(), **id));
+            let contents = Contents {
+                things: ways.filter_map(|id| self.any_thing(now, *id)).collect(),
+                land: None,
+            };
+            Arc::new(Solids::of(cell, contents))
+        });
+        Some(Arc::clone(doors))
+    }
+
+    /// The models that the things of this cell have and nobody has read yet. The doors that hold nobody count too.
+    pub fn unread(&self, now: &impl Reads, cell: CellKey) -> BTreeSet<Arc<str>> {
+        let index = self.index();
+        // With both lists all of them were read.
+        let is_known = |cell: &&Residents| cell.list.is_some() && cell.doors.is_some();
+        let residents = index.cells.get(&cell).filter(|cell| !is_known(cell));
+        let things = residents.into_iter().flat_map(|cell| &cell.things);
+        let models = things.filter_map(|id| Some(modelled(now, *id)?.1));
+        models.filter(|model| self.models.lacks(model)).collect()
+    }
+
     /// The thing for a body to bump into. Nothing for one that holds nobody.
     fn thing(&self, now: &impl Reads, id: FormId) -> Option<Thing> {
+        let holds = !is_way(now.forms(), id);
+        holds.then(|| self.any_thing(now, id)).flatten()
+    }
+
+    /// What is solid of a thing that is switched on.
+    fn any_thing(&self, now: &impl Reads, id: FormId) -> Option<Thing> {
         let forms = now.forms();
         let (position, model) = modelled(now, id)?;
         let solid = self.models.solid(&model)?;
@@ -250,17 +280,6 @@ impl Ground {
             high: solid.high,
             shapes: solid.shapes,
         })
-    }
-
-    /// The models that the things of this cell have and nobody has read yet, each once.
-    pub fn unread(&self, now: &impl Reads, cell: CellKey) -> Vec<String> {
-        let index = self.index();
-        // With a list all of them were read.
-        let residents = index.cells.get(&cell).filter(|cell| cell.list.is_none());
-        let things = residents.into_iter().flat_map(|cell| &cell.things);
-        let models = things.filter_map(|id| Some(modelled(now, *id)?.1.to_ascii_lowercase()));
-        let unread: BTreeSet<String> = models.filter(|model| self.models.lacks(model)).collect();
-        unread.into_iter().collect()
     }
 
     /// What the people of this cell need of the files to fall down, each on the place where they are now, and nobody has made
@@ -303,6 +322,16 @@ impl Ground {
 }
 
 impl Index {
+    /// Finds out who is where, which goes through everything that is placed. That is for a game that starts and for stores that
+    /// are others now, because they do not say what is different. No tick has to do it then.
+    pub fn of(now: &impl Reads) -> Self {
+        let mut index = Self::default();
+        index.look(now);
+        // Nothing more changes in the last tick, and after a load the stores remember nothing before its end.
+        index.seen = Some(now.now());
+        index
+    }
+
     fn look(&mut self, now: &impl Reads) {
         let changes = self.seen.map(|seen| {
             [
@@ -377,7 +406,7 @@ impl Residents {
             }
             Some(Kind::Thing) => {
                 self.things.insert(id);
-                self.list = None;
+                (self.list, self.doors) = (None, None);
             }
             None => {}
         }
@@ -393,7 +422,7 @@ impl Residents {
             }
             Some(Kind::Thing) => {
                 self.things.remove(&id);
-                self.list = None;
+                (self.list, self.doors) = (None, None);
             }
             None => {}
         }
@@ -403,6 +432,12 @@ impl Residents {
     }
 }
 
+/// Whether these are the same ones, and not only equal ones. Then nothing was put there, taken away or moved between them.
+pub fn are_same(one: &[Arc<Solids>], other: &[Arc<Solids>]) -> bool {
+    let mut pairs = one.iter().zip(other);
+    one.len() == other.len() && pairs.all(|(one, other)| Arc::ptr_eq(one, other))
+}
+
 /// The cell in which a reference is. One that is not in the world, or that is in no space, is in none.
 fn cell_of(now: &impl Reads, id: FormId) -> Option<CellKey> {
     let position = now.store(POSITIONS).get(id)?;
@@ -410,15 +445,14 @@ fn cell_of(now: &impl Reads, id: FormId) -> Option<CellKey> {
     cell_at(space, *position)
 }
 
-/// Where a thing is that can hold somebody, and its model. Nothing for one that is switched off, is a way through or has no
-/// model.
+/// Where a thing is, and its model. Nothing for one that is switched off or has no model. A way through counts too,
+/// for whoever asks where light ends: what holds nobody is sorted out by whoever asks.
 fn modelled(now: &impl Reads, id: FormId) -> Option<(Position, Arc<str>)> {
-    let forms = now.forms();
     let position = now.store(POSITIONS).get(id)?;
-    if !is_enabled(now.store(DISABLED), id) || is_way(forms, id) {
+    if !is_enabled(now.store(DISABLED), id) {
         return None;
     }
-    let model = ReferenceRow::row(id, position, forms).model?;
+    let model = ReferenceRow::row(id, position, now.forms()).model?;
     Some((*position, model))
 }
 

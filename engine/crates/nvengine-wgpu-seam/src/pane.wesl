@@ -10,6 +10,7 @@ import bevy_pbr::prepass::utils::prepass_motion_vector;
 import bevy_pbr::render::mesh_view_bindings::motion_vector_prepass_texture;
 @if(NORMAL_PREPASS)
 import nvengine_wgpu_seam::normals::stored::from_picture;
+import nvengine_wgpu_seam::mixture::mixture::mixed;
 
 /// How far the movement goes that is as bright as it gets, or 0 for the normals. The others are free.
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var<uniform> reach: vec4<f32>;
@@ -23,7 +24,7 @@ fn vertex(@location(0) corner: vec3<f32>) -> @builtin(position) vec4<f32> {
 fn as_shown(numbers: vec3<f32>) -> vec4<f32> {
     let low = numbers / 12.92;
     let high = pow((numbers + 0.055) / 1.055, vec3(2.4));
-    return vec4(select(high, low, numbers <= vec3(0.04045)), 1.0);
+    return vec4(mixed(select(high, low, numbers <= vec3(0.04045))), 1.0);
 }
 
 /// The colour of one sample of a pixel.

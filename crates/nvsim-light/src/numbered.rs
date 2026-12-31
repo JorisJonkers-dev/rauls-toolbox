@@ -115,7 +115,7 @@ fn whole_in(value: Option<&Value>) -> Option<i64> {
     }
 }
 
-fn wrong(subrecord: [u8; 4], reason: String) -> FormError {
+pub(crate) fn wrong(subrecord: [u8; 4], reason: String) -> FormError {
     FormError::Value { subrecord, reason }
 }
 

@@ -20,7 +20,9 @@ use bevy::ecs::hierarchy::ChildOf;
 use bevy::ecs::query::{Changed, Or};
 use bevy::ecs::resource::Resource;
 use bevy::ecs::schedule::IntoScheduleConfigs;
+use bevy::ecs::schedule::common_conditions::resource_exists;
 use bevy::ecs::system::{Commands, EntityCommands, Query, Res, ResMut};
+use bevy::image::Image;
 use bevy::math::Vec2;
 use bevy::text::{FontSize, Justify, LineBreak, LineHeight, TextColor, TextFont, TextLayout};
 use bevy::time::{Real, Time};
@@ -29,13 +31,14 @@ use bevy::ui::{
     BackgroundColor, BackgroundGradient, BorderColor, BoxShadow, ColorStop, ComputedNode,
     GlobalZIndex, LinearGradient, ScrollPosition, UiGlobalTransform, UiScale, UiSystems, Val, px,
 };
-use nvengine_assets::GameFiles;
+use nvengine_assets::{GameFiles, Loads};
 use nvengine_loop::Stage;
 use nvengine_ui::screens::settings;
 use nvengine_ui::{Owner, Places, Rect, Shown, Side, Theme, UiRenderer};
 
 use crate::OptionPreview;
 use crate::art::{self, Fitted};
+use crate::beforehand;
 use crate::display::{self, Heading, OnDisplay};
 use crate::free::{self, Fonts};
 use crate::letters::{self, Sheets};
@@ -104,10 +107,14 @@ pub fn add(app: &mut App) {
         .init_resource::<Sheets>()
         .init_resource::<OnDisplay>()
         .init_resource::<Heading>()
+        .init_resource::<beforehand::Kept>()
         .add_systems(
             Update,
             (
                 scale,
+                beforehand::load
+                    .run_if(resource_exists::<GameFiles>)
+                    .run_if(resource_exists::<Loads<Image>>),
                 show,
                 bring_up_to_date,
                 let_go,

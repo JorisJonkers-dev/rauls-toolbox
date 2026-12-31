@@ -11,16 +11,17 @@ Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-s
 | `PluginFiles`, `PluginProblem` | The plugins of a launch plan. `find` looks for their files, and `start` reads them and gives a simulation with everything that is wrong with a plugin. `nvengine check` uses it, and so will `play`. |
 | `PluginFiles::said`, `Records`, `Described` | What the plugins say for the player about things, people and places: names, values, weights, pictures and texts, what no list shows, and what the map of a land shows (`WorldMap`). The simulation has none of it, because nothing in it depends on one. It is read once, with the first game that starts |
 | `PluginFiles::for_a_session` | What is played, for a session: the game and its plugins with the digest of each file. It reads every plugin whole, so it is called when a session begins, on another thread, and never for a player alone. 1 GB takes 0.6 seconds on a Ryzen 7 5800X3D, 5 seconds without SHA-256 in the processor, and longer from a slow disk. |
-| `RunningGame` | Resource: the simulation in the hands of the engine. Put it in to start a game, take it out to end one. It sends commands, saves and loads. What a load did not find as it was left is in its `LoadReport` and in the run log. `load_without` goes on without damaged sections. `played` says which game it is, and `plugin_of` which plugin first had a form. |
+| `RunningGame` | Resource: the simulation in the hands of the engine. Put it in to start a game, take it out to end one, and let `ends` drop it on another thread. It sends commands, saves and loads. What a load did not find as it was left is in its `LoadReport` and in the run log. `loader` works out the state of a save on another thread, and `take_up` goes on from it. `load_without` goes on without damaged sections. `played` says which game it is, and `plugin_of` which plugin first had a form. |
 | `TICKS_PER_SECOND`, `MOST_TICKS_PER_FRAME` | The two settings of the clock |
-| `Saves`, `SaveFolder` | `Saves` is the resource that writes the game to the disk, lists what is there and loads it. `SaveFolder` is the seam `SaveStore` of `nvsim-save` over `nvbase-files` |
+| `Saves`, `SaveReader`, `SaveFolder` | `Saves` is the resource that writes the game to the disk, lists what is there and loads it. `Saves::reader` loads one on another thread, for a game that is not in the app yet, and for the one that runs with its `RunningGame::loader`. `SaveFolder` is the seam `SaveStore` of `nvsim-save` over `nvbase-files` |
+| `drop_beside` | Drops something on a thread of its own, such as a list of everything that is placed |
 | `follow`, `Deltas` | `follow` asks for one kind of row, and from then on the resource `Deltas` of that kind has what this frame changed |
 | `Frame` | Resource: how many ticks the frame made, how far it is between two ticks, the events, and the answers to commands |
 
 ## From a launch plan to a simulation
 
 - `nvdata-vfs` says which copy of a plugin wins. Only loose files count: no archive is opened for a plugin.
-- The models are looked for in the folders and in the archives of the plan, and handed to the simulation, so that things hold a body with their own shapes. A model is read when the first thing with it is near a player. An archive that cannot be read is left out with a line in the log, and a model that cannot be read with one in `Simulation::models`. The picks of asset groups in a plan do not count yet.
+- The models are looked for in the folders and in the archives of the plan, and handed to the simulation, so that things hold a body with their own shapes. They are read before anybody comes near them (see [Ahead of the ticks](#ahead-of-the-ticks)). An archive that cannot be read is left out with a line in the log, and a model that cannot be read with one in `Simulation::models`. The picks of asset groups in a plan do not count yet.
 - A plugin that no folder has is an error, because the plan does not fit the disk any more. Everything that is wrong inside a plugin is a `PluginProblem`, and the simulation starts without what it names.
 - The launch plan says which game is played. `PluginFiles::played` gives the row of the table in `nvplay-contract` for it, with everything that depends on the game.
 - A new game begins on the first day of that row. `Simulation::start_on` gets it, because `nvsim` does not know the table.
@@ -31,7 +32,17 @@ Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-s
 
 `Step` hands the wall time of the frame to the loop of the simulation, which makes the ticks that are due: none in a fast frame, several in a slow one, and never more than its clock allows. `Deltas` then has one delivery for every tick, the oldest first. It has a full one before them in the first frame of a game and after a load, also in a frame without a tick. When the game is gone, that one is full and empty, so whoever shows rows drops them all.
 
+A large game has a million references, and the picture would stand still for two seconds if their rows came in one frame. So `Deltas::start` has at most 2,000 rows of a kind, because that frame also drops the game before, and `Deltas::more` has at most 20,000 of the others in each frame after it, while the game goes on. No tick says anything of a form whose row has not come. `Deltas::all` goes through everything of a frame, and `Deltas::left` says how many rows are still to come. A test and a picture say how long a frame is, and get all rows at once.
+
 `Frame::fraction` is the time since the last tick in parts of a tick. What is drawn stands that far between the last two ticks, so a picture is one tick behind the simulation.
+
+## Ahead of the ticks
+
+A tick needs the models of the things around every player, what is solid there, and when somebody dies his skeleton. Whatever is missing it makes itself, which can take many times as long as the rest of the tick. So a thread with the name `ahead` makes it before (`src/ahead.rs`): one piece after another and the nearest first, as `NeededSoon` of [`nvsim-game`](../../../crates/nvsim-game/README.md) says. `RunningGame` asks for the next piece after the ticks of a frame.
+
+- **No tick waits for the thread, and none comes out differently without it.** `RunningGame::made_in_ticks` counts what the ticks had to make themselves.
+- Whoever sends the player to a place far away says so with `RunningGame::expect` before. The thread then makes that place first, 16 cells in each piece, and `is_ready` says when a tick can bring somebody there without making anything itself. `Journey` of [nvengine-app](../nvengine-app) waits for it behind the loading screen.
+- The first ticks after a start or a load come before the thread could make anything. The loading screen is there for as long.
 
 ## The clock
 

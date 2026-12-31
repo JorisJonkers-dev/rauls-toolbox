@@ -25,13 +25,13 @@ use bevy::app::{App, Plugin, PluginGroup, PluginGroupBuilder, Update};
 use bevy::ecs::schedule::{IntoScheduleConfigs, SystemSet};
 use nvengine_loop::Stage;
 
-pub use backend::{MaterialModel, OnTheCard, RenderBackend, RenderCaps, Renderer};
+pub use backend::{MaterialModel, OnTheCard, RenderBackend, RenderCaps, Renderer, StillToCome};
 pub use builder::{Scene, SceneStage};
 pub use figure::{
     FaceNumbers, FigureState, Figures, ModelChanges, PartsOf, PlainPart, Shape, SkinModel,
     SkinState,
 };
-pub use frame::{CameraState, InstanceId, MeshState, SceneFrame, Tracked};
+pub use frame::{CameraState, InstanceId, MeshState, RunningPictures, SceneFrame, Tracked};
 pub use ground::{
     CellId, DefaultGround, GroundPoint, GroundState, LandDirections, LandTexture, LayerState,
     QuarterState,
@@ -39,7 +39,7 @@ pub use ground::{
 pub use place::{Place, PlaceFrame};
 pub use sky::{
     AirState, LightState, MilkyWayState, MoonState, Sky, SkyState, StarState, StarlightState,
-    SunState,
+    SunState, light_of_number,
 };
 
 /// Makes the [`Scene`] of a frame out of the game, in [`Stage::Present`]. Whoever begins, ends or stops the game in that stage comes
@@ -58,9 +58,11 @@ impl Plugin for ScenePlugin {
             .init_resource::<DefaultGround>()
             .init_resource::<Figures>()
             .init_resource::<Place>()
+            .init_resource::<RunningPictures>()
             .init_resource::<Scene>()
             .init_resource::<Sky>()
             .init_resource::<Renderer>()
+            .init_resource::<StillToCome>()
             .configure_sets(Update, SceneSystems.in_set(Stage::Present))
             .add_systems(Update, present.in_set(SceneSystems));
     }

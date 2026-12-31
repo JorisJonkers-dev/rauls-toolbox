@@ -12,11 +12,12 @@ use parry3d::partitioning::{Bvh, BvhBuildStrategy};
 use parry3d::shape::{Cuboid, Triangle};
 
 use crate::cell::{CellKey, SIDE};
-use shapes::{FAR, Shapes};
+use shapes::{FAR, Kind, Shapes};
 
 mod hull;
 mod piece;
 pub(crate) mod shapes;
+pub(crate) mod sight;
 
 pub(crate) use hull::nearest_of_lines;
 #[cfg(test)]
@@ -203,16 +204,54 @@ impl Solids {
         found.sort_unstable();
         for at in 0..found.len() {
             let number = found[at];
-            let solid = &self.things[number as usize];
-            let is_apart = thing.is_some_and(|thing| solid.id == thing);
+            let is_apart = thing.is_some_and(|thing| self.things[number as usize].id == thing);
             let into = if is_apart { &mut *apart } else { &mut *into };
-            let pose = solid.seen_from(eye);
-            match &solid.form {
-                Form::Block { half, .. } => into.push(Piece::Block(pose, Cuboid::new(*half))),
-                Form::Shapes(shapes, size) => {
-                    shapes.near(&pose, *size, area, &mut found, into);
-                }
-            }
+            self.of_thing(number, eye, area, &mut found, into);
+        }
+    }
+
+    /// The same for one thing, by its number in the tree. `found` is only lent.
+    fn of_thing<'a>(
+        &'a self,
+        number: u32,
+        eye: [f32; 3],
+        area: &Aabb,
+        found: &mut Vec<u32>,
+        into: &mut Vec<Piece<'a>>,
+    ) {
+        let solid = &self.things[number as usize];
+        let pose = solid.seen_from(eye);
+        match &solid.form {
+            Form::Block { half, .. } => into.push(Piece::Block(pose, Cuboid::new(*half))),
+            Form::Shapes(shapes, size) => shapes.near((&pose, *size), area, |_| true, found, into),
+        }
+    }
+
+    /// Hands over every thing that may touch an area: the sides of its model, the shortest first, and those of its pieces that may
+    /// touch it. A thing without shapes of its own is not among them. `counts` says which kinds of shapes of which thing it is about.
+    fn things_near<'a>(
+        &'a self,
+        eye: [f32; 3],
+        area: &Aabb,
+        counts: impl Fn(FormId, Kind) -> bool,
+        mut take: impl FnMut([f32; 3], &mut Vec<Piece<'a>>),
+    ) {
+        let [west, south] = self.cell.corner();
+        let from_corner = Vector::new(eye[0] - west, eye[1] - south, eye[2]);
+        let here = area.translated(from_corner).loosened(1.0);
+        let (mut found, mut pieces) = (Vec::new(), Vec::new());
+        for number in self.tree.intersect_aabb(&here) {
+            let solid = &self.things[number as usize];
+            let Form::Shapes(shapes, size) = &solid.form else {
+                continue;
+            };
+            let counts = |kind| counts(solid.id, kind);
+            let place = (&solid.seen_from(eye), *size);
+            shapes.near(place, area, counts, &mut found, &mut pieces);
+            let mut sides = (shapes.bounds().extents() * *size).to_array();
+            sides.sort_by(f32::total_cmp);
+            take(sides, &mut pieces);
+            pieces.clear();
         }
     }
 
@@ -228,6 +267,29 @@ impl Solids {
         triangles
             .into_iter()
             .find_map(|triangle| height_at_zero(&triangle))
+    }
+
+    /// How high the highest thing is over a place on the map, seen from above. Nothing where no thing stands. The ground is no
+    /// thing.
+    ///
+    /// Whoever draws what comes from the sky asks it, such as rain that ends on a roof. No rule of the simulation does.
+    #[must_use]
+    pub fn top_of_things(&self, [x, y]: [f32; 2]) -> Option<f32> {
+        let [west, south] = self.cell.corner();
+        let line = |low: f32, high: f32| Aabb::new(Vector::Z * low, Vector::Z * high);
+        let here = line(-FAR, FAR).translated(Vector::new(x - west, y - south, 0.0));
+        let (mut found, mut pieces) = (Vec::new(), Vec::new());
+        for number in self.tree.intersect_aabb(&here) {
+            // The line is no longer than the thing is high. All of a leaning thing would be near an endless one.
+            let Some(leaf) = self.tree.leaf_node(number) else {
+                continue;
+            };
+            let bounds = leaf.aabb();
+            let line = line(bounds.mins.z, bounds.maxs.z);
+            self.of_thing(number, [x, y, 0.0], &line, &mut found, &mut pieces);
+        }
+        let tops = pieces.iter().filter_map(Piece::top_at_zero);
+        tops.reduce(f32::max)
     }
 
     fn ground(&self, eye: [f32; 3], here: &Aabb, area: &Aabb, into: &mut Vec<Piece<'_>>) {
@@ -354,7 +416,7 @@ fn square(along: f32) -> Option<u8> {
     (0.0..=SIDE).contains(&along).then(number)
 }
 
-/// How high a triangle is over the zero of its plane, when it is there.
+/// How high a triangle that faces up is over the zero of its plane, when it is there.
 fn height_at_zero(triangle: &Triangle) -> Option<f32> {
     let Triangle { a, b, c } = *triangle;
     // Twice the area, as seen from above, of the triangle that two corners make with the zero.
@@ -421,6 +483,60 @@ mod tests {
             })
         });
         assert_eq!(corners(&solids, [8320.0, -12_160.0, 50.0], 120.0), drawn);
+    }
+
+    /// Where the rain ends: on whatever is highest there, of each kind of shape, and not on the ground.
+    #[test]
+    fn the_top_of_things_is_that_of_the_highest_one() {
+        // A roof on a post, seen from above, with a ball and a leaning sheet beside it.
+        let roof = shapes(&[hull([-100.0, -100.0, 300.0], [100.0, 100.0, 310.0])]);
+        let ball = shapes(&[Form::Ball { radius: 50.0 }]);
+        let sheet = shapes(&[Form::Mesh {
+            points: vec![[0.0, 0.0, 0.0], [100.0, 0.0, 100.0], [0.0, 100.0, 0.0]],
+            // It lies on its face, and it is solid from both sides.
+            triangles: vec![[0, 2, 1]],
+            shell: 0.0,
+        }]);
+        let board = shapes(&[hull([-100.0, -100.0, 0.0], [100.0, 100.0, 10.0])]);
+        let half = std::f32::consts::FRAC_1_SQRT_2;
+        let leans = Thing {
+            turn: [
+                (0.5 - half / 2.0).sqrt(),
+                0.0,
+                0.0,
+                (0.5 + half / 2.0).sqrt(),
+            ],
+            ..shaped(5, [1000.0, 3000.0, 50.0], [0.0, 1.0], &board)
+        };
+        let things = [
+            block(1, [990.0, 990.0, 0.0], [1010.0, 1010.0, 300.0]),
+            shaped(2, [1000.0, 1000.0, 0.0], [0.0, 1.0], &roof),
+            shaped(3, [2000.0, 1000.0, 100.0], [0.0, 1.0], &ball),
+            shaped(4, [3000.0, 1000.0, 0.0], [0.0, 1.0], &sheet),
+            leans,
+        ];
+        let solids = solids([0, 0], Some(land(|_, _| 40.0)), &things);
+        let near = |at: [f32; 2], expected: f32| {
+            let top = solids.top_of_things(at).unwrap();
+            assert!((top - expected).abs() < 0.1, "{top} at {at:?}");
+        };
+        near([1000.0, 1000.0], 310.0);
+        near([1090.0, 910.0], 310.0);
+        near([2000.0, 1000.0], 150.0);
+        near([2030.0, 1000.0], 140.0);
+        near([3025.0, 1025.0], 25.0);
+        // The board leans by an eighth of a turn, and the way up through it is longer than it is thick.
+        near([1000.0, 3000.0], 50.0 + 10.0 / half);
+        near([1000.0, 3050.0], 100.0 + 10.0 / half);
+        // Beside the roof, beside the ball in the corner of its box, beside the sheet, and where nothing is.
+        for at in [
+            [1000.0, 880.0],
+            [2045.0, 1045.0],
+            [3075.0, 1075.0],
+            [500.0, 3000.0],
+        ] {
+            assert_eq!(solids.top_of_things(at), None, "{at:?}");
+        }
     }
 
     #[test]

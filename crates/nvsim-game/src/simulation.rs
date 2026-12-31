@@ -12,6 +12,7 @@ use nvdata_records::table::LoadedTable;
 use nvdata_resolve::{FormId, LoadOrder, PluginKey};
 use nvsim_actors::ActorCommand;
 use nvsim_actors::commands::use_;
+use nvsim_ai::Grounds;
 use nvsim_core::{
     Access, Change, CoreSection, FormProblem, FormTable, Forms, Grants, KindTwice, ModId, NoOrder,
     NoStore, Overrides, OverridesSection, Refusal, Schedule, SimLoop, SimSystem, SimWorld, Start,
@@ -22,9 +23,10 @@ use nvsim_script::FunctionTable;
 use nvsim_time::FirstDay;
 use nvsim_time::stores::clock::begin_on;
 
-use crate::ground::Ground;
-use crate::parts::{Given, Kept, Phase, Uses};
+use crate::ground::{Ground, Index};
+use crate::parts::{Given, Phase, Uses};
 use crate::rest::{self, rests};
+use crate::save::Loader;
 use crate::settings::Settings;
 use crate::{Command, Event, GameRules, GameTable, Models, Parts};
 
@@ -49,6 +51,31 @@ pub struct Setup<'a> {
     pub systems: Vec<Box<dyn SimSystem<Event>>>,
 }
 
+/// What a game read from its plugins. A new game with the same plugins begins from it without reading them
+/// ([`Simulation::start_again`]).
+///
+/// It exists because reading them takes seconds in a large game. Nothing in it changes while somebody plays, so any number of
+/// games share it, and a copy costs next to nothing.
+#[derive(Debug, Clone)]
+pub struct FromPlugins {
+    pub(crate) order: LoadOrder,
+    pub(crate) table: Arc<FormTable>,
+    /// The day on which a new game begins.
+    pub(crate) first_day: FirstDay,
+    /// The rules in which the games differ.
+    pub(crate) rules: GameRules,
+    /// The functions that the scripts of the plugins call by their numbers. They come from the program, and no game changes them.
+    pub(crate) functions: Arc<FunctionTable>,
+}
+
+/// What can be different in each new game with the same plugins. [`Setup`] says what each of it is.
+#[expect(missing_docs, reason = "the fields of the same name in `Setup` say it")]
+pub struct NewGame {
+    pub mods: Vec<ModId>,
+    pub grants: Grants,
+    pub systems: Vec<Box<dyn SimSystem<Event>>>,
+}
+
 /// The simulation of a game: every domain, with one state, one event log and one order of the systems.
 ///
 /// It exists so that everything that runs the simulation starts the same one: the engine, a server without a window
@@ -56,20 +83,14 @@ pub struct Setup<'a> {
 #[derive(Debug)]
 pub struct Simulation {
     pub(crate) sim: SimLoop<Command, Event>,
-    pub(crate) order: LoadOrder,
-    pub(crate) table: Arc<FormTable>,
-    /// The day on which a new game begins here. One that is loaded began on that of its save.
-    pub(crate) first_day: FirstDay,
-    /// The rules in which the games differ. One that is loaded goes on with these.
-    pub(crate) rules: GameRules,
-    /// For every domain the function that fills its stores, for a load.
-    pub(crate) stores: Vec<fn(&mut Start<'_>)>,
-    /// What every domain keeps in a save.
-    pub(crate) sections: Vec<Kept>,
+    /// What the game started from, for every load.
+    pub(crate) loader: Arc<Loader>,
     /// What the last load had no place for, as sections, under the header of this session. A new save starts from it.
     pub(crate) asleep: SaveFile,
     /// What holds a body, for the mover and for whoever asks how one would move.
     pub(crate) ground: Arc<Ground>,
+    /// Where people can walk.
+    pub(crate) paths: Arc<Grounds>,
 }
 
 impl Simulation {
@@ -87,7 +108,7 @@ impl Simulation {
     /// plugin can cause it.
     pub fn start<R: Read + Seek>(
         setup: Setup<'_>,
-        open: impl FnMut(&PluginKey) -> io::Result<R>,
+        open: impl Fn(&PluginKey) -> io::Result<R> + Sync,
     ) -> Result<(Self, Vec<FormProblem>), StartError> {
         Self::of(Parts::of_every_domain(), setup, open)
     }
@@ -101,7 +122,7 @@ impl Simulation {
     pub fn start_on<R: Read + Seek>(
         first_day: FirstDay,
         setup: Setup<'_>,
-        open: impl FnMut(&PluginKey) -> io::Result<R>,
+        open: impl Fn(&PluginKey) -> io::Result<R> + Sync,
     ) -> Result<(Self, Vec<FormProblem>), StartError> {
         let game = GameTable {
             first_day,
@@ -119,7 +140,7 @@ impl Simulation {
     pub fn start_as<R: Read + Seek>(
         game: &GameTable,
         setup: Setup<'_>,
-        open: impl FnMut(&PluginKey) -> io::Result<R>,
+        open: impl Fn(&PluginKey) -> io::Result<R> + Sync,
     ) -> Result<(Self, Vec<FormProblem>), StartError> {
         Self::begin(game, Parts::of_every_domain(), setup, open)
     }
@@ -134,7 +155,7 @@ impl Simulation {
     pub fn start_with<R: Read + Seek>(
         functions: FunctionTable,
         setup: Setup<'_>,
-        open: impl FnMut(&PluginKey) -> io::Result<R>,
+        open: impl Fn(&PluginKey) -> io::Result<R> + Sync,
     ) -> Result<(Self, Vec<FormProblem>), StartError> {
         let parts = Parts {
             functions,
@@ -143,20 +164,33 @@ impl Simulation {
         Self::of(parts, setup, open)
     }
 
+    /// The simulation before the first tick of another new game with the same plugins, which are those of a game that began
+    /// already ([`Simulation::plugins`]). No plugin is read. It is the same as a simulation from the plugins, and it shares
+    /// nothing that changes with the game before: that one can go on.
+    ///
+    /// The models know no files yet, as after a start ([`Simulation::with_models`]).
+    ///
+    /// # Errors
+    ///
+    /// Like [`Simulation::start`].
+    pub fn start_again(plugins: &FromPlugins, new: NewGame) -> Result<Self, StartError> {
+        Self::begin_with(plugins.clone(), Parts::of_every_domain(), new)
+    }
+
     /// The simulation of these parts, on the day of nobody.
     pub(crate) fn of<R: Read + Seek>(
         parts: Parts,
         setup: Setup<'_>,
-        open: impl FnMut(&PluginKey) -> io::Result<R>,
+        open: impl Fn(&PluginKey) -> io::Result<R> + Sync,
     ) -> Result<(Self, Vec<FormProblem>), StartError> {
         Self::begin(&GameTable::default(), parts, setup, open)
     }
 
     fn begin<R: Read + Seek>(
         game: &GameTable,
-        mut parts: Parts,
+        parts: Parts,
         setup: Setup<'_>,
-        mut open: impl FnMut(&PluginKey) -> io::Result<R>,
+        open: impl Fn(&PluginKey) -> io::Result<R> + Sync,
     ) -> Result<(Self, Vec<FormProblem>), StartError> {
         let Setup {
             order,
@@ -166,6 +200,37 @@ impl Simulation {
             grants,
             systems,
         } = setup;
+        let (table, mut problems) = FormTable::build(&parts.kinds, &order, records, schema, &open)?;
+        let mut settings = Settings::of_table(&game.settings);
+        settings.read(&order, records, open, &mut problems);
+        problems.sort_by_key(|problem| order.slot_of(&problem.plugin));
+        let plugins = FromPlugins {
+            order,
+            table: Arc::new(table),
+            first_day: game.first_day,
+            rules: GameRules::of(game, &settings),
+            functions: Arc::new(parts.functions.clone()),
+        };
+        let new = NewGame {
+            mods,
+            grants,
+            systems,
+        };
+        let simulation = Self::begin_with(plugins, parts, new)?;
+        Ok((simulation, problems))
+    }
+
+    /// The simulation of these parts, with the functions of what was read from the plugins.
+    fn begin_with(
+        plugins: FromPlugins,
+        mut parts: Parts,
+        new: NewGame,
+    ) -> Result<Self, StartError> {
+        let NewGame {
+            mods,
+            grants,
+            systems,
+        } = new;
         let mut names = BTreeSet::from([SectionId::CORE, SectionId::DAMAGED, OverridesSection::ID]);
         for section in &parts.sections {
             if !names.insert(section.id.clone()) {
@@ -173,59 +238,60 @@ impl Simulation {
             }
         }
         parts.sections.sort_by_key(|section| section.comes_last);
-        let (table, mut problems) =
-            FormTable::build(&parts.kinds, &order, records, schema, &mut open)?;
-        let mut settings = Settings::of_table(&game.settings);
-        settings.read(&order, records, open, &mut problems);
-        problems.sort_by_key(|problem| order.slot_of(&problem.plugin));
-        let (first_day, rules) = (game.first_day, GameRules::of(game, &settings));
-        let table = Arc::new(table);
-        let forms = Forms::new(&table);
+        let forms = Forms::new(&plugins.table);
         let ground = Arc::new(Ground::of(forms));
+        let paths = Arc::new(Grounds::of(forms));
         let given = Given {
             forms,
             answers: &Arc::new(parts.answers),
-            functions: &Arc::new(parts.functions),
+            functions: &plugins.functions,
             ground: &ground,
+            paths: &paths,
         };
         let made = parts.systems_from.iter();
         let made = made.filter_map(|(phase, make)| Some((*phase, make(given)?)));
         parts.systems.extend(made);
         let schedule = Schedule::new(in_order(parts.systems, systems))?;
-        let begins = (first_day, &rules);
-        let stores = first_stores(&table, &Overrides::default(), &parts.stores, begins)?;
+        let stores = first_stores(&plugins, &Overrides::default(), &parts.stores)?;
         let uses = parts.uses;
         let apply = move |command: &Command, change: &mut Change<'_, Event>| match command {
             Command::Actors(ActorCommand::Use(command)) => use_thing(&uses, *command, change),
             _ => command.apply(change),
         };
         let world = SimWorld::new(stores, schedule, apply, grants, KEEP)?;
-        let header = SaveHeader::new(order.iter().cloned().collect(), 0);
+        let header = SaveHeader::new(plugins.order.iter().cloned().collect(), 0);
         let simulation = Self {
             sim: SimLoop::new(world, TickClock::default(), mods),
-            order,
-            table,
-            first_day,
-            rules,
-            stores: parts.stores,
-            sections: parts.sections,
+            loader: Arc::new(Loader {
+                plugins,
+                stores: parts.stores,
+                sections: parts.sections,
+            }),
             asleep: SaveFile::new(header),
             ground,
+            paths,
         };
-        simulation.ground.begin_again(simulation.sim.world());
-        Ok((simulation, problems))
+        let index = Index::of(simulation.sim.world());
+        simulation.ground.begin_again(index);
+        Ok(simulation)
     }
 
     /// The plugins in their order.
     #[must_use]
-    pub const fn order(&self) -> &LoadOrder {
-        &self.order
+    pub fn order(&self) -> &LoadOrder {
+        &self.loader.plugins.order
+    }
+
+    /// What this game read from its plugins, for another new game with them.
+    #[must_use]
+    pub fn plugins(&self) -> &FromPlugins {
+        &self.loader.plugins
     }
 
     /// The rules in which the games differ, as this game has them.
     #[must_use]
-    pub const fn rules(&self) -> &GameRules {
-        &self.rules
+    pub fn rules(&self) -> &GameRules {
+        &self.loader.plugins.rules
     }
 
     /// The same simulation, whose things are as solid as their models. `read` gives the bytes of a file by its path in the
@@ -259,10 +325,15 @@ impl Simulation {
 
     /// Goes on from other stores. Every way in which the stores of a game are replaced comes here: a save, and the state
     /// that a machine gets when it joins. A repair of a session changes values in the stores that are there, which marks
-    /// them like any other change.
-    pub(crate) fn go_on_from(&mut self, core: CoreSection<Command>, stores: Stores) {
-        self.sim.load(core, stores);
-        self.ground.begin_again(self.sim.world());
+    /// them like any other change. What was there before comes back.
+    pub(crate) fn go_on_from(
+        &mut self,
+        core: CoreSection<Command>,
+        stores: Stores,
+        index: Index,
+    ) -> (Stores, Index) {
+        let before = self.sim.load(core, stores);
+        (before, self.ground.begin_again(index))
     }
 
     /// The loop, to read the world and to see what is due.
@@ -361,21 +432,19 @@ impl SimSystem<Event> for After {
     }
 }
 
-/// The stores before the first tick, with what follows from the plugins and from what play changed of their forms. The game
-/// begins on this day and has these rules.
+/// The stores before the first tick, with what follows from the plugins and from what play changed of their forms.
 pub fn first_stores(
-    table: &Arc<FormTable>,
+    plugins: &FromPlugins,
     overrides: &Overrides,
     domains: &[fn(&mut Start<'_>)],
-    (first_day, rules): (FirstDay, &GameRules),
 ) -> Result<Stores, StoreTwice> {
-    let mut start = Start::with_overrides(table, overrides);
+    let mut start = Start::with_overrides(&plugins.table, overrides);
     for stores in domains {
         stores(&mut start);
     }
     let mut stores = start.finish()?;
-    begin_on(&mut stores, first_day);
-    rules.hand_in(&mut stores);
+    begin_on(&mut stores, plugins.first_day);
+    plugins.rules.hand_in(&mut stores);
     Ok(stores)
 }
 
@@ -436,6 +505,7 @@ impl From<NoStore> for StartError {
 mod tests {
     use super::*;
     use crate::domains::script::References;
+    use crate::parts::Kept;
     use crate::testing::{moved, setup, simulation, two_places};
     use nvdata_resolve::FormId;
     use nvdata_testkit::plugin_file::RecordSpec;

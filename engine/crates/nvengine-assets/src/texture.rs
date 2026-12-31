@@ -2,8 +2,11 @@
 
 //! Textures as engine assets, and what stands in for one.
 
+use std::time::Duration;
+
 use bevy::asset::RenderAssetUsages;
 use bevy::image::{Image, ImageAddressMode, ImageSampler, ImageSamplerDescriptor};
+use nvengine_world::Portion;
 use wgpu_types::{
     Extent3d, TextureDimension, TextureFormat, TextureViewDescriptor, TextureViewDimension,
 };
@@ -111,7 +114,8 @@ pub(crate) fn image(
         height,
         depth_or_array_layers: if cube { SIDES } else { 1 },
     };
-    let usage = RenderAssetUsages::default();
+    // The pixels go to the graphics card and are gone here. Otherwise all of them would be copied while the game waits.
+    let usage = RenderAssetUsages::RENDER_WORLD;
     let mut image = Image::new_uninit(size, TextureDimension::D2, format, usage);
     image.texture_descriptor.mip_level_count = levels;
     image.data = Some(bytes);
@@ -138,6 +142,23 @@ pub(crate) fn image(
     image
 }
 
+/// How many bytes a picture has with all its levels and sides, also when its pixels are only on the graphics card.
+#[must_use]
+pub fn bytes_of(image: &Image) -> u64 {
+    let texture = &image.texture_descriptor;
+    let (wide, high) = texture.format.block_dimensions();
+    let block = texture.format.block_copy_size(None).unwrap_or(0);
+    let levels = (0..texture.mip_level_count).map(|level| {
+        let size = texture.size.mip_level_size(level, texture.dimension);
+        let blocks = size.width.div_ceil(wide) * size.height.div_ceil(high);
+        u64::from(blocks) * u64::from(block * size.depth_or_array_layers)
+    });
+    levels.sum()
+}
+
+/// How long a texture of no size takes on its way to the card. In a place far away with 1000 of them, on a Ryzen 7 5800X3D, that
+/// was as long as their bytes.
+const LATER: Duration = Duration::from_micros(100);
 /// The side of the placeholder for colours, and of one of its squares, in pixels.
 const SIDE: u32 = 8;
 const SQUARE: u32 = 4;
@@ -145,6 +166,10 @@ const SQUARE: u32 = 4;
 impl EngineAsset for Image {
     type Kind = TextureKind;
     type Needs = ();
+
+    fn later(&self) -> Duration {
+        LATER + Portion::on_the_way(self.data.as_ref().map_or(0, Vec::len))
+    }
 
     /// Squares of magenta and black for colours, which nobody mistakes for a texture of a mod. For
     /// values it is a direction straight out of the surface, because squares would be read as a
@@ -199,6 +224,18 @@ mod tests {
         let image = Image::placeholder(TextureKind::Values);
         assert_eq!(image.data.unwrap(), [128, 128, 255, 255]);
         assert_eq!(image.texture_descriptor.format, TextureFormat::Rgba8Unorm);
+    }
+
+    #[test]
+    fn a_picture_has_as_many_bytes_as_its_pixels_also_without_them() {
+        // Blocks of 4 by 4 pixels with 8 bytes: 3 by 2 of them, 2 by 1, and one for each of the two smallest levels.
+        let format = TextureFormat::Bc1RgbaUnorm;
+        let mut squeezed = image(TextureKind::Values, 12, 7, 4, format, vec![0; 10 * 8]);
+        assert_eq!(bytes_of(&squeezed), 80);
+        squeezed.data = None;
+        assert_eq!(bytes_of(&squeezed), 80);
+        let sides = Image::placeholder(TextureKind::Surroundings);
+        assert_eq!(bytes_of(&sides), 6 * 4);
     }
 
     #[test]

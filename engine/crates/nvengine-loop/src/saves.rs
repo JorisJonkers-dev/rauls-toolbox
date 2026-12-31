@@ -16,12 +16,12 @@ use std::thread::{Builder, JoinHandle};
 use bevy::ecs::resource::Resource;
 use bevy::ecs::system::ResMut;
 use nvsim_core::Tick;
-use nvsim_game::LoadReport;
+use nvsim_game::{LoadReport, Loaded};
 use nvsim_save::{SaveCard, SaveEntry, SaveName, SaveStore, SectionId, StoreError};
 
 pub use folder::SaveFolder;
 
-use crate::RunningGame;
+use crate::{GameLoader, RunningGame};
 
 type Store = dyn SaveStore + Send;
 
@@ -47,6 +47,10 @@ pub struct Saves {
     /// The list is being read, and nothing was changed since that began.
     looking: Option<JoinHandle<Option<Vec<SaveEntry>>>>,
 }
+
+/// Loads saves on another thread, for a game that is not in the app yet and for the one that runs. [`Saves::reader`] gives it.
+#[derive(Clone)]
+pub struct SaveReader(Arc<Mutex<Store>>);
 
 struct Writing {
     /// Nothing while only the thread knows which one is next.
@@ -115,6 +119,45 @@ impl fmt::Debug for Saves {
             .field("is_writing", &self.is_writing())
             .field("last", &self.last)
             .finish_non_exhaustive()
+    }
+}
+
+impl fmt::Debug for SaveReader {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("SaveReader").finish_non_exhaustive()
+    }
+}
+
+impl SaveReader {
+    /// The same as [`Saves::load`].
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StoreError`] like [`Saves::load`].
+    pub fn load(
+        &self,
+        game: &mut RunningGame,
+        name: &SaveName,
+        without: &[SectionId],
+    ) -> Result<LoadReport, StoreError> {
+        let loaded = self.read(&game.loader(), name, without)?;
+        Ok(game.take_up(loaded))
+    }
+
+    /// Works out the state of a save for the game that runs, which can go on meanwhile. [`RunningGame::take_up`] goes on from
+    /// it.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StoreError`] like [`Saves::load`].
+    pub fn read(
+        &self,
+        game: &GameLoader,
+        name: &SaveName,
+        without: &[SectionId],
+    ) -> Result<Loaded, StoreError> {
+        let file = nvsim_save::load_without(&*locked(&self.0), name, without)?;
+        Ok(game.load_without(file, without)?)
     }
 }
 
@@ -317,8 +360,15 @@ impl Saves {
         without: &[SectionId],
     ) -> Result<LoadReport, StoreError> {
         self.wait();
-        let file = nvsim_save::load_without(&*locked(&self.store), name, without)?;
-        Ok(game.load_without(file, without)?)
+        SaveReader(Arc::clone(&self.store)).load(game, name, without)
+    }
+
+    /// What loads a save on another thread. There is none while a save is being written, which can be the one that somebody
+    /// wants to load.
+    #[must_use]
+    pub fn reader(&self) -> Option<SaveReader> {
+        let reader = || SaveReader(Arc::clone(&self.store));
+        self.writing.is_none().then(reader)
     }
 
     /// Whether the thread is through and nobody has looked yet.

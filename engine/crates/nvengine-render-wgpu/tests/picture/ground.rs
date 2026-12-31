@@ -5,7 +5,7 @@
 use std::f32::consts::{FRAC_PI_2, PI};
 use std::time::Duration;
 
-use bevy::color::{ColorToComponents, LinearRgba, Srgba};
+use bevy::color::{ColorToComponents, LinearRgba, Mix, Srgba};
 use bevy::math::{DVec3, Quat, Vec2, Vec3};
 use nvdata_land::write::{Heights, encode_atxt, encode_vhgt, encode_vtxt};
 use nvdata_testkit::plugin_file::{GroupSpec, PluginFile, RecordSpec};
@@ -42,7 +42,7 @@ impl Shown {
     }
 
     /// How many cells have their ground in the scene.
-    fn grounds(&self) -> usize {
+    pub(super) fn grounds(&self) -> usize {
         let scene = self.app.world().resource::<Scene>().frame();
         scene.ground.keys().len()
     }
@@ -176,7 +176,7 @@ pub fn shadows(shown: &mut Shown) {
 
 /// The colour of the plain sky, seen from high above the hills. It is one colour, so a pixel with another one has something
 /// in front of the sky.
-fn sky(shown: &mut Shown) -> [u8; 4] {
+pub fn sky(shown: &mut Shown) -> [u8; 4] {
     let up = CameraState {
         place: Vec3::Y * 500.0,
         rotation: Quat::from_rotation_x(FRAC_PI_2),
@@ -204,25 +204,28 @@ pub fn no_hole(shown: &mut Shown) {
     }
 }
 
+/// It looks back to the west from so many cells east of the middle one, high enough to see over the hills.
+pub fn to_the_west(cells: f32) -> CameraState {
+    CameraState {
+        place: Vec3::new((cells + 0.5) * CELL, 60.0, -0.5 * CELL),
+        rotation: Quat::from_rotation_y(FRAC_PI_2) * Quat::from_rotation_x(-0.5),
+        field_of_view: 0.9,
+    }
+}
+
 pub fn far_is_gone(shown: &mut Shown) {
     let mut settings = shown.app.world_mut().resource_mut::<Settings>();
     let one = SettingValue::Integer(1);
     settings.set(CELLS_AROUND.name(), one).unwrap();
     let sky = sky(shown);
-    // It looks back to the west from so many cells further east, high enough to see over the hills.
-    let from = |cells: f32| CameraState {
-        place: Vec3::new((cells + 0.5) * CELL, 60.0, -0.5 * CELL),
-        rotation: Quat::from_rotation_y(FRAC_PI_2) * Quat::from_rotation_x(-0.5),
-        field_of_view: 0.9,
-    };
     // Before the last camera is a thing whose model is missing, which is seen as a magenta cube.
-    let last = from(4.0);
+    let last = to_the_west(4.0);
     let cube = last.place + last.rotation * Vec3::new(1.0, 1.0, -12.0);
     let (base, space, at) = (id(0, LOST), Hills.space(), to_plugin(cube));
     shown.send(place::Command { base, space, at }.into());
     shown.pass(Duration::from_millis(50));
     for (cells, grounds) in [(0.0, 9), (2.0, 6), (3.0, 3)] {
-        shown.go(on_hills(), from(cells));
+        shown.go(on_hills(), to_the_west(cells));
         let picture = shown.picture();
         assert_eq!(shown.grounds(), grounds);
         let ground = picture.pixels().filter(|(_, colour)| *colour != sky);
@@ -271,21 +274,25 @@ pub fn mixed(shown: &mut Shown) {
     let camera = down(Vec3::new(CELL / 2.0, 70.0, -CELL / 2.0));
     shown.go(Space::World(id(1, CHART)), camera);
     let picture = shown.picture();
-    let linear = |[red, green, blue, _]: [u8; 4]| {
-        let colour = LinearRgba::from(Srgba::rgb_u8(red, green, blue));
-        Vec3::from_slice(&colour.to_f32_array())
-    };
+    let numbers =
+        |[red, green, blue, _]: [u8; 4]| Vec3::from([red, green, blue].map(f32::from)) / 255.0;
     // A point of the grid of the cell, from the west and from the south.
     let at = |x: f32, y: f32| {
         let place = Vec3::new(x, 0.0, -y) * CELL / 32.0;
-        linear(pixel(&picture, seen(&camera, place)))
+        numbers(pixel(&picture, seen(&camera, place)))
     };
-    let plain = at(24.0, 24.0);
+    let plain = [126, 118, 102, 0];
     // All of the cell faces up, so the light is the same everywhere.
-    let light = plain / linear([126, 118, 102, 0]);
-    let yellow = light * linear([250, 220, 40, 0]);
+    let light = at(24.0, 24.0) / numbers(plain);
+    let as_light = |colour| {
+        let [red, green, blue] = numbers(colour).to_array();
+        LinearRgba::from(Srgba::rgb(red, green, blue))
+    };
     let check = |x: f32, y: f32, opacity: f32| {
-        let (is, expected) = (at(x, y), plain.lerp(yellow, opacity));
+        // The textures are mixed as light, and the number of what comes out is multiplied with that of the light.
+        let mixed = Srgba::from(as_light(plain).mix(&as_light([250, 220, 40, 0]), opacity));
+        let expected = light * Vec3::from(mixed.to_f32_array_no_alpha());
+        let is = at(x, y);
         assert!(
             is.distance(expected) < 0.02,
             "{x}, {y}: {is} and not {expected}"

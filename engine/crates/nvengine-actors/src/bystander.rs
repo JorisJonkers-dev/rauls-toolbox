@@ -15,7 +15,7 @@ use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::system::{Commands, Res, ResMut, SystemParam};
 use bevy::transform::components::Transform;
 use nvdata_resolve::FormId;
-use nvengine_loop::{Deltas, Frame, RunningGame, Stage, follow};
+use nvengine_loop::{Deltas, Frame, RunningGame, Stage, drop_beside, follow};
 use nvengine_mirror::RowHistory;
 use nvengine_render::CameraState;
 use nvengine_world::axes::{to_bevy, to_plugin};
@@ -56,6 +56,8 @@ struct Bystander {
     position: Position,
     /// How they were turned before the last tick, and after it.
     around: [u16; 2],
+    /// Where the entity stands, as soon as it has been told.
+    feet: Option<Transform>,
 }
 
 impl Bystander {
@@ -114,7 +116,7 @@ impl Said<'_> {
     /// Finds out who is new or somewhere else, and who is gone.
     fn hear(&self, everybody: &mut Things) {
         if self.deltas.start.is_some() {
-            *everybody = Things::default();
+            drop_beside(std::mem::take(everybody));
         }
         let forms = self.game.as_ref().map(|game| game.world().stores().forms());
         let is_somebody = |id| {
@@ -122,7 +124,7 @@ impl Said<'_> {
                 forms.get::<PersonForm>(id).is_some() || CreatureLook::is_of(forms, id)
             })
         };
-        for delta in self.deltas.start.iter().chain(&self.deltas.ticks) {
+        for delta in self.deltas.all() {
             for id in &delta.removed {
                 everybody.put(*id, None);
             }
@@ -187,6 +189,7 @@ pub fn stand(
                 notices,
                 position: row.position,
                 around: [to(notices); 2],
+                feet: None,
             }
         });
         bystander.position = row.position;
@@ -197,7 +200,11 @@ pub fn stand(
         let [before, now] = bystander.around.map(Look::level);
         let turned = View::between(before, now, frame.fraction).rotation();
         let feet = Transform::from_translation(to_bevy(at)).with_rotation(turned);
-        commands.entity(bystander.entity).insert(feet);
+        // Many steps look at everybody who was moved, so whoever stands still is not told again where that is.
+        if bystander.feet != Some(feet) {
+            bystander.feet = Some(feet);
+            commands.entity(bystander.entity).insert(feet);
+        }
     }
 }
 
@@ -218,4 +225,4 @@ impl Plugin for BystanderPlugin {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

@@ -10,39 +10,42 @@
     reason = "Bevy hands a system its parameters by value"
 )]
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
+use std::sync::Arc;
+use std::time::Duration;
 
 use bevy::app::{App, Update};
 use bevy::asset::{Asset, Assets, Handle, RenderAssetUsages, uuid_handle};
-use bevy::color::{ColorToComponents, LinearRgba, Srgba};
 use bevy::ecs::entity::Entity;
 use bevy::ecs::resource::Resource;
 use bevy::ecs::schedule::IntoScheduleConfigs;
 use bevy::ecs::system::{Commands, Local, ParamSet, Res, ResMut};
 use bevy::image::{Image, ImageAddressMode, ImageSampler, ImageSamplerDescriptor};
-use bevy::math::Vec4;
+use bevy::math::{UVec4, Vec3, Vec4};
 use bevy::mesh::{Indices, Mesh, Mesh3d, MeshVertexBufferLayoutRef, PrimitiveTopology};
 use bevy::pbr::{
     ExtendedMaterial, MaterialExtension, MaterialExtensionKey, MaterialExtensionPipeline,
-    MaterialPlugin, MeshMaterial3d, StandardMaterial,
+    MeshMaterial3d, StandardMaterial,
 };
 use bevy::reflect::TypePath;
-use bevy::render::render_asset::RenderAssets;
 use bevy::render::render_resource::{
-    AsBindGroup, AsBindGroupShaderType, Extent3d, RenderPipelineDescriptor, ShaderType,
-    SpecializedMeshPipelineError, TextureDimension, TextureFormat,
+    AsBindGroup, Extent3d, RenderPipelineDescriptor, ShaderType, SpecializedMeshPipelineError,
+    TextureDimension, TextureFormat,
 };
 use bevy::render::storage::ShaderBuffer;
-use bevy::render::texture::GpuImage;
 use bevy::shader::{Shader, ShaderRef};
 use nvengine_assets::{AssetLoader, TextureKind};
 use nvengine_looks::{Line, add_line};
 use nvengine_loop::Stage;
-use nvengine_render::{CellId, GroundState, LandTexture, LayerState, QuarterState};
+use nvengine_render::{
+    CellId, GroundState, LandTexture, LayerState, QuarterState, StillToCome, light_of_number,
+};
 use nvengine_settings::{SettingDef, SettingKey, Settings, declare};
-use nvengine_wgpu_seam::{ViewBuffer, normals};
+use nvengine_wgpu_seam::{ROOFS, ReadyMaterialPlugin, ViewBuffer, WALLS, normals};
+use nvengine_world::Portion;
 
 use crate::backend::{Inbox, WgpuBackend};
+use crate::pages::{Here, OnPages, Picture, bind_on_pages};
 use crate::surface;
 
 /// Whether the ground shines where its textures say so. It is off in the original style, because the ground of the game does
@@ -60,6 +63,8 @@ const TIMES: f32 = 8.0;
 const SAMPLES_ALONG: u16 = 8;
 /// The colour of a quarter without a texture.
 const PLAIN: [u8; 4] = [126, 118, 102, 255];
+/// What a new cell costs in the rest of its first frame. The meshes and the opacities of its four quarters go to the card.
+const LATER: Duration = Duration::from_micros(250);
 
 /// Bevy's own material, with the colours and the shape of the ground.
 pub type GroundMaterial = ExtendedMaterial<StandardMaterial, Cover>;
@@ -70,79 +75,123 @@ pub type GroundMaterial = ExtendedMaterial<StandardMaterial, Cover>;
 /// Where the card can, one list has the textures of every quarter, as with [things](crate::surface::InPlace) and for the same
 /// reason not on the systems of Apple. Without that each quarter is drawn by itself, and hundreds of them are in the picture of a
 /// wide land: once for the depth, once for the shadows of each distance and once for the colours.
-#[derive(Asset, TypePath, AsBindGroup, Debug, Clone)]
-#[cfg_attr(
-    not(target_vendor = "apple"),
-    bindless(index_table(range(100..125), binding(125)))
-)]
-#[data(115, Shines, binding_array(126))]
-#[bind_group_data(CoverKey)]
+///
+/// Each texture is a layer of a [page](crate::pages).
+#[derive(Asset, TypePath, Debug, Clone)]
 pub struct Cover {
     /// How every texture of the ground is read. Only its sampler is used: one for all of them, because some graphics
     /// cards take no more than 16 in one material.
+    plain: Handle<Image>,
+    /// The colours of the texture that covers all of it, and of those on it.
+    colours: [Option<Handle<Image>>; LAYERS + 1],
+    /// The directions of each texture, with the gloss in the alpha. One without them has no picture here, and its shine says
+    /// so.
+    ways: [Option<Handle<Image>>; LAYERS + 1],
+    /// How much the first four layers cover at each point of the quarter, one in each colour, and the same of the last four.
+    opacities: [Handle<Image>; 2],
+    /// The values of the view.
+    values: Handle<ShaderBuffer>,
+    /// What is under a roof, and stays dry.
+    roofs: Handle<ShaderBuffer>,
+    /// Where the light of lamps ends.
+    walls: Handle<ShaderBuffer>,
+    /// What the records say. A file without a gloss is found when the graphics card has it.
+    shines: Shines,
+}
+
+/// The number of the first one of [`Cover::colours`], which are followed by the rest.
+const COLOURS_AT: u32 = 101;
+/// The same of [`Cover::ways`].
+const WAYS_AT: u32 = 116;
+/// Those of [`Cover::opacities`].
+const OPACITIES_AT: [u32; 2] = [110, 112];
+
+/// What the graphics card gets of a [`Cover`].
+#[derive(AsBindGroup)]
+#[cfg_attr(
+    not(target_vendor = "apple"),
+    bindless(index_table(range(58..126), binding(127)))
+)]
+#[data(115, Shines, binding_array(128))]
+pub struct Bound {
     #[texture(113)]
     #[sampler(100)]
     plain: Handle<Image>,
-    #[texture(101)]
-    base: Handle<Image>,
-    #[texture(102)]
+    #[texture(101, dimension = "2d_array")]
+    base: Option<Handle<Image>>,
+    #[texture(102, dimension = "2d_array")]
     layer_0: Option<Handle<Image>>,
-    #[texture(103)]
+    #[texture(103, dimension = "2d_array")]
     layer_1: Option<Handle<Image>>,
-    #[texture(104)]
+    #[texture(104, dimension = "2d_array")]
     layer_2: Option<Handle<Image>>,
-    #[texture(105)]
+    #[texture(105, dimension = "2d_array")]
     layer_3: Option<Handle<Image>>,
-    #[texture(106)]
+    #[texture(106, dimension = "2d_array")]
     layer_4: Option<Handle<Image>>,
-    #[texture(107)]
+    #[texture(107, dimension = "2d_array")]
     layer_5: Option<Handle<Image>>,
-    #[texture(108)]
+    #[texture(108, dimension = "2d_array")]
     layer_6: Option<Handle<Image>>,
-    #[texture(109)]
+    #[texture(109, dimension = "2d_array")]
     layer_7: Option<Handle<Image>>,
-    /// How much the first four layers cover at each point of the quarter, one in each colour.
-    #[texture(110)]
+    #[texture(110, dimension = "2d_array")]
     #[sampler(111)]
     opacity_0: Handle<Image>,
-    /// The same of the last four.
-    #[texture(112)]
+    #[texture(112, dimension = "2d_array")]
     opacity_4: Handle<Image>,
-    /// The values of the view.
+    #[texture(116, dimension = "2d_array")]
+    base_way: Option<Handle<Image>>,
+    #[texture(117, dimension = "2d_array")]
+    way_0: Option<Handle<Image>>,
+    #[texture(118, dimension = "2d_array")]
+    way_1: Option<Handle<Image>>,
+    #[texture(119, dimension = "2d_array")]
+    way_2: Option<Handle<Image>>,
+    #[texture(120, dimension = "2d_array")]
+    way_3: Option<Handle<Image>>,
+    #[texture(121, dimension = "2d_array")]
+    way_4: Option<Handle<Image>>,
+    #[texture(122, dimension = "2d_array")]
+    way_5: Option<Handle<Image>>,
+    #[texture(123, dimension = "2d_array")]
+    way_6: Option<Handle<Image>>,
+    #[texture(124, dimension = "2d_array")]
+    way_7: Option<Handle<Image>>,
     #[cfg_attr(
         not(target_vendor = "apple"),
-        storage(114, read_only, binding_array(127))
+        storage(114, read_only, binding_array(129))
     )]
     #[cfg_attr(target_vendor = "apple", storage(114, read_only))]
     values: Handle<ShaderBuffer>,
+    /// What is under a roof, and stays dry.
+    #[cfg_attr(
+        not(target_vendor = "apple"),
+        storage(125, read_only, binding_array(130))
+    )]
+    #[cfg_attr(target_vendor = "apple", storage(125, read_only))]
+    roofs: Handle<ShaderBuffer>,
+    /// Where the light of lamps ends. `walls.wesl` of the seam says at which numbers it is, in a list and by itself. A card that
+    /// has no lists of buffers, as with Direct3D 12, takes the second one.
+    #[cfg_attr(
+        not(target_vendor = "apple"),
+        storage(58, read_only, binding_array(104))
+    )]
+    #[cfg_attr(target_vendor = "apple", storage(58, read_only))]
+    walls: Handle<ShaderBuffer>,
     /// What the records say. A file without a gloss is found when the graphics card has it.
     shines: Shines,
-    /// The directions of each texture, with the gloss in the alpha. One without them has no picture here, and its shine says
-    /// so.
-    #[texture(116)]
-    base_way: Option<Handle<Image>>,
-    #[texture(117)]
-    way_0: Option<Handle<Image>>,
-    #[texture(118)]
-    way_1: Option<Handle<Image>>,
-    #[texture(119)]
-    way_2: Option<Handle<Image>>,
-    #[texture(120)]
-    way_3: Option<Handle<Image>>,
-    #[texture(121)]
-    way_4: Option<Handle<Image>>,
-    #[texture(122)]
-    way_5: Option<Handle<Image>>,
-    #[texture(123)]
-    way_6: Option<Handle<Image>>,
-    #[texture(124)]
-    way_7: Option<Handle<Image>>,
 }
+
+/// The numbers from 100 up, in fours.
+const FOURS: usize = 7;
 
 /// How each texture shines, the first one and those on it: 1 if it has directions, 1 if they have a gloss, and the exponent.
 #[derive(ShaderType, Debug, Clone, Copy, PartialEq, Default)]
 struct Shines {
     each: [Vec4; LAYERS + 1],
+    /// The layer that each texture has on its page, by its number counted from 100. That is known when the graphics card has it.
+    layers: [UVec4; FOURS],
     /// 1 with [`SPECULAR`], and 0 without it.
     strength: f32,
 }
@@ -167,28 +216,97 @@ impl Shines {
 /// The shader of the ground. It has a name, because the same one draws the picture of the normals.
 const SHADER: Handle<Shader> = uuid_handle!("7a0d9c3e-54c1-4c0f-9d0b-3f6f2f1d6070");
 
-impl AsBindGroupShaderType<Shines> for Cover {
-    fn as_bind_group_shader_type(&self, images: &RenderAssets<GpuImage>) -> Shines {
-        let ways = [
-            &self.base_way,
-            &self.way_0,
-            &self.way_1,
-            &self.way_2,
-            &self.way_3,
-            &self.way_4,
-            &self.way_5,
-            &self.way_6,
-            &self.way_7,
-        ];
+impl From<&Bound> for Shines {
+    fn from(bound: &Bound) -> Self {
+        bound.shines
+    }
+}
+
+impl OnPages for Cover {
+    type Bound = Bound;
+
+    fn bound(&self, here: &Here<'_>) -> Bound {
         let mut shines = self.shines;
-        for (shine, ways) in shines.each.iter_mut().zip(ways) {
-            if !surface::has_gloss(ways.as_ref(), images) {
+        for (shine, ways) in shines.each.iter_mut().zip(&self.ways) {
+            if !surface::has_gloss(ways.as_ref(), here.images) {
                 shine.y = 0.0;
             }
         }
-        shines
+        for picture in self.pictures() {
+            let number = picture.texture as usize - 100;
+            shines.layers[number / 4][number % 4] = here.layer(picture.image);
+        }
+        let [
+            base,
+            layer_0,
+            layer_1,
+            layer_2,
+            layer_3,
+            layer_4,
+            layer_5,
+            layer_6,
+            layer_7,
+        ] = self.colours.clone();
+        let [
+            base_way,
+            way_0,
+            way_1,
+            way_2,
+            way_3,
+            way_4,
+            way_5,
+            way_6,
+            way_7,
+        ] = self.ways.clone();
+        let [opacity_0, opacity_4] = self.opacities.clone();
+        Bound {
+            plain: self.plain.clone(),
+            base,
+            layer_0,
+            layer_1,
+            layer_2,
+            layer_3,
+            layer_4,
+            layer_5,
+            layer_6,
+            layer_7,
+            opacity_0,
+            opacity_4,
+            base_way,
+            way_0,
+            way_1,
+            way_2,
+            way_3,
+            way_4,
+            way_5,
+            way_6,
+            way_7,
+            values: self.values.clone(),
+            roofs: self.roofs.clone(),
+            walls: self.walls.clone(),
+            shines,
+        }
+    }
+
+    fn pictures(&self) -> impl Iterator<Item = Picture<'_>> {
+        let colours = (COLOURS_AT..).zip(&self.colours);
+        let ways = (WAYS_AT..).zip(&self.ways);
+        let layers = colours
+            .chain(ways)
+            .map(|(texture, image)| (texture, image.as_ref()));
+        let opacities = OPACITIES_AT
+            .into_iter()
+            .zip(self.opacities.iter().map(Some));
+        // One sampler reads all of the ground, and it stands in the bindings by itself.
+        layers.chain(opacities).map(|(texture, image)| Picture {
+            texture,
+            sampler: None,
+            image,
+        })
     }
 }
+
+bind_on_pages!(Cover, CoverKey);
 
 /// By what the shader of a quarter differs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -234,6 +352,8 @@ impl MaterialExtension for Cover {
 struct Laid {
     inbox: Inbox,
     cells: HashMap<CellId, [Entity; 4]>,
+    /// Those that are still to be laid, the next one first. One that changes is laid as it was until then.
+    coming: VecDeque<(CellId, Arc<GroundState>)>,
     /// One pixel, for a quarter without a texture.
     plain: Handle<Image>,
     /// For a quarter with fewer layers than there is room for.
@@ -245,7 +365,7 @@ struct Laid {
 /// Adds the shader and the system that keeps the ground up to date with this backend.
 pub fn add(app: &mut App, backend: &WgpuBackend) {
     surface::name_shader(app, &SHADER, "ground.wesl", include_str!("ground.wesl"));
-    app.add_plugins(MaterialPlugin::<GroundMaterial>::default());
+    app.add_plugins(ReadyMaterialPlugin::<GroundMaterial>::default());
     add_line(app, Line::of(SPECULAR).beautiful([true; 4]));
     add_systems(app, backend);
 }
@@ -261,15 +381,19 @@ fn add_systems(app: &mut App, backend: &WgpuBackend) {
     let laid = Laid {
         inbox: backend.inbox(),
         cells: HashMap::new(),
+        coming: VecDeque::new(),
         plain: images.add(plain()),
         nothing: images.add(opacity(&[])),
         strength: 0.0,
     };
     declare(app, [def()]);
-    app.insert_resource(laid).add_systems(
-        Update,
-        (read_again, polish, lay).chain().after(Stage::Present),
-    );
+    app.insert_resource(laid)
+        .init_resource::<Portion>()
+        .init_resource::<StillToCome>()
+        .add_systems(
+            Update,
+            (read_again, polish, lay).chain().after(Stage::Present),
+        );
 }
 
 /// Makes the materials again when the textures of the ground are read in another way, which a setting changes while the engine
@@ -306,7 +430,11 @@ fn polish(
     }
 }
 
-/// Lays and takes away what a frame names, and touches nothing else.
+/// Takes away what a frame names, and lays as much of the rest as the portion of this frame allows. Touches nothing else.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "a system takes one parameter for each thing it reads or writes"
+)]
 fn lay(
     mut commands: Commands<'_, '_>,
     mut laid: ResMut<'_, Laid>,
@@ -314,24 +442,27 @@ fn lay(
     mut materials: ResMut<'_, Assets<GroundMaterial>>,
     mut images: ParamSet<'_, '_, (ResMut<'_, Assets<Image>>, AssetLoader<'_, Image>)>,
     values: Res<'_, ViewBuffer>,
+    portion: Res<'_, Portion>,
+    mut still_to_come: ResMut<'_, StillToCome>,
 ) {
     let (changes, off) = laid
         .inbox
         .with(|news| (std::mem::take(&mut news.ground), news.off));
-    let gone = if off {
-        laid.cells.drain().map(|(_, quarters)| quarters).collect()
-    } else {
-        let gone = changes.keys().filter_map(|id| laid.cells.remove(id));
-        gone.collect::<Vec<_>>()
-    };
-    for quarter in gone.into_iter().flatten() {
-        commands.entity(quarter).despawn();
-    }
+    let mut gone = Vec::new();
     if off {
-        return;
+        gone.extend(laid.cells.drain().map(|(_, quarters)| quarters));
+        laid.coming.clear();
+    } else {
+        laid.coming.retain(|(id, _)| !changes.contains_key(id));
+        for (id, state) in changes {
+            match state {
+                Some(state) => laid.coming.push_back((id, state)),
+                None => gone.extend(laid.cells.remove(&id)),
+            }
+        }
     }
-    for (id, state) in changes {
-        let Some(state) = state else { continue };
+    let portion = portion.begins();
+    while let Some((id, state)) = laid.coming.pop_front() {
         let quarters = [0, 1, 2, 3].map(|quarter| {
             let opacities = opacities(&state.quarters[quarter]);
             let opacities = opacities.map(|image| image.map(|image| images.p0().add(image)));
@@ -352,7 +483,18 @@ fn lay(
             );
             commands.spawn(parts).id()
         });
-        laid.cells.insert(id, quarters);
+        gone.extend(laid.cells.insert(id, quarters));
+        portion.costs(LATER);
+        if portion.is_over() {
+            break;
+        }
+    }
+    for quarter in gone.into_iter().flatten() {
+        commands.entity(quarter).despawn();
+    }
+    let left = laid.coming.len();
+    if still_to_come.cells != left {
+        still_to_come.cells = left;
     }
 }
 
@@ -368,9 +510,9 @@ fn mesh(ground: &GroundState, quarter: usize) -> Mesh {
         places.push(point.place.to_array());
         normals.push(point.normal.to_array());
         uv.push([along(x) * TIMES, (1.0 - along(y)) * TIMES]);
-        let [red, green, blue] = point.colour;
-        let colour = LinearRgba::from(Srgba::rgb_u8(red, green, blue));
-        colours.push(colour.to_f32_array());
+        // The colours of the textures are multiplied by it: `numbers.wesl` of the seam.
+        let number = Vec3::from_array(point.colour.map(f32::from)) / 255.0;
+        colours.push(light_of_number(number).extend(1.0).to_array());
     }
     let triangles = GroundState::triangles().into_flattened();
     Mesh::new(
@@ -400,55 +542,26 @@ fn cover(
     values: &ViewBuffer,
     loader: &mut AssetLoader<'_, Image>,
 ) -> Cover {
-    let mut both = textures(quarter).map(|texture| {
+    let mut colours = [const { None }; LAYERS + 1];
+    let mut ways = [const { None }; LAYERS + 1];
+    for (at, texture) in textures(quarter).enumerate() {
         let Some(files) = texture else {
-            return (laid.plain.clone(), None);
+            colours[at] = Some(laid.plain.clone());
+            continue;
         };
+        colours[at] = Some(loader.load(&files.colours, TextureKind::Colour));
         let directions = files.directions.as_ref();
-        (
-            loader.load(&files.colours, TextureKind::Colour),
-            directions.map(|directions| loader.load(&directions.file, TextureKind::Values)),
-        )
-    });
-    let (base, base_way) = both.next().expect("every quarter has a first texture");
-    let mut layers = [const { (None, None) }; LAYERS];
-    for (layer, (colours, way)) in layers.iter_mut().zip(both) {
-        *layer = (Some(colours), way);
+        ways[at] = directions.map(|files| loader.load(&files.file, TextureKind::Values));
     }
-    let [
-        (layer_0, way_0),
-        (layer_1, way_1),
-        (layer_2, way_2),
-        (layer_3, way_3),
-        (layer_4, way_4),
-        (layer_5, way_5),
-        (layer_6, way_6),
-        (layer_7, way_7),
-    ] = layers;
     Cover {
         plain: laid.plain.clone(),
-        base,
-        layer_0,
-        layer_1,
-        layer_2,
-        layer_3,
-        layer_4,
-        layer_5,
-        layer_6,
-        layer_7,
-        opacity_0: opacity_0.unwrap_or_else(|| laid.nothing.clone()),
-        opacity_4: opacity_4.unwrap_or_else(|| laid.nothing.clone()),
+        colours,
+        ways,
+        opacities: [opacity_0, opacity_4].map(|one| one.unwrap_or_else(|| laid.nothing.clone())),
         values: values.0.clone(),
+        roofs: ROOFS,
+        walls: WALLS,
         shines: Shines::new(quarter, laid.strength),
-        base_way,
-        way_0,
-        way_1,
-        way_2,
-        way_3,
-        way_4,
-        way_5,
-        way_6,
-        way_7,
     }
 }
 
@@ -496,8 +609,6 @@ fn image(side: u32, format: TextureFormat, pixels: Vec<u8>) -> Image {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Arc;
-
     use bevy::asset::AssetApp;
     use bevy::math::Vec3;
     use nvdata_resolve::FormId;
@@ -631,6 +742,42 @@ mod tests {
         laying.frame(|_| {});
         laying.frame(|_| {});
         assert_eq!(laying.count(), before);
+    }
+
+    #[test]
+    fn many_cells_are_laid_over_many_frames_and_one_that_changes_leaves_no_hole() {
+        let mut laying = Laying::new();
+        laying
+            .app
+            .insert_resource(Portion::of(Some(Duration::ZERO)));
+        let before = laying.count()[0];
+        let set = |frame: &mut SceneFrame, number, layers| {
+            let ground = Arc::new(state(layers));
+            frame.ground.set(cell(number), Arc::clone(&ground), ground);
+        };
+        let shows = |laying: &Laying| {
+            let left = laying.app.world().resource::<StillToCome>().cells;
+            ((laying.count()[0] - before) / 4, left)
+        };
+        laying.frame(|frame| {
+            for number in [4, 3, 2] {
+                set(frame, number, 1);
+            }
+        });
+        assert_eq!(shows(&laying), (1, 2));
+        laying.frame(|frame| frame.ground.remove(cell(3)));
+        assert_eq!(shows(&laying), (2, 0));
+        // One changes and one comes, and the first stays as it was until it is its turn.
+        laying.frame(|frame| [1, 2].into_iter().for_each(|number| set(frame, number, 2)));
+        assert_eq!(shows(&laying), (3, 1));
+        laying.frame(|_| {});
+        assert_eq!(shows(&laying), (3, 0));
+        laying.frame(|frame| {
+            for number in [1, 2, 4] {
+                frame.ground.remove(cell(number));
+            }
+        });
+        assert_eq!(shows(&laying), (0, 0));
     }
 
     #[test]

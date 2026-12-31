@@ -10,8 +10,8 @@
 //! Drivers round differently, so nothing here compares one pixel with a number: a thing is known by
 //! its colour, and its edges have room for a pixel or two.
 //!
-//! It is three tests, each with steps on one app of its own: one for what is in the world and where,
-//! one for the people and the light and the surfaces, and one for the pictures drawn before the scene.
+//! It is four tests, each with steps on one app of its own: one for what is in the world and where,
+//! one for the people, one for the light and the surfaces, and one for the pictures drawn before the scene.
 //! A step finds the world as the one before it in the same test left it, and takes back what it set.
 //!
 //! A machine without a graphics driver has nothing to draw with. This program then has another test,
@@ -19,12 +19,20 @@
 
 #[path = "picture/before.rs"]
 mod before;
+#[path = "picture/clouds.rs"]
+mod clouds;
+#[path = "picture/dome.rs"]
+mod dome;
+#[path = "picture/falls.rs"]
+mod falls;
 #[path = "picture/flow.rs"]
 mod flow;
 #[path = "picture/foot.rs"]
 mod foot;
 #[path = "picture/ground.rs"]
 mod ground;
+#[path = "picture/kept.rs"]
+mod kept;
 #[path = "picture/light.rs"]
 mod light;
 #[path = "../examples/first_picture/lit.rs"]
@@ -35,6 +43,8 @@ mod many;
 mod mixed;
 #[path = "../examples/first_picture/moon.rs"]
 mod moon;
+#[path = "picture/pages.rs"]
+mod pages;
 #[path = "picture/people.rs"]
 mod people;
 #[path = "picture/shapes.rs"]
@@ -47,6 +57,8 @@ mod sky;
 mod surfaces;
 #[path = "picture/turned.rs"]
 mod turned;
+#[path = "picture/under_clouds.rs"]
+mod under_clouds;
 #[path = "../examples/first_picture/world.rs"]
 mod world;
 
@@ -83,6 +95,10 @@ const DRAWN_PEOPLE: Test = (
     "drawn::the_people_and_the_light_are_in_the_picture",
     people_steps,
 );
+const DRAWN_SURFACES: Test = (
+    "drawn::the_light_and_the_surfaces_are_in_the_picture",
+    surface_steps,
+);
 const DRAWN_MOVEMENT: Test = (
     "drawn::the_normals_and_the_movement_are_in_the_picture",
     movement_steps,
@@ -115,6 +131,7 @@ fn world_steps() {
         ),
         ("a thing that moved is somewhere else", what_moved),
         ("the picture is seen from the camera", another_camera),
+        // Before the cube, which stays in the place and would lie where the shadows are.
         ("shadows lie away from the sun and the moon", sky::shadows),
         ("a model that is missing is a magenta cube", missing_model),
         (
@@ -132,6 +149,23 @@ fn world_steps() {
         ),
         ("the moon hides what is behind it", sky::hidden),
         ("the Milky Way is in place", sky::milky_way),
+        ("the sky goes over into the fog", sky::in_the_fog),
+        ("at the horizon the sky is the fog", sky::fog_at_the_horizon),
+        (
+            "no fog has an edge before the sky",
+            sky::no_bank_at_the_horizon,
+        ),
+        ("the clouds are over the sky", clouds::over_the_sky),
+        (
+            "the sky of the original comes from its files",
+            dome::of_the_original,
+        ),
+        (
+            "a sun that is hidden has no glare",
+            dome::the_glare_of_a_sun_that_is_hidden,
+        ),
+        ("rain and snow fall from the sky", falls::from_the_sky),
+        ("the ground and things get wet in the rain", falls::wet),
         ("another picture is seen at once", sky::other_maps),
         ("the moon of 2021 is that of NASA", sky::year_of_nasa),
         (
@@ -155,6 +189,14 @@ fn world_steps() {
         (
             "a thing is there as long as a part of it is seen",
             turned::at_the_edge,
+        ),
+        (
+            "what comes, goes and changes is seen with bindings that are kept",
+            kept::bindings,
+        ),
+        (
+            "the ground behind a border is seen in its first frame",
+            kept::over_a_border,
         ),
         ("another backend leaves nothing", another_backend),
     ]);
@@ -182,16 +224,35 @@ fn people_steps() {
         ("people throw shadows", people::shadows),
         ("a place with 8,000 things is a few draws", many::few_draws),
         (
+            "nobody sees 6,000 things that were left behind",
+            many::left_behind,
+        ),
+        (
             "many things that are mixed are a few draws in their order",
             mixed::few_calls,
+        ),
+        (
+            "a sheet with one side shares a draw with those that have two",
+            mixed::one_side_and_two,
+        ),
+        (
+            "sheets with one mesh lie over each other in every frame",
+            mixed::one_mesh,
         ),
         (
             "smoke behind glass and before it is as it was",
             mixed::smoke_and_glass,
         ),
+        ("there is room for the commands of a frame", flow::room),
         ("one thread draws", flow::one_thread),
         ("what is drawn beside the game is the same", flow::beside),
         ("so are shadows that are kept", flow::kept_shadows),
+    ]);
+}
+
+/// How the light falls and what the surfaces are: lamps, shapes, textures and mixtures.
+fn surface_steps() {
+    all_in_one(&[
         (
             "a lamp gets darker by its radius and its exponent",
             light::falls_off,
@@ -210,13 +271,27 @@ fn people_steps() {
         ),
         ("a lamp can take light away", light::takes_light_away),
         ("a lamp throws a shadow when it is marked", light::spots),
+        ("the light of a lamp ends on walls", light::walls),
+        ("a shelf throws an even shadow", light::shelves),
         (
             "the light of a room is as bright as it says",
             light::of_a_room,
         ),
         (
+            "the lights of a room are added in the numbers of a file",
+            light::of_many_lamps,
+        ),
+        (
             "the light of a weather is added in the numbers of a file",
             light::of_a_weather,
+        ),
+        (
+            "the light of a covered sky comes from above and not under a roof",
+            light::under_a_covered_sky,
+        ),
+        (
+            "what a colour shows is its number multiplied with that of the light",
+            light::by_numbers,
         ),
         ("the fog grows from its near end to its far one", light::fog),
         ("a room has the lamps of its plugin", light::of_a_plugin),
@@ -229,7 +304,20 @@ fn people_steps() {
             surfaces::in_a_weather,
         ),
         ("a thing glows in the dark", surfaces::glowing),
+        (
+            "a thing has the light that its place says",
+            surfaces::from_outside,
+        ),
+        ("light in the air adds its number", surfaces::beams),
         ("a thing is mixed with what is behind it", surfaces::mixing),
+        ("textures come in portions", pages::portions),
+        (
+            "600 textures of 600 sizes are one list and a draw or two",
+            pages::odd_sizes,
+        ),
+        ("a texture ends where its file says", pages::edges),
+        ("each texture has its own smaller levels", pages::own_levels),
+        ("a texture that changes is another one", pages::changed),
         ("a thing that moves has its movement", before::of_a_thing),
     ]);
 }
@@ -256,7 +344,7 @@ fn say_why() {
 /// The part of the interface of Rust's test programs that a test runner uses.
 fn main() -> ExitCode {
     let tests: &[Test] = if adapter().is_some() {
-        &[DRAWN_WORLD, DRAWN_PEOPLE, DRAWN_MOVEMENT]
+        &[DRAWN_WORLD, DRAWN_PEOPLE, DRAWN_SURFACES, DRAWN_MOVEMENT]
     } else {
         &[LEFT_OUT]
     };
@@ -319,11 +407,13 @@ impl Shown {
         let made_up = made_up.and("Many.esp", many::plugin());
         let made_up = made_up.and("Mixed.esp", mixed::plugin());
         let made_up = made_up.and("Foot.esp", foot::plugin());
+        let made_up = made_up.and("Pages.esp", pages::plugin());
         let files = people::files().into_iter().chain(turned::files());
         let files = files.chain(light::files()).chain(lit::files());
         let files = files.chain(shapes::files()).chain(surfaces::files());
         let files = files.chain(many::files()).chain(mixed::files());
-        let files = files.chain(foot::files());
+        let files = files.chain(foot::files()).chain(pages::files());
+        let files = files.chain(clouds::files()).chain(dome::files());
         let made_up = made_up.with_files(files);
         let folder = world::show(&mut app, target, &made_up, &Yard);
         // Else the picture stays empty on a card that refuses something, and nobody reads why.
@@ -388,21 +478,28 @@ impl Shown {
 
     /// The picture of the game as it is now, with everything that it needs loaded.
     fn picture(&mut self) -> Picture {
+        self.reads();
+        Picture::of(&mut self.app)
+    }
+
+    /// Goes on until every file that is wanted has been read.
+    fn reads(&mut self) {
         // The first frame asks for the models.
         self.app.update();
-        let loading = |app: &App| {
-            let world = app.world();
-            world.resource::<Loads<Model>>().pending()
-                + world.resource::<Loads<Image>>().pending()
-                + world.resource::<Loads<Skeleton>>().pending()
-                + world.resource::<Loads<SkinnedModel>>().pending()
-                + world.resource::<Loads<FaceShapes>>().pending()
-                + world.resource::<Loads<FaceColours>>().pending()
-        };
-        while loading(&self.app) > 0 {
+        while self.wanted() > 0 {
             self.app.update();
         }
-        Picture::of(&mut self.app)
+    }
+
+    /// So many files are wanted and have not been read yet.
+    fn wanted(&self) -> usize {
+        let world = self.app.world();
+        world.resource::<Loads<Model>>().pending()
+            + world.resource::<Loads<Image>>().pending()
+            + world.resource::<Loads<Skeleton>>().pending()
+            + world.resource::<Loads<SkinnedModel>>().pending()
+            + world.resource::<Loads<FaceShapes>>().pending()
+            + world.resource::<Loads<FaceColours>>().pending()
     }
 }
 

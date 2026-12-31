@@ -5,7 +5,9 @@
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
-use std::fs;
+use std::fs::{self, OpenOptions};
+use std::io::Write as _;
+use std::ops::RangeInclusive;
 use std::panic;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -13,6 +15,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use nvdiag_contract::benchmark::BenchmarkReport;
 use nvdiag_contract::stability::{Outcome, StabilityReport};
+use nvengine_app::frames::Stop;
 use tracing::field::{Field, Visit};
 use tracing::span::{Attributes, Id, Record};
 use tracing::{Event, Level, Metadata, Subscriber};
@@ -26,6 +29,7 @@ const STABILITY: &str = "stability.json";
 const BENCHMARK: &str = "benchmark.json";
 const STUTTERS: &str = "stutters.txt";
 const WARNINGS: &str = "warnings.txt";
+const STOPS: &str = "stops.txt";
 /// So many bytes of warnings are enough to see what is wrong.
 const WORDS: usize = 100_000;
 
@@ -46,6 +50,8 @@ pub struct Keeps {
     run: PathBuf,
     baseline: PathBuf,
     state: Arc<Mutex<State>>,
+    /// Whoever writes the report has this.
+    pen: Arc<Mutex<()>>,
     /// The systems that were slow.
     pub slow: Arc<Slow>,
 }
@@ -81,6 +87,7 @@ impl Keeps {
                 said: BTreeMap::new(),
                 words: String::new(),
             })),
+            pen: Arc::default(),
             slow: Arc::default(),
         };
         keeps.is_at("the start");
@@ -102,10 +109,19 @@ impl Keeps {
 
     /// The report of now. Only one thread writes at a time.
     fn writes(&self) -> Result<(), String> {
+        self.writes_by(|text| write(&self.run.join(STABILITY), text))
+    }
+
+    /// A file can wait for seconds while other programs keep the disk busy. A frame in which the engine warns would wait with it if
+    /// the report were not free meanwhile.
+    fn writes_by(&self, write: impl FnOnce(&str) -> Result<(), String>) -> Result<(), String> {
+        let _pen = self.pen.lock().unwrap_or_else(PoisonError::into_inner);
         let mut state = self.open();
         let took = state.began.elapsed().as_millis();
         state.report.duration_ms = u64::try_from(took).unwrap_or(u64::MAX);
-        write(&self.run.join(STABILITY), &state.report.to_json())
+        let text = state.report.to_json();
+        drop(state);
+        write(&text)
     }
 
     /// The folder of the run, for whoever wants to look there.
@@ -185,6 +201,28 @@ impl Keeps {
         said.collect::<Vec<_>>().join("; ")
     }
 
+    /// Writes down what the program did in those of these frames that stood still. A place is over then, and the run may not come
+    /// to its end.
+    pub fn stands(&self, stops: &[Stop], frames: RangeInclusive<u64>) -> Result<(), String> {
+        let mut text = String::new();
+        for stop in stops.iter().filter(|stop| frames.contains(&stop.frame)) {
+            // Writing to a text never fails.
+            let _ = writeln!(text, "{stop}");
+        }
+        if text.is_empty() {
+            return Ok(());
+        }
+        let file = self.run.join(STOPS);
+        let written = OpenOptions::new().create(true).append(true).open(&file);
+        let written = written.and_then(|mut file| file.write_all(text.as_bytes()));
+        written.map_err(|error| format!("{}: {error}", file.display()))?;
+        println!(
+            "A frame stood still. What every thread did then is in {}",
+            file.display()
+        );
+        Ok(())
+    }
+
     /// Writes what a run measured: its benchmark and every stutter. It does not say how the run ended, because a step after this
     /// one can still fail: [`Keeps::is_over`] says it, from the exit code the run will have.
     pub fn ends(
@@ -252,8 +290,8 @@ impl Subscriber for Counts {
         }
     }
 
-    fn enter(&self, _: &Id) {
-        Slow::begins();
+    fn enter(&self, id: &Id) {
+        self.0.slow.begins(id);
     }
 
     fn exit(&self, id: &Id) {
@@ -294,6 +332,24 @@ mod tests {
             report(&keeps).crash_summary.as_deref(),
             Some("a walk: nothing")
         );
+    }
+
+    #[test]
+    fn a_warning_does_not_wait_for_a_disk_that_is_busy() {
+        let folder = TempDir::new("busy");
+        let keeps = Keeps::begins(folder.path(), "quick").unwrap();
+        let written = keeps.writes_by(|_| {
+            let (says, hears) = std::sync::mpsc::channel();
+            let warned = keeps.clone();
+            std::thread::spawn(move || {
+                warned.counts("nvengine_places::far", false, " a file is left out");
+                says.send(())
+            });
+            let is_there = hears.recv_timeout(Duration::from_secs(10));
+            is_there.map_err(|_| "the warning waits".to_owned())
+        });
+        assert_eq!(written, Ok(()));
+        assert_eq!(keeps.open().report.warnings, 1);
     }
 
     #[test]

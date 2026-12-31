@@ -10,8 +10,9 @@
 use bevy::app::{App, AppExit, Last, Plugin, PluginGroup, PluginGroupBuilder, Startup};
 use bevy::ecs::message::MessageReader;
 use bevy::ecs::system::{Local, Res};
+use bevy::tasks::{IoTaskPool, Task, TaskPool, block_on};
 
-use crate::{SettingDef, Settings, SettingsFile, WhyAside};
+use crate::{SettingDef, Settings, SettingsFile, SettingsFileError, WhyAside};
 
 /// Declares settings. Call it in the plugin that uses them.
 ///
@@ -61,10 +62,35 @@ fn tell_left_aside(settings: Res<'_, Settings>) {
 struct Written {
     tried: u64,
     done: u64,
+    /// The write of `tried`, which a task does beside the frames: until it is safe on the disk, many frames can pass.
+    runs: Option<Task<Result<bool, SettingsFileError>>>,
 }
 
-/// Writes the file at the end of a frame in which somebody chose something. When that failed, it
-/// tries again with the next change and at the end of the engine, and not in every frame.
+impl Written {
+    /// The write of `tried` is over.
+    fn ends(&mut self, result: Result<bool, SettingsFileError>) {
+        match result {
+            Ok(_) => self.done = self.tried,
+            Err(error) => {
+                let error = error.to_string();
+                tracing::warn!(error, "the settings of the player were not written");
+            }
+        }
+    }
+}
+
+impl Drop for Written {
+    /// A task stops when nobody has it any more, so an engine that goes without having ended waits for it too.
+    fn drop(&mut self) {
+        if let Some(task) = self.runs.take() {
+            self.ends(block_on(task));
+        }
+    }
+}
+
+/// Writes the file after a frame in which somebody chose something, one write at a time. When that failed, it
+/// tries again with the next change and at the end of the engine, and not in every frame. The engine does not end before
+/// everything is written.
 fn write(
     settings: Res<'_, Settings>,
     file: Option<Res<'_, SettingsFile>>,
@@ -72,6 +98,17 @@ fn write(
     mut written: Local<'_, Written>,
 ) {
     let ends = exits.read().count() > 0;
+    if written
+        .runs
+        .as_ref()
+        .is_some_and(|it| !ends && !it.is_finished())
+    {
+        return;
+    }
+    if let Some(task) = written.runs.take() {
+        let result = block_on(task);
+        written.ends(result);
+    }
     let choices = settings.choices();
     let Some(file) = file.filter(|_| choices != written.done) else {
         return;
@@ -80,12 +117,14 @@ fn write(
         return;
     }
     written.tried = choices;
-    match file.write(&settings) {
-        Ok(_) => written.done = choices,
-        Err(error) => {
-            let error = error.to_string();
-            tracing::warn!(error, "the settings of the player were not written");
-        }
+    let table = settings.for_the_file();
+    if ends {
+        let result = file.put(&table);
+        written.ends(result);
+    } else {
+        let file = file.clone();
+        let pool = IoTaskPool::get_or_init(TaskPool::default);
+        written.runs = Some(pool.spawn(async move { file.put(&table) }));
     }
 }
 
@@ -113,6 +152,8 @@ impl PluginGroup for SettingsPlugins {
 
 #[cfg(test)]
 mod tests {
+    use std::time::{Duration, Instant};
+
     use nvdata_testkit::TempDir;
 
     use super::*;
@@ -141,18 +182,49 @@ mod tests {
         // Nobody chose anything, and that needs no file.
         assert!(!path.exists());
         set(&mut playing, "test.pace", SettingValue::Integer(7));
-        playing.update();
-        assert!(path.exists());
+        until(&mut playing, || path.exists());
         // Nothing new, so nothing is written.
         std::fs::remove_file(&path).unwrap();
-        playing.update();
+        for _ in 0..3 {
+            playing.update();
+        }
         assert!(!path.exists());
+        // Many changes in a row, and the last one counts.
+        for pace in [5, 6, 7] {
+            set(&mut playing, "test.pace", SettingValue::Integer(pace));
+            playing.update();
+        }
         set(&mut playing, "test.lamps", SettingValue::Bool(true));
-        playing.update();
+        ends(&mut playing);
 
         let next = app(&folder);
         let settings = next.world().resource::<Settings>();
         assert_eq!((settings.get(LAMPS), settings.get(PACE)), (true, 7));
+    }
+
+    /// Plays on until this is so. The file is written beside the frames.
+    fn until(app: &mut App, is_so: impl Fn() -> bool) {
+        let begins = Instant::now();
+        while !is_so() {
+            assert!(begins.elapsed() < Duration::from_secs(30), "it is not so");
+            app.update();
+        }
+    }
+
+    /// The last frame, after which everything is written.
+    fn ends(app: &mut App) {
+        app.world_mut().write_message(AppExit::Success);
+        app.update();
+    }
+
+    #[test]
+    fn an_engine_that_goes_without_an_end_has_written_its_file_too() {
+        let folder = TempDir::new("engine-settings-gone");
+        let mut playing = app(&folder);
+        set(&mut playing, "test.pace", SettingValue::Integer(7));
+        playing.update();
+        drop(playing);
+        assert_eq!(app(&folder).world().resource::<Settings>().get(PACE), 7);
     }
 
     #[test]
@@ -176,11 +248,14 @@ mod tests {
         std::fs::create_dir(&path).unwrap();
         set(&mut playing, "test.pace", SettingValue::Integer(7));
         playing.update();
+        // The end waits for the write that runs, and tries once more. Nothing can be written yet.
+        ends(&mut playing);
         std::fs::remove_dir(&path).unwrap();
-        playing.update();
+        for _ in 0..3 {
+            playing.update();
+        }
         assert!(!path.exists());
-        playing.world_mut().write_message(AppExit::Success);
-        playing.update();
+        ends(&mut playing);
         assert!(std::fs::read_to_string(&path).unwrap().contains("= 7"));
     }
 

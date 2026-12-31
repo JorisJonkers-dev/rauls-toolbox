@@ -26,7 +26,7 @@ use bevy::post_process::bloom::bloom;
 use bevy::render::diagnostic::RecordDiagnostics;
 use bevy::render::extract_component::{ExtractComponent, ExtractComponentPlugin};
 use bevy::render::render_resource::binding_types::{
-    sampler, texture_2d, texture_depth_2d, texture_depth_2d_multisampled, uniform_buffer,
+    sampler, storage_buffer_read_only_sized, texture_2d, texture_depth_2d, texture_depth_2d_multisampled, uniform_buffer,
 };
 use bevy::render::render_resource::{
     AddressMode, BindGroup, BindGroupEntries, BindGroupLayoutDescriptor, BindGroupLayoutEntries,
@@ -37,6 +37,9 @@ use bevy::render::render_resource::{
     TextureDescriptor, TextureDimension, TextureFormat, TextureSampleType, TextureUsages,
     TextureView, UniformBuffer, VertexState,
 };
+use bevy::render::render_asset::RenderAssets;
+use bevy::render::storage::GpuShaderBuffer;
+use nvengine_wgpu_seam::sun::SunAnswer;
 use bevy::render::renderer::{RenderContext, RenderDevice, RenderQueue, ViewQuery};
 use bevy::render::sync_component::SyncComponent;
 use bevy::render::texture::{CachedTexture, TextureCache};
@@ -216,6 +219,7 @@ impl Pass {
                     (4, smooth),
                     (5, picture()),
                     (6, picture()),
+                    (7, storage_buffer_read_only_sized(false, None)),
                 ),
             )
             .to_vec(),
@@ -373,6 +377,8 @@ fn prepare(
 fn draw(
     view: ViewQuery<'_, '_, (&Ready, &ViewTarget, &ViewPrepassTextures)>,
     rays: Option<Res<'_, Rays>>,
+    sun: Res<'_, SunAnswer>,
+    buffers: Res<'_, RenderAssets<GpuShaderBuffer>>,
     cache: Res<'_, PipelineCache>,
     mut context: RenderContext<'_, '_>,
 ) {
@@ -381,9 +387,12 @@ fn draw(
     let [Some(sky), Some(coarse), Some(fine), Some(shine)] = pipelines else {
         return;
     };
-    let (Some(rays), Some(numbers), Some(depths)) =
-        (rays, ready.numbers.binding(), prepass.depth_only_view())
-    else {
+    let (Some(rays), Some(numbers), Some(depths), Some(sun)) = (
+        rays,
+        ready.numbers.binding(),
+        prepass.depth_only_view(),
+        buffers.get(sun.0),
+    ) else {
         return;
     };
     let recorder = context.diagnostic_recorder();
@@ -418,6 +427,7 @@ fn draw(
         (4, &rays.smooth),
         (5, free),
         (6, picture.source),
+        (7, sun.buffer.as_entire_buffer_binding()),
     ));
     let group = device.create_bind_group(PASS, &layouts[3], &entries);
     triangle(&mut context, shine, &group, picture.destination);

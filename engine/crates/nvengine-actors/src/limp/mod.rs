@@ -82,23 +82,32 @@ pub fn hear(
     mut bodies: ResMut<'_, FallenBodies>,
 ) {
     let seconds = seconds_of_a_tick(&settings);
-    if deltas.start.is_none() && deltas.ticks.is_empty() {
+    if deltas.all().next().is_none() {
         return;
     }
     let bodies = &mut bodies.0;
-    for delta in deltas.start.iter().chain(&deltas.ticks) {
+    // Whoever comes with a game that begins lies there already, and a later part of it is no tick for the others.
+    let lay = deltas.start.iter().chain(&deltas.more);
+    let ticks = deltas.ticks.iter().map(|delta| (delta, true));
+    for (delta, is_tick) in lay.map(|delta| (delta, false)).chain(ticks) {
         if delta.full {
             bodies.clear();
         }
-        for falls in bodies.values_mut() {
-            falls.before.clone_from(&falls.now);
-            falls.since += seconds;
+        if is_tick {
+            for falls in bodies.values_mut() {
+                falls.before.clone_from(&falls.now);
+                falls.since += seconds;
+            }
         }
         for (id, row) in delta.added.iter().chain(&delta.changed) {
             let new = || Falls {
                 before: row.clone(),
                 now: row.clone(),
-                since: if delta.full { f32::INFINITY } else { 0.0 },
+                since: if is_tick && !delta.full {
+                    0.0
+                } else {
+                    f32::INFINITY
+                },
             };
             let falls = bodies.entry(*id).or_insert_with(new);
             if falls.now.parts.is_empty() {

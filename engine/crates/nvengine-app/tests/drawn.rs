@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! Somebody plays the made-up village, and it is in the picture: the first screen, the people, the conversation, the open house
-//! and the land to the horizon.
+//! Somebody plays the made-up village, and it is in the picture: the first screen, the people, the conversation, the open house,
+//! the land to the horizon, a fire in a dark room, and glass over water.
 //!
 //! `tests/walk.rs` plays the whole quest without a picture. Only these tests show that what [`nvengine_app::play`] wires for a
 //! picture is seen. A driver rounds in its own way, so nothing here compares one pixel with a number.
@@ -11,9 +11,15 @@
 
 #[path = "drawn/far.rs"]
 mod far;
+#[path = "drawn/glass.rs"]
+mod glass;
 #[path = "../examples/first_walk/hands.rs"]
 #[expect(dead_code, reason = "this test does only a part of what hands can do")]
 mod hands;
+#[path = "drawn/lamp.rs"]
+mod lamp;
+#[path = "drawn/materials.rs"]
+mod materials;
 #[path = "../examples/first_walk/saltwell.rs"]
 mod saltwell;
 #[path = "../examples/first_walk/walk.rs"]
@@ -36,6 +42,14 @@ type Test = (&'static str, fn());
 const DRAWN: &[Test] = &[
     ("the_made_up_world_is_in_the_picture", all_steps),
     ("the_far_land_goes_on_to_the_horizon", far::to_the_horizon),
+    (
+        "a_fire_lights_the_floor_from_where_its_model_says",
+        lamp::over_its_foot,
+    ),
+    (
+        "a_pane_is_seen_from_its_front_alone_and_in_the_water_too",
+        glass::over_water,
+    ),
 ];
 const LEFT_OUT: &[Test] = &[("all_left_out_because_there_is_no_graphics_driver", say_why)];
 const SIZE: [u32; 2] = [480, 270];
@@ -112,6 +126,9 @@ fn all_steps() {
     hands.looks_at(ILSE.feet + Vec3::Y);
     let inside = whole(&mut hands);
     assert!(inside.length() < outside.length(), "{inside} {outside}");
+
+    println!("every material is made after its textures");
+    materials::come_after_their_textures(&mut hands.app);
 }
 
 /// The part of the interface of Rust's test programs that a test runner uses.

@@ -114,6 +114,7 @@ pub fn load(rows: Rows) -> Delta {
 struct Next {
     people: Vec<Delta>,
     fallen: Vec<ProjectionDelta<FallenRow>>,
+    more_fallen: Option<ProjectionDelta<FallenRow>>,
     references: Vec<ProjectionDelta<ReferenceRow>>,
     fraction: f32,
 }
@@ -128,6 +129,7 @@ fn hand_in(
     people.ticks = std::mem::take(&mut next.people);
     references.ticks = std::mem::take(&mut next.references);
     fallen.ticks = std::mem::take(&mut next.fallen);
+    fallen.more = next.more_fallen.take();
     frame.fraction = next.fraction;
 }
 
@@ -165,6 +167,15 @@ pub fn frame(app: &mut App, people: Vec<Delta>, fraction: f32) {
 /// Shows a frame after a tick in which nobody walked and this is where the bodies are.
 pub fn frame_with_fallen(app: &mut App, fallen: ProjectionDelta<FallenRow>, fraction: f32) {
     frame_with_rows(app, Vec::new(), fallen, fraction);
+}
+
+/// The same with somebody in them who lies there already.
+pub fn frame_with_more_fallen(app: &mut App, more: ProjectionDelta<FallenRow>) {
+    app.insert_resource(Next {
+        more_fallen: Some(more),
+        ..Next::default()
+    });
+    app.update();
 }
 
 /// The same after a tick in which these people were put elsewhere.

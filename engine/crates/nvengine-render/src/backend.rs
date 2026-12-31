@@ -48,6 +48,31 @@ pub struct RenderCaps {
     pub materials: &'static [MaterialModel],
 }
 
+/// What of the scene the backend has not put into its picture yet. It puts in a [`Portion`](nvengine_world::Portion) in each
+/// frame, and writes here how much is left.
+#[derive(Resource, Debug, Clone, Copy, PartialEq, Eq, Default)]
+// state: presentation
+pub struct StillToCome {
+    /// The things, those among them whose model is on its way too.
+    pub things: usize,
+    /// The cells whose ground is missing.
+    pub cells: usize,
+    /// Those who are still the plain figure, or have the clothes of before.
+    pub people: usize,
+    /// The textures that came and are not where they are drawn from.
+    pub textures: usize,
+    /// The shaders that are still being made. What needs one of them is not seen yet.
+    pub shaders: usize,
+}
+
+impl StillToCome {
+    /// All of it together.
+    #[must_use]
+    pub const fn all(&self) -> usize {
+        self.things + self.cells + self.people + self.textures + self.shaders
+    }
+}
+
 /// The images that the graphics card has, as the backend tells it in [`Self::has`].
 ///
 /// An image can be there for the processor and still not where it is drawn from, and what is drawn from it is not in the picture

@@ -6,12 +6,16 @@ use std::collections::BTreeMap;
 use std::fmt::{self, Write};
 use std::sync::Arc;
 
+use bevy::math::Vec3;
 use nvengine_assets::{Animation, Moves, Skeleton};
 
 use super::does::Way::{Ahead, Back, Left, Right};
 use super::does::{Does, Takes};
 use super::files::{ALL, MoveFiles, instead};
 use super::step::Step;
+
+/// Nobody counts as lower than that, in metres.
+const LEAST: f32 = 0.5;
 
 /// What moves a person, from their files. Everybody with the same files has the same one.
 #[derive(Debug)]
@@ -23,6 +27,8 @@ pub struct Rig {
     played: BTreeMap<Does, Played>,
     /// The bone that turns to where the person looks, if there is one.
     head: Option<u16>,
+    /// How far its bones are apart at rest at most, along one of the axes, in metres.
+    tall: f32,
 }
 
 /// What is played for a movement.
@@ -57,6 +63,7 @@ impl Rig {
         Self {
             played: played.collect(),
             head: skeleton.find(&files.head).map(|found| found.bone),
+            tall: tall(&skeleton),
             files,
             skeleton,
             steps,
@@ -78,6 +85,11 @@ impl Rig {
     /// The bone that turns to where the person looks, if there is one.
     pub(super) const fn head(&self) -> Option<u16> {
         self.head
+    }
+
+    /// How high somebody is with it, or how wide when that is more, in metres.
+    pub(super) const fn tall(&self) -> f32 {
+        self.tall
     }
 
     /// What is played for a movement, or nothing for rest.
@@ -124,6 +136,16 @@ impl Rig {
         }
         text
     }
+}
+
+/// Not less than a hound has, because what the bones move is larger than they are.
+fn tall(skeleton: &Skeleton) -> f32 {
+    let places = skeleton.places(&skeleton.rest());
+    let places = places.iter().map(|place| place.translation);
+    let (low, high) = places.fold((Vec3::ZERO, Vec3::ZERO), |(low, high), place| {
+        (low.min(place), high.max(place))
+    });
+    (high - low).max_element().max(LEAST)
 }
 
 impl fmt::Display for Does {

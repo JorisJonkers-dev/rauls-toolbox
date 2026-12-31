@@ -109,11 +109,30 @@ This draws it into memory and compares where each thing is with where it has to 
 - The light and the fog of a room and each lamp come from the records of the plugin. How they are drawn is on the page of [the
   backend that draws](../../engine/crates/nvengine-render-wgpu/README.md#the-light), and how a lamp flickers on that of [what a
   place consists of](../../engine/crates/nvengine-places/README.md#the-light). While the game rests no lamp flickers.
+- In a room the light around, the light from one side and all lamps are added in the numbers that the files have, as in the
+  light of a weather outside, and the fog is mixed in them too, in a room and outside. So is what one sees through, such as smoke,
+  mist and glass: white with an alpha of a tenth over black shows a tenth of white. That the games do so is a
+  `[hypothesis]`. With `graphics.natural-shading` a side that a light only grazes is as light as in the real world.
+- A lamp with a model shines from the place in the model that is made for it. So a fire in a barrel lights the ground around the
+  barrel, and not only what is below its foot.
 - However many lamps there are, none goes out because another one comes near. How far away lamps still give light can be set:
   `graphics.light-distance`, in metres. It is 0 as long as nobody changes it, and then every lamp does.
 - Things and people have the bumps and the glow of their textures, and shine with the setting `graphics.specular`. Glass, beams
   of light and painted shadows are mixed with what is behind them as their files say. [The backend that
   draws](../../engine/crates/nvengine-render-wgpu/README.md#surfaces) says how, and what is left out.
+- What one sees through is drawn from the farthest to the nearest. Of two alike things, such as leaves of one bush or panes of one
+  kind, the nearer one is over the farther one in every frame. Until #806 the graphics card could swap them from frame to frame.
+
+  [![Three pictures of sheets that lie over each other like tiles: the first has a regular pattern, and in the other two some sheets are in the wrong place, not the same ones](../pictures/order-of-mixed-things.png)](../pictures/order-of-mixed-things.png)
+
+  600 sheets with one mesh, each a little over the one before it. On the left as they are now, beside it two frames that followed
+  each other before.
+- A window, a beam of light and the glow around a lamp have the light that their place says: that of a lamp, or that of the sun
+  over a region. So by day the sun comes through a window, orange in the evening, and at night the moon does. In the style
+  Original beams and glows are as strong as the files say. In the style Enhanced they are much weaker, so that one sees the room
+  first, and nothing of them is right before the eye. `graphics.god-rays` sets how strong, and 0 takes them away.
+- A sign that shines by itself is as bright from the side as from the front. Mist and glows get thinner towards their edges where
+  their files ask for it. That this follows a certain flag of the file is a `[hypothesis]`.
 - A model that is missing or damaged is seen as a magenta cube, and a texture as magenta and black squares.
 - A person is a plain figure of two parts until the files of their body are read, and then the body with its clothes, which 18
   bones move. Nobody is missing from a frame in between. Only while the window opens can all that is drawn take a moment.
@@ -129,8 +148,8 @@ This draws it into memory and compares where each thing is with where it has to 
 - One light from the sun or the moon, one from the whole sky, and lamps. No smooth edges and no water.
 - How the light of a lamp gets less on its way, how a lamp flickers and pulses, how a fog grows and from where the light of a
   room comes is not known for the game. What is seen are the best guesses, and each is a `[hypothesis]` in the text of [rooms
-  and lamps](../../specs/light/rooms-and-lamps.md). The requests `lamp-falloff`, `lamp-flicker` and `room-shadows` ask for
-  them, and one for the fog is planned.
+  and lamps](../../specs/light/rooms-and-lamps.md). The requests `lamp-falloff`, `lamp-flicker`, `lamp-in-its-model` and
+  `room-shadows` ask for them, and one for the fog is planned.
 - The glow of a lamp, which its record can have beside its light, is not drawn.
 - The things rest, and only the people move. Particles and animation inside a model are left out. Of the textures of a thing
   those for the surroundings and for the height are not drawn. The log names once each kind of what the models have and the

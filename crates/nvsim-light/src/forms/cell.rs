@@ -13,6 +13,7 @@ const OWN: [u8; 4] = *b"XCLL";
 const TEMPLATE: [u8; 4] = *b"LTMP";
 const FROM_TEMPLATE: [u8; 4] = *b"LNAM";
 const DATA: [u8; 4] = *b"DATA";
+const IMAGE_SPACE: [u8; 4] = *b"XCIM";
 
 /// The number of the mark of a cell that behaves like the outside: claim C5.
 pub const LIKE_OUTSIDE: u8 = 7;
@@ -34,6 +35,8 @@ pub struct CellLight {
     pub own: Option<RoomLight>,
     /// Its template. It is not checked that there is one.
     pub template: Option<FormId>,
+    /// The look of the screen in the room: claim C10 of `specs/weather/image-spaces.md`.
+    pub image_space: Option<FormId>,
     /// All its marks, as a script numbers them.
     pub marks: Marks,
 }
@@ -54,9 +57,12 @@ impl Form for CellLight {
         if light.is_room {
             let own = record.value(OWN)?;
             light.own = own.map(|own| RoomLight::of(OWN, &own)).transpose()?;
-            let template = record.value(TEMPLATE)?;
-            light.template =
-                template.and_then(|template| record.form_id(TEMPLATE, &template).ok().flatten());
+            let named = |name| -> Result<_, FormError> {
+                let named = record.value(name)?;
+                Ok(named.and_then(|named| record.form_id(name, &named).ok().flatten()))
+            };
+            light.template = named(TEMPLATE)?;
+            light.image_space = named(IMAGE_SPACE)?;
             let given = flags(record.value(FROM_TEMPLATE)?.as_ref()) & 0x1FF;
             light.marks.0 |= given << FIRST_FROM_TEMPLATE;
         }

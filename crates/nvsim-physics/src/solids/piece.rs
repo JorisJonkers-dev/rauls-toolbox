@@ -8,10 +8,11 @@
 
 use parry3d::bounding_volume::{Aabb, BoundingVolume as _};
 use parry3d::math::{Pose, Vector};
-use parry3d::shape::{Cuboid, Segment, Triangle};
+use parry3d::query::{Ray, RayCast as _};
+use parry3d::shape::{Capsule, Cuboid, Segment, Triangle};
 
-use super::grown;
 use super::hull::Hull;
+use super::{grown, height_at_zero};
 
 const AXES: [Vector; 3] = [Vector::X, Vector::Y, Vector::Z];
 
@@ -115,6 +116,104 @@ impl Piece<'_> {
         }
     }
 
+    /// How high its highest point is on the upright line through the zero, when the line meets it. Nothing for the ground.
+    pub(crate) fn top_at_zero(&self) -> Option<f32> {
+        match self {
+            Self::Ground(_) => None,
+            Self::Plate(triangle, skin) => {
+                let Triangle { a, b, c } = *triangle;
+                let height = height_at_zero(triangle);
+                let height = height.or_else(|| height_at_zero(&Triangle::new(a, c, b)));
+                height.map(|height| height + skin)
+            }
+            Self::Round(line, skin) => {
+                let above = self.bounds().maxs.z + 1.0;
+                let down = Ray::new(Vector::Z * above, -Vector::Z);
+                let ball_or_capsule = Capsule::new(line.a, line.b, *skin);
+                let way = ball_or_capsule.cast_local_ray(&down, f32::MAX, true)?;
+                Some(above - way)
+            }
+            Self::Block(..) | Self::Hull(..) => {
+                let [_, high] = self.along(Vector::Z)?;
+                (high < f32::MAX).then_some(high)
+            }
+        }
+    }
+
+    /// How far it is from the zero to it that way, whose length is 1, with its skin. It is 0 within it. Nothing when the way
+    /// goes past.
+    pub(crate) fn far(&self, way: Vector) -> Option<f32> {
+        let from_here = Ray::new(Vector::ZERO, way);
+        match self {
+            Self::Ground(triangle) => triangle.cast_local_ray(&from_here, f32::MAX, true),
+            Self::Plate(triangle, skin) => {
+                // The skin beside a triangle is left out: nobody sees anything that thin.
+                let far = triangle.cast_local_ray(&from_here, f32::MAX, true)?;
+                Some((far - skin).max(0.0))
+            }
+            Self::Round(line, skin) => {
+                Capsule::new(line.a, line.b, *skin).cast_local_ray(&from_here, f32::MAX, true)
+            }
+            Self::Block(..) | Self::Hull(..) => {
+                let [low, high] = self.along(way)?;
+                (high >= 0.0).then_some(low.max(0.0))
+            }
+        }
+    }
+
+    /// The next surface that way after so much of it: another side of it, or its first one when that is farther away.
+    pub(crate) fn far_after(&self, way: Vector, after: f32) -> Option<f32> {
+        match self {
+            Self::Block(..) | Self::Hull(..) => {
+                let ends = self.along(way)?;
+                ends.into_iter().find(|end| *end > after)
+            }
+            Self::Ground(_) | Self::Plate(..) | Self::Round(..) => {
+                self.far(way).filter(|far| *far > after)
+            }
+        }
+    }
+
+    /// The way the side faces that a line from the zero meets first. What is round has no sides.
+    pub(crate) fn faces(&self, way: Vector) -> Option<Vector> {
+        match self {
+            Self::Round(..) => None,
+            Self::Ground(triangle) | Self::Plate(triangle, _) => {
+                let out = triangle.normal()?;
+                Some(if out.dot(way) > 0.0 { -out } else { out })
+            }
+            Self::Block(..) | Self::Hull(..) => {
+                let far = |side: &Side| {
+                    (self.behind(*side, Vector::ZERO) + self.skin()) / side.out.dot(way)
+                };
+                let before = self.sides().filter(|side| side.out.dot(way) < -1e-5);
+                let first = before.max_by(|one, other| far(one).total_cmp(&far(other)));
+                first.map(|side| side.out)
+            }
+        }
+    }
+
+    /// From where to where a line through the zero is in a box or a hull, with its skin. Nothing when the line goes past, and
+    /// for all other pieces.
+    fn along(&self, way: Vector) -> Option<[f32; 2]> {
+        match self {
+            Self::Block(..) => between(self.sides().map(|side| {
+                let behind = self.behind(side, Vector::ZERO) + self.skin();
+                (behind, side.out.dot(way))
+            })),
+            Self::Hull(pose, size, hull) => {
+                // A hull can have hundreds of sides, so the line is turned and not each of them.
+                let from = pose.inverse_transform_point(Vector::ZERO);
+                let way = pose.inverse_transform_vector(way);
+                between(hull.sides.iter().map(|side| {
+                    let behind = side.far * size + self.skin() - from.dot(side.out);
+                    (behind, side.out.dot(way))
+                }))
+            }
+            Self::Ground(_) | Self::Plate(..) | Self::Round(..) => None,
+        }
+    }
+
     /// The ways out for a line that goes through it, each so far that all of the line is `kept` in front of a side, skin
     /// included. What is round is left along the axes of the world.
     ///
@@ -143,4 +242,25 @@ impl Piece<'_> {
             }
         })
     }
+}
+
+/// What of a line is behind every side. Each side says how far the zero of the line is behind it, and how fast the line goes
+/// out through it.
+fn between(sides: impl Iterator<Item = (f32, f32)>) -> Option<[f32; 2]> {
+    let (mut low, mut high) = (f32::MIN, f32::MAX);
+    for (behind, out) in sides {
+        if out.abs() < 1e-5 {
+            if behind < 0.0 {
+                return None;
+            }
+        } else if out > 0.0 {
+            high = high.min(behind / out);
+        } else {
+            low = low.max(behind / out);
+        }
+        if low > high {
+            return None;
+        }
+    }
+    Some([low, high])
 }

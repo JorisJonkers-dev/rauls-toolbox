@@ -65,7 +65,6 @@ impl Plugin for LetFallPlugin {
         app.add_systems(
             Update,
             let_fall
-                .after(Stage::Input)
                 .after(WishSystems)
                 .after(use_it)
                 .before(Stage::Step),

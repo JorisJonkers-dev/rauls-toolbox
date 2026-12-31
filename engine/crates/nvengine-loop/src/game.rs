@@ -4,15 +4,19 @@
 
 use std::fmt;
 use std::num::NonZeroU32;
+use std::sync::Arc;
+use std::thread::Builder;
 use std::time::Duration;
 
 use bevy::ecs::resource::Resource;
 use nvdata_resolve::{FormId, PluginKey};
 use nvplay_contract::game::Played;
 use nvsim_core::{Answer, Answered, CommandEnvelope, CommandSource, EventSeq, Tick};
-use nvsim_game::{Command, LoadReport, Simulation};
+use nvsim_game::{Command, LoadReport, Loaded, Loader, Roofs, Simulation, UnreadModels, Walls};
 use nvsim_save::{SaveError, SaveFile, SectionId};
+use nvsim_world::{CellPlace, Position, Space};
 
+use crate::ahead::Ahead;
 use crate::deltas::Moment;
 use crate::{Frame, GameWorld};
 
@@ -20,6 +24,14 @@ use crate::{Frame, GameWorld};
 /// in every tick would fill the log otherwise. After that the log says how many there are, once for
 /// every so many more.
 pub const LOG_LIMIT: u64 = 100;
+
+/// Drops this on a thread of its own. What is there for each of a million references takes longer than ten frames for that.
+pub fn drop_beside(what: impl Send + 'static) {
+    // Without a thread the closure is dropped here, and that with it.
+    let _ = Builder::new()
+        .name("drop".to_owned())
+        .spawn(move || drop(what));
+}
 
 /// The game that runs: a [`Simulation`] in the hands of the engine. Put it into the app to start a
 /// game, and take it out to end one.
@@ -40,6 +52,37 @@ pub struct RunningGame {
     refused: u64,
     /// It was started or loaded, and the settings do not know that yet.
     pub(crate) started: bool,
+    /// Makes what the next ticks need beside them.
+    ahead: Ahead,
+    expected: Option<(Space, [f32; 3])>,
+}
+
+/// Works out the state of a save beside the frames, while the game goes on. [`RunningGame::loader`] gives it, and
+/// [`RunningGame::take_up`] goes on from what it made.
+#[derive(Debug, Clone)]
+pub struct GameLoader {
+    loader: Arc<Loader>,
+    played: Option<&'static Played>,
+}
+
+impl GameLoader {
+    /// The first part of [`RunningGame::load_without`], which takes nearly all of its time.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SaveError`] like [`RunningGame::load_without`].
+    pub fn load_without(&self, save: SaveFile, without: &[SectionId]) -> Result<Loaded, SaveError> {
+        // The head of every save has the plugins, so this holds for one of an older program too.
+        if let (Some(saved), Some(running)) = (played(&save.header.plugins), self.played)
+            && saved != running
+        {
+            return Err(SaveError::OtherGame {
+                saved: saved.name.to_owned(),
+                running: running.name.to_owned(),
+            });
+        }
+        self.loader.load_without(save, without)
+    }
 }
 
 /// A source has used up the numbers of its commands, so this one was not sent.
@@ -65,6 +108,8 @@ impl RunningGame {
             next_event,
             refused: 0,
             started: true,
+            ahead: Ahead::default(),
+            expected: None,
         }
     }
 
@@ -85,6 +130,21 @@ impl RunningGame {
     #[must_use]
     pub const fn world(&self) -> &GameWorld {
         self.simulation.sim().world()
+    }
+
+    /// What stands around a place now, seen from above. See [`Simulation::roofs_around`].
+    #[must_use]
+    pub fn roofs_around(&self, space: Space, place: [f32; 3]) -> Roofs {
+        self.simulation.roofs_around(space, place)
+    }
+
+    /// What stops light around a place now. See [`Simulation::walls_around`].
+    ///
+    /// # Errors
+    ///
+    /// It opens no file, and gives the models that somebody has to read first.
+    pub fn walls_around(&self, space: Space, place: [f32; 3]) -> Result<Walls, UnreadModels> {
+        self.simulation.walls_around(space, place)
     }
 
     /// The next tick that will be made.
@@ -195,20 +255,40 @@ impl RunningGame {
         save: SaveFile,
         without: &[SectionId],
     ) -> Result<LoadReport, SaveError> {
-        // The head of every save has the plugins, so this holds for one of an older program too.
-        if let (Some(saved), Some(running)) = (played(&save.header.plugins), self.played)
-            && saved != running
-        {
-            return Err(SaveError::OtherGame {
-                saved: saved.name.to_owned(),
-                running: running.name.to_owned(),
-            });
+        let loaded = self.loader().load_without(save, without)?;
+        Ok(self.take_up(loaded))
+    }
+
+    /// What works out the state of a save on another thread, while this game goes on.
+    #[must_use]
+    pub fn loader(&self) -> GameLoader {
+        GameLoader {
+            loader: Arc::clone(self.simulation.loader()),
+            played: self.played,
         }
-        let report = self.simulation.load_without(save, without)?;
+    }
+
+    /// Goes on from the state that the [`loader`](Self::loader) of this game made of a save. The next frame shows it, also
+    /// when it makes no tick. The report says what did not fit, and so does the run log.
+    pub fn take_up(&mut self, loaded: Loaded) -> LoadReport {
+        let (report, before) = self.simulation.take_up(loaded);
+        drop_beside(before);
         self.next_event = self.world().events().end();
         self.started = true;
         log_report(&report);
-        Ok(report)
+        report
+    }
+
+    /// Ends the game without a long frame. Take it out of the app for that.
+    pub fn ends(self) {
+        drop_beside(self);
+    }
+
+    /// How often a tick had to read a file or work out what is solid, because nothing had made it before. Such a tick is
+    /// slow. See [`Simulation::made_in_ticks`].
+    #[must_use]
+    pub fn made_in_ticks(&self) -> u64 {
+        self.simulation.made_in_ticks()
     }
 
     /// Whether a load can go on without this section when it is damaged. See
@@ -235,10 +315,34 @@ impl RunningGame {
         });
         frame.ticks = advance.ticks;
         frame.fraction = advance.fraction;
+        self.ahead.go_on(&self.simulation, advance.ticks > 0);
         for answered in &frame.answers {
             log(answered, &mut self.refused);
         }
         frame
+    }
+
+    /// Somebody goes to this place soon, by a way that the simulation cannot see, such as a fast journey. What the first tick
+    /// there needs is made before all else, until something else is expected.
+    pub fn expect(&mut self, place: Option<(Space, [f32; 3])>) {
+        self.expected = place;
+        let cell = place.and_then(|(space, xyz)| {
+            let position = Position::new(xyz).ok()?;
+            CellPlace::at(space, position)
+        });
+        self.ahead.expect(cell);
+    }
+
+    /// What was last [expected](Self::expect).
+    #[must_use]
+    pub const fn expected(&self) -> Option<(Space, [f32; 3])> {
+        self.expected
+    }
+
+    /// Whether all is made that the first tick at the expected place needs. Also when nothing more can be made beforehand.
+    #[must_use]
+    pub const fn is_ready(&self) -> bool {
+        self.ahead.is_ready()
     }
 }
 

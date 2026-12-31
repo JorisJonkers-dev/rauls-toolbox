@@ -77,15 +77,15 @@ Not in the archive, and asked for: the pages Light, Lighting Template, External 
 
 ### C3
 
-- claim: The two numbers for the direction are degrees, one around the vertical axis and one up or down.
+- claim: The two numbers for the direction are degrees, and they say where the light goes: XY around the vertical axis, clockwise from north, and Z up. So a light with 270 for Z comes from straight above.
 - tag: hypothesis
 - source: none
-- method: the request room-shadows measures the direction for four pairs of numbers
+- method: the request room-shadows measures the direction for five pairs of numbers. The files speak for it: of the 421 rooms of both games in one with a directed light and with numbers that are not both 0, Z points down by more than 17 degrees in 336 and up by as much in 51 (observation lights-of-rooms). With the other reading most rooms would be lit from under their floor
 - tried: rung 1: the pages name the two values and give no unit.
-- date: 2026-12-26
+- date: 2026-12-27
 - by: JorisJonkers-dev
 - confidence: low
-- falsified-by: A directed light that turns by another angle than the difference between the two numbers.
+- falsified-by: A directed light that turns by another angle than the difference between the two numbers, or a room with 270 for Z whose ceiling is lighter than its floor.
 
 ### C4
 
@@ -225,15 +225,15 @@ Not in the archive, and asked for: the pages Light, Lighting Template, External 
 
 ### C15
 
-- claim: How bright a lamp is follows from the distance divided by the radius: full at the lamp, nothing at the radius and beyond, and in between one minus that share raised to the exponent. The fade multiplies the whole, and a lamp that states none has the fade 1.
+- claim: How bright a lamp is follows from the distance divided by the radius: full at the lamp, nothing at the radius and beyond, and in between one minus that share raised to the exponent. The fade multiplies the whole, and a lamp that states none has the fade 1. All of it is counted in the numbers that the files and the screen have, with 1 for the byte 255, as in C33: a grey lamp of 64 with the fade 2 shows a white wall close by as 128.
 - tag: hypothesis
 - source: none
 - method: the request lamp-falloff
 - tried: rung 1: the page of the record names the radius, the exponent and the fade and says nothing of how they work together; the page of Light is not in the archive.
-- date: 2026-12-26
+- date: 2026-12-27
 - by: JorisJonkers-dev
 - confidence: low
-- falsified-by: A wall outside the radius that a lamp lights, or two lamps with the exponents 1 and 4 that light a wall at half the radius alike.
+- falsified-by: A wall outside the radius that a lamp lights, two lamps with the exponents 1 and 4 that light a wall at half the radius alike, or a fade of 2 that makes the number of a wall less or more than twice as large.
 
 ### C16
 
@@ -287,7 +287,7 @@ Not in the archive, and asked for: the pages Light, Lighting Template, External 
 
 ### C20
 
-- claim: A reference can have a radius of its own. A script reads it and sets it, for a reference of any type, and it is made when the reference had none.
+- claim: A reference can have a number for the radius of its own. A script reads the radius of a reference of any type and sets it, and the number is made when the reference had none.
 - tag: documented
 - source: https://tes5edit.github.io/fopdoc/FalloutNV/Records/REFR.html
 - method: read 2026-12-26; also read https://tes5edit.github.io/fopdoc/Fallout3/Records/REFR.html (read 2026-12-26), https://geckwiki.com/index.php?title=SetRadius (saved 2026-11-21), https://geckwiki.com/index.php?title=GetRadius (saved 2026-11-21)
@@ -299,15 +299,15 @@ Not in the archive, and asked for: the pages Light, Lighting Template, External 
 
 ### C21
 
-- claim: The own radius takes the place of the radius of the lamp, and is not added to it. Colour, exponent, angle and fade are always those of the lamp.
-- tag: hypothesis
-- source: none
-- method: the request lamp-falloff has one such lamp
+- claim: The number of the reference is added to the radius of its lamp. It is below 0 where the light goes less far there than elsewhere.
+- tag: observed
+- source: observation:lights-of-rooms
+- method: counted in the plugins of both games in one, read as data: 22,927 placed lamps state the number, 8,129 of them one below 0, and the sum is above 0 for every single one. The least number is 0.925 times the radius of its lamp, below 0
 - tried: rung 1: the page of the record names the field and gives no meaning. A tutorial says that a placed light has its default radius until somebody makes that larger or smaller: https://geckwiki.com/index.php?title=Bethsoft_Tutorial_Lighting (saved 2026-11-21).
-- date: 2026-12-26
+- date: 2026-12-27
 - by: JorisJonkers-dev
-- confidence: low
-- falsified-by: A placed lamp with the radius 100 whose lamp has 200 and that reaches 300 units.
+- confidence: medium
+- falsified-by: A placed lamp whose number is further below 0 than its lamp has radius, or one with the number 100 on a lamp with 200 that does not reach 300 units.
 
 ### C22
 
@@ -433,19 +433,105 @@ Not in the archive, and asked for: the pages Light, Lighting Template, External 
 
 ### C32
 
-- claim: The radius of a reference that has none of its own reads as that of its lamp, and as 0 for a reference that is no lamp.
+- claim: The radius of a reference to a lamp reads as the whole one, that of the lamp with the number of the reference in it, and one that a script sets is the whole one too. For a reference that is no lamp it is the number alone, and 0 without one.
 - tag: hypothesis
 - source: none
-- method: not requested yet: read the radius of a placed lamp without the field
+- method: not requested yet: read the radius of a placed lamp without the field and of one with it
 - tried: rung 1: the page of GetRadius says that it gives the radius of a reference and not what a reference without one gives.
-- date: 2026-12-26
+- date: 2026-12-27
 - by: JorisJonkers-dev
 - confidence: low
-- falsified-by: GetRadius gives 0 for a placed lamp that shines.
+- falsified-by: GetRadius gives 0 for a placed lamp that shines, or a number below 0.
+
+### C33
+
+- claim: In a room a surface shows its own colour multiplied by one sum: the light around, the directed light as far as it falls on the surface straight, and every lamp by its fade, its curve and the same angle. All of it is counted in the numbers that the files and the screen have, with 1 for the byte 255, as outside (claim C36 of [weather and climate](../weather/weather-climate-and-day.md)). A lamp takes part outside too. The sum may be more than 1.
+- tag: hypothesis
+- source: none
+- method: the request lights-of-a-room-added
+- tried: rung 1: the pages of the records name the values and say nothing of how they come together.
+- date: 2026-12-27
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: Two equal lamps at the same distance from a white wall that show it with another number than twice that of one.
+
+### C34
+
+- claim: The fog of a room is mixed with what is behind it in the same numbers. So half of the way into the fog shows the number in the middle between the two.
+- tag: hypothesis
+- source: none
+- method: the request lights-of-a-room-added
+- tried: rung 1: the pages name the colour, the two distances and the power of the fog and give no curve.
+- date: 2026-12-27
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A black wall in half of a grey fog of 128 that shows another number than 64.
+
+### C35
+
+- claim: Colour, exponent, angle and fade of a placed lamp are always those of the lamp.
+- tag: hypothesis
+- source: none
+- method: not requested yet: the page of the reference has no field for any of them
+- tried: rung 1: the page of the record lists the fields of a reference, and only the radius is among them.
+- date: 2026-12-27
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: Two references to one lamp with different colours.
+
+### C36
+
+- claim: The light of a lamp with a model is at the node of that model whose name is `AttachLight`, with or without a number behind it. A lamp whose model has no such node, and one without a model, shines from the place of its reference.
+- tag: hypothesis
+- source: none
+- method: rung 2, 2026-12-28: counted in the player's files of a Tale of Two Wastelands. Of 28,028 placed lamps 1,043 have a model, one of 38. 13 of those models have a node with that name and 3 one with a number behind it, and 871 of the lamps have one of the 16. In 10 of them the node is not at the foot: 102 units over that of a burning barrel, which stands 603 times, and 224 units beside the middle of an alarm light that turns. The request `lamp-in-its-model` asks the games
+- tried: rung 1: no page that was read says it for these two games. A search finds advice of modders of older and newer games of the family, who put a node with this name where the light of a torch shall be
+- date: 2026-12-28
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A lamp whose model has such a node two metres over its foot, and that lights a wall the most beside its foot.
+
+### C37
+
+- claim: An effect that is placed without a source for its glow, such as a beam of light, is white.
+- tag: documented
+- source: https://geckwiki.com/index.php?title=Bethsoft_Tutorial_Lighting
+- method: read; page saved 2026-11-21
+- tried: rung 1
+- date: 2026-12-28
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A beam of light without a source that has the colour of its texture alone in a room with coloured light.
+
+### C38
+
+- claim: With a region as the source of a glow it is the colour of the sunlight in the weather of that region that counts, also in a room. The weather changes the glow with the hour.
+- tag: documented
+- source: https://geckwiki.com/index.php?title=Interior_Emittance
+- method: read; page saved 2026-11-21
+- tried: rung 1: the page says which of the colours of a weather to change for a glow in a room, and not which weather of a region with several counts.
+- date: 2026-12-28
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A window in a room that keeps its colour when the sunlight of the weather of its region is changed.
+
+### C39
+
+- claim: A sheet of light in the air whose lamp is brighter than white adds no more to the picture than white would, times its alpha. What is above white is cut off for each colour alone, so a bright orange gets yellower.
+- tag: hypothesis
+- source: none
+- method: not requested yet: a request needs a sheet with a lamp of twice the white before a black wall, once in each of the two kinds of picture that the settings of the game offer
+- tried: rung 1: a picture with 8 bits for each colour takes no number above 1, neither from a shader nor for its mixture, by the rules of every graphics interface (Vulkan specification, chapter Framebuffer, Blending). Which kind of picture the game has while it draws such a sheet is said by no page that was read. Counted in a Tale of Two Wastelands installation: about 2,445 of 7,560 placed beams with a lamp name one whose colour times its fade is above white `[observed]`
+- date: 2026-12-28
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A sheet with an alpha of a tenth and a lamp of four times the white that adds more than 26 of 255 to a black wall.
 
 ## Open questions
 
+- Which weather counts for the glow of a region that has several while no player is there.
 - Which way a spot points, seen from the reference that is placed, and whether its angle is the whole width of the cone. The request `lamp-falloff` records both.
 - What the time of a lamp and the mark "dynamic" do. The page of the record gives the names.
 - What a room looks like that states no light and names no template. This project then says nothing of its light, and whoever draws takes a light of its own.
 - Whether models of the games have lamps inside.
+- Whether the light of an alarm light goes round with the node that its animation turns.

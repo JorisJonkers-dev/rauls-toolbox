@@ -3,42 +3,61 @@
 // What things and people look like: the surface of Bevy's own material, in the light of the lamps and the sun and behind
 // the fog of the place. The numbers are those of `InPlace` in `surface.rs`.
 //
-// With `PREPASS_PIPELINE` this draws the picture of the normals instead, for what has bumps.
+// The textures are layers of pages (`pages.rs`), so this reads them and Bevy's functions find none.
+//
+// With `PREPASS_PIPELINE` this draws what comes before the picture: the picture of the normals for what has bumps, and all of it for
+// what has holes, which is also the shadow.
 
 @if(PREPASS_PIPELINE)
-import bevy_pbr::{prepass::io::{FragmentOutput, VertexOutput}, render::pbr_prepass_functions::prepass_sample_color_and_alpha_discard};
+import bevy_pbr::{prepass::io::{FragmentOutput, VertexOutput}, render::pbr_prepass_functions::prepass_alpha_discard};
 @if(!PREPASS_PIPELINE)
 import bevy_pbr::render::forward_io::{FragmentOutput, VertexOutput};
 import bevy_pbr::render::{
     mesh_bindings::mesh,
     mesh_view_bindings::view,
     pbr_fragment::pbr_input_from_standard_material,
-    pbr_functions::{alpha_discard, main_pass_post_lighting_processing, winding_corrected_front_facing},
-    pbr_types::{PbrInput, StandardMaterial, STANDARD_MATERIAL_FLAGS_DOUBLE_SIDED_BIT, STANDARD_MATERIAL_FLAGS_UNLIT_BIT},
+    pbr_functions::{alpha_discard, main_pass_post_lighting_processing, prepare_world_normal, winding_corrected_front_facing},
+    pbr_types::{PbrInput, StandardMaterial, STANDARD_MATERIAL_FLAGS_ALPHA_MODE_BLEND, STANDARD_MATERIAL_FLAGS_ALPHA_MODE_RESERVED_BITS, STANDARD_MATERIAL_FLAGS_DOUBLE_SIDED_BIT, STANDARD_MATERIAL_FLAGS_UNLIT_BIT},
 };
 import nvengine_wgpu_seam::{
-    gloss::{reflectance_by_colour, roughness_of}, light::lit, place::{Pixel, ViewValues, in_place},
-    surface::bumps::{along_corners, along_pixels, in_world, way_of},
+    gloss::{reflectance_by_colour, roughness_of}, light::lit, numbers::{by_power, to_light, to_number},
+    own_light::{added, hiding, mark, mark_of_lamps}, place::{ViewValues, added_behind_fog, before_fog, behind_fog, fog_before, multiplied_behind_fog},
+    roofs::{Roofs, around, open_sky}, wet::{ABOVE, mirrors_the_sky, wetted}, surface::bumps::{along_corners, along_pixels, in_world, way_of},
 };
-@if(BINDLESS && (BUMPS || CUT_AND_MIXED || FADES))
+@if(BINDLESS && !PREPASS_PIPELINE)
+import nvengine_wgpu_seam::walls::of_material;
+@if(BINDLESS)
 import bevy_pbr::render::pbr_bindings::material_indices;
-@if(BINDLESS && (CUT_AND_MIXED || FADES || PREPASS_PIPELINE))
+@if(BINDLESS && (MIXED || PREPASS_PIPELINE))
 import bevy_pbr::render::pbr_bindings::material_array;
-@if(!BINDLESS && (CUT_AND_MIXED || FADES || PREPASS_PIPELINE))
+@if(!BINDLESS && (MIXED || PREPASS_PIPELINE))
 import bevy_pbr::render::pbr_bindings::material;
-@if(!BINDLESS && BUMPS)
-import bevy_pbr::render::pbr_bindings::{normal_map_sampler, normal_map_texture};
-@if(BINDLESS && (BUMPS || SHADED))
-import bevy_render::bindless::{bindless_samplers_filtering, bindless_textures_2d};
+@if(!BINDLESS)
+import bevy_pbr::render::pbr_bindings::{base_color_sampler, emissive_sampler, normal_map_sampler};
+@if(BINDLESS)
+import bevy_render::bindless::{bindless_samplers_filtering, bindless_textures_2d_array};
 @if(PREPASS_PIPELINE)
 import nvengine_wgpu_seam::normals::stored::to_picture;
 @if(MOTION_VECTOR_PREPASS)
 import nvengine_wgpu_seam::movement::corners::moved;
+@if(SMOKE)
+import nvengine_wgpu_seam::mixture::soft::soft;
+@if(FROM_OUTSIDE)
+import bevy_pbr::render::rgb9e5::rgb9e5_to_vec3_;
+@if(FROM_OUTSIDE && SHEET)
+import nvengine_wgpu_seam::beams::before_the_eye;
 
-/// What is known of the textures of a material.
+/// What is known of the textures of a material: 1 when the directions have a gloss, and the layer of each on its page.
 struct Found {
     has_gloss: u32,
+    colours: u32,
+    directions: u32,
+    glow: u32,
+    shade: u32,
 }
+
+/// The layer of a texture that is not there.
+const NONE: u32 = 0xffffffffu;
 
 @if(BINDLESS) {
 /// Where the values of a material are in the list.
@@ -47,16 +66,71 @@ struct Numbers {
     shade: u32,
     shade_sampler: u32,
     found: u32,
+    colours: u32,
+    directions: u32,
+    glow: u32,
+    roofs: u32,
+    walls: u32,
 }
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var<storage> numbers: array<Numbers>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(101) var<storage> values: binding_array<ViewValues>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(102) var<storage> all_found: array<Found>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(103) var<storage> all_roofs: binding_array<Roofs>;
 }
 @else {
 @group(constants::MATERIAL_BIND_GROUP) @binding(50) var<storage> values: ViewValues;
-@group(constants::MATERIAL_BIND_GROUP) @binding(51) var shade: texture_2d<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(51) var shade: texture_2d_array<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(52) var shade_sampler: sampler;
 @group(constants::MATERIAL_BIND_GROUP) @binding(53) var<uniform> found: Found;
+@group(constants::MATERIAL_BIND_GROUP) @binding(54) var colours: texture_2d_array<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(55) var directions: texture_2d_array<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(56) var glow: texture_2d_array<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(57) var<storage> roofs: Roofs;
+}
+
+@if(BINDLESS)
+/// Which material this pixel has.
+fn material_of(in: VertexOutput) -> u32 {
+    return mesh[in.instance_index].material_and_lightmap_bind_group_slot & 0xffffu;
+}
+
+fn found_of(in: VertexOutput) -> Found {
+    @if(BINDLESS)
+    return all_found[numbers[material_of(in)].found];
+    @else
+    return found;
+}
+
+@if(VERTEX_UVS_A)
+/// The colours and the alpha of the texture. They are 1 without one.
+fn read_colours(in: VertexOutput) -> vec4<f32> {
+    let layer = found_of(in).colours;
+    if layer == NONE {
+        return vec4(1.0);
+    }
+    @if(BINDLESS) {
+        let page = bindless_textures_2d_array[numbers[material_of(in)].colours];
+        let how = bindless_samplers_filtering[material_indices[material_of(in)].base_color_sampler];
+        return textureSampleBias(page, how, in.uv, layer, view.mip_bias);
+    }
+    @else
+    return textureSampleBias(colours, base_color_sampler, in.uv, layer, view.mip_bias);
+}
+
+@if(VERTEX_UVS_A && !PREPASS_PIPELINE)
+/// Where the surface gives light, as [`read_colours`].
+fn read_glow(in: VertexOutput) -> vec3<f32> {
+    let layer = found_of(in).glow;
+    if layer == NONE {
+        return vec3(1.0);
+    }
+    @if(BINDLESS) {
+        let page = bindless_textures_2d_array[numbers[material_of(in)].glow];
+        let how = bindless_samplers_filtering[material_indices[material_of(in)].emissive_sampler];
+        return textureSampleBias(page, how, in.uv, layer, view.mip_bias).rgb;
+    }
+    @else
+    return textureSampleBias(glow, emissive_sampler, in.uv, layer, view.mip_bias).rgb;
 }
 
 @if(SHADED) {
@@ -66,14 +140,15 @@ const REACH: f32 = 0.5;
 /// The colour of a skin with that of one person on it. As a texture stores colours, each is made so much stronger or weaker
 /// than it is as a full colour would be: claim C24 of `specs/actors/looks-of-a-person.md`.
 fn shaded(colour: vec3f, in: VertexOutput) -> vec3f {
+    let layer = found_of(in).shade;
     @if(BINDLESS)
-    let one = numbers[mesh[in.instance_index].material_and_lightmap_bind_group_slot & 0xffffu];
+    let one = numbers[material_of(in)];
     @if(BINDLESS)
-    let more = textureSample(bindless_textures_2d[one.shade], bindless_samplers_filtering[one.shade_sampler], in.uv).rgb;
+    let more = textureSample(bindless_textures_2d_array[one.shade], bindless_samplers_filtering[one.shade_sampler], in.uv, layer).rgb;
     @else
-    let more = textureSample(shade, shade_sampler, in.uv).rgb;
-    let stored = pow(colour, vec3(1.0 / 2.2)) * (1.0 + more * REACH);
-    return pow(clamp(stored, vec3(0.0), vec3(1.0)), vec3(2.2));
+    let more = textureSample(shade, shade_sampler, in.uv, layer).rgb;
+    let stored = to_number(colour) * (1.0 + more * REACH);
+    return to_light(clamp(stored, vec3(0.0), vec3(1.0)));
 }
 }
 
@@ -82,22 +157,19 @@ fn shaded(colour: vec3f, in: VertexOutput) -> vec3f {
 /// gloss.
 fn stored_directions(in: VertexOutput) -> vec4<f32> {
     let stored = read_directions(in);
-    @if(BINDLESS)
-    let about = all_found[numbers[mesh[in.instance_index].material_and_lightmap_bind_group_slot & 0xffffu].found];
-    @else
-    let about = found;
-    return vec4(stored.rgb, stored.a * f32(about.has_gloss));
+    return vec4(stored.rgb, stored.a * f32(found_of(in).has_gloss));
 }
 
 @if(BUMPS)
 fn read_directions(in: VertexOutput) -> vec4<f32> {
+    let layer = found_of(in).directions;
     @if(BINDLESS) {
-        let one = material_indices[mesh[in.instance_index].material_and_lightmap_bind_group_slot & 0xffffu];
-        let ways = bindless_textures_2d[one.normal_map_texture];
-        return textureSampleBias(ways, bindless_samplers_filtering[one.normal_map_sampler], in.uv, view.mip_bias);
+        let page = bindless_textures_2d_array[numbers[material_of(in)].directions];
+        let how = bindless_samplers_filtering[material_indices[material_of(in)].normal_map_sampler];
+        return textureSampleBias(page, how, in.uv, layer, view.mip_bias);
     }
     @else
-    return textureSampleBias(normal_map_texture, normal_map_sampler, in.uv, view.mip_bias);
+    return textureSampleBias(directions, normal_map_sampler, in.uv, layer, view.mip_bias);
 }
 
 @if(BUMPS)
@@ -133,18 +205,24 @@ fn polish(surface: ptr<function, PbrInput>, gloss: f32) {
     }
 }
 
-@if(CUT_AND_MIXED || FADES || PREPASS_PIPELINE)
+@if(MIXED || PREPASS_PIPELINE)
 /// The numbers of Bevy's material as the backend set them.
 fn stored_material(in: VertexOutput) -> StandardMaterial {
     @if(BINDLESS)
-    return material_array[material_indices[mesh[in.instance_index].material_and_lightmap_bind_group_slot & 0xffffu].material];
+    return material_array[material_indices[material_of(in)].material];
     @else
     return material;
 }
 
+@if(MIXED)
+/// Whether this is the back of a part that has none. The card draws both sides of everything that is mixed: `surface/mixing.rs`.
+fn is_no_side(in: VertexOutput, is_front: bool) -> bool {
+    return !is_front && (stored_material(in).flags & STANDARD_MATERIAL_FLAGS_DOUBLE_SIDED_BIT) == 0u;
+}
+
 @if(FADES)
 /// What the alpha is multiplied with at this angle. The colour of the light that goes through a material has the two cosines
-/// here, and what the alpha is multiplied with at each of them: claim C8 of `specs/nif/surfaces.md`. The back of a sheet
+/// here, and what the alpha is multiplied with at each of them: claim C9 of `specs/nif/surfaces.md`. The back of a sheet
 /// is like its front, a `[hypothesis]`.
 fn by_angle(in: VertexOutput) -> f32 {
     let ends = stored_material(in).attenuation_color;
@@ -152,6 +230,11 @@ fn by_angle(in: VertexOutput) -> f32 {
     let facing = abs(dot(normalize(in.world_normal), to_camera));
     return mix(ends.z, ends.w, saturate((facing - ends.x) / (ends.y - ends.x)));
 }
+
+/// Mist gets thinner over so many metres before what it goes into. The mist of the games lies low over the floor, and with much more
+/// than this there would be none of it left.
+@if(SMOKE)
+const SOFT: f32 = 0.3;
 
 /// The brightest that a glow gets, where 1 is white. The strength in the files of the games goes up to more than 10, and what is
 /// brighter than white makes a halo. This is a choice of this engine.
@@ -162,23 +245,153 @@ fn at_most(glow: vec3<f32>) -> vec3<f32> {
     return glow * (BRIGHTEST / max(BRIGHTEST, max(glow.r, max(glow.g, glow.b))));
 }
 
+@if(!PREPASS_PIPELINE)
+/// How much of the sky is open over a pixel: `roofs.wesl`.
+fn open_above(in: VertexOutput) -> f32 {
+    let place = in.world_position.xyz;
+    @if(BINDLESS) {
+        let number = numbers[mesh[in.instance_index].material_and_lightmap_bind_group_slot & 0xffffu].roofs;
+        let near = around(place.xz, all_roofs[number].square);
+        let n = near.points;
+        let tops = vec4(
+            all_roofs[number].heights[n.x], all_roofs[number].heights[n.y],
+            all_roofs[number].heights[n.z], all_roofs[number].heights[n.w],
+        );
+        return open_sky(near, tops, place.y + ABOVE);
+    }
+    @else {
+        let near = around(place.xz, roofs.square);
+        let n = near.points;
+        let tops = vec4(roofs.heights[n.x], roofs.heights[n.y], roofs.heights[n.z], roofs.heights[n.w]);
+        return open_sky(near, tops, place.y + ABOVE);
+    }
+}
+
 @if(PREPASS_PIPELINE)
+/// Leaves the pixel out where the surface has a hole, as Bevy does it for a texture of its own.
+fn leave_out(in: VertexOutput) {
+    @if(MAY_DISCARD) {
+        let stored = stored_material(in);
+        var colour = stored.base_color;
+        @if(VERTEX_UVS_A)
+        colour *= read_colours(in);
+        prepass_alpha_discard(stored.flags, stored.alpha_cutoff, colour);
+    }
+}
+
+@if(PREPASS_PIPELINE && NORMAL_PREPASS)
+/// The normal for the picture of the normals. One without bumps is what Bevy writes for it.
+fn normal_for_picture(in: VertexOutput, is_front: bool) -> vec4<f32> {
+    let flags = stored_material(in).flags;
+    @if(BUMPS)
+    return to_picture(side_of(flags, in, is_front) * turned(read_directions(in), in));
+    @else {
+        var out = in.world_normal;
+        if (flags & STANDARD_MATERIAL_FLAGS_UNLIT_BIT) == 0u {
+            let has_a_back = (flags & STANDARD_MATERIAL_FLAGS_DOUBLE_SIDED_BIT) != 0u;
+            out = prepare_world_normal(out, has_a_back, winding_corrected_front_facing(mesh[in.instance_index].flags, is_front));
+        }
+        return vec4(out * 0.5 + vec3(0.5), 1.0);
+    }
+}
+
+@if(PREPASS_PIPELINE && PREPASS_FRAGMENT)
 @fragment
 fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     var out: FragmentOutput;
-    let side = side_of(stored_material(in).flags, in, is_front);
-    out.normal = to_picture(side * turned(read_directions(in), in));
+    @if(NORMAL_PREPASS)
+    out.normal = normal_for_picture(in, is_front);
     @if(MOTION_VECTOR_PREPASS)
     out.motion_vector = moved(in.world_position.xyz, in.previous_world_position.xyz);
+    @if(UNCLIPPED_DEPTH_ORTHO_EMULATION)
+    out.frag_depth = in.unclipped_depth;
     // This comes last, because the neighbours of a pixel that is left out need it.
-    prepass_sample_color_and_alpha_discard(in);
+    leave_out(in);
     return out;
 }
 
-@if(!PREPASS_PIPELINE)
+@if(PREPASS_PIPELINE && !PREPASS_FRAGMENT)
+/// The depth alone, which is also the shadow.
+@fragment
+fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) {
+    @if(MIXED)
+    if is_no_side(in, is_front) {
+        discard;
+    }
+    leave_out(in);
+}
+
+
+@if(!PREPASS_PIPELINE && FROM_OUTSIDE && SHEET)
+/// A sheet with the light of its place: of a beam, of the glow around a lamp, or of a window that one sees through. It has a colour and
+/// an alpha and nothing else of a surface, and one looks through many of them at once. So it goes without all that the others need.
 @fragment
 fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
+    if is_no_side(in, is_front) {
+        discard;
+    }
+    var colour = stored_material(in).base_color;
+    @if(VERTEX_UVS_A)
+    colour *= read_colours(in);
+    @if(VERTEX_COLORS)
+    colour *= in.color;
+    @if(FADES)
+    colour.a *= by_angle(in);
+    @if(CUT_AND_MIXED)
+    if colour.a < stored_material(in).thickness {
+        discard;
+    }
+    @if(BINDLESS)
+    var now = values[numbers[material_of(in)].values];
+    @else
+    var now = values;
+    // The light of the place, which is another one for each thing: `surface/outside.rs`.
+    var seen = colour.rgb * rgb9e5_to_vec3_(mesh[in.instance_index].tag);
+    let place = in.world_position.xyz;
+    var out: FragmentOutput;
+    @if(SHINES) {
+        // Light in the air is none of the things that shine: it adds its number in each look, and keeps no colour of its own.
+        now.wind.w = 0.0;
+        var share = before_the_eye(in.position, now);
+        @if(BY_ALPHA)
+        share *= colour.a;
+        // A lamp can be brighter than white. A picture without room for more than white takes no more of one sheet either, before its
+        // alpha counts. That the games have such a picture here is a `[hypothesis]`: claim C39 of `specs/light/rooms-and-lamps.md`.
+        seen = min(seen, vec3(1.0));
+        @if(BY_NUMBERS) {
+            // The same as below with one way from light to its number, and that is most of the work here.
+            let hidden = select(0.0, fog_before(place, view.world_position, now), now.fog_range.w != 0.0);
+            out.color = vec4(to_number(seen) * ((1.0 - hidden) * share), 0.0);
+        }
+        @else
+        out.color = added(added_behind_fog(seen, place, view.world_position, now), share, now);
+    }
+    @else {
+        @if(ADDS)
+        seen = added_behind_fog(seen, place, view.world_position, now);
+        @elif(MULTIPLIES)
+        seen = multiplied_behind_fog(seen, place, view.world_position, now);
+        @else
+        seen = behind_fog(seen, place, view.world_position, now);
+        @if(SMOKE)
+        colour.a *= soft(in.position, SOFT, now);
+        out.color = hiding(seen, colour.a);
+    }
+    return out;
+}
+
+@if(!PREPASS_PIPELINE && !(FROM_OUTSIDE && SHEET))
+@fragment
+fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
+    @if(MIXED)
+    if is_no_side(in, is_front) {
+        discard;
+    }
     var surface = pbr_input_from_standard_material(in, is_front);
+    @if(VERTEX_UVS_A) {
+        surface.material.base_color *= read_colours(in);
+        surface.material.emissive = vec4(surface.material.emissive.rgb * read_glow(in), surface.material.emissive.a);
+    }
     // This comes before a pixel is left out, because its neighbours need it.
     @if(BUMPS) {
         let stored = stored_directions(in);
@@ -187,6 +400,14 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         surface.world_normal = side * in.world_normal;
         surface.N = side * turned(stored, in);
         polish(&surface, stored.a);
+    }
+    // The light of the place, which is another one for each thing: `surface/outside.rs`.
+    @if(FROM_OUTSIDE) {
+        let outside = rgb9e5_to_vec3_(mesh[in.instance_index].tag);
+        surface.material.emissive = vec4(surface.material.emissive.rgb * outside, surface.material.emissive.a);
+        if (surface.material.flags & STANDARD_MATERIAL_FLAGS_UNLIT_BIT) != 0u {
+            surface.material.base_color = vec4(surface.material.base_color.rgb * outside, surface.material.base_color.a);
+        }
     }
     surface.material.emissive = vec4(at_most(surface.material.emissive.rgb), surface.material.emissive.a);
     let flags = surface.material.flags;
@@ -202,21 +423,53 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let colour = surface.material.base_color;
 
     @if(BINDLESS)
-    let now = values[numbers[mesh[in.instance_index].material_and_lightmap_bind_group_slot & 0xffffu].values];
+    let which = numbers[material_of(in)];
+    @if(BINDLESS)
+    let now = values[which.values];
     @else
     let now = values;
-    var pixel = Pixel(colour.rgb, vec3(0.0), in.world_position.xyz);
+    @if(BINDLESS)
+    of_material = which.walls;
+    let place = in.world_position.xyz;
+    var seen = colour.rgb;
+    // What it shows without a light on it: all of it, or its glow.
+    var own = colour.rgb;
+    var of_lamps = 0.0;
     if (flags & STANDARD_MATERIAL_FLAGS_UNLIT_BIT) == 0u {
-        pixel = lit(surface, now);
+        surface.material.base_color = vec4(by_power(colour.rgb), colour.a);
+        var water = 0.0;
+        if now.weather.x > 0.0 {
+            water = wetted(&surface, now.weather.x * open_above(in));
+        }
+        let pixel = mirrors_the_sky(lit(surface, now), surface, water, now);
+        seen = before_fog(pixel, now);
+        of_lamps = mark_of_lamps(pixel, view.world_position, now);
+        own = surface.material.emissive.rgb * mix(1.0, view.exposure, surface.material.emissive.a);
     }
-    var seen = in_place(pixel, view.world_position, now);
-    // What is behind has its fog already. So a part that is added to it brings none, and is less itself the more fog there is.
+    // What is behind has its fog already. So a part that is added to it or multiplied with it brings none.
     @if(ADDS)
-    seen -= in_place(Pixel(vec3(0.0), vec3(0.0), pixel.place), view.world_position, now);
-    @if(MULTIPLIES)
-    seen += 1.0 - in_place(Pixel(vec3(1.0), vec3(0.0), pixel.place), view.world_position, now);
+    seen = added_behind_fog(seen, place, view.world_position, now);
+    @elif(MULTIPLIES)
+    seen = multiplied_behind_fog(seen, place, view.world_position, now);
+    @else
+    seen = behind_fog(seen, place, view.world_position, now);
 
+    var alpha = colour.a;
+    @if(SMOKE)
+    alpha *= soft(in.position, SOFT, now);
     var out: FragmentOutput;
-    out.color = main_pass_post_lighting_processing(surface, vec4(seen, colour.a));
+    out.color = main_pass_post_lighting_processing(surface, vec4(seen, alpha));
+    @if(SHINES && BY_ALPHA)
+    out.color = added(out.color.rgb, colour.a, now);
+    @if(SHINES && !BY_ALPHA)
+    out.color = added(out.color.rgb, 1.0, now);
+    @if(!SHINES)
+    out.color = hiding(out.color.rgb, out.color.a);
+    // In a mixture the alpha says how much of the part is seen.
+    @if(!SHINES)
+    if (flags & STANDARD_MATERIAL_FLAGS_ALPHA_MODE_RESERVED_BITS) != STANDARD_MATERIAL_FLAGS_ALPHA_MODE_BLEND && colour.a >= 1.0 {
+        let shines = mark(added_behind_fog(own, place, view.world_position, now), now);
+        out.color.a += select(-of_lamps, shines, shines > 0.0);
+    }
     return out;
 }

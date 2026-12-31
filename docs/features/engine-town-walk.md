@@ -87,6 +87,8 @@ Without `--sheet` or `--picture` a window opens at the first place, and Page Dow
 | `--tour <number>` | So many places, instead of 10. |
 | `--at <id> <x> <y> <z>` | This place, with the eyes there: the number of the worldspace or the room as tools write it, such as `0000003C`, and the place in the units of the game. Eyes inside a person show a slice of that person. |
 | `--look <degrees>` | Where to look from there, clockwise from the north. Without it: where there is most to be seen. |
+| `--up <degrees>` | How far up to look there, such as `60` for the sun at noon. Less than 0 is down. |
+| `--weather <id>` | The weather there, by the number of its record, instead of the one that the game chooses. |
 | `--what <x>,<y>` | Says which things are in this pixel of the first picture, the nearest first, with the part of the model and how far they are. |
 | `--menus` | Writes the menus instead, over the place of `--at` or over one that is found: the main menu, the loading screen, the pause menu, the saved games and every page of the settings. What it saves on the way goes with it. For a written town too. |
 | `--kinds` | Leaves out everything with one way to look, such as a mixture or a light of its own, one after the other, and says how much of the picture changes. So a kind that is drawn wrong is found. |
@@ -95,9 +97,10 @@ Without `--sheet` or `--picture` a window opens at the first place, and Page Dow
 `--hour`, `--size`, `--quality`, `--style` and `--set` work here too. The places of a tour have six hours in turn, four by day, one at a
 low sun and one at night.
 
-The folder then has one picture for each place and beside it a text with the same name: where it is, how high the sun is, what
-stands there and what of it is not shown and why, by its kind, how much of the picture is black, white or magenta, its brightness, the time of a frame,
-the draw calls and the memory. A picture in which something looks wrong, such as much white or magenta, is marked in its text. `files.txt`
+The folder then has one picture for each place and beside it a text with the same name: where it is, how high the sun is, which weather
+counts, which colours, which light and which fog the place has and which lamps are near, what stands there and what of it is not shown and why, by its kind, how much of the picture is
+black, white or magenta, its brightness, the time of a frame, the draw calls and the memory. A picture in which something looks wrong,
+such as much white or magenta, is marked in its text. `files.txt`
 has the files that could not be used or not wholly, and `index.html` shows the pictures one by one with their texts, with the arrow keys.
 
 **These pictures are made from the files of the game. Keep them for yourself**: they belong into no repository, no issue and no
@@ -122,6 +125,9 @@ time too, so compare a frame without the word.
 The **draw calls** in the text of a place say how often the graphics card is told to draw: for the picture, for the pictures before it
 that hold the depths, for all shadows, and for what is mixed with what is behind it. One call can be for thousands of things. The count is
 the same in each run, so it shows what a time on a busy machine hides.
+
+The **textures** are those that lie on pages of the graphics card. Textures of the same size share one, and each page takes the processor
+time in every picture, so few pages are good.
 
 The text of a place has two times of a frame. **A frame** is how long one takes as in play, where the game, the drawing and the
 graphics card work beside each other: the one in the middle of 500, and that which only one of a hundred is slower than. **Each by
@@ -161,8 +167,10 @@ world. Ids are the numbers of records in the first plugin.
 
 ## Limits and known faults
 
-- The weather of a view is on in the game, but the engine draws only its light by day: no clouds, no haze, no dust and no rain. Those
-  come with the packages of [the graphics](../design/graphics.md).
+- The weather of a view is on in the game, but the engine draws only its light, its fog, its clouds, its
+  colours of the picture, its rain, its snow and its lightning: no haze and no dust. Those come with the packages of [the graphics](../design/graphics.md).
+- The colours of a game are those of its files, by [a formula that is a guess](../design/original-places.md). `--set
+  graphics.colour-filter=0` shows a place without its tint.
 - Surfaces shine only in the enhanced look, or with `graphics.specular` and `graphics.terrain-specular`. None of them mirrors what is
   around it yet, so metal and glass look duller than they were made.
 - The numbers hold no memory but that of the textures, and the triangles are those of the picture without those of the shadows.

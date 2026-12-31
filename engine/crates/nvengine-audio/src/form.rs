@@ -186,7 +186,7 @@ impl SoundForms {
         order: &LoadOrder,
         loaded: &LoadedTable,
         schema: &Schema,
-        open: impl FnMut(&PluginKey) -> io::Result<R>,
+        open: impl Fn(&PluginKey) -> io::Result<R> + Sync,
         paths: impl IntoIterator<Item = &'a VPath>,
     ) -> (Self, Vec<FormProblem>) {
         let mut kinds = FormKinds::new();

@@ -13,6 +13,10 @@ use nvengine_render::place::WaveState;
 /// It is `SMALLER` in `water.wesl` too.
 const SMALLER: f64 = 3.7;
 
+/// Far away a layer has the same picture once more, so many times larger. It is `LARGER` in `water.wesl` too, and no whole number
+/// either.
+const LARGER: f64 = 2.618;
+
 /// The numbers of `Wave` in `water.wesl`, in the same order.
 pub fn numbers(wave: &WaveState, time: Duration) -> [[f32; 4]; 2] {
     let WaveState {
@@ -35,9 +39,15 @@ pub fn numbers(wave: &WaveState, time: Duration) -> [[f32; 4]; 2] {
     let [speed, size] = [speed, scale].map(f64::from);
     // On deep water a wave is as fast as the root of its length.
     let slower = speed / SMALLER.sqrt();
+    let faster = speed * LARGER.sqrt();
     [
         [direction.x, direction.y, scale.recip(), height],
-        [gone(speed, size), gone(slower, size / SMALLER), 0.0, 0.0],
+        [
+            gone(speed, size),
+            gone(slower, size / SMALLER),
+            gone(faster, size * LARGER),
+            0.0,
+        ],
     ]
 }
 

@@ -6,7 +6,7 @@ use nvdata_testkit::plugin_file::RecordSpec;
 use nvsim_actors::commands::change_value;
 use nvsim_actors::stores::values::ValueChange;
 use nvsim_actors::{ActorCommand, ActorValue};
-use nvsim_game::Command;
+use nvsim_game::{Command, Floor};
 use nvsim_items::commands::add;
 use nvsim_items::{ItemCommand, Thing};
 use nvsim_testkit::records::{Whom, asks, healthy};
@@ -120,6 +120,45 @@ pub fn things(tasks: &[RecordSpec]) -> (Vec<RecordSpec>, Vec<Cell>, Vec<RecordSp
     let ids: Vec<_> = tasks.iter().map(|task| task.form_id).collect();
     let others = [tasks, &[healthy(person(PERSON, &ids), 50)]].concat();
     (outside, rooms, others)
+}
+
+/// Whoever draws a lamp asks which floor its light can fall on.
+#[test]
+fn the_floor_around_a_lamp_is_where_people_walk() {
+    let game = town(&[]);
+    let floor = |space, reach| -> Vec<Floor> {
+        let lamp = [256.0, 256.0, 100.0];
+        if let Err(models) = game.game.walls_around(space, lamp) {
+            models.read();
+        }
+        let walls = game.game.walls_around(space, lamp).unwrap();
+        walls.floor(lamp, reach).collect()
+    };
+    let area = |floor: &[Floor]| floor.iter().map(|one| one.area).sum::<f32>();
+    let house = Space::Inside(of(HOUSE));
+    let whole = floor(house, 1000.0);
+    assert!((area(&whole) - 512.0 * 512.0).abs() < 1.0);
+    assert!(
+        whole
+            .iter()
+            .all(|one| one.at[2] == 0.0 && one.at[0] < 512.0)
+    );
+    // The four squares at the lamp, and the street has none here.
+    assert_eq!(floor(house, 50.0).len(), 8);
+    assert_eq!(floor(outside(), 50.0), []);
+
+    // A large piece has several places on it, and they share its area.
+    let square = Drawn::squares(&["."], 512.0, [0.0; 3]);
+    let game = street(vec![square.record(0x100, STREET)], Vec::new(), &[]);
+    let lamp = [0.0, 0.0, 100.0];
+    let walls = game.game.walls_around(outside(), lamp).unwrap();
+    let large: Vec<_> = walls.floor(lamp, 1000.0).collect();
+    // Half of a square has 131,072 square units, so it is cut into four by four parts.
+    assert_eq!(large.len(), 32);
+    assert!(large.iter().all(|one| (one.area - 8192.0).abs() < 0.1));
+    let middle = large.iter().map(|one| one.at[0]).sum::<f32>() / 32.0;
+    assert!((middle - 256.0).abs() < 0.1, "{middle}");
+    assert!((area(&large) - 512.0 * 512.0).abs() < 1.0);
 }
 
 fn place(game: &Played, reference: u32) -> [f32; 3] {

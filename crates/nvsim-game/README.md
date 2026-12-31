@@ -9,11 +9,14 @@ Role: `domain`. No file, no clock, no process. The crate holds registrations and
 | `Command`, `Event` | One enum of the commands of every domain, and one of the events. The build joins them from the files in `src/domains/` |
 | `Setup` | What a simulation starts from: the load order, the records of its plugins and their layouts, the order of the code mods, and the `Grants` of every source of commands. Without a grant nobody may do anything, not even the player |
 | `Simulation` | The simulation of a game. `start` gives it with the list of the records that gave no form, `start_as` does so for a real game with its `GameTable`, and `start_on` for a made-up world that begins on a day of its own. `start_with` does the same with the script functions of the caller. `with_models` tells it where the model files are, so that things hold. `sim` and `sim_mut` give the `SimLoop`, which takes commands, makes ticks and shows the world. `save` gives a `SaveFile`, and `load` goes on from one |
+| `Loader`, `Loaded` | `Simulation::loader` works out the state of a save, also on another thread while the game goes on, and `Simulation::take_up` goes on from it. `load` is both in one |
 | `GameTable` | What somebody has to know of a game beside its plugins: the first day, what the values of a person are called, and the settings that no plugin holds |
 | `GameRules` | The rules in which the games differ, made once from the plugins and the table: see [below](#the-rules-of-a-game) |
 | `used_settings` | The names of the settings that a rule follows from, for whoever keeps such a table |
 | `Models`, `ModelLeftOut` | The solid shapes of the models, each read once, and what of them was left out |
 | `MoverOf` | How the next tick would move a body, from `Simulation::mover_of`: the ground, the rules and the length of the tick, for a program that shows a body before the simulation has moved it |
+| `Roofs` | What stands around a place, seen from above, from `Simulation::roofs_around`: for a program that draws rain, which ends on it |
+| `Walls` | What stops light around a place, from `Simulation::walls_around`: for a program that draws the light of a lamp, which ends on a wall. It has the floor where people walk too. Asking opens no file: when nobody has read a model yet, it gives `UnreadModels`, which another thread reads |
 | `LoadReport` | What a load says: the sections that were damaged and left out, the plugins that are missing with the number of their forms that sleep, the sections that no part of this program knows, the forms that play changed and their plugins have changed too, and the version that a section was brought up from |
 
 ## The rules of a game
@@ -33,6 +36,8 @@ The rules are in no save and are sent to nobody. They follow from the plugins, w
 A save is a copy of the state at the end of a tick, so the game can go on while it is written. A game that is saved, loaded and played on has the same hash after every tick as one that was never saved, also when commands were waiting.
 
 A load reads every section into a new state and puts it in place last. When one section cannot be read, the error names it and the game is as it was. The plugins can have another order than in the save. What has no place now is kept as it is and goes into every later save: the state of a form whose plugin is missing, and a section that no domain of this program owns.
+
+In a game with a million references that takes more than a second, nearly all of it in the `Loader`. A save takes as long as there are things that play has changed.
 
 A save from before a part was joined loads: a section that it does not have starts as in a new game, and one with an older layout is brought up. `tests/old_save.rs` has one of an older program, which is never written again.
 

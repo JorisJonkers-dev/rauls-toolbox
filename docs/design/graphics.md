@@ -69,6 +69,7 @@ finest.
 | Shade in corners | off | low | high | highest |
 | Shade at contact | off | off | on | on |
 | Lamps with a shadow | 0 | 2 | 4 | 8 |
+| Light of lamps ends on walls | on | on | on | on |
 | Shadows of the sun | 2 steps, 1024 | 3 steps, the far one at half | 3 steps, 2048 | 4 steps, soft edges |
 | Glow that lights, sky on walls | sky only | both | both | both |
 | Reflections | off | off | on the screen | on the screen; in water by #657 |
@@ -85,9 +86,8 @@ at 8.3 ms by drawing fewer pixels: at 77 % of each side the card fills six tenth
 frees about 2 ms of the rows that grow with the pixels. The smaller picture comes into the two presets with
 G8, which scales it up well; until then they draw all pixels. All of this is an aim (rule 8).
 
-**Shadows of the sun and the moon need the real sky**, which is on from the start (ADR 0059). With the sky
-of the game they come with group V3. Until then light in fog is not available there either, because nothing
-says where a beam ends; god rays on the screen work with both.
+**Shadows of the sun and the moon need a sky with one of the two**: the real one, which is on from the start (ADR 0059), or that of
+the game. The plain sky of a made-up world has none. Light in fog and god rays need the real sky.
 
 ## Where each part joins the frame
 
@@ -175,10 +175,12 @@ as values with a type and a range (D40, package E10 of existing-mods.md).
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Sun, moon, the light of a room | `lighting.sunlight`, `moonlight`, `room_light`, `ambient_light` | the light at night came from where the sun is | sun and moon under the real sky, in the light of the weather by day | #577, #592, #748, V3 | in the frame | none | as the files say | records |
 | Shading as in the real world | `lighting.sunlight` | numbers of the screen are added, so a side that the sun grazes is dark | #748 | #748 | in the frame | `graphics.natural-shading` | off | nothing |
+| Soft light under a grey sky | `sky.clouds` | the same hard shadows under every sky `[hypothesis]` | #755 | V3 | twelve looks into the map of the sun for each pixel, under clouds only | `graphics.soft-light-under-clouds` | off | nothing |
 | Lamps as true sources: colour, radius, fade, flicker | `lighting.lamps`, `spotlights`, `flicker_and_pulse`, `negative_lamps` | as the record says | no | #577, #592 | in the frame | `graphics.light-distance` | all | records |
 | Many lamps on one surface | `lighting.many_lamps` | the land took 3 | no | #592 | in the frame | none | all of them, as a correction | nothing |
 | Shadows of the sun and the moon | `shadows.sun_shadows`, `shadow_steps` | none of the world | 3 steps to 150 m | G7 for the steps | 1.1 ms in the frame | `graphics.shadow-quality`: off, low, medium, high, for 2, 3 and 4 steps | on with the real sky | nothing |
 | Shadows from lamps | `shadows.lamp_shadows` | a mark on a spot | no | #592 for the mark, G7 for more | 0.2 ms a lamp | `graphics.local-light-shadows`: 0 to 8 | only the marked ones | nothing |
+| The light of a lamp ends on walls | `shadows.lamps_and_walls` | no, light goes through everything | no | #783 | in the frame | `graphics.lamp-shadows` | off | the solid shapes |
 | Soft edges of shadows | `shadows.soft_edges` | a setting | plain | G7 | 0.2 ms | `graphics.soft-shadows`: plain, soft, by distance | plain | nothing |
 | Shade in corners | `lighting.ambient_occlusion` | — | no | G6 | 0.6 ms | `graphics.ambient-occlusion`: off, low, high, highest | off | a strength, a radius |
 | Shade at contact | `shade.contact_shadows` | — | no | G6 | 0.3 ms | `graphics.contact-shadows` | off | a length |
@@ -199,14 +201,16 @@ as values with a type and a range (D40, package E10 of existing-mods.md).
 | Roughness and metal | `materials.physically_based`, `fine_surfaces.roughness_from_gloss` | colour and gloss only | no | G10 | 0.3 ms | `graphics.enhanced-materials` | off | a material as data |
 | Reflections of what is around | `fine_surfaces.live_reflections` | a fixed picture | no | G10 | 0.8 ms | `graphics.reflections`: off, screen | the fixed picture | nothing |
 | Glass | `fine_surfaces.glass`, `materials.refraction` | a shape can bend what is behind | no | G10 | 0.2 ms | with `graphics.enhanced-materials` | see-through | nothing |
-| Wet ground | `fine_surfaces.wet_surfaces` | — | no | none: after V3 | 0.1 ms | `graphics.wet-surfaces` | off | a strength |
+| Wet ground | `fine_surfaces.wet_surfaces` | — | darker and glossy, and water stands in the hollows | #755 | 0.1 ms | `graphics.wet-surfaces` | off | a strength |
 | Skin, hair, eyes | `materials.skin_hair_eyes`, `skin.light_through_skin`, `hair_shine`, `eye_depth` | kinds of shader of their own | read | #556, then G11 | 0.3 ms | `graphics.skin-shading` | the way of the original | nothing |
 
 ### Air
 
 | What a player sees | Row | Original | Built | Package | Aim | Setting and steps | In `Original` | A mod can say |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Fog by distance, clouds, rain, lightning | `sky.distance_fog`, `clouds`, `rain_and_snow`, `lightning` | as the weather says | no | #592, #575, V3, V8b | in the frame | none | all | records |
+| Fog by distance, clouds | `sky.distance_fog`, `clouds` | as the weather says | #755 | #592, #575, V3 | in the frame | none | all | records |
+| Rain and snow | `sky.rain_and_snow` | no weather names a model, and scripts switch on some emitters `[observed]` | #755 | V3 | 0.2 ms | `graphics.rain-and-snow` | off | records |
+| Lightning | `sky.lightning` | as the weather says | #755 | V3 | nothing | `ui.lightning`, and off with `ui.less-motion` | on | records |
 | God rays | `air.god_rays` | — | no | G4 | 0.2 ms | `graphics.god-rays`: 0 to 100 | off | a strength, a length |
 | Light in dust and fog | `lighting.light_shafts`, `air.fog_banks` | — | G4, #606 | G4, #685 | 0.3 ms with High, 0.5 ms with Ultra | `graphics.volumetric-lighting`: off, high, ultra | off | a density |
 | Fog with height, haze | `air.fog_with_height`, `air.far_haze` | — | no | none: after #592 and V3 | 0.1 ms | `graphics.height-fog` | off | two numbers |
@@ -240,7 +244,7 @@ as values with a type and a range (D40, package E10 of existing-mods.md).
 | Tones | `screen.modern_tones` | bright places burn out | none | G3 | 0.05 ms | `graphics.tone-mapping`: as the game, soft | as the game, when V4 has measured it | a curve by name |
 | Skies and fog without bands | `output.smooth_gradients` | — | no | G3 | 0.05 ms | `graphics.dithering` | off | nothing |
 | The player's own brightness, warmth, saturation and contrast | `output.own_colours` | — | no | G3 | 0.05 ms | `graphics.brightness`, `graphics.colour-temperature`, `graphics.saturation`, `graphics.contrast`: −100 to 100 | 0 | values |
-| Colour of a place, timed effects | `screen.colour_grading`, `timed_effects` | image spaces and modifiers | no | V4 | in the frame | none | all | records |
+| Colour of a place, timed effects | `screen.colour_grading`, `timed_effects` | image spaces and modifiers | the colours of a place and of a weather, not the effects | V4 | in the frame | `graphics.colour-filter`: 0 to 100, how much of the tint | all | records |
 | Depth of field | `screen.depth_of_field` | in a modifier | no | G9 | 0.4 ms | `graphics.depth-of-field`: off, as the game says, always | as the game says | a strength |
 | Blur of motion | `screen.motion_blur` | in a modifier | no | G9 | 0.3 ms | `graphics.motion-blur`: off, as the game says, always | as the game says | a strength |
 | Grain, flares, fringes, dark corners | `lens.film_grain`, `lens.lens_effects` | — | no | G9 | 0.1 ms | `graphics.film-grain`, `graphics.lens-effects`: 0 to 100 each | 0 | strengths |

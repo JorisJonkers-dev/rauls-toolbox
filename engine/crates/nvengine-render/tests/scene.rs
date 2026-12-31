@@ -6,6 +6,7 @@
 //! crate from outside only.
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use bevy::app::{App, Update};
 use bevy::ecs::resource::Resource;
@@ -22,7 +23,7 @@ use nvengine_render::{
 };
 use nvengine_testkit::person::{ARMS, Stance, person};
 use nvengine_testkit::{DigestBackend, Digests, made_up_sky};
-use nvengine_world::{CameraSpace, Stands, WorldPlugins};
+use nvengine_world::{CameraSpace, Near, Portion, Stands, WorldPlugins};
 use nvsim_core::{EventSeq, ProjectionDelta, Tick};
 use nvsim_world::rows::reference::ReferenceRow;
 use nvsim_world::{Position, Size, Space, Turn};
@@ -374,6 +375,48 @@ fn everybody_is_in_the_frame_as_they_stand_in_it() {
     assert_eq!(figures(scene), [vec![id(1)], vec![id(2)]]);
     with(&mut app, &[]);
     assert_eq!(late.last(), empty);
+}
+
+#[test]
+fn a_new_place_comes_in_cell_by_cell_the_nearest_first_and_goes_in_the_same_way() {
+    let mut app = app();
+    app.insert_resource(Portion::of(Some(Duration::ZERO)));
+    let world = Space::World(id(90));
+    // One thing in every cell from the third one in the west to the third one in the east, 58 metres each.
+    let things = [-3, -2, -1, 0, 1, 2, 3].map(|cell| {
+        let metres = (f32::from(i8::try_from(cell).unwrap()) + 0.5) * 4096.0 / 70.0;
+        (u32::try_from(cell + 10).unwrap(), metres)
+    });
+    let mut there = delta(&things, &[], &[]);
+    for (_, row) in &mut there.added {
+        row.space = Some(world);
+    }
+    app.insert_resource(CameraSpace(Some(world)));
+    // The camera looks to the east.
+    app.insert_resource(CameraState {
+        rotation: Quat::from_rotation_y(-std::f32::consts::FRAC_PI_2),
+        ..CameraState::default()
+    });
+    let mut order = changed(frame(&mut app, vec![there], 0.0));
+    while app.world().resource::<Near>().coming() > 0 {
+        let new = changed(frame(&mut app, Vec::new(), 0.0));
+        assert!(new.len() <= 1, "{new:?}");
+        order.extend(new);
+    }
+    assert_eq!(order[0], id(10));
+    let mut beside = order[1..3].to_vec();
+    beside.sort_unstable();
+    assert_eq!(beside, [id(9), id(11)]);
+    assert_eq!(order[3..], [id(12), id(13), id(8), id(7)]);
+
+    app.insert_resource(CameraSpace(None));
+    let mut left = order.len();
+    while left > 0 {
+        let scene = frame(&mut app, Vec::new(), 0.0);
+        let now = scene.meshes.keys().len();
+        assert!(left - now <= 1, "{now} of {left}");
+        left = now;
+    }
 }
 
 #[test]

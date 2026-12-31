@@ -116,7 +116,7 @@ fn blow(
     mut winds: ResMut<'_, Winds>,
     mut place: ResMut<'_, Place>,
 ) {
-    for delta in rows.start.iter().chain(&rows.ticks) {
+    for delta in rows.all() {
         winds.take(delta);
     }
     if rows.start.is_some() {

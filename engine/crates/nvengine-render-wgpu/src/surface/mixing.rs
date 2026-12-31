@@ -8,11 +8,10 @@
 use bevy::color::{Alpha, LinearRgba};
 use bevy::material::AlphaMode;
 use bevy::pbr::StandardMaterial;
-use bevy::render::render_resource::{
-    BlendComponent, BlendFactor, BlendOperation, BlendState, RenderPipelineDescriptor,
-};
+use bevy::render::render_resource::RenderPipelineDescriptor;
 use nvengine_assets::material::{Compare, Factor, Mixture};
 use nvengine_assets::{AlphaUse, Part};
+use nvengine_wgpu_seam::own_light;
 
 use super::SurfaceMaterial;
 
@@ -24,6 +23,8 @@ use super::SurfaceMaterial;
     reason = "each is a word of the shader"
 )]
 pub struct Mixing {
+    /// It gets together with what is behind it. All others are nothing of what follows.
+    pub is_mixed: bool,
     /// What the part and what is behind it are multiplied with, unless that is the usual mixture.
     factors: Option<[Factor; 2]>,
     /// It is left out where its alpha is too small, and mixed elsewhere.
@@ -32,6 +33,12 @@ pub struct Mixing {
     hides: bool,
     /// Its alpha changes with the angle at which it is seen.
     fades: bool,
+    /// It only adds light of its own to what is behind it, as a flame does.
+    shines: bool,
+    /// It is smoke or mist, which can end softly.
+    is_smoke: bool,
+    /// No light falls on it, so it shows its colour and nothing else.
+    is_sheet: bool,
 }
 
 impl Mixing {
@@ -41,26 +48,54 @@ impl Mixing {
             return Self::default();
         };
         let is_cut = matches!(part.look.alpha, AlphaUse::Cut(_));
+        // Nothing in a file says so. Of all parts of a Tale of Two Wastelands installation 1,780 are mixed as usual, have no light on
+        // them, lie on nothing and hide nothing. 410 of them fade by the angle, and those are mist, smoke, dust and light in the air.
+        // The others are signs, stains and beams `[observed]`: a count of all models.
+        let is_smoke = part.look.unlit
+            && mixture == Mixture::USUAL
+            && !(is_cut || material.depth.hides || material.decal.is_some())
+            && material.fade.is_some();
         Self {
+            is_mixed: true,
             factors: (mixture != Mixture::USUAL).then_some([mixture.own, mixture.behind]),
             is_cut,
             // Something that is only mixed hides nothing here, whatever its file says, because its clear spots would hide too.
             hides: is_cut && material.depth.hides,
             fades: part.look.unlit && material.fade.is_some(),
+            shines: part.look.unlit
+                && matches!(
+                    (mixture.own, mixture.behind),
+                    (Factor::Alpha | Factor::One, Factor::One)
+                ),
+            is_smoke,
+            is_sheet: part.look.unlit,
         }
+    }
+
+    /// Whether it only adds light of its own to what is behind it.
+    pub const fn shines(self) -> bool {
+        self.shines
     }
 
     /// The words for `surface.wesl`.
     pub fn words(self) -> impl Iterator<Item = &'static str> {
         let factors = self.factors.unwrap_or([Factor::Alpha, Factor::NotAlpha]);
+        let [own, behind] = factors;
+        let hides = (!self.shines).then(|| own_light::word(own, behind));
         [
+            (self.is_mixed, "MIXED"),
             (adds(factors), "ADDS"),
             (multiplies(factors), "MULTIPLIES"),
             (self.is_cut, "CUT_AND_MIXED"),
             (self.fades, "FADES"),
+            (self.shines, "SHINES"),
+            (self.shines && factors[0] == Factor::Alpha, "BY_ALPHA"),
+            (self.is_smoke, "SMOKE"),
+            (self.is_sheet, "SHEET"),
         ]
         .into_iter()
         .filter_map(|(is_on, word)| is_on.then_some(word))
+        .chain(hides.flatten())
     }
 
     /// Lets the graphics card mix as the file says.
@@ -69,13 +104,10 @@ impl Mixing {
             && let Some(fragment) = &mut descriptor.fragment
         {
             for target in fragment.targets.iter_mut().flatten() {
-                target.blend = Some(BlendState {
-                    color: BlendComponent {
-                        src_factor: factor(own),
-                        dst_factor: factor(behind),
-                        operation: BlendOperation::Add,
-                    },
-                    alpha: BlendComponent::OVER,
+                target.blend = Some(if self.shines {
+                    own_light::ADDED
+                } else {
+                    own_light::mixture(own, behind)
                 });
             }
         }
@@ -97,23 +129,13 @@ fn multiplies([own, behind]: [Factor; 2]) -> bool {
     behind == Factor::Colour || (own, behind) == (Factor::BehindColour, Factor::Zero)
 }
 
-const fn factor(factor: Factor) -> BlendFactor {
-    match factor {
-        Factor::One => BlendFactor::One,
-        Factor::Zero => BlendFactor::Zero,
-        Factor::Colour => BlendFactor::Src,
-        Factor::NotColour => BlendFactor::OneMinusSrc,
-        Factor::BehindColour => BlendFactor::Dst,
-        Factor::NotBehindColour => BlendFactor::OneMinusDst,
-        Factor::Alpha => BlendFactor::SrcAlpha,
-        Factor::NotAlpha => BlendFactor::OneMinusSrcAlpha,
-        Factor::BehindAlpha => BlendFactor::DstAlpha,
-        Factor::NotBehindAlpha => BlendFactor::OneMinusDstAlpha,
-        Factor::AlphaSaturated => BlendFactor::SrcAlphaSaturated,
-    }
-}
-
-/// Gives a material the alpha of a part. `surface.wesl` finds the numbers of the cut and of the angles in two places that Bevy has
+/// Gives a material the alpha of a part, and lets the card draw both sides of what is mixed. `surface.wesl` leaves out the back of a
+/// part that has none.
+///
+/// Such things are drawn in their order, and a call goes as far as the things have the same pipeline. Leaves have two sides and what
+/// they hang on has one, so in a wide land nearly each of them was a call of its own.
+///
+/// `surface.wesl` finds the numbers of the cut and of the angles in two places that Bevy has
 /// for something that lets light through.
 pub fn mix(base: &mut StandardMaterial, part: &Part) {
     let material = &part.material;
@@ -124,6 +146,7 @@ pub fn mix(base: &mut StandardMaterial, part: &Part) {
         return;
     }
     base.alpha_mode = AlphaMode::Blend;
+    base.cull_mode = None;
     if let Some(cut) = material.cut {
         // Half of a step between two bytes tells "greater" from "greater or equal".
         let half = if cut.test == Compare::Greater {
@@ -148,8 +171,6 @@ pub fn mix(base: &mut StandardMaterial, part: &Part) {
 
 /// Whether anything of a part is seen. These are left out, and the report on the files names them:
 ///
-/// - Something without light whose colour comes from the place in the world, which is not known here. Drawn in white it hides a
-///   town: the dome of light over a city is one.
 /// - Something without light, a texture or colours. It has nothing to show.
 /// - Something that moves the view of what is behind it (claim C47 of `specs/nif/surfaces.md`). Nothing moves it yet. All such
 ///   shapes of both games are hot air, waves and the like, whose texture is plain white, a dot of light or one of directions
@@ -160,7 +181,7 @@ pub fn is_seen(part: &Part) -> bool {
         return false;
     }
     let has_colours = part.colour.is_some() || material.vertices.is_some();
-    !part.look.unlit || (has_colours && !material.glow.from_outside)
+    !part.look.unlit || has_colours
 }
 
 /// Whether something is mixed with what is behind it. Bevy draws that after everything else, the farthest first.
@@ -183,10 +204,36 @@ pub fn throws_a_shadow(part: &Part) -> bool {
 #[cfg(test)]
 mod tests {
     use bevy::asset::Handle;
+    use bevy::render::render_resource::Face;
     use nvengine_assets::Look;
     use nvengine_assets::material::{Material, Refraction};
 
     use super::*;
+
+    #[test]
+    fn what_is_mixed_has_one_pipeline_for_one_side_and_for_two() {
+        let drawn = |mixture, sides: Option<Face>| {
+            let part = Part {
+                mesh: Handle::default(),
+                colour: None,
+                look: Look::default(),
+                material: Material {
+                    mixture,
+                    ..Material::default()
+                },
+            };
+            let mut base = StandardMaterial {
+                cull_mode: sides,
+                ..StandardMaterial::default()
+            };
+            mix(&mut base, &part);
+            (base.cull_mode, Mixing::of(&part).is_mixed)
+        };
+        for sides in [None, Some(Face::Back)] {
+            assert_eq!(drawn(Some(Mixture::USUAL), sides), (None, true));
+            assert_eq!(drawn(None, sides), (sides, false));
+        }
+    }
 
     #[test]
     fn what_moves_the_view_behind_it_is_left_out() {

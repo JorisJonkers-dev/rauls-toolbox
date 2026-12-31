@@ -9,12 +9,12 @@ use bevy::mesh::{Indices, Mesh, MeshVertexBufferLayoutRef, PrimitiveTopology};
 use bevy::pbr::{Material, MaterialPipeline, MaterialPipelineKey};
 use bevy::reflect::TypePath;
 use bevy::render::render_resource::{
-    AsBindGroup, BlendComponent, BlendFactor, BlendOperation, BlendState, RenderPipelineDescriptor,
-    SpecializedMeshPipelineError,
+    AsBindGroup, RenderPipelineDescriptor, SpecializedMeshPipelineError,
 };
 use bevy::render::storage::ShaderBuffer;
 use bevy::shader::ShaderRef;
 use nvengine_assets::material::Factor;
+use nvengine_wgpu_seam::{mixture, own_light};
 
 use crate::file::Kind;
 
@@ -40,6 +40,9 @@ pub struct ParticleMaterial {
     /// Where its alpha is smaller, nothing is drawn.
     #[uniform(5)]
     pub cut: f32,
+    /// Where the light of lamps ends.
+    #[storage(58, read_only)]
+    pub walls: Handle<ShaderBuffer>,
     pub kind: Kind,
     /// Its place among the systems of its file.
     pub order: u8,
@@ -96,39 +99,25 @@ impl Material for ParticleMaterial {
             ("ADDS", kind.adds()),
             ("MULTIPLIES", kind.multiplies()),
             ("LIT", kind.is_lit),
+            ("SHINES", kind.shines()),
+            ("BY_ALPHA", kind.shines() && kind.own == Factor::Alpha),
+            ("SOFT", kind.is_smoke()),
         ];
         if let Some(fragment) = &mut descriptor.fragment {
             let names = names.into_iter().filter(|(_, is_on)| *is_on);
-            let names = names.map(|(name, _)| name.into());
-            fragment.shader_defs.extend(names);
+            let hides = (!kind.shines()).then(|| own_light::word(kind.own, kind.behind));
+            let names = names.map(|(name, _)| name).chain(hides.flatten());
+            fragment.shader_defs.extend(names.map(Into::into));
             for target in fragment.targets.iter_mut().flatten() {
-                target.blend = Some(BlendState {
-                    color: BlendComponent {
-                        src_factor: factor(kind.own),
-                        dst_factor: factor(kind.behind),
-                        operation: BlendOperation::Add,
-                    },
-                    alpha: BlendComponent::OVER,
+                target.blend = Some(if kind.shines() {
+                    own_light::ADDED
+                } else {
+                    own_light::mixture(kind.own, kind.behind)
                 });
             }
         }
+        mixture::draw(descriptor, key.mesh_key);
         Ok(())
-    }
-}
-
-const fn factor(factor: Factor) -> BlendFactor {
-    match factor {
-        Factor::One => BlendFactor::One,
-        Factor::Zero => BlendFactor::Zero,
-        Factor::Colour => BlendFactor::Src,
-        Factor::NotColour => BlendFactor::OneMinusSrc,
-        Factor::BehindColour => BlendFactor::Dst,
-        Factor::NotBehindColour => BlendFactor::OneMinusDst,
-        Factor::Alpha => BlendFactor::SrcAlpha,
-        Factor::NotAlpha => BlendFactor::OneMinusSrcAlpha,
-        Factor::BehindAlpha => BlendFactor::DstAlpha,
-        Factor::NotBehindAlpha => BlendFactor::OneMinusDstAlpha,
-        Factor::AlphaSaturated => BlendFactor::SrcAlphaSaturated,
     }
 }
 

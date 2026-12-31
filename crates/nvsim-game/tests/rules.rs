@@ -11,11 +11,12 @@ use nvsim_actors::stores::players::PLAYERS;
 use nvsim_actors::stores::values::ValueChange;
 use nvsim_actors::{ActorCommand, ActorValue, CharacterId, People, ValueNames};
 use nvsim_core::{Answer, CommandEnvelope, CommandSource, Grants, PeerId, Precision};
-use nvsim_game::{Command, GameTable, Setup, Simulation, used_settings};
+use nvsim_game::{Command, GameTable, NewGame, Setup, Simulation, used_settings};
 use nvsim_testkit::{CellSpec, Plugins, cell, id, inner_cells};
-use nvsim_time::TimeCommand;
 use nvsim_time::commands::{pass, set_scale};
 use nvsim_time::stores::cells::CELLS;
+use nvsim_time::stores::clock::clock_in;
+use nvsim_time::{FirstDay, TimeCommand};
 use nvsim_world::Space;
 
 const ROOM: u32 = 0x10;
@@ -296,6 +297,34 @@ fn whoever_joins_a_session_has_the_same_rules_from_the_same_plugins() {
     // Other settings are another state from the first tick on, so two machines that differ find out at once.
     let other = Game::of(&numbers(40.0, 3.0, 8.0));
     assert_ne!(digest(&other), digest(&Game::of(&settings)));
+}
+
+#[test]
+fn a_new_game_from_what_another_one_read_has_the_rules_of_its_plugins_and_of_its_table() {
+    let first_day = FirstDay::new(2100, 2, 3).unwrap();
+    let table = GameTable {
+        first_day,
+        settings: vec![(LOAD[0], 100.0), (LOAD[1], 4.0)],
+        ..GameTable::default()
+    };
+    let file = with(place(), 0x800, &numbers(40.0, 3.0, 7.0));
+    let mut first = Game::new(&[("Base.esm", file)], Layouts::FalloutNewVegas, &table);
+    first.comes();
+    first.waits(30.0);
+    let new = NewGame {
+        mods: Vec::new(),
+        grants: Grants::new().with_everything(CommandSource::Lab),
+        systems: Vec::new(),
+    };
+    let simulation = Simulation::start_again(first.simulation.plugins(), new).unwrap();
+    assert_eq!(simulation.rules(), first.simulation.rules());
+    let mut again = Game { simulation, seq: 0 };
+    let date = |game: &Game| clock_in(game.simulation.sim().world().stores()).date();
+    assert_eq!(date(&again), first_day.after(0));
+    assert_ne!(date(&first), date(&again));
+    again.comes();
+    assert_eq!(again.has(ActorValue::ACTION_POINTS), Some(55.0));
+    assert_eq!(again.has(ActorValue::CARRY_WEIGHT), Some(120.0));
 }
 
 #[test]

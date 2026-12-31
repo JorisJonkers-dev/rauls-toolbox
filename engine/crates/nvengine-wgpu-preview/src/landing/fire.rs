@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The camp fire beside the road: stones and logs, and over them flames, smoke and sparks.
+//! The camp fire beside the road: stones and logs, and over them flames, smoke and sparks. And the mist on the ground.
 //!
 //! An emitter names a file, whose systems of particles play. Here code makes what such a file would say. Lengths in it are in the
 //! units of a file, of which 70 are a metre, and up is Z.
@@ -30,13 +30,17 @@ use super::{PLAIN, Piece, file, smooth};
 pub const NAME: &str = "camp-fire";
 /// Where it is: to the east and to the south.
 pub const AT: [f32; 2] = [9.0, -18.4];
+/// The name of the mist, which has no model.
+pub const MIST: &str = "ground-mist";
+/// Where the middle of it is, to the east and to the south: by the crates.
+pub const MIST_AT: [f32; 2] = [-6.4, -10.8];
 /// How old it is. Nothing moves in a preview, and by then the smoke is as high as it gets.
 pub const AGE: Duration = Duration::from_secs(20);
 
-/// Its flames, its smoke and its sparks.
-pub fn emitter(place: Vec3) -> EmitterState {
+/// Plays the particles with this name at a place.
+pub fn emitter(name: &str, place: Vec3) -> EmitterState {
     EmitterState {
-        model: super::model(NAME),
+        model: super::model(name),
         place,
         rotation: Quat::IDENTITY,
         size: 1.0,
@@ -56,6 +60,7 @@ pub fn lamp(place: Vec3) -> LampState {
         exponent: 1.0,
         shadow: false,
         spot: None,
+        walls: None,
     }
 }
 
@@ -327,9 +332,37 @@ pub fn burns() -> Particles {
         is_of_four: false,
         up: 16.0,
     };
-    let all = [flames, smoke, sparks];
-    let of_the_fire = Object {
-        name: NAME.to_owned(),
+    together(NAME, vec![flames, smoke, sparks])
+}
+
+/// A mist that lies on the ground, in large puffs that go through it and through the crates.
+pub fn mist() -> Particles {
+    let grey = |alpha: f32| [0.62, 0.64, 0.66, alpha];
+    let puffs = Burns {
+        texture: "smoke",
+        most: 60,
+        rate: 5.0,
+        emitter: from_a_ring(130.0, [2.0, 1.0], [62.0, 16.0], [9.0, 2.0], PI),
+        modifiers: vec![
+            turns(0.05, PI),
+            ANY_PICTURE,
+            colours(
+                [0.2, 0.3],
+                [0.0, 0.3, 0.3, 1.0],
+                [grey(0.0), grey(0.85), grey(0.0)],
+            ),
+        ],
+        glows: false,
+        is_of_four: true,
+        up: 22.0,
+    };
+    together(MIST, vec![puffs])
+}
+
+/// These systems under one name, as a file has them.
+fn together(name: &str, all: Vec<Burns>) -> Particles {
+    let whole = Object {
+        name: name.to_owned(),
         in_model: true,
         ..Object::default()
     };
@@ -345,7 +378,7 @@ pub fn burns() -> Particles {
         ..Object::default()
     });
     Particles {
-        objects: [of_the_fire].into_iter().chain(objects).collect(),
+        objects: [whole].into_iter().chain(objects).collect(),
         systems: (1..)
             .zip(all)
             .map(|(object, one)| one.system(object))

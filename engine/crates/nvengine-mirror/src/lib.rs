@@ -25,9 +25,9 @@ use std::marker::PhantomData;
 use bevy::app::{App, Plugin, PluginGroup, PluginGroupBuilder, Update};
 use bevy::ecs::entity::Entity;
 use bevy::ecs::resource::Resource;
-use bevy::ecs::schedule::IntoScheduleConfigs;
+use bevy::ecs::schedule::{IntoScheduleConfigs, SystemSet};
 use nvdata_resolve::FormId;
-use nvengine_loop::{Followed, Stage, follow};
+use nvengine_loop::{Followed, Stage, drop_beside, follow};
 use nvsim_core::Projection;
 
 pub use history::RowHistory;
@@ -68,6 +68,12 @@ pub trait Mirror: Sized + Send + Sync + 'static {
     /// of the forms have one, such as the people among all references. When every form of the other mirror has the value,
     /// or the value says how the thing itself is drawn, the row of that mirror gets one more field instead.
     const IN_INDEX: bool = true;
+    /// Whether a large game has so many of its entities that a frame would be long in which all of them go.
+    ///
+    /// When a game ends or another one begins, the entities of the old one go at once. Those of a mirror that says yes go in
+    /// parts, and a query still finds some of them for a while, also when the next game runs already. So nobody looks for
+    /// them with a query. [`MirrorIndices`] and [`RowHistory`] have nothing of the old game from that frame on.
+    const IN_PARTS: bool = false;
 
     /// Makes the entity of a form that is new.
     fn spawn(
@@ -111,14 +117,16 @@ pub trait Mirror: Sized + Send + Sync + 'static {
 #[derive(Resource, Debug, Default)]
 // state: mirror
 pub struct MirrorIndices {
-    entities: HashMap<FormId, (Entity, MirrorId)>,
+    /// Those of each mirror by themselves, because all of one go at once when a game ends. There are only a few mirrors.
+    entities: Vec<(MirrorId, HashMap<FormId, Entity>)>,
 }
 
 impl MirrorIndices {
     /// The entity that shows this form, when there is one.
     #[must_use]
     pub fn entity(&self, id: FormId) -> Option<Entity> {
-        self.entities.get(&id).map(|(entity, _)| *entity)
+        let mut all = self.entities.iter();
+        all.find_map(|(_, entities)| entities.get(&id)).copied()
     }
 
     /// Adds the entity of a form.
@@ -127,13 +135,33 @@ impl MirrorIndices {
     ///
     /// Panics when the form has one already: two mirrors cannot show one form.
     fn add(&mut self, id: FormId, entity: Entity, mirror: MirrorId) {
-        if let Some((_, other)) = self.entities.insert(id, (entity, mirror)) {
+        let mut all = self.entities.iter();
+        if let Some((other, _)) = all.find(|(_, entities)| entities.contains_key(&id)) {
             panic!("the form {id} has an entity of `{other}`, so `{mirror}` cannot show it too");
         }
+        self.of(mirror).insert(id, entity);
     }
 
-    fn remove(&mut self, id: FormId) {
-        self.entities.remove(&id);
+    fn remove(&mut self, id: FormId, mirror: MirrorId) {
+        self.of(mirror).remove(&id);
+    }
+
+    /// Forgets every entity of this mirror. A large game has a million of them, so the frame does not look at one of them, and
+    /// their memory is given back beside it.
+    fn clear(&mut self, mirror: MirrorId) {
+        let entities = self.of(mirror);
+        // The next game is often the same one. A map that grows moves all it has, in one frame.
+        let next = HashMap::with_capacity(entities.len());
+        drop_beside(std::mem::replace(entities, next));
+    }
+
+    fn of(&mut self, mirror: MirrorId) -> &mut HashMap<FormId, Entity> {
+        let at = self.entities.iter().position(|(of, _)| *of == mirror);
+        let at = at.unwrap_or_else(|| {
+            self.entities.push((mirror, HashMap::default()));
+            self.entities.len() - 1
+        });
+        &mut self.entities[at].1
     }
 }
 
@@ -161,6 +189,11 @@ impl<M: Mirror> Plugin for MirrorPlugin<M> {
     }
 }
 
+/// Applies the rows, in [`Stage::Mirror`]. It takes the whole world, so whoever else has to do with the game in that stage says
+/// whether they come before it or after.
+#[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct ApplySystems;
+
 /// Applies the rows of a frame through every mirror, in [`Stage::Mirror`].
 #[derive(Debug, Clone, Copy, Default)]
 pub struct ApplyPlugin;
@@ -169,7 +202,8 @@ impl Plugin for ApplyPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<MirrorIndices>()
             .init_resource::<Mirrors>()
-            .add_systems(Update, run::apply.in_set(Stage::Mirror));
+            .configure_sets(Update, ApplySystems.in_set(Stage::Mirror))
+            .add_systems(Update, run::apply.in_set(ApplySystems));
     }
 }
 

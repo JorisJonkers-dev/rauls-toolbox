@@ -24,13 +24,13 @@ too. They are counted anew with every change.
 | Group | Today | Comes |
 | --- | --- | --- |
 | Sharpness | The ground stays sharp at a slant | The same for every texture, in steps from 1 to 16; smooth edges in several kinds; sharpening; a smaller inner picture that is scaled up, on every graphics card |
-| Light | The sun by day and the moon at night, with shadows of land, things and people, under [the real sky](engine-sky.md) and by day in the light of the weather; with the enhanced look round things are shaded as in the real world; the light and the fog of each room; every lamp with its colour, its reach and its flicker | Shadows from more lamps than those that the files mark; shade in corners and where things touch; signs that light the street, also from far away; a dim light from the stars |
+| Light | The sun by day and the moon at night, with shadows of land, things and people, under [the real sky](engine-sky.md) and by day in the light of the weather; with the enhanced look round things are shaded as in the real world, and the light of a lamp ends on walls; the light and the fog of each room; every lamp with its colour, its reach and its flicker | Shadows of people from more lamps than those that the files mark; shade in corners and where things touch; signs that light the street, also from far away; a dim light from the stars |
 | Air | The air of the real sky | The fog and the clouds of the weather; god rays; light that is seen in dust; fog that lies in valleys; clouds that throw shadows |
-| Surfaces | The colours of land, things and people with their bumps, their shine and their glow; glass, beams of light and painted shadows as the files have them | Reflections, moving textures, stains and signs on walls, wet roads, and finer skin, hair and eyes |
+| Surfaces | The colours of land, things and people with their bumps, their shine and their glow; glass, beams of light and painted shadows as the files have them; windows that are bright by day and dark at night | Reflections, moving textures, stains and signs on walls, wet roads, and finer skin, hair and eyes |
 | Water | nothing | The surface with its waves and colours, the sky in it; later things in the reflection and a soft shore |
 | Plants | nothing | Grass and trees, moving in the wind; later light through leaves |
 | Effects | nothing | Fire, smoke, sparks and marks of shots; later smoke that takes the light of the place |
-| The eye | nothing | The look of each place as the game has it; the eye that adapts; bloom; night skies and fog without bands; your own brightness, warmth, saturation and contrast; depth of field, blur of motion and grain, each with a switch |
+| The eye | The colours of each place as the game has them: the warm Mojave, the grey green Capital Wasteland, each room with its own, and with the weather and the hour as they change; the eye that adapts; bloom; night skies and fog without bands; your own brightness, warmth, saturation and contrast | What a drug, a blow or a scene does to the picture for a time; depth of field, blur of motion and grain, each with a switch |
 | Far land | [Land, buildings and trees to the horizon](engine-far-land.md), from the files of the game or those that Raul makes | Lit windows at night, and shadows of far hills |
 | Ray tracing | nothing | Later, and never needed for a good picture |
 
@@ -76,6 +76,17 @@ effect is drawn together with something else, it was switched on a moment ago, o
 to draw now, such as rays of the sun at night. Then it is not known
 what it costs. It is never shown as nothing, and never guessed.
 
+### When the pictures come slowly
+
+Look for `Resizable BAR` in the settings of your computer that come before the system starts (the BIOS). Some call it `Smart Access
+Memory`, and it needs `Above 4G Decoding`. Without it the processor sees only 256 MiB of the memory of the graphics card, and the
+engine shares them with your desktop, a browser and every other program. When they are full, pictures come much slower: on one
+computer the same place had 50 in a second instead of 317. The engine takes some of them itself and cannot say what others take. Until
+you change the setting, closing a browser or another game helps too.
+
+On Linux the engine looks for this when it starts, and writes one line into [the log](run-logs.md) when the memory is small. So it
+is in the logs of a [bug report](bug-report.md) too.
+
 ## What happens
 
 - **The original look is always there.** No addition replaces a part of it, and you can go back to
@@ -96,6 +107,7 @@ what it costs. It is never shown as nothing, and never guessed.
 - The upscalers of the makers of graphics cards are not planned for now. The one of the engine works
   on every card.
 - A screen with HDR is not used yet.
+- Only on Linux, and only with some drivers, the engine knows how much of the graphics card the processor sees.
 - Ray tracing has no date.
 
 ## Where it lives

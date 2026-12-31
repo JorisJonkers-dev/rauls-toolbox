@@ -7,10 +7,13 @@
 
 use std::time::Duration;
 
+use bevy::camera::visibility::{NoCpuCulling, ViewVisibility};
 use bevy::ecs::change_detection::{DetectChanges, Tick};
 use bevy::ecs::component::Component;
+use bevy::ecs::query::With;
 use bevy::ecs::world::Ref;
 use bevy::math::{Quat, Vec3};
+use bevy::mesh::Mesh3d;
 use bevy::render::renderer::RenderDevice;
 use bevy::render::settings::WgpuFeatures;
 use bevy::time::TimeUpdateStrategy;
@@ -20,6 +23,7 @@ use nvdata_nif::model::{Alpha, AlphaTest, Model, ModelPart};
 use nvdata_testkit::plugin_file::{GroupSpec, PluginFile, RecordSpec};
 use nvengine_render::{CameraState, Scene};
 use nvengine_render_wgpu::{Picture, Work};
+use nvengine_testkit::places::{Place, Yard};
 use nvengine_world::axes::to_plugin;
 use nvsim_testkit::{CellSpec, cell, id, land_texture, object, worldspace};
 use nvsim_world::Space;
@@ -210,15 +214,57 @@ pub fn has_lists(shown: &Shown) -> bool {
     cfg!(not(target_vendor = "apple")) && card.contains(WgpuFeatures::BUFFER_BINDING_ARRAY)
 }
 
-/// 8,000 things are a few draws, and while the game goes on and the camera moves nobody writes to one of them.
-pub fn few_draws(shown: &mut Shown) {
-    shown.sky_at(0, civil(2281, 10, 19, 10.0));
-    let mut camera = CameraState {
-        // From its cell nine of the sixteen are near, with 6,300 of the things.
+/// From its cell nine of the sixteen are near, with 6,300 of the things.
+fn before_them() -> CameraState {
+    CameraState {
         place: Vec3::new(0.0, 12.0, 57.0),
         rotation: Quat::from_rotation_x(-0.15),
         field_of_view: 0.9,
-    };
+    }
+}
+
+/// How many meshes there are, and how many of them are seen by a camera or throw a shadow. The reflections of the water take theirs
+/// from the same ones.
+fn meshes(shown: &mut Shown) -> [usize; 2] {
+    let world = shown.app.world_mut();
+    let mut all = world.query_filtered::<&ViewVisibility, With<Mesh3d>>();
+    let all: Vec<bool> = all.iter(world).map(|one| one.get()).collect();
+    [all.len(), all.iter().filter(|is_seen| **is_seen).count()]
+}
+
+/// Whether the card finds out what is seen. Then every mesh counts as seen for the processor. Otherwise, as with Direct3D 12, only what
+/// is in the picture does.
+pub fn card_looks(shown: &mut Shown) -> bool {
+    let world = shown.app.world_mut();
+    let mut left_to_it = world.query_filtered::<(), (With<Mesh3d>, With<NoCpuCulling>)>();
+    left_to_it.iter(world).next().is_some()
+}
+
+/// Whoever leaves the place sees nothing of it in the next one from the first frame on, though it takes some frames until all of its
+/// things are taken away.
+pub fn left_behind(shown: &mut Shown) {
+    shown.go(Space::World(id(SLOT, WORLD)), before_them());
+    shown.picture();
+    let [there, seen] = meshes(shown);
+    let enough = if card_looks(shown) { 5_000 } else { 3_000 };
+    assert!(there > 5_000 && seen > enough, "{seen} of {there}");
+    shown.go(Yard.space(), Yard.stands()[0].camera());
+    let _ = Picture::at_once(&mut shown.app);
+    let [there, seen] = meshes(shown);
+    println!("{seen} of {there} meshes are seen in the first frame");
+    assert!(there > 5_000, "all of them went in one frame");
+    assert!(seen < 200, "{seen}");
+    for _ in 0..20 {
+        shown.app.update();
+    }
+    let [there, _] = meshes(shown);
+    assert!(there < 500, "{there} are left");
+}
+
+/// 8,000 things are a few draws, and while the game goes on and the camera moves nobody writes to one of them.
+pub fn few_draws(shown: &mut Shown) {
+    shown.sky_at(0, civil(2281, 10, 19, 10.0));
+    let mut camera = before_them();
     shown.go(Space::World(id(SLOT, WORLD)), camera);
     shown.ask(true);
     shown.picture();

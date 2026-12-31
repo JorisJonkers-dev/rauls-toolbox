@@ -24,9 +24,8 @@ mod twins;
 use bevy::app::{App, Plugin, PluginGroup, PluginGroupBuilder, Update};
 use bevy::asset::embedded_asset;
 use bevy::ecs::schedule::IntoScheduleConfigs;
-use bevy::pbr::MaterialPlugin;
 use bevy::shader::load_shader_library;
-use nvengine_wgpu_seam::PartSystems;
+use nvengine_wgpu_seam::{PartSystems, ReadyMaterialPlugin};
 
 pub use blocks::Blocks;
 pub use near::NearGround;
@@ -42,7 +41,7 @@ impl Plugin for FarPlugin {
         load_shader_library!(app, "look.wesl");
         embedded_asset!(app, "far.wesl");
         embedded_asset!(app, "before.wesl");
-        app.add_plugins(MaterialPlugin::<material::FarMaterial>::default())
+        app.add_plugins(ReadyMaterialPlugin::<material::FarMaterial>::default())
             .init_resource::<Blocks>()
             .init_resource::<NearGround>()
             .init_resource::<NearThings>()

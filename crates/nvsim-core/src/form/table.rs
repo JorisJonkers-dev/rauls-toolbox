@@ -6,6 +6,9 @@ use std::any::Any;
 use std::collections::BTreeMap;
 use std::fmt;
 use std::io::{self, Read, Seek};
+use std::num::NonZeroUsize;
+use std::sync::mpsc;
+use std::thread;
 
 use nvdata_records::Schema;
 use nvdata_records::table::{BodyReader, LoadedTable, RecordPlace};
@@ -21,6 +24,10 @@ use super::{
 /// stranger can hold millions of records that are all wrong.
 const MOST_TOLD: usize = 100;
 
+/// So many records are read by one thread in one go. A large game has more than a million. With fewer records each file would be
+/// opened more often, and with more the last thread would keep the others waiting for longer.
+const PIECE: usize = 16_000;
+
 /// All forms of one type in the code.
 pub(super) struct Column {
     /// The type of the forms in the code.
@@ -32,8 +39,10 @@ pub(super) struct Column {
 }
 
 /// Collects the forms of one type while a table is built, without that type being known.
-pub(super) trait Converter {
+pub(super) trait Converter: Any + Send {
     fn convert(&mut self, record: &FormRecord<'_>) -> Result<(), FormError>;
+    /// Takes in what another one of the same type has collected.
+    fn append(&mut self, other: Box<dyn Converter>);
     fn finish(self: Box<Self>) -> Column;
 }
 
@@ -45,6 +54,12 @@ impl<F: Form> Converter for Vec<(FormId, F)> {
     fn convert(&mut self, record: &FormRecord<'_>) -> Result<(), FormError> {
         self.push((record.id(), F::from_record(record)?));
         Ok(())
+    }
+
+    fn append(&mut self, other: Box<dyn Converter>) {
+        let other: Box<dyn Any> = other;
+        let other = other.downcast::<Self>();
+        self.append(&mut other.expect("both are for the same form of the same kind"));
     }
 
     fn finish(mut self: Box<Self>) -> Column {
@@ -91,10 +106,14 @@ impl FormTable {
     /// that has no kind is skipped. So are the records with the id 0, which nothing can ask for
     /// ([`LoadedTable::nameless`]).
     ///
-    /// The files are opened one at a time in load order, and only those with a record that counts. A record that
+    /// Only files with a record that counts are opened. A record that
     /// cannot be converted is a [`FormProblem`], and the rest of the table is built without it. When only one of
     /// several forms refuses a record, the others are made, and what several say alike is told once. The problems come
     /// in load order, and for one plugin in the order of its file.
+    ///
+    /// In a large game several threads read the records, half as many as the processor has at most. Each of them opens a file
+    /// for itself, so `open` is called for the same plugin more than once, and by all of them. Neither the table nor the
+    /// problems depend on how many there are or on who is faster.
     ///
     /// [`RecordTable::objects`]: nvdata_resolve::RecordTable::objects
     ///
@@ -111,21 +130,31 @@ impl FormTable {
         order: &LoadOrder,
         loaded: &LoadedTable,
         schema: &Schema,
-        mut open: impl FnMut(&PluginKey) -> io::Result<R>,
+        open: impl Fn(&PluginKey) -> io::Result<R> + Sync,
+    ) -> Result<(Self, Vec<FormProblem>), KindTwice> {
+        // The others are for whoever draws the loading screen meanwhile, and for the rest of the computer.
+        let threads = thread::available_parallelism().map_or(1, NonZeroUsize::get) / 2;
+        Self::build_with([threads.max(1), PIECE], kinds, order, loaded, schema, open)
+    }
+
+    /// [`FormTable::build`] with so many threads, and with so many records in one piece.
+    fn build_with<R: Read + Seek>(
+        [threads, piece]: [usize; 2],
+        kinds: &FormKinds,
+        order: &LoadOrder,
+        loaded: &LoadedTable,
+        schema: &Schema,
+        open: impl Fn(&PluginKey) -> io::Result<R> + Sync,
     ) -> Result<(Self, Vec<FormProblem>), KindTwice> {
         if let Some(twice) = kinds.twice {
             return Err(twice);
         }
-        let start = |(kind, forms): (&FormKind, &Vec<KnownForm>)| {
-            let converters = forms.iter().map(|known| (known.converter)());
-            (*kind, converters.collect())
-        };
-        let mut building = Building {
+        let reads = Reads {
+            kinds,
             order,
             loaded,
             schema,
-            converters: kinds.by_kind.iter().map(start).collect(),
-            problems: Vec::new(),
+            open,
         };
         let mut wanted: Vec<_> = loaded
             .table
@@ -134,24 +163,11 @@ impl FormTable {
             .collect();
         // One file after the other, and each from its start to its end.
         wanted.sort_unstable_by_key(|version| (version.plugin, version.handle.offset));
-        for versions in wanted.chunk_by(|a, b| a.plugin == b.plugin) {
-            let slot = versions[0].plugin;
-            let plugin = plugin_at(order, slot);
-            let masters = loaded
-                .masters(slot)
-                .expect("the header of a plugin with records was read");
-            match open(plugin) {
-                Ok(file) => building.plugin(plugin, masters, BodyReader::new(file), versions),
-                Err(error) => building.problems.push(FormProblem {
-                    plugin: plugin.clone(),
-                    fault: FormFault::NotOpened {
-                        error: error.kind(),
-                        records: versions.len(),
-                    },
-                }),
-            }
-        }
-        let converters = building.converters.into_iter();
+        let pieces: Vec<_> = wanted.chunks(piece).collect();
+        let Piece { converters, wrong } = reads.all(&pieces, threads);
+        let problems = wrong.into_iter().flat_map(|wrong| wrong.tell(order));
+        let problems = problems.collect();
+        let converters = converters.into_iter();
         let columns = converters.map(|(kind, converters)| {
             let columns = converters.into_iter().map(Converter::finish);
             (kind, columns.collect())
@@ -168,7 +184,7 @@ impl FormTable {
             records: records.map(|version| (version.id, version.kind)).collect(),
         };
         table.records.shrink_to_fit();
-        Ok((table, building.problems))
+        Ok((table, problems))
     }
 
     /// The form with this id, or nothing when there is none or it is of another kind.
@@ -251,32 +267,177 @@ fn plugin_at(order: &LoadOrder, slot: PluginSlot) -> &PluginKey {
     })
 }
 
-/// A table that is being built.
-struct Building<'a> {
+/// The versions of the records in play, in the order of their plugins and of their places in the file.
+type Wanted<'a> = [&'a RecordVersion<RecordPlace>];
+
+/// The forms of some records that follow each other in that order, and what is wrong with these records.
+struct Piece {
+    converters: BTreeMap<FormKind, Vec<Box<dyn Converter>>>,
+    /// In load order, each plugin once.
+    wrong: Vec<Wrong>,
+}
+
+impl Piece {
+    fn new(kinds: &FormKinds) -> Self {
+        let start = |(kind, forms): (&FormKind, &Vec<KnownForm>)| {
+            let converters = forms.iter().map(|known| (known.converter)());
+            (*kind, converters.collect())
+        };
+        Self {
+            converters: kinds.by_kind.iter().map(start).collect(),
+            wrong: Vec::new(),
+        }
+    }
+
+    /// Takes in the piece that follows this one.
+    fn append(&mut self, next: Self) {
+        let both = self
+            .converters
+            .values_mut()
+            .zip(next.converters.into_values());
+        for (converters, next) in both {
+            for (converter, next) in converters.iter_mut().zip(next) {
+                converter.append(next);
+            }
+        }
+        for wrong in next.wrong {
+            match self.wrong.last_mut() {
+                // The pieces were cut in the middle of this plugin.
+                Some(last) if last.slot == wrong.slot => last.append(wrong),
+                _ => self.wrong.push(wrong),
+            }
+        }
+    }
+}
+
+/// What is wrong with the records of one plugin.
+struct Wrong {
+    slot: PluginSlot,
+    /// Why the file did not open, and how many records are left out because of it.
+    unread: Option<(io::ErrorKind, usize)>,
+    /// What is wrong with the first records that are wrong, for each of them.
+    told: Vec<Vec<FormProblem>>,
+    /// How many records are wrong, those that are told and all others.
+    records: usize,
+}
+
+impl Wrong {
+    /// Takes in what is wrong with the records of the same plugin that follow.
+    fn append(&mut self, next: Self) {
+        self.unread = match (self.unread, next.unread) {
+            (Some((error, some)), Some((_, more))) => Some((error, some + more)),
+            (some, more) => some.or(more),
+        };
+        self.told.extend(next.told);
+        self.told.truncate(MOST_TOLD);
+        self.records += next.records;
+    }
+
+    fn tell(self, order: &LoadOrder) -> impl Iterator<Item = FormProblem> + use<> {
+        let plugin = plugin_at(order, self.slot).clone();
+        let unread = self.unread;
+        let unread = unread.map(|(error, records)| FormFault::NotOpened { error, records });
+        let more = Some(self.records - self.told.len()).filter(|records| *records > 0);
+        let more = more.map(|records| FormFault::More { records });
+        let [unread, more] = [unread, more].map(|fault| {
+            let plugin = plugin.clone();
+            fault.map(|fault| FormProblem { plugin, fault })
+        });
+        let told = self.told.into_iter().flatten();
+        unread.into_iter().chain(told).chain(more)
+    }
+}
+
+/// Makes forms of records, on any thread.
+struct Reads<'a, O> {
+    kinds: &'a FormKinds,
     order: &'a LoadOrder,
     loaded: &'a LoadedTable,
     schema: &'a Schema,
-    converters: BTreeMap<FormKind, Vec<Box<dyn Converter>>>,
-    problems: Vec<FormProblem>,
+    open: O,
 }
 
-impl Building<'_> {
-    /// Converts the records of one plugin.
-    fn plugin<R: Read + Seek>(
-        &mut self,
-        plugin: &PluginKey,
-        masters: &MasterMap,
-        mut bodies: BodyReader<R>,
-        versions: &[&RecordVersion<RecordPlace>],
-    ) {
-        let mut wrong = 0;
+impl<R: Read + Seek, O: Fn(&PluginKey) -> io::Result<R> + Sync> Reads<'_, O> {
+    /// All these pieces as one, read by so many threads.
+    ///
+    /// Each thread takes its turn: the first one reads the first piece, the second one the second, and so on. This thread puts
+    /// them together in their order. Two finished pieces of each thread wait for that at most, however slow one of them is.
+    fn all(&self, pieces: &[&Wanted<'_>], threads: usize) -> Piece {
+        let threads = threads.clamp(1, pieces.len().max(1));
+        let mut whole = Piece::new(self.kinds);
+        thread::scope(|scope| {
+            let others = (0..threads).map(|turn| {
+                if threads == 1 {
+                    return None;
+                }
+                let (gives, takes) = mpsc::sync_channel(1);
+                let read = move || {
+                    let mut own = pieces.iter().skip(turn).step_by(threads);
+                    // Nobody takes them any more when another thread broke off.
+                    own.all(|piece| gives.send(self.piece(piece)).is_ok());
+                };
+                let thread = thread::Builder::new().name("forms".to_owned());
+                thread.spawn_scoped(scope, read).ok()?;
+                Some(takes)
+            });
+            let others: Vec<_> = others.collect();
+            for (piece, other) in pieces.iter().zip(others.iter().cycle()) {
+                let piece = match other {
+                    Some(takes) => takes.recv(),
+                    // There is only this thread, or the system gave no other one for this turn.
+                    None => Ok(self.piece(piece)),
+                };
+                // A thread that broke off with a fault in the code gives nothing. The scope goes on with that fault.
+                let Ok(piece) = piece else { break };
+                whole.append(piece);
+            }
+        });
+        whole
+    }
+
+    /// The forms of these records.
+    fn piece(&self, versions: &Wanted<'_>) -> Piece {
+        let mut piece = Piece::new(self.kinds);
+        // One file after the other.
+        for versions in versions.chunk_by(|a, b| a.plugin == b.plugin) {
+            let wrong = self.plugin(versions, &mut piece.converters);
+            piece.wrong.extend(wrong);
+        }
+        piece
+    }
+
+    /// Converts records of one plugin.
+    fn plugin(
+        &self,
+        versions: &Wanted<'_>,
+        converters: &mut BTreeMap<FormKind, Vec<Box<dyn Converter>>>,
+    ) -> Option<Wrong> {
+        let slot = versions[0].plugin;
+        let plugin = plugin_at(self.order, slot);
+        let masters = self.loaded.masters(slot);
+        let masters = masters.expect("the header of a plugin with records was read");
+        let mut wrong = Wrong {
+            slot,
+            unread: None,
+            told: Vec::new(),
+            records: 0,
+        };
+        let mut bodies = match (self.open)(plugin) {
+            Ok(file) => BodyReader::new(file),
+            Err(error) => {
+                wrong.unread = Some((error.kind(), versions.len()));
+                return Some(wrong);
+            }
+        };
         for version in versions {
-            let (in_part, errors) = self.record(masters, &mut bodies, version);
+            let converters = converters.get_mut(&version.kind);
+            let converters = converters.expect("only records with a kind are read");
+            let (in_part, errors) = self.record(masters, &mut bodies, version, converters);
             if errors.is_empty() {
                 continue;
             }
-            wrong += 1;
-            if wrong <= MOST_TOLD {
+            wrong.records += 1;
+            if wrong.records <= MOST_TOLD {
                 let owner = plugin_at(self.order, version.id.slot());
                 let told = errors.into_iter().map(|error| FormProblem {
                     plugin: plugin.clone(),
@@ -287,25 +448,19 @@ impl Building<'_> {
                         error,
                     },
                 });
-                self.problems.extend(told);
+                wrong.told.push(told.collect());
             }
         }
-        if wrong > MOST_TOLD {
-            self.problems.push(FormProblem {
-                plugin: plugin.clone(),
-                fault: FormFault::More {
-                    records: wrong - MOST_TOLD,
-                },
-            });
-        }
+        (wrong.records > 0).then_some(wrong)
     }
 
     /// Makes every form of one record. Returns whether one was made, and what is wrong with the record, each thing once.
-    fn record<R: Read + Seek>(
-        &mut self,
+    fn record(
+        &self,
         masters: &MasterMap,
         bodies: &mut BodyReader<R>,
         version: &RecordVersion<RecordPlace>,
+        converters: &mut [Box<dyn Converter>],
     ) -> (bool, Vec<FormError>) {
         let body = match bodies.record(version) {
             Ok(body) => body,
@@ -320,8 +475,6 @@ impl Building<'_> {
             Ok(record) => record,
             Err(error) => return (false, vec![error]),
         };
-        let converters = self.converters.get_mut(&version.kind);
-        let converters = converters.expect("only records with a kind are read");
         let (mut in_part, mut errors) = (false, Vec::new());
         for converter in converters {
             match converter.convert(&record) {

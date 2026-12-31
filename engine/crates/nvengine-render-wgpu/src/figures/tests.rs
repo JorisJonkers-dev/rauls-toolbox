@@ -3,17 +3,20 @@
 //! The figures without a graphics card: what is made is read from the entities.
 
 use std::fs;
+use std::time::{Duration, Instant};
 
+use bevy::app::Last;
 use bevy::asset::AssetApp;
 use bevy::diagnostic::FrameCountPlugin;
 use bevy::ecs::hierarchy::Children;
+use bevy::ecs::query::Changed;
 use bevy::math::Vec3;
 use nvdata_resolve::FormId;
 use nvdata_testkit::TempDir;
 use nvengine_assets::{
     AssetPlugins, AssetReport, AssetSource, FaceColours, FaceShapes, GameFiles, Layers, Loads,
 };
-use nvengine_render::{RenderBackend, SceneFrame};
+use nvengine_render::{PartsOf, RenderBackend, SceneFrame};
 use nvengine_testkit::person::{ARMS, Clothes, Stance, body, body_with, person, plain, skeleton};
 
 use super::*;
@@ -78,6 +81,10 @@ impl Drawing {
             .insert_resource(ViewBuffer(Handle::default()))
             .insert_resource(GameFiles(Arc::new(AssetSource::mount(&layers))));
         add(&mut app, &backend);
+        let count = |boxes: Query<'_, '_, (), Changed<Aabb>>, mut boxed: ResMut<'_, Boxed>| {
+            boxed.0 = boxes.iter().count();
+        };
+        app.init_resource::<Boxed>().add_systems(Last, count);
         let eye = app
             .world_mut()
             .spawn((SceneCamera, VisibleEntities::default()))
@@ -184,6 +191,11 @@ impl Drawing {
     }
 }
 
+/// How many boxes were written in the last frame.
+#[derive(Resource, Default)]
+// state: presentation
+struct Boxed(usize);
+
 fn id(local: u32) -> InstanceId {
     InstanceId(FormId::from_parts(0, local).unwrap())
 }
@@ -223,6 +235,52 @@ fn somebody_is_the_plain_figure_until_a_picture_had_the_skin_in_it() {
     assert_eq!([2, 3].map(|local| drawing.parts(local)), [[2, 0], [0, 1]]);
     drawing.load(&all);
     assert_eq!(drawing.parts(2), [0, 1]);
+}
+
+#[test]
+fn a_frame_without_time_dresses_one_and_a_face_is_worked_out_beside_the_frames() {
+    let mut drawing = Drawing::new();
+    let one = dressed(0.0, &[BODY]);
+    drawing.load(&[(1, &one)]);
+    drawing
+        .app
+        .insert_resource(Portion::of(Some(Duration::ZERO)));
+    let left = |drawing: &Drawing| drawing.app.world().resource::<StillToCome>().people;
+    let [two, three] = [2.0, 3.0].map(|metres| dressed(metres, &[BODY]));
+    let all = [(1, &one), (2, &two), (3, &three)];
+    for people in [1, 0] {
+        drawing.frame(&all);
+        assert_eq!(left(&drawing), people);
+    }
+    assert!([2, 3].iter().all(|local| drawing.parts(*local)[1] == 1));
+
+    // Numbers of their own, for a file that does not say anything.
+    let mut four = dressed(4.0, &[BODY]);
+    let numbers = Arc::new(FaceNumbers::default());
+    let changes = ModelChanges {
+        shade: Some((PartsOf::All, numbers)),
+        ..ModelChanges::default()
+    };
+    let skin = four.skin.as_mut().unwrap();
+    skin.models = skin
+        .models
+        .iter()
+        .map(|model| SkinModel {
+            changes: Some(Arc::new(changes.clone())),
+            ..model.clone()
+        })
+        .collect();
+    drawing.frame(&[(4, &four)]);
+    assert_eq!((left(&drawing), drawing.parts(4)), (1, [2, 0]));
+    let begins = Instant::now();
+    while left(&drawing) > 0 {
+        assert!(
+            begins.elapsed() < Duration::from_secs(30),
+            "nobody works it out"
+        );
+        drawing.frame(&[(4, &four)]);
+    }
+    assert_eq!(drawing.parts(4), [2, 1]);
 }
 
 #[test]
@@ -292,6 +350,42 @@ fn a_bone_is_where_the_pose_of_this_frame_has_it() {
         drawing.frame(&[(1, &state)]);
         assert!(drawing.bone(1, hand).distance(rest) < 1e-5);
     }
+}
+
+#[test]
+fn a_box_is_written_only_when_somebody_has_another_pose_or_place() {
+    let mut drawing = Drawing::new();
+    let there: Vec<_> = (0..3_u8)
+        .map(|metres| dressed(f32::from(metres), &[BODY, COAT]))
+        .collect();
+    let mut people: Vec<_> = (1..).zip(&there).collect();
+    drawing.load(&people);
+    drawing.frame(&people);
+    let boxed = |drawing: &Drawing| drawing.app.world().resource::<Boxed>().0;
+    assert_eq!(boxed(&drawing), 0);
+    let around = |drawing: &mut Drawing, local: u32| {
+        let world = drawing.app.world();
+        let worn = world.resource::<Crowd>().figures[&id(local)].worn.as_ref();
+        let part = worn.unwrap().parts().next().unwrap();
+        *world.get::<Aabb>(part).unwrap()
+    };
+    let before = around(&mut drawing, 2);
+    // The body of the testkit is as high as a person, and the box has all of it.
+    assert!(before.half_extents.y > 0.8, "{before:?}");
+    // Somebody lifts an arm to the side: two parts, and the others only stand there.
+    let turn = bevy::math::Quat::from_rotation_z(1.5);
+    let stance = Stance::default().with(ARMS[1], turn);
+    let lifted = person(Vec3::X, 0.0, &[BODY, COAT], &stance);
+    people[1].1 = &lifted;
+    drawing.frame(&people);
+    assert_eq!(boxed(&drawing), 2);
+    let after = around(&mut drawing, 2);
+    assert!(
+        after.half_extents.x > before.half_extents.x + 0.1,
+        "{after:?}"
+    );
+    drawing.frame(&people);
+    assert_eq!(boxed(&drawing), 0);
 }
 
 #[test]
@@ -373,12 +467,54 @@ fn nothing_is_kept_of_who_left() {
     // goes a frame after the new one came, so for that frame there are more.
     assert!(most[1..4].iter().all(|most| *most <= 10), "{most:?}");
     assert!(most[6] > empty[6], "somebody had a texture: {most:?}");
-    // Three frames, because Bevy lets go of an asset in the frame after nobody holds it.
-    (0..3).for_each(|_| drawing.frame(&[]));
+    // Some go in each frame. Three more, because Bevy lets go of an asset in the frame after nobody holds it.
+    (0..40 / GO_IN_A_FRAME + 3).for_each(|_| drawing.frame(&[]));
     assert_eq!(drawing.everything(), empty);
     let crowd = drawing.app.world().resource::<Crowd>();
     assert!(crowd.figures.is_empty() && crowd.fits.0.is_empty() && crowd.shapes.0.is_empty());
     assert!(crowd.ready.len() <= 4);
+}
+
+#[test]
+fn a_crowd_that_leaves_is_not_seen_from_then_on_and_goes_before_somebody_new_comes() {
+    let mut drawing = Drawing::new();
+    drawing.frame(&[]);
+    let empty = drawing.everything();
+    let state = dressed(1.0, &[BODY]);
+    let count = 2 * u32::try_from(GO_IN_A_FRAME).unwrap() + 1;
+    let all: Vec<_> = (1..=count).map(|local| (local, &state)).collect();
+    drawing.load(&all);
+    drawing.seen(0);
+    drawing.frame(&all);
+    let entity = |drawing: &Drawing| {
+        let crowd = drawing.app.world().resource::<Crowd>();
+        crowd.figures.get(&id(count)).map(|figure| figure.entity)
+    };
+    let last = entity(&drawing).unwrap();
+
+    // The figures that still have an entity, and how many of them can be seen.
+    let figures = |drawing: &mut Drawing| {
+        let mut parts = drawing.app.world_mut().query::<(&ChildOf, &Mesh3d)>();
+        let world = drawing.app.world();
+        let figures: HashSet<_> = parts.iter(world).map(|(of, _)| of.parent()).collect();
+        let seen = |figure: &&Entity| world.get(**figure) != Some(&Visibility::Hidden);
+        [figures.len(), figures.iter().filter(seen).count()]
+    };
+    assert_eq!(figures(&mut drawing), [2 * GO_IN_A_FRAME + 1; 2]);
+    drawing.frame(&[]);
+    assert_eq!(figures(&mut drawing), [GO_IN_A_FRAME + 1, 0]);
+    drawing.frame(&[]);
+    assert_eq!(figures(&mut drawing), [1, 0]);
+
+    // They leave again, and one of them comes back at once, with another body. None of the old ones is there then.
+    drawing.frame(&all);
+    drawing.frame(&[]);
+    assert_eq!(figures(&mut drawing), [GO_IN_A_FRAME + 1, 0]);
+    drawing.frame(&[(count, &state)]);
+    assert_ne!(entity(&drawing), Some(last));
+    assert_eq!(figures(&mut drawing), [1, 1]);
+    (0..4).for_each(|_| drawing.frame(&[]));
+    assert_eq!(drawing.everything(), empty);
 }
 
 #[test]

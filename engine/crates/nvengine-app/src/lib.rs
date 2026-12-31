@@ -16,11 +16,13 @@ mod beside;
 pub mod frames;
 mod menu;
 mod names;
+mod one_thread;
 mod play;
 mod pointer;
 mod rest;
 pub mod run_log;
 mod session;
+mod share;
 mod talk;
 mod wrist;
 
@@ -35,8 +37,10 @@ use nvengine_settings::SettingsPlugins;
 use nvengine_sky::SkyPlugins;
 use nvengine_world::WorldPlugins;
 
+pub use arrive::Journey;
 pub use beside::{BesidePlugins, Front, InFront, LetFallPlugin, Notes, USE};
 pub use names::Names;
+pub use one_thread::OneThreadPlugin;
 pub use play::{Enters, GamePlugins, Play, Starts, play};
 
 /// Every plugin group of the engine, in the order they are added.

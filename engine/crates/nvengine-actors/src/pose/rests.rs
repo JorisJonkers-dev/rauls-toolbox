@@ -60,7 +60,7 @@ pub fn sit(
     files: Res<'_, FilesOfPeople>,
     mut rests: ResMut<'_, Rests>,
 ) {
-    for delta in deltas.start.iter().chain(&deltas.ticks) {
+    for delta in deltas.all() {
         if delta.full {
             rests.0.clear();
         }

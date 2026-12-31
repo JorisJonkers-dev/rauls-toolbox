@@ -7,10 +7,14 @@ Role: `domain`. No file, no clock, no process, and nothing is drawn. The claims 
 | File or folder | Holds |
 | --- | --- |
 | `src/room_light.rs` | `RoomLight`: the ten values of a room, and which of them a template gives by the nine marks |
-| `src/forms/cell.rs` | `CellLight`: what a cell states, its template, and its marks |
+| `src/forms/cell.rs` | `CellLight`: what a cell states, its template, its marks, and the image space of a room |
 | `src/forms/template.rs` | `Template`: ten values that many rooms share |
 | `src/forms/lamp.rs` | `Lamp`: radius, colour, marks, falloff, angle and fade |
-| `src/forms/placed.rs` | `OwnLight`: the own radius of a placed lamp, and the source of its glow |
+| `src/forms/placed.rs` | `OwnLight`: by how much the light of a placed lamp goes farther than that of its lamp, and the source of its glow |
+| `src/screen.rs` | `Look`: the colours, the glow and the eye of a place, what a modifier changes of them, and what lies between two times of the day. The claims are in [image-spaces](../../specs/weather/image-spaces.md) |
+| `src/forms/image_space.rs` | `ImageSpace`: the look that a record states, in each of the three lengths of the record |
+| `src/forms/image_space_modifier.rs` | `ImageSpaceModifier`: its factors and sums with their curves. Nothing says yet which ones a script has switched on |
+| `src/forms/world_screen.rs` | `WorldScreen`: the image space of a worldspace, or that of its parent |
 | `src/stores/rooms.rs` | What play has set of cells and templates, `Rooms`, which says what counts now, and the functions that set something |
 | `src/stores/lamps.rs` | The same for lamps and for the radius of a placed one: `Lamps` |
 | `src/changed.rs` | `Changed`: the numbers and the marks that play has set of one form |
@@ -35,7 +39,7 @@ Role: `domain`. No file, no clock, no process, and nothing is drawn. The claims 
 
 ## Rows for whoever draws
 
-`RoomRow` has the light of every room in which a player is, with all that its template gives already in it. `LampRow` has every lamp in the cells near a player: its values with its own radius, where it hangs, how it is turned, whether it shines, and the source of its glow. Near is what `nvsim-world` calls near: the cells around each player outside, and the whole cell inside.
+`RoomRow` has the light of every room in which a player is, with all that its template gives already in it. `LampRow` has every lamp in the cells near a player: its values with the radius that it has there, where it hangs, how it is turned, whether it shines, and the source of its glow. Near is what `nvsim-world` calls near: the cells around each player outside, and the whole cell inside.
 
 - **A row is made again in the tick in which something of it changes**: a value, a mark, a template, a switch, a place, or a player who goes into another cell. A row that stays as it is is not touched, so nobody is told of it.
 - **A lamp that is off has a row** that says so. So switching one on changes a row and adds none.

@@ -11,14 +11,13 @@ use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::query::Has;
 use bevy::ecs::schedule::IntoScheduleConfigs;
-use bevy::ecs::system::{Commands, Query, Res, SystemParam};
-use bevy::math::Vec3;
+use bevy::ecs::system::{Commands, Local, Query, Res, SystemParam};
 use bevy::transform::components::Transform;
 use nvdata_resolve::FormId;
 use nvengine_assets::Pose;
 use nvengine_loop::{Deltas, Frame, Stage, follow};
 use nvengine_mirror::RowHistory;
-use nvengine_render::CameraState;
+use nvengine_render::{CameraState, RunningPictures, Sky};
 use nvengine_settings::Settings;
 use nvsim_actors::Velocity;
 use nvsim_actors::rows::person::PersonRow;
@@ -29,6 +28,7 @@ use super::does::{Does, Doing, Takes, Went};
 use super::files::{FilesOfPeople, PersonFiles};
 use super::head::Head;
 use super::load::{Rigs, ask, put_together};
+use super::often::{Seen, Turns};
 use super::playing::Playing;
 use super::rests::{Rests, sit};
 use super::rig::Rig;
@@ -38,10 +38,6 @@ use crate::limp::{FallenBodies, Limp};
 use crate::own::{Me, see};
 use crate::person::{Person, PersonMirror, PlayedBy};
 use crate::settings::seconds_of_a_tick;
-
-/// Somebody who is this far behind the camera, in metres, is not in the picture, and neither is a shadow of theirs that one
-/// would look at.
-const BEHIND: f32 = 10.0;
 
 /// How a person moves: everything that has to be remembered of it from one tick to the next.
 ///
@@ -56,6 +52,8 @@ pub struct Moving {
     along: f64,
     /// Somebody without files has none, and neither has one whose files are being loaded.
     figure: Option<Figured>,
+    /// When the pose was worked out that is seen, by the clock of [`go_on`].
+    posed: f64,
 }
 
 /// What somebody plays, and on what.
@@ -69,7 +67,8 @@ struct Figured {
 /// The pose of a person in this frame, for whoever draws them.
 ///
 /// `rig.skeleton().places(&pose)` gives the place of each bone in the space of the figure, and the `Transform` beside this
-/// component is the place of the figure. Somebody who is behind the camera keeps the last pose that was seen.
+/// component is the place of the figure. Somebody who is not in the picture keeps the last pose that was seen, and somebody who is
+/// small in it has a new one only every few frames, in a window.
 #[derive(Component, Debug, Clone)]
 // state: presentation
 pub struct Posed {
@@ -109,6 +108,7 @@ impl Moving {
             doing: Doing::first(&Went::of(row, row)),
             along: along(person),
             figure: None,
+            posed: f64::NEG_INFINITY,
         };
         first.has(rig);
         first
@@ -126,6 +126,7 @@ impl Moving {
         if before != rig.map(Arc::as_ptr) {
             let first = |rig| Figured::first(rig, self.does(), &self.row, self.along);
             self.figure = rig.map(first);
+            self.posed = f64::NEG_INFINITY;
         }
     }
 
@@ -186,19 +187,14 @@ impl Movers<'_> {
 
 /// What the picture of this frame is like.
 #[derive(SystemParam)]
-pub struct Picture<'w> {
+pub struct Picture<'w, 's> {
     me: Res<'w, Me>,
     frame: Res<'w, Frame>,
     camera: Res<'w, CameraState>,
+    sky: Res<'w, Sky>,
+    running: Res<'w, RunningPictures>,
     settings: Res<'w, Settings>,
-}
-
-impl Picture<'_> {
-    /// Whether somebody who stands there can be seen. How wide the picture is, is not known here.
-    fn can_show(&self, feet: Vec3) -> bool {
-        let ahead = self.camera.rotation * Vec3::NEG_Z;
-        (feet - self.camera.place).dot(ahead) > -BEHIND
-    }
+    clock: Local<'s, Clock>,
 }
 
 /// What a tick says of a person: the row, and whether they are new.
@@ -208,6 +204,26 @@ fn said(delta: &ProjectionDelta<PersonRow>) -> Said<'_> {
     let changed = delta.changed.iter().map(|(id, row)| (*id, (row, false)));
     let added = delta.added.iter().map(|(id, row)| (*id, (row, true)));
     changed.chain(added).collect()
+}
+
+/// Counts the frames, and the time of the game up to the moment that a frame shows.
+#[derive(Debug, Default)]
+pub struct Clock {
+    frames: u32,
+    /// The seconds of all ticks.
+    ticks: f64,
+}
+
+impl Clock {
+    /// The number of this frame, and its moment in seconds.
+    fn frame(&mut self, frame: &Frame, seconds: f32) -> (u32, f64) {
+        self.frames = self.frames.wrapping_add(1);
+        self.ticks += f64::from(frame.ticks) * f64::from(seconds);
+        (
+            self.frames,
+            self.ticks + f64::from(frame.fraction * seconds),
+        )
+    }
 }
 
 /// A person as [`go_on`] sees them.
@@ -232,10 +248,15 @@ pub fn go_on(
     rows: Res<'_, RowHistory<PersonMirror>>,
     bystanders: Res<'_, Bystanders>,
     movers: Movers<'_>,
-    picture: Picture<'_>,
+    mut picture: Picture<'_, '_>,
     mut people: Query<'_, '_, One<'static>>,
 ) {
     let seconds = seconds_of_a_tick(&picture.settings);
+    let (frame, now) = picture.clock.frame(&picture.frame, seconds);
+    let light = picture.sky.0.as_ref().map(|sky| &sky.light);
+    let seen = Seen::new(&picture.camera, light, picture.running.0);
+    let mut turns = Turns::of(frame);
+    // Later rows of a game that begins are no tick. Whoever comes with them begins with the row that they have now.
     let ticks: Vec<_> = deltas.start.iter().chain(&deltas.ticks).map(said).collect();
     for (entity, person, player, feet, moving, posed, is_limp) in &mut people {
         if player.0 == Some(picture.me.0) {
@@ -253,7 +274,7 @@ pub fn go_on(
             moving.has(rig);
             // Who is new in this frame has an entity that is new.
             ticks.for_each(|said| moving.tick(said.map(|(row, _)| row), seconds));
-            &*moving
+            moving
         } else {
             let bystander = bystanders.row(person.0);
             let now = rows.current(person.0).or(bystander.as_ref());
@@ -267,10 +288,14 @@ pub fn go_on(
                 // Somebody who has other clothes now needs them at once.
                 let same = |posed: &Posed| Arc::ptr_eq(&posed.files, files);
                 let stays = posed.as_deref().is_some_and(same);
+                let every = seen.every(feet.translation, rig.tall() * files.size);
+                let late = now - moving.posed;
                 // Whoever fell down limp has their pose from there. Who falls off a chair has lost his seat in the same tick, and
                 // would stand for a frame.
                 let is_limp = is_limp || movers.fallen.has(person.0);
-                if !stays || (!is_limp && picture.can_show(feet.translation)) {
+                let is_due = !is_limp && every.is_some_and(|every| turns.next(every, late));
+                if is_due || !stays {
+                    moving.posed = now;
                     let now = Posed {
                         files: Arc::clone(files),
                         rig: Arc::clone(rig),
@@ -329,6 +354,8 @@ impl Plugin for PosePlugin {
             .init_resource::<Bystanders>()
             .init_resource::<CameraState>()
             .init_resource::<FallenBodies>()
+            .init_resource::<RunningPictures>()
+            .init_resource::<Sky>()
             .init_resource::<FilesOfPeople>()
             .init_resource::<Rests>()
             .init_resource::<Rigs>()
@@ -340,6 +367,7 @@ impl Plugin for PosePlugin {
 mod tests {
     use std::time::Instant;
 
+    use bevy::math::Vec3;
     use nvsim_actors::Look;
     use nvsim_world::Position;
 

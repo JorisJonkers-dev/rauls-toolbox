@@ -17,9 +17,11 @@ Role: `adapter`. The design is in [engine-side.md](../../../docs/design/engine-s
 | `PlainPart`, `Shape` | A part of a plain figure, and its corners and triangles, which many of them share |
 | `SkinState` | The files of a skeleton and of the models on it, and where each bone is |
 | `Place`, `PlaceFrame` | Resource: what else the place consists of, [kind by kind](#the-place). Whoever knows a kind fills its field before `Present`. In the frame it is `SceneFrame::place`, with what changed. |
+| `PlaceList` | Everything of one kind in a `Place`: a map that notes when somebody writes in it |
 | `digest` | What a state is made of, for a digest: `Digest`, and the steps in which numbers count |
 | `SceneStage` | Resource: things and ground that are shown while no game runs, such as the place of a preview. They become meshes and ground of the frame as those of a game do, and go with the resource. |
 | `CameraState` | Resource: where the scene is seen from. Nothing moves it yet. |
+| `RunningPictures` | Resource: how large the pictures are while one follows the other quickly, as in a window. A backend writes it. Nothing means that each is looked at by itself |
 | `RenderBackend`, `RenderCaps` | The seam: what draws takes a `SceneFrame`, and says what it can do |
 | `MaterialModel` | A way in which a surface takes the light. A backend lists those that it has. |
 | `Renderer` | Resource: the backend that is switched on. There is none at first. |
@@ -31,7 +33,8 @@ Everything is in the stage `Present`, after the mirrors. The scene of the last f
 - A mesh is a placed reference whose object has a model, and `MeshState` names the file of it. A reference without a model is seen as nothing, so it is not in the frame. That the game does the same is a `[hypothesis]`.
 - A mesh is turned about its place, and it is as many times as large as its model as `size` says, along all its axes alike and around that place. `turn_to_bevy` of [nvengine-world](../nvengine-world) gives the turn, and nothing here knows the axes of a file. What a size does is a `[hypothesis]`: claim C16 of [placed-reference](../../../specs/records/placed-reference.md).
 - A mesh has its state after the last tick and after the one before it. `fraction` says how far the frame is between the two, so what moves or turns is drawn that far between them, and a turn goes the short way round. A frame without a tick changes `fraction` and nothing else.
-- Only what is near the camera is in the frame: what `Near` of [nvengine-world](../nvengine-world#what-is-near) shows.
+- Only what is near the camera is in the frame: what `Near` of [nvengine-world](../nvengine-world#what-is-near) shows. The cells of a new place come one after another, as many in a frame as its `Portion` allows, each with its ground and its things.
+- `StillToCome` is where a backend says how much of the scene it has not put into its picture yet. The loading screen stays until that is nothing.
 - `changed` names what is new, what has other states than in the last frame, and what is gone. What is gone has no state. So a backend uploads only that and needs to look at nothing else.
 - For a backend that was just switched on, everything is new, whether it is the first or takes the place of another.
 - The sky is shared and not copied. As long as nobody made a new one, the frame has the same `Arc`, and by that a backend knows that there is nothing to do.
@@ -68,9 +71,10 @@ A place consists of more than meshes, people and the ground. [original-places.md
 | `light`, `lamps`, `glows` | The light of a room, each lamp that is on, and the things whose glow comes from outside, such as a window by day |
 | `fog`, `wind` | The fog and the wind, one of each for everything |
 | `clouds`, `dome` | The layers of clouds with the light of a lightning, and the sky of the original for when the real one is off |
+| `falls` | How much rain and snow falls around the camera by the weather, how wet the ground is, and how high what stands around is, as the roofs under which it is dry |
 | `screen` | What is done to the whole picture: the image space of the place with its modifiers |
 | `waters` | The surface of each water, and its look, which all water of one kind shares |
-| `emitters` | Fire, smoke, steam, rain and snow: a file, a seed and when it began. The particles are not here. |
+| `emitters` | Fire, smoke and steam: a file, a seed and when it began. The particles are not here. |
 | `marks`, `effects` | Marks on surfaces, and what effects do to the figure of somebody |
 | `grasses`, `trees` | The grass of each cell and the trees that are flat pictures, one entry for each kind in a cell |
 | `far_land`, `far_things`, `far_trees`, `near` | The far land in blocks, and the square of near cells along which it is cut |
@@ -79,6 +83,7 @@ A place consists of more than meshes, people and the ground. [original-places.md
 
 - **Whoever knows a kind writes its field** before `Present` and leaves the others alone. What is not in it any more is gone. Everything in it is in the frame, so the writer leaves out what is too far away.
 - **All of it belongs to its frame**, like a figure: nothing lies between two ticks. A lamp that flickers has another colour in each frame.
+- **Nobody looks at a list in which nobody wrote** since the last frame (`PlaceList`). A place outside has more than a thousand things that stay as they are. Everything that could change a list counts as writing, also `get_mut` and `retain`, so do it only when something is another one.
 - **Files are paths**, as for a mesh. A backend loads them.
 - **What is long is a `Shared`**: the tufts of a cell, the trees, the look of a water. The same `Arc` is the same thing, and nobody looks inside. So whoever has nothing new gives the one of before again.
 - **Numbers of a record come as the record has them** where nobody knows yet what the original makes of them: the exponent of a lamp, the power of a fog, most of `screen` and of the look of a water. What the engine makes of them is one rule in the backend.

@@ -17,18 +17,25 @@
 
 mod adapter;
 mod backend;
+mod blocks;
 mod draw;
 mod figures;
 mod flow;
 mod ground;
 mod grouped;
 mod joined;
+mod kept;
+mod leaving;
 mod light;
+mod pages;
 mod picture;
+mod room;
+mod shaders;
 mod shot;
 mod sky;
 mod surface;
 mod turns;
+mod wet;
 mod work;
 
 use bevy::app::{App, Plugin, PluginGroup, PluginGroupBuilder, TaskPoolOptions, TaskPoolPlugin};
@@ -37,7 +44,6 @@ use bevy::core_pipeline::CorePipelinePlugin;
 use bevy::diagnostic::FrameCountPlugin;
 use bevy::light::LightPlugin;
 use bevy::pbr::PbrPlugin;
-use bevy::render::RenderPlugin;
 use bevy::render::pipelined_rendering::PipelinedRenderingPlugin;
 use bevy::tasks::available_parallelism;
 use bevy::transform::TransformPlugin;
@@ -48,9 +54,12 @@ use nvengine_wgpu_seam::SeamPlugin;
 pub use adapter::adapter;
 pub use backend::WgpuBackend;
 pub use flow::{draw_after_the_game, draw_beside_the_game};
-pub use light::NATURAL_SHADING;
+pub use light::{LAMP_SHADOWS, NATURAL_SHADING, SOFT_UNDER_CLOUDS};
 pub use picture::Picture;
+pub use room::RoomForCommands;
 pub use shot::{Shot, Shots, TakesShot};
+pub use sky::RAIN_AND_SNOW;
+pub use wet::WET_SURFACES;
 pub use work::Work;
 
 /// Where the pictures go.
@@ -105,7 +114,7 @@ impl PluginGroup for WgpuPlugins {
                 exit_condition,
                 ..WindowPlugin::default()
             })
-            .add(RenderPlugin::default())
+            .add(blocks::renderer())
             // Takes the drawing out of the app at the very end, so every other plugin finds it.
             .add(PipelinedRenderingPlugin)
             .add(CameraPlugin)
@@ -129,6 +138,7 @@ struct BackendPlugin(Target);
 impl Plugin for BackendPlugin {
     fn build(&self, app: &mut App) {
         let backend = WgpuBackend::default();
+        pages::add(app);
         surface::add(app);
         draw::add(app, &backend);
         draw::add_view(app);
@@ -136,12 +146,15 @@ impl Plugin for BackendPlugin {
         light::add_sun(app);
         figures::add(app, &backend);
         sky::add(app, &backend);
+        wet::add(app, &backend);
         ground::add(app, &backend);
         shot::add(app);
         flow::add(app);
         grouped::add(app);
-        joined::add(app);
+        leaving::add(app);
         turns::add(app);
+        shaders::add(app);
+        room::add(app);
         if let Target::Memory { width, height } = self.0 {
             picture::add(app, width, height);
             // The frames cannot be handed over faster than the card draws, so their memory cannot pile up.
@@ -156,6 +169,8 @@ impl Plugin for BackendPlugin {
     fn finish(&self, app: &mut App) {
         light::ask_the_card(app);
         draw::ask_the_card(app);
+        joined::add(app);
+        kept::add(app);
         flow::draw_on_one_thread(app);
     }
 }

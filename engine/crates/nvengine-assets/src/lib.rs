@@ -44,9 +44,10 @@ pub use loader::{AssetLoader, ConverterPlugin, GameFiles, Loads};
 pub use material::{DrawnFeatures, Feature, Features, Material};
 pub use model::{AlphaUse, Look, Model, ModelParts, Part};
 pub use nvdata_nif::motion::{Repeat, TextKey};
+use nvengine_world::Portion;
 pub use report::{AssetNote, AssetReport, GapCount, Gaps, LOG_LIMIT};
 pub use source::{AssetError, AssetProblem, AssetSource, Layers, MAX_FILE, SourceName};
-pub use texture::{Edges, TextureKind};
+pub use texture::{Edges, TextureKind, bytes_of};
 
 /// The files of the game and the report on them.
 #[derive(Debug, Clone, Copy, Default)]
@@ -57,6 +58,7 @@ impl Plugin for GameFilesPlugin {
         app.init_resource::<GameFiles>()
             .init_resource::<AssetReport>()
             .init_resource::<DrawnFeatures>()
+            .init_resource::<Portion>()
             .add_systems(Last, report::count_the_rest);
     }
 }

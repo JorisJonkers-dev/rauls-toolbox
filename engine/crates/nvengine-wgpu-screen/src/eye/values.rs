@@ -43,6 +43,23 @@ const TEMPERATURE: [f32; 2] = [0.034, 0.032];
 /// The brightness that every contrast leaves as it is: middle grey.
 const MIDDLE: f32 = 0.18;
 
+/// What most places of both games say, counted over all image spaces. In such a place the eye and the glow are ours, and another
+/// place moves them from there. What the numbers do in the original is not measured: the request `image-space-eye`.
+const USUAL_EYE: EyeState = EyeState {
+    speed: 0.9,
+    goal: 1.0,
+    most: 1.0,
+};
+const USUAL_GLOW: BloomState = BloomState {
+    radius: 7.0,
+    from: 0.35,
+    strength: 1.5,
+};
+/// No place makes the glow more than so many times as strong or as weak, nor what counts as bright.
+const FAR_FROM_USUAL: f32 = 1.5;
+/// How bright the glow of a place is that says 1, as Bevy takes it. It is chosen by the picture.
+const OF_THE_PLACE: f32 = 0.1;
+
 /// The darkest and the brightest that is measured, as powers of two.
 const MEASURED: [f32; 2] = [-10.0, 6.0];
 
@@ -58,32 +75,24 @@ pub struct Adapting {
 }
 
 impl Adapting {
-    /// That of a place, or ours when it says nothing.
-    ///
-    /// The numbers of a place are taken by what they are called: stops in a second, the brightness at which the eye is at
-    /// rest, and the most that counts. `[hypothesis]` until `image-space-curve` of docs/design/original-places.md is
-    /// measured.
+    /// Ours, moved by what a place says from what most places say: how fast it is, which brightness it makes of a picture, and how
+    /// much it takes up. A number that is none counts as the usual one.
     pub fn of(place: Option<&EyeState>) -> Self {
-        let [darkest, brightest] = MEASURED;
-        let ours = Self {
-            speed: SPEED,
-            share: SHARE,
-            rest: REST,
-            most: MOST,
-            brightest,
+        let EyeState { speed, goal, most } = place.unwrap_or(&USUAL_EYE);
+        let over = |number: f32, usual: f32| {
+            let is_sound = is_a_strength(number);
+            if is_sound { number / usual } else { 1.0 }
         };
-        let Some(EyeState { speed, goal, most }) = place else {
-            return ours;
-        };
-        if [speed, goal, most].iter().any(|one| !is_a_strength(**one)) {
-            return ours;
-        }
+        let speed = over(*speed, USUAL_EYE.speed).clamp(0.25, 4.0);
+        let brighter = over(*goal, USUAL_EYE.goal).log2().clamp(-1.0, 1.0);
         Self {
-            speed: [*speed; 2],
-            share: 1.0,
-            rest: goal.log2().clamp(darkest, brightest),
-            most: brightest - darkest,
-            brightest: most.log2().clamp(darkest + 1.0, brightest),
+            speed: SPEED.map(|of_ours| of_ours * speed),
+            // More than all of it does not go.
+            share: SHARE * over(*most, USUAL_EYE.most).clamp(0.25, 1.0),
+            // In steps that nobody sees, so that the camera does not change in every frame of a sunset.
+            rest: REST + (brighter * 16.0).round() / 16.0,
+            most: MOST,
+            brightest: MEASURED[1],
         }
     }
 
@@ -143,14 +152,14 @@ impl Adapting {
 pub enum Glow {
     /// As a place says: how wide, from which brightness on, and how much.
     OfThePlace([f32; 3]),
-    /// Ours: how strong, from 0 to 1, and from which brightness on.
+    /// Ours: how strong, where 1 is the most that the setting gives, and from which brightness on.
     Enhanced { strength: f32, from: f32 },
 }
 
 impl Glow {
     /// That of a place, when it says one.
     ///
-    /// `[hypothesis]` as above. Bevy knows a width from 0 to 1 only, and what is wider is as wide as it can be.
+    /// What the numbers do is a `[hypothesis]`: claim C15 of `specs/weather/image-spaces.md`.
     pub fn of(place: &BloomState) -> Option<Self> {
         let BloomState {
             radius,
@@ -161,11 +170,22 @@ impl Glow {
         is_there.then_some(Self::OfThePlace([radius, from, strength]))
     }
 
-    /// Ours with a strength from 0 to 100, or nothing at 0. `around` is the light from all sides, in candela per square metre.
+    /// Ours with a strength from 0 to 100, or nothing at 0. `around` is the light from all sides, in candela per square metre. A
+    /// place moves it from what most places say.
     ///
     /// By day a fire is not brighter than a wall in the sun, and at night it is by far the brightest that is seen. So what
     /// counts as bright goes with the light.
-    pub fn enhanced(strength: i64, around: f32) -> Option<Self> {
+    pub fn enhanced(strength: i64, around: f32, place: Option<&BloomState>) -> Option<Self> {
+        let place = place.unwrap_or(&USUAL_GLOW);
+        let over = |number: f32, usual: f32| {
+            let over = if is_a_strength(number) {
+                (number / usual).clamp(FAR_FROM_USUAL.recip(), FAR_FROM_USUAL)
+            } else {
+                1.0
+            };
+            // As above.
+            (over * 64.0).round() / 64.0
+        };
         let [night, day] = BRIGHT;
         // In steps that nobody sees, so that the camera does not change in every frame of a sunset.
         let [dark, light] = LIGHT;
@@ -176,8 +196,8 @@ impl Glow {
             0.0
         };
         let of_the_day = (of_the_day * 64.0).round() / 64.0;
-        let from = night + (day - night) * of_the_day;
-        let strength = part(strength);
+        let from = (night + (day - night) * of_the_day) * over(place.from, USUAL_GLOW.from);
+        let strength = part(strength) * over(place.strength, USUAL_GLOW.strength);
         (strength > 0.0).then_some(Self::Enhanced { strength, from })
     }
 
@@ -185,10 +205,11 @@ impl Glow {
     pub fn bloom(self) -> Bloom {
         match self {
             Self::OfThePlace([radius, from, strength]) => Bloom {
-                intensity: strength.min(1.0),
-                high_pass_frequency: radius.min(1.0),
+                intensity: (strength * OF_THE_PLACE).min(1.0),
+                high_pass_frequency: (radius / USUAL_GLOW.radius).min(1.0),
                 prefilter: BloomPrefilter {
-                    threshold: from.max(0.0),
+                    // A file has the number of a screen, and Bevy wants light.
+                    threshold: from.max(0.0).powf(2.2),
                     threshold_softness: 0.0,
                 },
                 composite_mode: BloomCompositeMode::Additive,
@@ -284,21 +305,32 @@ mod tests {
     }
 
     #[test]
-    fn a_place_has_its_own_eye_and_one_without_sense_has_that_of_the_engine() {
+    fn a_place_moves_the_eye_from_that_of_the_engine_and_a_number_without_sense_does_not() {
         let ours = Adapting::of(None);
-        let own = Adapting::of(Some(&place(2.0, 0.25, 1.0)));
-        assert_ne!(own, ours);
-        for light in [-9.0, -4.0, 0.0] {
-            assert!((light + own.adds(light) + 2.0).abs() < 1e-6, "{light}");
+        assert_eq!(Adapting::of(Some(&USUAL_EYE)), ours);
+        let of = |speed, goal, most| Adapting::of(Some(&place(speed, goal, most)));
+        // Twice the brightness is one stop, and the eye goes its share of that way.
+        let bright = of(1.8, 2.0, 1.0);
+        for light in [-3.0, REST, -2.0] {
+            let more = bright.adds(light) - ours.adds(light);
+            assert!((more - SHARE).abs() < 1e-6, "{more} at {light}");
         }
+        assert_eq!(bright.speed, SPEED.map(|speed| 2.0 * speed));
+        // One that takes up half as much does half as much.
+        let half = of(0.9, 1.0, 0.5);
+        assert!((half.adds(-3.0) - ours.adds(-3.0) / 2.0).abs() < 1e-6);
         for wrong in [0.0, -1.0, f32::NAN, f32::INFINITY] {
             for eye in [
-                place(wrong, 0.25, 1.0),
-                place(2.0, wrong, 1.0),
-                place(2.0, 0.25, wrong),
+                of(wrong, 1.0, 1.0),
+                of(0.9, wrong, 1.0),
+                of(0.9, 1.0, wrong),
             ] {
-                assert_eq!(Adapting::of(Some(&eye)), ours, "{eye:?}");
+                assert_eq!(eye, ours, "{wrong}");
             }
+        }
+        // No place can make the picture dark or white.
+        for goal in [1e-20, 1e20] {
+            assert!((of(0.9, goal, 1.0).rest - REST).abs() <= 1.0);
         }
     }
 
@@ -318,7 +350,7 @@ mod tests {
 
     #[test]
     fn what_glows_goes_with_the_light_and_with_the_strength() {
-        let from = |around: f32| match Glow::enhanced(50, around) {
+        let from = |around: f32| match Glow::enhanced(50, around, None) {
             Some(Glow::Enhanced { from, .. }) => from,
             other => panic!("{other:?}"),
         };
@@ -333,10 +365,32 @@ mod tests {
         );
         // A file can have any number.
         assert!(from(f32::NAN).is_finite() && from(f32::INFINITY).is_finite());
-        assert_eq!(Glow::enhanced(0, 0.0), None);
-        let bloom = |strength| Glow::enhanced(strength, 0.0).unwrap().bloom();
+        assert_eq!(Glow::enhanced(0, 0.0, None), None);
+        let bloom = |strength| Glow::enhanced(strength, 0.0, None).unwrap().bloom();
         assert!(bloom(100).intensity > bloom(50).intensity);
         assert!(bloom(50).intensity > bloom(1).intensity);
+    }
+
+    #[test]
+    fn a_place_moves_the_glow_of_the_engine_and_not_by_much() {
+        let of = |from, strength| {
+            let place = BloomState {
+                from,
+                strength,
+                ..USUAL_GLOW
+            };
+            match Glow::enhanced(50, 0.0, Some(&place)) {
+                Some(Glow::Enhanced { strength, from }) => [strength / 0.5, from / BRIGHT[0]],
+                other => panic!("{other:?}"),
+            }
+        };
+        let ours = [1.0, 1.0];
+        assert_eq!(of(USUAL_GLOW.from, USUAL_GLOW.strength), ours);
+        let [strength, from] = of(0.28, 1.875);
+        assert!((strength - 1.25).abs() < 0.01 && (from - 0.8).abs() < 0.01);
+        assert_eq!(of(0.0, f32::NAN), ours);
+        let [strength, from] = of(1e9, 1e9);
+        assert!((strength - 1.5).abs() < 0.01 && (from - 1.5).abs() < 0.01);
     }
 
     #[test]
@@ -348,11 +402,12 @@ mod tests {
                 strength,
             })
         };
-        let bloom = glow(0.5, 0.7, 0.2).unwrap().bloom();
+        let bloom = glow(3.5, 0.5, 2.0).unwrap().bloom();
         assert!((bloom.high_pass_frequency - 0.5).abs() < 1e-6);
-        assert!((bloom.prefilter.threshold - 0.7).abs() < 1e-6);
+        // The light of the number 0.5 of a screen.
+        assert!((bloom.prefilter.threshold - 0.2176).abs() < 1e-3);
         assert!((bloom.intensity - 0.2).abs() < 1e-6);
-        assert!(glow(1.0, 0.0, 9.0).unwrap().bloom().intensity <= 1.0);
+        assert!(glow(9.0, 0.0, 99.0).unwrap().bloom().intensity <= 1.0);
         for wrong in [f32::NAN, f32::INFINITY] {
             assert_eq!(glow(wrong, 0.7, 0.2), None);
             assert_eq!(glow(0.5, wrong, 0.2), None);

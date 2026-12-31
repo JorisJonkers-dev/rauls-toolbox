@@ -138,7 +138,7 @@ fn plant(
     let Some(game) = game else { return };
     let forms = game.world().stores().forms();
     let trees = &mut plants.trees;
-    for delta in references.start.iter().chain(&references.ticks) {
+    for delta in references.all() {
         trees.take(delta, forms);
     }
     let world = match space.0 {
@@ -147,6 +147,10 @@ fn plant(
     };
     let source = files.as_ref().map(|files| &files.0);
     trees.find_pictures(world, forms, source);
+    // What a kind looks like can be known from any tree of it, so all of them have to be there first.
+    if references.left() > 0 {
+        return;
+    }
     trees.show(&near, forms, source, &mut place);
 }
 

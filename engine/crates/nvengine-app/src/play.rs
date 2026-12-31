@@ -10,10 +10,11 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use bevy::a11y::AccessibilityPlugin;
-use bevy::app::{App, PluginGroup, PluginGroupBuilder, Startup};
+use bevy::app::{App, PluginGroup, PluginGroupBuilder, Startup, Update};
 use bevy::core_pipeline::Core3d;
 use bevy::ecs::resource::Resource;
 use bevy::ecs::schedule::IntoScheduleConfigs;
+use bevy::ecs::schedule::common_conditions::condition_changed_to;
 use bevy::ecs::system::{Res, ResMut};
 use bevy::render::RenderApp;
 use bevy::ui_render::ui_pass;
@@ -25,7 +26,7 @@ use nvengine_assets::{AssetPlugins, AssetSource, GameFiles, Layers};
 use nvengine_audio::AudioPlugins;
 use nvengine_loop::{PluginFiles, Saves};
 use nvengine_render::{DefaultGround, LandDirections, LandTexture};
-use nvengine_render_wgpu::{TakesShot, Target, WgpuPlugins};
+use nvengine_render_wgpu::{RoomForCommands, TakesShot, Target, WgpuPlugins};
 use nvengine_settings::{SettingValue, Settings, SettingsFile, use_file};
 use nvengine_ui::tiles::{self, FontFiles};
 use nvengine_ui::{Game, PlayerId};
@@ -43,12 +44,14 @@ use nvsim_world::Space;
 
 use crate::arrive::ArrivePlugin;
 use crate::beside::BesidePlugins;
+use crate::frames::tell_of_seen_memory;
 use crate::pointer::PointerPlugin;
 use crate::rest::RestPlugin;
 use crate::session::SessionPlugin;
+use crate::share::SharePlugin;
 use crate::talk::TalkPlugin;
 use crate::wrist::WristPlugin;
-use crate::{EnginePlugins, Names};
+use crate::{EnginePlugins, Names, OneThreadPlugin};
 
 /// Makes the simulation of a new game, before its first tick, in which everybody may do what the grants say. The text says
 /// why there is none. A save goes on in such a simulation too, so it is called again for each game that the player begins,
@@ -138,6 +141,7 @@ impl PluginGroup for GamePlugins {
         group
             .add(SessionPlugin)
             .add(ArrivePlugin)
+            .add(SharePlugin)
             .add(RestPlugin)
             .add(PointerPlugin)
             .add(TalkPlugin)
@@ -169,7 +173,18 @@ pub fn play(play: Play, target: Option<Target>) -> App {
             WaterPlugins,
         ));
     }
-    app.add_plugins(GamePlugins { is_drawn });
+    if is_drawn {
+        let is_there = |room: Res<'_, RoomForCommands>| room.is_there();
+        // So that whoever looks for the cause of a late frame knows it.
+        let tell_of_room = |room: Res<'_, RoomForCommands>| {
+            let frames = room.frames();
+            tracing::info!(frames, "there is room for the commands of a frame");
+        };
+        let tell_of_room = tell_of_room.run_if(condition_changed_to(true, is_there));
+        app.add_systems(Startup, tell_of_seen_memory)
+            .add_systems(Update, tell_of_room);
+    }
+    app.add_plugins((GamePlugins { is_drawn }, OneThreadPlugin));
     if let Some(draws) = app.get_sub_app_mut(RenderApp) {
         // The picture of a save has no menu in it.
         draws.configure_sets(Core3d, TakesShot.before(ui_pass));

@@ -20,7 +20,7 @@ use nvsim_testkit::{CellSpec, cell, id, land_texture, worldspace};
 use nvsim_world::Space;
 
 use super::Shown;
-use super::light::{falls_to, hang, in_the_dark, is, light_at};
+use super::light::{falls_to, hang, in_the_dark, light_at, shows};
 
 /// The slot of the plugin, and its worldspace.
 const SLOT: u32 = 5;
@@ -51,6 +51,7 @@ pub const LAMP: LampState = LampState {
     exponent: 1.0,
     shadow: false,
     spot: None,
+    walls: None,
 };
 
 /// To the east, up and to the south, for a texture that leans to one of eight sides.
@@ -182,9 +183,7 @@ pub fn leaning(shown: &mut Shown) {
         hang(shown, [LAMP]);
         let picture = shown.picture();
         let check = |at: Vec3, way: Vec3| {
-            let to_lamp = (LAMP.place - at).normalize();
-            let expected = way.dot(to_lamp).max(0.0) * falls_to(&LAMP, at);
-            is(light_at(&picture, &camera, at), expected);
+            shows(light_at(&picture, &camera, at), falls_to(&LAMP, at, way));
         };
         for column in 0..8 {
             check(on_strip(0, column, true), lean(column.into()));

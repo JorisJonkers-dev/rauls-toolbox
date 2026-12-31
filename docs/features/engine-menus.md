@@ -101,7 +101,8 @@ They are on the page **Interface**, but for the last one, which is under **Contr
 | **HUD colour** (`ui.colour.display`): the one colour of the menus, and that of what you see while you play | `auto`, that of the game; `amber`; `green`; `blue`; `white` | `auto` | at once |
 | **HUD opacity** (`ui.display-solid`), **HUD shadow** (`ui.display-shade`) and **Crosshair** (`ui.crosshair`): how strong the display is while you play, whether a dark shade is behind it, and whether it has a crosshair | see [the display](engine-display.md#how-to-use-it) | 80, off, on | at once |
 | **Menus** (`ui.menu-files`): whether the main menu, the pause menu, the settings and the display while you play are those of the game or ours | `game`, those of the game that you play, or of a mod that changes them; `mods`, ours except where a mod brings a menu; `ours`, always our own | `game` | at once |
-| **Reduce motion** (`ui.less-motion`): nothing fades, and nothing moves by itself | on or off | off | at once |
+| **Reduce motion** (`ui.less-motion`): nothing fades, nothing moves by itself, and no lightning flashes | on or off | off | at once |
+| **Lightning flashes** (`ui.lightning`): whether [lightning](engine-sky.md#rain-snow-and-lightning) lights the land and the clouds up in a storm. It never flashes more than twice in a second | on or off | on | at once |
 | **Loading spinner** (`ui.loading-spinner`) and **Loading screen hints** (`ui.loading-hints`): what turns while a place loads, and whether hints are shown | see [the loading screen](loading-screens.md#the-settings) | `auto`, on | with the next one |
 | `input.bind.ui.menu`: opens the pause menu while you play | keys and buttons | Escape; Start on a controller | at once |
 

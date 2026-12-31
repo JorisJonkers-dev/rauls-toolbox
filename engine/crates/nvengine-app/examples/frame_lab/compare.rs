@@ -12,6 +12,7 @@ use nvdiag_contract::benchmark::{BenchmarkReport, Sample};
 use nvdiag_core::benchmark::{Budget, Verdict, compare};
 use nvengine_app::frames::{Frame, Stutter};
 
+use crate::pace;
 use crate::table::Took;
 use crate::trip::Measured;
 
@@ -25,6 +26,9 @@ const SURE: f64 = 6.87;
 const LEAST: f64 = 0.05;
 /// The name that counts stutters. They are few, so chance is the root of their number.
 const STUTTERS: &str = "stutters";
+/// The name of what the card worked, and of the clock it had.
+const CARD: &str = "card";
+const CLOCK: &str = "clock of the card";
 /// The frames with a tick of the game, and those without one. A place where every frame has one has none of the others.
 const TICKS: [(&str, bool); 2] = [("without a tick", false), ("with a tick", true)];
 /// So many stutters more than none are chance.
@@ -42,13 +46,18 @@ pub fn report(id: &str, scenario: &str, all: &[Measured]) -> BenchmarkReport {
 fn of_place(place: &Measured) -> Vec<Sample> {
     place
         .rounds()
-        .flat_map(|frames| of_round(&place.name, frames, &place.stutters))
+        .flat_map(|frames| of_round(&place.name, place.clock, frames, &place.stutters))
         .collect()
 }
 
 /// The numbers of one round at a place, each once for every slice. A round has its own span, so that no slice holds the time
 /// between two rounds, where the place was not measured at all.
-fn of_round(place: &str, frames: &[Frame], stutters: &[Stutter]) -> Vec<Sample> {
+fn of_round(
+    place: &str,
+    clock: Option<f64>,
+    frames: &[Frame],
+    stutters: &[Stutter],
+) -> Vec<Sample> {
     let (Some(first), Some(last)) = (frames.first(), frames.last()) else {
         return Vec::new();
     };
@@ -81,7 +90,10 @@ fn of_round(place: &str, frames: &[Frame], stutters: &[Stutter]) -> Vec<Sample> 
             (STUTTERS, "stutters", f64::from(stutters)),
         ];
         if let Some(card) = Took::card(frames) {
-            numbers.push(("card", "ms", card));
+            numbers.push((CARD, "ms", card));
+        }
+        if let Some(clock) = clock {
+            numbers.push((CLOCK, "MHz", clock));
         }
         for (ticks, with) in TICKS {
             if let Some([took, _]) = Took::by_ticks(frames, with) {
@@ -109,9 +121,12 @@ fn of_round(place: &str, frames: &[Frame], stutters: &[Stutter]) -> Vec<Sample> 
     samples
 }
 
-/// The values of each number of a report, in the order of its slices.
-fn values(report: &BenchmarkReport) -> BTreeMap<&str, Vec<f64>> {
-    let mut all: BTreeMap<&str, Vec<f64>> = BTreeMap::new();
+/// The values of each number of a report.
+type Values<'a> = BTreeMap<&'a str, Vec<f64>>;
+
+/// All of them, in the order of the slices.
+fn values(report: &BenchmarkReport) -> Values<'_> {
+    let mut all = Values::new();
     for sample in &report.samples {
         all.entry(&sample.metric).or_default().push(sample.value);
     }
@@ -161,12 +176,43 @@ pub struct Change {
     pub is_worse: bool,
 }
 
+/// The clock of the card at a place, if both runs know it and it is not the same clock.
+fn other_clock(place: &str, before: &Values<'_>, now: &Values<'_>) -> Option<[f64; 2]> {
+    let name = format!("{place}: {CLOCK}");
+    let [before, now] = [before, now].map(|all| all.get(name.as_str()).map(|clock| mean(clock)));
+    let both = [before?, now?];
+    pace::is_another(both[0], both[1]).then_some(both)
+}
+
+/// The place of a time of the card.
+fn place_of_card(name: &str) -> Option<&str> {
+    name.strip_suffix(CARD)?.strip_suffix(": ")
+}
+
+/// Where the card had another clock than in the run before, in words. Its times are not compared there: a card that has more to
+/// do runs faster, and then the same work takes it less time.
+pub fn clocks(before: &BenchmarkReport, now: &BenchmarkReport) -> Vec<String> {
+    let (before, now) = (values(before), values(now));
+    let places = before.keys().filter_map(|name| place_of_card(name));
+    let others = places.filter_map(|place| Some((place, other_clock(place, &before, &now)?)));
+    let words = others.map(|(place, [before, now])| {
+        format!(
+            "{place}: the card ran at {now:.0} MHz and at {before:.0} before, so its times are not compared"
+        )
+    });
+    words.collect()
+}
+
 /// Everything that changed, the worst first. The error names what one of the two did not measure.
 pub fn changes(before: &BenchmarkReport, now: &BenchmarkReport) -> Result<Vec<Change>, String> {
     let (of_before, of_now) = (values(before), values(now));
     let mut budget = Budget::new();
     let mut chances = BTreeMap::new();
     for (name, before) in &of_before {
+        let has_other_clock = |place| other_clock(place, &of_before, &of_now).is_some();
+        if name.ends_with(CLOCK) || place_of_card(name).is_some_and(has_other_clock) {
+            continue;
+        }
         let Some(now) = of_now.get(name) else {
             if TICKS.iter().any(|(ticks, _)| name.ends_with(ticks)) {
                 continue;
@@ -219,10 +265,15 @@ impl fmt::Display for Change {
     }
 }
 
-/// What is said of the changes in a few words: how many there are, and the one that changed most of each kind.
-pub fn says(changes: &[Change]) -> String {
+/// What is said of the changes in a few words: how many there are, and the one that changed most of each kind. After it stands
+/// at how many places the card had [another clock](clocks).
+pub fn says(changes: &[Change], other_clocks: &[String]) -> String {
+    let clocks = match other_clocks.len() {
+        0 => String::new(),
+        count => format!("; the card not compared at {count}, it had another clock"),
+    };
     if changes.is_empty() {
-        return "as fast as the baseline".to_owned();
+        return format!("as fast as the baseline{clocks}");
     }
     // The worst comes first and the best last.
     let worse = changes.iter().filter(|change| change.is_worse);
@@ -240,7 +291,7 @@ pub fn says(changes: &[Change]) -> String {
         says("WORSE", worse.collect()),
         says("better", better.collect()),
     ];
-    both.into_iter().flatten().collect::<Vec<_>>().join("; ")
+    both.into_iter().flatten().collect::<Vec<_>>().join("; ") + &clocks
 }
 
 /// All of them, the worst first, each in a line of its own.
@@ -291,14 +342,18 @@ mod tests {
             name: "walk".to_owned(),
             frames: frames.collect(),
             rounds: vec![0],
+            hidden: Vec::new(),
             passes: Vec::new(),
             stutters: Vec::new(),
+            still: Vec::new(),
             slow: BTreeMap::new(),
             ticks: 0,
             work: None,
             comes: false,
             there: None,
             others: None,
+            seen: None,
+            clock: None,
             memory: [0; 2],
         };
         report("r", "s", &[place])
@@ -318,7 +373,56 @@ mod tests {
             let faster = changes(&before, &run(seed + 300, 0.85)).unwrap();
             assert!(!faster.is_empty() && faster.iter().all(|change| !change.is_worse));
         }
-        assert_eq!(says(&[]), "as fast as the baseline");
+        assert_eq!(says(&[], &[]), "as fast as the baseline");
+    }
+
+    /// The same run with a card that took so long at this clock.
+    fn with_card(took: f64, clock: Option<f64>) -> BenchmarkReport {
+        let mut report = run(1, 1.0);
+        let slices = report.samples.clone();
+        let slices = slices.iter().filter(|sample| sample.metric == "walk: half");
+        for slice in slices {
+            let mut adds = |name: &str, unit: &str, value| {
+                report.samples.push(Sample {
+                    metric: format!("walk: {name}"),
+                    unit: unit.to_owned(),
+                    value,
+                    ..slice.clone()
+                });
+            };
+            adds(CARD, "ms", took);
+            if let Some(clock) = clock {
+                adds(CLOCK, "MHz", clock);
+            }
+        }
+        report
+    }
+
+    #[test]
+    fn the_times_of_a_card_with_another_clock_are_not_compared() {
+        let before = with_card(2.0, Some(1550.0));
+        // The same work at a third more of the clock is no gain, and a slower card is no loss.
+        for (took, clock) in [(1.5, 2050.0), (2.6, 1200.0)] {
+            let now = with_card(took, Some(clock));
+            assert_eq!(changes(&before, &now), Ok(Vec::new()));
+            let clocks = clocks(&before, &now);
+            let text = format!(
+                "walk: the card ran at {clock:.0} MHz and at 1550 before, so its times are not compared"
+            );
+            assert_eq!(clocks, [text]);
+            assert_eq!(
+                says(&[], &clocks),
+                "as fast as the baseline; the card not compared at 1, it had another clock"
+            );
+        }
+        // At the same clock it is one, and a machine that does not say its clock is compared as before.
+        for clock in [Some(1500.0), None] {
+            let now = with_card(1.5, clock);
+            assert_eq!(clocks(&before, &now), Vec::<String>::new());
+            let changes = changes(&before, &now).unwrap();
+            assert_eq!(changes.len(), 1, "{changes:?}");
+            assert!(changes[0].name == "walk: card" && !changes[0].is_worse);
+        }
     }
 
     #[test]
@@ -335,7 +439,7 @@ mod tests {
             change("walk: half", 1.0, false),
         ];
         assert_eq!(
-            says(&all),
+            says(&all, &[]),
             "WORSE: door: half 4.00 instead of 2.00; 2 better, most walk: half 1.00 instead of 2.00"
         );
         assert_eq!(every(&all).lines().count(), 3);
@@ -382,9 +486,11 @@ mod tests {
             name: "walk".to_owned(),
             frames,
             rounds: vec![0, 50],
+            hidden: Vec::new(),
             passes: Vec::new(),
             stutters: vec![Stutter {
                 frame: Frame::new(0, 40.0, 20.0),
+                drawn: Frame::new(0, 40.0, 20.0),
                 usual: 2.0,
                 cause: Cause::Taken,
                 above: 10.0,
@@ -393,12 +499,15 @@ mod tests {
                 before: Vec::new(),
                 last: Vec::new(),
             }],
+            still: Vec::new(),
             slow: BTreeMap::new(),
             ticks: 0,
             work: None,
             comes: false,
             there: None,
             others: None,
+            seen: None,
+            clock: None,
             memory: [0; 2],
         };
         let report = report("r", "s", &[place]);

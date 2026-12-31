@@ -9,7 +9,9 @@
 
 use std::collections::VecDeque;
 
-use bevy::app::{App, Plugin, Update};
+use bevy::app::{App, Last, Plugin, Update};
+use bevy::camera::Camera;
+use bevy::ecs::query::With;
 use bevy::ecs::resource::Resource;
 use bevy::ecs::schedule::common_conditions::resource_exists;
 use bevy::ecs::schedule::{
@@ -24,7 +26,9 @@ use bevy::render::renderer::{RenderDevice, RenderQueue};
 use bevy::render::{ExtractSchedule, Render, RenderApp, RenderSystems};
 use bevy::tasks::ComputeTaskPool;
 use bevy::window::{PresentMode, Window};
+use nvengine_render::RunningPictures;
 use nvengine_settings::{SettingDef, SettingKey, Settings, declare};
+use nvengine_wgpu_seam::SceneCamera;
 use wgpu::SubmissionIndex;
 
 /// Whether a window waits for the screen.
@@ -46,7 +50,9 @@ struct KeptNear;
 /// Adds the wait for the screen, and what [`draw_beside_the_game`] and [`keep_the_card_near`] need, which does nothing until then.
 pub fn add(app: &mut App) {
     declare(app, [def()]);
-    app.add_systems(Update, wait_for_the_screen);
+    app.init_resource::<RunningPictures>()
+        .add_systems(Update, wait_for_the_screen)
+        .add_systems(Last, say_how_large);
     if let Some(drawing) = app.get_sub_app_mut(RenderApp) {
         let waits = wait_for_the_card.in_set(RenderSystems::PrepareViews);
         let gives = give.in_set(RenderSystems::Cleanup);
@@ -115,6 +121,19 @@ pub fn keep_the_card_near(app: &mut App) {
     }
 }
 
+/// Says how large the pictures of the scene are, for as long as they are drawn beside the game.
+fn say_how_large(
+    beside: Option<Res<'_, RenderAppChannels>>,
+    eyes: Query<'_, '_, &Camera, With<SceneCamera>>,
+    mut running: ResMut<'_, RunningPictures>,
+) {
+    let size = beside.and_then(|_| eyes.iter().find_map(Camera::physical_target_size));
+    let size = size.map(|size| size.to_array());
+    if running.0 != size {
+        running.0 = size;
+    }
+}
+
 /// From now on another thread draws while the game goes on, as in a window. It changes nothing when that is so already, and when the
 /// app draws nothing.
 ///
@@ -157,6 +176,7 @@ pub fn draw_after_the_game(app: &mut App) {
     }
     app.remove_sub_app(RenderExtractApp);
     app.insert_sub_app(RenderApp, drawing);
+    app.insert_resource(RunningPictures(None));
 }
 
 /// Waits until the card is done with an earlier frame.
