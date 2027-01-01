@@ -16,9 +16,9 @@ section C links each step to its issue. **Owner** marks a step only the owner ca
 | Every row of `docs/open-decisions.md` is closed, or has a default and a named trigger | Done 2026-12-15 |
 | Engine name chosen, or `nvengine` confirmed as the name to publish under | Done: `nvengine` stays (decision 59) |
 | Capture machine chosen ([ADR 0040](adr/0040-oracle-classes-for-original-game-capture.md)) | Owner, tracked in [#52](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/52). Did not block publication. |
-| Legal review gate confirmed ([ADR 0043](adr/0043-the-repository-may-be-public-before-the-legal-review.md)) | Done. The review itself is tracked in [#51](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/51). |
+| Legal review gate confirmed ([ADR 0043](adr/0043-the-repository-may-be-public-before-the-legal-review.md)) | Done. The review itself was done on 2027-01-01 ([#51](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/51), [ADR 0063](adr/0063-the-legal-review-is-done.md)). |
 | Drop list accepted; no freeze (decisions 58 and 60) | Done 2026-12-13 |
-| Legal review reads the specs under `specs/tweaks/`: they follow the full extent of one third-party readme (version 9.87: about 1,260 setting keys, reworded, none quoted), whose text is all rights reserved | Decided 2026-12-14: keep the full extent, flag it for the review ([#51](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/51)). |
+| Legal review reads the specs under `specs/tweaks/`: they follow the full extent of one third-party readme (version 9.87: about 1,260 setting keys, reworded, none quoted), whose text is all rights reserved | Decided 2026-12-14: keep the full extent, flag it for the review ([#51](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/51)). Nothing waits for it since 2027-01-01 ([ADR 0063](adr/0063-the-legal-review-is-done.md)). |
 
 ### The tree
 
@@ -58,8 +58,10 @@ Done on 2026-12-15, in this order. The steps stay as a record.
      protection **on**; Dependabot alerts **on** (Renovate makes the pull requests).
    - General: squash merging only; delete head branches; discussions **on** (the digest posts
      there); wiki **off**.
-   - Repository variables: `RELEASES_ENABLED` unset, `IMPORTS_ENABLED` unset, no runner
-     variables. This keeps `release.yml`, `imports.yml` and the self-hosted lanes off.
+   - Repository variables: `IMPORTS_ENABLED` unset, no runner variables. This keeps
+     `imports.yml` and the self-hosted lanes off. `RELEASES_ENABLED`, the repository variable of ADR 0043, was
+     never read by a workflow: `release.yml` runs on every push to `main`,
+     keeps a release pull request open and needs no variable; the pull request is merged only on the owner's word.
    - No secrets yet.
 3. Push `main`, as one squashed commit. This was the one direct push to the default branch.
 4. Apply the ruleset: `gh api repos/JorisJonkers-dev/rauls-toolbox/rulesets --input .github/rulesets/main.json`.
@@ -92,8 +94,8 @@ These stay off until their own gate.
 
 | Thing | Gate |
 | --- | --- |
-| `release.yml`, any binary | Legal review (ADR 0043), and the owner's test of a local build |
-| Store sign-in and game download in Raul | Legal review |
+| `release.yml`, any binary | The owner's test of a local build; the legal review is done ([ADR 0063](adr/0063-the-legal-review-is-done.md)) |
+| Store sign-in and game download in Raul | Nothing any more: the legal review is done ([ADR 0063](adr/0063-the-legal-review-is-done.md)) |
 | Self-hosted runners, T3 and T4 lanes | A registered ephemeral runner and the environments of [ADR 0041](adr/0041-self-hosted-runners-never-run-pull-request-code.md) |
 | Agent workflows (scout, reviewer, steward) | Owner sets each variable and credential |
 | Archiving an old repository | Its catalogue is covered, a release has been out for 30 days, its issues are moved, and the owner says so (decision 60). No repository is frozen. |

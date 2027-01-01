@@ -25,7 +25,7 @@ below or an ADR, and the issue closes.
 The first six, [#46](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/46), [#47](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/47), [#48](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/48), [#49](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/49), [#50](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/50) and [#55](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/55), were answered on 2026-12-15, each with the recommended option;
 their issues hold the answer.
 
-The legal review before the first binary release is [#51](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/51); the capture machine is [#52](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/52).
+The legal review before the first binary release was [#51](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/51); it is done since 1 January 2027 and the gate is open ([ADR 0063](adr/0063-the-legal-review-is-done.md)). The capture machine is [#52](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/52).
 
 Waiting rows of the plan for the single `raul` ([research/one-interface-2026-12-14.md](research/one-interface-2026-12-14.md), section 15)
 are listed in its "Decisions" section: questions 6, 8 and 11 have no answer yet and keep their recommendation as a default.
@@ -105,7 +105,7 @@ by a checked fact.
 
 | Row | Outcome | Where |
 | --- | --- | --- |
-| Which moment the legal review gates | The repository may be public first. The first binary release, the first version that downloads game files or signs in to a store, the first approved analysis request, and the first published observation made through a script extender plugin wait for the review. The owner's answer. | Decision 55, [#51](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/51), [ADR 0043](adr/0043-the-repository-may-be-public-before-the-legal-review.md) |
+| Which moment the legal review gates | The repository may be public first. The first binary release, the first version that downloads game files or signs in to a store, the first approved analysis request, and the first published observation made through a script extender plugin waited for the review. The owner's answer. The review is done since 2027-01-01 and the gate is open ([ADR 0063](adr/0063-the-legal-review-is-done.md)). | Decision 55, [#51](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/51), [ADR 0043](adr/0043-the-repository-may-be-public-before-the-legal-review.md) |
 | The drop list of old toolbox features | Five groups are dropped. The owner's answer. | Decision 58, [acceptance/old-toolbox-features.md](acceptance/old-toolbox-features.md) |
 | The freeze rule for the old repositories | No freeze. They stay writable and the porter takes their changes like any other source. Archive by the archive gate, when the owner says so. The owner's answer. | Decision 60 |
 | The engine's name and crate prefix | `nvengine` stays. The owner's answer. | Decision 59, [ADR 0017](adr/0017-placeholder-engine-prefix-nvengine.md) |

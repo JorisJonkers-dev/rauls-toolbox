@@ -53,6 +53,8 @@ export default defineConfig(({ command, mode }) => {
   const isDesktop = mode === 'desktop'
   return {
     base: './',
+    /* only the site has files of its own: the pictures of the engine (scripts/pictures.ts) */
+    publicDir: isSite ? 'public' : false,
     plugins: [
       vue(),
       isSite

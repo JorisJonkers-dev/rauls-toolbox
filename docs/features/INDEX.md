@@ -45,6 +45,7 @@ One line per page, sorted by title.
 - [Previews of the graphics options](graphics-previews.md): see beside each option of the picture what it does, drawn by the engine itself, with the old value and the new one side by side.
 - [Raul's window](desktop-window.md): a window (`raul-desktop`) with the pages of Raul over the same jobs as the commands, to be built from source today: its pages work on your own Instance, from the first setup over the mods and the load order to LOD and playing.
 - [Reading textures](texture-reading.md): every kind of DDS texture that a pack for the two games can hold is read, with all its sizes and all six sides of a cube, by the tools and by the engine.
+- [Releases](releases.md): one release pull request for Raul and the engine; merging it makes the tags, the GitHub releases and the builds.
 - [Run logs](run-logs.md): show, filter and count what the programs wrote while they ran, with `raul logs`.
 - [Run the game or a tool](launch-and-run.md): start the game or a tool on a Profile with `raul play` and `raul run`, choose the engine of an Instance, and see how the program ended and which saves changed.
 - [Saves: list, back up, restore, transfer, check, delete](saves.md): list the saves of a Profile, back them up with hashes, restore, copy them to another Profile, check their Plugins, and move old ones to the trash.

@@ -27,7 +27,7 @@ fn settled(args: &[OsString]) -> Option<String> {
     if args.iter().skip(1).any(|word| word == "update") {
         return None;
     }
-    told(Running::this_program(env!("CARGO_PKG_VERSION")).settle())
+    told(Running::this_program(raul_core::build_info::VERSION).settle())
 }
 
 fn told(settled: Result<Startup, swap::Error>) -> Option<String> {

@@ -1,7 +1,7 @@
 ---
 source: crates/nvdev-lab/src/jobs.rs
 ---
-lab 0.0.0
+lab [version]
 engine protocol: 2
 runs: 2
 engine configured: no

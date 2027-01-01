@@ -208,7 +208,7 @@ pub fn command_tree(registry: &Registry) -> Result<Command, String> {
     let mut all: Vec<Command> = own.into_iter().chain(jobs).collect();
     all.sort_by(|a, b| a.get_name().cmp(b.get_name()));
     Ok(Command::new("raul")
-        .version(env!("CARGO_PKG_VERSION"))
+        .version(raul_jobs::VERSION)
         .about(
             "Raul: mod manager and launcher for Fallout: New Vegas and Fallout 3. Unofficial and unaffiliated.",
         )

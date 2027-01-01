@@ -190,7 +190,7 @@ fn with_the_feature_the_lab_answers_on_the_command_line_and_as_tools() {
         format!(
             "lab {}\nengine protocol: 2\nruns: 0\nengine configured: no\ngame data configured: no\n\
              requests: status, runs_list, fixture_generate, engine_check\n",
-            env!("CARGO_PKG_VERSION")
+            include_str!("../version.txt").trim()
         )
     );
 
@@ -453,4 +453,13 @@ fn holding(secret: &str, folder: &Path, found: &mut Vec<std::path::PathBuf>) {
             found.push(path);
         }
     }
+}
+
+#[test]
+fn the_program_says_the_version_of_its_product() {
+    let temp = tempfile::tempdir().expect("temp");
+    let out = raul(temp.path(), &["--version"]);
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+    let version = include_str!("../version.txt").trim();
+    assert_eq!(text(&out.stdout), format!("raul {version}\n"));
 }

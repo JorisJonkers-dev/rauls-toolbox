@@ -3,8 +3,9 @@
 //! `cargo xtask claim-scope`: every pull request links a Task that its author has claimed.
 //!
 //! The rule is the same for people and for agents (docs/adr/0024). Two kinds of pull request
-//! are exempt: those of the dependency and release bots, and small fixes that carry the label
-//! `no-task` and stay under a fixed size.
+//! are exempt: those of the dependency bot, and small fixes that carry the label `no-task` and
+//! stay under a fixed size. The release pull request never gets here: `release-pull-request`
+//! says which one it is, and the workflow leaves this check out for it.
 //!
 //! The workflow reads the claim from the Task issue and passes it in. This command holds the
 //! decision, so that the rule is tested here and not in workflow script.
@@ -25,11 +26,7 @@ pub const NO_TASK_LABEL: &str = "no-task";
 /// The most lines, added plus removed, that a `no-task` pull request may change.
 pub const NO_TASK_MAX_LINES: u64 = 25;
 /// Authors whose pull requests need no Task.
-const BOTS: &[&str] = &[
-    "renovate[bot]",
-    "release-please[bot]",
-    "github-actions[bot]",
-];
+const BOTS: &[&str] = &["renovate[bot]"];
 
 /// What is known about a pull request.
 #[derive(Debug, Default, Clone)]

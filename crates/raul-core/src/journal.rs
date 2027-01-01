@@ -197,7 +197,7 @@ impl Journal {
         JournalDoc {
             schema_version: SCHEMA_VERSION,
             contract: CONTRACT.to_owned(),
-            raul_version: env!("CARGO_PKG_VERSION").to_owned(),
+            raul_version: crate::build_info::VERSION.to_owned(),
             taken_over: None,
             plan: Vec::new(),
             finished: Vec::new(),
@@ -496,7 +496,7 @@ impl Journal {
     }
 
     fn save(&mut self) -> Result<(), Error> {
-        env!("CARGO_PKG_VERSION").clone_into(&mut self.doc.raul_version);
+        crate::build_info::VERSION.clone_into(&mut self.doc.raul_version);
         let mut text = serde_json::to_string_pretty(&self.doc)
             .map_err(|e| Error::new(ErrorKind::WriteFailed, e.to_string()))?;
         text.push('\n');

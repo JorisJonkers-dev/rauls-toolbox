@@ -7,6 +7,7 @@ import { useSite } from './data'
 import CapabilityPage from './pages/CapabilityPage.vue'
 import DemoPage from './pages/DemoPage.vue'
 import DownloadPage from './pages/DownloadPage.vue'
+import EngineDemoPage from './pages/EngineDemoPage.vue'
 import GuideIndexPage from './pages/GuideIndexPage.vue'
 import GuidePage from './pages/GuidePage.vue'
 import HomePage from './pages/HomePage.vue'
@@ -86,11 +87,17 @@ const page = computed(() => {
         }
       : { is: GuideIndexPage, props: {} }
   }
+  /* the live demo has two parts; without a name it is that of the engine */
+  if (section.value === 'demo' && !second) {
+    const part = { engine: EngineDemoPage, raul: DemoPage }[first ?? 'engine']
+    return part
+      ? { is: part, props: {} }
+      : missing
+  }
   const single = {
     '': HomePage,
     'roadmap': RoadmapPage,
     'sources': SourcesPage,
-    'demo': DemoPage,
     'download': DownloadPage,
   }[section.value]
   return single && !first
@@ -108,6 +115,9 @@ watchEffect(() => {
     track?.title,
     site.guide.flatMap((group) => group.pages).find((one) => section.value === 'guide' && one.name === first)?.title,
     section.value === 'sources' && 'Where the code comes from',
+    section.value === 'demo' && (first === 'raul'
+      ? 'Raul'
+      : 'The engine'),
     SECTIONS.find((one) => one.id === section.value)?.title,
     "Raul's Toolbox",
   ].filter(Boolean).join(' - ')

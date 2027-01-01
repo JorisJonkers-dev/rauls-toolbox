@@ -3,6 +3,7 @@
      made smaller to fit. -->
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
+import DemoTabs from '../parts/DemoTabs.vue'
 
 /* the size at which the window of the demo is drawn */
 const WIDTH = 1320
@@ -21,6 +22,7 @@ onBeforeUnmount(() => watching?.disconnect())
 
 <template>
   <h1>Live demo</h1>
+  <DemoTabs current="raul" />
   <p class="s-lead">
     This is the window of Raul in your browser. Everything in it is made up: no game, no mod and no file of yours is
     touched.

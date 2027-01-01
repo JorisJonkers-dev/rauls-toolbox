@@ -11,7 +11,7 @@ mod github;
 mod issue;
 mod releases;
 mod roadmap;
-mod version;
+pub mod version;
 
 use std::path::{Path, PathBuf};
 

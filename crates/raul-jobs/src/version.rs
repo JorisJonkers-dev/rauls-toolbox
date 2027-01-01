@@ -52,7 +52,7 @@ mod tests {
         let done = World::empty().ok(&["version"], json!({}));
         let label = raul_core::build_info::label();
         assert_eq!(done.text, format!("raul {label}"));
-        assert_eq!(done.value["raul"], env!("CARGO_PKG_VERSION"));
+        assert_eq!(done.value["raul"], crate::VERSION);
         assert_eq!(
             done.value["development"],
             raul_core::build_info::development()

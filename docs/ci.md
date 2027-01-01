@@ -4,8 +4,9 @@ How the workflows in `.github/` fit together, and what is still unproven. The de
 reasons are in section 11 of [PLAN.md](PLAN.md).
 
 > **Published, proven in part.** Pull requests run `pr.yml` and land through the merge queue,
-> and `pages.yml` deploys the site. No nightly run has been green yet
-> ([#177](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/177)). What is left is under
+> and `pages.yml` deploys the site. The nightly run was green on 26 to 29 December 2026 and
+> is red since 30 December only in the job "Fuzz the parsers"; a repair is on its way. What is
+> left is under
 > [To prove on GitHub](#to-prove-on-github) and in the issues [#37](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/37) (pull requests),
 > [#38](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/38) (guards), [#39](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/39) (queue) and [#41](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/41) (Renovate).
 
@@ -13,13 +14,13 @@ reasons are in section 11 of [PLAN.md](PLAN.md).
 
 | File | Runs on | Does |
 | --- | --- | --- |
-| `workflows/pr.yml` | Every pull request | Plans what the change affects, runs the guards, then formats, lints and tests only the affected crates, on Linux |
+| `workflows/pr.yml` | Every pull request, or by hand for the [release pull request](features/releases.md) | Plans what the change affects, runs the guards, then formats, lints and tests only the affected crates, on Linux |
 | `workflows/merge-queue.yml` | The merge queue | Every workspace in full, test levels T0 to T2, on Linux, macOS and Windows, and the front end |
 | `workflows/nightly.yml` | Nightly, or by hand | Full tests on three platforms, fuzzing, mutation testing, unused dependencies |
 | `workflows/caches.yml` | A push to `main` that changes a lock file or how caches are made, or by hand | Fills the Cargo caches again when a merge brought many new dependencies; see [Caches](#caches) |
 | `workflows/advisories.yml` | Daily, or by hand | `cargo deny check advisories` on the lock files of the four workspaces; its own workflow so that a new advisory does not hold back the Pages deploy |
 | `workflows/pages.yml` | A push to `main`, daily at 05:17 UTC, a change of a release, or by hand | Builds and deploys [the site](features/site.md); see [The site](#the-site). It does not use `workflow_run`, which zizmor refuses. |
-| `workflows/release.yml` | Weekly, or by hand | Opens one combined release pull request |
+| `workflows/release.yml` | A push to `main`, or by hand | Keeps the [release pull request](features/releases.md) up to date; after its merge makes the tags and releases and starts the builds |
 | `workflows/release-labels.yml` | An issue gets or loses a milestone | Copies the milestone to the label `release:<product>-<version>`: `Raul 0.1` becomes `release:raul-0.1`. Any other `release:` label is taken off. It checks out nothing and may write issues only |
 | `actions/graphics` | Used by the engine tests | A software graphics driver on Linux; see [The tests that draw](#the-tests-that-draw) |
 | `actions/setup` | Used by the others | Pinned tools, the Cargo cache, and the compiler cache for a job that asks for it |
@@ -370,7 +371,7 @@ The same commands run without act are the "done when" list of the end-to-end tas
 ## Rules the workflows keep
 
 - **Least privilege.** Every workflow starts from `contents: read`. Only a job that needs more gets more, such as the
-  release job (opening a pull request), the Pages deploy job, and the job of the merge queue that stops the runs of groups
+  release jobs (pull request, tags and releases; starting other workflows), the Pages deploy job, and the job of the merge queue that stops the runs of groups
   that were given up. That one checks nothing out.
 - **`pull_request`, never `pull_request_target`**, for every job that runs code from the
   change.
@@ -582,7 +583,7 @@ files lands.
 | The fuzz job in `nightly.yml` | The first `fuzz/Cargo.toml` |
 | Test levels T3 and T4 in `nightly.yml` | Registered self-hosted runners |
 | The clone check and `claim-scope` in the Guard job | The fingerprint artifact (phase 11) and the claim workflow (phase 3) |
-| Building, signing and publishing installers in `release.yml` | The owner's test of a local build, and the legal review |
+| Building, signing and publishing installers in `release.yml` | The owner's test of a local build; the legal review is done ([ADR 0063](adr/0063-the-legal-review-is-done.md)) |
 
 ## Not carried yet
 
@@ -621,7 +622,7 @@ files.
 | nextest writes `target/nextest/ci/junit.xml` in both workspaces with `--config-file` | `pr.yml` |
 | `cargo mutants --in-diff` with `--test-tool nextest` works per workspace | `nightly.yml` |
 | `git log --author='\[bot\]' main` shows only queue squashes of bot pull requests | all |
-| release-please in manifest mode handles crates whose version is `version.workspace = true`, across two workspaces | `release.yml` |
+| release-please opens one pull request that writes the two `version.txt` files, and a run of `pr.yml` started by hand counts as its required check ([the trial](features/releases.md#a-trial)) | `release.yml`, `pr.yml` |
 
 ## Unverified points
 
@@ -629,7 +630,7 @@ files.
   commits were (each resolved from the release tag with `gh api` on 2026-12-13):
   `jdx/mise-action` (`install_args`, `cache`), `Swatinem/rust-cache` (`workspaces`, `key`,
   `save-if`), `actions/download-artifact` (`pattern`, `run-id`, `github-token`),
-  `googleapis/release-please-action` (`config-file`, `manifest-file`, `skip-github-release`).
+  `actions/create-github-app-token` (`app-id`, `private-key`, `permission-*`).
 - **tally's command line.** The `Catalogue ids` job runs `cargo xtask catalogue check --base`,
   which runs `tally check` on every catalogue (the lodwright evidence documents that were not
   brought over are the counted list in `catalogue/lodwright/known-gaps.tsv`). `pages.yml` runs `cargo xtask tally ingest --junit --os` and
@@ -637,13 +638,16 @@ files.
 - **`report-skipped = "all"`** in the JUnit settings comes from the plan. nextest 0.9.152 loads
   the file without a warning and writes `target/nextest/ci/junit.xml` locally; that skipped
   tests really appear in the file is not checked, because no test skips yet.
-- **Renovate presets** (`config:recommended`, `helpers:pinGitHubActionDigests`) and whether
-  Renovate reads the Cargo cooldown were not checked.
+- **Renovate presets** (`config:recommended`, `helpers:pinGitHubActionDigests`) are read:
+  Renovate has its dashboard
+  ([#1](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/1)). The release-age rule has
+  not been seen at work yet.
 - **Security pull requests from Renovate** update the lock file by running Cargo, which reads
   the cooldown from `.cargo/config.toml`. Whether such a pull request can lock a fix younger
   than seven days is not checked; if it cannot, the procedure by hand applies.
 - **release-please** has components `raul` and `nvengine`. `platinum-modsdk` from the plan has
-  no crate yet, and `tally` is not one of them.
+  no crate yet, and `tally` is not one of them. Its workflow was repaired in
+  [#925](https://github.com/JorisJonkers-dev/rauls-toolbox/pull/925).
 
 ## Tool versions outside mise
 

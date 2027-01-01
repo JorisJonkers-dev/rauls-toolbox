@@ -51,6 +51,22 @@ mise exec -- cargo run -p nvdev-town -- fetch
 It goes to `.synth/sources/`, and each file is checked against its digest. This is the only command here that reaches the net. Without
 it the people are round stand-ins with the same names and clothes, and `write` says so.
 
+### On the site
+
+The page "Live demo" of [the site](site.md) shows the town and other made-up worlds as the engine draws them. Every picture is
+drawn by a command, in `apps/raul-ui` of a checkout:
+
+```sh
+node scripts/pictures.ts all           # every picture
+node scripts/pictures.ts junction      # one of them; the page says the name below each
+```
+
+It needs mise, a graphics driver for Vulkan, DirectX 12 or Metal, and `cwebp` and `img2webp` of libwebp, on the path or named in
+`CWEBP` and `IMG2WEBP`. It writes the town when there is none, which fetches the model of the people, builds the examples that
+draw and writes each picture into `public/pictures/` in two sizes; the flight and its first picture have one size. The
+script keeps `LD_LIBRARY_PATH` and `VK_DRIVER_FILES`, and no other variable, from cargo: the programs that draw get both. The list of the pictures with their texts
+and the words for each program is `apps/raul-ui/src/site/pictures.ts`. Look at every picture before you keep it.
+
 ## What happens
 
 - **The same seed gives the same bytes on every system.** So a picture of the town from today can be compared with one from

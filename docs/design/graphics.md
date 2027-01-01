@@ -363,7 +363,7 @@ The recommended answer is the choice until the owner says otherwise.
 | P47 | Which look a new installation has | `Original`, and the first screen asks once, with both pictures. It is one constant, so it is the easiest to change | `Enhanced` from the start, which changes rule 6 of original-places.md and PLAN 8.7 as the real sky did |
 | P48 | Whether a look is one setting or two | Two: the look, and the step of quality | One list from "original, low" to "enhanced, ultra" |
 | P49 | The budget of `Enhanced` on the card of the middle class | 13.3 ms at `High`, 8.3 ms at `Low` and `Medium` by a smaller inner picture | 8.3 ms always, with fewer additions; 16.6 ms |
-| P50 | The upscalers of NVIDIA and Intel | Not built. Their kits are closed programs, and whether a program under the GPL may load them is for the legal review (#51). The upscaler of ours works on every card, and the free one of AMD (FSR 3.1) comes after it (#688). What was found out about all three: [the note of 26 December](../research/upscalers-and-neural-textures-2026-12-26.md) | Build them as an optional feature that a release leaves out |
+| P50 | The upscalers of NVIDIA and Intel | Not built. Their kits are closed programs. The upscaler of ours works on every card, and the free one of AMD (FSR 3.1) comes after it (#688). What was found out about all three: [the note of 26 December](../research/upscalers-and-neural-textures-2026-12-26.md) | Build them as an optional feature that a release leaves out |
 | P51 | Where the additions through the camera live | In folders of one crate, `nvengine-wgpu-screen`, found by the build | A crate for each, with five more lines in `areas.toml` |
 | P52 | Light that comes back from surfaces | First the sky on every wall and glow that lights (G12). A pass in screen space only after a trial has shown that it holds still | Build it at once; wait for the traced way |
 | P53 | When the traced picture gets a package | When Bevy's traced lighting takes lamps, or when the owner wants RTX Remix first | Now, as a trial with the sun alone |
@@ -374,11 +374,10 @@ The recommended answer is the choice until the owner says otherwise.
    `Original` is what counts until then. The other way is one constant and one sentence in PLAN 8.7.
 2. **Is 75 pictures a second enough for `Enhanced` at `High` on a card of the middle class (P49)?**
    Recommended: yes; whoever wants 120 takes `Medium`.
-3. **May the engine ever load the closed upscalers of NVIDIA and Intel (P50)?** Recommended: not
-   before the legal review.
+3. **May the engine ever load the closed upscalers of NVIDIA and Intel (P50)?** Recommended: no;
+   P50 keeps them out.
 4. **Shall Raul get a tool that makes finer textures or models from the player's own files, on the
-   player's machine?** Recommended: not now. The files it writes are made from the game, so the
-   lawyer sees the idea first (#51).
+   player's machine?** Recommended: not now. The files it writes are made from the game.
 5. **Which of the later packages first:** water, plants, air with height, or the far land?
    Recommended: the far land, because it is in every view outdoors.
 

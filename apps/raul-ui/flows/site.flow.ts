@@ -17,6 +17,7 @@ const PAGES = [
   'guide',
   'guide/profiles',
   'demo',
+  'demo/raul',
   'download',
 ]
 
@@ -133,7 +134,27 @@ it('a link in the guide opens the page at its heading, and the search finds a wo
 })
 
 it('the demo runs inside the site', async () => {
-  await browser.go(`${site.url}#/demo`)
+  await browser.go(`${site.url}#/demo/raul`)
   await browser.until('the window of Raul is drawn', () =>
     !!document.querySelector('iframe')?.contentDocument?.querySelector('[data-act="nav"]'))
+})
+
+it('the line between the two states of an option moves with the keys and with the mouse', async () => {
+  const at = (): string => document.querySelector<HTMLInputElement>('.s-compare input')?.value ?? ''
+  await browser.go(`${site.url}#/demo/engine`)
+  await browser.until('the two states lie on each other', () => !!document.querySelector('.s-compare.s-joined input'))
+  assert.equal(await browser.run(at), '50')
+  await browser.run(() => document.querySelector<HTMLInputElement>('.s-compare input')?.focus())
+  /* the key to the right of WebDriver */
+  await browser.type('\uE014\uE014')
+  assert.equal(await browser.run(at), '52')
+  await browser.type('\uE012')
+  assert.equal(await browser.run(at), '51')
+  await browser.run(() => {
+    const input = document.querySelector<HTMLInputElement>('.s-compare input')
+    if (input) input.value = '10'
+  })
+  await browser.click('.s-compare input')
+  await browser.until('the line is in the middle again', () =>
+    Math.abs(Number(document.querySelector<HTMLInputElement>('.s-compare input')?.value) - 50) <= 1)
 })

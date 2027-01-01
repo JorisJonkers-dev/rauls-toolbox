@@ -1,6 +1,6 @@
 # 0058: One site is built once for two hosts; its roadmap and releases are read at build time
 
-- Status: Accepted. Extends [0052](0052-raul-desktop-app-with-a-shared-web-front-end.md) point 5 (the one site build). Extends the deploy rule of [0016](0016-progress-with-tally-rendered-to-pages.md) and confirms its README and nothing-committed rules; see the note in 0016. Open points are listed below.
+- Status: Accepted. Extends [0052](0052-raul-desktop-app-with-a-shared-web-front-end.md) point 5 (the one site build). Extends the deploy rule of [0016](0016-progress-with-tally-rendered-to-pages.md) and confirms its README and nothing-committed rules; see the note in 0016. Open points are listed below. Point 11 is settled: the legal review is done since 2027-01-01 ([0063](0063-the-legal-review-is-done.md)), and the Download section shows the first release when there is one.
 - Date: 2026-12-15
 - Plan: section 15 and decision 28 (progress on GitHub Pages); decision 68 (the shared front end). This record does not change the plan.
 - Related: [0016](0016-progress-with-tally-rendered-to-pages.md), [0052](0052-raul-desktop-app-with-a-shared-web-front-end.md), [0057](0057-progress-tracks-capabilities-and-stages.md), [0056](0056-one-interface-raul.md). Tasks #89, #92 and #93 build on this record.
@@ -10,7 +10,9 @@
 The state on `main` today:
 
 - `pages.yml` renders tally's reports per catalogue as md, json and svg, and has no index page.
-  Pages is not enabled yet (issue #40).
+  Pages was not enabled when this was written. It is since 2026-12-15, and the site is
+  published on every push to `main` and once a day
+  ([#40](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/40)).
 - `release.yml` opens one weekly release pull request through release-please and creates no
   tags and no GitHub releases (`skip-github-release`). Publishing is not built.
 - There is no `apps/` folder on `main`. Pull request #105 adds `apps/raul-ui/`, the front end

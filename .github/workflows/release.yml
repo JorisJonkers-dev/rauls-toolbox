@@ -1,35 +1,111 @@
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Ported-From: nv-rs-fork/release-workflow
 #
-# One combined release pull request a week, opened by release-please in manifest mode. It goes
-# through the merge queue like any other pull request; nothing is pushed to `main`.
-#
-# Building, signing and publishing installers is not here yet. No release is made before the
-# owner has tested a local build and a lawyer has reviewed the rules (LEGAL.md).
+# release-please keeps one release pull request open for both products. Merging it makes the tags `raul-v<version>` and
+# `nvengine-v<version>` with their GitHub releases, and starts the build of each released product (packages.yml).
+# How a release is made, and how to try this on another branch: docs/features/releases.md.
 name: Release
 
 on:
-  schedule:
-    - cron: "23 4 * * 1"
+  push:
+    branches: [main]
   workflow_dispatch:
+    inputs:
+      target-branch:
+        description: Open the release pull request for this branch instead of main, as a trial. A trial makes no tag.
+        type: string
+        default: main
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
-  group: release
+  group: release-${{ inputs.target-branch || 'main' }}
   cancel-in-progress: false
 
 jobs:
-  release-pull-request:
-    name: Release pull request
+  release-please:
+    name: Release pull request and tags
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write
+      issues: write
       pull-requests: write
+    # The credentials of the GitHub App live here. Both may be missing.
+    environment: release
+    outputs:
+      raul_tag: ${{ steps.rp.outputs['crates--tag_name'] }}
+      nvengine_tag: ${{ steps.rp.outputs['engine--tag_name'] }}
+      # The branch of a pull request that was opened or updated with the token of the workflow: it has no checks yet.
+      unchecked: ${{ !steps.app-token.outputs.token && steps.rp.outputs.prs_created == 'true' && fromJSON(steps.rp.outputs.pr).headBranchName || '' }}
     steps:
-      - uses: googleapis/release-please-action@668c1de704f17c706ec89857d41bc761a4835d9a # v5.0.2
+      # A pull request of the App starts pr.yml by itself. Without the App the next step takes the token of the
+      # workflow, and the job `checks` starts pr.yml.
+      - uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        id: app-token
+        continue-on-error: true
         with:
+          app-id: ${{ secrets.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-issues: write
+          permission-pull-requests: write
+      - uses: googleapis/release-please-action@668c1de704f17c706ec89857d41bc761a4835d9a # v5.0.2
+        id: rp
+        with:
+          token: ${{ steps.app-token.outputs.token || github.token }}
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
-          # Tags and GitHub releases are not created here yet: tags start publish pipelines.
-          skip-github-release: true
+          target-branch: ${{ inputs.target-branch || 'main' }}
+          skip-github-release: ${{ (inputs.target-branch || 'main') != 'main' }}
+
+  # A pull request that a workflow token opens starts no `pull_request` run. `workflow_dispatch` is allowed with it.
+  checks:
+    name: Start the checks of the release pull request
+    needs: release-please
+    if: needs.release-please.outputs.unchecked != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      pull-requests: read
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BRANCH: ${{ needs.release-please.outputs.unchecked }}
+          BASE: ${{ inputs.target-branch || 'main' }}
+        run: |
+          number=$(gh pr list --head "$BRANCH" --base "$BASE" --state open --json number --jq '.[0].number // empty')
+          if [ -z "$number" ]; then
+            echo "::error::no open pull request from $BRANCH into $BASE, so its checks were not started"
+            exit 1
+          fi
+          gh workflow run pr.yml --ref "$BRANCH" -f pull-request="$number"
+
+  publish:
+    name: Start the build of each released product
+    needs: release-please
+    if: needs.release-please.outputs.raul_tag != '' || needs.release-please.outputs.nvengine_tag != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      # A tag made with the token of a workflow starts no workflow of its own, and neither does its release.
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RAUL_TAG: ${{ needs.release-please.outputs.raul_tag }}
+          NVENGINE_TAG: ${{ needs.release-please.outputs.nvengine_tag }}
+        run: |
+          failed=0
+          for product in raul nvengine; do
+            tag=$RAUL_TAG
+            if [ "$product" = nvengine ]; then tag=$NVENGINE_TAG; fi
+            if [ -z "$tag" ]; then continue; fi
+            gh workflow run packages.yml --ref main -f product="$product" -f tag="$tag" -f publish=true || failed=1
+          done
+          # The site lists the releases.
+          gh workflow run pages.yml --ref main || failed=1
+          exit "$failed"

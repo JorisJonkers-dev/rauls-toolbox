@@ -28,7 +28,7 @@ They talk to Raul's jobs, and in the demo a stand-in in the browser plays made-u
 
 ## How to use it
 
-Open [the site](site.md) at Live demo, or run the package in its folder:
+Open [the site](site.md) at Live demo and choose **Raul** (`#/demo/raul`), or run the package in its folder:
 
 ```
 cd apps/raul-ui

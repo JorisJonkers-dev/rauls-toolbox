@@ -1,6 +1,8 @@
 # 0002: The engine is clean-room, with a build side and an analysis side
 
-- Status: Accepted, with an open part (legal review before the first public release)
+- Status: Accepted, with an open part (legal review before the first public release). The
+  legal review is done since 2027-01-01; see
+  [0063](0063-the-legal-review-is-done.md).
 - Date: 2026-12-13
 - Plan: decisions 8, 9, 15, 16; sections 4 and 19
 

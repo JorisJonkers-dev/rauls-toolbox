@@ -140,6 +140,24 @@ export function size(bytes: number): string {
     : Math.round(value)} ${units[unit]}`
 }
 
+/* the summary of a feature page as a sentence for a player: without the command in brackets at its end, and with a capital */
+export function forPlayers(summary: Inline[]): Inline[] {
+  const open = summary.map((one) => typeof one === 'string' && one.endsWith('(')).lastIndexOf(true)
+  const [command, close] = summary.slice(open + 1)
+  const cut = open >= 0 && typeof command !== 'string' && command?.is === 'code' && typeof close === 'string' && close.startsWith(')')
+  const words = cut
+    ? [
+        ...summary.slice(0, open),
+        `${String(summary[open]).slice(0, -1).trimEnd()}${close.slice(1)}`,
+      ]
+    : [
+        ...summary,
+      ]
+  const [first] = words
+  if (typeof first === 'string') words[0] = first.charAt(0).toUpperCase() + first.slice(1)
+  return words
+}
+
 /* the words of a line without its links and marks */
 export function plain(inlines: Inline[]): string {
   return inlines.map((one) => typeof one === 'string'

@@ -36,7 +36,7 @@ const FEW: f64 = 3.0;
 
 /// What a run measured.
 pub fn report(id: &str, scenario: &str, all: &[Measured]) -> BenchmarkReport {
-    let version = env!("CARGO_PKG_VERSION");
+    let version = include_str!("../../../nvengine/version.txt").trim_ascii();
     let mut report = BenchmarkReport::new(id, scenario, "nvengine", version);
     report.samples = all.iter().flat_map(of_place).collect();
     report

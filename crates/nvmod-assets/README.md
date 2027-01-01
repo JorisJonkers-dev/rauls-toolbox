@@ -22,8 +22,9 @@ override rank) come from [`nvdata-precedence`](../nvdata-precedence/README.md). 
 
 Written only from the public structure of the data folder: the top-level `textures` and
 `meshes` folders, their conventional first-level folders and generic words in names. No name of
-a game or mod file. See the header of `rules/default.toml`; its folder names are to be
-confirmed by the owner.
+a game or mod file. See the header of `rules/default.toml`: of its 40 folder names, 17 are named
+by a public page and the other 23 are a convention of this project; no page contradicts a name
+([#23](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/23)).
 
 ## Tests
 

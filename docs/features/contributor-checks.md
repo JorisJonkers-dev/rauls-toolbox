@@ -42,7 +42,8 @@ cargo xtask claim overlap 12 --with docs/a.md crates/b/   # may Task 12 take the
 | `claim list` | Not a check: the live claims with Task, branch, holder, end and Paths |
 | `claim overlap <issue>… [--with <path>…]` | The Paths of the named Tasks meet neither each other, nor those of a live claim, nor the files of an open pull request. Names each pair with the paths that meet, and exits 1 |
 | `claim duplicates <words>` | Not a check: the open issues whose title holds at least half of the words, the best first |
-| `claim-scope` | A pull request links a Task its author has claimed, or is a small `no-task` fix |
+| `claim-scope` | A pull request links a Task its author has claimed, is the dependency bot's, or is a small `no-task` fix |
+| `release-pull-request --base <rev> --author <login> --head-ref <branch> --base-ref <branch> --head-repo <repo> --repo <repo>` | Not a check: prints `true` for the [release pull request](releases.md), for which CI leaves out `areas` and `claim-scope` |
 | `bench [--quick] [--mods N] [--files N] [--paths N] [--iterations N]` | Not a check: times the conflict view and the staging plan on a large synthetic mod set (default 100 mods of 2,000 files over 20,000 paths) in a release build, and prints the median of each in milliseconds. The world is made by code (`crates/nvdev-systest/examples/bench`) in the temporary folder; no game file is used. Numbers compare only on one machine; nothing is tuned yet |
 | `fuzz check` / `fuzz replay` | Every fuzz target compiles; every committed seed runs through its target and a panic fails |
 | `features [--check]` | The [feature page](README.md) index is current and every page has its title and summary |

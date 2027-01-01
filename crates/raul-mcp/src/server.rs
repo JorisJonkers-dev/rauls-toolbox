@@ -69,7 +69,10 @@ impl JobServer {
 impl ServerHandler for JobServer {
     fn get_info(&self) -> ServerConfig {
         ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
-            .with_server_info(Implementation::new("raul", env!("CARGO_PKG_VERSION")))
+            .with_server_info(Implementation::new(
+                "raul",
+                include_str!("../../raul/version.txt").trim_ascii(),
+            ))
             .with_instructions(self.instructions())
     }
 
