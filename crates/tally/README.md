@@ -30,3 +30,5 @@ and the progress site shows each source with its features and the project's own 
 - [The catalogue format](docs/FORMAT.md) and [decisions](docs/adr).
 
 Licence: GPL-3.0-only ([LICENSE](LICENSE)).
+
+A line for a test.
