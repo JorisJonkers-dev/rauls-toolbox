@@ -152,7 +152,10 @@ mod tests {
         let [problem] = &problems[..] else {
             panic!("{problems:?}")
         };
-        assert!(problem.contains("000012") && problem.contains("BNAM"), "{problem}");
+        assert!(
+            problem.contains("000012") && problem.contains("BNAM"),
+            "{problem}"
+        );
         let forms = world.stores.forms();
         let of = |local| CreatureLook::of(forms, id(local), 0);
         let hound = look("hound", &["body.nif", "more\\ears.nif"], Some(1.5));
@@ -170,11 +173,12 @@ mod tests {
             let template = Some(template);
             creature(local, &CreatureSpec { template, ..spec })
         };
-        let entry = |level: u32, one: u32| {
-            [level.to_le_bytes(), one.to_le_bytes(), [1, 0, 0, 0]].concat()
-        };
+        let entry =
+            |level: u32, one: u32| [level.to_le_bytes(), one.to_le_bytes(), [1, 0, 0, 0]].concat();
         let list = RecordSpec::new(b"LVLC", 0x20);
-        let list = list.sub(b"LVLO", &entry(1, 0x10)).sub(b"LVLO", &entry(1, 0x11));
+        let list = list
+            .sub(b"LVLO", &entry(1, 0x10))
+            .sub(b"LVLO", &entry(1, 0x11));
         let world = World::of(&[
             creature(0x10, &spec("hound", &["a.nif"], 1.5)),
             creature(0x11, &spec("beetle", &["b.nif"], 0.5)),
@@ -188,7 +192,10 @@ mod tests {
         let of = |local, luck| CreatureLook::of(forms, id(local), luck).unwrap();
         let hound = |size| look("hound", &["a.nif"], Some(size));
         let own = |size| look("other", &["c.nif"], Some(size));
-        assert_eq!([of(0x12, 0), of(0x13, 0), of(0x15, 0)], [hound(3.0), own(1.5), own(3.0)]);
+        assert_eq!(
+            [of(0x12, 0), of(0x13, 0), of(0x15, 0)],
+            [hound(3.0), own(1.5), own(3.0)]
+        );
         // A list gives one of its creatures, and all of it is of that one.
         let both = [hound(1.5), look("beetle", &["b.nif"], Some(0.5))];
         let mut times = [0; 2];

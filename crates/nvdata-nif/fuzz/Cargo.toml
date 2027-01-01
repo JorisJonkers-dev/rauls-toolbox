@@ -57,6 +57,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "shapes"
+path = "fuzz_targets/shapes.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "particles"
 path = "fuzz_targets/particles.rs"
 test = false

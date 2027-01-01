@@ -8,7 +8,7 @@ status: draft
 
 ## Scope
 
-The spec files of this group, counted by the rule of [the map](README.md#how-the-counts-are-made): 13 spec files, 175 claims (125 documented, 18 observed, 0 analysed, 32 hypothesis, 0 refuted). Counts, names, ids and the files' own question sentences only; what a claim says is in its spec file. Open questions are quoted from the spec files and the observation files; none is answered here.
+The spec files of this group, counted by the rule of [the map](README.md#how-the-counts-are-made): 13 spec files, 176 claims (125 documented, 19 observed, 0 analysed, 32 hypothesis, 0 refuted). Counts, names, ids and the files' own question sentences only; what a claim says is in its spec file. Open questions are quoted from the spec files and the observation files; none is answered here.
 
 ## Spec files
 
@@ -17,7 +17,7 @@ The spec files of this group, counted by the rule of [the map](README.md#how-the
 | [esm/container-oblivion-page.md](../esm/container-oblivion-page.md) | 16 | 15 | 1 | 0 | 0 | 0 | 4 |
 | [esm/container.md](../esm/container.md) | 9 | 1 | 6 | 0 | 2 | 0 | 0 |
 | [esm/editor-active-file.md](../esm/editor-active-file.md) | 5 | 5 | 0 | 0 | 0 | 0 | 2 |
-| [esm/form-ids.md](../esm/form-ids.md) | 20 | 18 | 2 | 0 | 0 | 0 | 6 |
+| [esm/form-ids.md](../esm/form-ids.md) | 21 | 18 | 3 | 0 | 0 | 0 | 6 |
 | [esm/group-hierarchy.md](../esm/group-hierarchy.md) | 13 | 12 | 1 | 0 | 0 | 0 | 4 |
 | [esm/header-record.md](../esm/header-record.md) | 8 | 7 | 1 | 0 | 0 | 0 | 5 |
 | [inflate/zlib-streams.md](../inflate/zlib-streams.md) | 8 | 5 | 2 | 0 | 1 | 0 | 1 |
@@ -27,7 +27,7 @@ The spec files of this group, counted by the rule of [the map](README.md#how-the
 | [records/placed-reference.md](../records/placed-reference.md) | 12 | 7 | 0 | 0 | 5 | 0 | 4 |
 | [records/record-winner.md](../records/record-winner.md) | 9 | 9 | 0 | 0 | 0 | 0 | 4 |
 | [records/sound.md](../records/sound.md) | 9 | 3 | 0 | 0 | 6 | 0 | 4 |
-| **Total** | 175 | 125 | 18 | 0 | 32 | 0 | 46 |
+| **Total** | 176 | 125 | 19 | 0 | 32 | 0 | 46 |
 
 ## Pages cited
 
@@ -93,7 +93,7 @@ Pages the spec files of this group name in their Sources tables; the saved date 
 | [plugin-container-headers](../observations/plugin-container-headers.md) | done | 2026-12-14 | How many bytes are the record header and the group header of the plugins of New Vegas and Fallout 3, in which order are their fields, which group types occur and how is a group label read, and do the subrecords of every record tile its data? | Supported. |
 | [plugin-form-id-above-master-count](../observations/plugin-form-id-above-master-count.md) | open | 2026-12-24 | Does the original load a record whose form id has a top byte above the number of masters of its plugin, and under which id? | Not run yet. |
 | [plugin-form-id-byte-order](../observations/plugin-form-id-byte-order.md) | done | 2026-12-14 | Are the form ids in the texture fields of LAND records, and in the reference fields of placed references, worlds and land textures, stored low byte first (little-endian) or high byte first, as the land page of the Oblivion editor says for some of its fields? | Supported, and the big-endian reading of the land page is refuted for these games. |
-| [plugin-form-id-several-masters](../observations/plugin-form-id-several-masters.md) | open | 2026-12-24 | In a plugin with two or more masters, does each top byte below the number of masters name the master at that position of the list, and does 00 name the first master only? | Not run yet. |
+| [plugin-form-id-several-masters](../observations/plugin-form-id-several-masters.md) | done | 2026-12-24 | In a plugin with two or more masters, does each top byte below the number of masters name the master at that position of the list, and does 00 name the first master only? | Supported. |
 | [plugin-form-id-top-byte](../observations/plugin-form-id-top-byte.md) | done | 2026-12-14 | Is the top byte of a form id in a plugin an index into the plugin's own list of masters, with the number of masters naming the plugin itself, and does a plugin follow this for every record? | Supported with exceptions that stay unexplained. |
 | [plugin-form-id-zero-several-masters](../observations/plugin-form-id-zero-several-masters.md) | open | 2026-12-24 | In a plugin with two masters that both define the same object index, which of the two objects does a record with the top byte 00 change? | Not run yet. |
 | [plugin-record-compression](../observations/plugin-record-compression.md) | done | 2026-12-14 | Does every compressed record of the plugins hold an inflated size and a zlib stream that inflates to exactly that size, which header bytes do the streams have, and does the Adler-32 at the end always match? | Supported. |

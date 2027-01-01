@@ -7,10 +7,10 @@ use std::collections::BTreeMap;
 use nvdata_resolve::FormId;
 use nvsim_core::{Change, HashState, PeerId, Refusal, Start, StateHash, StoreKey};
 
+use crate::events::out_of_health;
 use crate::forms::person::has_field;
 use crate::stores::players::PLAYERS;
 use crate::values::narrow;
-use crate::events::out_of_health;
 use crate::{ActorEvent, ActorValue, Character, NoNumber, People, ValuesRow};
 
 /// What differs from what the plugins say, by the reference that is the person. Whoever is as their record says has no

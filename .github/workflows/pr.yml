@@ -179,9 +179,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: cargo fmt --all --check
-      - run: cargo fmt --all --check
-        working-directory: engine
+      - uses: ./.github/actions/setup
+        with:
+          cache-key: xtask
+      - name: Every tracked Rust file is formatted
+        run: cargo xtask check --only fmt
 
   # Clippy for all three systems on one Linux runner, so that a fault that only macOS or Windows compiles is found here
   # and not in the merge queue.

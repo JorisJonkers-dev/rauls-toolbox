@@ -16,9 +16,8 @@ const EYES: u32 = 0x21;
 const BEARD: u32 = 0x22;
 
 fn files(model: &str, texture: &str) -> PartFiles {
-    let path = |folder: &str, path: &str| {
-        (!path.is_empty()).then(|| format!("{folder}\\{path}").into())
-    };
+    let path =
+        |folder: &str, path: &str| (!path.is_empty()).then(|| format!("{folder}\\{path}").into());
     PartFiles {
         model: path("meshes", model),
         texture: path("textures", texture),
@@ -27,17 +26,26 @@ fn files(model: &str, texture: &str) -> PartFiles {
 
 /// A part of a race with files that are named after it.
 fn part(number: u32, name: &str) -> (u32, String, String) {
-    (number, format!("made\\{name}.nif"), format!("made\\{name}.dds"))
+    (
+        number,
+        format!("made\\{name}.nif"),
+        format!("made\\{name}.dds"),
+    )
 }
 
 fn man() -> SexSpec {
     let mut man = SexSpec {
-        head: vec![part(0, "head"), part(6, "left eye"), part(9, "no such part")],
+        head: vec![
+            part(0, "head"),
+            part(6, "left eye"),
+            part(9, "no such part"),
+        ],
         body: vec![part(0, "body"), part(1, "left hand"), part(2, "right hand")],
         height: 1.1,
         ..SexSpec::default()
     };
-    man.body.push((3, "made\\skin.egt".to_owned(), String::new()));
+    man.body
+        .push((3, "made\\skin.egt".to_owned(), String::new()));
     man.face.shape[3] = 0.5;
     man
 }
@@ -63,7 +71,10 @@ fn a_race_has_its_own_parts_for_each_sex() {
     let his = race.of(false);
     let head = [
         (HeadSlot::Head, files("made\\head.nif", "made\\head.dds")),
-        (HeadSlot::LeftEye, files("made\\left eye.nif", "made\\left eye.dds")),
+        (
+            HeadSlot::LeftEye,
+            files("made\\left eye.nif", "made\\left eye.dds"),
+        ),
     ];
     assert_eq!(his.head, head.into());
     assert_eq!(his.body, files("made\\body.nif", "made\\body.dds"));
@@ -72,12 +83,22 @@ fn a_race_has_its_own_parts_for_each_sex() {
     assert_eq!(his.hands, hands.map(hand));
     assert_eq!(his.shades.as_deref(), Some("meshes\\made\\skin.egt"));
     let hers = race.of(true);
-    assert_eq!(hers.head[&HeadSlot::Head].model.as_deref(), Some("meshes\\made\\her head.nif"));
-    assert_eq!((hers.head.len(), &hers.body), (1, &files("made\\her body.nif", "")));
-    assert_eq!((hers.hands.clone(), &hers.shades), (<[PartFiles; 2]>::default(), &None));
+    assert_eq!(
+        hers.head[&HeadSlot::Head].model.as_deref(),
+        Some("meshes\\made\\her head.nif")
+    );
+    assert_eq!(
+        (hers.head.len(), &hers.body),
+        (1, &files("made\\her body.nif", ""))
+    );
+    assert_eq!(
+        (hers.hands.clone(), &hers.shades),
+        (<[PartFiles; 2]>::default(), &None)
+    );
     assert!((his.height - 1.1).abs() < 1e-6 && (hers.height - 0.9).abs() < 1e-6);
     // The numbers of the faces do not get mixed up either.
-    let sums = [&his.face, &hers.face].map(|face| [&face.shape, &face.colour].map(|list| list.iter().sum::<f32>()));
+    let sums = [&his.face, &hers.face]
+        .map(|face| [&face.shape, &face.colour].map(|list| list.iter().sum::<f32>()));
     assert_eq!(sums, [[0.5, 0.0], [0.0, -2.0]]);
 }
 
@@ -104,7 +125,10 @@ fn a_person_has_what_the_record_names_and_a_damaged_one_is_named_and_left_out() 
     let [problem] = &problems[..] else {
         panic!("{problems:?}")
     };
-    assert!(problem.contains("000031") && problem.contains("FGGS"), "{problem}");
+    assert!(
+        problem.contains("000031") && problem.contains("FGGS"),
+        "{problem}"
+    );
     let forms = world.stores.forms();
     assert_eq!(forms.get::<PersonLook>(id(0x31)), None);
     let look: &PersonLook = forms.get(id(0x30)).unwrap();
@@ -113,11 +137,20 @@ fn a_person_has_what_the_record_names_and_a_damaged_one_is_named_and_left_out() 
     let named = [look.race, look.hair, look.eyes];
     assert_eq!(named, [RACE, HAIR, EYES].map(|local| Some(id(local))));
     assert_eq!(look.head_parts, [BEARD, 0x23].map(id));
-    assert_eq!((look.hair_colour, look.height), (Some([200, 90, 40]), Some(0.95)));
-    assert_eq!((look.face.shape_sides[29], look.face.shape.len()), (1.5, 50));
+    assert_eq!(
+        (look.hair_colour, look.height),
+        (Some([200, 90, 40]), Some(0.95))
+    );
+    assert_eq!(
+        (look.face.shape_sides[29], look.face.shape.len()),
+        (1.5, 50)
+    );
     let hair: &HairLook = forms.get(id(HAIR)).unwrap();
     let of_hair = files("made\\hair.nif", "made\\hair.dds");
-    assert_eq!((&hair.model, &hair.texture), (&of_hair.model, &of_hair.texture));
+    assert_eq!(
+        (&hair.model, &hair.texture),
+        (&of_hair.model, &of_hair.texture)
+    );
     let eyes: &EyesLook = forms.get(id(EYES)).unwrap();
     assert_eq!(eyes.texture.as_deref(), Some("textures\\made\\eyes.dds"));
     let beard: &HeadPartLook = forms.get(id(BEARD)).unwrap();
@@ -136,7 +169,10 @@ fn a_face_is_that_of_the_race_with_that_of_the_person_on_it() {
         ..Face::default()
     };
     let both = one.on(&race);
-    assert_eq!((both.shape, both.shape_sides, both.colour), (vec![1.5, 2.0, 3.0], vec![], vec![1.0]));
+    assert_eq!(
+        (both.shape, both.shape_sides, both.colour),
+        (vec![1.5, 2.0, 3.0], vec![], vec![1.0])
+    );
 }
 
 /// Something to wear that covers these places.
@@ -181,9 +217,17 @@ fn c7_two_garments_for_one_place_go_by_what_they_hold_off_then_by_their_price() 
         (&[0x41, 0x42, 0x40], &[0x42], body),
         // The suit is worse than the armour, so the glove and the armour are on, and without the armour the suit is.
         (&[0x43, 0x42, 0x44], &[0x42, 0x44], body | Slots::HANDS[1]),
-        (&[0x44, 0x43], &[0x43], body | Slots::HANDS[0] | Slots::HANDS[1]),
+        (
+            &[0x44, 0x43],
+            &[0x43],
+            body | Slots::HANDS[0] | Slots::HANDS[1],
+        ),
         // A better glove leaves nobody without the suit.
-        (&[0x49, 0x43], &[0x43], body | Slots::HANDS[0] | Slots::HANDS[1]),
+        (
+            &[0x49, 0x43],
+            &[0x43],
+            body | Slots::HANDS[0] | Slots::HANDS[1],
+        ),
         // Of two that are alike it is always the same one, and the order in which somebody has them says nothing.
         (&[0x46, 0x45], &[0x45], hat),
         (&[0x47, 0x48, 0x99], &[], Slots::default()),
@@ -207,20 +251,36 @@ fn a_garment_has_a_model_for_each_sex_and_pieces_that_come_with_it() {
         models: ["made\\glove.nif".to_owned(), String::new()],
         ..GarmentSpec::default()
     };
-    let list = [0x41_u32, 0x99].iter().fold(RecordSpec::new(b"FLST", 0x50), |list, id| {
-        list.sub(b"LNAM", &id.to_le_bytes())
-    });
+    let list = [0x41_u32, 0x99]
+        .iter()
+        .fold(RecordSpec::new(b"FLST", 0x50), |list, id| {
+            list.sub(b"LNAM", &id.to_le_bytes())
+        });
     let set = RecordSpec::new(b"TXST", 0x60).sub(b"TX00", b"made\\blue.dds\0");
-    let records = [garment(b"ARMO", 0x40, &spec), garment(b"ARMA", 0x41, &glove), list, set];
+    let records = [
+        garment(b"ARMO", 0x40, &spec),
+        garment(b"ARMA", 0x41, &glove),
+        list,
+        set,
+    ];
     let world = World::of(&records);
     let forms = world.stores.forms();
     let whole = Garment::of(forms, id(0x40)).unwrap();
     assert_eq!(whole.covers(forms), Slots::BODY | Slots::HANDS[0]);
     let model = |piece: &Garment, is_female| piece.on(is_female).unwrap().0.to_string();
-    let models: Vec<_> = whole.pieces(forms).map(|piece| [false, true].map(|sex| model(piece, sex))).collect();
+    let models: Vec<_> = whole
+        .pieces(forms)
+        .map(|piece| [false, true].map(|sex| model(piece, sex)))
+        .collect();
     // The glove has one model, and she wears it too.
     let glove = "meshes\\made\\glove.nif";
-    assert_eq!(models, [["meshes\\made\\his.nif", "meshes\\made\\hers.nif"], [glove; 2]]);
+    assert_eq!(
+        models,
+        [
+            ["meshes\\made\\his.nif", "meshes\\made\\hers.nif"],
+            [glove; 2]
+        ]
+    );
     let (_, textures) = whole.on(false).unwrap();
     let [other] = textures else {
         panic!("{textures:?}")
@@ -229,7 +289,11 @@ fn a_garment_has_a_model_for_each_sex_and_pieces_that_come_with_it() {
     let set: &TextureSet = forms.get(other.set).unwrap();
     assert_eq!(set.colours.as_deref(), Some("textures\\made\\blue.dds"));
     assert_eq!(whole.on(true).unwrap().1, []);
-    assert_eq!(Garment::of(forms, id(0x41)), None, "a piece is worn with its garment alone");
+    assert_eq!(
+        Garment::of(forms, id(0x41)),
+        None,
+        "a piece is worn with its garment alone"
+    );
 }
 
 /// C8: the traits come from one template, the skeleton and the things from others.
@@ -245,10 +309,12 @@ fn c8_a_template_gives_what_the_marks_say() {
         person(local, &spec)
     };
     let list = |local: u32, people: &[(u16, u32)]| {
-        people.iter().fold(RecordSpec::new(b"LVLN", local), |list, (level, person)| {
-            let [level, person] = [u32::from(*level), *person].map(u32::to_le_bytes);
-            list.sub(b"LVLO", &[level, person, [1, 0, 0, 0]].concat())
-        })
+        people
+            .iter()
+            .fold(RecordSpec::new(b"LVLN", local), |list, (level, person)| {
+                let [level, person] = [u32::from(*level), *person].map(u32::to_le_bytes);
+                list.sub(b"LVLO", &[level, person, [1, 0, 0, 0]].concat())
+            })
     };
     let world = World::of(&[
         named(0x10, 1.0, None),
@@ -266,7 +332,11 @@ fn c8_a_template_gives_what_the_marks_say() {
     let of = |local, luck| {
         let look = Look::of(forms, id(local), luck).unwrap();
         let skeleton = look.skeleton.unwrap().trim_start_matches("meshes\\made\\");
-        (look.person.height.unwrap(), skeleton.trim_end_matches(".nif").to_owned(), look.things_of)
+        (
+            look.person.height.unwrap(),
+            skeleton.trim_end_matches(".nif").to_owned(),
+            look.things_of,
+        )
     };
     for (local, height, skeleton, things) in [
         (0x10, 1.0, "10", 0x10),
@@ -277,11 +347,18 @@ fn c8_a_template_gives_what_the_marks_say() {
         (0x14, 5.0, "14", 0x14),
         (0x15, 6.0, "15", 0x15),
     ] {
-        assert_eq!(of(local, 0), (height, skeleton.to_owned(), id(things)), "{local:x}");
+        assert_eq!(
+            of(local, 0),
+            (height, skeleton.to_owned(), id(things)),
+            "{local:x}"
+        );
     }
     // A list gives one of its people of the lowest level, always the same one for one number.
     let heights: Vec<_> = (0..40).map(|luck| of(0x16, luck).0).collect();
-    assert_eq!(heights, (0..40).map(|luck| of(0x16, luck).0).collect::<Vec<_>>());
+    assert_eq!(
+        heights,
+        (0..40).map(|luck| of(0x16, luck).0).collect::<Vec<_>>()
+    );
     for (height, comes) in [(1.0, true), (4.0, true), (5.0, false), (7.0, false)] {
         assert_eq!(heights.contains(&height), comes, "{height}");
     }
@@ -291,7 +368,9 @@ fn c8_a_template_gives_what_the_marks_say() {
 #[test]
 fn a_list_of_clothes_gives_one_of_them_and_always_the_same_one() {
     let list = |local: u32, nothing: u8, marks: u8, things: &[(u16, u32)]| {
-        let list = RecordSpec::new(b"LVLI", local).sub(b"LVLD", &[nothing]).sub(b"LVLF", &[marks]);
+        let list = RecordSpec::new(b"LVLI", local)
+            .sub(b"LVLD", &[nothing])
+            .sub(b"LVLF", &[marks]);
         things.iter().fold(list, |list, (level, thing)| {
             let [level, thing] = [u32::from(*level), *thing].map(u32::to_le_bytes);
             list.sub(b"LVLO", &[level, thing, [1, 0, 0, 0]].concat())

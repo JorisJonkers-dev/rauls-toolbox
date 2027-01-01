@@ -44,10 +44,7 @@ pub fn register(parts: &mut Parts) {
     nvsim_items::functions::register(&mut parts.functions);
     nvsim_items::forms::register(&mut parts.kinds);
     parts.stores.push(nvsim_items::stores::register);
-    let knows = Access::new()
-        .reads(POSITIONS)
-        .reads(ATTENDED)
-        .reads(SPACES);
+    let knows = Access::new().reads(POSITIONS).reads(ATTENDED).reads(SPACES);
     for system in nvsim_items::systems(knows, cell_of) {
         parts.systems.push((Phase::Refill, system));
     }

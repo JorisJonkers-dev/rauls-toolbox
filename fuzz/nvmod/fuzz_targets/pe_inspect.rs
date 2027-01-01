@@ -5,10 +5,12 @@
 //! (offset, value) edits applied to a valid synthetic plugin, which reaches the export, import and resource
 //! parsers far faster than random bytes can.
 use libfuzzer_sys::fuzz_target;
-use nvdata_testkit::{PeBuilder};
+use nvdata_testkit::PeBuilder;
 
 fuzz_target!(|data: &[u8]| {
-    let Some((&mode, rest)) = data.split_first() else { return };
+    let Some((&mode, rest)) = data.split_first() else {
+        return;
+    };
     if mode % 2 == 0 {
         let _ = nvdata_pe::inspect_bytes(rest);
         return;

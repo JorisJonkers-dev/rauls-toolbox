@@ -32,8 +32,8 @@ use bevy::mesh::MeshPlugin;
 
 pub use convert::{
     ColoursConverter, ConvertCtx, Converter, DdsConverter, EngineAsset, KfConverter,
-    LettersConverter, NifConverter, SEGMENT, ShapesConverter, SkeletonConverter, SkinConverter,
-    solid_in_light,
+    LettersConverter, Moving, NifConverter, SEGMENT, ShapesConverter, SkeletonConverter,
+    SkinConverter, solid_in_light,
 };
 pub use face::{FaceColours, FaceShapes};
 pub use figure::{

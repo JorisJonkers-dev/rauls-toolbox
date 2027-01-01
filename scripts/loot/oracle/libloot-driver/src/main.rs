@@ -194,7 +194,8 @@ fn json_string(text: &str) -> Option<String> {
             't' => out.push('\t'),
             'r' => out.push('\r'),
             'u' => {
-                let code = u32::from_str_radix(&chars.by_ref().take(4).collect::<String>(), 16).ok()?;
+                let code =
+                    u32::from_str_radix(&chars.by_ref().take(4).collect::<String>(), 16).ok()?;
                 if (0xD800..0xDC00).contains(&code) {
                     pending_high = Some(code);
                     continue;
@@ -216,7 +217,10 @@ fn json_string(text: &str) -> Option<String> {
 /// line with `true`, `false` or `error` appended. The cases are fixed and small, so nothing here can grow.
 fn regex_table(path: &str) {
     let text = std::fs::read_to_string(path).expect("the cases file");
-    for line in text.lines().filter(|line| !line.starts_with('#') && !line.is_empty()) {
+    for line in text
+        .lines()
+        .filter(|line| !line.starts_with('#') && !line.is_empty())
+    {
         let (pattern, name) = line.split_once('\t').expect("pattern<TAB>name");
         let (pattern, name) = (
             json_string(pattern).expect("a JSON string"),

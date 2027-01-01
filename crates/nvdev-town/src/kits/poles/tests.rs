@@ -441,7 +441,11 @@ fn the_pair_of_a_twisted_wire_goes_around_it_whichever_way_it_runs() {
     // across the wire.
     let (piece, _) = wire::piece(
         Name::new("poles", "service_drop_1", State::Worn),
-        &[Wire::new([[0.0, 5.0, 0.0], [10.0, 5.0, 10.0]], Sort::Twisted, 1.0)],
+        &[Wire::new(
+            [[0.0, 5.0, 0.0], [10.0, 5.0, 10.0]],
+            Sort::Twisted,
+            1.0,
+        )],
     );
     let spread = piece
         .near

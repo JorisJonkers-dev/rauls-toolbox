@@ -61,13 +61,25 @@ impl Form for ImageSpace {
         let last = last.and_then(|last| last.first_chunk::<8>());
         let Some(last) = last else {
             let bytes = rest.len() * 4 + over.len();
-            return Err(wrong(DATA, format!("has {bytes} bytes after its first part")));
+            return Err(wrong(
+                DATA,
+                format!("has {bytes} bytes after its first part"),
+            ));
         };
         let mut all = [0.0; 8];
         for (number, bytes) in all.iter_mut().zip(last) {
             *number = float(DATA, &Value::Float32(f32::from_le_bytes(*bytes)))?;
         }
-        let [saturation, middle, contrast, brightness, red, green, blue, share] = all;
+        let [
+            saturation,
+            middle,
+            contrast,
+            brightness,
+            red,
+            green,
+            blue,
+            share,
+        ] = all;
         for (number, value) in [
             (Number::Saturation, saturation),
             (Number::ContrastMiddle, middle),

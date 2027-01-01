@@ -28,16 +28,21 @@ on two of the owner's own files (`game-dlodsettings-layout`, numbers only). The 
 | 14 | i16 | south-west cell y |
 | 16 | i16 | north-east cell x |
 | 18 | i16 | north-east cell y |
-| 20 | u32 | unknown; 4 in both files read, equal to the object LOD level |
+| 20 | u32 | level of the object blocks |
 
 The two files read decoded as (4, 32, 128, -64, -64, 63, 63, 4) and (4, 16, 64, -32, -32, 31, 31, 4): in both the width
 equals north-east x minus south-west x plus one. The row is `verified = false` until a second reader re-derives it
 from the reported numbers (#94).
 
+A later count over all settings files of both games (`specs/observations/lod-settings-numbers.md`) replaces what
+the two files suggested: the width is the smallest power of two that is not below the larger difference of the
+corners, the north-east pair is often one past the last cell, and the last number is 4 or 8, the level of the object
+blocks.
+
 The 16-byte Skyrim struct (`skyrim-lod-settings-struct`) was the candidate shape before the measurement. It does not
 match the Fallout file and is not used.
 
-Open: the meaning of the last field, and whether the game accepts other values in it.
+Open: which of these numbers the game reads, and whether it accepts others.
 
 ## 3. Writing it
 

@@ -224,3 +224,114 @@ impl<'a> Made<'a> {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{Form, HOUND, JointedBones, Turns, UPRIGHT, hound_limbs, limbs};
+
+    /// How far two places are from each other.
+    fn distance(one: [f32; 3], other: [f32; 3]) -> f32 {
+        [0, 1, 2]
+            .map(|axis| (one[axis] - other[axis]) * (one[axis] - other[axis]))
+            .iter()
+            .sum::<f32>()
+            .sqrt()
+    }
+
+    #[test]
+    fn every_bone_but_the_root_and_the_neck_has_a_body_that_hangs_on_one_joint() {
+        // The person has no body on the root or on the neck, the hound none on the root. Every body but the first hangs
+        // on one joint, to a body that was made before it.
+        let check = |bones: &[(&str, [f32; 3])], without: &[usize], made: &JointedBones| {
+            let wanted: Vec<&str> = bones
+                .iter()
+                .enumerate()
+                .filter(|(at, _)| !without.contains(at))
+                .map(|(_, (name, _))| *name)
+                .collect();
+            let names: Vec<&str> = made.bones.iter().map(|body| body.bone.as_str()).collect();
+            assert_eq!(names, wanted);
+            let mut held: Vec<usize> = made.joints.iter().map(|joint| joint.ends[0].bone).collect();
+            held.sort_unstable();
+            assert_eq!(held, (1..made.bones.len()).collect::<Vec<_>>());
+            assert!(
+                made.joints
+                    .iter()
+                    .all(|joint| joint.ends[1].bone < joint.ends[0].bone)
+            );
+        };
+        check(&UPRIGHT, &[0, 4], &limbs(&UPRIGHT));
+        check(&HOUND, &[0], &hound_limbs());
+    }
+
+    #[test]
+    fn the_left_bones_stand_at_a_negative_x_and_the_right_ones_at_a_positive_one() {
+        for bones in [&UPRIGHT[..], &HOUND[..]] {
+            for &(name, place) in bones {
+                if name.contains("Left") {
+                    assert!(place[0] < 0.0, "{name}");
+                } else if name.contains("Right") {
+                    assert!(place[0] > 0.0, "{name}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_hound_has_its_front_legs_before_its_middle_and_its_back_legs_behind_it() {
+        // It looks along Y, so its legs in front stand at a positive Y and the ones behind at a negative one.
+        for (name, place) in HOUND {
+            if ["Shoulder", "Elbow", "Paw"]
+                .into_iter()
+                .any(|word| name.contains(word))
+            {
+                assert!(place[1] > 0.0, "{name}");
+            } else if ["Thigh", "Knee", "Hock"]
+                .into_iter()
+                .any(|word| name.contains(word))
+            {
+                assert!(place[1] < 0.0, "{name}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_capsule_of_a_limb_touches_the_two_bones_that_it_joins() {
+        let check = |bones: &[(&str, [f32; 3])], made: &JointedBones| {
+            for body in &made.bones {
+                for shape in &body.shapes {
+                    let Form::Capsule { ends, radius } = &shape.form else {
+                        continue;
+                    };
+                    for end in ends {
+                        let at = [0, 1, 2].map(|axis| body.middle[axis] + end[axis]);
+                        let nearest = bones
+                            .iter()
+                            .map(|(_, place)| distance(at, *place))
+                            .fold(f32::MAX, f32::min);
+                        assert!(
+                            (nearest - radius).abs() < 0.01,
+                            "{}: {nearest} from a bone, and its radius is {radius}",
+                            body.bone
+                        );
+                    }
+                }
+            }
+        };
+        check(&UPRIGHT, &limbs(&UPRIGHT));
+        check(&HOUND, &hound_limbs());
+    }
+
+    #[test]
+    fn every_ragdoll_joint_turns_both_ways() {
+        for made in [limbs(&UPRIGHT), hound_limbs()] {
+            for joint in &made.joints {
+                let Turns::Ragdoll { plane, twist, .. } = &joint.turns else {
+                    continue;
+                };
+                assert!(plane[0] < 0.0 && plane[1] > 0.0, "{plane:?}");
+                assert!(twist[0] < 0.0 && twist[1] > 0.0, "{twist:?}");
+            }
+        }
+    }
+}

@@ -32,11 +32,7 @@ pub fn body_of(players: &Store<Character>, player: PeerId) -> Option<FormId> {
 /// Where a body is, or where it was put first when another domain has taken it out of the world. When no reference is this
 /// body either, as on a machine of a session whose forms differ from those of the host, it is at 0, 0, 0. So a character is
 /// never lost because nobody knows where it was.
-pub(crate) fn place_of(
-    forms: Forms<'_>,
-    positions: &Store<Position>,
-    body: FormId,
-) -> Position {
+pub(crate) fn place_of(forms: Forms<'_>, positions: &Store<Position>, body: FormId) -> Position {
     let first = || Some(forms.get::<ReferenceForm>(body)?.position);
     let known = positions.get(body).copied().or_else(first);
     known.unwrap_or_else(|| Position::new([0.0; 3]).expect("0 is a number"))
@@ -159,7 +155,10 @@ pub fn renumber<E>(
     }
     let character = players.get(body).copied();
     if let Some(character) = character.filter(|_| from != to) {
-        let named = Character { id: to, ..character };
+        let named = Character {
+            id: to,
+            ..character
+        };
         change.write(PLAYERS).insert(body, named);
     }
     Ok(())

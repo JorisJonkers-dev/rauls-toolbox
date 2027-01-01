@@ -28,7 +28,11 @@ impl Env for Fixed {
         (!path.is_empty()).then_some(0xDEAD_BEEF)
     }
     fn file_names(&self, dir: &str) -> Result<Vec<String>, ConditionError> {
-        Ok(vec![format!("{dir}Mod 1.2.esp"), "Other v3.esm".to_string(), String::new()])
+        Ok(vec![
+            format!("{dir}Mod 1.2.esp"),
+            "Other v3.esm".to_string(),
+            String::new(),
+        ])
     }
     fn description(&self, path: &str) -> Result<Option<String>, ConditionError> {
         Ok((path.len() % 2 == 1).then(|| format!("Version: {} of {path}", path.len())))

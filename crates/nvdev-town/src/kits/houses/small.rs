@@ -2,9 +2,9 @@
 
 //! What people screwed to their houses: shutters, awnings, a cooler, an antenna, a box for letters, a planter, pipes.
 
-use super::{Paint, bare_wood, brass, rust, seldom, zinc};
 use super::openings::WINDOW;
 use super::timber::{Board, Dice, End, Heap, LAP, Point, facing, mix, plus, unit};
+use super::{Paint, bare_wood, brass, rust, seldom, zinc};
 use crate::kit::{Material, State, Surface, sine_and_cosine};
 
 const FRONT: Point = [0.0, 0.0, -1.0];
@@ -135,7 +135,8 @@ pub(super) fn awning(heap: &mut Heap, dice: &mut Dice, paint: &Paint, state: Sta
 pub(super) fn cooler(heap: &mut Heap, dice: &mut Dice, state: State) {
     let middle = f32::midpoint(WINDOW.x[0], WINDOW.x[1]);
     let low = WINDOW.y[0] + 0.03;
-    let steel = heap.on(Surface::new(Material::PaintedMetal, seldom(state)).colour([172, 166, 148]));
+    let steel =
+        heap.on(Surface::new(Material::PaintedMetal, seldom(state)).colour([172, 166, 148]));
     let [half, tall, deep] = [0.36, 0.60, 0.50];
     let z = -0.06 - deep;
     let from = steel.at.len();

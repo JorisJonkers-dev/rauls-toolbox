@@ -25,8 +25,10 @@ use bevy::math::{Mat4, UVec2, Vec2, Vec3, Vec4};
 use bevy::post_process::bloom::bloom;
 use bevy::render::diagnostic::RecordDiagnostics;
 use bevy::render::extract_component::{ExtractComponent, ExtractComponentPlugin};
+use bevy::render::render_asset::RenderAssets;
 use bevy::render::render_resource::binding_types::{
-    sampler, storage_buffer_read_only_sized, texture_2d, texture_depth_2d, texture_depth_2d_multisampled, uniform_buffer,
+    sampler, storage_buffer_read_only_sized, texture_2d, texture_depth_2d,
+    texture_depth_2d_multisampled, uniform_buffer,
 };
 use bevy::render::render_resource::{
     AddressMode, BindGroup, BindGroupEntries, BindGroupLayoutDescriptor, BindGroupLayoutEntries,
@@ -37,15 +39,14 @@ use bevy::render::render_resource::{
     TextureDescriptor, TextureDimension, TextureFormat, TextureSampleType, TextureUsages,
     TextureView, UniformBuffer, VertexState,
 };
-use bevy::render::render_asset::RenderAssets;
-use bevy::render::storage::GpuShaderBuffer;
-use nvengine_wgpu_seam::sun::SunAnswer;
 use bevy::render::renderer::{RenderContext, RenderDevice, RenderQueue, ViewQuery};
+use bevy::render::storage::GpuShaderBuffer;
 use bevy::render::sync_component::SyncComponent;
 use bevy::render::texture::{CachedTexture, TextureCache};
 use bevy::render::view::{ExtractedView, ViewTarget};
 use bevy::render::{Render, RenderApp, RenderSystems};
 use bevy::shader::Shader;
+use nvengine_wgpu_seam::sun::SunAnswer;
 
 use super::{RaysFrom, Seen};
 

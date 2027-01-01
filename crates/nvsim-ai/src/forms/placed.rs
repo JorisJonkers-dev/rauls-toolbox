@@ -292,7 +292,10 @@ mod tests {
         assert_eq!(table.get::<Thing>(id(0, 0x33)).unwrap().door, None);
         let odd = teleport(placed(0x33, 7, [0.0; 3]), 0x34, [f32::NAN, 0.0, 0.0], 0.0);
         let said = problems(&[odd]);
-        assert!(said[0].contains("XTEL is wrong: (NaN, 0, 0) is not"), "{said:?}");
+        assert!(
+            said[0].contains("XTEL is wrong: (NaN, 0, 0) is not"),
+            "{said:?}"
+        );
     }
 
     #[test]

@@ -182,7 +182,8 @@ impl<const KIND: u32> Gives for List<KIND> {
 /// A number below `end` that is always the same one for the same luck and turn.
 fn below(luck: u64, turn: usize, end: u64) -> u64 {
     let turn = u64::try_from(turn).unwrap_or_default().wrapping_add(1);
-    let mixed = (luck ^ turn.wrapping_mul(0xA24B_AED4_963E_E407)).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+    let mixed =
+        (luck ^ turn.wrapping_mul(0xA24B_AED4_963E_E407)).wrapping_mul(0x9E37_79B9_7F4A_7C15);
     let mixed = (mixed ^ (mixed >> 32)).wrapping_mul(0x9FB2_1C65_1E98_DF25);
     (mixed >> 32) % end.max(1)
 }

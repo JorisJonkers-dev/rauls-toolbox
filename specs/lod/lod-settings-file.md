@@ -8,7 +8,7 @@ status: draft
 
 ## Scope
 
-The small file that says where the grid of distant terrain of a worldspace starts, how wide its steps are and which levels of detail exist. One saved page describes the file of Skyrim, a later game of the same family, and is very short. A guide says a little about the file of New Vegas. Its layout is known only as a reading of two files, which the open questions name.
+The small file that says where the grid of distant terrain of a worldspace starts, how wide its steps are and which levels of detail exist. One saved page describes the file of Skyrim, a later game of the same family, and is very short. A guide says a little about the file of New Vegas. Its layout is counted in all files of both games (claim C5).
 
 ## Sources
 
@@ -70,8 +70,20 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 - confidence: medium
 - falsified-by: A settings file made by the editor for a worldspace whose south-west cell does not occur in the file.
 
+### C5
+
+- claim: A settings file of New Vegas and Fallout 3 is 24 bytes, low byte first: the lowest and the highest level as 32-bit numbers, a width in cells as a 32-bit number, the south-west and the north-east pair of cell coordinates as four signed 16-bit numbers, and a last 32-bit number. In all 53 files the width is the smallest power of two that is not below the larger difference between the two pairs, the terrain blocks start whole levels from the south-west cell and stay inside the square of that width, the named levels are those of the terrain blocks where there are any, and the last number is the level of the object blocks where there are any. The north-east pair is often one past the last cell and is not a reliable bound of the cells.
+- tag: observed
+- source: observation:lod-settings-numbers
+- method: counted in the owner's data files, read as data; the rules were written after the numbers were seen
+- tried: rung 1: no page gives the layout. Rung 2: observation:lod-settings-field-layout, refuted, and observation:lod-settings-numbers.
+- date: 2027-01-01
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A settings file of either game, or one that the editor writes, that breaks one of these rules.
+
 ## Open questions
 
 - Byte order of the five numbers: the page does not state it.
 - Is the step stored as the exponent or as the power of two itself, and in which unit (cells) are the edges and sizes? The page gives names only.
-- What do the 24 bytes of the file of New Vegas mean (claims C3 and C4)? No public page gives the layout. A reading of two files is in [the notes of lodwright](../../docs/components/lodwright/spec/lod-settings.md): lowest level, highest level, width in cells, south-west cell, north-east cell and a last number. The first number is 4 in all 53 files of both games; the last is 4 in these two files, and nothing is recorded about it for the others. The request [lod-settings-field-layout](../observations/lod-settings-field-layout.md) checks it against all files, and [lod-settings-field-meaning](../observations/lod-settings-field-meaning.md) asks after that what the game does with each field.
+- What does the game do with each of the 24 bytes of the file of New Vegas? Claim C5 says how the numbers stand in the files, not which of them are read. The request is [lod-settings-field-meaning](../observations/lod-settings-field-meaning.md).

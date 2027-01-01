@@ -5,10 +5,13 @@
 //!
 //! A wall looks into its room along -Z, as an outer wall looks to the street. Its thickness is behind it.
 
-use super::{Paint, bare_wood, brass, whitewash};
 use super::openings::{DOOR, Glass, WINDOW, boards, sash};
-use super::timber::{LAP, Board, Dice, End, Heap, Point, cross, dot, facing, grey, less, mix, plane, planed, plus, quad, unit};
+use super::timber::{
+    Board, Dice, End, Heap, LAP, Point, cross, dot, facing, grey, less, mix, plane, planed, plus,
+    quad, unit,
+};
 use super::walls::Hole;
+use super::{Paint, bare_wood, brass, whitewash};
 use crate::kit::{Lamp, MODULE, Material, Part, State, Surface};
 use crate::map::noise::{noise, smooth};
 
@@ -132,7 +135,8 @@ impl Sheet<'_> {
             return WHOLE;
         }
         let own = |[x, y]: [f32; 2], seed: u32| {
-            noise([x * 1.4 + 3.0, y * 1.2], seed) + 0.22 * (noise([x * 6.0, y * 6.0], seed + 1) - 0.5)
+            noise([x * 1.4 + 3.0, y * 1.2], seed)
+                + 0.22 * (noise([x * 6.0, y * 6.0], seed + 1) - 0.5)
                 - 0.70
                 + self.lost
         };
@@ -192,14 +196,19 @@ impl Sheet<'_> {
     }
 
     fn cell(&self, grid: &Grid, [column, row]: [usize; 2]) -> Cell {
-        let middle = [&grid.across[column..], &grid.along[row..]].map(|at| f32::midpoint(at[0], at[1]));
+        let middle =
+            [&grid.across[column..], &grid.along[row..]].map(|at| f32::midpoint(at[0], at[1]));
         let open = self.holes.iter().any(|hole| {
-            (hole.x[0]..hole.x[1]).contains(&middle[0]) && (hole.y[0]..hole.y[1]).contains(&middle[1])
+            (hole.x[0]..hole.x[1]).contains(&middle[0])
+                && (hole.y[0]..hole.y[1]).contains(&middle[1])
         });
         let corners = [[0, 0], [1, 0], [1, 1], [0, 1]];
         if open {
             Cell::Open
-        } else if corners.iter().any(|[a, b]| grid.gone([column + a, row + b]) > 0.0) {
+        } else if corners
+            .iter()
+            .any(|[a, b]| grid.gone([column + a, row + b]) > 0.0)
+        {
             Cell::Broken
         } else {
             Cell::Whole
@@ -222,7 +231,12 @@ impl Sheet<'_> {
                     continue;
                 }
                 if let Some(first) = from.take() {
-                    let four = [[first, row], [column, row], [column, row + 1], [first, row + 1]];
+                    let four = [
+                        [first, row],
+                        [column, row],
+                        [column, row + 1],
+                        [first, row + 1],
+                    ];
                     self.face(heap, &four.map(|at| grid.at(at)));
                 }
                 if cell == Cell::Broken {
@@ -235,8 +249,15 @@ impl Sheet<'_> {
 
     /// The plaster between some places, against the clock when X goes to the right and Y up.
     fn face(&self, heap: &mut Heap, corners: &[[f32; 2]]) {
-        let mut corners: Vec<Point> = corners.iter().map(|[x, y]| (self.place)(*x, *y, 0.0)).collect();
-        if dot(cross(less(corners[1], corners[0]), less(corners[2], corners[0])), self.looks) < 0.0 {
+        let mut corners: Vec<Point> = corners
+            .iter()
+            .map(|[x, y]| (self.place)(*x, *y, 0.0))
+            .collect();
+        if dot(
+            cross(less(corners[1], corners[0]), less(corners[2], corners[0])),
+            self.looks,
+        ) < 0.0
+        {
             corners.reverse();
         }
         let part = heap.on(self.surface);
@@ -295,7 +316,10 @@ impl Sheet<'_> {
                 Cell::Whole => {}
                 Cell::Broken => {
                     let from = column.saturating_sub(1).max(free);
-                    match runs.last_mut().filter(|run| run[1] >= from && run[0] >= free) {
+                    match runs
+                        .last_mut()
+                        .filter(|run| run[1] >= from && run[0] >= free)
+                    {
                         Some(run) => run[1] = column + 1,
                         None => runs.push([from, column + 1]),
                     }
@@ -307,7 +331,8 @@ impl Sheet<'_> {
             let [x, y] = grid.at([from, row]);
             let [end, top] = grid.at([to + usize::from(on), row + 1]);
             let dark = heap.on(bare_wood(State::Worn));
-            let four = [[x, y], [end, y], [end, top], [x, top]].map(|[x, y]| (self.place)(x, y, 0.05));
+            let four =
+                [[x, y], [end, y], [end, top], [x, top]].map(|[x, y]| (self.place)(x, y, 0.05));
             facing(dark, four, self.looks, 0.10);
             let mut lath = ((y - self.along[0]) / LATHS - 0.5).ceil();
             loop {
@@ -373,11 +398,7 @@ fn face(
 ) {
     let seed = 200 + dice.one(1000);
     let place = |x: f32, y: f32, behind: f32| [x, y, behind];
-    let foot = if finish == Finish::Bedroom {
-        0.0
-    } else {
-        RAIL
-    };
+    let foot = if finish == Finish::Bedroom { 0.0 } else { RAIL };
     Sheet {
         surface: finish.upper(state),
         across: [0.0, width],
@@ -1066,10 +1087,7 @@ fn beam(part: &mut Part, [a, b]: [Point; 2], tall: f32, way: Point, reach: f32, 
             let [from, to] = [step, step + 1].map(|n| f32::from(n) / f32::from(STEPS));
             let [p, q] = at(from);
             let [r, s] = at(to);
-            let normal = unit(cross(
-                less(q, p),
-                less(r, p),
-            ));
+            let normal = unit(cross(less(q, p), less(r, p)));
             for (four, normal) in [([p, q, s, r], normal), ([q, p, r, s], normal.map(|n| -n))] {
                 let first = part.at.len();
                 quad(
@@ -1081,8 +1099,7 @@ fn beam(part: &mut Part, [a, b]: [Point; 2], tall: f32, way: Point, reach: f32, 
                 );
                 for number in first..first + 4 {
                     let place = part.at[number];
-                    let is_far = dot(less(place, p), way)
-                        > reach / f32::from(STEPS) / 2.0;
+                    let is_far = dot(less(place, p), way) > reach / f32::from(STEPS) / 2.0;
                     let along = if is_far { to } else { from };
                     #[allow(
                         clippy::cast_possible_truncation,

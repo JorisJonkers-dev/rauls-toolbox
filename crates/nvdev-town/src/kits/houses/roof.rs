@@ -5,10 +5,10 @@
 //! A piece of roof looks along -Z: its eave is there, the wall below it is at Z 0, and it goes up along +Z to the ridge. Y 0
 //! is the top of the walls.
 
-use super::{Paint, bare_wood, zinc};
 use super::timber::{
     Board, Dice, End, Heap, LAP, Point, STUD, facing, mix, plane, plus, quad, unit,
 };
+use super::{Paint, bare_wood, zinc};
 use crate::kit::{MODULE, Material, Part, Solid, State, Surface};
 use crate::map::noise::{noise, smooth};
 
@@ -128,7 +128,11 @@ impl Shingles {
             }
             let high = (low + LAP).min(long);
             // The tabs of the picture: those of every other row are half a tab further.
-            let shift = if row.is_multiple_of(2) { 0.5 * TAB } else { 0.0 };
+            let shift = if row.is_multiple_of(2) {
+                0.5 * TAB
+            } else {
+                0.0
+            };
             let mut ends = vec![left];
             let mut x = (left / TAB).floor() * TAB + shift;
             while x < right - 0.01 {
@@ -209,9 +213,8 @@ impl Shingles {
         };
         let [_, away] = self.slope.axes();
         let corners = [(1, low), (0, low), (0, high), (1, high)];
-        let uv = corners.map(|(side, up)| {
-            Self::uv(part, x[side], up.clamp(low + 0.0005, high - 0.0005))
-        });
+        let uv = corners
+            .map(|(side, up)| Self::uv(part, x[side], up.clamp(low + 0.0005, high - 0.0005)));
         // It is darker below the next row.
         quad(
             part,
@@ -242,7 +245,11 @@ impl Shingles {
         const STEP: f32 = 0.254;
         let dark = heap.on(bare_wood(State::Worn));
         let [_, away] = self.slope.axes();
-        let out = if self.fits { -0.012 - self.deep() } else { -0.012 };
+        let out = if self.fits {
+            -0.012 - self.deep()
+        } else {
+            -0.012
+        };
         let [left, right] = self.x;
         let long = self.slope.long();
         let mut add = |x: [f32; 2], up: [f32; 2]| {

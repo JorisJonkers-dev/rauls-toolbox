@@ -354,4 +354,3 @@ fn clothes_go_with_the_model_itself() {
     let all: Vec<usize> = (0..FOLK.len()).collect();
     moves_with_its_body(&cast, &people::Of(&cast), &all, [0.03, 0.03]);
 }
-

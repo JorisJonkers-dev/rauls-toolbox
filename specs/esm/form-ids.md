@@ -279,13 +279,25 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 - confidence: medium
 - falsified-by: The tool shows, for a plugin with three masters, an id with the top byte 01 as a record of the first or the third master.
 
+### C21
+
+- claim: In the plugins of mods for New Vegas with two or more masters, a top byte below the number of masters names the master at that place of the list, and 00 the first: of 78,187 record ids and 831,048 reference ids with the top byte 00, 1 record id and no reference id is defined only by a later master, and no other order of the master list names more ids in any of the 104 plugins read.
+- tag: observed
+- source: observation:plugin-form-id-several-masters
+- method: counted in the plugins of the owner's mod folders and their masters, read as data; the numbers are in the observation
+- tried: rung 1: claim C20, about a tool. Rung 2: observation:plugin-form-id-several-masters. It shows what tools wrote, not what the game does.
+- date: 2027-01-01
+- by: JorisJonkers-dev
+- confidence: medium
+- falsified-by: A plugin with several masters in which more than one in a hundred ids of one top byte are defined only by a master at another place.
+
 ## Notes for the reader
 
 Claim C7 of [container](container.md) says that the top byte is the index into the file's own master list and that an index equal to the number of masters means the file itself. C3 here supports the first half for Oblivion. For the second half the page says only that the file's own objects get 01 with one master and a higher number with more; it does not name the number, and it gives no rule for a top byte above the number of masters. C20 names both for the tool xEdit: the number of masters and everything above it stand for the file itself. Claim C7 of [container](container.md) rests on the same page and is about the tool as well. What the game does is asked by the requests in the open questions.
 
 ## Open questions
 
-- One section of the page says that inside a plugin the top byte 00 marks an object as coming from one of the file's masters and not from the plugin; another says that with several masters the plugin's own objects move to a higher number, and the header page says the top byte follows the order of the master list. Claim C20, from a third page and about a tool, gives 00 to the first master only and agrees with the header page and with claim C3. The first sentence is kept as the other reading until a plugin with several masters is read: every plugin counted for claim C17 has 0 or 1 master. The request for the files is [plugin-form-id-several-masters](../observations/plugin-form-id-several-masters.md), the one for the game [plugin-form-id-zero-several-masters](../observations/plugin-form-id-zero-several-masters.md).
+- One section of the page says that inside a plugin the top byte 00 marks an object as coming from one of the file's masters and not from the plugin, which can be read as any master. Claim C20, about a tool, and claim C21, counted in plugins with several masters, give 00 to the first master. What the game does is asked by [plugin-form-id-zero-several-masters](../observations/plugin-form-id-zero-several-masters.md).
 - Settled on 2026-12-24 by claim C19: a form id has eight digits. The glossary of the wiki page calls it a six-digit number and in the next sentence gives it two leading digits for the file. Six digits is the length of the object index alone; every other page read for this file gives eight digits or 4 bytes.
 - What does the game do with a top byte greater than the number of masters of the file? The Oblivion page does not say, and claim C20 speaks of a tool. The files hold 1 such record in New Vegas and 6 in Fallout 3. The request is [plugin-form-id-above-master-count](../observations/plugin-form-id-above-master-count.md).
 - What does the game do with a record that has the prefix of a master which does not define it? New Vegas holds 39 of them (below the number of masters, not above it). The xEdit manual knows such records as injected ones, read on 2026-12-24 at https://tes5edit.github.io/docs/18-whatsnew.html. The request is [plugin-record-missing-from-master](../observations/plugin-record-missing-from-master.md).

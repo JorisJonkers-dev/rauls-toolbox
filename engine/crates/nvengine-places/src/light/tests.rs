@@ -6,11 +6,11 @@ use std::sync::Arc;
 
 use bevy::math::Vec3;
 use bevy::time::TimeUpdateStrategy;
-use nvdata_testkit::plugin_file::RecordSpec;
 use nvdata_nif::figure::{Figure, Node};
 use nvdata_nif::model::Transform;
 use nvdata_testkit::TempDir;
 use nvdata_testkit::modfolder::ModFolder;
+use nvdata_testkit::plugin_file::RecordSpec;
 use nvengine_actors::ActorPlugins;
 use nvengine_assets::{AssetPlugins, AssetSource, GameFiles, Layers};
 use nvengine_input::InputPlugins;
@@ -20,8 +20,8 @@ use nvengine_render::place::{DomeState, FogState};
 use nvengine_render::{InstanceId, LightState, RenderPlugins, Scene, light_of_number};
 use nvengine_settings::SettingValue;
 use nvengine_sky::{WeatherDome, WeatherFog};
-use nvengine_world::axes::to_bevy;
 use nvengine_world::WorldPlugins;
+use nvengine_world::axes::to_bevy;
 use nvsim_actors::rows::person::PersonRow;
 use nvsim_actors::{FIRST, Look};
 use nvsim_core::{EventSeq, Grants, Tick};
@@ -507,7 +507,8 @@ fn a_lamp_keeps_its_model_while_its_mesh_is_not_in_the_scene() {
         space: Some(street),
         is_disabled: false,
     };
-    app.world_mut().resource_mut::<Next>().references = vec![delta(vec![(1, reference)], vec![], &[])];
+    app.world_mut().resource_mut::<Next>().references =
+        vec![delta(vec![(1, reference)], vec![], &[])];
     let at_first = lamps(&mut app, vec![delta(vec![(1, lamp)], vec![], &[])]);
     assert_eq!(ids(&at_first), [1]);
 

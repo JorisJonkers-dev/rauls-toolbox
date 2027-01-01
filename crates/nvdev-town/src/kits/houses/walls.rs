@@ -5,11 +5,9 @@
 //! A board goes on over the edge of a piece into the next one, so that nobody sees where a piece ends. Every variant has the
 //! same boards at its edges for that, and others between them.
 
-use super::{Paint, bare_wood};
 use super::roof::Slope;
-use super::timber::{
-    Board, Dice, End, Heap, LAP, Point, STUD, grey, mix, plane, plus, quad, unit,
-};
+use super::timber::{Board, Dice, End, Heap, LAP, Point, STUD, grey, mix, plane, plus, quad, unit};
+use super::{Paint, bare_wood};
 use crate::kit::{MODULE, Material, Part, STOREY, State, Surface};
 use crate::map::noise::{chance, noise, smooth};
 
@@ -360,7 +358,11 @@ impl Siding<'_> {
                 let mut left = Vec::new();
                 for [a, b] in rest {
                     let cut = mix(a, b, dice.of(0.3, 0.7));
-                    left.extend([[a, cut], [cut, b]].into_iter().filter(|_| !dice.hits(0.45)));
+                    left.extend(
+                        [[a, cut], [cut, b]]
+                            .into_iter()
+                            .filter(|_| !dice.hits(0.45)),
+                    );
                 }
                 rest = left;
             }

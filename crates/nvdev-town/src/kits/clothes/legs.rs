@@ -256,7 +256,10 @@ fn leg(
     let knee = joints[1][1];
     let folds = [(start_y, 0.05), (knee, 0.1), (cut.end + 0.07, 0.09)];
     // The rows begin at the fork itself, which is the ring above them: the first place is that ring again.
-    for y in crease::rows(start_y, cut.end, LOWER - 1, &folds).into_iter().skip(1) {
+    for y in crease::rows(start_y, cut.end, LOWER - 1, &folds)
+        .into_iter()
+        .skip(1)
+    {
         let part = (start_y - y) / (start_y - cut.end);
         let round = curve(
             &[

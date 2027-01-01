@@ -31,6 +31,7 @@ The game treats every top byte at or above the number of masters as the plugin i
 
 - rung 1: question 10.4.11 of the xEdit manual says so for the tool (specs/esm/form-ids.md C20). The same manual, chapter 18, calls these ids a fault that its functions have to deal with. No page says what the game does.
 - rung 2: observation:plugin-form-id-top-byte found 1 such record in New Vegas (a placed reference with top byte 02 in a plugin of one master) and 6 in Fallout 3 (3 INFO, 2 QUST, 1 REFR). The data shows that they exist, not what becomes of them.
+- rung 2, on 2027-01-01, the test `game_data_observed_form_ids_that_no_master_explains` (`cargo nextest run -p nvdev-systest --profile game-data -E 'test(no_master_explains)'`, with the variables of the game-data lane). All 7 records (1 of New Vegas in 1 plugin, 6 of Fallout 3 in 4) have a top byte of exactly the master count plus one. The object index is below 0x1000 for the 1 and for 5 of the 6. None of the 7 shares its object index with a record that its plugin numbers with the master count, and no other plugin of its game has a record for it. A field of exactly 4 bytes in the same plugin holds the id as stored for 0 of the 1 and 2 of the 6, and the id with the top byte of the plugin itself for 0 of the 1 and 2 of the 6. The plugins of the owner's mod folders hold no record above their master count. So the files do not say what the game makes of these ids.
 
 ## Inputs
 

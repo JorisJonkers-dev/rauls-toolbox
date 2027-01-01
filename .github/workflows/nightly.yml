@@ -89,8 +89,8 @@ jobs:
         run: |
           rustup toolchain install nightly --profile minimal
           cargo install --locked --version 0.13.2 cargo-fuzz
-      # A target that fails does not stop the ones after it. The job is red at the end and names each one. Nothing is
-      # uploaded: cargo-fuzz writes the failing input to the log.
+      # A target that fails does not stop the ones after it. The job is red at the end and names each one. The failing
+      # inputs that cargo-fuzz writes under each fuzz directory are kept as an artifact for a few days.
       - name: Run each target briefly
         if: hashFiles('fuzz/*/Cargo.toml', 'crates/*/fuzz/Cargo.toml') != ''
         run: |
@@ -114,12 +114,24 @@ jobs:
           if [ "${#failed[@]}" -gt 0 ]; then
             printf '::error title=Fuzz target failed::%s\n' "${failed[@]}"
             {
-              echo "Fuzz targets that failed (the failing input is in the log):"
+              echo "Fuzz targets that failed (their failing inputs are in the fuzz-crashes artifact):"
               echo
               printf -- '- %s\n' "${failed[@]}"
             } >> "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
+      # cargo-fuzz writes each failing input to <fuzz dir>/artifacts/<target>/. Keep them for a few days, also when
+      # the run above was red.
+      - name: Keep the failing inputs for a few days
+        if: always() && hashFiles('fuzz/*/Cargo.toml', 'crates/*/fuzz/Cargo.toml') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-crashes
+          path: |
+            fuzz/*/artifacts/
+            crates/*/fuzz/artifacts/
+          if-no-files-found: ignore
+          retention-days: 3
 
   # The same job as on a pull request. It runs here for the compiler cache: only a run on main may write to it, and
   # without this one a pull request compiles every dependency of the fuzz targets again.

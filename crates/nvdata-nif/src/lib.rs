@@ -12,7 +12,8 @@
 //!
 //! [`model`] gives the static geometry of any model of the game as plain data, [`figure`] the nodes and the skins of one
 //! that moves, [`surface`] how the parts of both look, [`motion`] the animations of a file, [`solid`] what a body bumps
-//! into, [`particles`] the fire, smoke and dust of a model, and [`furniture`] where people sit and lie on it.
+//! into, [`particles`] the fire, smoke and dust of a model, [`shapes`] the shapes of a model that change corner by
+//! corner, and [`furniture`] where people sit and lie on it.
 //!
 //! Layout facts come from the rows in `provenance/sources.toml` named in the `source:` comments.
 
@@ -31,6 +32,7 @@ pub mod model;
 pub mod motion;
 mod object;
 pub mod particles;
+pub mod shapes;
 pub mod solid;
 pub mod surface;
 mod terrain;

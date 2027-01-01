@@ -643,9 +643,13 @@ pub fn generate_terrain(
                 north_east: (clamp(e.north_east.0), clamp(e.north_east.1)),
                 object_level: 4,
             },
+            // The bounds name the last cells with land; the file's corner is one past them.
             None => LodSettings::for_bounds(
                 (clamp(anchor_x), clamp(anchor_y)),
-                (clamp(bounds.max_x), clamp(bounds.max_y)),
+                (
+                    clamp(bounds.max_x.saturating_add(1)),
+                    clamp(bounds.max_y.saturating_add(1)),
+                ),
                 highest,
             ),
         };
@@ -1101,7 +1105,11 @@ mod tests {
         .unwrap();
         let bytes = std::fs::read(out.join("lodsettings/mojave.dlodsettings")).unwrap();
         let s = lodwright_core::lod::LodSettings::parse(&bytes).unwrap();
-        assert_eq!((s.south_west, s.north_east), ((0, 0), (2, 1)));
+        // The land ends with the cells 2 and 1: the corner is one past them, 3 across, so 4 wide.
+        assert_eq!(
+            (s.south_west, s.north_east, s.width_cells),
+            ((0, 0), (3, 2), 4)
+        );
         assert_eq!(s.highest_level, 32);
     }
 

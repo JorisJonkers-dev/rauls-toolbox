@@ -56,7 +56,9 @@ impl Kit for Houses {
     fn pieces(&self, with: &With) -> Vec<Piece> {
         let map = Map::tamarisk();
         let all = plans::houses(&map);
-        let specs = all.iter().flat_map(|house| house.parts.iter().chain(&house.room));
+        let specs = all
+            .iter()
+            .flat_map(|house| house.parts.iter().chain(&house.room));
         let specs: BTreeSet<Spec> = specs.map(|(spec, _)| *spec).collect();
         specs.into_iter().map(|spec| spec.make(with.seed)).collect()
     }
@@ -93,11 +95,15 @@ impl Paint {
     }
 
     const fn trim(&self, state: State) -> Surface {
-        Surface::new(Material::PaintedBoards, state).colour(self.trim).seed(2)
+        Surface::new(Material::PaintedBoards, state)
+            .colour(self.trim)
+            .seed(2)
     }
 
     const fn door(&self, state: State) -> Surface {
-        Surface::new(Material::PaintedBoards, seldom(state)).colour(self.door).seed(4)
+        Surface::new(Material::PaintedBoards, seldom(state))
+            .colour(self.door)
+            .seed(4)
     }
 
     const fn roof(&self, state: State) -> Surface {
@@ -107,16 +113,64 @@ impl Paint {
 
 /// The paints of the town. Each was bright once, and the sun took most of it.
 const PAINTS: [Paint; 7] = [
-    paint("sage", [158, 176, 158], [214, 206, 184], [122, 62, 48], [104, 98, 90]),
-    paint("cream", [206, 192, 154], [214, 206, 184], [70, 92, 94], [98, 84, 74]),
-    paint("rose", [188, 150, 134], [214, 206, 184], [82, 96, 78], [104, 98, 90]),
-    paint("blue", [140, 160, 172], [214, 206, 184], [150, 110, 56], [88, 90, 92]),
-    paint("mustard", [186, 158, 100], [214, 206, 184], [92, 66, 50], [98, 84, 74]),
-    paint("white", [204, 200, 188], [150, 160, 150], [86, 104, 88], [88, 90, 92]),
-    paint("burnt", [58, 50, 45], [66, 58, 52], [50, 42, 38], [52, 48, 46]),
+    paint(
+        "sage",
+        [158, 176, 158],
+        [214, 206, 184],
+        [122, 62, 48],
+        [104, 98, 90],
+    ),
+    paint(
+        "cream",
+        [206, 192, 154],
+        [214, 206, 184],
+        [70, 92, 94],
+        [98, 84, 74],
+    ),
+    paint(
+        "rose",
+        [188, 150, 134],
+        [214, 206, 184],
+        [82, 96, 78],
+        [104, 98, 90],
+    ),
+    paint(
+        "blue",
+        [140, 160, 172],
+        [214, 206, 184],
+        [150, 110, 56],
+        [88, 90, 92],
+    ),
+    paint(
+        "mustard",
+        [186, 158, 100],
+        [214, 206, 184],
+        [92, 66, 50],
+        [98, 84, 74],
+    ),
+    paint(
+        "white",
+        [204, 200, 188],
+        [150, 160, 150],
+        [86, 104, 88],
+        [88, 90, 92],
+    ),
+    paint(
+        "burnt",
+        [58, 50, 45],
+        [66, 58, 52],
+        [50, 42, 38],
+        [52, 48, 46],
+    ),
 ];
 
-const fn paint(word: &'static str, body: [u8; 3], trim: [u8; 3], door: [u8; 3], roof: [u8; 3]) -> Paint {
+const fn paint(
+    word: &'static str,
+    body: [u8; 3],
+    trim: [u8; 3],
+    door: [u8; 3],
+    roof: [u8; 3],
+) -> Paint {
     Paint {
         word,
         body,
@@ -278,7 +332,10 @@ const SUN: [f32; 3] = [0.52, -0.66, -0.54];
 impl What {
     /// Whether it is wood of a wall, on which the weather leaves its marks.
     const fn is_wall(self) -> bool {
-        matches!(self, Self::Wall(_) | Self::Window(_) | Self::Doorway | Self::Corner(_))
+        matches!(
+            self,
+            Self::Wall(_) | Self::Window(_) | Self::Doorway | Self::Corner(_)
+        )
     }
 }
 
@@ -459,7 +516,9 @@ impl Spec {
                 porch::floor(heap, dice, paint, state, modules, sides);
             }
             What::PorchPost => porch::post(heap, dice, paint, state),
-            What::PorchRail(halves) => porch::rail(heap, dice, paint, state, f32::from(halves) / 2.0),
+            What::PorchRail(halves) => {
+                porch::rail(heap, dice, paint, state, f32::from(halves) / 2.0);
+            }
             What::PorchRoof(modules) => porch::roof(heap, dice, paint, state, modules),
             What::PorchSide { right } => porch::cheek(heap, dice, paint, state, right),
             What::Shutters => small::shutters(heap, dice, paint, state),
@@ -485,7 +544,11 @@ impl Spec {
             What::Doorway => walls::far(paint, state, MODULE, &[openings::DOOR]),
             What::Roof(pitch) => roof::far(paint, state, pitch.slope(), [0.0, 2.0 * MODULE]),
             What::RoofEnd(pitch, right) => {
-                let x = if right { [0.0, roof::RAKE] } else { [-roof::RAKE, 0.0] };
+                let x = if right {
+                    [0.0, roof::RAKE]
+                } else {
+                    [-roof::RAKE, 0.0]
+                };
                 roof::far(paint, state, pitch.slope(), x)
             }
             What::Gable(pitch) => walls::far_gable(paint, state, pitch.slope()),

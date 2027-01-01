@@ -111,7 +111,9 @@ fuzz_target!(|data: &[u8]| {
             }
             assert!(sorted.unique);
             let masters = input.plugins.iter().filter(|p| p.is_master).count();
-            assert!(sorted.order[..masters].iter().all(|&i| input.plugins[i].is_master));
+            assert!(sorted.order[..masters]
+                .iter()
+                .all(|&i| input.plugins[i].is_master));
         }
         Err(GraphError::Cycle(cycle)) => {
             assert!(!cycle.is_empty() && cycle.iter().all(|&(plugin, _)| plugin < n));

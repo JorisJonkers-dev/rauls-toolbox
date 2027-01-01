@@ -12,6 +12,7 @@ mod material;
 mod nif;
 mod segments;
 mod shade;
+mod shapes;
 mod skeleton;
 mod skin;
 
@@ -32,6 +33,7 @@ pub use kf::KfConverter;
 pub(crate) use material::material;
 pub use nif::NifConverter;
 pub use segments::SEGMENT;
+pub use shapes::Moving;
 pub use skeleton::SkeletonConverter;
 pub use skin::SkinConverter;
 

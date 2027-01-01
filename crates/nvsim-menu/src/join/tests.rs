@@ -406,6 +406,16 @@ fn a_log_gets_nothing_that_a_list_says() {
     );
     assert_eq!(joined.pieces().len(), 1);
     assert!(!said.replace("secret.xml", "").contains("secret"), "{said}");
+    // What a log gets is how much there is: 57 bytes of a list with one piece that goes in and one that stays out.
+    assert_eq!(
+        format!("{:?}", lists(&[("secret", text)])[0]),
+        "List(57 bytes)"
+    );
+    assert_eq!(format!("{joined:?}"), "Joined(1 pieces, 1 left out)");
+    assert_eq!(
+        format!("{:?}", joined.joining()),
+        "Joining(0 pieces of Joined(1 pieces, 1 left out))"
+    );
     let why = [WhyNot::NoTile("secret".into()), WhyNot::File("missing", 0)];
     assert_eq!(format!("{why:?}"), "[NoTile, File(missing, line 0)]");
 }

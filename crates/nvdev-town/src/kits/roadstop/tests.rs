@@ -336,7 +336,10 @@ fn each_door_of_a_bay_hangs_at_the_left_edge_of_its_gate() {
 }
 
 #[test]
-#[allow(clippy::float_cmp, reason = "the partners of one depth are the same two points of the ring")]
+#[allow(
+    clippy::float_cmp,
+    reason = "the partners of one depth are the same two points of the ring"
+)]
 fn the_oil_stains_of_a_bay_have_ragged_edges() {
     let all = pieces();
     let bay = &all[&Name::new("roadstop", "station_bay_4", State::Worn)];
@@ -357,7 +360,10 @@ fn the_oil_stains_of_a_bay_have_ragged_edges() {
     let mut sums = Vec::new();
     let mut n = 0;
     while n < stains.len() {
-        let end = n + stains[n..].iter().take_while(|at| at[1] == stains[n][1]).count();
+        let end = n + stains[n..]
+            .iter()
+            .take_while(|at| at[1] == stains[n][1])
+            .count();
         if end - n == 2 {
             sums.push(stains[n][0] + stains[n + 1][0]);
         }
@@ -366,7 +372,10 @@ fn the_oil_stains_of_a_bay_have_ragged_edges() {
     sums.sort_by(f32::total_cmp);
     let mut middles = Vec::new();
     for &sum in &sums {
-        if middles.last().is_none_or(|far: &f32| (sum - far).abs() > 1e-3) {
+        if middles
+            .last()
+            .is_none_or(|far: &f32| (sum - far).abs() > 1e-3)
+        {
             middles.push(sum);
         }
     }

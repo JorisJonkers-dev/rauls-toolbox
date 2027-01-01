@@ -22,8 +22,8 @@ use crate::looks::{REST, drawn as px};
 use crate::model::{Branch, MenuId, Owner, UiAction, UiModel};
 use crate::moment::{Moon, When};
 use crate::parts::{self, Kind, Look, button, column, list, row, text};
-use crate::places::Rect;
 use crate::picture::{Is, Picture};
+use crate::places::Rect;
 use crate::question;
 use crate::stand_in::modern::{self, Page, quiet, strong};
 use crate::stand_in::{self, Shares, StandIns};
@@ -314,14 +314,19 @@ pub fn menu(texts: &Texts, pause: &Pause<'_>) -> UiModel {
 
 /// What stands beside the entries: up to three groups.
 fn here(texts: &Texts, here: &Here) -> impl Iterator<Item = Branch> + use<> {
-    let place = here.place.as_deref().map(|place| text("place", Look::Plain, place));
+    let place = here
+        .place
+        .as_deref()
+        .map(|place| text("place", Look::Plain, place));
     let day = here.when.map(|when| when.day_and_date(texts));
     let day = match (day, here.weather.as_deref()) {
         (Some(day), Some(weather)) => Some(format!("{day}, {weather}")),
         (day, weather) => day.or(weather.map(str::to_owned)),
     };
     let day = day.map(|day| text("day", Look::Quiet, &day));
-    let clock = here.when.map(|when| text("clock", Look::Plain, &when.clock()));
+    let clock = here
+        .when
+        .map(|when| text("clock", Look::Plain, &when.clock()));
     let moon = here.moon.map(|moon| moon.part("moon", texts));
     let stands: Vec<_> = [place, day, clock, moon].into_iter().flatten().collect();
     let quest = here.quest.as_ref().map(|quest| {
@@ -338,7 +343,9 @@ fn here(texts: &Texts, here: &Here) -> impl Iterator<Item = Branch> + use<> {
         let name = filled(texts.level, &[("number", &level.to_string())]);
         bar("level", &name, way)
     });
-    let health = here.health.map(|health| bar("health", texts.health, health));
+    let health = here
+        .health
+        .map(|health| bar("health", texts.health, health));
     let points = here.action_points;
     let points = points.map(|points| bar("action-points", texts.action_points, points));
     let bars: Vec<_> = [health, points, level].into_iter().flatten().collect();
@@ -468,6 +475,10 @@ fn wide_of_panels(page: Page) -> Option<f32> {
 }
 
 /// The panels beside the entries, where there is room for them. What there is no room for is left out.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one block per panel, laid out in order"
+)]
 fn panels(menu: &Asked<'_>, page: Page, all: &mut Arrangement) {
     /// The room between two panels.
     const BETWEEN: f32 = 21.0;
@@ -512,13 +523,28 @@ fn panels(menu: &Asked<'_>, page: Page, all: &mut Arrangement) {
             (Some(_), Some(_)) => [30.0, 76.0],
             _ => [46.0, 53.0],
         };
-        place(all, "place", [from, top + one, words, 45.0], strong(theme, 32.0));
-        place(all, "day", [from, top + other, words, 34.0], quiet(theme, 24.0));
+        place(
+            all,
+            "place",
+            [from, top + one, words, 45.0],
+            strong(theme, 32.0),
+        );
+        place(
+            all,
+            "day",
+            [from, top + other, words, 34.0],
+            quiet(theme, 24.0),
+        );
         let letters = Letters {
             set: Side::End,
             ..modern::title(theme, 76.0)
         };
-        place(all, "clock", [wide - 36.0 - clock, top + 33.0, clock, 73.0], letters);
+        place(
+            all,
+            "clock",
+            [wide - 36.0 - clock, top + 33.0, clock, 73.0],
+            letters,
+        );
     }
     if let Some(doing) = find("doing") {
         const GOAL: f32 = 48.0;
@@ -542,8 +568,18 @@ fn panels(menu: &Asked<'_>, page: Page, all: &mut Arrangement) {
         }
         if let Some(top) = panel(all, high(left_over)) {
             let inside = wide - 70.0;
-            place(all, "quest-about", [35.0, top + 34.0, inside, 29.0], quiet(theme, 21.0));
-            place(all, "quest", [35.0, top + 64.0, inside, 50.0], strong(theme, 36.0));
+            place(
+                all,
+                "quest-about",
+                [35.0, top + 34.0, inside, 29.0],
+                quiet(theme, 21.0),
+            );
+            place(
+                all,
+                "quest",
+                [35.0, top + 64.0, inside, 50.0],
+                strong(theme, 36.0),
+            );
             let letters = modern::letters(theme, 25.0);
             for (at, goal) in (goals - left_over..goals).enumerate() {
                 let down = GOAL * f32::from(u8::try_from(at).unwrap_or(u8::MAX));
@@ -556,7 +592,12 @@ fn panels(menu: &Asked<'_>, page: Page, all: &mut Arrangement) {
         && let Some(top) = panel(all, 156.0)
     {
         let letters = modern::letters(theme, 24.0);
-        place(all, "strength", [35.0, top + 29.0, wide - 70.0, 100.0], letters);
+        place(
+            all,
+            "strength",
+            [35.0, top + 29.0, wide - 70.0, 100.0],
+            letters,
+        );
         let gap = Dress {
             letters: None,
             gap: Some(px(26.0)),
