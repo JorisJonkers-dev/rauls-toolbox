@@ -92,7 +92,7 @@ export function plainPictures(): string {
   return [
     '<div class="s-plain">',
     '<h2>Pictures of the engine</h2>',
-    '<p>The engine of this project draws them today, from worlds that code makes up. Nothing of a game is in them. '
+    '<p>The engine of this project draws them from worlds that code makes up. Nothing of a game is in them. '
     + 'Who made the moon, the stars and the photographs in them: see notices/ in the project.</p>',
     figure(image(HERO), HERO.says),
     ...COMPARES.map((one) => figure(image(one.off) + image(one.on), `${one.title}: first ${one.off.label}, then ${one.on.label}. ${one.says}`)),

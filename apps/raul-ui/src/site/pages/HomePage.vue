@@ -32,7 +32,7 @@ const next = computed(() => (site.roadmap?.products ?? []).flatMap((product) => 
     <li class="s-card">
       <SitePicture :picture="DEMOS.engine" sizes="(max-width: 700px) 100vw, 530px" first />
       <h2><a :href="to('demo', 'engine')">See the engine</a></h2>
-      <p>Pictures of a made-up town, as the engine draws it today, and options off and on side by side.</p>
+      <p>Pictures of a made-up town, as the engine draws it, and options off and on side by side.</p>
     </li>
     <li class="s-card">
       <SitePicture :picture="DEMOS.raul" sizes="(max-width: 700px) 100vw, 530px" first />

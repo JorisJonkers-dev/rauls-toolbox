@@ -55,7 +55,7 @@ it('every picture has a text for those who cannot see it, and a name of its own'
   for (const compare of COMPARES) assert.notEqual(compare.off.alt, compare.on.alt)
 })
 
-it('a caption promises nothing, and leaves to the head of the page that all of it runs today', () => {
+it('a caption promises nothing and has no word that ages', () => {
   const sentences = [
     HERO.says,
     FLIGHT.says,

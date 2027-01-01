@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
-<!-- What the engine draws today of the made-up town: one large picture, options off and on, and a row for each theme. -->
+<!-- What the engine draws of the made-up town: one large picture, options off and on, and a row for each theme. -->
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useSite } from '../data'
@@ -27,7 +27,7 @@ const rows = computed(() => ROWS.map((row) => ({
   <h1>Live demo</h1>
   <DemoTabs current="engine" />
   <p class="s-lead">
-    Every picture here is drawn by the engine of this project, as it is today, from worlds that code makes
+    Every picture here is drawn by the engine of this project from worlds that code makes
     up. Nothing of a game is in them. The engine cannot play the games yet.
   </p>
 

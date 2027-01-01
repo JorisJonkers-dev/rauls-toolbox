@@ -105,30 +105,30 @@ function sheet(scratch: string, size: string, words: readonly string[], views: [
   }
 }
 
-/* a file of the page is made under another name and then moved, so that a broken run leaves no half file there */
-function into(name: string, make: (part: string) => void): void {
-  const part = join(REPOSITORY, '.synth', `${name}.part`)
-  make(part)
-  renameSync(part, join(OUT, name))
+/* files of the page are made under other names and moved when all of them are there, so that a broken run leaves no half
+   file and no picture with one of its sizes */
+function into(names: string[], make: (part: string, at: number) => void): void {
+  const parts = names.map((name) => join(REPOSITORY, '.synth', `${name}.part`))
+  for (const [at, part] of parts.entries()) make(part, at)
+  for (const [at, part] of parts.entries()) renameSync(part, join(OUT, names[at] ?? ''))
 }
 
 function write(source: string, picture: Picture): void {
-  for (const width of widths(picture)) {
-    const height = width * picture.height / picture.width
-    into(`${picture.name}-${width}.webp`, (part) => {
-      run(process.env.CWEBP ?? 'cwebp', [
-        '-quiet',
-        '-q',
-        QUALITY,
-        '-resize',
-        String(width),
-        String(height),
-        source,
-        '-o',
-        part,
-      ], ROOT)
-    })
-  }
+  const sizes = widths(picture)
+  into(sizes.map((width) => `${picture.name}-${width}.webp`), (part, at) => {
+    const width = sizes[at] ?? 0
+    run(process.env.CWEBP ?? 'cwebp', [
+      '-quiet',
+      '-q',
+      QUALITY,
+      '-resize',
+      String(width),
+      String(width * picture.height / picture.width),
+      source,
+      '-o',
+      part,
+    ], ROOT)
+  })
 }
 
 /* one run of a program for all pictures that need the same words */
@@ -233,7 +233,7 @@ function drawFlight(scratch: string, wanted: Picture[]): void {
       String(FRAME_MS),
       join(out, `${name}.png`),
     ])
-    into(`${one.name}-${one.width}.webp`, (part) => {
+    into([`${one.name}-${one.width}.webp`], (part) => {
       run(process.env.IMG2WEBP ?? 'img2webp', [
         '-loop',
         '1',
