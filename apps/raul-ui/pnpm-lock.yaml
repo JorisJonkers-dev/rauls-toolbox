@@ -6,7 +6,7 @@ settings:
   excludeLinksFromLockfile: false
 
 overrides:
-  domutils@>=3: 4.1.0
+  domutils@^3: 4.1.0
   katex@<0.18.2: 0.18.2
 
 importers:
