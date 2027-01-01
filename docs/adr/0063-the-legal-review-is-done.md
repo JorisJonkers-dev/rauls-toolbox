@@ -34,7 +34,9 @@ Two things do not change with this:
   the owner's test of a local build. No workflow reads a release variable.
 - The closed kits of the upscalers of NVIDIA and Intel stay as decided in P50: not built.
 - The living documents say that the review is done; the records of earlier decisions keep
-  their text and carry a line at their status.
+  their text, and some carry a line at their status. Where an older record says that something
+  goes to the legal review or needs one, such as [0001](0001-founding-decisions.md) (decision
+  16), 0027, 0045 and 0053, this record answers it.
 
 ## Alternatives considered
 

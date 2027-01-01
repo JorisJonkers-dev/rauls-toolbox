@@ -220,4 +220,4 @@ page is still open.
 | P68 | Whether a mod can stand in for the scripts of a plugin, `[[replaces]]` (B7) | Yes | No: an author ships two downloads |
 | P69 | The values of old scripts (B8) | In the mod data store, shared by `shares` | In a store of their own that no mod reads |
 | P70 | Limits for an interpreter in a component (B9) | A second set of limits and a fixed factor for each language, both measured. P1 stays | The same limits for all, and so no Python inside |
-| P71 | The licence of a mod that is only text (B10) | The same rule for every language, a GPL-compatible licence in the manifest, as a rule of the project | Any licence for a mod that holds nothing of ours |
+| P71 | The licence of a mod that is only text (B10) | The same rule for every language, a GPL-compatible licence in the manifest, as a rule of the project | Any licence for a mod that holds nothing of ours, when a legal review says so |

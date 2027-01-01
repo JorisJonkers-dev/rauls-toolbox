@@ -647,7 +647,7 @@ files.
   than seven days is not checked; if it cannot, the procedure by hand applies.
 - **release-please** has components `raul` and `nvengine`. `platinum-modsdk` from the plan has
   no crate yet, and `tally` is not one of them. Its workflow was repaired in
-  [#916](https://github.com/JorisJonkers-dev/rauls-toolbox/pull/916).
+  [#925](https://github.com/JorisJonkers-dev/rauls-toolbox/pull/925).
 
 ## Tool versions outside mise
 

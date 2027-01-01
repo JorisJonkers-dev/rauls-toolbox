@@ -18,7 +18,7 @@ section C links each step to its issue. **Owner** marks a step only the owner ca
 | Capture machine chosen ([ADR 0040](adr/0040-oracle-classes-for-original-game-capture.md)) | Owner, tracked in [#52](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/52). Did not block publication. |
 | Legal review gate confirmed ([ADR 0043](adr/0043-the-repository-may-be-public-before-the-legal-review.md)) | Done. The review itself was done on 2027-01-01 ([#51](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/51), [ADR 0063](adr/0063-the-legal-review-is-done.md)). |
 | Drop list accepted; no freeze (decisions 58 and 60) | Done 2026-12-13 |
-| Legal review reads the specs under `specs/tweaks/`: they follow the full extent of one third-party readme (version 9.87: about 1,260 setting keys, reworded, none quoted), whose text is all rights reserved | Decided 2026-12-14: keep the full extent ([#51](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/51), [ADR 0063](adr/0063-the-legal-review-is-done.md)). |
+| Legal review reads the specs under `specs/tweaks/`: they follow the full extent of one third-party readme (version 9.87: about 1,260 setting keys, reworded, none quoted), whose text is all rights reserved | Decided 2026-12-14: keep the full extent, flag it for the review ([#51](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/51)). Nothing waits for it since 2027-01-01 ([ADR 0063](adr/0063-the-legal-review-is-done.md)). |
 
 ### The tree
 
@@ -59,7 +59,7 @@ Done on 2026-12-15, in this order. The steps stay as a record.
    - General: squash merging only; delete head branches; discussions **on** (the digest posts
      there); wiki **off**.
    - Repository variables: `IMPORTS_ENABLED` unset, no runner variables. This keeps
-     `imports.yml` and the self-hosted lanes off. `RELEASES_ENABLED`, named in ADR 0043, was
+     `imports.yml` and the self-hosted lanes off. `RELEASES_ENABLED`, the repository variable of ADR 0043, was
      never read by a workflow: `release.yml` runs on every push to `main`,
      keeps a release pull request open and needs no variable; the pull request is merged only on the owner's word.
    - No secrets yet.

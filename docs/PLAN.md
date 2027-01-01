@@ -586,7 +586,7 @@ A pull request builds and tests only what its change can affect. The merge queue
 - Rebase, never merge main into a branch. Target branch life under 24 hours. Pull requests stay under about 400 changed lines in one crate. Import pull requests are exempt from the size target, not from the one-area rule.
 - The pull request title is a conventional commit with crate scope (`feat(nvdata-bsa): …`). It becomes the changelog line. No pull request edits a changelog.
 - **No bot pushes to `main`.** Bots open pull requests that go through the queue. No `[skip ci]` commits.
-- release-please in manifest mode with components `raul`, `nvengine`, `nvengine-modsdk` and `tally`, and one combined release pull request that stays open and up to date. tally's released binaries stay available to other repositories. Nightly builds come from tags, not commits.
+- release-please in manifest mode with components `raul` and `nvengine` (`nvengine-modsdk` joins when its crate exists; `tally` is not one of them), and one combined release pull request that stays open and up to date. tally's released binaries stay available to other repositories. Nightly builds come from tags, not commits.
 - Renovate opens one grouped pull request weekly plus lock maintenance, off-hours, through the queue.
 - CODEOWNERS requires the owner only for contract crates, root manifests, `.github/`, `areas.toml` and `docs/adr/`. Other areas merge on green checks plus one review by a different agent than the author. Agents never merge engine changes.
 - Merge queue availability: public repositories owned by an organisation account. `JorisJonkers-dev` is one (checked 2026-12-13); prove the queue right after publication (`docs/publication-checklist.md`).
