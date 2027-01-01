@@ -5,12 +5,14 @@ import assert from 'node:assert/strict'
 import { it } from 'node:test'
 import { createSSRApp } from 'vue'
 import { renderToString } from 'vue/server-renderer'
-import { collect, EXAMPLE } from '../../../scripts/site'
+import { collect, EXAMPLE, plainPictures } from '../../../scripts/site'
 import { SITE } from '../data'
+import { all, COMPARES } from '../pictures'
 import { fromSource, STAGES } from '../words'
 import CapabilityPage from './CapabilityPage.vue'
 import DemoPage from './DemoPage.vue'
 import DownloadPage from './DownloadPage.vue'
+import EngineDemoPage from './EngineDemoPage.vue'
 import GuideIndexPage from './GuideIndexPage.vue'
 import GuidePage from './GuidePage.vue'
 import HomePage from './HomePage.vue'
@@ -241,6 +243,36 @@ it('the first page leads on, with and without data', async () => {
   assert.match(page, /href="#\/progress\/engine">Engine<[\s\S]*The list of features is being made/)
   assert.match(page, /<b>Raul 0\.2<\/b>/)
   assert.doesNotMatch(page, /Raul 0\.3/)
+})
+
+it('the first page leads to both parts of the demo first', async () => {
+  const page = await draw(HomePage, nothing)
+  for (const words of ['href="#/demo/engine"', 'href="#/demo/raul"', 'Good to know']) assert.ok(page.includes(words), words)
+  assert.ok(page.indexOf('href="#/demo/engine"') < page.indexOf('href="#/demo/raul"'))
+  assert.ok(page.indexOf('href="#/demo/raul"') < page.indexOf('Good to know'))
+})
+
+it('the part of the engine shows its pictures with their size, loaded when they come near, and the two states one above the other', async () => {
+  const page = await draw(EngineDemoPage, nothing)
+  /* without a browser nothing is joined: both states are there, and there is no line to move */
+  assert.doesNotMatch(page, /type="range"|s-joined/)
+  assert.equal(page.match(/class="s-compare"/g)?.length, COMPARES.length)
+  const images = [
+    ...page.matchAll(/<img [^>]*>/g),
+  ].map((found) => found[0])
+  assert.ok(images.length > 20)
+  for (const image of images) assert.match(image, /width="\d+" height="\d+" alt="[^"]{10,}" loading="(lazy|eager)"/)
+  assert.equal(images.filter((image) => image.includes('loading="eager"')).length, 1)
+  assert.match(page, /node scripts\/pictures\.ts junction/)
+})
+
+it('a visitor without scripts gets the pictures of the engine', () => {
+  const plain = plainPictures()
+  for (const compare of COMPARES) {
+    assert.ok(plain.indexOf(compare.off.name) < plain.indexOf(compare.on.name), compare.id)
+  }
+  const named = all().map((one) => one.name).filter((name) => !name.startsWith('flight') && name !== 'raul-mods')
+  for (const name of named) assert.ok(plain.includes(`./pictures/${name}-`), name)
 })
 
 it('the guide lists its pages in their groups', async () => {

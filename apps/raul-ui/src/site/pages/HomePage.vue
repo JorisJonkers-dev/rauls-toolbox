@@ -3,7 +3,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useSite } from '../data'
+import SitePicture from '../parts/SitePicture.vue'
 import StageCard from '../parts/StageCard.vue'
+import { DEMOS } from '../pictures'
 import { to } from '../route'
 
 const site = useSite()
@@ -26,8 +28,19 @@ const next = computed(() => (site.roadmap?.products ?? []).flatMap((product) => 
     and starts the game. Next to it grows a new engine that will play both games from your own files, on Windows, macOS
     and Linux.
   </p>
+  <ul class="s-demos">
+    <li class="s-card">
+      <SitePicture :picture="DEMOS.engine" sizes="(max-width: 700px) 100vw, 530px" first />
+      <h2><a :href="to('demo', 'engine')">See the engine</a></h2>
+      <p>Pictures of a made-up town, as the engine draws it today, and options off and on side by side.</p>
+    </li>
+    <li class="s-card">
+      <SitePicture :picture="DEMOS.raul" sizes="(max-width: 700px) 100vw, 530px" first />
+      <h2><a :href="to('demo', 'raul')">Try Raul</a></h2>
+      <p>The window of the mod manager in your browser, with made-up mods.</p>
+    </li>
+  </ul>
   <p class="s-actions">
-    <a class="s-button s-first" :href="to('demo')">Try the demo</a>
     <a class="s-button" :href="to('guide')">Read the guide</a>
     <a class="s-button" :href="to('download')">Download</a>
   </p>

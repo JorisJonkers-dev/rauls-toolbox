@@ -75,6 +75,11 @@ body {
   min-height: 100vh;
 }
 
+/* without scripts it stays empty, and what stands for it comes first */
+.s-site:empty {
+  min-height: 0;
+}
+
 h1,
 h2,
 h3,
@@ -697,6 +702,221 @@ li {
     border-color: var(--accent);
     background: var(--accent);
     color: var(--on-accent);
+  }
+}
+
+/* the pictures of the engine: one large, then rows, and two states of one place with a line between them */
+.s-tabs {
+  display: flex;
+  gap: 4px;
+  margin: 12px 0;
+  border-bottom: 1px solid var(--line);
+
+  > a {
+    padding: 10px 16px;
+    border-bottom: 2px solid transparent;
+    color: var(--muted);
+    font-weight: 600;
+    text-decoration: none;
+
+    &[aria-current] {
+      border-bottom-color: var(--accent);
+      color: var(--text);
+    }
+  }
+}
+
+figure {
+  margin: 0;
+
+  img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: var(--ui-r-card);
+    background: var(--raise2);
+  }
+}
+
+figcaption {
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.s-hero {
+  margin: 24px 0 8px;
+}
+
+.s-shots,
+.s-compares {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(420px, 100%), 1fr));
+  gap: 28px 20px;
+  margin-top: 16px;
+
+  h3 {
+    margin: 0 0 8px;
+  }
+}
+
+.s-again {
+  margin-top: 4px;
+  font-size: 0.8125rem;
+
+  > summary {
+    cursor: pointer;
+  }
+
+  > code {
+    display: block;
+    width: fit-content;
+    max-width: 100%;
+    margin-top: 4px;
+    overflow-wrap: anywhere;
+  }
+}
+
+.s-compare {
+  position: relative;
+
+  > div {
+    position: relative;
+  }
+
+  > div + div {
+    margin-top: 8px;
+  }
+
+  .s-tag {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    padding: 2px 8px;
+    border-radius: var(--ui-r-thumb);
+    background: var(--raise);
+    color: var(--text);
+    font-size: 0.8125rem;
+    font-weight: 600;
+  }
+
+  .s-on .s-tag {
+    right: 8px;
+    left: auto;
+  }
+
+  &.s-joined {
+    overflow: hidden;
+    border-radius: var(--ui-r-card);
+
+    > .s-on {
+      position: absolute;
+      inset: 0;
+      margin: 0;
+    }
+
+    &:focus-within {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+  }
+
+  > .s-line {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    margin-left: -1px;
+    background: var(--accent);
+    pointer-events: none;
+
+    &::after {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 28px;
+      height: 28px;
+      border: 2px solid var(--accent);
+      border-radius: 50%;
+      background: var(--raise);
+      content: "";
+      transform: translate(-50%, -50%);
+    }
+  }
+
+  /* the whole picture moves the line; up and down still scrolls the page under a finger */
+  > input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: ew-resize;
+    touch-action: pan-y;
+  }
+}
+
+.s-flight > button {
+  margin-top: 8px;
+  cursor: pointer;
+}
+
+.s-demos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr));
+  gap: 16px;
+  margin: 24px 0;
+  padding: 0;
+  list-style: none;
+
+  > li {
+    margin: 0;
+    padding: 12px 12px 16px;
+
+    &:hover {
+      border-color: var(--accent);
+    }
+
+    img {
+      display: block;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      border-radius: var(--ui-r-card);
+      object-fit: cover;
+    }
+
+    h2 {
+      margin: 12px 0 0;
+    }
+
+    p {
+      margin: 4px 0 0;
+      color: var(--muted);
+    }
+
+    /* the whole card is the link */
+    a::after {
+      position: absolute;
+      inset: 0;
+      content: "";
+    }
+  }
+}
+
+/* what a visitor without scripts sees */
+.s-plain {
+  width: 100%;
+  max-width: var(--s-width);
+  margin: 0 auto;
+  padding: 0 20px 40px;
+
+  figure {
+    margin-top: 24px;
+  }
+
+  img + img {
+    margin-top: 8px;
   }
 }
 

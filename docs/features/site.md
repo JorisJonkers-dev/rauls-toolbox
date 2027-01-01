@@ -2,7 +2,7 @@
 
 Summary: see how far Raul and the Engine are, what comes next, how to use it all, a live demo and what there is to download, on a site that is built from this repository.
 
-The site is for players and mod authors. It shows numbers and text of this project only: no picture made from game data.
+The site is for players and mod authors. It shows numbers, text and pictures of this project only: no picture made from game data.
 
 ## State
 
@@ -14,13 +14,14 @@ and when a release changes. The estate host does not have it yet
 
 | Page | Shows |
 | --- | --- |
-| Home | What the project is, a card for each track, and what the next version brings |
+| Home | The two demos first, then what the project is, a card for each track, and what the next version brings |
 | Progress | A card for each track and for each of its parts, with its percentage, "n of m" and its bar. A card opens to its groups, each with its bar and its features, those that are still to build first. A track has a page of its own with its progress over time, from the third day on |
 | Script functions | At the foot of Progress: how many functions that the scripts of mods can call are built, of the game and of each script extender. They count for no track, so what is still to build here lowers no other number. The counts are those of [every documented function](../../crates/nvdata-script/EVERY-FUNCTION.md) |
 | Where the code comes from | Reached from Progress: a card for each project that code of features came from and one for the project's own work, each with its licence, its "n of m" and its features behind it, which open. The stages and the totals are those of Progress, and the numbers there do not change. A feature says it in its catalogue ([feature catalogues](feature-catalogues.md)) |
 | Roadmap | The next version of Raul and of the Engine with its features and its work, later versions in a line, and how many features are not planned yet |
 | Guide | The feature pages of this folder and [the glossary](../../GLOSSARY.md), in groups, with a search in all their text |
-| Live demo | [The demo](front-end-demo.md) with made-up data, inside the page or on a page of its own |
+| Live demo, the engine (`#/demo/engine`) | Pictures of [the demo town](demo-town.md#on-the-site): a large one, one place with an option off and on, and a row for each theme |
+| Live demo, Raul (`#/demo/raul`) | [The demo](front-end-demo.md) with made-up data, inside the page or on a page of its own |
 | Download | The releases with their files, the size and the hash of each, and their notes |
 
 To see it with made-up data, run `pnpm dev:site` in `apps/raul-ui`. To build it with the real data, write the data first and
@@ -53,6 +54,9 @@ more; a token that may read is enough. `--repo <owner>/<name>` reads another rep
 - Without a release the Download page says so and offers nothing. Without a version, a feature or test results the other pages
   say so too.
 - The site follows the light or dark setting of the system.
+- The line between the two states of an option moves with a pointer, a finger and the arrow keys. Without scripts the pictures
+  of the engine stand below a short note, with the two states one above the other.
+- A picture is loaded when it comes near, in one of two sizes. The flight is loaded only when somebody presses its button.
 - Titles of issues are shown as text. The notes of a release and the pages of the guide are Markdown: their headings, lists,
   tables, code and links are drawn. HTML in any of them is text, and a picture is its description. A link to a page of
   the guide stays on the site, one to another file of this repository leads to GitHub, and any other scheme than `https`,
