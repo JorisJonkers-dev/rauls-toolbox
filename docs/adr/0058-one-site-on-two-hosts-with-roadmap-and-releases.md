@@ -10,7 +10,9 @@
 The state on `main` today:
 
 - `pages.yml` renders tally's reports per catalogue as md, json and svg, and has no index page.
-  Pages is not enabled yet (issue #40).
+  Pages is not enabled yet (issue #40). It is enabled since 2026-12-15, and the site is
+  published on every push to `main` and once a day
+  ([#40](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/40)).
 - `release.yml` opens one weekly release pull request through release-please and creates no
   tags and no GitHub releases (`skip-github-release`). Publishing is not built.
 - There is no `apps/` folder on `main`. Pull request #105 adds `apps/raul-ui/`, the front end

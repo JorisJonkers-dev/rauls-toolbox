@@ -4,8 +4,9 @@ How the workflows in `.github/` fit together, and what is still unproven. The de
 reasons are in section 11 of [PLAN.md](PLAN.md).
 
 > **Published, proven in part.** Pull requests run `pr.yml` and land through the merge queue,
-> and `pages.yml` deploys the site. No nightly run has been green yet
-> ([#177](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/177)). What is left is under
+> and `pages.yml` deploys the site. The nightly run was green on 26 to 29 December 2026 and
+> is red since 30 December only in the job "Fuzz the parsers"; a repair is on its way. What is
+> left is under
 > [To prove on GitHub](#to-prove-on-github) and in the issues [#37](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/37) (pull requests),
 > [#38](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/38) (guards), [#39](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/39) (queue) and [#41](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/41) (Renovate).
 
@@ -582,7 +583,7 @@ files lands.
 | The fuzz job in `nightly.yml` | The first `fuzz/Cargo.toml` |
 | Test levels T3 and T4 in `nightly.yml` | Registered self-hosted runners |
 | The clone check and `claim-scope` in the Guard job | The fingerprint artifact (phase 11) and the claim workflow (phase 3) |
-| Building, signing and publishing installers in `release.yml` | The owner's test of a local build, and the legal review |
+| Building, signing and publishing installers in `release.yml` | The owner's test of a local build; the legal review is done ([ADR 0063](adr/0063-the-legal-review-is-done.md)) |
 
 ## Not carried yet
 
@@ -637,13 +638,16 @@ files.
 - **`report-skipped = "all"`** in the JUnit settings comes from the plan. nextest 0.9.152 loads
   the file without a warning and writes `target/nextest/ci/junit.xml` locally; that skipped
   tests really appear in the file is not checked, because no test skips yet.
-- **Renovate presets** (`config:recommended`, `helpers:pinGitHubActionDigests`) and whether
-  Renovate reads the Cargo cooldown were not checked.
+- **Renovate presets** (`config:recommended`, `helpers:pinGitHubActionDigests`) are read:
+  Renovate has its dashboard
+  ([#1](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/1)). The release-age rule has
+  not been seen at work yet.
 - **Security pull requests from Renovate** update the lock file by running Cargo, which reads
   the cooldown from `.cargo/config.toml`. Whether such a pull request can lock a fix younger
   than seven days is not checked; if it cannot, the procedure by hand applies.
 - **release-please** has components `raul` and `nvengine`. `platinum-modsdk` from the plan has
-  no crate yet, and `tally` is not one of them.
+  no crate yet, and `tally` is not one of them. Its workflow was repaired in
+  [#916](https://github.com/JorisJonkers-dev/rauls-toolbox/pull/916).
 
 ## Tool versions outside mise
 

@@ -373,9 +373,10 @@ manifest that states another `today`. What a mod holds of ours differs by langua
 | A script of the editor in a plugin | Nothing. ADR 0013 calls plugins data | In the engine's process |
 | Any of them, in its repository | Stubs and a template that Raul wrote there | Not at all |
 
-This page does not say what the law is. Two public positions belong on the lawyer's desk, of the
-Free Software Foundation and of Blender; both are [wanted pages](#wanted-pages). **The questions
-for the legal review:**
+This page does not say what the law is. Two public positions, of the Free
+Software Foundation and of Blender, are [wanted pages](#wanted-pages). **Questions that were noted
+for the legal review.** The owner's word of 1 January 2027 covers the project as it is set up
+([ADR 0063](../adr/0063-the-legal-review-is-done.md)); it answers none of these by itself:
 
 1. Must a mod that is only text, holds nothing of ours and calls the functions of the engine by
    name have a GPL-compatible licence by the licence itself? Or is that a rule of this project,

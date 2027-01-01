@@ -190,7 +190,7 @@ with [graphics.md](graphics.md), all of them provisional. The pages say why.
 | P47 | Which look a new installation has | `Original`, and the first screen asks once, with both pictures. It is one constant, so it is the easiest to change | `Beautiful` from the start, which changes rule 6 of original-places.md and PLAN 8.7 as the real sky did |
 | P48 | Whether a look is one setting or two | Two: the look, and the step of quality | One list from "original, low" to "beautiful, very high" |
 | P49 | The budget of `Beautiful` on the card of the middle class | 13.3 ms at `High`, 8.3 ms at `Low` and `Medium` by a smaller inner picture | 8.3 ms always, with fewer additions; 16.6 ms |
-| P50 | The upscalers of NVIDIA and Intel | Not built. Their kits are closed programs, and whether a program under the GPL may load them is for the legal review (#51). The upscaler of ours works on every card | Build them as an optional feature that a release leaves out |
+| P50 | The upscalers of NVIDIA and Intel | Not built. Their kits are closed programs. The upscaler of ours works on every card | Build them as an optional feature that a release leaves out |
 | P51 | Where the additions through the camera live | In folders of one crate, `nvengine-wgpu-screen`, found by the build | A crate for each, with five more lines in `areas.toml` |
 | P52 | Light that comes back from surfaces | First the sky on every wall and glow that lights (G12). A pass in screen space only after a trial has shown that it holds still | Build it at once; wait for the traced way |
 | P53 | When the traced picture gets a package | When Bevy's traced lighting takes lamps, or when the owner wants RTX Remix first | Now, as a trial with the sun alone |
@@ -220,4 +220,4 @@ page is still open.
 | P68 | Whether a mod can stand in for the scripts of a plugin, `[[replaces]]` (B7) | Yes | No: an author ships two downloads |
 | P69 | The values of old scripts (B8) | In the mod data store, shared by `shares` | In a store of their own that no mod reads |
 | P70 | Limits for an interpreter in a component (B9) | A second set of limits and a fixed factor for each language, both measured. P1 stays | The same limits for all, and so no Python inside |
-| P71 | The licence of a mod that is only text (B10) | The same rule for every language, a GPL-compatible licence in the manifest, as a rule of the project | Any licence for a mod that holds nothing of ours, when the legal review says so |
+| P71 | The licence of a mod that is only text (B10) | The same rule for every language, a GPL-compatible licence in the manifest, as a rule of the project | Any licence for a mod that holds nothing of ours |
