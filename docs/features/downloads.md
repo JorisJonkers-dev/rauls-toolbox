@@ -43,7 +43,7 @@ matched Mod.
   undo` removes the Mod again.
 - `--hash` reads each file and caches the sums by size and time.
 - `forget` moves the archive and its `.meta` to `.nvmod/trash/downloads/<id>`; they stay 14 days, and
-  `raul instance trash` shows and clears them ([Undo and trash](undo-and-trash.md)). A move that fails is put back.
+  `raul instance trash` shows and clears them ([Undo and trash](undo-and-trash.md)). A move that fails is restore.
   `raul instance undo` does not bring a forgotten archive back: move the file out of the trash yourself.
 - A name with a directory part, or a file that is not there, is refused (exit 2). Names are always bare file names.
 - A file named `*.unfinished`, or a `.meta` with `paused=true`, shows as `unfinished`. Raul's own temporary files are

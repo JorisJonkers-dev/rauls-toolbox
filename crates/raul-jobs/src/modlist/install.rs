@@ -58,7 +58,7 @@ pub struct InstallListRequest {
     pub ask: bool,
     /// Leave the Load order as it is.
     pub no_sort: bool,
-    /// A masterlist file to sort with. Without it, the one that this Raul pins, fetched when it is not here yet.
+    /// A masterlist file to sort with. Without it, the one that this Raul pins, downloaded when it is not here yet.
     pub masterlist: Option<PathBuf>,
 }
 
@@ -102,7 +102,7 @@ fn picked(picks: &LaidPicks) -> Vec<String> {
     let mut lines = Vec::new();
     if !picks.set.is_empty() {
         lines.push(format!(
-            "the Mods that the list picks win these groups of files: {}; `raul picks clear` takes a pick back",
+            "the Mods that the list picks win these groups of files: {}; `raul picks clear` undoes a pick",
             picks.set.join(", ")
         ));
     }
@@ -129,57 +129,49 @@ pub(super) fn said(done: &Installed, called: &str) -> String {
         .iter()
         .map(|line| format!("first: {line}"))
         .collect();
-    if !done.went_in.is_empty() {
-        lines.push(format!(
-            "{} Mod(s) went into the Profile `{}`:",
-            done.went_in.len(),
-            done.profile
-        ));
-        lines.extend(done.went_in.iter().map(|went| {
-            let off = if went.off {
-                " (switched off, as the list says)"
-            } else {
-                ""
-            };
-            let from = went.from.as_ref();
-            let from = from.map_or_else(String::new, |list| format!(" (from `{list}`)"));
-            format!("  {}{from}{off}", went.name)
-        }));
-    }
-    if done.present > 0 {
-        lines.push(format!(
-            "{} Mod(s) of the list were in the Profile `{}` already",
-            done.present, done.profile
-        ));
-    }
+    lines.extend(into_profile_lines(done));
     section(
         &mut lines,
-        format!("{} Mod(s) could not be installed:", done.failed.len()),
+        format!(
+            "{} could not be installed:",
+            crate::instance::plural(done.failed.len(), "Mod")
+        ),
         &done.failed,
     );
     section(
         &mut lines,
         format!(
-            "{} Mod(s) wait for your answers; `raul modlist choices {called} --mod <id>` shows the questions and keeps \
+            "{} {} for your answers; `raul modlist choices {called} --mod <id>` shows the questions and keeps \
              the answers, and this command then goes on:",
-            done.waiting.len()
+            crate::instance::plural(done.waiting.len(), "Mod"),
+            if done.waiting.len() == 1 {
+                "waits"
+            } else {
+                "wait"
+            }
         ),
         &done.waiting,
     );
     section(
         &mut lines,
         format!(
-            "{} Mod(s) are left as they are; `raul mods adopt` lists one in the Profile, and `--only <id> --again` puts \
+            "{} {} left unchanged; `raul mods adopt` lists one in the Profile, and `--only <id> --again` puts \
              the one of the list in its place:",
-            done.left.len()
+            crate::instance::plural(done.left.len(), "Mod"),
+            if done.left.len() == 1 { "is" } else { "are" }
         ),
         &done.left,
     );
     section(
         &mut lines,
         format!(
-            "{} Mod(s) have no archive in {}; `raul modlist fetch {called}` gets them or says where they are:",
-            done.missing.len(),
+            "{} {} no archive in {}; `raul modlist fetch {called}` gets them or says where they are:",
+            crate::instance::plural(done.missing.len(), "Mod"),
+            if done.missing.len() == 1 {
+                "has"
+            } else {
+                "have"
+            },
             done.downloads.display()
         ),
         &done.missing,
@@ -187,8 +179,13 @@ pub(super) fn said(done: &Installed, called: &str) -> String {
     section(
         &mut lines,
         format!(
-            "{} Mod(s) are not installed from an archive:",
-            done.elsewhere.len()
+            "{} {} not installed from an archive:",
+            crate::instance::plural(done.elsewhere.len(), "Mod"),
+            if done.elsewhere.len() == 1 {
+                "is"
+            } else {
+                "are"
+            }
         ),
         &done.elsewhere,
     );
@@ -197,8 +194,9 @@ pub(super) fn said(done: &Installed, called: &str) -> String {
         .filter(|grouped| grouped.made + grouped.moved > 0)
     {
         lines.push(format!(
-            "the groups of the list: {} made, {} Mod(s) put into one",
-            grouped.made, grouped.moved
+            "the groups of the list: {} made, {} put into one",
+            grouped.made,
+            crate::instance::plural(grouped.moved, "Mod")
         ));
     }
     if done.sorted {
@@ -214,13 +212,44 @@ pub(super) fn said(done: &Installed, called: &str) -> String {
     lines.extend(done.by_hand.iter().cloned());
     if !done.went_in.is_empty() {
         lines.push(format!(
-            "each Mod is a change of its own; `{UNDO}` takes back the last one"
+            "each Mod is a change of its own; `{UNDO}` undoes the last one"
         ));
     }
     if lines.is_empty() {
         lines.push("nothing to install".to_owned());
     }
     lines.join("\n")
+}
+
+/// The Mods that went into the Profile, and the ones of the list that were there already.
+fn into_profile_lines(done: &Installed) -> Vec<String> {
+    let mut lines = Vec::new();
+    if !done.went_in.is_empty() {
+        lines.push(format!(
+            "{} went into the Profile `{}`:",
+            crate::instance::plural(done.went_in.len(), "Mod"),
+            done.profile
+        ));
+        lines.extend(done.went_in.iter().map(|went| {
+            let off = if went.off {
+                " (switched off, as the list says)"
+            } else {
+                ""
+            };
+            let from = went.from.as_ref();
+            let from = from.map_or_else(String::new, |list| format!(" (from `{list}`)"));
+            format!("  {}{from}{off}", went.name)
+        }));
+    }
+    if done.present > 0 {
+        let verb = if done.present == 1 { "was" } else { "were" };
+        lines.push(format!(
+            "{} of the list {verb} in the Profile `{}` already",
+            crate::instance::plural(done.present, "Mod"),
+            done.profile
+        ));
+    }
+    lines
 }
 
 /// A Mod that failed, and groups or a sort that did not come, are a problem. What waits for a person is none.
@@ -265,7 +294,7 @@ pub(super) fn install(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
         move |instance, request: &InstallListRequest, progress, cancel| {
             if request.again && request.only.is_none() {
                 return Outcome::Failed(Failure::refused(
-                    "say with --only which Mod to install again, by its id in the list",
+                    "say with --only which Mod to reinstall, by its id in the list",
                 ));
             }
             let (folder, how) = (&instance.folder, request.how());

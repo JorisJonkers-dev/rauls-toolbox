@@ -44,7 +44,10 @@ fn quoted(names: &[String]) -> String {
 
 fn staged_again(lines: &mut Vec<String>, files: Option<usize>) {
     if let Some(files) = files {
-        lines.push(format!("the Staging tree was built again: {files} file(s)"));
+        lines.push(format!(
+            "the mods of the Profile were prepared again: {}",
+            crate::instance::plural(files, "file")
+        ));
     }
 }
 
@@ -82,17 +85,17 @@ fn state_shown(report: &api::Report) -> Shown {
     }
 }
 
-/// What a report of a change to one Mod or one separator says.
+/// What a report of a change to one Mod or one group says.
 fn edit_shown(report: &EditReport) -> Shown {
     let mut lines = Vec::new();
     if report.status != "unchanged" {
-        // A separator is a folder whose name ends in `_separator`; a person knows it by its label.
+        // A group is a folder whose name ends in `_separator`; a person knows it by its label.
         let label = |name: &str| name.strip_suffix("_separator").unwrap_or(name).to_owned();
         let name = &label(&report.name);
         let new = &label(report.new_name.as_deref().unwrap_or_default());
         let detail = report.detail.as_deref().unwrap_or_default();
         lines.push(match report.action {
-            "remove" => format!("move the Mod `{name}` to the trash"),
+            "remove" => format!("uninstall the Mod `{name}` (it goes to the trash)"),
             "rename" => format!("rename the Mod `{name}` to `{new}`"),
             "create" => format!("make the empty Mod `{name}`"),
             "clone" => match detail.strip_prefix("copy of ") {
@@ -103,10 +106,10 @@ fn edit_shown(report: &EditReport) -> Shown {
             "unhide" => format!("show the file `{detail}` of the Mod `{name}` again"),
             "note" if detail.is_empty() => format!("clear the note of the Mod `{name}`"),
             "note" => format!("write the note of the Mod `{name}`"),
-            "separator-add" => format!("add the separator `{name}`"),
-            "separator-rename" => format!("rename the separator `{name}` to `{new}`"),
-            "separator-remove" => format!("remove the separator `{name}`"),
-            "separator-move" => format!("move the separator `{name}` with its group"),
+            "separator-add" => format!("create the group `{name}`"),
+            "separator-rename" => format!("rename the group `{name}` to `{new}`"),
+            "separator-remove" => format!("delete the group `{name}`"),
+            "separator-move" => format!("move the group `{name}` with its mods"),
             "adopt" => format!("list the Mod `{name}` in the Profile `{}`", report.profile),
             other => format!("{other}: `{name}`"),
         });
@@ -265,10 +268,9 @@ fn listed(output: api::ListOutput) -> ModsListed {
 
 fn listed_text(list: &ModsListed) -> String {
     let mut lines = vec![format!(
-        "the Mod list of the Profile `{}`: {} entr{}, the highest priority first",
+        "the Mod list of the Profile `{}`: {}, the highest priority first",
         list.profile,
-        list.mods.len(),
-        if list.mods.len() == 1 { "y" } else { "ies" }
+        crate::instance::plural(list.mods.len(), "entry")
     )];
     lines.extend(list.mods.iter().map(|entry| {
         let mark = match entry.state.as_str() {
@@ -277,7 +279,7 @@ fn listed_text(list: &ModsListed) -> String {
             _ => '*',
         };
         let note = match (entry.kind.as_str(), entry.installed) {
-            ("separator", _) => " (separator)",
+            ("separator", _) => " (group)",
             (_, false) => " (folder missing)",
             _ => "",
         };
@@ -340,16 +342,16 @@ fn switch(env: &Env, on: bool) -> Result<Arc<dyn Job>, SpecError> {
         (
             "enable",
             "Enable Mods of a Profile.",
-            "Enables Mods of a Profile, so that their files are in the Staging tree. The plugins that were active \
-             before the Mod was disabled are active again, where they were. A Staging tree that exists is built \
-             again.",
+            "Enables Mods of a Profile, so that their files are in the prepared mods. The plugins that were active \
+             before the Mod was disabled are active again, where they were. The mods of a Profile that are prepared \
+             are prepared again.",
         )
     } else {
         (
             "disable",
             "Disable Mods of a Profile.",
-            "Disables Mods of a Profile: they stay installed and leave the Staging tree. A plugin that no enabled \
-             Mod has any more is no longer active. A Staging tree that exists is built again.",
+            "Disables Mods of a Profile: they stay installed and leave the prepared mods. A plugin that no enabled \
+             Mod has any more is no longer active. The mods of a Profile that are prepared are prepared again.",
         )
     };
     let spec =
@@ -404,7 +406,8 @@ fn reorder(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
         "Move a Mod to another place of the Mod list.",
         &help(
             "Moves one entry of the Mod list to another place, and so changes its priority. Give one of --top, \
-             --bottom, --before <name>, --after <name> or --position <n>. A Staging tree that exists is built again.",
+             --bottom, --before <name>, --after <name> or --position <n>. The mods of a Profile that are prepared \
+             are prepared again.",
         ),
         PAGE,
     )
@@ -483,9 +486,9 @@ impl Removed {
 fn remove(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     let spec = JobSpec::of::<ModRemoveRequest, Changed>(
         &["mods", "remove"],
-        "Move a Mod to the trash.",
+        "Uninstall a Mod (it goes to the trash).",
         &help(
-            "Removes a Mod: its folder goes to the trash of the Instance, its line leaves the Mod list and its \
+            "Uninstalls a Mod: its folder goes to the trash of the Instance, its line leaves the Mod list and its \
              plugins leave the Load order. It is refused when active plugins of other Mods need its plugins, unless \
              --force is given. The plan says how many saved versions of a Profile still list it.",
         ),
@@ -626,14 +629,14 @@ fn hide(env: &Env, hide: bool) -> Result<Arc<dyn Job>, SpecError> {
         (
             "hide",
             "Hide a file of a Mod.",
-            "Hides one file of a Mod: the file gets the ending `.mohidden` and is no longer in the Staging tree, so \
+            "Hides one file of a Mod: the file gets the ending `.mohidden` and is no longer in the prepared mods, so \
              the same file of another Mod, or of the game, is used.",
         )
     } else {
         (
             "unhide",
             "Show a hidden file of a Mod again.",
-            "Takes the ending `.mohidden` off a file of a Mod again, so that it is back in the Staging tree.",
+            "Takes the ending `.mohidden` off a file of a Mod again, so that it is back in the prepared mods.",
         )
     };
     let spec = JobSpec::of::<ModFileRequest, Changed>(&["mods", word], summary, &help(what), PAGE)
@@ -804,8 +807,8 @@ fn unlisted_text(found: &ModsUnlisted) -> String {
         return format!("the Profile `{}` lists every installed Mod", found.profile);
     }
     let mut lines = vec![format!(
-        "{} installed Mod(s) that the Profile `{}` does not list; `raul mods adopt` lists one",
-        found.mods.len(),
+        "{} that the Profile `{}` does not list; `raul mods adopt` lists one",
+        crate::instance::plural(found.mods.len(), "installed mod"),
         found.profile
     )];
     lines.extend(found.mods.iter().map(|entry| {
@@ -898,11 +901,11 @@ fn tree_text(shown: &TreeShown) -> String {
         .map_or_else(String::new, |folder| format!(" under `{folder}`"));
     if !shown.without.is_empty() {
         let mut lines = vec![format!(
-            "without {} the game would see {} file(s){scope} for the Profile `{}`; {} change:",
+            "without {} the game would see {}{scope} for the Profile `{}`; {}:",
             quoted(&shown.without),
-            shown.files.len(),
+            crate::instance::plural(shown.files.len(), "file"),
             shown.profile,
-            shown.changes.len()
+            crate::instance::plural(shown.changes.len(), "change")
         )];
         lines.extend(shown.changes.iter().map(|change| match &change.to {
             Some(to) => format!("  {}  ({to} instead of {})", change.path, change.from),
@@ -911,8 +914,8 @@ fn tree_text(shown: &TreeShown) -> String {
         return lines.join("\n");
     }
     let mut lines = vec![format!(
-        "{} file(s) the game will see{scope} for the Profile `{}`",
-        shown.files.len(),
+        "{} the game will see{scope} for the Profile `{}`",
+        crate::instance::plural(shown.files.len(), "file"),
         shown.profile
     )];
     lines.extend(
@@ -930,7 +933,7 @@ fn tree(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
         &["mods", "tree"],
         "Show the files the game will see, and where each comes from.",
         "Shows the files the game will see for a Profile, each with the Mod it comes from, or the game. It is what \
-         `raul profile stage` would build, and builds nothing. --under shows one folder only. --without shows what \
+         `raul profile stage` would prepare, and prepares nothing. --under shows one folder only. --without shows what \
          changes when an enabled Mod is left out: the files that another Mod or the game gives then, and the ones that \
          are gone. It reads only.",
         PAGE,
@@ -980,10 +983,10 @@ fn tree(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
 fn separator_add(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     let spec = JobSpec::of::<SeparatorAddRequest, Changed>(
         &["mods", "separator", "add"],
-        "Add a separator to the Mod list.",
+        "Create a group in the Mod list.",
         &help(
-            "Adds a separator: a line of the Mod list that ends a group. The entries above it, back to the separator \
-             before, are its group. Say where it goes: --top, --bottom, --before <name>, --after <name> or \
+            "Creates a group: a line of the Mod list that ends it. The entries above it, back to the group \
+             before, are its mods. Say where it goes: --top, --bottom, --before <name>, --after <name> or \
              --position <n>.",
         ),
         PAGE,
@@ -1017,8 +1020,8 @@ fn separator_add(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
 fn separator_rename(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     let spec = JobSpec::of::<SeparatorRenameRequest, Changed>(
         &["mods", "separator", "rename"],
-        "Give a separator a new label.",
-        &help("Gives a separator a new label. --all-profiles renames it in the other Profiles that have it too."),
+        "Give a group a new label.",
+        &help("Gives a group a new label. --all-profiles renames it in the other Profiles that have it too."),
         PAGE,
     )
     .positional("label")
@@ -1051,10 +1054,10 @@ fn separator_rename(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
 fn separator_remove(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     let spec = JobSpec::of::<SeparatorRemoveRequest, Changed>(
         &["mods", "separator", "remove"],
-        "Remove a separator from the Mod list.",
+        "Delete a group from the Mod list.",
         &help(
-            "Removes a separator. The Mods of its group stay where they are and join the group below. \
-             --all-profiles removes it from the other Profiles that have it too.",
+            "Deletes a group. The Mods of it stay where they are and join the group below. \
+             --all-profiles deletes it from the other Profiles that have it too.",
         ),
         PAGE,
     )
@@ -1086,11 +1089,11 @@ fn separator_remove(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
 fn separator_move(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     let spec = JobSpec::of::<SeparatorMoveRequest, Changed>(
         &["mods", "separator", "move"],
-        "Move a separator with the Mods of its group.",
+        "Move a group with its Mods.",
         &help(
-            "Moves a separator with every entry of its group: --top, --bottom, or --before <label> or --after \
-             <label> of another separator. A position is refused. --all-profiles moves the group in the other \
-             Profiles that have the separator too.",
+            "Moves a group with every entry of it: --top, --bottom, or --before <label> or --after \
+             <label> of another group. A position is refused. --all-profiles moves the group in the other \
+             Profiles that have it too.",
         ),
         PAGE,
     )
@@ -1123,10 +1126,7 @@ fn separator_move(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
 pub(crate) fn family(env: &Env) -> Result<Family, SpecError> {
     Ok(Family::new()
         .group(&["mods"], "Manage the Mods of an Instance and their order.")
-        .group(
-            &["mods", "separator"],
-            "Group the Mod list with separators.",
-        )
+        .group(&["mods", "separator"], "Group the Mod list.")
         .group(&["mods", "category"], "Say what kind of Mod a Mod is.")
         .job(list(env)?)
         .job(switch(env, true)?)

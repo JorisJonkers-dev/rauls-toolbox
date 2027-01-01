@@ -238,14 +238,14 @@ fn tool_of(toolbox: &Toolbox, entry: &ToolEntry) -> Tool {
         ),
         ToolState::NotFetched { .. } => (
             "not-fetched",
-            format!("`raul tools fetch {name}` fetches it"),
+            format!("`raul tools fetch {name}` downloads it"),
         ),
         ToolState::Verified { sha256 } => ("verified", format!("SHA-256 {sha256}")),
         ToolState::Corrupt { sha256, found } => (
             "corrupt",
             format!(
                 "the stored file has SHA-256 {found}, expected {sha256}; it is not used, and `raul tools fetch {name}` \
-                 fetches it again"
+                 downloads it again"
             ),
         ),
     };
@@ -364,7 +364,7 @@ fn to_run(env: &Env, request: &ToolRunRequest) -> Result<(PathBuf, String), Fail
 
 fn fetched_text(done: &ToolFetched) -> String {
     let did = if done.fetched {
-        "fetched"
+        "downloaded"
     } else {
         "here already"
     };
@@ -382,11 +382,11 @@ fn fetched_text(done: &ToolFetched) -> String {
 fn fetch(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     let spec = JobSpec::of::<ToolFetchRequest, ToolFetched>(
         &["tools", "fetch"],
-        "Fetch a tool that Raul pins.",
-        "Fetches a tool or data file from the address in the lock file, checks it against the pinned checksum, and \
+        "Download a tool that Raul pins.",
+        "Downloads a tool or data file from the address in the lock file, checks it against the pinned checksum, and \
          keeps it in the store of Raul. A tool with a pinned attestation is checked with `gh` too. A file that fails a \
-         check is thrown away. The command shows what it fetches and asks before it does; --yes does not ask, and \
-         --dry-run fetches nothing.",
+         check is thrown away. The command shows what it downloads and asks before it does; --yes does not ask, and \
+         --dry-run downloads nothing.",
         PAGE,
     )
     .positional("tool")
@@ -401,7 +401,7 @@ fn fetch(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
             Outcome::from_result(to_fetch(&planning, request).map(|(toolbox, entry)| {
                 let tool = tool_of(&toolbox, &entry);
                 let url = entry.asset_here().map_or("", |asset| asset.url.as_str());
-                let line = format!("fetch {} {} from {url}", tool.name, tool.version);
+                let line = format!("download {} {} from {url}", tool.name, tool.version);
                 Planned {
                     changes: if tool.state == "verified" {
                         vec![]
@@ -422,7 +422,7 @@ fn fetch(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
             };
             if tool_of(&toolbox, &entry) != plan {
                 return Outcome::Failed(Failure::refused(
-                    "the lock file or the store changed since the plan; nothing was fetched. Run the command again",
+                    "the lock file or the store changed since the plan; nothing was downloaded. Run the command again",
                 ));
             }
             progress.report(&Event::new("tools.fetch", 0, 0));
@@ -445,8 +445,8 @@ fn trust(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     let spec = JobSpec::of::<ToolTrustRequest, ToolTrusted>(
         &["tools", "trust"],
         "Confirm the checksum of a tool that the lock file pins without one.",
-        "Fetches the tool and says which SHA-256 it has. Compare that with what the publisher says, and give it with \
-         --sha256 to record it for the Instance; then the tool can be fetched and used. Without --sha256 nothing is \
+        "Downloads the tool and says which SHA-256 it has. Compare that with what the publisher says, and give it with \
+         --sha256 to record it for the Instance; then the tool can be downloaded and used. Without --sha256 nothing is \
          recorded. The command shows what it would record and asks before it does; --yes does not ask, and --dry-run \
          records nothing.",
         PAGE,
@@ -528,7 +528,7 @@ fn trust(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
 fn run(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     let spec = JobSpec::of::<ToolRunRequest, ToolRan>(
         &["tools", "run"],
-        "Run a tool that was fetched.",
+        "Run a tool that was downloaded.",
         "Starts a tool from the store with the arguments after `--`, once its checksum is found right again, and waits \
          until it has ended, however long that takes, or until --time-limit. It gets a small environment and no shell, and \
          what it prints is shown. The command ends as a problem when the tool does, and says the first line of its \
@@ -595,13 +595,13 @@ pub(crate) fn family(env: &Env) -> Result<Family, SpecError> {
     let tools = Family::new()
         .group(
             &["tools"],
-            "List, fetch, check and run the tools that Raul pins.",
+            "List, download, check and run the tools that Raul pins.",
         )
         .job(states(
             env,
             "list",
             "List the tools that Raul pins and where each stands.",
-            "Lists the tools and data files that the lock file of Raul pins: whether each is part of Raul, fetched, or \
+            "Lists the tools and data files that the lock file of Raul pins: whether each is part of Raul, downloaded, or \
              missing. It reads only.",
             clean,
         )?)
@@ -609,8 +609,8 @@ pub(crate) fn family(env: &Env) -> Result<Family, SpecError> {
             env,
             "verify",
             "Check the stored tools against their checksums.",
-            "Does what `raul tools list` does, and ends with exit code 3 when a stored file is not the one that is \
-             pinned. Such a file is never used.",
+            "Does what `raul tools list` does, and ends with exit code 3 when a stored file is not the pinned \
+             one. Such a file is never used.",
             Tools::verdict,
         )?)
         .job(fetch(env)?)

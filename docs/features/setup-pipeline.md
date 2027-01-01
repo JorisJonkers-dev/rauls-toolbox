@@ -3,7 +3,7 @@
 Summary: make an Instance that is ready to play with `raul setup`, and go on after a stop or start again.
 
 `raul setup` makes an Instance from a copy of the game, or from a Profile of Mod Organizer 2, in one run: the Instance and
-its first Profile, the engine, Tale of Two Wastelands, your Mods, the Staging tree, the Load order, and a check at the
+its first Profile, the engine, Tale of Two Wastelands, your Mods, the prepared mods, the Load order, and a check at the
 end. It first reads everything you gave it, shows each step and asks. A run that stops keeps what it made, and goes on
 later without doing a step twice.
 
@@ -33,9 +33,9 @@ add the Instance `main` in /raul/main to the settings (/home/me/.config/raul/con
 make the Instance `main` in /raul/main for the Steam copy of the game in /games/fnv
 make the empty Profile `Default`
 play it with the engine `nv-rs`
-install the Mod `roads` from /downloads/roads.zip: 41 file(s), with Roads.esp
-install the Mod `lights` from /downloads/lights.7z: 12 file(s)
-build the Staging tree, with the add-ons of Raul that go with the Mods
+install the Mod `roads` from /downloads/roads.zip: 41 files, with Roads.esp
+install the Mod `lights` from /downloads/lights.7z: 12 files
+build the prepared mods, with the add-ons of Raul that go with the Mods
 sort the Load order by the LOOT rules that Raul pins, version v0.29, which are fetched first when they are not here
 check the Instance, also by the LOOT rules that Raul pins, version v0.29, which are fetched first when they are not here
 ```

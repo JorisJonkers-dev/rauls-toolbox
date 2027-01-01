@@ -94,10 +94,10 @@ pub(super) fn commands(
 }
 
 fn plugins(count: usize) -> String {
-    format!("{count} plugin(s)")
+    crate::instance::plural(count, "plugin")
 }
 
-/// Whether the Profile has a Staging tree, which a sort and a LOD run read.
+/// Whether the Profile has its mods prepared, which a sort and a LOD run read.
 fn staged(instance: &KnownInstance, profile: Option<&str>) -> Result<(), Failure> {
     let refused = |why: String| Failure::refused(why);
     let opened = NvmodInstance::open_read_only(&instance.folder)
@@ -110,7 +110,9 @@ fn staged(instance: &KnownInstance, profile: Option<&str>) -> Result<(), Failure
     };
     let mut failure = not_staged(&instance.name, &missing);
     // Here it is one line of a report, which has no place for a command of its own.
-    failure.summary.push_str("; `raul profile stage` builds it");
+    failure
+        .summary
+        .push_str("; `raul profile stage` prepares them");
     Err(failure)
 }
 

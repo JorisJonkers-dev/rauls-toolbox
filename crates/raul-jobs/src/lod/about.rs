@@ -235,7 +235,7 @@ pub(super) fn jobs(env: &Env) -> Result<[Arc<dyn Job>; 4], SpecError> {
             env,
             &["lod", "request"],
             "Show what `lod generate` would ask the generator to build.",
-            "Shows the request that `raul lod generate` makes of the active plugins of a Profile, its Staging tree and \
+            "Shows the request that `raul lod generate` makes of the active plugins of a Profile, its prepared mods and \
              its LOD settings. The request is checked, and nothing is run or written. With --json it is the whole \
              request. A plugin with a missing master is left out, and is named.",
             LodRequest::text,

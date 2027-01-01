@@ -441,7 +441,7 @@ pub struct SweepRequest {
     pub profile: Option<String>,
     /// Give the files to this Mod and not to Overwrite.
     pub to: Option<String>,
-    /// A pattern of files that are copies in the Staging tree from now on, so that a program cannot write into a Mod.
+    /// A pattern of files that are copies in the prepared mods from now on, so that a program cannot write into a Mod.
     pub protect: Option<String>,
 }
 

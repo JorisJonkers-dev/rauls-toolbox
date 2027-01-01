@@ -1,11 +1,11 @@
 # Overwrite and sweep
 
-Summary: take what a program wrote into the Staging tree into the Overwrite folder, then keep it, give it to a Mod or delete it.
+Summary: take what a program wrote into the prepared mods into the Overwrite folder, then keep it, give it to a Mod or delete it.
 
-A program that runs through the Staging tree can create files in it, replace files, write through a hard link or delete
+A program that runs through the prepared mods can create files in it, replace files, write through a hard link or delete
 files. `raul mods overwrite sweep` finds these changes and moves the new and replaced files into the Overwrite folder
 (`<instance>/overwrite/`). The other commands of `raul mods overwrite` then list, keep, move or delete what is
-there. Overwrite is the highest layer of the Staging tree, above every Mod.
+there. Overwrite is the highest layer of the prepared mods, above every Mod.
 
 ## State
 
@@ -16,7 +16,7 @@ separate target per program, and paths outside the Data folder such as logs of a
 ## How to use it
 
 ```sh
-raul run "Mod Editor"                                # a program writes into the Staging tree
+raul run "Mod Editor"                                # a program writes into the prepared mods
 raul mods overwrite sweep --dry-run                  # say what it did
 raul mods overwrite sweep                            # move new and replaced files to Overwrite; --to <mod>
 raul mods overwrite list                             # each file, with the Mods that have the same path
@@ -63,7 +63,7 @@ Overwrite; on Windows `\` works too. A pattern uses `*` and `?` inside one name 
   Overwrite went to the trash first (see [Undo and the trash](undo-and-trash.md)). Tests assert the not-rolled-back rule
   (`a_sweep_is_not_rolled_back_so_what_a_program_wrote_is_never_lost`).
 - Writes in place reach the Mod's own file unless the path is protected.
-- A program that bypasses the Staging tree is not seen.
+- A program that bypasses the prepared mods is not seen.
 
 ## Where it lives
 

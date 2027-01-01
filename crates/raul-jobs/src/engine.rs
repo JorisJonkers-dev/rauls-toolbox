@@ -225,9 +225,10 @@ fn state_text(state: &EngineState) -> String {
         "the Instance `{}` is played with `{}`{}",
         state.instance,
         state.engine.word(),
-        state
-            .plugins
-            .map_or_else(String::new, |n| format!("; {n} plugin(s) are active"))
+        state.plugins.map_or_else(String::new, |n| {
+            let verb = if n == 1 { "is" } else { "are" };
+            format!("; {} {verb} active", crate::instance::plural(n, "plugin"))
+        })
     )];
     lines.extend(state.engines.iter().map(line_text));
     lines.extend(state.nv_rs.iter().flat_map(EngineVersions::lines));

@@ -235,7 +235,7 @@ others takes over what it does not say itself.
   that the Profile does not list. `--only <id> --again` installs one Mod again, at the place and in the state that it has.
 - `install` can be stopped at any time. Ctrl-C ends it after the step that it is at. When the program was cut off, the next run
   puts the change that was not finished back first, says so in its plan, and goes on. The end is the same as without the stop.
-  Each Mod is a change of its own in the history of the Instance, and `raul instance undo` takes back the last one.
+  Each Mod is a change of its own in the history of the Instance, and `raul instance undo` undoes the last one.
 - A list that needs Tale of Two Wastelands is refused as long as the Instance has none, before anything is downloaded or
   installed; the message names `raul ttw install`. When its folder is there and the Profile does not list it, `install` lists it.
 - `fill` does what `fetch` does and then what `install` does. Before the first download the plan says what keeps a Mod out, as far

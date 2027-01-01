@@ -136,7 +136,7 @@ fn a_file_comes_from_its_address_and_the_page_of_every_other_one_is_named() {
     world.env.nexus_keys = None;
     let plan = world.plan(&FETCH, json!({"list": "made-up"}));
     assert_eq!(plan.changes.len(), 1);
-    assert!(plan.changes[0].starts_with("download 1 file(s) from the addresses in the list"));
+    assert!(plan.changes[0].starts_with("download 1 file from the addresses in the list"));
     assert_eq!(asked.asked().len(), 0, "a plan asks nobody");
 
     let done = world.ok(&FETCH, json!({"list": "made-up"}));
@@ -288,7 +288,7 @@ fn the_pages_are_opened_in_the_browser_only_when_asked_and_only_so_many() {
         let done = world.ok(&FETCH, request);
         assert_eq!(done.value["opened"], 2);
         assert!(
-            done.text.contains("2 page(s) are open in the browser"),
+            done.text.contains("2 pages are open in the browser"),
             "{}",
             done.text
         );
@@ -338,7 +338,7 @@ fn a_stop_ends_the_run_and_the_next_one_goes_on() {
             .1
             .last()
             .unwrap()
-            .contains("stopped; 1 file(s) came and stay")
+            .contains("stopped; 1 file came and stays")
     );
     assert_eq!(world.downloaded(), ["Roads.zip"]);
     let done = world.ok(&FETCH, json!({"list": "made-up", "only": "signs"}));
@@ -355,7 +355,7 @@ fn what_a_person_downloaded_is_copied_under_the_name_of_the_list() {
     world.saved("holiday.zip", b"PK\x03\x04 and more than that");
     world.saved("Disc.zip.part", ZIP);
     let plan = world.plan(&WATCH, json!({"list": "made-up", "once": true}));
-    assert!(plan.changes[0].starts_with("copy the 4 file(s) that are missing into"));
+    assert!(plan.changes[0].starts_with("copy the 4 files missing into"));
     assert!(!plan.changes[0].contains("--scan-existing"), "{plan:?}");
     let plan = world.plan(&WATCH, json!({"list": "made-up"}));
     assert!(

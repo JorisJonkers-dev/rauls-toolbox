@@ -126,7 +126,7 @@ pub struct UpdateStatus {
     pub reason: Option<String>,
     /// The version that is downloaded and ready to install.
     pub ready: Option<String>,
-    /// The version before the last update, which is kept to go back to.
+    /// The version before the last update, which is kept to roll back to.
     pub previous: Option<String>,
     /// Whether the window looks for a newer release when it starts.
     pub check_at_start: bool,
@@ -240,7 +240,7 @@ impl UpdateStatus {
         }
         if let Some(version) = &self.previous {
             lines.push(format!(
-                "version {version} is kept; `raul update rollback` goes back to it"
+                "version {version} is kept; `raul update rollback` rolls back to it"
             ));
         }
         lines.push(format!(
@@ -474,10 +474,10 @@ impl Install {
         Ok(Planned {
             changes: vec![
                 format!(
-                    "install version {} in the place of {}, which is kept to go back to",
+                    "install version {} in the place of {}, which is kept to roll back to",
                     staged.to, self.running.version
                 ),
-                "start the new version once to see that it works, and go back when it does not"
+                "start the new version once to see that it works, and roll back when it does not"
                     .to_owned(),
             ],
             data: staged,
@@ -609,10 +609,10 @@ fn auto(env: &Env, spec: JobSpec) -> Arc<dyn Job> {
 
 const CHECK_HELP: &str = "Reads the list of releases on the project's release page and shows each one that is newer \
 than this program, with what is new in it. It downloads nothing else and sends nothing about you. A build from a checkout \
-is not a release, so it is not compared and nothing is fetched. Exit code 4 when the list cannot be read.";
+is not a release, so it is not compared and nothing is downloaded. Exit code 4 when the list cannot be read.";
 
 const STATUS_HELP: &str = "Shows the version of this program, whether this copy can update itself and why not, which \
-version is downloaded and ready, which one is kept to go back to, and whether the window looks for a newer release when \
+version is downloaded and ready, which one is kept to roll back to, and whether the window looks for a newer release when \
 it starts. It reads only and asks nobody.";
 
 const DOWNLOAD_HELP: &str = "Downloads the newest release, or the one that --tag names, checks it against the checksums \
@@ -621,10 +621,10 @@ not ask and --dry-run only shows. Nothing is ready when a download fails. Exit c
 itself or the release is not newer, 3 when the download is damaged.";
 
 const INSTALL_HELP: &str = "Installs the version that `raul update download` got. The version before it is kept. The \
-command starts the new version once and goes back at once when it does not work. It asks first; --yes does not ask and \
+command starts the new version once and rolls back at once when it does not work. It asks first; --yes does not ask and \
 --dry-run only shows. Exit code 2 when nothing is downloaded, 4 when the update did not stay.";
 
-const ROLLBACK_HELP: &str = "Goes back to the version before the last update, which is kept beside the program. The \
+const ROLLBACK_HELP: &str = "Rolls back to the version before the last update, which is kept beside the program. The \
 command asks first; --yes does not ask and --dry-run only shows. Your Instances and your settings stay as they are. Exit \
 code 2 when there is no earlier version.";
 
@@ -678,7 +678,7 @@ fn replacing(install: &Install) -> Result<[Arc<dyn Job>; 2], SpecError> {
         Arc::new(ChangingEntry::new(
             changing(
                 "rollback",
-                "Go back to the version before the last update.",
+                "Roll back to the version before the last update.",
                 ROLLBACK_HELP,
             )?,
             move |_request: &UpdateRequest, _progress, _cancel| {
@@ -727,7 +727,7 @@ fn jobs(env: &Env, install: &Install) -> Result<Family, SpecError> {
     let itself = install.clone();
     let [installs, goes_back] = replacing(install)?;
     Ok(Family::new()
-        .group(&["update"], "Update raul itself, or go back.")
+        .group(&["update"], "Update raul itself, or roll back.")
         .job(Arc::new(Entry::new(
             reading::<UpdateRequest, UpdateChecked>(
                 "check",

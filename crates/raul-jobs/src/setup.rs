@@ -65,7 +65,7 @@ pub(crate) struct SetupRequest {
     pub sort: bool,
     /// Copy every file instead of making hard links.
     pub copy: bool,
-    /// A masterlist file to sort and to check with. Without it, the one that this Raul pins, fetched when it is not here
+    /// A masterlist file to sort and to check with. Without it, the one that this Raul pins, downloaded when it is not here
     /// yet.
     pub masterlist: Option<PathBuf>,
     /// A catalogue file of script extender plugins for the check at the end, instead of the built-in one.
@@ -286,7 +286,7 @@ fn asked(env: &Env, instance: &KnownInstance, request: &SetupRequest) -> Result<
 
 const HELP: &str = "Makes an Instance that is ready to play in one run, from a copy of New Vegas or of Fallout 3 (--game), \
 which is only read; the program in the folder says which game it is. In this order it makes the Instance and its first Profile, or imports a Profile of Mod Organizer 2 (--mo2), \
-installs Tale of Two Wastelands (--package), installs Mods (--mod, once for each), builds the Staging tree, sorts the Load \
+installs Tale of Two Wastelands (--package), installs Mods (--mod, once for each), prepare the mods of the Profile, sorts the Load \
 order and checks the result. A new Instance needs a name and a folder, which must not exist yet: --instance main --folder \
 <folder>. It is added to the settings and becomes the current one; when the first step does not end, it is taken out again. \
 Without --folder it is the one that the settings give for the name, or the current one. The command first reads \

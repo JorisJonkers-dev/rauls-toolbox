@@ -30,6 +30,29 @@ use crate::packages::size;
 /// How a job of `nvmod-api` ends.
 pub(crate) type Ran<T> = Result<nvmod_api::Outcome<T>, JobError>;
 
+/// A count and its noun, with the plural when the count is not one: "1 mod", "2 mods", "2 entries".
+/// A noun that ends in a consonant and `y` takes `ies`; any other takes `s`. A count that does not
+/// fit a `usize` counts as the largest one.
+pub(crate) fn plural(count: impl TryInto<usize>, noun: &str) -> String {
+    let count = count.try_into().unwrap_or(usize::MAX);
+    if count == 1 {
+        return format!("{count} {noun}");
+    }
+    let mut word = noun.to_owned();
+    if word.ends_with('y')
+        && word[..word.len() - 1]
+            .chars()
+            .last()
+            .is_some_and(|c| c.is_ascii_alphabetic() && !"aeiou".contains(c))
+    {
+        word.pop();
+        word.push_str("ies");
+    } else {
+        word.push('s');
+    }
+    format!("{count} {word}")
+}
+
 /// A report of `nvmod-api` as JSON.
 pub(crate) fn json<T: Serialize>(report: &T) -> Value {
     serde_json::to_value(report).unwrap_or(Value::Null)
@@ -448,15 +471,15 @@ fn left_out(found: &[ImportFinding]) -> impl Iterator<Item = String> + '_ {
 
 fn imported_text(done: &Mo2Imported) -> String {
     let mut lines = vec![format!(
-        "imported the Profile `{}` into the Instance `{}` in {}: {} Mod folder(s), {} enabled, {} plugin(s) in the Load \
-         order ({} hard link(s), {} copied)",
+        "imported the Profile `{}` into the Instance `{}` in {}: {}, {} enabled, {} in the Load \
+         order ({}, {} copied)",
         done.profile,
         done.name,
         done.folder.display(),
-        done.mods,
+        plural(done.mods, "Mod folder"),
         done.enabled_mods.len(),
-        done.load_order.len(),
-        done.linked,
+        plural(done.load_order.len(), "plugin"),
+        plural(done.linked, "hard link"),
         done.copied
     )];
     lines.extend(left_out(&done.findings).map(|line| format!("  {line}")));
@@ -507,9 +530,9 @@ pub(crate) fn import_lines(
             folders.base.display(),
         ),
         format!(
-            "bring over {} Mod folder(s) with {} file(s), {} ({})",
-            plan.mods.len(),
-            plan.files,
+            "bring over {} with {}, {} ({})",
+            plural(plan.mods.len(), "Mod folder"),
+            plural(plan.files, "file"),
             size(plan.bytes),
             if request.copy {
                 "every file is copied"
@@ -518,10 +541,10 @@ pub(crate) fn import_lines(
             }
         ),
         format!(
-            "the Mod list has {} Mod(s), {} enabled; the Load order has {} plugin(s), {} active",
-            plan.listed_mods,
+            "the Mod list has {}, {} enabled; the Load order has {}, {} active",
+            plural(plan.listed_mods, "Mod"),
             plan.enabled_mods.len(),
-            plan.load_order.len(),
+            plural(plan.load_order.len(), "plugin"),
             plan.plugins.len()
         ),
     ];
@@ -635,6 +658,20 @@ pub(crate) mod tests {
     use serde_json::{Value, json};
 
     use super::*;
+
+    #[test]
+    fn a_count_and_its_noun_take_the_right_plural() {
+        assert_eq!(plural(0, "mod"), "0 mods");
+        assert_eq!(plural(1, "mod"), "1 mod");
+        assert_eq!(plural(2, "mod"), "2 mods");
+        assert_eq!(plural(0, "entry"), "0 entries");
+        assert_eq!(plural(1, "entry"), "1 entry");
+        assert_eq!(plural(2, "entry"), "2 entries");
+        assert_eq!(plural(2, "copy"), "2 copies");
+        assert_eq!(plural(2, "library"), "2 libraries");
+        assert_eq!(plural(2, "day"), "2 days");
+        assert_eq!(plural(2, "Mod folder"), "2 Mod folders");
+    }
     use crate::seams::{Held, InstanceLocks};
 
     /// Locks in memory: one holder for each folder.
@@ -1024,8 +1061,8 @@ pub(crate) mod tests {
         assert_eq!(
             &plan.changes[1..3],
             [
-                "bring over 3 Mod folder(s) with 8 file(s), 49 bytes (hard links where the disk allows it)",
-                "the Mod list has 3 Mod(s), 2 enabled; the Load order has 3 plugin(s), 3 active"
+                "bring over 3 Mod folders with 8 files, 49 bytes (hard links where the disk allows it)",
+                "the Mod list has 3 Mods, 2 enabled; the Load order has 3 plugins, 3 active"
             ]
         );
         let done = world.ok(&["instance", "import-mo2"], second);
@@ -1041,7 +1078,7 @@ pub(crate) mod tests {
         );
         assert!(
             done.text
-                .contains("3 Mod folder(s), 2 enabled, 3 plugin(s) in the Load order"),
+                .contains("3 Mod folders, 2 enabled, 3 plugins in the Load order"),
             "{}",
             done.text
         );

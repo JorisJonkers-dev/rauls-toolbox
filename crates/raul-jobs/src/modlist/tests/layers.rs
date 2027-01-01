@@ -130,7 +130,7 @@ fn an_install_puts_the_mods_of_all_layers_in_and_says_where_each_is_from() {
     let plan = world.plan(&INSTALL, request.clone());
     let says = plan.changes.join("\n");
     assert!(
-        says.contains("install 3 Mod(s)") && says.contains("bring 2 from `made-up`"),
+        says.contains("install 3 Mods") && says.contains("bring 2 from `made-up`"),
         "{says}"
     );
     let done = world.ok(&INSTALL, request);
@@ -162,7 +162,7 @@ fn a_profile_is_written_as_a_layer_on_the_list_that_it_came_from() {
     let request = json!({"output": file, "id": "layer", "based_on": "made-up"});
     let plan = world.plan(EXPORT, request.clone());
     assert!(
-        plan.changes[1].contains("takes out 2 Mod(s) of `made-up`"),
+        plan.changes[1].contains("takes out 2 Mods of `made-up`"),
         "{plan:?}"
     );
     let done = world.ok(EXPORT, request);

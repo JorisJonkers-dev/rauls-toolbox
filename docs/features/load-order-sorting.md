@@ -29,11 +29,11 @@ raul sort files --masterlist masterlist.yaml --plugins plugins.txt --data Data  
 raul sort check --masterlist masterlist.yaml --plugins plugins.txt --data Data   # check that one
 ```
 
-A sort needs the Staging tree of the Profile, because it reads the plugins there. Without one it refuses, and ends with the
+A sort needs the prepared mods of the Profile, because it reads the plugins there. Without one it refuses, and ends with the
 command that builds it, for you to paste:
 
 ```text
-raul sort: refused: the Profile `Default` has no Staging tree, which the plugins are read from
+raul sort: refused: the Profile `Default` has no prepared mods, which the plugins are read from
 raul sort: do this first:
   raul profile stage --instance main --profile Default
 ```
@@ -51,7 +51,7 @@ A program that links `loot-api` sorts with `api::sort`. It can pass a lower limi
 - `raul sort` lists each plugin that moves, with its old and its new place and the rule that moves it. A plugin that only
   shifts because another one passed it is not listed. A yes writes exactly the order that was shown. When something changed
   the order in between, nothing is written and it says so.
-- The write is `plugins.txt`, `loadorder.txt` and the file times of the plugins in the Staging tree, as one entry in the
+- The write is `plugins.txt`, `loadorder.txt` and the file times of the plugins in the prepared mods, as one entry in the
   journal of the Instance: `raul instance undo` takes it back. A sorted order is left alone.
 - The rules are the masterlist version that Raul pins for the game of the Instance: New Vegas and Fallout 3 have one each, and the
   main file of that game comes first. `raul sort rules status` and `update` mean the rules for the game of the current Instance or of
@@ -79,7 +79,7 @@ A program that links `loot-api` sorts with `api::sort`. It can pass a lower limi
   `rule-cycle` (the plugins of the circle, with the rule of each link). Nothing is sorted then.
 - A plugin whose header cannot be read is still sorted, without the rules its header would add, and the output
   lists it in its warnings. A plugin the load order lists but the `Data` folder does not hold is reported as not
-  installed and put back after the installed plugin that precedes it.
+  installed and restore after the installed plugin that precedes it.
 - `too-many-plugins` is given only above the limit the caller set, or above what a load order can hold (about 536
   million). `too-much-work` is given when the budget of work runs out; the budget is one billion steps and ten for
   every pair of plugins.

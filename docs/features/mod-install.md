@@ -3,7 +3,7 @@
 Summary: install a Mod from a zip, 7z, rar or tar archive (or a folder) into a Profile, with FOMOD installers, and undo it.
 
 `raul mods install` unpacks an archive into a Mod folder of an Instance, works out which files belong in it, lists the Mod
-in the Profile's `modlist.txt` as enabled, activates its Plugins, and builds the Staging tree again. A FOMOD installer
+in the Profile's `modlist.txt` as enabled, activates its Plugins, and builds the prepared mods again. A FOMOD installer
 is answered by itself where its XML allows it; otherwise its questions are listed for you to answer. The whole step is
 journaled, so it can be undone.
 

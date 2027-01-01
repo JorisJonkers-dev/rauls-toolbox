@@ -26,7 +26,7 @@ pub struct ShelfRequest {
     pub list: String,
 }
 
-/// The list that was deleted or put back.
+/// The list that was deleted or restored.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct ShelfMoved {
     /// The name of the list.

@@ -35,7 +35,7 @@ starts with `Summary:`. The title and that line are what the index shows.
 ```markdown
 # Backups of a profile
 
-Summary: snapshots of a Profile's lists and INIs, with restore and prune.
+Summary: backups of a Profile's lists and INIs, with restore and prune.
 
 ## State
 ```

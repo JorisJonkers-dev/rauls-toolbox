@@ -361,7 +361,7 @@ fn usage_text(done: &NvseUsage) -> String {
     lines.join("\n")
 }
 
-/// The commands that the scripts of the active plugins in the Staging tree call.
+/// The commands that the scripts of the active plugins in the prepared mods call.
 fn usage_of(
     env: &Env,
     request: &NvseUsageRequest,
@@ -422,7 +422,7 @@ fn nvse_usage(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
         &["inspect", "nvse-usage"],
         "Say which commands of the script extenders the active plugins call.",
         "Counts the commands of the script extenders in the compiled scripts of the active plugins, with the plugins \
-         that call them. It reads the plugins from the Staging tree of the Profile. With --names, a list that you give, \
+         that call them. It reads the plugins from the prepared mods of the Profile. With --names, a list that you give, \
          a command is shown with its name, and with nv-rs in the Instance also whether that has it. A plugin that is \
          damaged, or that ends too early, is counted as far as it can be read, and named with the reason and the place. \
          It shows numbers and names only, never the text of a script.",

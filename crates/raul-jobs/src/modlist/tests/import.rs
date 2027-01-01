@@ -66,10 +66,10 @@ fn a_profile_of_mod_organizer_comes_in_as_a_list_with_what_nobody_knows() {
     assert_eq!(
         done.value["unknown"],
         json!([
-            "2 Mod(s) have no page at Nexus Mods in Mod Organizer 2, so a person has to find them: My own, Signs",
-            "1 Mod(s) are on the list of the Profile and have no folder, so nothing says where they came from: Gone",
-            "1 Mod(s) have a page and no exact file: the page can have several: Paint",
-            "1 Mod(s) are not managed by Mod Organizer 2, such as the add-ons of the game, and are not in the list: DLC: Far",
+            "2 Mods with no page at Nexus Mods in Mod Organizer 2, so a person has to find them: My own, Signs",
+            "1 Mod on the list of the Profile and with no folder, so nothing says where they came from: Gone",
+            "1 Mod with a page and no exact file: the page can have several: Paint",
+            "1 Mod not managed by Mod Organizer 2, such as the add-ons of the game, and not in the list: DLC: Far",
             "the overwrite folder has files that belong to no Mod, and they are not in the list",
             "the list has no Load order and not what you answered to the installers: Raul sorts the plugins, and asks the \
              installers again",
@@ -132,7 +132,7 @@ fn a_profile_of_mod_organizer_can_come_in_on_top_of_a_list() {
     let done = world.ok(IMPORT, request);
     let no_page = done.value["unknown"][0].as_str().unwrap();
     assert!(
-        no_page.starts_with("1 Mod(s) have no page") && no_page.ends_with(": My own"),
+        no_page.starts_with("1 Mod with no page") && no_page.ends_with(": My own"),
         "{no_page}"
     );
 }

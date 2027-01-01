@@ -85,7 +85,7 @@ The check stops at the first of these steps that fails, and names everything tha
 | 2 | The command line or the plan cannot be read, or a value of the plan cannot be right, such as a plugin that is listed twice | Read the message. Only a wrong command line gives no events at all: its message is on standard error. |
 | 0 | The game could start | Read the warnings, if there are any |
 | 3 | Nobody can say that you own the game | Do what the message says, [below](#do-you-own-the-game) |
-| 4 | The plan is stale: it was changed after it was written, or something in it is gone from the disk | Put back what is gone, or have the plan made again by what made it. Changing the plan by hand does not help, because then its digest is wrong. |
+| 4 | The plan is stale: it was changed after it was written, or something in it is gone from the disk | Restore what is gone, or have the plan made again by what made it. Changing the plan by hand does not help, because then its digest is wrong. |
 | 1 | The game cannot start from these plugins, or the answer could not be written. For `play`: everything is right, and this engine starts no game yet | Read the message |
 
 - A **warning** is something wrong inside a plugin. The game would go on without that record or that plugin, so a warning

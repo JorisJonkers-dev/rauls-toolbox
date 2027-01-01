@@ -313,7 +313,7 @@ impl Steps<'_> {
                 Step::Ttw => lines.extend(package.iter().flat_map(|p| p.lines.clone())),
                 Step::Mod(_) => lines.extend(mods.next().map(mod_line)),
                 Step::Stage => lines.push(format!(
-                    "build the Staging tree{}, with the add-ons of Raul that go with the Mods",
+                    "prepare the mods of the Profile{}, with the add-ons of Raul that go with the Mods",
                     if request.copy { " of copies" } else { "" }
                 )),
                 Step::Sort => lines.push(format!("sort the Load order by {rules}")),
@@ -359,7 +359,7 @@ impl Steps<'_> {
                 source.fetcher()?;
             }
             return Ok(format!(
-                "the LOOT rules that Raul pins, version {}, which are fetched first when they are not here",
+                "the LOOT rules that Raul pins, version {}, which are downloaded first when they are not here",
                 pinned.version
             ));
         }
@@ -507,10 +507,10 @@ impl Steps<'_> {
 fn mod_line(tried: &Tried) -> String {
     let report = &tried.report;
     let mut line = format!(
-        "install the Mod `{}` from {}: {} file(s)",
+        "install the Mod `{}` from {}: {}",
         report.r#mod,
         tried.archive.display(),
-        report.files.len()
+        crate::instance::plural(report.files.len(), "file")
     );
     if !report.plugins.is_empty() {
         let _ = write!(line, ", with {}", report.plugins.join(", "));
@@ -518,8 +518,8 @@ fn mod_line(tried: &Tried) -> String {
     if !report.inferred.is_empty() {
         let _ = write!(
             line,
-            "; its installer decides {} question(s) by itself",
-            report.inferred.len()
+            "; its installer decides {} by itself",
+            crate::instance::plural(report.inferred.len(), "question")
         );
     }
     line

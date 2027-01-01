@@ -132,8 +132,8 @@ fn listed(list: ListOutput) -> Downloads {
 
 fn list_text(list: &Downloads) -> String {
     let mut lines = vec![format!(
-        "{} archive(s) in {}",
-        list.archives.len(),
+        "{} in {}",
+        crate::instance::plural(list.archives.len(), "archive"),
         list.folder
     )];
     lines.extend(list.archives.iter().map(|archive| {

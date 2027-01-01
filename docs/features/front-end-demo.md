@@ -16,7 +16,7 @@ These work the way the desktop app will:
 - **Mods** lists the mods with their switches, order, groups and conflicts, and installs a download with the questions of its installer.
 - **Load order** lists the plugins and what is wrong with them, and sorts them with the reasons.
 - **LOD** builds the LOD, checks its files, and explains each setting. **Tale of Two Wastelands** opens from the menu of Mods.
-- **Versions** saves the open profile under a name, restores or deletes a version, and goes back to the point where the profile was marked as stable. The plan names the mods of a version that are gone.
+- **Versions** saves the open profile under a name, restores or deletes a version, and rolls back to the point where the profile was marked as stable. The plan names the mods of a version that are gone.
 - **Collections** has the mod lists that Raul carries, a collection of Nexus Mods or a list from a file. Install downloads what Raul may download, installs it, and names what you get yourself and which mods wait for your answers. The answers are kept for the open profile. The open profile is exported as a list.
 - **The first setup** opens by itself on a computer without an Instance: it finds the game, asks what the Instance begins with, the engine and the package of Tale of Two Wastelands, and then shows its plan and does all of it in one run. A setup that stopped offers to go on or to start over.
 - **Game settings** and **Settings** change the settings of the game and of Raul.
@@ -54,7 +54,7 @@ Another one: open Commands, click `raul logs`, switch Follow on and press Run. T
 - On the Commands page, a click on a command shows its options. A field that is left empty is not sent, so the command uses its own value. A text or a path is sent as you typed it. A wrong or missing value is named at its field, in a list at the row of the value, and nothing starts.
 - An option that takes several values has a row for each and one more for the next.
 - Everything that changes something shows first what it would change, in one dialog, and does it after the yes. When something changed in the meantime, it is made again and shown again. The keyboard focus moves into the dialog: Tab goes through the lines and the buttons, Enter presses one, Escape closes it.
-- A change that Raul can take back has Undo in the message that follows it.
+- A change that Raul can undo has Undo in the message that follows it.
 - A mod or a plugin moves by dragging, or with Alt and an arrow key when its row has the focus.
 - A setup, a build of the LOD, an install of a list or of Tale of Two Wastelands and the game go on while you look at another page.
 - Game settings wait until Apply, which writes them in one change.

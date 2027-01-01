@@ -225,16 +225,16 @@ pub(super) fn lines(
     let direct = names(|way| matches!(way, Way::Address { .. }));
     if !direct.is_empty() {
         lines.push(format!(
-            "download {} file(s) from the addresses in the list into {folder}: {}",
-            direct.len(),
+            "download {} from the addresses in the list into {folder}: {}",
+            crate::instance::plural(direct.len(), "file"),
             some_of(&direct)
         ));
     }
     let nexus = names(|way| matches!(way, Way::Nexus { .. }));
     if key && !nexus.is_empty() {
         lines.push(format!(
-            "download {} file(s) from Nexus Mods into {folder}, when your account has Premium: {}",
-            nexus.len(),
+            "download {} from Nexus Mods into {folder}, when your account has Premium: {}",
+            crate::instance::plural(nexus.len(), "file"),
             some_of(&nexus)
         ));
     }
@@ -514,7 +514,10 @@ pub(super) fn text(done: &Fetched, list: &str) -> String {
     let mut lines = Vec::new();
     let folder = done.downloads.display();
     if !done.got.is_empty() {
-        lines.push(format!("{} file(s) came into {folder}:", done.got.len()));
+        lines.push(format!(
+            "{} came into {folder}:",
+            crate::instance::plural(done.got.len(), "file")
+        ));
         lines.extend(
             done.got
                 .iter()
@@ -522,13 +525,17 @@ pub(super) fn text(done: &Fetched, list: &str) -> String {
         );
     }
     if !done.there.is_empty() {
+        let verb = if done.there.len() == 1 { "was" } else { "were" };
         lines.push(format!(
-            "{} file(s) were in {folder} already",
-            done.there.len()
+            "{} {verb} in {folder} already",
+            crate::instance::plural(done.there.len(), "file")
         ));
     }
     if !done.failed.is_empty() {
-        lines.push(format!("{} file(s) did not come:", done.failed.len()));
+        lines.push(format!(
+            "{} did not come:",
+            crate::instance::plural(done.failed.len(), "file")
+        ));
         lines.extend(
             done.failed
                 .iter()
@@ -541,9 +548,10 @@ pub(super) fn text(done: &Fetched, list: &str) -> String {
         ));
     }
     if !done.by_hand.is_empty() {
+        let verb = if done.by_hand.len() == 1 { "is" } else { "are" };
         lines.push(format!(
-            "{} file(s) are for you to get. `raul modlist watch {list}` takes them over when they are in your downloads:",
-            done.by_hand.len()
+            "{} {verb} for you to get. `raul modlist watch {list}` takes them over when they are in your downloads:",
+            crate::instance::plural(done.by_hand.len(), "file")
         ));
         for need in &done.by_hand {
             let page = need.page.as_deref().unwrap_or("no page is known");
@@ -558,7 +566,11 @@ pub(super) fn text(done: &Fetched, list: &str) -> String {
         }
     }
     if done.opened > 0 {
-        lines.push(format!("{} page(s) are open in the browser", done.opened));
+        let verb = if done.opened == 1 { "is" } else { "are" };
+        lines.push(format!(
+            "{} {verb} open in the browser",
+            crate::instance::plural(done.opened, "page")
+        ));
     }
     if lines.is_empty() {
         lines.push("nothing is missing".to_owned());

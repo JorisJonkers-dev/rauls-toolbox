@@ -22,7 +22,7 @@ pub(crate) fn not_staged(instance: &str, missing: &NotStaged) -> Failure {
     )
 }
 
-/// Refuses a Profile without a Staging tree, for a job that reads one. An Instance that cannot be opened and a Profile
+/// Refuses a Profile without prepared mods, for a job that reads one. An Instance that cannot be opened and a Profile
 /// that is not there are left to the job, which has its own words for them.
 pub(crate) fn needs_staging(
     instance: &KnownInstance,

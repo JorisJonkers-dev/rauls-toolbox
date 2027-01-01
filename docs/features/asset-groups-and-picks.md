@@ -22,7 +22,7 @@ What works:
 - `raul picks groups` reads the mod folders and archives of the Profile and shows, per group, what
   each mod offers: files, size, texture sizes and formats, where the mod stands among the
   picks and how many files it wins. It prints the warnings and the disagreements.
-- The Staging tree, the conflict view and the virtual Data tree take their winners from one
+- The prepared mods, the conflict view and the virtual Data tree take their winners from one
   place, `nvdata-vfs`, so they agree. With no picks they are exactly what they were.
 - An Instance may have a file with rules of your own, `asset-rules.toml`. They go in front of the
   shipped rules, and staging, the conflict view and the commands follow them.
@@ -84,7 +84,7 @@ $ raul picks set roads SynthWeathered
 $ raul profile stage
 ```
 
-The roads of the Staging tree are `SynthWeathered`'s; its normal map does not exist, so that
+The roads of the prepared mods are `SynthWeathered`'s; its normal map does not exist, so that
 file stays `SynthCrisp`'s (fall-through); the rocks and the wall are still `SynthCrisp`'s.
 `raul picks set rocks SynthOdd` then makes `raul picks groups rocks` warn that the mesh of
 `SynthOdd` names a texture `SynthCrisp` wins. The program test
@@ -175,7 +175,7 @@ file_kind = "texture"
 - The [shipped rules](../../crates/nvmod-assets/rules/default.toml) show every kind of rule.
 
 After a change run `raul picks rules` to check the file, and `raul picks groups` to see where the
-files are now. The next start builds the Staging tree again. When you *delete* the file, run
+files are now. The next start builds the prepared mods again. When you *delete* the file, run
 `raul profile stage` yourself: Raul does not notice that at the start.
 
 Rules hold folders, name patterns and kinds of record, never names taken from a game file.

@@ -83,7 +83,7 @@ The settings that are there now:
 - The wheel of the mouse, typed text, and settings for how fast a stick or the mouse moves something are not there yet.
 - A direction that you hold makes one step in a menu, and does not repeat it.
 - Two controllers count as one.
-- A stick that is held when a menu closes has to go back to the middle once before it counts.
+- A stick that is held when a menu closes has to roll back to the middle once before it counts.
 
 ## Where it lives
 

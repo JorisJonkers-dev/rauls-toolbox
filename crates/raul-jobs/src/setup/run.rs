@@ -265,7 +265,10 @@ pub(super) fn text(done: &SetupOutcome) -> String {
         0 => String::new(),
         more => format!(", after {more} of an earlier run"),
     };
-    let ran = format!("{} step(s) done{before}", count(StepState::Done));
+    let ran = format!(
+        "{} done{before}",
+        crate::instance::plural(count(StepState::Done), "step")
+    );
     let passes = done.verified != Some(false);
     let mut lines = vec![if passes {
         format!("the Instance `{name}` in {folder} is ready and passes the check: {ran}")

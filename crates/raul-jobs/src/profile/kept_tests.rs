@@ -108,7 +108,7 @@ fn a_name_that_is_taken_empty_or_too_long_is_refused() {
 }
 
 #[test]
-fn discard_and_revert_put_the_lists_back_and_name_the_snapshot_that_undoes_it() {
+fn discard_and_revert_restore_the_lists_and_name_the_backup_that_undoes_it() {
     let world = World::new();
     assert_eq!(
         world.refused(&DISCARD, json!({})),
@@ -121,14 +121,14 @@ fn discard_and_revert_put_the_lists_back_and_name_the_snapshot_that_undoes_it() 
     disable(&world, "Alpha");
     let plan = world.plan(&DISCARD, json!({}));
     assert!(
-        plan.changes[0].starts_with("take the Profile `Default` back to the version `Both`: ")
-            && plan.changes[0].contains("modlist.txt put back"),
+        plan.changes[0].starts_with("restore the Profile `Default` to the version `Both`: ")
+            && plan.changes[0].contains("modlist.txt restored"),
         "{:?}",
         plan.changes
     );
     assert_eq!(
         plan.changes[1],
-        "the state of now is kept as a new snapshot first"
+        "the state of now is kept as a new backup first"
     );
     let Outcome::Completed(done) = world.apply(&DISCARD, plan) else {
         panic!("not applied");
@@ -137,7 +137,7 @@ fn discard_and_revert_put_the_lists_back_and_name_the_snapshot_that_undoes_it() 
     assert_eq!(
         world.text("staging/Default/data/textures/shared.txt"),
         "from alpha",
-        "the Staging tree is built again"
+        "the mods of the Profile were prepared again"
     );
     let before = done.value["report"]["before"].as_str().unwrap();
     assert!(
@@ -189,7 +189,7 @@ fn update_moves_the_version_and_does_not_quietly_replace_the_stable_setup() {
     assert!(why.contains("--replace-stable"), "{why}");
     let plan = world.plan(&UPDATE, json!({"replace_stable": true}));
     let kept = versions(&world)["versions"][0]["id"].clone();
-    assert!(plan.changes[1].starts_with("it was the stable setup; the snapshot `"));
+    assert!(plan.changes[1].starts_with("it was the stable setup; the backup `"));
     world.ok(&UPDATE, json!({"replace_stable": true}));
     let list = versions(&world);
     assert_eq!(list["versions"][0]["stable"], false);
@@ -239,7 +239,7 @@ fn the_stable_point_shows_the_changes_since_and_revert_undoes_them() {
     let none = world.ok(&SHOW, json!({}));
     assert_eq!(
         none.text,
-        "the Profile `Default` has no stable point yet; when it runs well, `raul profile stable record` records it"
+        "the Profile `Default` has no stable point yet; when it runs well, `raul profile stable record` marks it"
     );
     world.refused(&BACK, json!({}));
     world.ok(&RECORD, json!({}));
@@ -259,7 +259,7 @@ fn the_stable_point_shows_the_changes_since_and_revert_undoes_them() {
     assert!(
         shown
             .text
-            .contains("\n2 change(s) since; `raul profile stable revert`")
+            .contains("\n2 changes since; `raul profile stable revert`")
     );
     let plan = world.plan(&BACK, json!({}));
     assert_eq!(plan.changes.len(), 4, "{:?}", plan.changes);
@@ -286,7 +286,7 @@ fn a_change_that_no_undo_reaches_is_said_and_not_taken_for_the_stable_setup() {
     assert_eq!(versions(&world)["versions"][0]["stable"], false);
     let shown = world.ok(&SHOW, json!({}));
     assert!(
-        shown.text.contains("\nit cannot be taken back to that: "),
+        shown.text.contains("\nit cannot be restored to that: "),
         "{}",
         shown.text
     );

@@ -252,7 +252,7 @@ fn an_export_carries_the_picks_as_a_group_and_a_mod_and_never_a_file() {
     let done = world.ok(&export, json!({"output": file}));
     assert!(
         done.text
-            .contains("with 3 Mods and 1 pick(s) of a group of files"),
+            .contains("with 3 Mods and 1 pick of a group of files"),
         "{}",
         done.text
     );

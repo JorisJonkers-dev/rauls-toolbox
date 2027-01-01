@@ -52,7 +52,7 @@ raul inspect nvse-usage --names ./names.tsv        # which extender commands the
   an Instance with nv-rs it also reads the `capabilities.json` there and says how many commands of each extender nv-rs has.
 - `nvse-usage` needs a staged Instance. For the active plugins of the Profile it reads the compiled script bytes and counts
   call sites of extender opcodes. The report holds only opcode numbers, command names from a list you name, counts and plugin file names; script text and record contents never reach it. Without
-  `--names` the rows have no name. Exit 2 when the Instance, Profile, `plugins.txt`, staging tree or the list cannot be
+  `--names` the rows have no name. Exit 2 when the Instance, Profile, `plugins.txt`, prepared mods or the list cannot be
   read ([Look inside a file](nvdata-inspector.md)).
 
 ## Limits and known faults

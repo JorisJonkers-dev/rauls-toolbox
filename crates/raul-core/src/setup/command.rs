@@ -90,7 +90,7 @@ pub fn describe(step: &Step, request: &Request) -> String {
         Step::Target => "make nv-rs the target of the Instance".to_owned(),
         Step::Ttw => "install Tale of Two Wastelands".to_owned(),
         Step::Mod(_) => format!("install the Mod {}", &step.id()["mod:".len()..]),
-        Step::Stage => "build the Staging tree".to_owned(),
+        Step::Stage => "prepare the mods of the Profile".to_owned(),
         Step::Sort => {
             "compute the Load order with loot-rs, write it and stamp the plugin file times"
                 .to_owned()

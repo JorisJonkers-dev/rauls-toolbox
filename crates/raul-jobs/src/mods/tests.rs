@@ -297,13 +297,13 @@ fn hide_takes_a_file_out_of_the_tree_and_unhide_brings_it_back() {
 }
 
 #[test]
-fn remove_moves_a_mod_to_the_trash_with_its_plugins() {
+fn remove_uninstalls_a_mod_to_the_trash_with_its_plugins() {
     let world = made_up();
     let plan = world.plan(&["mods", "remove"], json!({"name": "Alpha"}));
     assert_eq!(
         plan.changes,
         [
-            "move the Mod `Alpha` to the trash",
+            "uninstall the Mod `Alpha` (it goes to the trash)",
             "its plugins leave the Load order: Alpha.esp"
         ]
     );
@@ -385,7 +385,7 @@ fn unlisted_finds_a_folder_the_profile_does_not_list_and_adopt_lists_it() {
     );
     assert_eq!(
         found.text,
-        "1 installed Mod(s) that the Profile `Default` does not list; `raul mods adopt` lists one\n  Stray"
+        "1 installed mod that the Profile `Default` does not list; `raul mods adopt` lists one\n  Stray"
     );
     let plan = world.plan(
         &["mods", "adopt"],
@@ -476,8 +476,8 @@ fn the_text_of_the_conflicts_has_the_archives_with_their_files_and_who_wins() {
     assert!(!without.text.contains("archive"), "{}", without.text);
     let found = world.ok(&["mods", "conflicts"], json!({"archives": true}));
     for line in [
-        "3 archive(s) are loaded, and 1 file(s) in them come from more than one source (",
-        "  Alpha.bsa of Alpha: 1 file(s), loaded by plugin Alpha.esp",
+        "3 archives are loaded, and 1 file in them comes from more than one source (",
+        "  Alpha.bsa of Alpha: 1 file, loaded by plugin Alpha.esp",
         "  Beta - Broken.bsa of Beta: its files are not in this list: ",
         "  textures/packed.txt: Beta (Beta.bsa) over Alpha (Alpha.bsa)",
         "do not turn on bInvalidateOlderFiles",
@@ -502,7 +502,7 @@ fn the_text_of_the_conflicts_has_the_archives_with_their_files_and_who_wins() {
     );
     assert!(
         one.text
-            .contains("1 archive(s) of the Mod `Alpha` are loaded, and 1 file(s)"),
+            .contains("1 archive of the Mod `Alpha` is loaded, and 1 file"),
         "{}",
         one.text
     );
@@ -536,7 +536,7 @@ fn the_text_of_the_conflicts_says_which_archive_wins_through_its_override_file()
     assert_eq!(rows["conflicts"][0]["rule"], "override-file");
     let needs =
         "the original game reads .override files only with the script extender plugin JIP LN";
-    let named = "lose what they win here through theirs: Alpha.bsa of Alpha (1 file(s))";
+    let named = "lose what they win here through theirs: Alpha.bsa of Alpha";
     for words in [needs, named] {
         assert!(turned.text.contains(words), "{words}\n{}", turned.text);
     }
@@ -578,7 +578,7 @@ fn conflicts_and_tree_read_only_and_refuse_a_mod_that_is_not_enabled() {
     );
     assert!(
         found.text.starts_with(
-            "1 loose file(s) of the Mod `Beta` in the Profile `Default` come from more than one source; the first one \
+            "1 loose file of the Mod `Beta` in the Profile `Default` comes from more than one source; the first one \
              named wins\n"
         ),
         "{}",
@@ -596,7 +596,7 @@ fn conflicts_and_tree_read_only_and_refuse_a_mod_that_is_not_enabled() {
     assert_eq!(files.len(), 2);
     assert_eq!(
         tree.text,
-        "2 file(s) the game will see under `textures` for the Profile `Default`\n  textures/alpha.txt  (Alpha)\n  \
+        "2 files the game will see under `textures` for the Profile `Default`\n  textures/alpha.txt  (Alpha)\n  \
          textures/shared.txt  (Alpha)"
     );
     world.refused(&["mods", "tree"], json!({"profile": "Nope"}));
@@ -610,7 +610,7 @@ fn the_tree_without_a_mod_says_what_another_one_gives_then_and_what_is_gone() {
     assert_eq!(whole.value["changes"], json!([]));
     let shown = world.ok(&["mods", "tree"], json!({"without": ["alpha"]}));
     insta::assert_snapshot!(shown.text, @r#"
-    without `Alpha` the game would see 4 file(s) for the Profile `Default`; 3 change:
+    without `Alpha` the game would see 4 files for the Profile `Default`; 3 changes:
       alpha.esp  (gone, from Alpha)
       textures/alpha.txt  (gone, from Alpha)
       textures/shared.txt  (Beta instead of Alpha)
@@ -639,30 +639,27 @@ fn a_separator_is_added_renamed_moved_with_its_group_and_removed() {
         &["mods", "separator", "add"],
         json!({"label": "Looks", "after": "Alpha"}),
     );
-    assert_eq!(done.value["changes"], json!(["add the separator `Looks`"]));
+    assert_eq!(done.value["changes"], json!(["create the group `Looks`"]));
     world.ok(
         &["mods", "separator", "add"],
         json!({"label": "Rest", "bottom": true}),
     );
     let listed = world.ok(&["mods", "list"], json!({}));
     assert_eq!(listed.value["mods"][1]["kind"], "separator");
-    assert!(listed.text.contains("(separator)"), "{}", listed.text);
+    assert!(listed.text.contains("(group)"), "{}", listed.text);
     let done = world.ok(
         &["mods", "separator", "rename"],
         json!({"label": "Looks", "to": "Scenery"}),
     );
     assert_eq!(
         done.value["changes"],
-        json!(["rename the separator `Looks` to `Scenery`"])
+        json!(["rename the group `Looks` to `Scenery`"])
     );
     let plan = world.plan(
         &["mods", "separator", "move"],
         json!({"label": "Scenery", "after": "Rest"}),
     );
-    assert_eq!(
-        plan.changes[0],
-        "move the separator `Scenery` with its group"
-    );
+    assert_eq!(plan.changes[0], "move the group `Scenery` with its mods");
     assert!(
         plan.changes[1].starts_with("moved with the group: `Alpha`"),
         "{:?}",
@@ -707,7 +704,7 @@ fn a_separator_is_added_renamed_moved_with_its_group_and_removed() {
         &["mods", "separator", "remove"],
         json!({"label": "Scenery"}),
     );
-    assert_eq!(done.value["changes"][0], "remove the separator `Scenery`");
+    assert_eq!(done.value["changes"][0], "delete the group `Scenery`");
     for (verb, request) in [
         ("add", json!({"label": "Rest", "top": true})),
         ("add", json!({"label": "New"})),

@@ -11,7 +11,7 @@ These are the saves of the new engine. The saves of the original games, and what
 ## State
 
 Built, and to be seen in [the first walk](engine-first-walk.md). Missing: the level of a character, because the simulation has no levels
-yet, a page that brings back what you deleted, and play with others, for which the saves are ready and the menus are not.
+yet, a page that restores what you deleted, and play with others, for which the saves are ready and the menus are not.
 
 ## How to use it
 

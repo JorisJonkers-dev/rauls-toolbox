@@ -23,7 +23,7 @@ raul profile rename Testing Playthrough          # not the active Profile
 raul profile select Playthrough
 raul profile delete Default                      # to the trash; one undo brings it back
 raul profile set local-saves on                  # a switch: local-saves, local-settings or archive-invalidation
-raul profile stage                               # build the Staging tree; see the page on staging
+raul profile stage                               # build the prepared mods; see the page on staging
 ```
 
 The settings of Raul (`config.toml`) name the Instances and say which one is the current one. `instance init` writes both:
@@ -65,7 +65,7 @@ has.
   " < > |`, no control character, no leading or trailing blank, no trailing dot, no Windows device name. A name the Instance
   already has is refused, by `raul profile create` before the question.
 - `copy` copies the lists and INIs; `--with-saves` adds `saves/`. It never copies Mods. A link or special file in a
-  Profile folder refuses the copy. `rename` moves the folder and rewrites the name in `profile.json`; a Staging tree it
+  Profile folder refuses the copy. `rename` moves the folder and rewrites the name in `profile.json`; a prepared mods it
   had is built again. `delete` moves the folder to `.nvmod/trash/<id>/profiles/<name>`. All three are journaled and undone
   by `raul instance undo` ([Undo and the trash](undo-and-trash.md)); a deleted Profile is kept 14 days. `raul` says so after
   the change.

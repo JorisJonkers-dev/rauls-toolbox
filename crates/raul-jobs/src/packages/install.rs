@@ -117,12 +117,12 @@ pub(super) fn shown(report: &Report) -> Shown {
         ..
     } = report;
     let into = format!(
-        "the Mod `{name}` in the Profile `{profile}`: {} file(s)",
-        files.len()
+        "the Mod `{name}` in the Profile `{profile}`: {}",
+        crate::instance::plural(files.len(), "file")
     );
     let mut lines = vec![match report.conflict {
         Some("replaced") => {
-            format!("install again {into}; the files that it has now go to the trash")
+            format!("reinstall {into}; the files that it has now go to the trash")
         }
         Some("merged") => format!("lay the new files over {into}"),
         Some("renamed") => {
@@ -153,7 +153,10 @@ pub(super) fn shown(report: &Report) -> Shown {
         )
     }));
     if let Some(files) = report.staged_files {
-        lines.push(format!("the Staging tree was built again: {files} file(s)"));
+        lines.push(format!(
+            "the mods of the Profile were prepared again: {}",
+            crate::instance::plural(files, "file")
+        ));
     }
     Shown {
         profile: Some(profile.clone()),
@@ -167,7 +170,7 @@ pub(super) fn install(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     let help = format!(
         "Installs a Mod from an archive (zip, 7z, rar or tar), or from a folder, into a Profile: its files become a Mod \
          folder, the Mod is enabled at the top of the Mod list or at the place you give, its plugins are active, and the \
-         Staging tree is built again. The archive is only read. {OTHER_GAME} {QUESTIONS} {ASKS}"
+         mods of the Profile are prepared again. The archive is only read. {OTHER_GAME} {QUESTIONS} {ASKS}"
     );
     let spec = JobSpec::of::<InstallRequest, crate::instance::Changed>(
         &["mods", "install"],
@@ -224,13 +227,13 @@ pub(super) fn install(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
 /// `mods reinstall`.
 pub(super) fn reinstall(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     let help = format!(
-        "Installs a Mod again from the archive that it came from, with the answers its installer got then. The Mod keeps \
+        "Reinstalls a Mod from the archive that it came from, with the answers its installer got then. The Mod keeps \
          its place in the Mod list, its plugins their state, and it keeps its notes. Changes that you made to its files \
          go to the trash with the old folder. {ASKS}"
     );
     let spec = JobSpec::of::<ReinstallRequest, crate::instance::Changed>(
         &["mods", "reinstall"],
-        "Install a Mod again, with the same answers.",
+        "Reinstall a Mod, with the same answers.",
         &help,
         PAGE,
     )
@@ -262,13 +265,13 @@ pub(super) fn reinstall(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
 /// `mods reconfigure`.
 pub(super) fn reconfigure(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     let help = format!(
-        "Installs a Mod again with other answers to the questions of its installer. `raul mods questions --installed \
+        "Reinstalls a Mod with other answers to the questions of its installer. `raul mods questions --installed \
          <name> --every-choice` shows the questions and what was chosen. A question without a new answer keeps the old \
          one. {QUESTIONS} {ASKS}"
     );
     let spec = JobSpec::of::<ReconfigureRequest, crate::instance::Changed>(
         &["mods", "reconfigure"],
-        "Install a Mod again, with other answers.",
+        "Reinstall a Mod, with other answers.",
         &help,
         PAGE,
     )
@@ -390,8 +393,8 @@ fn asks_text(asked: &InstallerAsks) -> String {
     }
     let files = asked.plan.as_ref().map_or(&[][..], |plan| &plan.files);
     let mut lines = vec![format!(
-        "no question is open: the Mod has {} file(s)",
-        files.len()
+        "no question is open: the Mod has {}",
+        crate::instance::plural(files.len(), "file")
     )];
     lines.extend(
         asked

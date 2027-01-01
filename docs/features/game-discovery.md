@@ -49,7 +49,7 @@ The Instance in the folder of `storage.root` has the name `default`, and `raul i
   space. `--instance <name>` names another Instance, and `--json` gives the bytes. A folder that is not made yet is looked up
   by the nearest one above it. Exit 1 when the free space is not known, because the storage is not in the system's list.
 - `raul game space --game <folder>` says where a new Instance for that copy of the game goes when you do not choose. That is the
-  folder `raul-<name>` next to the copy: on the same storage the Staging trees can link its files, so they need no room twice.
+  folder `raul-<name>` next to the copy: on the same storage the prepared mods can link its files, so they need no room twice.
   When the folder above the copy is on another storage or belongs to a Mod Organizer 2 instance, it is `instances/<name>` in the data folder of
   Raul (`~/.local/share/raul` on Linux). The name is `main` unless you give one with `--instance`. A name or a folder that is taken gets a
   number, but a name that you gave and that the settings have is refused. Nothing is made; `raul setup` takes both ([one run](setup-pipeline.md)).

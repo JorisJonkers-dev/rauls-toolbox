@@ -148,6 +148,7 @@ pub fn registry(env: &Env) -> Result<Registry, BuildError> {
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeSet;
+    use std::path::{Path, PathBuf};
     use std::sync::Arc;
 
     use nvbase_jobs::{Failure, Outcome};
@@ -263,5 +264,394 @@ mod tests {
     fn a_group_at_the_path_of_a_job_with_nothing_below_it_is_left_out() {
         let family = made_up(&["toys"]).group(&["toys"], "Made-up toys.");
         assert_eq!(build(vec![family]).unwrap().groups(), []);
+    }
+
+    /// The words of the left column of the ticket, which no text for people may use, in
+    /// the forms they take in a text. Each is built from parts, so that no literal of this
+    /// file trips the scan of `no_text_in_the_sources_uses_an_old_word_or_a_wrong_plural`.
+    const OLD_WORDS: &[&str] = &[
+        concat!("snap", "shot"),
+        concat!("is ", "pinned"),
+        concat!("make ", "active"),
+        concat!("makes ", "active"),
+        concat!("made ", "active"),
+        concat!("make ", "inactive"),
+        concat!("makes ", "inactive"),
+        concat!("made ", "inactive"),
+        concat!("bring ", "back"),
+        concat!("brings ", "back"),
+        concat!("brought ", "back"),
+        concat!("put ", "back"),
+        concat!("puts ", "back"),
+        concat!("take ", "back"),
+        concat!("takes ", "back"),
+        concat!("took ", "back"),
+        concat!("move a mod ", "to the trash"),
+        concat!("moves a mod ", "to the trash"),
+        concat!("install ", "again"),
+        concat!("installs ", "again"),
+        concat!("get the ", "archives"),
+        concat!("gets the ", "archives"),
+        concat!("got the ", "archives"),
+        concat!("fe", "tch"),
+        concat!("add the ", "separator"),
+        concat!("adds the ", "separator"),
+        concat!("record ", "as stable"),
+        concat!("records ", "as stable"),
+        concat!("recorded ", "as stable"),
+        concat!("take a ", "profile back"),
+        concat!("takes a ", "profile back"),
+        concat!("drop what ", "changed"),
+        concat!("drops what ", "changed"),
+        concat!("staging ", "tree"),
+        concat!("go ", "back"),
+        concat!("goes ", "back"),
+        concat!("went ", "back"),
+        concat!("get a ", "newer"),
+        concat!("take one ", "setting"),
+        concat!("takes one ", "setting"),
+        concat!("(", "s)"),
+    ];
+
+    /// A text that names a command may use its name, even when it holds an old word.
+    fn without_command_names(text: &str) -> String {
+        let mut cleaned = text.to_owned();
+        for command in [
+            "raul backup restore",
+            "raul backup list",
+            "raul backup create",
+            "raul backup prune",
+            "raul backup pin",
+            "raul backup unpin",
+            "raul engine rollback",
+            "raul engine update",
+            "raul modlist fetch",
+            "raul tools fetch",
+            "raul profile stage",
+            "raul profile stable record",
+            "raul profile stable revert",
+            "raul profile versions revert",
+            "raul profile versions discard",
+            "raul instance undo",
+            "raul mods enable",
+            "raul mods remove",
+            "raul modlist install",
+        ] {
+            cleaned = cleaned.replace(command, "");
+        }
+        cleaned
+    }
+
+    #[test]
+    fn no_help_or_title_of_a_command_uses_an_old_word() {
+        for spec in registry(&Env::default()).unwrap().specs() {
+            for (what, text) in [
+                ("summary", spec.summary.as_str()),
+                ("help", spec.help.as_str()),
+            ] {
+                let cleaned = without_command_names(text).to_lowercase();
+                for old in OLD_WORDS {
+                    assert!(
+                        !cleaned.contains(old),
+                        "{} of `{}` uses the old word `{old}`: {text}",
+                        what,
+                        spec.name
+                    );
+                }
+            }
+            for param in &spec.params {
+                let cleaned = without_command_names(&param.help).to_lowercase();
+                for old in OLD_WORDS {
+                    assert!(
+                        !cleaned.contains(old),
+                        "help of `--{}` of `{}` uses the old word `{old}`: {}",
+                        param.name,
+                        spec.name,
+                        param.help
+                    );
+                }
+            }
+        }
+        for (_, title) in registry(&Env::default()).unwrap().groups() {
+            let cleaned = without_command_names(title).to_lowercase();
+            for old in OLD_WORDS {
+                assert!(
+                    !cleaned.contains(old),
+                    "group `{title}` uses the old word `{old}`"
+                );
+            }
+        }
+    }
+
+    /// The literals that quote a text of an `nvmod-*` crate, which lies outside this ticket,
+    /// with the file each stands in. Built from parts, as `OLD_WORDS` is.
+    const QUOTED_FROM_OTHER_CRATES: &[(&str, &str)] = &[
+        (
+            "play/tests.rs",
+            concat!("build the Staging ", "tree of profile `Default`"),
+        ),
+        ("play/tests.rs", concat!("build the Staging ", "tree")),
+        ("tools/tests.rs", concat!("pinned 2 is not f", "etched yet")),
+        ("tools/tests.rs", concat!("is not f", "etched")),
+    ];
+
+    /// Whether `literal` is one small word, which names code and not a thing for people: a
+    /// field of `--json`, a command word, a status code. The ticket keeps those.
+    fn is_code_word(literal: &str) -> bool {
+        !literal.is_empty()
+            && literal.chars().all(|c| {
+                c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '_' | '.' | '-')
+            })
+    }
+
+    /// The `.rs` files under `root`, sorted by their path against `root`.
+    fn rs_files_under(root: &Path) -> Vec<(String, PathBuf)> {
+        let mut out = Vec::new();
+        let mut stack = vec![root.to_path_buf()];
+        while let Some(dir) = stack.pop() {
+            for entry in std::fs::read_dir(&dir).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() {
+                    stack.push(path);
+                } else if path.extension().and_then(|ext| ext.to_str()) == Some("rs") {
+                    let name = path
+                        .strip_prefix(root)
+                        .unwrap()
+                        .to_string_lossy()
+                        .into_owned();
+                    out.push((name, path));
+                }
+            }
+        }
+        out.sort();
+        out
+    }
+
+    /// The string literals of `source` and the line each starts on. Line and block comments
+    /// are left out, a `\` at the end of a line skips the whitespace of the next line, as
+    /// Rust does, and a char literal is told from a lifetime.
+    fn string_literals(source: &str) -> Vec<(usize, String)> {
+        let bytes = source.as_bytes();
+        let n = bytes.len();
+        let (mut i, mut line) = (0usize, 1usize);
+        let mut out = Vec::new();
+        while i < n {
+            match bytes[i] {
+                b'\n' => {
+                    line += 1;
+                    i += 1;
+                }
+                b'/' if i + 1 < n && bytes[i + 1] == b'/' => {
+                    while i < n && bytes[i] != b'\n' {
+                        i += 1;
+                    }
+                }
+                b'/' if i + 1 < n && bytes[i + 1] == b'*' => {
+                    let mut depth = 1usize;
+                    i += 2;
+                    while i < n && depth > 0 {
+                        match bytes[i] {
+                            b'\n' => {
+                                line += 1;
+                                i += 1;
+                            }
+                            b'/' if i + 1 < n && bytes[i + 1] == b'*' => {
+                                depth += 1;
+                                i += 2;
+                            }
+                            b'*' if i + 1 < n && bytes[i + 1] == b'/' => {
+                                depth -= 1;
+                                i += 2;
+                            }
+                            _ => i += 1,
+                        }
+                    }
+                }
+                b'r' => {
+                    i = raw_string(bytes, i, &mut line, &mut out).unwrap_or(i + 1);
+                }
+                b'b' if i + 1 < n && bytes[i + 1] == b'r' => {
+                    i = raw_string(bytes, i + 1, &mut line, &mut out).unwrap_or(i + 1);
+                }
+                b'"' => {
+                    i = plain_string(bytes, i, &mut line, &mut out);
+                }
+                b'b' if i + 1 < n && bytes[i + 1] == b'"' => {
+                    i = plain_string(bytes, i + 1, &mut line, &mut out);
+                }
+                b'\'' => {
+                    i = char_or_lifetime(bytes, i);
+                }
+                _ => i += 1,
+            }
+        }
+        out
+    }
+
+    /// The end of a raw string whose `r` stands at `start`, its content pushed to `out`;
+    /// `None` when the `r` is only a letter of a word.
+    fn raw_string(
+        bytes: &[u8],
+        start: usize,
+        line: &mut usize,
+        out: &mut Vec<(usize, String)>,
+    ) -> Option<usize> {
+        let n = bytes.len();
+        let j = start + 1;
+        if j >= n {
+            return None;
+        }
+        let (hashes, open) = if bytes[j] == b'"' {
+            (0usize, j)
+        } else {
+            let mut h = j;
+            while h < n && bytes[h] == b'#' {
+                h += 1;
+            }
+            if h < n && bytes[h] == b'"' && h > j {
+                (h - j, h)
+            } else {
+                return None;
+            }
+        };
+        let mut terminator = vec![b'"'];
+        terminator.extend(std::iter::repeat_n(b'#', hashes));
+        let start_line = *line;
+        let content_start = open + 1;
+        let mut k = content_start;
+        while k + terminator.len() <= n {
+            if bytes[k..k + terminator.len()] == terminator[..] {
+                let content = String::from_utf8_lossy(&bytes[content_start..k]).into_owned();
+                *line += content.matches('\n').count();
+                out.push((start_line, content));
+                return Some(k + terminator.len());
+            }
+            k += 1;
+        }
+        let content = String::from_utf8_lossy(&bytes[content_start..]).into_owned();
+        *line += content.matches('\n').count();
+        out.push((start_line, content));
+        Some(n)
+    }
+
+    /// The end of a plain string whose first `"` stands at `open`, its content pushed to
+    /// `out`. Escapes stay as they are written; a `\` before a newline skips the newline
+    /// and the whitespace that follows it, as Rust does.
+    fn plain_string(
+        bytes: &[u8],
+        open: usize,
+        line: &mut usize,
+        out: &mut Vec<(usize, String)>,
+    ) -> usize {
+        let n = bytes.len();
+        let start_line = *line;
+        let mut buf: Vec<u8> = Vec::new();
+        let mut k = open + 1;
+        while k < n {
+            match bytes[k] {
+                b'\\' if k + 1 < n && bytes[k + 1] == b'\n' => {
+                    *line += 1;
+                    k += 2;
+                    while k < n && matches!(bytes[k], b' ' | b'\t' | b'\r') {
+                        k += 1;
+                    }
+                }
+                b'\\' => {
+                    buf.push(bytes[k]);
+                    if k + 1 < n {
+                        buf.push(bytes[k + 1]);
+                    }
+                    k += 2;
+                }
+                b'"' => {
+                    out.push((start_line, String::from_utf8_lossy(&buf).into_owned()));
+                    return k + 1;
+                }
+                b'\n' => {
+                    *line += 1;
+                    buf.push(b'\n');
+                    k += 1;
+                }
+                c => {
+                    buf.push(c);
+                    k += 1;
+                }
+            }
+        }
+        out.push((start_line, String::from_utf8_lossy(&buf).into_owned()));
+        n
+    }
+
+    /// The end of a char literal whose `'` stands at `quote`, or just past the `'` of a
+    /// lifetime.
+    /// The end of a char literal whose `'` stands at `quote`, or just past the `'` of a
+    /// lifetime. One char between two quotes is a char literal, a longer name a lifetime.
+    fn char_or_lifetime(bytes: &[u8], quote: usize) -> usize {
+        let n = bytes.len();
+        if quote + 1 < n && bytes[quote + 1] == b'\\' {
+            // an escaped char, like '\n' or '\''
+            let mut k = quote + 2;
+            if k < n {
+                k += 1;
+            }
+            while k < n && bytes[k] != b'\'' {
+                k += 1;
+            }
+            return if k < n { k + 1 } else { n };
+        }
+        let mut k = quote + 1;
+        if k < n {
+            k += if bytes[k] >= 0xF0 {
+                4
+            } else if bytes[k] >= 0xE0 {
+                3
+            } else if bytes[k] >= 0x80 {
+                2
+            } else {
+                1
+            };
+        }
+        if k < n && bytes[k] == b'\'' {
+            return k + 1;
+        }
+        quote + 1
+    }
+
+    /// No text for people in the sources of this crate uses a word of the ticket or a wrong
+    /// plural. The scan reads every string literal of every `.rs` file under `src/`, so it
+    /// sees the plans, the questions, the results, the warnings and the errors, which no
+    /// test sees unless it runs that path; the help and the titles are checked above, at
+    /// runtime. Three kinds of literal are left out, each for a reason named here: one small
+    /// word (code, which the ticket keeps), a command name inside a text (the ticket keeps
+    /// the names), and a literal that quotes a text of an `nvmod-*` crate (outside this
+    /// ticket).
+    #[test]
+    fn no_text_in_the_sources_uses_an_old_word_or_a_wrong_plural() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let mut failures = Vec::new();
+        for (name, path) in rs_files_under(&root) {
+            let source = std::fs::read_to_string(&path).unwrap();
+            for (line, literal) in string_literals(&source) {
+                if is_code_word(&literal) {
+                    continue;
+                }
+                if QUOTED_FROM_OTHER_CRATES
+                    .iter()
+                    .any(|(file, quoted)| *file == name && *quoted == literal)
+                {
+                    continue;
+                }
+                let cleaned = without_command_names(&literal).to_lowercase();
+                for old in OLD_WORDS {
+                    if cleaned.contains(old) {
+                        failures.push(format!(
+                            "{name}:{line}: a text for people uses `{old}`: {literal}"
+                        ));
+                        break;
+                    }
+                }
+            }
+        }
+        assert!(failures.is_empty(), "{}", failures.join("\n"));
     }
 }

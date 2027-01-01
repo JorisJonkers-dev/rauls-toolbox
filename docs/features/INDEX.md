@@ -8,7 +8,7 @@ One line per page, sorted by title.
 - [A first walk with the engine](engine-first-walk.md): play a made-up village in one window: people who talk, a quest, things to take, day and night, a first screen, a pause, settings and a save (`cargo run -p nvengine-app --example first_walk`).
 - [A walk through a written town](engine-town-walk.md): open a written town or the folder of a game, walk through it, go from view to view, and write pictures with their numbers (`cargo run -p nvengine-app --example town_walk -- <folder>`).
 - [Asset groups and picks](asset-groups-and-picks.md): choose parts of mods per Profile (partly built).
-- [Backups of a profile](backups.md): snapshots of a Profile's lists and INIs, made by yourself or by Raul before a change, with restore and prune.
+- [Backups of a profile](backups.md): backups of a Profile's lists and INIs, made by yourself or by Raul before a change, with restore and prune.
 - [Bug report bundle](bug-report.md): write one zip with the versions, system, folders, Mod and plugin lists, Doctor report and recent logs for a bug report, and see where to report it (`raul report bundle`, `raul report bug`).
 - [Characters and their saves](characters-and-saves.md): every character you play in the engine has its own saves: load any of them from the main menu or the pause menu, save by key, let the game save at a door, name a save, and delete one or a whole character.
 - [Checking a launch plan with the engine](engine-check.md): ask the engine whether it can start a game from a launch plan, and which plugins or records it would leave out, with `nvengine check`.
@@ -36,7 +36,7 @@ One line per page, sorted by title.
 - [Load order sorting](load-order-sorting.md): sort the plugins of a Profile by the masterlist, with no limit on their number.
 - [Mod lists and Nexus collections](mod-lists-and-collections.md): read, plan, export, get and install a Mod list or a Nexus collection with `raul modlist`.
 - [Names in an archive](archive-names.md): one rule spells the path of every file of a BSA archive, in every reader of `nvdata-bsa`, and `get_bsa_file_sizes` reads through the same reader.
-- [Overwrite and sweep](overwrite-folder.md): take what a program wrote into the Staging tree into the Overwrite folder, then keep it, give it to a Mod or delete it.
+- [Overwrite and sweep](overwrite-folder.md): take what a program wrote into the prepared mods into the Overwrite folder, then keep it, give it to a Mod or delete it.
 - [People who are at their places](engine-people-on-places.md): a person whose task is at a chair, a bed or another piece of furniture sits or lies there from the moment that a game begins.
 - [People who look as their records say](engine-people.md): a person of a plugin has the face, the hair, the eyes, the clothes and the height of the records, in the engine.
 - [Pinned tools](pinned-tools.md): list, fetch, verify, trust and run the external tools and data files that `tools.lock.toml` pins, each checked by SHA-256, with `raul tools`; make the small add-on Mods of Raul with `raul addons`.

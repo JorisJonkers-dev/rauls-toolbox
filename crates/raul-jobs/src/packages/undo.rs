@@ -63,7 +63,7 @@ pub(crate) fn undo_lines(next: &NextUndo) -> Vec<String> {
     let mut lines = vec![format!("{what}{label}, made at {}", when(next.at_ms))];
     if next.cut_off {
         lines.push(
-            "that change was cut off before its end; what it had done is put back".to_owned(),
+            "that change was cut off before its end; what it had done is restored".to_owned(),
         );
     }
     lines
@@ -102,8 +102,8 @@ pub(super) fn undo(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
         &["instance", "undo"],
         "Undo the last change to an Instance.",
         &format!(
-            "Takes back the last change to the Instance that is not undone yet: an install, a change of the Mod list, of a \
-             Mod, of the plugins or of a Profile, or a sort. Run it again to go one change further back. A sweep is passed \
+            "Undoes the last change to the Instance that is not undone yet: an install, a change of the Mod list, of a \
+             Mod, of the plugins or of a Profile, or a sort. Run it again to undo one change more. A sweep is passed \
              over, and a change is kept for a limited time (`raul instance trash`). There is no way to do an undone change \
              again but to make it again. {ASKS}"
         ),
@@ -205,14 +205,15 @@ fn trash_shown(report: Report) -> TrashShown {
 fn trash_text(shown: &TrashShown) -> String {
     let mut lines = vec![
         format!(
-            "the trash holds {} in {} file(s); {} change(s) can be looked back at",
+            "the trash holds {} in {}; {} can be looked back at",
             super::size(shown.bytes),
-            shown.files,
-            shown.changes
+            crate::instance::plural(shown.files, "file"),
+            crate::instance::plural(shown.changes, "change")
         ),
         format!(
-            "kept for an undo: the newest {} changes of each Profile, and every change of the last {} days",
-            shown.keep, shown.days
+            "kept for an undo: the newest {} of each Profile, and every change of the last {}",
+            crate::instance::plural(shown.keep, "change"),
+            crate::instance::plural(shown.days, "day")
         ),
     ];
     if shown.due.is_empty() {
@@ -220,8 +221,8 @@ fn trash_text(shown: &TrashShown) -> String {
     } else {
         let bytes = shown.due.iter().map(|item| item.bytes).sum();
         lines.push(format!(
-            "due to go: {} thing(s), {}; `raul instance trash clean` removes them now",
-            shown.due.len(),
+            "due to go: {}, {}; `raul instance trash clean` removes them now",
+            crate::instance::plural(shown.due.len(), "thing"),
             super::size(bytes)
         ));
         // What holds no file is in the count; it says nothing to a person.
@@ -250,11 +251,13 @@ fn pass_shown(report: &Report) -> Shown {
             .iter()
             .filter(|item| item.what == What::Entry)
             .count();
+        let other = report.removed.len() - changes;
         lines.push(format!(
-            "delete {} of the trash for good: {} change(s) that can then no longer be undone, and {} other thing(s)",
+            "delete {} of the trash for good: {} that can then no longer be undone, and {} other {}",
             super::size(report.freed_bytes),
-            changes,
-            report.removed.len() - changes
+            crate::instance::plural(changes, "change"),
+            other,
+            if other == 1 { "thing" } else { "things" }
         ));
         lines.extend(
             report
@@ -324,7 +327,7 @@ pub(super) fn clean_trash(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
         &format!(
             "Deletes what is no longer kept for an undo: old changes with their files, files of changes that are not known \
              any more, and old forgotten downloads. --keep and --days set the limits for this time only. What is deleted \
-             cannot be put back. {ASKS}"
+             cannot be restored. {ASKS}"
         ),
         PAGE,
     )
@@ -351,7 +354,7 @@ pub(super) fn empty(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
         "Delete the whole trash of an Instance.",
         &format!(
             "Deletes every file of the trash. The changes that need one of them, and the older ones of the same Profile, \
-             can no longer be undone; newer ones can. What is deleted cannot be put back. {ASKS}"
+             can no longer be undone; newer ones can. What is deleted cannot be restored. {ASKS}"
         ),
         PAGE,
     )

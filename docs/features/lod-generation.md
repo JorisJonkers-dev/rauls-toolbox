@@ -18,7 +18,7 @@ raul lod settings show                          # every setting with its value, 
 raul lod settings set output.trees false        # shows the change, asks, then writes it
 raul lod settings unset output.trees            # the default again
 raul lod settings reset                         # every default again
-raul lod settings undo                          # takes back the last reset
+raul lod settings undo                          # undoes the last reset
 raul lod request                                # what a run would be asked to build; nothing runs
 raul lod masters                                # the plugins that are left out because a master is missing
 raul lod estimate                               # the expected size and time
@@ -41,8 +41,8 @@ active Profile. A run without an Instance takes `--data`, `--plugins` or `--plug
 
 ## What happens
 
-- `raul lod request` builds the request from the active plugins of the Profile, its Staging tree and `raul-lod.toml` in
-  the folder of the Profile, checks it against the published schema and shows it. A Profile without a Staging tree is
+- `raul lod request` builds the request from the active plugins of the Profile, its prepared mods and `raul-lod.toml` in
+  the folder of the Profile, checks it against the published schema and shows it. A Profile without a prepared mods is
   refused, and the last line is the command that builds one, with the Instance and the Profile. That goes for
   `raul lod estimate`, `raul lod masters` and `raul lod generate` too.
 - `raul lod generate` first says what it builds, how large that is and how long it takes, which plugins are left out, and
@@ -54,7 +54,7 @@ active Profile. A run without an Instance takes `--data`, `--plugins` or `--plug
 - A run can be stopped. The Mod then stays as it was, and the next run goes on with the blocks that are done.
 - `lod generate` builds in a folder next to the output and replaces the output only when it is complete. The Mod it
   replaces gives the new one its place and its enabled state; a new Mod goes on top, enabled. If the new Mod cannot be added,
-  the old one is put back. A run that stops early leaves the Mod as it was.
+  the old one is restore. A run that stops early leaves the Mod as it was.
 - An output folder inside a git working tree is refused unless `--allow-in-repo` (this run) or the Profile's
   `allow_in_repo` setting allows it. `--timeout-secs` (default two hours, at most a week) is checked between terrain blocks,
   worlds and steps. `--dry-run` shows the plan and builds nothing.
@@ -66,7 +66,7 @@ active Profile. A run without an Instance takes `--data`, `--plugins` or `--plug
 - A second run with the same request and plugins does nothing; when only some inputs changed, terrain blocks whose inputs
   did not change are kept.
 - `raul lod settings set` checks a value first; a refused value changes nothing. `reset` removes every generation setting
-  (`allow_in_repo` stays) and keeps the old file as `raul-lod.toml.previous`; `undo` puts it back, one level.
+  (`allow_in_repo` stays) and keeps the old file as `raul-lod.toml.previous`; `undo` restores it, one level.
   A setting can change while the LOD is being made; the next run takes the new value.
 - With files, `--plugin` names one plugin and may be given more than once: instead of `--plugins`, or beside it for plugins
   that the file does not have. Those come after the ones of the file. The masters of a plugin have to come before it.

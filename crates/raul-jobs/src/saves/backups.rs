@@ -51,13 +51,18 @@ pub struct SavesBackupsListed {
 
 fn text(found: &SavesBackupsListed) -> String {
     let mut lines = vec![format!(
-        "{} backup(s) of the saves of the Profile `{}`",
-        found.backups.len(),
+        "{} of the saves of the Profile `{}`",
+        crate::instance::plural(found.backups.len(), "backup"),
         found.profile
     )];
     lines.extend(found.backups.iter().map(|one| match &one.problem {
         Some(why) => format!("  {}  cannot be read: {why}", one.id),
-        None => format!("  {}  {} save(s), {} byte(s)", one.id, one.saves, one.bytes),
+        None => format!(
+            "  {}  {}, {}",
+            one.id,
+            crate::instance::plural(one.saves, "save"),
+            crate::instance::plural(one.bytes, "byte")
+        ),
     }));
     lines.join("\n")
 }
@@ -114,10 +119,7 @@ mod tests {
         let world = with_saves();
         let backups = &["saves", "backups"];
         let none = world.ok(backups, json!({}));
-        assert_eq!(
-            none.text,
-            "0 backup(s) of the saves of the Profile `Default`"
-        );
+        assert_eq!(none.text, "0 backups of the saves of the Profile `Default`");
         let made = world.ok(&["saves", "backup"], json!({}));
         let id = made.value["id"].as_str().unwrap();
         world.write("profiles/Default/saves/Save 1.fos", b"played on");
@@ -129,9 +131,7 @@ mod tests {
         assert_eq!((&first["saves"], &first["files"]), (&json!(2), &json!(3)));
         assert_eq!(first["bytes"], made.value["bytes"]);
         assert!(
-            found
-                .text
-                .ends_with(&format!("{id}  2 save(s), 25 byte(s)")),
+            found.text.ends_with(&format!("{id}  2 saves, 25 bytes")),
             "{}",
             found.text
         );

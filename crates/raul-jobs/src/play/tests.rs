@@ -147,7 +147,7 @@ fn play_starts_the_original_engine_and_tells_what_changed() {
         "{}",
         done.text
     );
-    assert!(done.text.contains("\nsaves: 1 new file(s), 0 changed"));
+    assert!(done.text.contains("\nsaves: 1 new file, 0 changed"));
     let asked = programs.asked.lock().unwrap();
     assert_eq!(asked.len(), 1);
     assert!(asked[0].whole_env, "the game needs the display");
@@ -224,7 +224,7 @@ fn play_hands_the_launch_plan_to_an_engine_that_can_play() {
     let plan = world.plan(PLAY, request.clone());
     assert_eq!(
         plan.changes[1],
-        "start the game with `nvengine` 1.2.3 and the Profile `Default`: 3 folder(s), 0 archive(s), 3 plugin(s)"
+        "start the game with `nvengine` 1.2.3 and the Profile `Default`: 3 folders, 0 archives, 3 plugins"
     );
     // The plugin of a Mod that is enabled is found, so nothing is left out, and nothing is staged.
     assert_eq!(plan.changes.len(), 2, "{:?}", plan.changes);

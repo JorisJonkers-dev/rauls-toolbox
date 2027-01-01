@@ -48,7 +48,7 @@ The options of `raul settings game set`:
   `FalloutPrefs.ini [Display] iSize W: 1920 -> 1280`, and asks first. It holds the lock of the Instance, so it does not
   run while the game does. An option that has the value already changes nothing.
 - Only the lines of the options that are named are written; every other byte of the files stays. When one file cannot be
-  written, those before it are put back.
+  written, those before it are restore.
 - Only files in the folder of the Profile are written. When that folder or a file in it is a link to somewhere else, the
   command refuses, because those may be the settings of another program.
 - `raul settings ... show` prints the words that `set` takes. An option without a line in the files is `(not set)`: the

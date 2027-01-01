@@ -26,17 +26,16 @@ fn found(request: &ConflictsRequest, output: nvmod_api::conflicts::ReportOutput)
     for found in &report.mods {
         if found.wins + found.losses > 0 {
             lines.push(format!(
-                "{}: {} file(s), wins {}, loses {}",
-                found.name, found.files, found.wins, found.losses
+                "{}: {}, wins {}, loses {}",
+                found.name,
+                crate::instance::plural(found.files, "file"),
+                found.wins,
+                found.losses
             ));
         }
     }
     for contested in &report.conflicts {
-        let losers: Vec<&str> = contested
-            .losers
-            .iter()
-            .map(|loser| loser.name.as_str())
-            .collect();
+        let losers: Vec<&str> = contested.losers.iter().map(|l| l.name.as_str()).collect();
         lines.push(format!(
             "  {}: {} over {}",
             contested.path,
@@ -49,10 +48,13 @@ fn found(request: &ConflictsRequest, output: nvmod_api::conflicts::ReportOutput)
             .only
             .as_ref()
             .map_or_else(String::new, |name| format!(" of the Mod `{name}`"));
+        let (a, c) = (archives.archives.len(), archives.conflicts.len());
         lines.push(format!(
-            "{} archive(s){of} are loaded, and {} file(s) in them come from more than one source ({})",
-            archives.archives.len(),
-            archives.conflicts.len(),
+            "{}{of} {} loaded, and {} in them {} from more than one source ({})",
+            crate::instance::plural(a, "archive"),
+            if a == 1 { "is" } else { "are" },
+            crate::instance::plural(c, "file"),
+            if c == 1 { "comes" } else { "come" },
             archives.basis
         ));
         for archive in &archives.archives {
@@ -62,8 +64,11 @@ fn found(request: &ConflictsRequest, output: nvmod_api::conflicts::ReportOutput)
                     archive.name, archive.provider
                 ),
                 None => format!(
-                    "  {} of {}: {} file(s), loaded by {}",
-                    archive.name, archive.provider, archive.files, archive.loaded_by
+                    "  {} of {}: {}, loaded by {}",
+                    archive.name,
+                    archive.provider,
+                    crate::instance::plural(archive.files, "file"),
+                    archive.loaded_by
                 ),
             });
         }
@@ -123,8 +128,13 @@ fn text(found: &ConflictsFound) -> String {
         format!("no loose file {scope} comes from more than one source")
     } else {
         format!(
-            "{} loose file(s) {scope} come from more than one source; the first one named wins",
-            found.contested
+            "{} {scope} {} from more than one source; the first one named wins",
+            crate::instance::plural(found.contested, "loose file"),
+            if found.contested == 1 {
+                "comes"
+            } else {
+                "come"
+            }
         )
     }];
     lines.extend(found.notes.iter().map(|note| format!("note: {note}")));

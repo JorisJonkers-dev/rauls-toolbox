@@ -72,10 +72,10 @@ pub struct ExecEditRequest {
     /// Other arguments. An empty text takes them away.
     #[serde(default)]
     pub arguments: Option<String>,
-    /// Another folder to run it in. An empty text goes back to the program's own.
+    /// Another folder to run it in. An empty text takes the program's own.
     #[serde(default)]
     pub working_directory: Option<PathBuf>,
-    /// Another Steam app id. 0 goes back to that of the game.
+    /// Another Steam app id. 0 takes that of the game.
     #[serde(default)]
     pub steam_app_id: Option<u32>,
     /// Leave the program out of the lists.

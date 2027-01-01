@@ -2,7 +2,7 @@
 
 Summary: check a base copy, an Instance or a Mod Organizer 2 folder for what is wrong, read only, and say it as findings with a severity and an id (`raul doctor`).
 
-`raul doctor` looks at a base copy of the game, or at an Instance (its Staging tree, Load order, extender plugins and
+`raul doctor` looks at a base copy of the game, or at an Instance (its prepared mods, Load order, extender plugins and
 Profile lists), and reports findings. It never writes and never runs anything. Each finding has a severity (`info`,
 `warning` or `error`), an id such as `loadorder.missing-master`, and a sentence that says what to do.
 
@@ -28,7 +28,7 @@ Example output:
 ```
 raul doctor: base copy ~/fnv-base (Steam)
 executable: FalloutNV.exe 1.4.0.525 (4GB/large address aware: yes)
-findings: 1 error(s), 0 warning(s), 1 info
+findings: 1 error, 0 warnings, 1 info
   [info] FalloutNV.exe: 4GB-patched (large address aware); nv-rs accepts it (base.exe-4gb-patched)
   [error] nvse_1_4.dll: xNVSE is an external DLL on the vanilla target and nvse_1_4.dll is not in the base copy (extender.missing)
 ```
@@ -45,7 +45,7 @@ second list. The catalogue is of plugins of xNVSE, so for Fallout 3 nothing that
   (`extender.library-missing`: `nvse_loader.exe` without `nvse_1_4.dll`, or `fose_loader.exe` without `fose_1_7.dll`) starts no
   extender `[hypothesis]`. `raul play` and `raul verify` count on none then: they start the program of the game itself and say why.
 - `--instance` also checks the chosen Profile, or the only one there is:
-  - The Staging tree: there is none (`stage.missing`), a run stopped half way (`stage.interrupted`), it is made of copies
+  - The prepared mods: there is none (`stage.missing`), a run stopped half way (`stage.interrupted`), it is made of copies
     (`stage.degraded`), a program changed it (`stage.unswept`), or files of a Mod differ only in case
     (`stage.case-collision`).
   - The lists and the Mod folders: a listed Mod has no folder (`profile.mod-folder-missing`), a folder is in the list of no
@@ -93,15 +93,15 @@ second list. The catalogue is of plugins of xNVSE, so for Fallout 3 nothing that
 - For an Instance, `raul doctor` also looks at its disk: less than 20 GiB free is a warning (`disk.low-space`), because an
   install or a LOD run may fill it. Free space that the system does not say is no finding. `raul game space` shows the figures.
 - After the findings it says for `raul play`, `raul sort` and `raul lod generate` whether they can do their work on this
-  Instance, and why not, such as a Staging tree that is not built. Each is asked for its plan as the command makes it,
+  Instance, and why not, such as a prepared mods that is not built. Each is asked for its plan as the command makes it,
   without anything written or started. This does not change the exit code. An engine that is a program of its own
   (`nvengine`, `nv-rs`) is not asked, because the Doctor starts nothing; `raul play --dry-run` does.
 
   ```
   commands on this Instance:
     raul play: ready: the game with `original` and the Profile `Main`
-    raul sort: ready: 143 plugin(s)
-    raul lod generate: ready: 143 plugin(s)
+    raul sort: ready: 143 plugins
+    raul lod generate: ready: 143 plugins
   ```
 - `--mo2` looks at a folder of Mod Organizer 2 as it is, for what to put right there before
   [`raul instance import-mo2`](mo2-import.md) brings it over: plugin files that are damaged or not for this game (`pe.*`), one
@@ -111,7 +111,7 @@ second list. The catalogue is of plugins of xNVSE, so for Fallout 3 nothing that
   that says another one or none. Nothing in the folder is written.
 - A field the catalogue does not record is reported as unknown; nothing is guessed.
 - On an Instance whose target is nv-rs, the report ends with a readiness block (`nv_rs.readiness` in the JSON): how many
-  of the extender plugins in the Staging tree are built into nv-rs, partly built in, external or absent
+  of the extender plugins in the prepared mods are built into nv-rs, partly built in, external or absent
   (see the [readiness note](../components/nvmod/doctor-readiness.md)).
 - `raul doctor` names an Instance and a Profile, never a folder: `--instance` takes the name the settings give (today `default`,
   the Instance under the storage root), `--profile` a Profile of it. Without them it uses the current ones, or the only
@@ -188,7 +188,7 @@ field `nvengine` of the report.
 - Facts that nobody has verified yet are named in the code as unverified assumptions, among them the game executable
   build the plan targets; the catalogue's categories are recorded from the plugins' roles and unverified, and a
   wrong one moves a count between readiness rows, never a finding.
-- The Load order check against the sort needs the Staging tree; without one the checks have nothing to read and
+- The Load order check against the sort needs the prepared mods; without one the checks have nothing to read and
   `stage.missing` says so. Without `--masterlist` the compared order uses the plugin headers only.
 - The checks in the edge files read the disk themselves and are planned to take their values as arguments.
 

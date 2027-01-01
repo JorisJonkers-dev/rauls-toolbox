@@ -3,7 +3,7 @@
 Summary: undo the last change to an Instance with `raul instance undo`, and see or empty the trash that makes undo possible.
 
 A command that changes an Instance first writes a journal entry and moves what it removes or replaces into `.nvmod/trash`
-of the Instance, so that `raul instance undo` can put it back. The trash is kept for a limited time. `raul instance trash`
+of the Instance, so that `raul instance undo` can restore it. The trash is kept for a limited time. `raul instance trash`
 shows how big it is and what is due to go.
 
 ## State
@@ -35,11 +35,11 @@ something shows what it would do and asks `Go on? [y/N]`; `--yes` does not ask, 
   `raul picks clear` ([Asset groups and picks](asset-groups-and-picks.md)).
 - An undo covers installs, sorts, `mods` and `plugins` changes, Mod removals and renames, Profile copy, rename and delete,
   Overwrite changes and the migration of an old Instance file to the current schema. What each kind
-  restores differs: a sort restores only the two plugin lists and the Staging tree, an install removes the Mod and
+  restores differs: a sort restores only the two plugin lists and the prepared mods, an install removes the Mod and
   restores the lists, a Profile change undoes its recorded file moves.
 - An undo removes only what the change itself made. When a change ends, the size and time of every file that it made go to
   `.nvmod/journal/<id>/made.json`. A file that was added or changed since goes to `.nvmod/trash/<id>/undone/`, under the path
-  that it had, and is named in the answer. The same holds for files that a program wrote into the first Staging tree. A
+  that it had, and is named in the answer. The same holds for files that a program wrote into the first prepared mods. A
   change that was cut off, and one of an older version, has no such list: all that it made goes to the trash.
 - `raul mods overwrite sweep` writes an entry but is never undone, so that what a program wrote is not lost
   (see [the Overwrite folder](overwrite-folder.md)).
@@ -71,9 +71,9 @@ something shows what it would do and asks `Go on? [y/N]`; `--yes` does not ask, 
 
 ## Limits and known faults
 
-- A removed Staging tree is counted at the size of its files, but it is made of hard links, so emptying the trash frees
+- A removed prepared mods is counted at the size of its files, but it is made of hard links, so emptying the trash frees
   less than the report says.
-- The journal does not hold Mod files, saves or the base copy; undo covers what the change touched. Snapshots of the lists
+- The journal does not hold Mod files, saves or the base copy; undo covers what the change touched. Backups of the lists
   and saves are [Backups](backups.md).
 - `redo` exists in the library as a mark only; it restores nothing.
 

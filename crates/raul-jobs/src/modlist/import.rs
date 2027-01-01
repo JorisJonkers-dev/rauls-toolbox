@@ -236,7 +236,13 @@ fn unknown(
         }
     }
     let named = |names: &[String], says: &str| {
-        (!names.is_empty()).then(|| format!("{} Mod(s) {says}: {}", names.len(), some_of(names)))
+        (!names.is_empty()).then(|| {
+            format!(
+                "{} {says}: {}",
+                crate::instance::plural(names.len(), "Mod"),
+                some_of(names)
+            )
+        })
     };
     let mut lines = Vec::new();
     if read.game_name.is_empty() {
@@ -247,19 +253,19 @@ fn unknown(
     }
     lines.extend(named(
         &no_page,
-        "have no page at Nexus Mods in Mod Organizer 2, so a person has to find them",
+        "with no page at Nexus Mods in Mod Organizer 2, so a person has to find them",
     ));
     lines.extend(named(
         &no_folder,
-        "are on the list of the Profile and have no folder, so nothing says where they came from",
+        "on the list of the Profile and with no folder, so nothing says where they came from",
     ));
     lines.extend(named(
         &no_file,
-        "have a page and no exact file: the page can have several",
+        "with a page and no exact file: the page can have several",
     ));
     lines.extend(named(
         &read.unmanaged,
-        "are not managed by Mod Organizer 2, such as the add-ons of the game, and are not in the list",
+        "not managed by Mod Organizer 2, such as the add-ons of the game, and not in the list",
     ));
     if read.overwrite {
         lines.push(
@@ -330,11 +336,16 @@ impl ListImported {
         };
         let out = match self.takes_out.as_slice() {
             [] => String::new(),
-            out => format!(". It takes out {} Mod(s): {}", out.len(), some_of(out)),
+            out => format!(
+                ". It takes out {}: {}",
+                crate::instance::plural(out.len(), "Mod"),
+                some_of(out)
+            ),
         };
         format!(
-            "{from} as the list `{}` with {} Mods{on}{place}{out}",
-            self.id, self.mods
+            "{from} as the list `{}` with {}{on}{place}{out}",
+            self.id,
+            crate::instance::plural(self.mods, "Mod")
         )
     }
 

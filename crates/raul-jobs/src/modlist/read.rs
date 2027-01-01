@@ -546,8 +546,13 @@ fn masters_text(found: &Masters) -> String {
         );
     }
     let mut lines = vec![format!(
-        "{} plugin(s) that others need are not there or not active in the Profile `{}`:",
-        found.missing.len(),
+        "{} that others need {} not there or not active in the Profile `{}`:",
+        crate::instance::plural(found.missing.len(), "plugin"),
+        if found.missing.len() == 1 {
+            "is"
+        } else {
+            "are"
+        },
         found.profile
     )];
     lines.extend(found.missing.iter().map(|missing| {

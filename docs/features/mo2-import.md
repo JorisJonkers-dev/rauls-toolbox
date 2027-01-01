@@ -17,7 +17,7 @@ findings of each run (see "What happens" and the limits).
 raul doctor --mo2 ~/mo2/fnv --game ~/games/fnv                                    # first see what is wrong in it
 raul instance import-mo2 --instance main --folder ~/games/raul-main --mo2 ~/mo2/fnv --game ~/games/fnv --profile Default
 raul exec import ~/mo2/fnv                                                        # the custom executables
-raul profile stage                                                                # build the Staging tree
+raul profile stage                                                                # build the prepared mods
 ```
 
 `raul doctor --mo2` finds more than the import refuses: damaged plugin files, one DLL in two Mods, missing requirements and
@@ -35,8 +35,8 @@ The plan looks like this:
 add the Instance `main` in /raul/main to the settings (/home/me/.config/raul/config.toml), as the current one
 import the Profile `Default` of the Mod Organizer 2 instance in /mo2/fnv into a new Instance `main` in /raul/main, for the
   Steam copy of the game in /games/fnv
-bring over 212 Mod folder(s) with 48211 file(s), 31.4 GiB (hard links where the disk allows it)
-the Mod list has 205 Mod(s), 190 enabled; the Load order has 143 plugin(s), 140 active
+bring over 212 Mod folders with 48211 files, 31.4 GiB (hard links where the disk allows it)
+the Mod list has 205 mods, 190 enabled; the Load order has 143 plugins, 140 active
 [info] settings.ini: a profile file nvmod does not use yet; it stays in the MO2 instance (import.profile-file-not-imported)
 [warning] Old Roads: listed in modlist.txt but has no folder in the MO2 mods folder; not imported (import.mod-folder-missing)
 ```

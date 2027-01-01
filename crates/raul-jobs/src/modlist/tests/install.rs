@@ -414,7 +414,7 @@ fn a_mod_that_is_half_there_is_taken_out_first_and_the_plan_says_so() {
     );
     assert_eq!(
         plan.changes[1],
-        "install 2 Mod(s) into the Profile `Default`, in the order of the list: Fog, Roads"
+        "install 2 Mods into the Profile `Default`, in the order of the list: Fog, Roads"
     );
     let Outcome::Completed(done) = world.apply(&INSTALL, plan) else {
         panic!("not applied");
@@ -432,7 +432,7 @@ fn a_mod_that_is_half_there_is_installed_again_when_another_change_came_after_it
         world.ok(&["mods", word], json!({"mods": ["Mine"]}));
     }
     let plan = world.plan(&INSTALL, world.wants(&json!({})));
-    let again = "install the Mod `Fog` again; the files that it has now go to the trash";
+    let again = "reinstall the Mod `Fog`; the files that it has now go to the trash";
     assert!(plan.changes.iter().any(|line| line == again), "{plan:?}");
     let Outcome::Completed(done) = world.apply(&INSTALL, plan) else {
         panic!("not applied");
@@ -449,7 +449,7 @@ fn a_list_goes_in_after_a_plan_that_says_all_of_it() {
     assert_eq!(
         plan.changes,
         [
-            "install 4 Mod(s) into the Profile `Default`, in the order of the list: Signs, Paint, Fog, Roads",
+            "install 4 Mods into the Profile `Default`, in the order of the list: Signs, Paint, Fog, Roads",
             "leave 1 of them switched off, as the list says: Fog",
             "answer the installers of 1 of them as `raul modlist choices made-up` shows: Paint",
             "put what is new into the groups of the list",
@@ -466,15 +466,15 @@ fn a_list_goes_in_after_a_plan_that_says_all_of_it() {
     assert_eq!(done.verdict, Verdict::Clean, "{}", done.text);
     assert_eq!(
         done.text,
-        "4 Mod(s) went into the Profile `Default`:\n  Signs\n  Paint\n  Fog (switched off, as the list says)\n  Roads\n\
-         1 Mod(s) wait for your answers; `raul modlist choices made-up --mod <id>` shows the questions and keeps the \
+        "4 Mods went into the Profile `Default`:\n  Signs\n  Paint\n  Fog (switched off, as the list says)\n  Roads\n\
+         1 Mod waits for your answers; `raul modlist choices made-up --mod <id>` shows the questions and keeps the \
          answers, and this command then goes on:\n\
          \x20 Poster: the installer asks `Look/Style`, which the collection does not answer\n\
-         the groups of the list: 2 made, 4 Mod(s) put into one\nthe Load order is sorted\n\
-         the Mods that the list picks win these groups of files: roads; `raul picks clear` takes a pick back\n\
+         the groups of the list: 2 made, 4 Mods put into one\nthe Load order is sorted\n\
+         the Mods that the list picks win these groups of files: roads; `raul picks clear` undoes a pick\n\
          these picks of the list do nothing yet, because the Mod is not switched on in the Profile or the Instance has \
          no such group: roads: Poster\n\
-         each Mod is a change of its own; `raul instance undo` takes back the last one"
+         each Mod is a change of its own; `raul instance undo` undoes the last one"
     );
     assert_eq!(
         world.lines("modlist.txt"),
@@ -501,7 +501,7 @@ fn a_list_goes_in_after_a_plan_that_says_all_of_it() {
     let done = world.installs(&json!({}));
     assert!(
         done.text
-            .starts_with("4 Mod(s) of the list were in the Profile `Default` already"),
+            .starts_with("4 Mods of the list were in the Profile `Default` already"),
         "{}",
         done.text
     );
@@ -565,7 +565,7 @@ fn an_instance_without_a_profile_gets_one_with_the_name_of_the_list() {
         plan.changes[..2],
         [
             "make the Profile `Made up` for the list",
-            "install 1 Mod(s) into the Profile `Made up`, in the order of the list: Roads"
+            "install 1 Mod into the Profile `Made up`, in the order of the list: Roads"
         ]
     );
     let Outcome::Completed(done) = world.apply(&INSTALL, plan) else {
@@ -765,7 +765,7 @@ fn a_mod_that_the_person_changed_is_left_alone_until_it_is_asked_for_again() {
     let plan = world.plan(&INSTALL, again.clone());
     assert_eq!(
         plan.changes[0],
-        "install the Mod `Signs` again; the files that it has now go to the trash"
+        "reinstall the Mod `Signs`; the files that it has now go to the trash"
     );
     // A stop at any point of this one, too, is made good by the same command.
     for at in 1.. {

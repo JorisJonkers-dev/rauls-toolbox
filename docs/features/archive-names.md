@@ -19,7 +19,7 @@ caller supplies, so that a lookup finds what the archive lists.
 ## What happens
 
 The rule, applied to a folder name and to a file name each on its own, then joined by `\` (and `/` in `read_bytes`,
-which spells paths for the Staging tree):
+which spells paths for the prepared mods):
 
 1. Slashes (`/` and `\`) at both ends of the name are dropped. A part that is empty after that (the root folder, which
    an archive may store as an empty name) is left out with its separator.

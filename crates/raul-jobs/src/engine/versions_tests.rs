@@ -186,7 +186,7 @@ fn the_channel_is_set_after_a_plan_and_nothing_else_changes() {
 }
 
 #[test]
-fn an_update_shows_the_version_and_whom_it_is_for_and_then_gets_it() {
+fn an_update_shows_the_version_and_whom_it_is_for_and_then_downloads_it() {
     let machine = Machine::new([list(), list(), sums(&archive()), Step::file(archive())]);
     let plan = machine.plan(UPDATE, json!({})).unwrap();
     assert_eq!(
@@ -194,7 +194,7 @@ fn an_update_shows_the_version_and_whom_it_is_for_and_then_gets_it() {
         [
             "download nv-rs 0.28.0, a development build, check it against its checksum, and let it check the Instance \
              `main`",
-            "run nv-rs 0.28.0 in the place of 0.27.0, which is kept to go back to",
+            "run nv-rs 0.28.0 in the place of 0.27.0, which is kept to roll back to",
             "these Instances are played with it from the next start: `main`",
         ]
     );
@@ -204,7 +204,7 @@ fn an_update_shows_the_version_and_whom_it_is_for_and_then_gets_it() {
     assert_eq!(done.value["players"], json!(["main"]));
     assert!(
         done.text
-            .ends_with("go back to 0.27.0 with `raul engine rollback`"),
+            .ends_with("roll back to 0.27.0 with `raul engine rollback`"),
         "{}",
         done.text
     );
@@ -266,13 +266,13 @@ fn an_update_is_refused_when_nothing_is_offered_and_in_a_build_from_a_checkout()
 }
 
 #[test]
-fn rollback_goes_back_and_forth_and_says_whom_it_is_for() {
+fn rollback_rolls_back_and_forth_and_says_whom_it_is_for() {
     let machine = Machine::new([]);
     let plan = machine.plan(ROLLBACK, json!({})).unwrap();
     assert_eq!(
         plan.changes,
         [
-            "run nv-rs 0.26.0 in the place of 0.27.0, which is kept to go back to",
+            "run nv-rs 0.26.0 in the place of 0.27.0, which is kept to roll back to",
             "these Instances are played with it from the next start: `main`",
         ]
     );
@@ -286,7 +286,7 @@ fn rollback_goes_back_and_forth_and_says_whom_it_is_for() {
     assert_eq!(previous.as_deref(), Some("0.27.0"));
     let late = machine.apply(ROLLBACK, plan).unwrap_err();
     assert!(late.summary.starts_with("the plan is out of date"));
-    // Without an earlier version, or with one that somebody deleted, there is nothing to go back to.
+    // Without an earlier version, or with one that somebody deleted, there is nothing to roll back to.
     std::fs::remove_dir_all(machine.store().join("0.27.0")).unwrap();
     let why = machine.refused(ROLLBACK, json!({}));
     assert!(why.contains("0.27.0"), "{why}");
@@ -304,7 +304,10 @@ fn remove_deletes_only_a_version_that_nobody_needs_and_says_what_is_played() {
         "{why}"
     );
     let why = machine.refused(REMOVE, json!({"release": "0.26.0"}));
-    assert!(why.contains("`raul engine rollback` goes back to"), "{why}");
+    assert!(
+        why.contains("`raul engine rollback` rolls back to"),
+        "{why}"
+    );
     for gone in ["0.1.0", "../../instances", ".."] {
         let why = machine.refused(REMOVE, json!({"release": gone}));
         assert!(why.contains("is not on this machine"), "{why}");
@@ -381,7 +384,7 @@ fn a_plan_for_the_versions_takes_no_lock() {
 }
 
 #[test]
-fn status_shows_the_versions_and_with_check_what_an_update_gets() {
+fn status_shows_the_versions_and_with_check_what_an_update_downloads() {
     let notes = json!({"release_notes": ["A \u{1b}[31mmade-up change"]});
     let mut machine = Machine::new([
         list(),
@@ -390,12 +393,12 @@ fn status_shows_the_versions_and_with_check_what_an_update_gets() {
         Step::Fails(FetchError::Refused(404)),
     ]);
     let shown = machine.go(STATUS, json!({})).unwrap();
-    let line = "\nversions of nv-rs on this machine: 0.27.0 (runs), 0.26.0 (kept to go back to), 0.25.0; an update \
+    let line = "\nversions of nv-rs on this machine: 0.27.0 (runs), 0.26.0 (kept to roll back to), 0.25.0; an update \
                 takes the rolling channel\n";
     assert!(shown.text.contains(line), "{}", shown.text);
     assert_eq!(shown.value["nv_rs"]["offered"], Value::Null);
     let checked = machine.go(STATUS, json!({"check": true})).unwrap();
-    let line = "\nthe channel offers nv-rs 0.28.0, a development build; `raul engine update` gets it\n    \
+    let line = "\nthe channel offers nv-rs 0.28.0, a development build; `raul engine update` downloads it\n    \
                 - A [31mmade-up change\n";
     assert!(checked.text.contains(line), "{}", checked.text);
     machine.point(Channel::Stable, None, None);

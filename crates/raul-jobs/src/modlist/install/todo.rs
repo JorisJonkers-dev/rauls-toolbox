@@ -428,8 +428,8 @@ fn by_hand(scope: &Scope) -> Vec<String> {
     let hides: Vec<String> = hides.map(|entry| entry.name.clone()).collect();
     if !hides.is_empty() {
         says.push(format!(
-            "the list hides files of {} Mod(s), and they are not hidden; `raul mods hide` hides one: {}",
-            hides.len(),
+            "the list hides files of {}, and they are not hidden; `raul mods hide` hides one: {}",
+            crate::instance::plural(hides.len(), "Mod"),
             crate::packages::some_of(&hides)
         ));
     }
@@ -495,8 +495,8 @@ impl Todo {
         let new = named(&|step| !step.replaces);
         if !new.is_empty() {
             lines.push(format!(
-                "install {} Mod(s) into the Profile `{}`, in the order of the list: {}",
-                new.len(),
+                "install {} into the Profile `{}`, in the order of the list: {}",
+                crate::instance::plural(new.len(), "Mod"),
                 self.profile,
                 some_of(&new)
             ));
@@ -508,7 +508,7 @@ impl Todo {
             .filter(|step| step.goes() && step.replaces)
         {
             lines.push(format!(
-                "install the Mod `{}` again; the files that it has now go to the trash",
+                "reinstall the Mod `{}`; the files that it has now go to the trash",
                 step.name
             ));
         }
@@ -584,8 +584,9 @@ impl Todo {
         let names: Vec<String> = self.missing.iter().map(|gone| gone.name.clone()).collect();
         (!names.is_empty()).then(|| {
             format!(
-                "{} Mod(s) have no archive in {}, and `raul modlist fetch {}` gets them: {}",
-                names.len(),
+                "{} {} no archive in {}, and `raul modlist fetch {}` gets them: {}",
+                crate::instance::plural(names.len(), "Mod"),
+                if names.len() == 1 { "has" } else { "have" },
                 self.downloads,
                 self.called,
                 crate::packages::some_of(&names)
@@ -612,14 +613,14 @@ pub fn put_back(undo: &NextUndo) -> String {
             undo.r#mod
         ),
         _ if !undo.r#mod.is_empty() => format!(
-            "put the Mod `{}` back as it was; its last change was cut off before its end",
+            "restore the Mod `{}` as it was; its last change was cut off before its end",
             undo.r#mod
         ),
         _ if undo.profile.is_empty() => {
-            "put the Instance back as it was before its last change, which was cut off before its end".to_owned()
+            "restore the Instance as it was before its last change, which was cut off before its end".to_owned()
         }
         _ => format!(
-            "put the Profile `{}` back as it was before its last change, which was cut off before its end",
+            "restore the Profile `{}` as it was before its last change, which was cut off before its end",
             undo.profile
         ),
     }
@@ -642,7 +643,7 @@ mod tests {
         };
         assert_eq!(
             put_back(&undo),
-            "put the Mod `Roads` back as it was; its last change was cut off before its end"
+            "restore the Mod `Roads` as it was; its last change was cut off before its end"
         );
     }
 }

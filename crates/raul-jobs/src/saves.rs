@@ -239,16 +239,16 @@ fn whose(local: bool) -> &'static str {
 
 fn listed_text(list: &SavesListed) -> String {
     let mut lines = vec![format!(
-        "{} save(s) of the Profile `{}` in {} ({})",
-        list.saves.len(),
+        "{} of the Profile `{}` in {} ({})",
+        crate::instance::plural(list.saves.len(), "save"),
         list.profile,
         list.folder.display(),
         whose(list.local)
     )];
     lines.extend(list.saves.iter().map(|save| {
-        let mut notes = vec![format!("{} byte(s)", save.size)];
+        let mut notes = vec![crate::instance::plural(save.size, "byte")];
         if let Some(plugins) = save.plugins {
-            notes.push(format!("{plugins} plugin(s)"));
+            notes.push(crate::instance::plural(plugins, "plugin"));
         }
         if save.cosave {
             notes.push("with a co-save".to_owned());
@@ -319,10 +319,10 @@ fn list(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
 
 fn checked_text(found: &SavesChecked) -> String {
     let mut lines = vec![format!(
-        "{} save(s) of the Profile `{}` checked against its {} active plugin(s): {}",
-        found.saves.len(),
+        "{} of the Profile `{}` checked against its {}: {}",
+        crate::instance::plural(found.saves.len(), "save"),
         found.profile,
-        found.active,
+        crate::instance::plural(found.active, "active plugin"),
         if found.clean {
             "every one has its plugins active"
         } else {
@@ -419,8 +419,8 @@ fn checksum(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
         },
         |summed| {
             let mut lines = vec![format!(
-                "{} file(s) of the saves of the Profile `{}` in {}",
-                summed.files.len(),
+                "{} of the saves of the Profile `{}` in {}",
+                crate::instance::plural(summed.files.len(), "file"),
                 summed.profile,
                 summed.folder.display()
             )];
@@ -466,8 +466,8 @@ fn backup(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
             )
             .map(|found| Planned {
                 changes: vec![format!(
-                    "copy the {} save(s) of the Profile `{}` in {} to a new backup",
-                    found.saves.len(),
+                    "copy the {} of the Profile `{}` in {} to a new backup",
+                    crate::instance::plural(found.saves.len(), "save"),
                     found.profile,
                     found.folder.display()
                 )],
@@ -496,13 +496,21 @@ fn backup(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
         },
         |made| {
             let mut lines = vec![format!(
-                "made the backup `{}` of the saves of the Profile `{}`: {} file(s), {} byte(s)",
-                made.id, made.profile, made.files, made.bytes
+                "made the backup `{}` of the saves of the Profile `{}`: {}, {}",
+                made.id,
+                made.profile,
+                crate::instance::plural(made.files, "file"),
+                crate::instance::plural(made.bytes, "byte")
             )];
             if made.skipped_links > 0 {
                 lines.push(format!(
-                    "{} symbolic link(s) were left out",
-                    made.skipped_links
+                    "{} {} left out",
+                    crate::instance::plural(made.skipped_links, "symbolic link"),
+                    if made.skipped_links == 1 {
+                        "was"
+                    } else {
+                        "were"
+                    }
                 ));
             }
             lines.join("\n")
@@ -513,8 +521,10 @@ fn backup(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
 
 fn restored_text(done: &SavesRestored) -> String {
     let mut lines = vec![format!(
-        "restored the backup `{}` into the saves of the Profile `{}`: {} file(s)",
-        done.restored, done.profile, done.files
+        "restored the backup `{}` into the saves of the Profile `{}`: {}",
+        done.restored,
+        done.profile,
+        crate::instance::plural(done.files, "file")
     )];
     lines.push(match &done.pre_restore {
         Some(id) => format!("the saves as they were are the backup `{id}`; restore it to undo"),
@@ -585,8 +595,9 @@ fn restore(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
                             now.profile
                         ),
                         format!(
-                            "the {} save(s) there now are copied to a new backup first",
-                            now.saves.len()
+                            "the {} there now {} copied to a new backup first",
+                            crate::instance::plural(now.saves.len(), "save"),
+                            if now.saves.len() == 1 { "is" } else { "are" }
                         ),
                     ],
                     data: RestoreFrom { id, now },
@@ -624,11 +635,19 @@ fn restore(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
 }
 
 fn transferred_text(done: &SavesTransferred) -> String {
-    let mut lines = vec![format!("copied {} file(s)", done.copied.len())];
+    let mut lines = vec![format!(
+        "copied {}",
+        crate::instance::plural(done.copied.len(), "file")
+    )];
     if !done.already_there.is_empty() {
         lines.push(format!(
-            "{} file(s) were there already, with the same content",
-            done.already_there.len()
+            "{} {} there already, with the same content",
+            crate::instance::plural(done.already_there.len(), "file"),
+            if done.already_there.len() == 1 {
+                "was"
+            } else {
+                "were"
+            }
         ));
     }
     if !done.without_cosave.is_empty() {
@@ -670,8 +689,8 @@ fn transfer(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
             )
             .map(|found| Planned {
                 changes: vec![format!(
-                    "copy the {} save(s) of the Profile `{}` to the Profile `{}`",
-                    found.saves.len(),
+                    "copy the {} of the Profile `{}` to the Profile `{}`",
+                    crate::instance::plural(found.saves.len(), "save"),
                     found.profile,
                     request.to
                 )],
@@ -759,12 +778,12 @@ pub(crate) mod tests {
         assert_eq!(done.value["saves"][1]["status"], "unreadable");
         let lines: Vec<&str> = done.text.lines().collect();
         assert!(
-            lines[0].starts_with("2 save(s) of the Profile `Default` in ")
+            lines[0].starts_with("2 saves of the Profile `Default` in ")
                 && lines[0].ends_with("(the Profile's own)"),
             "{}",
             done.text
         );
-        assert!(lines[1].starts_with("  Save 1.fos  7 byte(s), with a co-save, cannot be read: "));
+        assert!(lines[1].starts_with("  Save 1.fos  7 bytes, with a co-save, cannot be read: "));
     }
 
     #[test]
@@ -776,7 +795,7 @@ pub(crate) mod tests {
         assert_eq!(done.value["active"], 3);
         assert!(
             done.text.starts_with(
-                "2 save(s) of the Profile `Default` checked against its 3 active plugin(s): not every one has its \
+                "2 saves of the Profile `Default` checked against its 3 active plugins: not every one has its \
                  plugins active and can be read\n  Save 1.fos  cannot be read: "
             ),
             "{}",
@@ -802,7 +821,7 @@ pub(crate) mod tests {
         let world = with_saves();
         let plan = world.plan(&["saves", "backup"], json!({}));
         assert!(
-            plan.changes[0].starts_with("copy the 2 save(s) of the Profile `Default` in ")
+            plan.changes[0].starts_with("copy the 2 saves of the Profile `Default` in ")
                 && plan.changes[0].ends_with(" to a new backup"),
             "{:?}",
             plan.changes
@@ -822,7 +841,7 @@ pub(crate) mod tests {
         );
         assert_eq!(
             plan.changes[1],
-            "the 2 save(s) there now are copied to a new backup first"
+            "the 2 saves there now are copied to a new backup first"
         );
         let Outcome::Completed(done) = world.apply(&["saves", "restore"], plan) else {
             panic!("not applied");
@@ -882,7 +901,7 @@ pub(crate) mod tests {
         let plan = world.plan(&["saves", "transfer"], request.clone());
         assert_eq!(
             plan.changes,
-            ["copy the 2 save(s) of the Profile `Default` to the Profile `Other`"]
+            ["copy the 2 saves of the Profile `Default` to the Profile `Other`"]
         );
         let why = world.refused(&["saves", "transfer"], request);
         assert!(
@@ -898,7 +917,7 @@ pub(crate) mod tests {
         );
         assert_eq!(
             done.text,
-            "copied 3 file(s)\ncopied without a co-save: Save 2.fos"
+            "copied 3 files\ncopied without a co-save: Save 2.fos"
         );
         assert_eq!(
             world.text("profiles/Other/saves/Save 1.nvse"),
@@ -907,7 +926,7 @@ pub(crate) mod tests {
         let again = world.ok(&["saves", "transfer"], forced);
         assert_eq!(again.value["copied"], json!([]));
         assert!(
-            again.text.contains("3 file(s) were there already"),
+            again.text.contains("3 files were there already"),
             "{}",
             again.text
         );

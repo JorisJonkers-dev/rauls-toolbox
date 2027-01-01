@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! Snapshots of the lists of a Profile: `raul backup`. Each job is a job of `nvmod-api` with the name of an Instance
+//! Backups of the lists of a Profile: `raul backup`. Each job is a job of `nvmod-api` with the name of an Instance
 //! in the place of its folder; the rules are there.
 
 use std::path::Path;
@@ -38,7 +38,7 @@ pub struct BackupCreateRequest {
     pub instance: Option<String>,
     /// The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.
     pub profile: Option<String>,
-    /// Copy the saves of the Profile into the snapshot too.
+    /// Copy the saves of the Profile into the backup too.
     pub with_saves: bool,
 }
 
@@ -50,9 +50,9 @@ pub struct BackupPruneRequest {
     pub instance: Option<String>,
     /// The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.
     pub profile: Option<String>,
-    /// How many of the newest snapshots to keep. Without it, the number the Instance is set to.
+    /// How many of the newest backups to keep. Without it, the number the Instance is set to.
     pub keep: Option<u64>,
-    /// Also keep the newest snapshot of each of the last this many days, today included; the others of those days go.
+    /// Also keep the newest backup of each of the last this many days, today included; the others of those days go.
     /// Without it, the number the Instance is set to.
     pub days: Option<u64>,
 }
@@ -67,7 +67,7 @@ pub struct SnapshotRequest {
     /// The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.
     #[serde(default)]
     pub profile: Option<String>,
-    /// The snapshot, by the id that `backup list` shows.
+    /// The backup, by the id that `backup list` shows.
     pub id: String,
 }
 
@@ -78,12 +78,12 @@ names_instance!(
     SnapshotRequest,
 );
 
-/// One snapshot.
+/// One backup.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct SnapshotLine {
     /// Its id: the time it was made, or `mo2-` and a time for a backup that Mod Organizer 2 made.
     pub id: String,
-    /// `nvmod` for a snapshot of Raul, `mo2` for a backup that Mod Organizer 2 made.
+    /// `nvmod` for a backup of Raul, `mo2` for a backup that Mod Organizer 2 made.
     pub source: String,
     /// When it was made, in seconds since 1970.
     pub created_unix: i64,
@@ -93,27 +93,27 @@ pub struct SnapshotLine {
     pub bytes: u64,
     /// Whether it has the saves of the Profile.
     pub with_saves: bool,
-    /// Whether it is pinned: `backup prune` keeps a pinned snapshot.
+    /// Whether it is pinned: `backup prune` keeps a pinned backup.
     pub pinned: bool,
     /// Why it cannot be read, when it cannot.
     pub problem: Option<String>,
 }
 
-/// The snapshots of a Profile.
+/// The backups of a Profile.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct BackupsListed {
     /// The Profile.
     pub profile: String,
-    /// The snapshots.
+    /// The backups.
     pub snapshots: Vec<SnapshotLine>,
 }
 
-/// The snapshot that `backup create` made.
+/// The backup that `backup create` made.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct SnapshotMade {
     /// The Profile.
     pub profile: String,
-    /// The id of the snapshot.
+    /// The id of the backup.
     pub id: String,
     /// How many files it has.
     pub files: u64,
@@ -126,15 +126,15 @@ pub struct SnapshotMade {
 pub struct SnapshotRestored {
     /// The Profile.
     pub profile: String,
-    /// The snapshot that was restored.
+    /// The backup that was restored.
     pub restored: String,
-    /// The snapshot of the state before. Restore it to undo.
+    /// The backup of the state before. Restore it to undo.
     pub pre_restore: String,
     /// How many files were written.
     pub files: u64,
-    /// The files of the Profile that the snapshot does not have, which were removed.
+    /// The files of the Profile that the backup does not have, which were removed.
     pub removed: Vec<String>,
-    /// How many files the Staging tree has, when it was built again.
+    /// How many files the mods of the Profile have, when they were prepared again.
     pub staged_files: Option<u64>,
 }
 
@@ -143,7 +143,7 @@ pub struct SnapshotRestored {
 pub struct SnapshotPinned {
     /// The Profile.
     pub profile: String,
-    /// The snapshot.
+    /// The backup.
     pub id: String,
     /// Whether it is pinned now.
     pub pinned: bool,
@@ -172,22 +172,22 @@ fn listed(output: api::ListOutput) -> BackupsListed {
 fn listed_text(list: &BackupsListed) -> String {
     if list.snapshots.is_empty() {
         return format!(
-            "the Profile `{}` has no snapshot yet; make one with `raul backup create`",
+            "the Profile `{}` has no backup yet; create one with `raul backup create`",
             list.profile
         );
     }
     let mut lines = vec![format!(
-        "{} snapshot(s) of the Profile `{}`",
-        list.snapshots.len(),
+        "{} of the Profile `{}`",
+        crate::instance::plural(list.snapshots.len(), "backup"),
         list.profile
     )];
     lines.extend(list.snapshots.iter().map(|found| {
         format!(
-            "  {}  {:<5} {} file(s), {} byte(s){}{}{}",
+            "  {}  {:<5} {}, {}{}{}{}",
             found.id,
             found.source,
-            found.files,
-            found.bytes,
+            crate::instance::plural(found.files, "file"),
+            crate::instance::plural(found.bytes, "byte"),
             if found.with_saves { ", with saves" } else { "" },
             if found.pinned { ", pinned" } else { "" },
             found
@@ -199,7 +199,7 @@ fn listed_text(list: &BackupsListed) -> String {
     lines.join("\n")
 }
 
-/// Reads the snapshots of the Profile of a request.
+/// Reads the backups of the Profile of a request.
 fn read(
     folder: &Path,
     profile: Option<&String>,
@@ -222,8 +222,8 @@ fn read(
 fn list(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     let spec = JobSpec::of::<BackupListRequest, BackupsListed>(
         &["backup", "list"],
-        "List the snapshots of a Profile.",
-        "Lists the snapshots of the lists of a Profile: those that Raul made, and the backups that Mod Organizer 2 \
+        "List the backups of a Profile.",
+        "Lists the backups of the lists of a Profile: those that Raul made, and the backups that Mod Organizer 2 \
          made of the same files. Each has the id that `raul backup restore` takes. It reads only.",
         PAGE,
     )
@@ -248,10 +248,10 @@ fn list(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
 fn create(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     let spec = JobSpec::of::<BackupCreateRequest, SnapshotMade>(
         &["backup", "create"],
-        "Make a snapshot of the lists of a Profile.",
-        "Makes a snapshot of a Profile: its Mod list, its plugin lists and its settings files, and with --with-saves \
+        "Create a backup of the lists of a Profile.",
+        "Creates a backup of a Profile: its Mod list, its plugin lists and its settings files, and with --with-saves \
          its saves. The Mods themselves are not copied. The command shows what it would do and asks first; --yes \
-         does not ask and --dry-run only shows. `raul backup restore` brings a snapshot back.",
+         does not ask and --dry-run only shows. `raul backup restore` restores a backup.",
         PAGE,
     )
     .changes(true)
@@ -263,7 +263,7 @@ fn create(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
             read(&instance.folder, request.profile.as_ref(), progress, cancel).map(|found| {
                 Planned {
                     changes: vec![format!(
-                        "make a snapshot of the lists of the Profile `{}`{}",
+                        "create a backup of the lists of the Profile `{}`{}",
                         found.profile,
                         if request.with_saves {
                             ", with its saves"
@@ -301,10 +301,10 @@ fn create(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
         },
         |made| {
             format!(
-                "made the snapshot `{}` of the Profile `{}`: {} file(s){}",
+                "created the backup `{}` of the Profile `{}`: {}{}",
                 made.id,
                 made.profile,
-                made.files,
+                crate::instance::plural(made.files, "file"),
                 if made.with_saves { ", with saves" } else { "" }
             )
         },
@@ -316,12 +316,16 @@ fn prune_shown(output: &PruneOutput) -> Shown {
     let mut lines = Vec::new();
     if !output.removed.is_empty() {
         lines.push(format!(
-            "remove {} snapshot(s) of the Profile `{}` for good: {}",
-            output.removed.len(),
+            "delete {} of the Profile `{}` for good: {}",
+            crate::instance::plural(output.removed.len(), "backup"),
             output.profile,
             output.removed.join(", ")
         ));
-        lines.push(format!("{} snapshot(s) are kept", output.kept.len()));
+        let verb = if output.kept.len() == 1 { "is" } else { "are" };
+        lines.push(format!(
+            "{} {verb} kept",
+            crate::instance::plural(output.kept.len(), "backup")
+        ));
     }
     Shown {
         profile: Some(output.profile.clone()),
@@ -330,17 +334,17 @@ fn prune_shown(output: &PruneOutput) -> Shown {
     }
 }
 
-const PRUNE_HELP: &str = "Removes old snapshots of a Profile. What stays is the newest --keep snapshots, the newest \
-snapshot of each of the last --days days (today is the first of them), and every pinned one. The other snapshots of \
-those days go too: with --keep 1 --days 14, a day with five snapshots keeps one. Without the two options the Instance \
-says how many. A removed snapshot is gone: there is no undo. The command shows which snapshots it would remove and asks \
+const PRUNE_HELP: &str = "Deletes old backups of a Profile. What stays is the newest --keep backups, the newest \
+backup of each of the last --days days (today is the first of them), and every pinned one. The other backups of \
+those days go too: with --keep 1 --days 14, a day with five backups keeps one. Without the two options the Instance \
+says how many. A deleted backup is gone: there is no undo. The command shows which backups it would delete and asks \
 first; --yes does not ask and --dry-run only shows.";
 
 /// `backup prune`.
 fn prune(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     let spec = JobSpec::of::<BackupPruneRequest, Changed>(
         &["backup", "prune"],
-        "Remove old snapshots of a Profile.",
+        "Delete old backups of a Profile.",
         PRUNE_HELP,
         PAGE,
     )
@@ -369,34 +373,39 @@ fn prune(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
 fn restored_text(done: &SnapshotRestored) -> String {
     let mut lines = vec![
         format!(
-            "restored the snapshot `{}` into the Profile `{}`: {} file(s)",
-            done.restored, done.profile, done.files
+            "restored the backup `{}` into the Profile `{}`: {}",
+            done.restored,
+            done.profile,
+            crate::instance::plural(done.files, "file")
         ),
         format!(
-            "the state before is the snapshot `{}`; restore it to undo",
+            "the state before is the backup `{}`; restore it to undo",
             done.pre_restore
         ),
     ];
     if !done.removed.is_empty() {
         lines.push(format!(
-            "removed, because the snapshot does not have them: {}",
+            "removed, because the backup does not have them: {}",
             done.removed.join(", ")
         ));
     }
     if let Some(files) = done.staged_files {
-        lines.push(format!("the Staging tree was built again: {files} file(s)"));
+        lines.push(format!(
+            "the mods of the Profile were prepared again: {}",
+            crate::instance::plural(files, "file")
+        ));
     }
     lines.join("\n")
 }
 
-/// The snapshot that `id` names: its own id, or `latest` for the newest one that Raul made.
+/// The backup that `id` names: its own id, or `latest` for the newest one that Raul made.
 fn named<'a>(found: &'a BackupsListed, id: &str) -> Result<&'a SnapshotLine, Failure> {
     if id == "latest" {
         return found
             .snapshots
             .iter()
             .find(|snapshot| snapshot.source == "nvmod")
-            .ok_or_else(|| Failure::refused("the profile has no snapshot yet"));
+            .ok_or_else(|| Failure::refused("the profile has no backup yet"));
     }
     found
         .snapshots
@@ -404,7 +413,7 @@ fn named<'a>(found: &'a BackupsListed, id: &str) -> Result<&'a SnapshotLine, Fai
         .find(|snapshot| snapshot.id == id)
         .ok_or_else(|| {
             Failure::refused(format!(
-                "the profile has no snapshot `{id}` (see `raul backup list`)"
+                "the profile has no backup `{id}` (see `raul backup list`)"
             ))
         })
 }
@@ -413,10 +422,10 @@ fn named<'a>(found: &'a BackupsListed, id: &str) -> Result<&'a SnapshotLine, Fai
 fn restore(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     let spec = JobSpec::of::<SnapshotRequest, SnapshotRestored>(
         &["backup", "restore"],
-        "Bring the lists of a Profile back from a snapshot.",
-        "Puts the lists of a Profile back as a snapshot has them. The id is one that `raul backup list` shows, or \
-         `latest`. The state before is kept as a new snapshot first, so restoring that one undoes the restore. The \
-         command shows what it would do and asks first; --yes does not ask and --dry-run only shows. A snapshot \
+        "Restore the lists of a Profile from a backup.",
+        "Puts the lists of a Profile back as a backup has them. The id is one that `raul backup list` shows, or \
+         `latest`. The state before is kept as a new backup first, so restoring that one undoes the restore. The \
+         command shows what it would do and asks first; --yes does not ask and --dry-run only shows. A backup \
          made since the plan makes the plan out of date.",
         PAGE,
     )
@@ -437,16 +446,16 @@ fn restore(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
                 Err(failure) => return Outcome::Failed(failure),
             };
             let mut changes = vec![format!(
-                "put the lists of the Profile `{}` back as the snapshot `{}` has them",
+                "restore the lists of the Profile `{}` from the backup `{}`",
                 found.profile, snapshot.id
             )];
             if snapshot.with_saves {
                 changes.push(
-                    "put its saves back too: a save of the same name is replaced, and any other one stays"
+                    "restore its saves too: a save of the same name is replaced, and any other one stays"
                         .to_owned(),
                 );
             }
-            changes.push("the state of now is kept as a new snapshot first".to_owned());
+            changes.push("the state of now is kept as a new backup first".to_owned());
             Outcome::Completed(Planned {
                 changes,
                 data: found,
@@ -492,15 +501,15 @@ fn pin(env: &Env, pin: bool) -> Result<Arc<dyn Job>, SpecError> {
     let (word, summary, help) = if pin {
         (
             "pin",
-            "Keep a snapshot when old ones are removed.",
-            "Pins a snapshot: `raul backup prune` never removes a pinned snapshot. The command shows what it would \
+            "Keep a backup when old ones are deleted.",
+            "Pins a backup: `raul backup prune` never deletes a pinned backup. The command shows what it would \
              do and asks first; --yes does not ask and --dry-run only shows.",
         )
     } else {
         (
             "unpin",
-            "Let a snapshot be removed with the old ones again.",
-            "Takes the pin off a snapshot, so that `raul backup prune` treats it like any other. The command shows \
+            "Let a backup be deleted with the old ones again.",
+            "Takes the pin off a backup, so that `raul backup prune` treats it like any other. The command shows \
              what it would do and asks first; --yes does not ask and --dry-run only shows.",
         )
     };
@@ -518,13 +527,13 @@ fn pin(env: &Env, pin: bool) -> Result<Arc<dyn Job>, SpecError> {
                 Outcome::Cancelled => return Outcome::Cancelled,
                 Outcome::Failed(failure) => return Outcome::Failed(failure),
             };
-            // Only a snapshot of Raul that can be read takes a pin, and any that is there lets go of one.
+            // Only a backup of Raul that can be read takes a pin, and any that is there lets go of one.
             let Some(snapshot) = found.snapshots.iter().find(|snapshot| {
                 snapshot.id == request.id
                     && (!pin || (snapshot.source == "nvmod" && snapshot.problem.is_none()))
             }) else {
                 return Outcome::Failed(Failure::refused(format!(
-                    "`{}` is not a snapshot of profile `{}`",
+                    "`{}` is not a backup of profile `{}`",
                     request.id, found.profile
                 )));
             };
@@ -532,12 +541,12 @@ fn pin(env: &Env, pin: bool) -> Result<Arc<dyn Job>, SpecError> {
                 Vec::new()
             } else if pin {
                 vec![format!(
-                    "pin the snapshot `{}` of the Profile `{}`, so that it is kept when old ones are removed",
+                    "pin the backup `{}` of the Profile `{}`, so that it is kept when old ones are deleted",
                     request.id, found.profile
                 )]
             } else {
                 vec![format!(
-                    "take the pin off the snapshot `{}` of the Profile `{}`",
+                    "take the pin off the backup `{}` of the Profile `{}`",
                     request.id, found.profile
                 )]
             };
@@ -574,12 +583,17 @@ fn pin(env: &Env, pin: bool) -> Result<Arc<dyn Job>, SpecError> {
             )
         },
         |done| {
-            format!(
-                "the snapshot `{}` of the Profile `{}` is {}",
-                done.id,
-                done.profile,
-                if done.pinned { "pinned" } else { "not pinned" }
-            )
+            if done.pinned {
+                format!(
+                    "pinned the backup `{}` of the Profile `{}`",
+                    done.id, done.profile
+                )
+            } else {
+                format!(
+                    "took the pin off the backup `{}` of the Profile `{}`",
+                    done.id, done.profile
+                )
+            }
         },
         clean,
     )
@@ -590,7 +604,7 @@ pub(crate) fn family(env: &Env) -> Result<Family, SpecError> {
     Ok(Family::new()
         .group(
             &["backup"],
-            "Make and restore snapshots of the lists of a Profile.",
+            "Create and restore backups of the lists of a Profile.",
         )
         .job(list(env)?)
         .job(create(env)?)
@@ -641,17 +655,17 @@ mod tests {
     }
 
     #[test]
-    fn create_makes_a_snapshot_of_the_lists_and_list_shows_it() {
+    fn create_makes_a_backup_of_the_lists_and_list_shows_it() {
         let world = World::new();
         let none = world.ok(&["backup", "list"], json!({}));
         assert_eq!(
             none.text,
-            "the Profile `Default` has no snapshot yet; make one with `raul backup create`"
+            "the Profile `Default` has no backup yet; create one with `raul backup create`"
         );
         let plan = world.plan(&["backup", "create"], json!({}));
         assert_eq!(
             plan.changes,
-            ["make a snapshot of the lists of the Profile `Default`"]
+            ["create a backup of the lists of the Profile `Default`"]
         );
         assert!(ids(&world).is_empty(), "a plan makes nothing");
         let Outcome::Completed(made) = world.apply(&["backup", "create"], plan) else {
@@ -660,7 +674,7 @@ mod tests {
         let id = made.value["id"].as_str().unwrap();
         assert_eq!(
             made.text,
-            format!("made the snapshot `{id}` of the Profile `Default`: 4 file(s)")
+            format!("created the backup `{id}` of the Profile `Default`: 4 files")
         );
         let listed = world.ok(&["backup", "list"], json!({}));
         assert_eq!(listed.value["snapshots"][0]["id"], id);
@@ -668,7 +682,7 @@ mod tests {
         assert_eq!(listed.value["snapshots"][0]["pinned"], false);
         assert!(
             listed.text.starts_with(&format!(
-                "1 snapshot(s) of the Profile `Default`\n  {id}  nvmod 4 file(s), "
+                "1 backup of the Profile `Default`\n  {id}  nvmod 4 files, "
             )),
             "{}",
             listed.text
@@ -678,13 +692,13 @@ mod tests {
         let made = world.ok(&["backup", "create"], json!({"with_saves": true}));
         let back = world.plan(&["backup", "restore"], json!({"id": made.value["id"]}));
         assert_eq!(back.changes.len(), 3, "{:?}", back.changes);
-        assert!(back.changes[1].contains("saves back too"));
+        assert!(back.changes[1].contains("saves too"));
         let why = world.refused(&["backup", "create"], json!({"profile": "Nope"}));
         assert_eq!(why, "the Instance has no profile `Nope`");
     }
 
     #[test]
-    fn restore_puts_the_lists_back_and_keeps_the_state_before_as_a_snapshot() {
+    fn restore_puts_the_lists_back_and_keeps_the_state_before_as_a_backup() {
         let world = World::new();
         let id = create(&world);
         world.ok(&["mods", "disable"], json!({"mods": ["Beta"]}));
@@ -692,10 +706,8 @@ mod tests {
         assert_eq!(
             plan.changes,
             [
-                format!(
-                    "put the lists of the Profile `Default` back as the snapshot `{id}` has them"
-                ),
-                "the state of now is kept as a new snapshot first".to_owned()
+                format!("restore the lists of the Profile `Default` from the backup `{id}`"),
+                "the state of now is kept as a new backup first".to_owned()
             ]
         );
         let Outcome::Completed(done) = world.apply(&["backup", "restore"], plan) else {
@@ -706,7 +718,7 @@ mod tests {
         let before = done.value["pre_restore"].as_str().unwrap().to_owned();
         assert!(
             done.text.contains(&format!(
-                "the state before is the snapshot `{before}`; restore it to undo"
+                "the state before is the backup `{before}`; restore it to undo"
             )),
             "{}",
             done.text
@@ -714,17 +726,14 @@ mod tests {
         world.ok(&["backup", "restore"], json!({"id": before}));
         assert_eq!(mods(&world)[1], "Beta disabled");
         let why = world.no_plan(&["backup", "restore"], json!({"id": "nope"}));
-        assert!(
-            why.starts_with("the profile has no snapshot `nope`"),
-            "{why}"
-        );
+        assert!(why.starts_with("the profile has no backup `nope`"), "{why}");
     }
 
     #[test]
-    fn a_plan_to_restore_the_latest_snapshot_is_out_of_date_when_one_was_made_since() {
+    fn a_plan_to_restore_the_latest_backup_is_out_of_date_when_one_was_made_since() {
         let world = World::new();
         let why = world.no_plan(&["backup", "restore"], json!({"id": "latest"}));
-        assert_eq!(why, "the profile has no snapshot yet");
+        assert_eq!(why, "the profile has no backup yet");
         create(&world);
         let newest = create(&world);
         let plan = world.plan(&["backup", "restore"], json!({"id": "latest"}));
@@ -738,12 +747,12 @@ mod tests {
         assert_eq!(
             ids(&world).len(),
             3,
-            "no snapshot of the state before was made"
+            "no backup of the state before was made"
         );
     }
 
     #[test]
-    fn prune_removes_old_snapshots_for_good_and_keeps_a_pinned_one() {
+    fn prune_deletes_old_backups_for_good_and_keeps_a_pinned_one() {
         let world = World::new();
         let old = create(&world);
         let new = create(&world);
@@ -751,7 +760,7 @@ mod tests {
         assert_eq!(
             pin.changes,
             [format!(
-                "pin the snapshot `{old}` of the Profile `Default`, so that it is kept when old ones are removed"
+                "pin the backup `{old}` of the Profile `Default`, so that it is kept when old ones are deleted"
             )]
         );
         let Outcome::Completed(pinned) = world.apply(&["backup", "pin"], pin) else {
@@ -759,7 +768,7 @@ mod tests {
         };
         assert_eq!(
             pinned.text,
-            format!("the snapshot `{old}` of the Profile `Default` is pinned")
+            format!("pinned the backup `{old}` of the Profile `Default`")
         );
         let again = world.plan(&["backup", "pin"], json!({"id": old}));
         assert!(again.changes.is_empty(), "nothing to ask");
@@ -773,11 +782,11 @@ mod tests {
         assert_eq!(
             plan.changes,
             [
-                format!("remove 1 snapshot(s) of the Profile `Default` for good: {old}"),
-                "1 snapshot(s) are kept".to_owned()
+                format!("delete 1 backup of the Profile `Default` for good: {old}"),
+                "1 backup is kept".to_owned()
             ]
         );
-        assert_eq!(ids(&world).len(), 2, "a plan removes nothing");
+        assert_eq!(ids(&world).len(), 2, "a plan deletes nothing");
         let Outcome::Completed(done) = world.apply(&["backup", "prune"], plan) else {
             panic!("not applied");
         };
@@ -786,14 +795,14 @@ mod tests {
         assert_eq!(ids(&world), [new]);
         for word in ["pin", "unpin"] {
             let why = world.no_plan(&["backup", word], json!({"id": "nope"}));
-            assert_eq!(why, "`nope` is not a snapshot of profile `Default`");
+            assert_eq!(why, "`nope` is not a backup of profile `Default`");
         }
     }
 
     #[test]
-    fn prune_keeps_the_newest_snapshot_of_a_day_and_not_every_one_and_its_help_says_so() {
+    fn prune_keeps_the_newest_backup_of_a_day_and_not_every_one_and_its_help_says_so() {
         let world = World::new();
-        // Three snapshots of one day and one of the day after, at made-up times.
+        // Three backups of one day and one of the day after, at made-up times.
         let day = 1_700_006_400;
         let made: Vec<String> = [day, day + 60, day + 120, day + 86_400]
             .into_iter()
@@ -821,15 +830,12 @@ mod tests {
         let job = world.job(&["backup", "prune"]);
         let days = &job.spec().param("days").unwrap().help;
         for text in [days, &job.spec().help] {
-            assert!(
-                text.contains("newest snapshot of each of the last"),
-                "{text}"
-            );
+            assert!(text.contains("newest backup of each of the last"), "{text}");
         }
     }
 
     #[test]
-    fn a_plan_to_prune_is_out_of_date_when_a_snapshot_was_made_since() {
+    fn a_plan_to_prune_is_out_of_date_when_a_backup_was_made_since() {
         let world = World::new();
         create(&world);
         create(&world);
@@ -840,7 +846,7 @@ mod tests {
     }
 
     #[test]
-    fn every_job_that_changes_a_snapshot_has_a_plan_and_is_offered_to_an_assistant() {
+    fn every_job_that_changes_a_backup_has_a_plan_and_is_offered_to_an_assistant() {
         let world = World::empty();
         for verb in ["create", "prune", "restore", "pin", "unpin"] {
             let job = world.job(&["backup", verb]);
@@ -852,9 +858,9 @@ mod tests {
     }
 
     /// One life of an Instance through the jobs: made, filled with two Mods that have the same file, the conflict
-    /// sorted out, staged, backed up, changed, and put back. The same steps for each game.
+    /// sorted out, staged, backed up, changed, and restored. The same steps for each game.
     #[test]
-    fn an_instance_is_made_filled_sorted_out_staged_backed_up_and_put_back() {
+    fn an_instance_is_made_filled_sorted_out_staged_backed_up_and_restored() {
         for game in Game::ALL {
             a_life(&World::empty_of(game));
         }
@@ -892,14 +898,14 @@ mod tests {
             world.text("staging/Default/data/textures/ground.txt"),
             "from rocks"
         );
-        let snapshot = create(world);
+        let backup = create(world);
         world.ok(&["mods", "disable"], json!({"mods": ["Rocks"]}));
         assert_eq!(
             world.text("staging/Default/data/textures/ground.txt"),
             "from roads",
             "a change builds the tree again"
         );
-        let back = world.ok(&["backup", "restore"], json!({"id": snapshot}));
+        let back = world.ok(&["backup", "restore"], json!({"id": backup}));
         assert_eq!(mods(world), ["Rocks enabled", "Roads enabled"]);
         assert!(back.value["staged_files"].is_number(), "{}", back.value);
         assert_eq!(

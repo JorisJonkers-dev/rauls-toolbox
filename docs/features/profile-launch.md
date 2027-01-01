@@ -39,11 +39,11 @@ and `raul profile finish` after it. They take `--instance <name>`; `--yes` does 
 - `apply` writes only in the Instance and the named prefix, through a transaction with a journal; a failed or interrupted
   run is rolled back, and what apply displaces is backed up. The next `apply` or `finish` copies back what the game
   changed. `--dry-run` writes nothing.
-- A run that was cut off is put back by the next `apply` or `finish`. When its journal cannot be read, the run stops
+- A run that was cut off is restore by the next `apply` or `finish`. When its journal cannot be read, the run stops
   (exit 4), names the folder `.nvmod/apply-journal/<id>/` and keeps it: it holds the copies of the files as they were, each with
   the name of its file.
 - Putting back stays in the Instance and the named prefix. When a journal names a file anywhere else, because the Instance
-  was copied or moved or the run was for another prefix, nothing is put back: the run stops (exit 4), names the file and
+  was copied or moved or the run was for another prefix, nothing is restore: the run stops (exit 4), names the file and
   keeps the folder. Run it again with the prefix of that run, or copy back what you need and delete the folder.
 - What is placed in a prefix is recorded in `.nvmod/prefix/<key>/state.json`, and your own files are saved beside it in
   `originals/`. When that record is there and cannot be read, `apply` and `finish` are refused (exit 2) and change

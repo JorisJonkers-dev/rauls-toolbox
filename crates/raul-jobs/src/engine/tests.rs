@@ -150,7 +150,7 @@ fn a_new_instance_is_played_with_the_original_engine_and_the_others_are_not_inst
     let lines: Vec<&str> = done.text.lines().collect();
     assert_eq!(
         lines[0],
-        "the Instance `main` is played with `original`; 3 plugin(s) are active"
+        "the Instance `main` is played with `original`; 3 plugins are active"
     );
     assert!(
         lines[1].starts_with("  nvengine  not ready: it is not installed: it has no release yet"),

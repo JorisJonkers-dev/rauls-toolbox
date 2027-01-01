@@ -98,7 +98,10 @@ impl Watch<'_> {
         }
         while !self.wanted.is_empty() && !cancel.is_cancelled() {
             progress.report(&Event::new(
-                format!("waiting for {} file(s); Ctrl-C ends it", self.wanted.len()),
+                format!(
+                    "waiting for {}; Ctrl-C ends it",
+                    crate::instance::plural(self.wanted.len(), "file")
+                ),
                 self.got.len() as u64,
                 (self.got.len() + self.wanted.len()) as u64,
             ));
@@ -210,7 +213,8 @@ fn plan(env: &Env, scope: &Scope, request: &WatchRequest) -> Result<Vec<String>,
         ". A file that is there already is left out; --scan-existing takes it too"
     };
     Ok(vec![format!(
-        "copy the {wanted} file(s) that are missing into {} {when} {}{old}",
+        "copy the {} missing into {} {when} {}{old}",
+        crate::instance::plural(wanted, "file"),
         scope.downloads.display(),
         shown.collect::<Vec<_>>().join(" and ")
     )])
@@ -284,9 +288,10 @@ fn text(done: &ListWatched) -> String {
         ));
     } else {
         let names: Vec<String> = done.waiting.iter().map(|need| need.name.clone()).collect();
+        let verb = if names.len() == 1 { "is" } else { "are" };
         lines.push(format!(
-            "{} file(s) are still missing: {}. `raul modlist fetch {}` says where each one is",
-            names.len(),
+            "{} {verb} still missing: {}. `raul modlist fetch {}` says where each one is",
+            crate::instance::plural(names.len(), "file"),
             crate::packages::some_of(&names),
             done.called
         ));

@@ -208,9 +208,9 @@ fn a_setup_shows_every_step_and_then_makes_an_instance_that_passes() {
             "make the Instance `main` in <root>/instances/main for the Steam copy of the game in <root>/game",
             "make the empty Profile `Mine`",
             "play it with the engine `nv-rs`",
-            "install the Mod `One` from <root>/One.zip: 1 file(s), with One.esp",
-            "install the Mod `Two` from <root>/Two.zip: 1 file(s), with Two.esp",
-            "build the Staging tree, with the add-ons of Raul that go with the Mods",
+            "install the Mod `One` from <root>/One.zip: 1 file, with One.esp",
+            "install the Mod `Two` from <root>/Two.zip: 1 file, with Two.esp",
+            "prepare the mods of the Profile, with the add-ons of Raul that go with the Mods",
             "sort the Load order by the LOOT rules in <root>/rules.yaml",
             "check the Instance, also by the LOOT rules in <root>/rules.yaml",
         ]
@@ -238,7 +238,7 @@ fn a_setup_shows_every_step_and_then_makes_an_instance_that_passes() {
     assert!(world.text("profiles/Mine/plugins.txt").contains("Two.esp"));
     assert!(
         done.text
-            .contains("is ready and passes the check: 8 step(s) done")
+            .contains("is ready and passes the check: 8 steps done")
     );
     let next = "next: `raul engine update --instance main` gets its engine `nv-rs` when that is not on this computer yet";
     assert!(done.text.contains(next), "{}", done.text);
@@ -315,7 +315,7 @@ fn an_import_shows_what_it_brings_over_and_keeps_the_order_unless_it_is_asked_to
     let shown = lines(&world, &world.plan(SETUP, request.clone()));
     assert!(shown[0].contains("`main`"), "{shown:#?}");
     assert!(
-        shown[1].starts_with("bring over 2 Mod folder(s)"),
+        shown[1].starts_with("bring over 2 Mod folders"),
         "{shown:#?}"
     );
     assert!(
@@ -494,10 +494,7 @@ fn an_instance_that_does_not_pass_is_kept_with_what_was_found() {
     assert_eq!(done.verdict, Verdict::Unverified);
     assert_eq!(done.value["verified"], false);
     assert_eq!(with_state(&done, "failed"), ["verify"]);
-    assert!(
-        done.text
-            .contains("does not pass the check: 6 step(s) done")
-    );
+    assert!(done.text.contains("does not pass the check: 6 steps done"));
     assert!(done.text.contains("[error] "), "{}", done.text);
     assert!(done.text.contains("Missing.esm"), "{}", done.text);
     assert!(
@@ -691,7 +688,7 @@ fn a_setup_for_the_engine_of_the_game_has_no_step_for_it() {
     assert!(
         shown
             .iter()
-            .any(|line| line.starts_with("build the Staging tree of copies"))
+            .any(|line| line.starts_with("prepare the mods of the Profile of copies"))
     );
     let done = world.ok(SETUP, request);
     let steps = ["init", "profile", "stage", "sort", "verify"];
@@ -712,7 +709,7 @@ fn the_command_line_says_how_a_setup_ended_and_what_comes_next() {
     let world = machine();
     let wanted = with(&world, &json!({"engine": "original"}));
     insta::assert_snapshot!(printed(&world, wanted), @r"
-    the Instance `main` in <root>/instances/main is ready and passes the check: 5 step(s) done
+    the Instance `main` in <root>/instances/main is ready and passes the check: 5 steps done
     next: `raul play --instance main` starts the game, and `raul modlist plan <list> --instance main` shows what a mod list would add
     exit Ok
     ");
@@ -722,7 +719,7 @@ fn the_command_line_says_how_a_setup_ended_and_what_comes_next() {
     ZipBuilder::new().file("Orphan.esp", &plugin).write(&orphan);
     let wanted = with(&world, &json!({"engine": "original", "mod": [orphan]}));
     insta::assert_snapshot!(printed(&world, wanted), @r"
-    raul setup: the Instance `main` in <root>/instances/main is made, and does not pass the check: 5 step(s) done
+    raul setup: the Instance `main` in <root>/instances/main is made, and does not pass the check: 5 steps done
     raul setup: [error] Orphan.esp: its master Missing.esm is not in the Load order (loadorder.missing-master)
     raul setup: everything is kept: put right what the check names, and `raul setup --instance main --resume` checks again
     exit VerificationFailed

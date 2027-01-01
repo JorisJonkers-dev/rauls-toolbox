@@ -131,7 +131,7 @@ fn install_shows_its_plan_installs_and_undo_removes_the_mod_again() {
     assert_eq!(
         plan.changes,
         [
-            "install the Mod `Roads` in the Profile `Default`: 2 file(s)",
+            "install the Mod `Roads` in the Profile `Default`: 2 files",
             "files: Roads.esp, textures/road.txt",
             "activate, at the end of the Load order: Roads.esp",
         ]
@@ -299,7 +299,7 @@ fn an_installer_that_asks_is_answered_step_by_step_or_nothing_is_installed() {
     let last = ask(json!({"archive": paint, "choose": ["Look/Style=Red", "Extras/Bits=Glow"]}));
     assert!(
         last.text
-            .starts_with("no question is open: the Mod has 3 file(s)"),
+            .starts_with("no question is open: the Mod has 3 files"),
         "{}",
         last.text
     );
@@ -533,7 +533,7 @@ fn reinstall_keeps_the_answers_and_reconfigure_changes_them() {
     world.write("mods/Paint/style.txt", b"changed by hand");
     let done = world.ok(&["mods", "reinstall"], json!({"name": "Paint"}));
     assert!(
-        done.text.starts_with("done: install again the Mod `Paint`"),
+        done.text.starts_with("done: reinstall the Mod `Paint`"),
         "{}",
         done.text
     );
@@ -595,7 +595,7 @@ fn a_download_is_listed_installed_hidden_and_forgotten() {
     let empty = world.ok(&["mods", "downloads", "list"], json!({}));
     assert_eq!(
         clean(&world, &empty.text),
-        "0 archive(s) in <world>/instances/main/downloads"
+        "0 archives in <world>/instances/main/downloads"
     );
     world.zip("downloads/Trees 1.zip", &[("textures/tree.txt", b"tree")]);
     let of_trees = json!({"archive": "Trees 1.zip"});
@@ -728,15 +728,12 @@ fn a_sweep_takes_the_files_of_a_program_to_overwrite_and_has_no_undo() {
     let done = world.ok(sweep, json!({}));
     assert_eq!(
         done.text.lines().next(),
-        Some("done: take 1 file(s) that a program wrote out of the Staging tree: logs/run.log")
+        Some("done: take 1 file that a program wrote out of the prepared mods: logs/run.log")
     );
     assert!(done.text.contains("a sweep has no undo"), "{}", done.text);
     assert!(!done.text.contains(UNDO), "{}", done.text);
     let list = world.ok(&["mods", "overwrite", "list"], json!({}));
-    assert_eq!(
-        list.text,
-        "Overwrite has 1 file(s)\n  logs/run.log (3 bytes)"
-    );
+    assert_eq!(list.text, "Overwrite has 1 file\n  logs/run.log (3 bytes)");
     // An undo passes over the sweep.
     assert!(world.undone().contains("the install of the Mod `Roads`"));
     assert_eq!(world.overwrite(), ["logs/run.log"]);
@@ -761,7 +758,7 @@ fn the_files_of_overwrite_go_to_a_new_mod_to_a_mod_that_is_there_or_to_the_trash
     );
     assert!(
         done.text
-            .starts_with("done: make the Mod `Logs` out of 2 file(s) of Overwrite"),
+            .starts_with("done: make the Mod `Logs` out of 2 files of Overwrite"),
         "{}",
         done.text
     );
@@ -784,7 +781,7 @@ fn the_files_of_overwrite_go_to_a_new_mod_to_a_mod_that_is_there_or_to_the_trash
     let done = world.ok(&path("delete"), json!({"files": ["loose.txt"]}));
     assert!(
         done.text
-            .starts_with("done: move 1 file(s) of Overwrite to the trash"),
+            .starts_with("done: move 1 file of Overwrite to the trash"),
         "{}",
         done.text
     );

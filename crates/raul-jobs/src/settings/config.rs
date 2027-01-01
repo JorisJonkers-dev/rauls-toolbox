@@ -365,7 +365,7 @@ backup.automatic takes on or off, and is on when it is not set. \
 The command shows the old and the new value and asks first; --yes does not ask and --dry-run only shows. Only the line \
 of the setting changes in the file; your comments stay. Exit code 2 when the value is refused.";
 
-const UNSET_HELP: &str = "Takes one setting out of the settings file. Nothing else is removed: a game copy and an \
+const UNSET_HELP: &str = "Clears a setting in the settings file. Nothing else is removed: a game copy and an \
 Instance stay where they are. The command shows the old value and asks first; --yes does not ask and --dry-run only \
 shows.";
 
@@ -399,7 +399,7 @@ pub(super) fn jobs(env: &Env, family: Family) -> Result<Family, SpecError> {
     .finish()?;
     let unset = JobSpec::of::<ConfigKeyRequest, ConfigChange>(
         &["config", "unset"],
-        "Take one setting of Raul out.",
+        "Clear a setting of Raul.",
         UNSET_HELP,
         PAGE,
     )

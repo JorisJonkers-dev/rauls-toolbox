@@ -326,9 +326,9 @@ fn grouped(report: api::GroupsReport) -> Offers {
 
 fn offer_text(offer: &Offer) -> String {
     let mut parts = vec![format!(
-        "  {}: {} file(s), {}",
+        "  {}: {}, {}",
         offer.name,
-        offer.files,
+        crate::instance::plural(offer.files, "file"),
         crate::packages::size(offer.bytes)
     )];
     for counted in [&offer.sizes, &offer.formats] {
@@ -424,7 +424,7 @@ fn change_shown(done: &ChangeOutput, how: String, back: String) -> Shown {
             )
         });
         lines.push(
-            "the game gets it when the Staging tree is built again: at its next start, or now with `raul profile stage`"
+            "the game gets it when the mods of the Profile are prepared again: at its next start, or now with `raul profile stage`"
                 .to_owned(),
         );
         lines.push(back);
@@ -512,8 +512,9 @@ fn clear_shown(asked: &Asked<ClearRequest>) -> Shown {
             done.profile
         ),
         None => format!(
-            "take all {} pick(s) of the group `{group}` away in the Profile `{}`",
-            done.removed, done.profile
+            "take all {} of the group `{group}` away in the Profile `{}`",
+            crate::instance::plural(done.removed, "pick"),
+            done.profile
         ),
     };
     change_shown(
@@ -702,7 +703,7 @@ mod tests {
         let done = world.ok(&["picks", "clear"], json!({"group": "roads"}));
         assert!(
             done.text
-                .starts_with("done: take all 2 pick(s) of the group `roads` away")
+                .starts_with("done: take all 2 picks of the group `roads` away")
         );
         assert_eq!(
             world

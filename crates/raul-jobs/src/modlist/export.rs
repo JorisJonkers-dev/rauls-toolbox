@@ -197,12 +197,18 @@ impl Exported {
     /// What the list holds, in a few words.
     fn holds(&self) -> String {
         let mods = match &self.based_on {
-            Some(base) => format!("{} Mods that `{base}` has not or has otherwise", self.mods),
-            None => format!("{} Mods", self.mods),
+            Some(base) => format!(
+                "{} that `{base}` has not or has otherwise",
+                crate::instance::plural(self.mods, "Mod")
+            ),
+            None => crate::instance::plural(self.mods, "Mod"),
         };
         match self.picks {
             0 => mods,
-            picks => format!("{mods} and {picks} pick(s) of a group of files"),
+            picks => format!(
+                "{mods} and {} of a group of files",
+                crate::instance::plural(picks, "pick")
+            ),
         }
     }
 }
@@ -212,8 +218,8 @@ fn out_note(data: &Exported) -> Option<String> {
     let base = data.based_on.as_ref()?;
     (!data.takes_out.is_empty()).then(|| {
         format!(
-            "it takes out {} Mod(s) of `{base}` that the Profile does not have: {}",
-            data.takes_out.len(),
+            "it takes out {} of `{base}` that the Profile does not have: {}",
+            crate::instance::plural(data.takes_out.len(), "Mod"),
             some_of(&data.takes_out)
         )
     })

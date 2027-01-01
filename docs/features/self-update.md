@@ -30,7 +30,7 @@ only shows. Every command takes `--json`. The window has all of them but `self-c
 - `check` reads the release list and downloads nothing. `download` is the only command that downloads: it checks the files
   against the release's checksums and gets them ready. An older version is refused unless `--allow-older`.
 - `install` puts the downloaded version in place, runs `update self-check` on it to see that it starts and works, and goes back
-  at once if it does not. `rollback` goes back to the version before the last update.
+  at once if it does not. `rollback` rolls back to the version before the last update.
 - How an install updates depends on where the program is: a folder holding the program and its checksum list (tarball
   or portable zip), an AppImage file, or a macOS app bundle. An install made by Nix or a system package manager, a folder
   you cannot write to, or an installer is not updated by Raul and says why. On macOS, updates are downloaded from the release

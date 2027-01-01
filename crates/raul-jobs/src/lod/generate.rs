@@ -724,7 +724,7 @@ fn apply_files(
 }
 
 const HELP: &str = "Builds the distant land, water, objects and trees. For a Profile it reads the active plugins and \
-the Staging tree, builds what the LOD settings say (`raul lod settings`) and keeps the result as one Mod, `Generated \
+the prepared mods, builds what the LOD settings say (`raul lod settings`) and keeps the result as one Mod, `Generated \
 LOD (<Profile>)`, which takes the place of the one before. For files it reads the plugins of --plugins and --plugin \
 from --data and writes to --out; no Instance is touched. It first shows what it will build and how much room that \
 takes, and refuses when there is not enough. A run can take long. It can be stopped, and then the Mod stays as it was and the next run \

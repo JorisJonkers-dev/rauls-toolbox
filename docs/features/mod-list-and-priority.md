@@ -48,7 +48,7 @@ the command refuses (exit 2) unless one of the two is given. An assistant that u
 these commands and cannot apply them.
 
 `list` prints one line per entry: the position (1 is the highest priority), `+` enabled, `-` disabled or `*` for others, the
-name, `(separator)` or `(folder missing)` where it applies, and the categories in brackets, the main one first.
+name, `(group)` or `(folder missing)` where it applies, and the categories in brackets, the main one first.
 
 ## What happens
 

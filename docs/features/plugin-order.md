@@ -37,7 +37,7 @@ the masters it needs that are missing. Every write command takes `--dry-run`.
 - `disable` is refused while an active Plugin has it as a master.
 - `move` is refused for a locked Plugin, for a place that breaks the master order, and for a name not in the Load order.
   `lock` takes a position inside the range after the forced Plugins, and is refused when it would break the master order.
-- A refusal exits 2 and writes nothing; a step that fails is put back (exit 4).
+- A refusal exits 2 and writes nothing; a step that fails is restore (exit 4).
 
 ## Limits and known faults
 

@@ -111,7 +111,7 @@ pub(super) fn lists(
     })
 }
 
-/// What happens to the Staging tree before `plan`, and in words when something does.
+/// What happens to the prepared mods before `plan`, and in words when something does.
 pub(super) fn staging(plan: &RunPlan, again: bool) -> (Staging, Option<String>) {
     if !plan.staging.builds() {
         return (Staging::Leave, None);
@@ -141,7 +141,7 @@ pub struct SaveChange {
 /// What happened around a program.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct Around {
-    /// How many files the Staging tree has, when it was built.
+    /// How many files the prepared mods have, when they were prepared.
     pub staged: Option<u64>,
     /// The backup of the saves that was made before the start, by its id.
     pub backup: Option<String>,
@@ -226,12 +226,16 @@ impl Around {
         };
         let (new, changed) = (saved("added"), saved("modified"));
         if new + changed > 0 {
-            lines.push(format!("saves: {new} new file(s), {changed} changed"));
+            lines.push(format!(
+                "saves: {}, {changed} changed",
+                crate::instance::plural(new, "new file")
+            ));
         }
         if self.collected > 0 {
             lines.push(format!(
-                "{} change(s) of the INIs and the plugin list are in the Profile now",
-                self.collected
+                "{} of the INIs and the plugin list {} in the Profile now",
+                crate::instance::plural(self.collected, "change"),
+                if self.collected == 1 { "is" } else { "are" }
             ));
         }
         lines.extend(self.notes.iter().map(|note| format!("note: {note}")));

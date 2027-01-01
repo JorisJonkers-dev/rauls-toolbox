@@ -25,13 +25,13 @@ raul mods tree --under meshes/roads                      # each path of a folder
 which files in them another source has too:
 
 ```
-1 loose file(s) of the Profile `Default` come from more than one source; the first one named wins
-Better Roads: 3 file(s), wins 1, loses 0
-Tall Walls: 3 file(s), wins 0, loses 1
+1 loose file of the Profile `Default` come from more than one source; the first one named wins
+Better Roads: 3 files, wins 1, loses 0
+Tall Walls: 3 files, wins 0, loses 1
   meshes/roadkit/shared.nif: Better Roads over Tall Walls
-2 archive(s) are loaded, and 1 file(s) in them come from more than one source (from public documentation, ...)
-  Better Roads.bsa of Better Roads: 12 file(s), loaded by plugin Better Roads.esp
-  Tall Walls.bsa of Tall Walls: 7 file(s), loaded by plugin Tall Walls.esp
+2 archives are loaded, and 1 file in them comes from more than one source (from public documentation, ...)
+  Better Roads.bsa of Better Roads: 12 files, loaded by plugin Better Roads.esp
+  Tall Walls.bsa of Tall Walls: 7 files, loaded by plugin Tall Walls.esp
   textures/roadkit/stone.dds: Tall Walls (Tall Walls.bsa) over Better Roads (Better Roads.bsa)
 ```
 
