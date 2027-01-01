@@ -4,6 +4,7 @@
 
 use std::collections::BTreeSet;
 
+use bevy::ecs::schedule::Schedules;
 use nvdata_testkit::plugin_file::{GroupSpec, PluginFile, RecordSpec};
 use nvengine_assets::Layers;
 use nvengine_render::{ModelChanges, PartsOf, SkinModel};
@@ -370,4 +371,31 @@ fn nobody_of_the_old_game_is_looked_up_in_the_next_one() {
     app.insert_resource(game_with(Vec::new(), vec![stands(0x60, 9000.0)]));
     pass(&mut app, 17);
     assert!(!is_known(&app));
+}
+
+/// The hand-written list of who makes people and things finds the steps it names, each in one schedule.
+#[test]
+fn the_list_of_who_makes_finds_the_steps_it_names() {
+    let mut app = app(game_with(Vec::new(), Vec::new()));
+    pass(&mut app, 17);
+    let mut people = Vec::new();
+    let mut things = Vec::new();
+    for (label, schedule) in app.world().resource::<Schedules>().iter() {
+        for (name, _) in LooksPlugin::makers_of_people_in(schedule) {
+            people.push((name, format!("{label:?}")));
+        }
+        for (name, _) in LooksPlugin::makers_of_things_in(schedule) {
+            things.push((name, format!("{label:?}")));
+        }
+    }
+    people.sort_unstable();
+    things.sort_unstable();
+    assert_eq!(
+        people,
+        [
+            ("apply of nvengine-mirror", "Update".to_owned()),
+            ("stand of bystander", "Update".to_owned()),
+        ]
+    );
+    assert_eq!(things, [("apply of nvengine-mirror", "Update".to_owned())]);
 }

@@ -310,6 +310,10 @@ fn surface_steps() {
         ),
         ("light in the air adds its number", surfaces::beams),
         ("a thing is mixed with what is behind it", surfaces::mixing),
+        (
+            "a mark lies on what is under it without flicker",
+            surfaces::decals,
+        ),
         ("textures come in portions", pages::portions),
         (
             "600 textures of 600 sizes are one list and a draw or two",

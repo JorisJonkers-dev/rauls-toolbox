@@ -14,18 +14,27 @@ mod saltwell;
 #[path = "../examples/first_walk/walk.rs"]
 mod walk;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet, VecDeque};
 
 use bevy::app::App;
-use bevy::ecs::schedule::{MultiThreadedExecutor, Schedules, SingleThreadedExecutor};
+use bevy::ecs::component::ComponentId;
+use bevy::ecs::entity::Entity;
+use bevy::ecs::schedule::graph::{Dag, Direction};
+use bevy::ecs::schedule::{
+    MultiThreadedExecutor, NodeId, Schedule, Schedules, SingleThreadedExecutor, SystemKey,
+};
+use bevy::ecs::system::SystemAccess;
 use bevy::ecs::world::Mut;
 use bevy::input::keyboard::KeyCode;
 use bevy::math::Vec3;
 use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow, Window};
+use nvdata_resolve::FormId;
 use nvdata_testkit::TempDir;
+use nvengine_actors::{Bystanders, LooksPlugin, Person, PersonMirror};
 use nvengine_app::{Names, Notes};
 use nvengine_input::send;
 use nvengine_loop::{RunningGame, Saves};
+use nvengine_mirror::{MirrorIndices, RowHistory};
 use nvengine_testkit::places::village::{
     ASKED, CLAPPER, COIN, DONE, FOUND, ODO, QUEST, REWARD, TESSA, Village, talk,
 };
@@ -33,7 +42,7 @@ use nvengine_testkit::places::{Place as _, Size};
 use nvengine_ui::screens::{conversation, pause, start, wrist};
 use nvengine_ui::{ENGLISH, Moon, When};
 use nvengine_ui_bevy::{LoadingScreen, Menus, Playing, Wrist};
-use nvengine_world::CameraSpace;
+use nvengine_world::{CameraSpace, PlacedReference};
 use nvsim_actors::commands::renumber;
 use nvsim_actors::stores::players::{PLAYERS, body_of};
 use nvsim_actors::{ActorCommand, CharacterId};
@@ -353,6 +362,312 @@ fn whoever_has_to_do_with_the_game_has_a_fixed_turn_in_a_frame() {
         free.is_empty(),
         "no order, and the names are there with the feature `systems`: {free:#?}"
     );
+}
+
+/// Every node reachable from `from`, where a set node stands for its members and a member
+/// inherits the edges of its sets, as `ScheduleGraph::build_schedule` flattens them.
+fn reachable(schedule: &Schedule, from: NodeId) -> HashSet<NodeId> {
+    let dependency = schedule.graph().dependency();
+    let hierarchy = schedule.graph().hierarchy();
+    // The members of a set, transitively.
+    let members = |set: NodeId, hierarchy: &Dag<NodeId>| {
+        let mut out = HashSet::new();
+        let mut queue = VecDeque::from([set]);
+        while let Some(node) = queue.pop_front() {
+            for child in hierarchy.neighbors(node) {
+                if out.insert(child) {
+                    queue.push_back(child);
+                }
+            }
+        }
+        out
+    };
+    // The sets a system belongs to, transitively.
+    let sets_of = |system: NodeId, hierarchy: &Dag<NodeId>| {
+        let mut out = HashSet::new();
+        let mut queue = VecDeque::from([system]);
+        while let Some(node) = queue.pop_front() {
+            for parent in hierarchy.neighbors_directed(node, Direction::Incoming) {
+                if out.insert(parent) {
+                    queue.push_back(parent);
+                }
+            }
+        }
+        out
+    };
+    let mut seen = HashSet::new();
+    let mut queue = VecDeque::from([from]);
+    while let Some(node) = queue.pop_front() {
+        if !seen.insert(node) {
+            continue;
+        }
+        for next in dependency.neighbors(node) {
+            queue.push_back(next);
+        }
+        if node.is_system() {
+            // A member inherits the dependency edges of its sets.
+            for set in sets_of(node, hierarchy) {
+                for next in dependency.neighbors(set) {
+                    queue.push_back(next);
+                }
+            }
+        } else {
+            // A set stands for its members.
+            for member in members(node, hierarchy) {
+                queue.push_back(member);
+            }
+        }
+    }
+    seen
+}
+
+/// A step that makes or takes away people or things has an order with every step that looks for them,
+/// in one schedule or the other way round. Bevy cannot see the makers, because making or taking away an
+/// entity goes through `Commands`, which say nothing: the list of them is written by hand in
+/// `nvengine-actors`, and the readers are derived from what the steps say they read. A step that takes
+/// the whole world is left out, as in the test above. Marks on the ground are no entities: they live in
+/// `Place`, whose conflicts Bevy sees already.
+#[test]
+fn whoever_makes_or_takes_away_has_an_order_with_whoever_looks_for_them() {
+    let home = TempDir::new("walk-makers");
+    let (mut hands, _village) = begin(&home);
+    let world = hands.app.world_mut();
+    let people = world.register_component::<Person>();
+    let things = world.register_component::<PlacedReference>();
+    let mut free = Vec::new();
+    let mut checked = 0;
+    for (label, schedule) in world.resource::<Schedules>().iter() {
+        let Ok(steps) = schedule.systems_with_access() else {
+            continue;
+        };
+        let steps: Vec<_> = steps.collect();
+        let names: HashMap<_, _> = steps
+            .iter()
+            .map(|(key, step)| (*key, step.system().name().to_string()))
+            .collect();
+        // The readers of a kind, from what the steps say they read.
+        let readers = |component: ComponentId| -> Vec<SystemKey> {
+            steps
+                .iter()
+                .filter_map(|(key, step)| {
+                    let SystemAccess::Shared(access) = step.access() else {
+                        return None;
+                    };
+                    access.combined_access().has_read(component).then_some(*key)
+                })
+                .collect()
+        };
+        for (component, makers) in [
+            (people, LooksPlugin::makers_of_people_in(schedule)),
+            (things, LooksPlugin::makers_of_things_in(schedule)),
+        ] {
+            for (name, maker) in &makers {
+                for reader in readers(component) {
+                    if *maker == reader {
+                        continue;
+                    }
+                    checked += 1;
+                    let forward = reachable(schedule, NodeId::System(*maker))
+                        .contains(&NodeId::System(reader));
+                    let backward = reachable(schedule, NodeId::System(reader))
+                        .contains(&NodeId::System(*maker));
+                    if !forward && !backward {
+                        free.push(format!("{label:?}: {name} and {}", names[&reader]));
+                    }
+                }
+            }
+        }
+    }
+    assert!(checked > 0, "no pair of a maker and a reader was checked");
+    assert!(
+        free.is_empty(),
+        "no order, and the names are there with the feature `systems`: {free:#?}"
+    );
+}
+
+/// The kind of entity that a step can make or take away.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+enum Kind {
+    /// A person, shown by `Person`.
+    People,
+    /// A thing, shown by `PlacedReference`.
+    Things,
+}
+
+/// The step of the hand-written list that made an entity, as far as the world says.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+enum Maker {
+    /// `apply` of `nvengine-mirror`, through the mirror that shows the form.
+    Apply,
+    /// `stand` of `bystander`, for a bystander who is near.
+    Stand,
+}
+
+/// The entities of one frame, by kind: the form each shows and the step of the list that made it.
+struct Seen {
+    /// The people, by entity.
+    people: HashMap<Entity, (FormId, Option<Maker>)>,
+    /// The things, by entity.
+    things: HashMap<Entity, (FormId, Option<Maker>)>,
+}
+
+/// The entities of people and of things now, and the step of the list that made each, as far as the
+/// world says. What is learned is kept in `known`, also for an entity that lingers after its game went.
+fn snapshot(hands: &mut Hands, known: &mut HashMap<Entity, Maker>) -> Seen {
+    let world = hands.app.world_mut();
+    let mut people = HashMap::new();
+    let mut query = world.query::<(Entity, &Person)>();
+    for (entity, Person(id)) in query.iter(world) {
+        people.insert(entity, (*id, None));
+    }
+    let mut things = HashMap::new();
+    let mut query = world.query::<(Entity, &PlacedReference)>();
+    for (entity, placed) in query.iter(world) {
+        things.insert(entity, (placed.id, None));
+    }
+    let persons = world.resource::<RowHistory<PersonMirror>>();
+    let bystanders = world.resource::<Bystanders>();
+    let index = world.resource::<MirrorIndices>();
+    // Two entities that show one person are neither of them whom the list names.
+    let mut counts: HashMap<FormId, usize> = HashMap::new();
+    for (id, _) in people.values() {
+        *counts.entry(*id).or_default() += 1;
+    }
+    for (id, maker) in people.values_mut() {
+        *maker = if counts[id] > 1 {
+            None
+        } else if persons.current(*id).is_some() {
+            // The mirror of the people shows everybody who has a row.
+            Some(Maker::Apply)
+        } else if bystanders.row(*id).is_some() {
+            // A bystander who is near has an entity from `stand`.
+            Some(Maker::Stand)
+        } else {
+            None
+        };
+    }
+    for (entity, (id, maker)) in &mut things {
+        // The index has the entity of a reference of the game that runs. One that lingers of an older
+        // game is known from an earlier frame.
+        *maker = (index.entity(*id) == Some(*entity)).then_some(Maker::Apply);
+    }
+    for map in [&people, &things] {
+        for (entity, (_, maker)) in map {
+            if let Some(maker) = maker {
+                known.insert(*entity, *maker);
+            }
+        }
+    }
+    Seen { people, things }
+}
+
+/// Counts what came and went between two frames, by kind and by the step of the list that made the
+/// entity. What moved by no step in the list goes into `free`, with the words of what moved.
+fn tally(
+    before: &Seen,
+    after: &Seen,
+    known: &HashMap<Entity, Maker>,
+    counts: &mut HashMap<(Kind, Maker), usize>,
+    free: &mut Vec<String>,
+) {
+    for (kind, one, other) in [
+        (Kind::People, &before.people, &after.people),
+        (Kind::Things, &before.things, &after.things),
+    ] {
+        let what = match kind {
+            Kind::People => "a person",
+            Kind::Things => "a thing",
+        };
+        for (entity, (id, maker)) in other {
+            if one.contains_key(entity) {
+                continue;
+            }
+            match maker {
+                Some(maker) => *counts.entry((kind, *maker)).or_default() += 1,
+                None => free.push(format!(
+                    "{what} came, showing {id:?}, by no step in the list"
+                )),
+            }
+        }
+        for (entity, (id, maker)) in one {
+            if other.contains_key(entity) {
+                continue;
+            }
+            match (*maker).or(known.get(entity).copied()) {
+                Some(maker) => *counts.entry((kind, maker)).or_default() += 1,
+                None => free.push(format!(
+                    "{what} went, showing {id:?}, by no step in the list"
+                )),
+            }
+        }
+    }
+}
+
+/// Nothing comes or goes in the frames of a load by a step that is not in the hand-written list: every
+/// person and every thing that appears or disappears is made or taken away by `stand` of `bystander` or
+/// by `apply` of `nvengine-mirror`. The frames of a quick load are watched one by one, because that is
+/// when a game ends and another one begins.
+#[test]
+fn nothing_comes_or_goes_by_a_step_that_is_not_in_the_list() {
+    let home = TempDir::new("walk-comings");
+    let (mut hands, _village) = begin(&home);
+    walk::begins(&mut hands, "new-game");
+    // Near somebody, so that `stand` has bystanders to make and to take away.
+    hands.walks_to(TESSA.feet + Vec3::new(0.3, 0.0, 1.8));
+    uses_key(&mut hands, KeyCode::F5);
+    let mut known = HashMap::new();
+    let mut counts = HashMap::new();
+    let mut free = Vec::new();
+    let mut before = snapshot(&mut hands, &mut known);
+    hands.presses(KeyCode::F9);
+    let mut after = snapshot(&mut hands, &mut known);
+    tally(&before, &after, &known, &mut counts, &mut free);
+    let is_loading = |app: &App| app.world().resource::<LoadingScreen>().is_there();
+    let (mut saw_loading, mut quiet) = (false, 0);
+    for _ in 0..400 {
+        before = after;
+        hands.waits(1);
+        after = snapshot(&mut hands, &mut known);
+        tally(&before, &after, &known, &mut counts, &mut free);
+        if is_loading(&hands.app) {
+            saw_loading = true;
+            quiet = 0;
+        } else if saw_loading {
+            quiet += 1;
+            if quiet >= 30 {
+                break;
+            }
+        }
+    }
+    assert!(saw_loading, "the quick load never came");
+    assert!(free.is_empty(), "by no step in the list: {free:#?}");
+    let moved = |kind: Kind| {
+        counts
+            .iter()
+            .filter(|((one, _), _)| *one == kind)
+            .map(|(_, how_many)| how_many)
+            .sum::<usize>()
+    };
+    assert!(
+        moved(Kind::People) > 0,
+        "no person came or went in the frames that were watched"
+    );
+    assert!(
+        moved(Kind::Things) > 0,
+        "no thing came or went in the frames that were watched"
+    );
+    let by = |maker: Maker| {
+        counts
+            .iter()
+            .filter(|((_, one), _)| *one == maker)
+            .map(|(_, how_many)| how_many)
+            .sum::<usize>()
+    };
+    assert!(
+        by(Maker::Apply) > 0,
+        "the mirrors made and took away nothing"
+    );
+    assert!(by(Maker::Stand) > 0, "`stand` made and took away nobody");
 }
 
 #[test]

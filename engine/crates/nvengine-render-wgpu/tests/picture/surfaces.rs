@@ -49,6 +49,7 @@ const SLOT: u32 = 6;
 const ROOM: u32 = 1;
 const LEANING: u32 = 0x10;
 const MATERIALS: u32 = 0x11;
+const DECALS: u32 = 0x12;
 
 /// How far it is from one tile to the next in metres, and half of the side of one.
 const STEP: f32 = 1.0;
@@ -88,6 +89,8 @@ const SHEET: Vec3 = Vec3::ZERO;
 const TURNED: Vec3 = Vec3::new(40.0, 0.0, 0.0);
 /// Where the tiles are whose material differs.
 const DIFFERENT: Vec3 = Vec3::new(-40.0, 0.0, 0.0);
+/// Where the marks are that lie on other things at the same place.
+const MARKS: Vec3 = Vec3::new(-40.0, 0.0, 40.0);
 
 /// The middle of a tile, from where the sheet is.
 fn middle(row: usize, column: usize) -> Vec3 {
@@ -377,16 +380,71 @@ impl Mixed {
     }
 }
 
+/// A tile without light at this place, with this colour on its corners and these flags of its shader. A mark goes over the
+/// other diagonal than the tile under it, with the same side up, so that the two do not have the same depth in one pixel.
+fn mark(at: Vec3, colour: [f32; 4], flags: &[ShaderFlag], is_decal: bool) -> ModelPart {
+    let mut part = ROWS[0].tile(at, &[""]);
+    let shader = Shader::default();
+    let flags = flags.iter().fold(shader.flags, |all, flag| all.with(*flag));
+    let shader = Shader {
+        flags,
+        kind: ShaderKind::NoLighting(Edges(3), ALIKE),
+        ..shader
+    };
+    if is_decal {
+        part.triangles = vec![[0, 3, 1], [1, 3, 2]];
+    }
+    ModelPart {
+        surface: Some(Surface {
+            shader: Some(shader),
+            ..Surface::default()
+        }),
+        unlit: true,
+        colours: Some(vec![colour; 4]),
+        ..part
+    }
+}
+
+/// The colours of the marks and of the tiles under them, as a file stores them.
+const MARK_COLOUR: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
+const UNDER_COLOUR: [f32; 4] = [0.0, 0.0, 1.0, 1.0];
+
+/// Where the pairs of a tile and a mark over it are, from the place of their model.
+fn mark_at(column: usize) -> Vec3 {
+    #[allow(clippy::cast_precision_loss, reason = "there are a few of them")]
+    let column = column as f32;
+    Vec3::new(column, 0.0, 0.0) * STEP * 2.0
+}
+
+/// The tiles under the marks, and the marks themselves: one with the flag of a decal, and one with the flag of a dynamic
+/// decal.
+fn marks() -> Vec<ModelPart> {
+    let pairs: [&[ShaderFlag]; 2] = [&[ShaderFlag::DECAL], &[ShaderFlag::DYNAMIC_DECAL]];
+    pairs
+        .into_iter()
+        .enumerate()
+        .flat_map(|(column, flags)| {
+            let at = mark_at(column);
+            [
+                mark(at, UNDER_COLOUR, &[], false),
+                mark(at, MARK_COLOUR, flags, true),
+            ]
+        })
+        .collect()
+}
+
 /// The plugin with the room.
 pub fn plugin() -> PluginFile {
     let models = [
         object(LEANING).sub(b"MODL", b"made\\leaning.nif\0"),
         object(MATERIALS).sub(b"MODL", b"made\\materials.nif\0"),
+        object(DECALS).sub(b"MODL", b"made\\decals.nif\0"),
     ];
     let things = vec![
         thing(0x100, LEANING, SHEET, [0.0; 3], 1.0),
         thing(0x101, LEANING, TURNED, [0.0, 0.0, 180.0], 1.0),
         thing(0x102, MATERIALS, DIFFERENT, [0.0; 3], 1.0),
+        thing(0x103, DECALS, MARKS, [0.0; 3], 1.0),
     ];
     let room = RecordSpec::new(b"CELL", ROOM).sub(b"DATA", &[1]);
     PluginFile::new()
@@ -461,6 +519,7 @@ pub fn files() -> Vec<(String, Vec<u8>)> {
     vec![
         model("leaning", leaning.chain(smooth).chain(grey).collect()),
         model("materials", different.chain(mixed).collect()),
+        model("decals", marks()),
         texture("red", 0xffff_0000),
         texture("grey", 0xff80_8080),
         texture("clear", 0x80ff_8000),
@@ -849,4 +908,40 @@ pub fn mixing(shown: &mut Shown) {
             eye.insert(Hdr);
         });
     });
+}
+
+/// A mark lies on what is under it at the same place and is seen there without flicker, by the flag of its file: claim C48 of
+/// `specs/nif/surfaces.md`, a `[hypothesis]`. The mark is red and the tile under it is blue, so the colour says which of the
+/// two won in a pixel. The two go over different diagonals, and the points are beside those, where their depths differ; from
+/// the side, where the difference grows, a mark without its bias would lose some of them.
+pub fn decals(shown: &mut Shown) {
+    let target = MARKS + Vec3::new(1.0, 0.0, 0.0);
+    let spots = [
+        Vec3::new(0.2, 0.0, 0.0),
+        Vec3::new(-0.2, 0.0, 0.0),
+        Vec3::new(0.0, 0.0, 0.2),
+        Vec3::new(0.0, 0.0, -0.2),
+    ];
+    for offset in [Vec3::new(0.0, 2.0, 6.0), Vec3::new(0.0, 6.0, 2.0)] {
+        let camera = CameraState {
+            place: target + offset,
+            rotation: Transform::default()
+                .looking_to(-offset.normalize(), Vec3::Y)
+                .rotation,
+            field_of_view: 0.7,
+        };
+        in_the_dark(shown, room(), camera, |shown| {
+            let picture = shown.picture();
+            for column in 0..2 {
+                for spot in spots {
+                    let at = MARKS + mark_at(column) + spot;
+                    let seen = light_at(&picture, &camera, at);
+                    assert!(
+                        seen.x > 0.3 && seen.x > 3.0 * seen.z,
+                        "{column} at {spot} from {offset}: {seen}"
+                    );
+                }
+            }
+        });
+    }
 }

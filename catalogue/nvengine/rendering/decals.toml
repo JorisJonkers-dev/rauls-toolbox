@@ -14,8 +14,9 @@ notes = "Original: size, depth, shine and direction come from the impact data of
 [[item]]
 id = "marks_in_models"
 title = "Draws posters, dirt and stains of a model without flicker"
-status = "missing"
-notes = "Original: a flag marks shapes that lie flat on another one [documented] NifTools nif.xml. Needs: rendering.materials.transparency."
+status = "partial"
+notes = "Original: a flag marks shapes that lie flat on another one [documented] NifTools nif.xml. Built: a part with one of the three flags is pulled towards the eye in the depth of the card, so that it wins against what it lies on at the same place without flicker (specs/nif/surfaces.md C48, a [hypothesis]). Missing: a comparison with the original. Needs: rendering.materials.transparency."
+evidence = ["engine/crates/nvengine-render-wgpu/tests/picture/surfaces.rs#pub fn decals"]
 
 [[item]]
 id = "mark_limit"

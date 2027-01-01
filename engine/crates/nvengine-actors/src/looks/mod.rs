@@ -13,17 +13,18 @@ mod names;
 #[cfg(test)]
 mod tests;
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::any::TypeId;
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::sync::Arc;
 
 use bevy::app::{App, Plugin, Update};
 use bevy::ecs::resource::Resource;
-use bevy::ecs::schedule::IntoScheduleConfigs;
-use bevy::ecs::system::{Query, Res, ResMut, SystemParam};
+use bevy::ecs::schedule::{IntoScheduleConfigs, NodeId, Schedule, SystemKey, SystemSet};
+use bevy::ecs::system::{IntoSystem, Query, Res, ResMut, System, SystemParam};
 use nvdata_resolve::FormId;
 use nvengine_assets::{AssetSource, GameFiles};
 use nvengine_loop::{Deltas, RunningGame, Stage, follow};
-use nvengine_mirror::RowHistory;
+use nvengine_mirror::{ApplySystems, RowHistory};
 use nvengine_world::ReferenceMirror;
 use nvsim_core::Forms;
 use nvsim_world::rows::reference::ReferenceRow;
@@ -138,5 +139,80 @@ impl Plugin for LooksPlugin {
                 Update,
                 look_up.after(Stage::Mirror).after(stand).before(ask),
             );
+    }
+}
+
+/// The type of the system that a function becomes, to find that system again in a schedule.
+fn system_type_of<M>(system: impl IntoSystem<(), (), M>) -> TypeId {
+    IntoSystem::into_system(system).system_type()
+}
+
+/// The systems that are members of this set, also through the sets inside it.
+fn members_of(schedule: &Schedule, set: &impl SystemSet) -> Vec<SystemKey> {
+    let Some(key) = schedule.graph().system_sets.get_key(set.intern()) else {
+        return Vec::new();
+    };
+    let hierarchy = schedule.graph().hierarchy();
+    let mut members = Vec::new();
+    let mut seen = HashSet::new();
+    let mut queue = VecDeque::from([NodeId::Set(key)]);
+    while let Some(node) = queue.pop_front() {
+        if !seen.insert(node) {
+            continue;
+        }
+        for child in hierarchy.neighbors(node) {
+            if let Some(system) = child.as_system() {
+                members.push(system);
+            }
+            queue.push_back(child);
+        }
+    }
+    members
+}
+
+impl LooksPlugin {
+    /// The steps that make or take away people in this schedule, by the name the list gives them.
+    ///
+    /// Bevy orders steps by what they say they read and write, and making or taking away an entity goes
+    /// through `Commands`, which say nothing. Bevy therefore cannot know who makes people, so the list is
+    /// written by hand here, with the reason for each entry.
+    ///
+    /// - `stand` of `bystander` spawns the entity of everybody who comes near, and despawns it when they
+    ///   go away or a new game begins. It is found by the type of its function, which no other step has.
+    /// - `apply` of `nvengine-mirror` makes and takes away the entities of every mirror, among them those
+    ///   of `PersonMirror`, which shows the people who have a row. It takes the whole world, so Bevy sees
+    ///   what it touches, but no edge orders it with a reader. It is found as the member of
+    ///   [`ApplySystems`].
+    ///
+    /// The names are for the messages of a test. Unlike the names Bevy gives, they are there also without
+    /// the feature `systems`.
+    #[must_use]
+    pub fn makers_of_people_in(schedule: &Schedule) -> Vec<(&'static str, SystemKey)> {
+        let mut makers: Vec<(&'static str, SystemKey)> = members_of(schedule, &ApplySystems)
+            .into_iter()
+            .map(|member| ("apply of nvengine-mirror", member))
+            .collect();
+        let of_stand = system_type_of(stand);
+        if let Ok(steps) = schedule.systems() {
+            for (key, step) in steps {
+                if step.system_type() == of_stand {
+                    makers.push(("stand of bystander", key));
+                }
+            }
+        }
+        makers
+    }
+
+    /// The steps that make or take away things in this schedule, by the name the list gives them.
+    ///
+    /// - `apply` of `nvengine-mirror` makes and takes away the entities of `ReferenceMirror`, which shows
+    ///   the placed references. No other step spawns or despawns one: `stand` of `bystander` makes only
+    ///   people. See [`LooksPlugin::makers_of_people_in`] for why the list is written by hand.
+    #[must_use]
+    pub fn makers_of_things_in(schedule: &Schedule) -> Vec<(&'static str, SystemKey)> {
+        members_of(schedule, &ApplySystems)
+            .into_iter()
+            .map(|member| ("apply of nvengine-mirror", member))
+            .collect()
     }
 }

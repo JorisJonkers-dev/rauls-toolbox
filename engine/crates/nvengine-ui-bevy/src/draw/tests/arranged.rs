@@ -67,6 +67,7 @@ fn open_with(playing: Playing, size: [u32; 2], percent: i64, look: &str, screen:
                 played,
                 None,
                 false,
+                None,
                 &crate::OptionPreview::default(),
             );
             menus(&mut laid, menu);

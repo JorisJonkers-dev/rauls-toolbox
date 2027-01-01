@@ -30,6 +30,7 @@ nvengine-assets = { path = "../nvengine-assets" }
 nvengine-audio = { path = "../nvengine-audio" }
 nvengine-extenders = { path = "../nvengine-extenders" }
 nvengine-input = { path = "../nvengine-input" }
+nvengine-looks = { path = "../nvengine-looks" }
 nvengine-loop = { path = "../nvengine-loop" }
 nvengine-mirror = { path = "../nvengine-mirror" }
 nvengine-places = { path = "../nvengine-places" }
@@ -42,6 +43,7 @@ nvengine-ui-bevy = { path = "../nvengine-ui-bevy" }
 nvengine-wgpu-far = { path = "../nvengine-wgpu-far" }
 nvengine-wgpu-particles = { path = "../nvengine-wgpu-particles" }
 nvengine-wgpu-plants = { path = "../nvengine-wgpu-plants" }
+nvengine-wgpu-screen = { path = "../nvengine-wgpu-screen" }
 nvengine-wgpu-water = { path = "../nvengine-wgpu-water" }
 nvengine-world = { path = "../nvengine-world" }
 nvplay-contract = { path = "../../../crates/nvplay-contract" }
@@ -69,10 +71,7 @@ nvdata-nif = { path = "../../../crates/nvdata-nif" }
 nvdata-testkit = { path = "../../../crates/nvdata-testkit" }
 nvdiag-contract = { path = "../../../crates/nvdiag-contract" }
 nvdiag-core = { path = "../../../crates/nvdiag-core" }
-nvengine-looks = { path = "../nvengine-looks" }
 nvengine-testkit = { path = "../nvengine-testkit" }
-# The looks and the effects, which the example adds by itself until the engine does.
-nvengine-wgpu-screen = { path = "../nvengine-wgpu-screen" }
 nvsim-testkit = { path = "../../../crates/nvsim-testkit" }
 nvsim-weather = { path = "../../../crates/nvsim-weather" }
 serde.workspace = true

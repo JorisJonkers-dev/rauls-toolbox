@@ -13,8 +13,9 @@ you can switch on. What it draws today is shown by [a first picture](engine-firs
 a world that code makes up.
 
 The two looks, the four steps of quality, the key that compares them and the clock for each effect are
-there. No effect is, so today both looks show the same picture. That is why this page has no picture of
-the two side by side: it comes with the first effects.
+there, and every program of the engine that draws a picture has them. No effect is, so today both looks
+show the same picture. That is why this page has no picture of the two side by side: it comes with the
+first effects.
 
 [The progress page for the picture](https://jorisjonkers-dev.github.io/rauls-toolbox/progress/engine/rendering/)
 has a bar for each group below and a line for each feature, and
@@ -36,7 +37,8 @@ too. They are counted anew with every change.
 
 ## How to use it
 
-No program of the engine that you can play has it yet. When one does, two settings choose the picture:
+Every program of the engine that draws a picture has the two looks; a program without one has none of it. Two
+settings choose the picture:
 
 | Setting | Values | Default | A new value counts |
 | --- | --- | --- | --- |
@@ -69,7 +71,8 @@ setting with its value, such as `graphics.preset=low`, changes that one.
 
 Every effect that is on has the time that your graphics card takes for it in one picture, such as
 `0.42 ms`. The card measures it by itself, and the number is the average of the last 120 pictures in which
-the effect was drawn. It will stand beside the switch on the page of settings.
+the effect was drawn. It stands beside the switch on the page of settings. What was measured before a change
+of the quality does not count after it, because the same pass may be drawn another way then.
 
 It says `not measured` when there is no number: your driver has no clock for it, as on every Mac, the
 effect is drawn together with something else, it was switched on a moment ago, or there is nothing of it
@@ -102,8 +105,8 @@ is in the logs of a [bug report](bug-report.md) too.
 
 ## Limits and known faults
 
-- Nothing of this page can be tried with a game today.
-- The page of settings does not show the times yet.
+- Nothing of this page can be tried with a game today: the made-up village of the engine's own example is
+  what shows it, and a game needs its files.
 - The upscalers of the makers of graphics cards are not planned for now. The one of the engine works
   on every card.
 - A screen with HDR is not used yet.
