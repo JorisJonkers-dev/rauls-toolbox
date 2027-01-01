@@ -3,7 +3,7 @@ import type { Feature } from './data'
 import assert from 'node:assert/strict'
 import { it } from 'node:test'
 import { parts, to } from './route'
-import { day, describe, hints, inOrder, percent, plainTitle, size, stageOf } from './words'
+import { day, describe, forPlayers, hints, inOrder, percent, plain, plainTitle, size, stageOf } from './words'
 
 function feature(more: Partial<Feature>): Feature {
   return {
@@ -90,4 +90,19 @@ it('days and sizes are for people', () => {
   assert.equal(size(999), '999 bytes')
   assert.equal(size(12_345_678), '12.3 MB')
   assert.equal(size(456_000_000), '456 MB')
+})
+
+it('the summary of a feature page loses its command and starts with a capital', () => {
+  assert.equal(plain(forPlayers([
+    'see the menus (',
+    { is: 'code', text: 'cargo run' },
+    ').',
+  ])), 'See the menus.')
+  assert.equal(plain(forPlayers(['lakes move.'])), 'Lakes move.')
+  assert.equal(plain(forPlayers([
+    'press ',
+    { is: 'code', text: 'E' },
+    ' (twice).',
+  ])), 'Press E (twice).')
+  assert.deepEqual(forPlayers([]), [])
 })

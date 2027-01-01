@@ -6,10 +6,12 @@
    takes the made-up data and the made-up guide of this package. Both take the demo that `--mode demo` built before. */
 import type { Plugin } from 'vite'
 import type { Progress, Release, Roadmap, SiteData } from '../src/site/data'
+import type { Picture } from '../src/site/pictures'
 import { cpSync, existsSync, globSync, readFileSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import process from 'node:process'
 import { DATA_ID } from '../src/site/data.ts'
+import { COMPARES, file, HERO, ROWS, widths } from '../src/site/pictures.ts'
 import { guide, notes } from './guide.ts'
 
 const ROOT = new URL('..', import.meta.url).pathname
@@ -75,6 +77,33 @@ export function inPage(value: unknown): string {
   return JSON.stringify(value).replaceAll('<', '\\u003c')
 }
 
+const inHtml = (text: string): string => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;')
+
+function image(picture: Picture): string {
+  const set = widths(picture).map((width) => `${file(picture.name, width)} ${width}w`).join(', ')
+  return `<img src="${file(picture.name, picture.width)}" srcset="${set}" sizes="(max-width: 1120px) 100vw, 1080px" `
+    + `width="${picture.width}" height="${picture.height}" alt="${inHtml(picture.alt)}" loading="lazy">`
+}
+
+const figure = (images: string, says: string): string => `<figure>${images}<figcaption>${inHtml(says)}</figcaption></figure>`
+
+/* the pictures of the engine for a visitor without scripts: the two states of an option one above the other */
+export function plainPictures(): string {
+  return [
+    '<div class="s-plain">',
+    '<h2>Pictures of the engine</h2>',
+    '<p>The engine of this project draws them from worlds that code makes up. Nothing of a game is in them. '
+    + 'Who made the moon, the stars and the photographs in them: see notices/ in the project.</p>',
+    figure(image(HERO), HERO.says),
+    ...COMPARES.map((one) => figure(image(one.off) + image(one.on), `${one.title}: first ${one.off.label}, then ${one.on.label}. ${one.says}`)),
+    ...ROWS.flatMap((row) => [
+      `<h2>${inHtml(row.title)}</h2>`,
+      ...row.shots.map((shot) => figure(image(shot), shot.says)),
+    ]),
+    '</div>',
+  ].join('\n')
+}
+
 export function site(mode: string): Plugin[] {
   if (mode !== 'site' && mode !== 'site-example') return []
   const real = mode === 'site'
@@ -112,6 +141,11 @@ export function site(mode: string): Plugin[] {
             attrs: { type: 'application/json', id: DATA_ID },
             children: data,
             injectTo: 'body-prepend' as const,
+          },
+          {
+            tag: 'noscript',
+            children: plainPictures(),
+            injectTo: 'body' as const,
           },
         ]
       },
