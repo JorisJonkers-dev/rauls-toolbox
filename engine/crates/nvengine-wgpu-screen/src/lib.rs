@@ -6,7 +6,8 @@
 //! seam, and nothing else of the engine. There is none yet; the README says what a folder brings.
 //!
 //! A folder says for each [`Effect`] which passes it draws and what it needs of the camera. From that this crate equips the
-//! camera, and tells [`Costs`](nvengine_looks::Costs) how long the graphics card takes.
+//! camera, and tells [`Costs`](nvengine_looks::Costs) how long the graphics card takes. The card writes the times down only
+//! when a program asks for them with [`PassTimesPlugin`], because they cost a little in every frame.
 //!
 //! [`ScreenPlugins`] is this crate's one plugin group. It comes after the plugins of the backend, which mark the camera
 //! and bring the seam.
@@ -28,7 +29,8 @@ pub use measure::{Effect, add_folder};
 
 include!(concat!(env!("OUT_DIR"), "/folders.rs"));
 
-/// Adds every folder, gives the camera what they need, and measures what each of them costs.
+/// Adds every folder, gives the camera what they need, and tells [`Costs`](nvengine_looks::Costs) what each of them costs
+/// of the times that [`PassTimesPlugin`] makes the card write down.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct ScreenPlugin;
 
@@ -37,9 +39,6 @@ impl Plugin for ScreenPlugin {
         if !app.is_plugin_added::<DiagnosticsPlugin>() {
             app.add_plugins(DiagnosticsPlugin);
         }
-        if !app.is_plugin_added::<RenderDiagnosticsPlugin>() {
-            app.add_plugins(RenderDiagnosticsPlugin);
-        }
         app.init_resource::<Costs>()
             .init_resource::<measure::Folders>()
             .init_resource::<CameraNeeds>()
@@ -47,9 +46,33 @@ impl Plugin for ScreenPlugin {
                 Update,
                 camera::lend.after(Stage::Present).before(PartSystems),
             )
-            .add_systems(Last, measure::measure);
+            .add_systems(
+                Last,
+                (measure::warn_of_the_same_name_twice, measure::measure).chain(),
+            );
         for (name, effects) in register(app) {
             add_folder(app, name, effects);
+        }
+    }
+}
+
+/// Makes the graphics card write down the time of every pass in every frame, through the recorder of Bevy. Nothing else
+/// measures, and a page that shows the times says `not measured` without it.
+///
+/// Nothing is written down unless somebody looks: the times cost a little on the card in every frame, also when nobody
+/// reads them, and a player who never opens the page of settings should not pay for it. Bevy cannot switch its recorder
+/// off and on again while the program runs, so this is asked for before the program starts. A bench or a tool that wants
+/// the times adds this plugin; a program of a player does not.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct PassTimesPlugin;
+
+impl Plugin for PassTimesPlugin {
+    fn build(&self, app: &mut App) {
+        if !app.is_plugin_added::<DiagnosticsPlugin>() {
+            app.add_plugins(DiagnosticsPlugin);
+        }
+        if !app.is_plugin_added::<RenderDiagnosticsPlugin>() {
+            app.add_plugins(RenderDiagnosticsPlugin);
         }
     }
 }

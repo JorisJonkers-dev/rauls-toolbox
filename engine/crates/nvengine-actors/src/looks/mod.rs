@@ -13,18 +13,28 @@ mod names;
 #[cfg(test)]
 mod tests;
 
-use std::any::TypeId;
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
+
+#[cfg(any(test, feature = "testkit"))]
+use std::any::TypeId;
+#[cfg(any(test, feature = "testkit"))]
+use std::collections::{HashSet, VecDeque};
 
 use bevy::app::{App, Plugin, Update};
 use bevy::ecs::resource::Resource;
-use bevy::ecs::schedule::{IntoScheduleConfigs, NodeId, Schedule, SystemKey, SystemSet};
-use bevy::ecs::system::{IntoSystem, Query, Res, ResMut, System, SystemParam};
+use bevy::ecs::schedule::IntoScheduleConfigs;
+#[cfg(any(test, feature = "testkit"))]
+use bevy::ecs::schedule::{NodeId, Schedule, SystemKey, SystemSet};
+#[cfg(any(test, feature = "testkit"))]
+use bevy::ecs::system::{IntoSystem, System};
+use bevy::ecs::system::{Query, Res, ResMut, SystemParam};
 use nvdata_resolve::FormId;
 use nvengine_assets::{AssetSource, GameFiles};
 use nvengine_loop::{Deltas, RunningGame, Stage, follow};
-use nvengine_mirror::{ApplySystems, RowHistory};
+#[cfg(any(test, feature = "testkit"))]
+use nvengine_mirror::ApplySystems;
+use nvengine_mirror::RowHistory;
 use nvengine_world::ReferenceMirror;
 use nvsim_core::Forms;
 use nvsim_world::rows::reference::ReferenceRow;
@@ -143,11 +153,13 @@ impl Plugin for LooksPlugin {
 }
 
 /// The type of the system that a function becomes, to find that system again in a schedule.
+#[cfg(any(test, feature = "testkit"))]
 fn system_type_of<M>(system: impl IntoSystem<(), (), M>) -> TypeId {
     IntoSystem::into_system(system).system_type()
 }
 
 /// The systems that are members of this set, also through the sets inside it.
+#[cfg(any(test, feature = "testkit"))]
 fn members_of(schedule: &Schedule, set: &impl SystemSet) -> Vec<SystemKey> {
     let Some(key) = schedule.graph().system_sets.get_key(set.intern()) else {
         return Vec::new();
@@ -187,6 +199,7 @@ impl LooksPlugin {
     /// The names are for the messages of a test. Unlike the names Bevy gives, they are there also without
     /// the feature `systems`.
     #[must_use]
+    #[cfg(any(test, feature = "testkit"))]
     pub fn makers_of_people_in(schedule: &Schedule) -> Vec<(&'static str, SystemKey)> {
         let mut makers: Vec<(&'static str, SystemKey)> = members_of(schedule, &ApplySystems)
             .into_iter()
@@ -209,6 +222,7 @@ impl LooksPlugin {
     ///   the placed references. No other step spawns or despawns one: `stand` of `bystander` makes only
     ///   people. See [`LooksPlugin::makers_of_people_in`] for why the list is written by hand.
     #[must_use]
+    #[cfg(any(test, feature = "testkit"))]
     pub fn makers_of_things_in(schedule: &Schedule) -> Vec<(&'static str, SystemKey)> {
         members_of(schedule, &ApplySystems)
             .into_iter()

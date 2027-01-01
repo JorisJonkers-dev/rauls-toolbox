@@ -54,6 +54,19 @@ fn started(village: &Saltwell, looks: bool) -> Hands {
     hands
 }
 
+/// How far two pictures are apart on average, over every number of every pixel.
+fn how_far(one: &Picture, other: &Picture) -> f32 {
+    let mut sum = 0.0;
+    let mut count = 0.0;
+    for ((_, one), (_, two)) in one.pixels().zip(other.pixels()) {
+        for (one, two) in one.into_iter().zip(two) {
+            sum += (f32::from(one) - f32::from(two)).abs();
+            count += 1.0;
+        }
+    }
+    sum / count
+}
+
 /// How many pixels of two pictures are not the same.
 fn differ(one: &Picture, other: &Picture) -> usize {
     one.pixels()
@@ -103,13 +116,16 @@ fn holds(hands: &mut Hands, key: KeyCode) {
     }
 }
 
-/// The key that compares the looks changes the picture of the running game and no setting, and the place is not
-/// loaded again. The next key shows the look of the settings again.
+/// The key that compares the looks changes the picture of the running game and no setting. The next key
+/// shows the look of the settings again.
 pub fn the_key_shows_the_other_look_and_changes_no_setting() {
     let home = TempDir::new("looks-key");
     let mut hands = started(&saltwell(SMALL, Village::MORNING, home.path()), true);
     let mine = Picture::of(&mut hands.app);
     let where_i_am = *hands.app.world().resource::<CameraState>();
+    // How far the world alone moves the picture: it goes on in every frame, also without a key.
+    hands.waits(4);
+    let moved = how_far(&mine, &Picture::of(&mut hands.app));
 
     holds(&mut hands, KeyCode::F8);
     assert_eq!(
@@ -122,8 +138,7 @@ pub fn the_key_shows_the_other_look_and_changes_no_setting() {
         changed > 0,
         "the other look changes no pixel of the village"
     );
-    // It is a comparison only: no setting is written and the place is not loaded again. Whoever stands there
-    // moves a little, as ever.
+    // It is a comparison only: no setting is written. Whoever stands there moves a little, as ever.
     hands.waits_for_files();
     assert!(!hands.app.world().resource::<LoadingScreen>().is_there());
     let settings = hands.app.world().resource::<Settings>();
@@ -143,11 +158,17 @@ pub fn the_key_shows_the_other_look_and_changes_no_setting() {
         Look::Original
     );
     // The world goes on while the key shows the other look, so the next picture is not the first one again,
-    // but it is drawn in the look of the settings again.
+    // but it is drawn in the look of the settings again. How far it is from the first picture is what
+    // the world alone moves it, as without any key, and no more than twice that.
     let back = Picture::of(&mut hands.app);
     assert!(
         differ(&back, &other) > 0,
         "the key changed no pixel after it was pressed again"
+    );
+    let returned = how_far(&back, &mine);
+    assert!(
+        returned <= moved * 2.0,
+        "the picture after the second key is {returned} numbers from the first one, but the world moves it only {moved}"
     );
     let settings = hands.app.world().resource::<Settings>();
     assert_eq!(settings.get(LOOK), Look::Original.name());

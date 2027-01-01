@@ -20,6 +20,7 @@ use nvengine_render::CameraState;
 use nvengine_render_wgpu::adapter;
 use nvengine_settings::SettingValue;
 use nvengine_testkit::places::Village;
+use nvengine_wgpu_screen::PassTimesPlugin;
 
 const SIZE: [u32; 2] = [1600, 900];
 
@@ -52,7 +53,11 @@ fn main() -> ExitCode {
 }
 
 fn draw(folder: &Path, words: &[String]) -> Result<(), Box<dyn Error>> {
-    let mut made_up = MadeUp::new(SIZE, &Village, looks);
+    // This program says what each effect costs, so it asks for the times of the passes.
+    let mut made_up = MadeUp::new(SIZE, &Village, |app| {
+        looks(app);
+        app.add_plugins(PassTimesPlugin);
+    });
     let (mut side, mut up) = (0.0, 0.0);
     for word in words {
         let (name, value) = word.split_once('=').ok_or("a word has no value")?;

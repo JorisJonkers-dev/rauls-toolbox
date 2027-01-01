@@ -2,9 +2,11 @@
 
 //! How long the graphics card takes for each effect.
 //!
-//! Bevy has the card write down the time at the beginning and at the end of a pass, when the driver can. The numbers come some
-//! frames later, under the name of the pass. The time that the processor needs to ask for a pass is known on every machine, but it
-//! says nothing about what the effect costs, so it is never shown in the place of the other one.
+//! Bevy has the card write down the time at the beginning and at the end of a pass, when the driver can, but only in a
+//! program that asks for it with [`PassTimesPlugin`](crate::PassTimesPlugin): it costs a little in every frame, so nobody
+//! measures unless somebody looks. The numbers come some frames later, under the name of the pass. The time that the
+//! processor needs to ask for a pass is known on every machine, but it says nothing about what the effect costs, so it
+//! is never shown in the place of the other one.
 
 use std::collections::BTreeMap;
 use std::time::Duration;
@@ -12,7 +14,7 @@ use std::time::Duration;
 use bevy::app::App;
 use bevy::diagnostic::{Diagnostic, DiagnosticPath, DiagnosticsStore};
 use bevy::ecs::resource::Resource;
-use bevy::ecs::system::{Res, ResMut};
+use bevy::ecs::system::{Local, Res, ResMut};
 use bevy::platform::time::Instant;
 use nvengine_looks::{Cost, Costs};
 use nvengine_settings::Settings;
@@ -34,8 +36,8 @@ pub struct Effect {
     ///
     /// A pass has the name under which it is timed: `time_span` or `pass_span` of the recorder of Bevy, which Bevy's own effects
     /// call too. No other effect uses that name, because a time is known by the name alone; two that are on with the same name
-    /// are refused. An effect without a pass of its own, such as one inside the drawing of the things, gives an empty list, and then
-    /// its time is shown as not measured.
+    /// are a fault in the code, which a test of this crate refuses. An effect without a pass of its own, such as one inside the
+    /// drawing of the things, gives an empty list, and then its time is shown as not measured.
     pub passes: fn(&Settings) -> Option<Passes>,
     /// What it needs of the camera while it is on. The camera has it only as long as some effect needs it.
     pub needs: CameraNeeds,
@@ -87,10 +89,9 @@ impl Folders {
     /// Says no when two effects that are on draw a pass of the same name: a time is known by the name alone, so the
     /// number of the one would be taken for that of the other.
     ///
-    /// # Panics
-    ///
-    /// Panics naming both folders and both switches, which is a fault in the code.
-    fn refuse_the_same_name_twice(&self, settings: &Settings) {
+    /// Names both folders and both switches. Only a test asks this in every build with every effect on: while the
+    /// program runs the names never change, and a fault in the code must not stop the game of a player.
+    fn the_same_name_twice(&self, settings: &Settings) -> Option<String> {
         // The pass and who draws it: the folder and the switch of the effect.
         let mut owner: BTreeMap<&str, (&str, &str)> = BTreeMap::new();
         for (folder, effects) in &self.0 {
@@ -101,22 +102,20 @@ impl Folders {
                 let is_mine = (*folder, watched.effect.switch);
                 for pass in passes {
                     let pass = *pass;
-                    match owner.get(pass) {
-                        Some(&other) if other != is_mine => {
-                            let (other_folder, other_switch) = other;
-                            panic!(
-                                "the pass `{pass}` is drawn by the effect of `{other_folder}` switched by \
-                                 `{other_switch}` and by that of `{folder}` switched by `{}`",
-                                watched.effect.switch
-                            );
-                        }
-                        _ => {
-                            owner.insert(pass, is_mine);
-                        }
+                    let is_taken = owner.get(pass).is_some_and(|other| *other != is_mine);
+                    if is_taken {
+                        let (other_folder, other_switch) = owner[pass];
+                        return Some(format!(
+                            "the pass `{pass}` is drawn by the effect of `{other_folder}` switched by \
+                             `{other_switch}` and by that of `{folder}` switched by `{}`",
+                            watched.effect.switch
+                        ));
                     }
+                    owner.insert(pass, is_mine);
                 }
             }
         }
+        None
     }
 }
 
@@ -210,6 +209,27 @@ fn of_pass(
         .map_or(Cost::NotMeasured, Cost::Measured)
 }
 
+/// Says in the log when two effects that are on together draw a pass of the same name, once for each change of the
+/// settings. It looks only when they change, and a fault like this in the code must not stop the game of a player.
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "Bevy hands a system its parameters by value"
+)]
+pub fn warn_of_the_same_name_twice(
+    folders: Res<'_, Folders>,
+    settings: Res<'_, Settings>,
+    mut last: Local<'_, u64>,
+) {
+    let revision = settings.revision();
+    if *last == revision {
+        return;
+    }
+    *last = revision;
+    if let Some(what) = folders.the_same_name_twice(&settings) {
+        tracing::warn!("{what}");
+    }
+}
+
 /// Writes down what each effect costs that is on.
 #[allow(
     clippy::needless_pass_by_value,
@@ -221,7 +241,6 @@ pub fn measure(
     settings: Res<'_, Settings>,
     store: Res<'_, DiagnosticsStore>,
 ) {
-    folders.refuse_the_same_name_twice(&settings);
     for (name, effects) in &mut folders.0 {
         let of_effects = effects.iter_mut().filter_map(|watched| {
             let cost = watched.cost(&settings, &store)?;
@@ -234,8 +253,7 @@ pub fn measure(
 #[cfg(test)]
 mod tests {
     use bevy::diagnostic::DiagnosticMeasurement;
-    use bevy::ecs::system::RunSystemOnce;
-    use nvengine_settings::{SettingDef, SettingKey, SettingValue};
+    use nvengine_settings::{SettingDef, SettingKey, SettingKind, SettingValue};
 
     use super::*;
 
@@ -379,9 +397,6 @@ mod tests {
     /// A second effect of another folder that draws the same pass: a time is known by the name alone, so that is
     /// refused with both names.
     #[test]
-    #[should_panic(
-        expected = "the pass `mist` is drawn by the effect of `air` switched by `example.mist` and by that of `fog` switched by `example.haze`"
-    )]
     fn two_folders_that_draw_a_pass_of_the_same_name_are_refused() {
         const HAZE: SettingKey<bool> = SettingKey::new("example.haze");
         let mut settings = settings();
@@ -400,7 +415,79 @@ mod tests {
         app.insert_resource(DiagnosticsStore::default());
         add_folder(&mut app, "air", vec![mist().effect]);
         add_folder(&mut app, "fog", vec![haze]);
-        let world = app.world_mut();
-        world.run_system_once(measure).unwrap();
+        let settings = app.world().resource::<Settings>().clone();
+        let folders = app.world().resource::<Folders>();
+        let refused = folders.the_same_name_twice(&settings);
+        let refused =
+            refused.expect("two effects that are on draw the pass `mist` with the same name");
+        for (folder, switch) in [("air", MIST.name()), ("fog", HAZE.name())] {
+            assert!(
+                refused.contains(folder) && refused.contains(switch),
+                "both are not named: {refused}"
+            );
+        }
+    }
+
+    /// Every effect that the build found, with every switch set so that its effect draws: no two of them may draw a pass
+    /// of the same name, because a time is known by the name alone. This is the one place that refuses it, so that a
+    /// fault in the code of a folder is found before it can stop the game of a player.
+    #[test]
+    fn no_two_effects_that_are_on_together_draw_a_pass_of_the_same_name() {
+        // The folders bring plugins of their own, such as bloom, which need what the engine brings.
+        let mut app = App::new();
+        app.add_plugins((
+            bevy::app::TaskPoolPlugin::default(),
+            nvengine_app::EnginePlugins,
+            nvengine_assets::AssetPlugins,
+        ));
+        app.add_plugins(crate::ScreenPlugin);
+        // Every effect on: the first value of its switch under which it draws something.
+        let switches: Vec<_> = app
+            .world()
+            .resource::<Folders>()
+            .0
+            .iter()
+            .flat_map(|(_, effects)| effects.iter().map(|watched| watched.effect))
+            .map(|effect| (effect.switch, effect.passes))
+            .collect();
+        for (switch, passes) in switches {
+            let is_on = |settings: &mut Settings, value: &SettingValue| {
+                settings
+                    .set(switch, value.clone())
+                    .is_ok_and(|_| passes(settings).is_some())
+            };
+            let def = app
+                .world()
+                .resource::<Settings>()
+                .defs()
+                .get(switch)
+                .cloned();
+            let Some(def) = def else {
+                continue;
+            };
+            let mut settings = app.world_mut().resource_mut::<Settings>();
+            for value in values_to_try(&def) {
+                if is_on(&mut settings, &value) {
+                    break;
+                }
+            }
+        }
+        let settings = app.world().resource::<Settings>().clone();
+        let folders = app.world().resource::<Folders>();
+        let refused = folders.the_same_name_twice(&settings);
+        assert!(refused.is_none(), "two effects draw one pass: {refused:?}");
+    }
+
+    /// Every value that a setting can take, the least work first, so that a test finds one under which an effect draws.
+    fn values_to_try(def: &SettingDef) -> Vec<SettingValue> {
+        match &def.setting.kind {
+            SettingKind::Bool => [true, false].map(SettingValue::Bool).to_vec(),
+            SettingKind::Choice { options } => options
+                .iter()
+                .map(|option| SettingValue::Text(option.clone()))
+                .collect(),
+            SettingKind::Integer { min, max } => (*min..=*max).map(SettingValue::Integer).collect(),
+            SettingKind::Text => Vec::new(),
+        }
     }
 }

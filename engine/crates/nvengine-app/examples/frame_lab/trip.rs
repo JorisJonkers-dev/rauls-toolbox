@@ -234,6 +234,8 @@ impl Trip {
         let kept = keeps.clone();
         let add = |app: &mut bevy::app::App| {
             app.add_plugins(FramesPlugin);
+            // The lab is a tool: it asks for the times of the passes, which a program of a player never does.
+            app.add_plugins(nvengine_wgpu_screen::PassTimesPlugin);
             let clock = Arc::clone(&app.world().resource::<Frames>().0);
             let watch = Watch::new(
                 Arc::clone(&clock),

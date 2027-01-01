@@ -27,6 +27,8 @@ nvengine-render = { path = "../nvengine-render" }
 nvengine-settings = { path = "../nvengine-settings" }
 nvengine-wgpu-seam = { path = "../nvengine-wgpu-seam" }
 
+tracing.workspace = true
+
 [dev-dependencies]
 nvdata-testkit = { path = "../../../crates/nvdata-testkit" }
 nvengine-actors = { path = "../nvengine-actors" }

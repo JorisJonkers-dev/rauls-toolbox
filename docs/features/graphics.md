@@ -13,7 +13,9 @@ you can switch on. What it draws today is shown by [a first picture](engine-firs
 a world that code makes up.
 
 The two looks, the four steps of quality, the key that compares them and the clock for each effect are
-there, and every program of the engine that draws a picture has them. No effect is, so today both looks
+there, and every program of the engine that plays a game has them. The first screen of the launcher
+draws a picture but has no page of settings, so it has none of it: nobody can open one there. No
+effect is, so today both looks
 show the same picture. That is why this page has no picture of the two side by side: it comes with the
 first effects.
 
@@ -37,7 +39,8 @@ too. They are counted anew with every change.
 
 ## How to use it
 
-Every program of the engine that draws a picture has the two looks; a program without one has none of it. Two
+Every program of the engine that plays a game has the two looks; a program without one has none of it,
+and so does the first screen of the launcher, which has no page of settings. Two
 settings choose the picture:
 
 | Setting | Values | Default | A new value counts |
@@ -69,14 +72,17 @@ setting with its value, such as `graphics.preset=low`, changes that one.
 
 ### What an effect costs
 
-Every effect that is on has the time that your graphics card takes for it in one picture, such as
+Every effect that is on can have the time that your graphics card takes for it in one picture, such as
 `0.42 ms`. The card measures it by itself, and the number is the average of the last 120 pictures in which
-the effect was drawn. It stands beside the switch on the page of settings. What was measured before a change
-of the quality does not count after it, because the same pass may be drawn another way then.
+the effect was drawn. It stands beside the switch on the page of settings. Taking a time costs one itself,
+so the card writes one down only when a program asks for it before it starts: a bench or a tool that
+reads the times, such as the program that draws the two looks of the village into files. While you
+play, every effect says `not measured`, because no program of a player asks for the times. What was measured before a change of the
+quality does not count after it, because the same pass may be drawn another way then.
 
-It says `not measured` when there is no number: your driver has no clock for it, as on every Mac, the
-effect is drawn together with something else, it was switched on a moment ago, or there is nothing of it
-to draw now, such as rays of the sun at night. Then it is not known
+It says `not measured` when there is no number: no program has asked for the times, your driver has no
+clock for it, as on every Mac, the effect is drawn together with something else, it was switched on a
+moment ago, or there is nothing of it to draw now, such as rays of the sun at night. Then it is not known
 what it costs. It is never shown as nothing, and never guessed.
 
 ### When the pictures come slowly

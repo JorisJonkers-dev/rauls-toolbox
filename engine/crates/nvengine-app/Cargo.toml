@@ -61,6 +61,7 @@ tracing.workspace = true
 wgpu.workspace = true
 
 [dev-dependencies]
+nvengine-actors = { path = "../nvengine-actors", features = ["testkit"] }
 # The devices, as the tests stand in for them.
 bevy = { workspace = true, features = ["gamepad", "keyboard", "mouse"] }
 # Packs the pictures that the example `town_walk` writes.
