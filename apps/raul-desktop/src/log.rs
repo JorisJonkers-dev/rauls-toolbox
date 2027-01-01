@@ -32,7 +32,7 @@ fn redactor(redactor: Redactor, env: &Env) -> Redactor {
 pub fn start(env: &Env) -> Session {
     Session::start(Config {
         op: OP.to_owned(),
-        version: env!("CARGO_PKG_VERSION").to_owned(),
+        version: raul_core::build_info::VERSION.to_owned(),
         state_dir: None,
         redactor: redactor(Redactor::new().with_home(), env),
         stderr_level: LevelFilter::WARN,

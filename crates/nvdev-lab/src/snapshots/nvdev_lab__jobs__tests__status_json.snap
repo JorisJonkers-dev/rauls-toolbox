@@ -6,7 +6,7 @@ expression: "output(\"lab_status\", json!({}))"
   "engine_configured": false,
   "engine_protocol": 2,
   "game_data_configured": false,
-  "lab_version": "0.0.0",
+  "lab_version": "[version]",
   "requests": [
     "status",
     "runs_list",

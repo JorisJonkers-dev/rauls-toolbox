@@ -46,7 +46,7 @@ pub const POINTER_FILE: &str = "active.json";
 /// The start of the name of an engine that is being deleted.
 const REMOVED: &str = ".removed-";
 
-/// The version of the engine linked into this build (`engine/crates/nvengine`, read from the root release manifest by `build.rs`). It runs
+/// The version of the engine linked into this build (`engine/crates/nvengine/version.txt`, read by `build.rs`). It runs
 /// when no engine package is active.
 pub const BUILT_IN_VERSION: &str = env!("NV_RS_VERSION");
 

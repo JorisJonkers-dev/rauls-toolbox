@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-3.0-only
+id = "release-workflow"
+source = "nv-rs-fork"
+upstream_path = [".github/workflows/release.yml", "release-please-config.json", ".github/rulesets/tags.json"]
+upstream_commit = "380a206382306eca7842423957e9df61a5cc4a7e"
+home = ".github/workflows/release.yml"
+kind = "adapted"
+scan = "clear"
+license = "GPL-3.0-or-later"
+reason = "the release builds of the owner's fork: release-please on every push, tags and releases after the merge, then the build of each released product"

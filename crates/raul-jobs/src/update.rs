@@ -779,7 +779,7 @@ fn jobs(env: &Env, install: &Install) -> Result<Family, SpecError> {
 /// The jobs and the groups of this family.
 pub(crate) fn family(env: &Env) -> Result<Family, SpecError> {
     let install = Install {
-        running: Running::this_program(env!("CARGO_PKG_VERSION")),
+        running: Running::this_program(crate::VERSION),
         check: Arc::new(selfcheck::run_child),
     };
     jobs(env, &install)

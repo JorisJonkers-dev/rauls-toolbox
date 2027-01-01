@@ -43,7 +43,7 @@ All rows were decided by the owner on 2026-12-13 unless the status says otherwis
 | 13 | The game boots only when ownership is verified on Steam or GOG. | Decided; offline period in decision 52 |
 | 14 | Screenshots and frames rendered from game data are never published. NVForever's rule is adopted: they stay private on each developer's machine. Lab tools may return frames to local development sessions. Amended 2026-12-27: for development only, pictures that this project's engine draws from the owner's own copy may stand on a private page that only the owner can open. | Decided 2026-12-13; replaces the earlier "may be shared"; amended by [ADR 0062](adr/0062-private-pictures-of-the-real-games.md) |
 | 15 | Imports are not automated copying. A porter agent decides per piece. From nv-rs it may take only original, non-translated code. | Decided |
-| 16 | Static analysis may use the Steam executable. Amended 2026-12-13 (decision 43, ADR 0027): only inside an approved analysis request, only when the request says why the GOG executable cannot answer, and never when anything would have to be unpacked. | Decided; amended; DRM risk note in rule 8; legal review still required |
+| 16 | Static analysis may use the Steam executable. Amended 2026-12-13 (decision 43, ADR 0027): only inside an approved analysis request, only when the request says why the GOG executable cannot answer, and never when anything would have to be unpacked. | Decided; amended; DRM risk note in rule 8; the legal review is done since 2027-01-01 ([ADR 0063](adr/0063-the-legal-review-is-done.md)) |
 | 17 | The documented interfaces of script extenders (xNVSE, JIP LN and others) are implemented. | Decided |
 | 18 | Crate names are consistent and concerns are separated. | Decided; final naming in section 8 |
 | 19 | A custom development MCP server: real game data tests, stability, mod tests, benchmarks, logs. | Decided; design in section 14 |
@@ -82,7 +82,7 @@ All rows were decided by the owner on 2026-12-13 unless the status says otherwis
 | 52 | The ownership record is valid 30 days from the last successful check. Raul refreshes it silently when it is older than 7 days and a network is there, and gives notice from 7 days before the end. The period is one constant, not a player setting. | Decided 2026-12-13 |
 | 53 | Self-hosted runners never run pull request code. Pull requests and the merge queue run on GitHub-hosted runners. T3, T4 and capture run on the owner's machines from `main` only, as ephemeral runners or by hand. The home cluster holds no game copy (ADR 0041). | Decided 2026-12-13 |
 | 54 | The engine loads no Windows plugins and interprets none. Documented extender functions are implemented natively; the rest is engine settings or code mods with the author's permission. The fork's plugin interpreter is not continued (ADR 0042). | Decided 2026-12-13 |
-| 55 | The repository may be public before the legal review. Four things wait for the review: the first binary release, the first version that downloads game files or signs in to a store, the first approved analysis request, and the first published observation made through a script extender plugin (ADR 0043). | Decided 2026-12-13 |
+| 55 | The repository may be public before the legal review. Four things wait for the review: the first binary release, the first version that downloads game files or signs in to a store, the first approved analysis request, and the first published observation made through a script extender plugin (ADR 0043). | Decided 2026-12-13; the review is done since 2027-01-01 and the gate is open ([ADR 0063](adr/0063-the-legal-review-is-done.md)) |
 | 56 | What a parity diff shows an agent: a hidden holdout shows pass or fail and the count; an ordinary scenario shows the oracle value only when an observation with status `done` records it; a value that restates game data in bulk is never shown or recorded, and the scenario compares hashes or counts. At least one scenario in five per system is a hidden holdout. | Decided 2026-12-13 |
 | 57 | `raul-engine-original` is Windows only. Raul offers no path through Wine or Proton, supported or not. Observation by developers is lab tooling and follows decision 51. | Decided 2026-12-13 |
 | 58 | The old toolbox's features are kept or reshaped except five groups (`docs/acceptance/old-toolbox-features.md`); the owner accepted the five. | Decided 2026-12-13 |
@@ -117,7 +117,7 @@ Superseded ideas from earlier documents. Do not implement them:
 
 ## 4. Copyright rules
 
-These rules come first. A change that breaks one is not merged, however good it is. Each rule has a check, so no rule depends on someone remembering it. Copy the rules word for word into `LEGAL.md` and reference them from `CONTRIBUTING.md` and `AGENTS.md`. This is not legal advice. Before the first public release, a lawyer reviews the rules, the analysis process and the ownership check.
+These rules come first. A change that breaks one is not merged, however good it is. Each rule has a check, so no rule depends on someone remembering it. Copy the rules word for word into `LEGAL.md` and reference them from `CONTRIBUTING.md` and `AGENTS.md`. This is not legal advice. The legal review was done on 1 January 2027, and the owner found the project as it is set up sufficient ([ADR 0063](adr/0063-the-legal-review-is-done.md)).
 
 | # | Rule | Enforced by |
 | --- | --- | --- |
@@ -586,7 +586,7 @@ A pull request builds and tests only what its change can affect. The merge queue
 - Rebase, never merge main into a branch. Target branch life under 24 hours. Pull requests stay under about 400 changed lines in one crate. Import pull requests are exempt from the size target, not from the one-area rule.
 - The pull request title is a conventional commit with crate scope (`feat(nvdata-bsa): …`). It becomes the changelog line. No pull request edits a changelog.
 - **No bot pushes to `main`.** Bots open pull requests that go through the queue. No `[skip ci]` commits.
-- release-please in manifest mode with components `raul`, `nvengine`, `nvengine-modsdk` and `tally`, and one combined release pull request weekly. tally's released binaries stay available to other repositories. Nightly builds come from tags, not commits.
+- release-please in manifest mode with components `raul` and `nvengine` (`nvengine-modsdk` joins when its crate exists; `tally` is not one of them), and one combined release pull request that stays open and up to date. tally's released binaries stay available to other repositories. Nightly builds come from tags, not commits.
 - Renovate opens one grouped pull request weekly plus lock maintenance, off-hours, through the queue.
 - CODEOWNERS requires the owner only for contract crates, root manifests, `.github/`, `areas.toml` and `docs/adr/`. Other areas merge on green checks plus one review by a different agent than the author. Agents never merge engine changes.
 - Merge queue availability: public repositories owned by an organisation account. `JorisJonkers-dev` is one (checked 2026-12-13); prove the queue right after publication (`docs/publication-checklist.md`).

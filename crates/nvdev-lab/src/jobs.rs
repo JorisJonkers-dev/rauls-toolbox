@@ -376,6 +376,11 @@ mod tests {
         Registry::new(jobs(Destination::Remote, open).unwrap(), groups()).unwrap()
     }
 
+    /// An output without the version of Raul, which every release changes.
+    fn unversioned(output: &str) -> String {
+        output.replace(include_str!("../../raul/version.txt").trim(), "[version]")
+    }
+
     fn run(registry: &Registry, name: &str, request: Value) -> Outcome<Done, Failure> {
         let job = registry.by_name(name).unwrap();
         job.run(request, &mut NoProgress, &CancelToken::new())
@@ -591,7 +596,7 @@ mod tests {
             assert_eq!(given, described, "{name}");
             serde_json::to_string_pretty(&done.value).unwrap()
         };
-        insta::assert_snapshot!("status_json", output("lab_status", json!({})));
+        insta::assert_snapshot!("status_json", unversioned(&output("lab_status", json!({}))));
         insta::assert_snapshot!(
             "fixture_json",
             output(
@@ -615,6 +620,9 @@ mod tests {
         );
         insta::assert_snapshot!("engine_check_plain", output("lab_engine_check", json!({})));
         insta::assert_snapshot!("runs_plain", output("lab_runs_list", json!({})));
-        insta::assert_snapshot!("status_plain", output("lab_status", json!({})));
+        insta::assert_snapshot!(
+            "status_plain",
+            unversioned(&output("lab_status", json!({})))
+        );
     }
 }

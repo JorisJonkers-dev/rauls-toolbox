@@ -1,6 +1,8 @@
 # 0006: The engine starts only after an ownership check
 
-- Status: Accepted, with an open part (the offline period; legal review)
+- Status: Accepted, with an open part (the offline period; legal review). The legal
+  review is done since 2027-01-01; see
+  [0063](0063-the-legal-review-is-done.md). The offline period stays open.
 - Date: 2026-12-13
 - Plan: decision 13; section 7
 

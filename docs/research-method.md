@@ -260,14 +260,15 @@ build sessions read. A build session never saves analysis material to memory.
 
 ## Honest limits
 
-- **This is not legal advice.** A lawyer reviews this method before the first public release.
-  That review stays required (see [open decisions](open-decisions.md)).
+- **This is not legal advice.** The legal review was done on 1 January 2027, and the
+  owner found the project as it is set up sufficient ([ADR 0063](adr/0063-the-legal-review-is-done.md)). Each analysis request still needs
+  the owner's own approval.
 - **It lowers risk; it does not remove it.** Whether a given fact is free to use, and whether
   observation and analysis for interoperability are allowed, depends on the country and on
   the game's licence terms. Licence terms may restrict more than copyright does.
 - **Observation still runs someone else's program.** The capture plugin loads through a
   script extender, which is a third-party tool that changes the running game in memory. That
-  is common practice for this game, and it is still something the lawyer should look at.
+  is common practice for this game, and it is still someone else's program.
 - **Documentation has its own history.** Community documentation of formats was learned by
   other people, by methods this project cannot see. The project uses the published facts and
   none of the wording.

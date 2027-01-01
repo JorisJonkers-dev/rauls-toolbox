@@ -20,6 +20,9 @@ use crate::{ownership, screen};
 /// The verbs that a launcher can use. `play` is not one of them, because it starts no game yet.
 const VERBS: [Verb; 2] = [Verb::Describe, Verb::Check];
 
+/// The version of the engine, from `version.txt` and not from `Cargo.toml` (docs/features/releases.md).
+const VERSION: &str = include_str!("../version.txt").trim_ascii();
+
 /// Runs one command line, or says why it is none. The answer for a launcher goes to `out`, words
 /// for a person to `err`.
 ///
@@ -63,7 +66,7 @@ pub fn run(
 fn description() -> Description {
     Description {
         verbs: VERBS.to_vec(),
-        ..Description::new("nvengine", env!("CARGO_PKG_VERSION"))
+        ..Description::new("nvengine", VERSION)
     }
 }
 
@@ -217,7 +220,7 @@ mod tests {
         assert_eq!(code, ExitCode::Ok);
         let read = Description::from_json(&out).unwrap();
         assert_eq!(read.verbs, VERBS);
-        assert_eq!(read.engine_version, env!("CARGO_PKG_VERSION"));
+        assert_eq!(read.engine_version, include_str!("../version.txt").trim());
     }
 
     #[test]

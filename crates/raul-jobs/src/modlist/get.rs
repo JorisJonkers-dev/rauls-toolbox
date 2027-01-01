@@ -303,7 +303,7 @@ pub(super) fn get(
         Some(key) => {
             let fetcher = env.fetcher()?;
             let transport = FetchedTransport::new(fetcher);
-            let api = NexusClient::new(transport, key, env!("CARGO_PKG_VERSION"));
+            let api = NexusClient::new(transport, key, crate::VERSION);
             from_nexus(&api, fetcher, scope, &nexus, &mut done, (progress, cancel));
         }
     }

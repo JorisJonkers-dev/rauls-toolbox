@@ -115,7 +115,7 @@ pub fn start(args: &[OsString], registry: &Registry, env: &Env) -> Session {
         } else {
             command.join(" ")
         },
-        version: env!("CARGO_PKG_VERSION").to_owned(),
+        version: raul_core::build_info::VERSION.to_owned(),
         state_dir: None,
         redactor: redactor(Redactor::new().with_home(), &args, registry, env),
         stderr_level: level.unwrap_or(LevelFilter::WARN),

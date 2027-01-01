@@ -1,6 +1,10 @@
 # 0043: The repository may be public before the legal review, releases may not
 
-- Status: Accepted; the owner chose this gate on 2026-12-13
+- Status: Accepted; the owner chose this gate on 2026-12-13. The review is done since
+  2027-01-01 and the gate is open; see
+  [0063](0063-the-legal-review-is-done.md). The four firsts no longer wait for it. The
+  repository variable named below was never used by a workflow and is not needed since
+  0063.
 - Date: 2026-12-13
 - Plan: section 4; decision 55
 

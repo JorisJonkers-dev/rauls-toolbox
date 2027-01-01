@@ -9,8 +9,9 @@ only to say what this software is compatible with.
 The engine reads the player's own data files and starts only after it has confirmed, against
 the player's own Steam or GOG account, that the player owns the game.
 
-This file is not legal advice. Before the first public release a lawyer reviews these rules,
-the research method and the ownership check.
+This file is not legal advice. The legal review was done on 1 January 2027, and the owner
+found the project as it is set up, and its rule against direct ports, sufficient
+([ADR 0063](docs/adr/0063-the-legal-review-is-done.md)).
 
 ## Licence
 

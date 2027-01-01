@@ -10,9 +10,12 @@
 # in names (road, rock, cliff). No rule names a file of the game or of any mod, and none was
 # derived from a game folder or a mod. The use rules map generic kinds of record to groups; the
 # kind names are the public record type names in words. A folder whose convention is not certain
-# is left out, so its files fall to `other` unless a use rule places them. The owner is asked to
-# confirm the folder names against the public pages on the layout of the data folder and its
-# archives (the UESP wiki page on the archive format, the GECK wiki pages on landscape textures).
+# is left out, so its files fall to `other` unless a use rule places them. The folder names were
+# checked on 2026-12-24 against the saved public pages, names only ([#23](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/23)):
+# of the 40 folder names, 17 are named by a public page (the LOD generation page of the
+# Nexus Mods wiki, and the pages of the script functions that take or return a model or texture
+# path, such as SetGrassModel, AttachModel, GetBipedModelPath or SetMoonTexture); the other 23
+# are named by no page and stay a convention chosen by this project. No page contradicts a name.
 #
 # Static objects are deliberately not mapped by a use rule: a record of that kind is used for
 # buildings, rocks and many other things, so it says nothing about the group.

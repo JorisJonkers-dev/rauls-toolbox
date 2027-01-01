@@ -142,7 +142,7 @@ pub fn run_suite(options: &Options) -> Report {
     });
     Report {
         schema_version: 1,
-        raul: env!("CARGO_PKG_VERSION").into(),
+        raul: include_str!("../../raul/version.txt").trim_ascii().into(),
         os: std::env::consts::OS.into(),
         arch: std::env::consts::ARCH.into(),
         results,

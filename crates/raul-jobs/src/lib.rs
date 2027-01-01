@@ -61,6 +61,8 @@ pub use doctor::{Checked, CommandReady, CommandState, DoctorRequest, FailOn, che
 pub use env::{Env, KnownInstance};
 pub use nvplay_install::{Places, Platform};
 pub use on_instance::{NamesInstance, on_instance};
+/// The version of Raul, for the drivers that show it (docs/features/releases.md).
+pub use raul_core::build_info::VERSION;
 pub use raul_job::Plan;
 pub use runner::{RunEvent, RunHandle, RunResult, Runner, StartError, run_event_schema};
 pub use seams::{
