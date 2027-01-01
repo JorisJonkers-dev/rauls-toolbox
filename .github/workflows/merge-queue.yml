@@ -32,9 +32,6 @@ jobs:
       - run: cargo xtask sync-workspace --check
       - run: cargo xtask codeowners --check
       - run: cargo xtask features --check
-      - uses: ./.github/actions/setup
-        with:
-          cache-key: xtask
       - name: Every tracked Rust file is formatted
         run: cargo xtask check --only fmt
 

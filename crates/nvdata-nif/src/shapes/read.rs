@@ -85,8 +85,9 @@ impl Reading {
             MAX_CONTROLLERS,
             |links, step| {
                 if links.kind(step.block) == KIND {
-                    // Every copy of the name and of the corners is paid before it is made (see the Limits of the
-                    // spec): one long name that many controllers copy costs what its copies cost.
+                    // Every copy of the name is paid before it is made (see the Limits of the spec): one long name
+                    // that many controllers copy costs what its copies cost. The corners are paid right after they are
+                    // read, one controller at a time.
                     if links
                         .spend(step.block, size_of::<Mover>() + name.len())
                         .is_err()

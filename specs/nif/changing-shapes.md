@@ -50,8 +50,8 @@ A number that a file claims never decides how much memory is taken: the count of
 of its shapes are checked against the bytes that are there before any list is made of them. The changing shapes of one
 file may take no more than the 64 MiB that the reader of models allows for a thing of one file, and each mover counts
 what its shapes take, and every copy besides: the name of a shape is copied for each of its controllers, and every
-copy of it and of the corners is paid for before it is made, so one long name that many controllers copy costs what
-its copies cost.
+copy of it is paid for before it is made, so one long name that many controllers copy costs what its copies cost. The
+corners of a controller are paid for as soon as they are read, before the next one.
 
 ## Claims
 
@@ -109,10 +109,10 @@ its copies cost.
   its keys in a block of its own, as the animations of a file have them: `NiFloatInterpolator` with `NiFloatData`,
   or one of the kinds with a spline. The keys of every kind, and what they give between two of them, are the claims
   of the spec of [skins and animations](skins-and-animations.md).
-- tag: documented
-- source: https://github.com/niftools/nifxml/blob/292bb9403cbf4052c58d66e80906b6bde1700779/nif.xml
-- method: read, 2027-01-01
-- tried: rung 1
+- tag: hypothesis
+- source: none
+- method: see request
+- tried: rung 1: the description of the format says that the link names an interpolator and not of which kind.
 - date: 2027-01-01
 - by: JorisJonkers-dev
 - confidence: low

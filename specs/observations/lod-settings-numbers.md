@@ -38,7 +38,7 @@ This hypothesis was written after the numbers of the same files had been seen, w
 
 The test of [lod-settings-field-layout](lod-settings-field-layout.md), with the same files. Layout, all low byte first: unsigned 32-bit numbers at 0 (lowest level), 4 (highest level) and 8 (width), signed 16-bit numbers at 12 and 14 (south-west cell x and y) and at 16 and 18 (north-east x and y), and an unsigned 32-bit number at 20.
 
-Set `NVENGINE_GAME_DATA` (New Vegas) and `NVENGINE_GAME_DATA_FO3` (Fallout 3), then run `cargo nextest run -p nvdev-systest --profile game-data -E 'test(follow_one_layout)'`. The test fails when one of the first four rules below does not hold for a file.
+Set `NVENGINE_GAME_DATA` (New Vegas) and `NVENGINE_GAME_DATA_FO3` (Fallout 3), then run `cargo nextest run -p nvdev-systest --profile game-data -E 'test(follow_one_layout)'`. The test fails when one of the first three rules below does not hold for a file, or when a file is not 24 bytes long; it counts the others.
 
 ## Recorded values
 
@@ -54,7 +54,7 @@ Set `NVENGINE_GAME_DATA` (New Vegas) and `NVENGINE_GAME_DATA_FO3` (Fallout 3), t
 
 ## Expected
 
-The first five rules hold for every file and block. The last two are only counted.
+The first five rules hold for every file and block; the test fails on the first three and counts the fourth and fifth. The last two are only counted.
 
 ## Proved wrong by
 
