@@ -267,7 +267,7 @@ fn status(env: &Env) -> Result<NexusKeyStatus, Failure> {
     };
     let place = KeyPlace::of(source);
     let transport = FetchedTransport::new(env.fetcher()?);
-    let client = NexusClient::new(transport, key.clone(), env!("CARGO_PKG_VERSION"));
+    let client = NexusClient::new(transport, key.clone(), crate::VERSION);
     let account = match client.validate() {
         Ok(who) => Some(NexusAccount {
             name: who.name,

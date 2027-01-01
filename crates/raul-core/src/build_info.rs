@@ -23,6 +23,9 @@ pub fn marks_release(value: Option<&str>) -> bool {
     value.is_some_and(|v| !matches!(v.trim(), "" | "0" | "false"))
 }
 
+/// The version of Raul, from `crates/raul/version.txt` and not from `Cargo.toml` (docs/features/releases.md).
+pub const VERSION: &str = env!("RAUL_VERSION");
+
 /// Whether this program is a development build.
 #[must_use]
 pub fn development() -> bool {
@@ -45,10 +48,10 @@ pub fn label_for(version: &str, development: bool, commit: &str) -> String {
     }
 }
 
-/// How the version of this program shows, from the version in `Cargo.toml`.
+/// How the version of this program shows, from [`VERSION`].
 #[must_use]
 pub fn label() -> String {
-    label_for(env!("CARGO_PKG_VERSION"), development(), commit())
+    label_for(VERSION, development(), commit())
 }
 
 /// What this build is, for a program that reads it: the document of `raul version --json`.
@@ -67,7 +70,7 @@ impl Build {
     #[must_use]
     pub fn this() -> Self {
         Self {
-            raul: env!("CARGO_PKG_VERSION").to_owned(),
+            raul: VERSION.to_owned(),
             development: development(),
             commit: commit().to_owned(),
         }
@@ -113,7 +116,7 @@ mod tests {
         assert_eq!(
             document,
             serde_json::json!({
-                "raul": env!("CARGO_PKG_VERSION"),
+                "raul": VERSION,
                 "development": development(),
                 "commit": commit(),
             })

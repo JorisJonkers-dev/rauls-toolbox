@@ -37,6 +37,7 @@ mod provenance_rows;
 mod pull_request;
 mod quarantine;
 mod quoted_text;
+mod release_pr;
 mod roles;
 mod site_data;
 mod specs;
@@ -102,6 +103,8 @@ enum Task {
     Claim(claim::ClaimArgs),
     /// Check that a pull request links a Task its author has claimed, or is a small fix
     ClaimScope(claim_scope::ClaimScopeArgs),
+    /// Print `true` when a pull request is the release pull request of release-please.
+    ReleasePullRequest(release_pr::ReleasePrArgs),
     /// Fetch a source into the cache outside the repository, scan it, or scan a change.
     Upstream(upstream::UpstreamArgs),
     /// Check, add to or report on the ledger of ported pieces.
@@ -169,6 +172,7 @@ fn run(task: &Task) -> Result<()> {
         Task::LockDiff(args) => pull_request::run_lock_diff(args),
         Task::Claim(args) => claim::run(args),
         Task::ClaimScope(args) => claim_scope::run(args),
+        Task::ReleasePullRequest(args) => release_pr::run(args),
         Task::Upstream(args) => upstream::run(args),
         Task::Ledger(args) => ledger::run(args),
         Task::Specs(args) => specs::run(args),

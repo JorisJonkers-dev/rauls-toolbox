@@ -128,7 +128,7 @@ pub(crate) fn run(
     });
     let session = Session::start(Config {
         op: "run".to_owned(),
-        version: env!("CARGO_PKG_VERSION").to_owned(),
+        version: raul_core::build_info::VERSION.to_owned(),
         state_dir: state.map(Path::to_owned),
         redactor: Redactor::new()
             .with_home()

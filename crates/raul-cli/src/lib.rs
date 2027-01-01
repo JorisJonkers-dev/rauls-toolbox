@@ -359,7 +359,7 @@ mod tests {
     fn the_version_is_one_line() {
         let (code, out, err) = go(&["--version"], &real());
         assert_eq!((code, err.as_str()), (0, ""));
-        assert_eq!(out, format!("raul {}\n", env!("CARGO_PKG_VERSION")));
+        assert_eq!(out, format!("raul {}\n", raul_jobs::VERSION));
     }
 
     #[test]

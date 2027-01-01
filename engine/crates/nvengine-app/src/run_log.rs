@@ -42,7 +42,9 @@ pub fn start(invocation: Option<&Invocation>) -> Session {
     }
     Session::start(Config {
         op: verb.map_or("nvengine", Verb::as_str).to_owned(),
-        version: env!("CARGO_PKG_VERSION").to_owned(),
+        version: include_str!("../../nvengine/version.txt")
+            .trim_ascii()
+            .to_owned(),
         state_dir: None,
         redactor,
         stderr_level: level.unwrap_or(LevelFilter::WARN),

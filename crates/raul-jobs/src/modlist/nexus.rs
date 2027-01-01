@@ -99,7 +99,7 @@ fn plan(env: &Env, request: &NexusRequest) -> Result<Plan, Failure> {
         &FetchedTransport::new(fetcher),
         key.as_ref(),
         &link,
-        env!("CARGO_PKG_VERSION"),
+        crate::VERSION,
     )
     .map_err(|error| unread(&error))?;
     let mut list = collection::to_modlist(&found);

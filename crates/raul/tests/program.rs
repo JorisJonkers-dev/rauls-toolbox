@@ -454,3 +454,12 @@ fn holding(secret: &str, folder: &Path, found: &mut Vec<std::path::PathBuf>) {
         }
     }
 }
+
+#[test]
+fn the_program_says_the_version_of_its_product() {
+    let temp = tempfile::tempdir().expect("temp");
+    let out = raul(temp.path(), &["--version"]);
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+    let version = include_str!("../version.txt").trim();
+    assert_eq!(text(&out.stdout), format!("raul {version}\n"));
+}

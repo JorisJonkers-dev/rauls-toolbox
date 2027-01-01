@@ -55,9 +55,6 @@ apple-native-keyring-store.workspace = true
 [target.'cfg(target_os = "windows")'.dependencies]
 windows-native-keyring-store.workspace = true
 
-[build-dependencies]
-serde_json.workspace = true
-
 [dev-dependencies]
 jsonschema.workspace = true
 nvdata-testkit = { path = "../nvdata-testkit" }

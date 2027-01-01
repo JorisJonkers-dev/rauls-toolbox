@@ -7,13 +7,21 @@ name: Pull request
 
 on:
   pull_request:
+  # For the release pull request that release.yml opens with the token of the workflow, which starts no
+  # `pull_request` run. The run must be on the branch of that pull request.
+  workflow_dispatch:
+    inputs:
+      pull-request:
+        description: The number of the pull request whose head this run checks.
+        type: string
+        required: true
 
 permissions:
   contents: read
   issues: read
 
 concurrency:
-  group: pr-${{ github.event.pull_request.number }}
+  group: pr-${{ github.event.pull_request.number || inputs.pull-request }}
   cancel-in-progress: true
 
 env:
@@ -26,6 +34,10 @@ env:
 jobs:
   plan:
     name: Plan
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
     runs-on: ubuntu-latest
     outputs:
       labels: ${{ steps.labels.outputs.labels }}
@@ -45,13 +57,22 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Read the pull request (a run started by hand)
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ inputs.pull-request }}
+        shell: bash
+        run: |
+          set -o pipefail
+          gh api "repos/$GITHUB_REPOSITORY/pulls/${PR_NUMBER//[!0-9]/}" | node .github/scripts/pr-event.js
       - name: Find the commit to compare with
         run: bash .github/scripts/pr-base.sh
       - name: Read the labels the pull request has now
         id: labels
         env:
           GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_NUMBER: ${{ github.event.pull_request.number || inputs.pull-request }}
           EVENT_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
         run: bash .github/scripts/pr-labels.sh
       - uses: ./.github/actions/setup
@@ -62,23 +83,39 @@ jobs:
 
   guard:
     name: Guard
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
     runs-on: ubuntu-latest
     env:
       # Untrusted text reaches the scripts through the environment, never by interpolation.
       PR_TITLE: ${{ github.event.pull_request.title }}
       PR_BODY: ${{ github.event.pull_request.body }}
       PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+      PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
+      PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
+      PR_HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Read the pull request (a run started by hand)
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ inputs.pull-request }}
+        shell: bash
+        run: |
+          set -o pipefail
+          gh api "repos/$GITHUB_REPOSITORY/pulls/${PR_NUMBER//[!0-9]/}" | node .github/scripts/pr-event.js
       - name: Find the commit to compare with
         run: bash .github/scripts/pr-base.sh
       - name: Read the labels the pull request has now
         env:
           GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_NUMBER: ${{ github.event.pull_request.number || inputs.pull-request }}
           EVENT_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
         run: bash .github/scripts/pr-labels.sh
       - uses: ./.github/actions/setup
@@ -121,7 +158,13 @@ jobs:
           else
             cargo xtask lock-diff --base "$BASE"
           fi
+      - name: Is this the release pull request
+        run: >-
+          echo "RELEASE_PR=$(cargo xtask release-pull-request --base "$BASE" --author "$PR_AUTHOR"
+          --head-ref "$PR_HEAD_REF" --base-ref "$PR_BASE_REF" --head-repo "$PR_HEAD_REPO"
+          --repo "$GITHUB_REPOSITORY")" >> "$GITHUB_ENV"
       - name: One area per pull request
+        if: env.RELEASE_PR != 'true'
         run: |
           if grep -q '"cross-cutting"' <<<"$PR_LABELS"; then
             cargo xtask areas --base "$BASE" --one --cross-cutting
@@ -132,6 +175,7 @@ jobs:
         run: cargo xtask title "$PR_TITLE"
       - name: Find the linked Task
         id: task
+        if: env.RELEASE_PR != 'true'
         run: |
           printf '%s' "$PR_BODY" > "$RUNNER_TEMP/pr-body.md"
           echo "number=$(cargo xtask claim-scope --base "$BASE" --author "$PR_AUTHOR" --body-file "$RUNNER_TEMP/pr-body.md" --print-task)" >> "$GITHUB_OUTPUT"
@@ -157,6 +201,7 @@ jobs:
             // The function of the claim bot, so that the bot and this check read the same Paths.
             core.setOutput('paths', JSON.stringify(taskPaths(issue.data.body)));
       - name: Every pull request links a claimed Task, or is a small fix
+        if: env.RELEASE_PR != 'true'
         env:
           HOLDER: ${{ steps.claim.outputs.holder }}
           TASK_PATHS: ${{ steps.claim.outputs.paths }}
@@ -430,12 +475,25 @@ jobs:
   # The commits of the pull request, scanned with the default rules and .gitleaks.toml.
   secrets:
     name: Secret scan
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Read the pull request (a run started by hand)
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ inputs.pull-request }}
+        shell: bash
+        run: |
+          set -o pipefail
+          gh api "repos/$GITHUB_REPOSITORY/pulls/${PR_NUMBER//[!0-9]/}" | node .github/scripts/pr-event.js
       - name: Find the commit to compare with
         run: bash .github/scripts/pr-base.sh
       - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
@@ -446,6 +504,10 @@ jobs:
 
   tally:
     name: Catalogue ids
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
     needs: plan
     # The fast path (a change that touches no crate, no catalogue and no tooling) skips it.
     if: needs.plan.outputs.fast_path != 'true'
@@ -455,6 +517,15 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Read the pull request (a run started by hand)
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ inputs.pull-request }}
+        shell: bash
+        run: |
+          set -o pipefail
+          gh api "repos/$GITHUB_REPOSITORY/pulls/${PR_NUMBER//[!0-9]/}" | node .github/scripts/pr-event.js
       - name: Find the commit to compare with
         run: bash .github/scripts/pr-base.sh
       # The guard stays so that a fork without the tally crate does nothing. `hashFiles` works only in a step condition,
