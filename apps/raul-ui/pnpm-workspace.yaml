@@ -4,3 +4,7 @@ minimumReleaseAge: 10080
 minimumReleaseAgeExcludePrune: true
 trustPolicy: no-downgrade
 shellEmulator: true
+# domutils and katex: pinned past known advisories; see ticket.
+overrides:
+  domutils@>=3: 4.1.0
+  katex@<0.18.2: 0.18.2
