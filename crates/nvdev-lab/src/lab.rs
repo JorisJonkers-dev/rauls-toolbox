@@ -178,7 +178,10 @@ impl Lab {
     /// Returns an error when the store cannot be read.
     pub fn status(&self) -> Result<StatusResult, LabError> {
         Ok(StatusResult {
-            lab_version: env!("CARGO_PKG_VERSION").to_owned(),
+            // The lab is part of Raul and says Raul's version (docs/features/releases.md).
+            lab_version: include_str!("../../raul/version.txt")
+                .trim_ascii()
+                .to_owned(),
             engine_protocol: SCHEMA_VERSION,
             requests: RequestKind::ALL
                 .iter()

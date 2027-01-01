@@ -190,7 +190,7 @@ fn with_the_feature_the_lab_answers_on_the_command_line_and_as_tools() {
         format!(
             "lab {}\nengine protocol: 2\nruns: 0\nengine configured: no\ngame data configured: no\n\
              requests: status, runs_list, fixture_generate, engine_check\n",
-            env!("CARGO_PKG_VERSION")
+            include_str!("../version.txt").trim()
         )
     );
 
