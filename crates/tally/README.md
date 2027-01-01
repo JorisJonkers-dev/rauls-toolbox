@@ -30,3 +30,44 @@ and the progress site shows each source with its features and the project's own 
 - [The catalogue format](docs/FORMAT.md) and [decisions](docs/adr).
 
 Licence: GPL-3.0-only ([LICENSE](LICENSE)).
+
+Line 0 of a test of the guard.
+Line 1 of a test of the guard.
+Line 2 of a test of the guard.
+Line 3 of a test of the guard.
+Line 4 of a test of the guard.
+Line 5 of a test of the guard.
+Line 6 of a test of the guard.
+Line 7 of a test of the guard.
+Line 8 of a test of the guard.
+Line 9 of a test of the guard.
+Line 10 of a test of the guard.
+Line 11 of a test of the guard.
+Line 12 of a test of the guard.
+Line 13 of a test of the guard.
+Line 14 of a test of the guard.
+Line 15 of a test of the guard.
+Line 16 of a test of the guard.
+Line 17 of a test of the guard.
+Line 18 of a test of the guard.
+Line 19 of a test of the guard.
+Line 20 of a test of the guard.
+Line 21 of a test of the guard.
+Line 22 of a test of the guard.
+Line 23 of a test of the guard.
+Line 24 of a test of the guard.
+Line 25 of a test of the guard.
+Line 26 of a test of the guard.
+Line 27 of a test of the guard.
+Line 28 of a test of the guard.
+Line 29 of a test of the guard.
+Line 30 of a test of the guard.
+Line 31 of a test of the guard.
+Line 32 of a test of the guard.
+Line 33 of a test of the guard.
+Line 34 of a test of the guard.
+Line 35 of a test of the guard.
+Line 36 of a test of the guard.
+Line 37 of a test of the guard.
+Line 38 of a test of the guard.
+Line 39 of a test of the guard.
