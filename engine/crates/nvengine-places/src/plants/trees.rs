@@ -75,10 +75,14 @@ impl Trees {
         !matches!(self.looks, Some((_, Looks::Coming(_)))) && self.brights.is_empty()
     }
 
-    /// Somebody has read the pictures of the far trees, and nobody has taken them yet.
+    /// Somebody has read the pictures of the far trees. They can be taken in the frame that asked for them.
     #[cfg(test)]
     pub fn has_read(&self) -> bool {
-        matches!(&self.looks, Some((_, Looks::Coming(task))) if task.is_finished())
+        match &self.looks {
+            Some((_, Looks::Coming(task))) => task.is_finished(),
+            Some((_, Looks::There(_))) => true,
+            None => false,
+        }
     }
 
     pub const fn without_picture(&self) -> &BTreeSet<FormId> {
