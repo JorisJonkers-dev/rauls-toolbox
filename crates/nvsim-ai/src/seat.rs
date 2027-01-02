@@ -6,13 +6,16 @@ use std::collections::BTreeMap;
 
 use nvdata_resolve::FormId;
 use nvsim_core::{DomainSection, HashState, Start, StateHash, Stores, Tick};
-use nvsim_save::{SaveError, SaveSection, SectionId, SectionReader, SectionWriter, SessionKeys};
+use nvsim_save::{
+    SaveError, SaveSection, SectionId, SectionReader, SectionWriter, SessionKeys, Upgrade,
+};
 
 use crate::doing::{Reader, Writer};
+use crate::grounds::Spot;
 use crate::stores::seats::SEATS;
 
 /// The place of somebody on a piece of furniture. Nobody else has the same one.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Seat {
     /// The piece, as it stands in the world.
     pub furniture: FormId,
@@ -26,6 +29,9 @@ pub struct Seat {
     pub act: Act,
     /// The animation in which they rest. Nothing when the files give none, and then they stand at the mark.
     pub pose: Option<FormId>,
+    /// Where the mark was when it was taken. Nothing when that was not kept, as in a save from before version 2, and
+    /// then the mark counts as not moved.
+    pub mark_at: Option<Spot>,
 }
 
 /// How far somebody is with a piece of furniture, by the numbers that `GetSitting` and `GetSleeping` give for it. What each
@@ -60,18 +66,26 @@ impl HashState for Seat {
         hash.put(&self.lies);
         hash.put(&self.act.number());
         hash.put(&self.pose);
+        hash.put(&self.mark_at);
     }
 }
 
 impl Writer<'_, '_> {
-    /// The piece, the mark, its kind, whether it is to lie on, how far they are, and the animation.
+    /// The piece, the mark, its kind, whether it is to lie on, how far they are, the animation, and where the mark was.
     pub fn seat(&mut self, seat: &Seat) -> Result<(), SaveError> {
         self.form(seat.furniture)?;
         self.out.u8(seat.mark);
         self.out.u8(seat.kind);
         self.out.bool(seat.lies);
         self.out.u8(seat.act.number());
-        self.maybe(seat.pose)
+        self.maybe(seat.pose)?;
+        if let Some(spot) = seat.mark_at {
+            self.out.bool(true);
+            self.spot(spot)?;
+        } else {
+            self.out.bool(false);
+        }
+        Ok(())
     }
 }
 
@@ -85,6 +99,11 @@ impl Reader<'_, '_, '_> {
         let act = Act::ALL.into_iter().find(|act| act.number() == number);
         let act = act.ok_or_else(|| self.input.wrong(format!("nobody is {number} on a chair")))?;
         let pose = self.maybe()?;
+        let mark_at = if self.input.bool()? {
+            Some(self.spot()?)
+        } else {
+            None
+        };
         Ok(Seat {
             furniture,
             mark,
@@ -92,6 +111,7 @@ impl Reader<'_, '_, '_> {
             lies,
             act,
             pose,
+            mark_at,
         })
     }
 }
@@ -121,11 +141,37 @@ impl DomainSection for SeatsSection {
     }
 }
 
-/// Version 1 is a list of people: the person and his seat.
+/// From version 1 to version 2: where the mark was when it was taken was not kept, so it is not known, and nobody
+/// stands up for that.
+fn from_version_one(
+    input: &mut SectionReader<'_>,
+    _: SessionKeys<'_>,
+    out: &mut SectionWriter,
+) -> Result<(), SaveError> {
+    input.list_into(out, |input, out| {
+        out.form(&input.form()?)?; // the person
+        out.form(&input.form()?)?; // the piece
+        out.u8(input.u8()?); // the mark
+        out.u8(input.u8()?); // its kind
+        out.bool(input.bool()?); // whether they lie on it
+        out.u8(input.u8()?); // how far they are
+        let pose = input.bool()?; // the animation
+        out.bool(pose);
+        if pose {
+            out.form(&input.form()?)?;
+        }
+        out.bool(false); // where the mark was: not known
+        Ok(())
+    })
+}
+
+/// Version 1 is a list of people: the person and his seat. Version 2 keeps with it where the mark was when it was
+/// taken.
 impl SaveSection for SeatsSection {
     type State = Self;
     const ID: SectionId = SectionId::new("ai-furniture");
-    const VERSION: u32 = 1;
+    const VERSION: u32 = 2;
+    const UPGRADES: &'static [Upgrade] = &[from_version_one];
     // Without it everybody sits down again.
     const CAN_START_EMPTY: bool = true;
 
@@ -157,8 +203,13 @@ impl SaveSection for SeatsSection {
 
 #[cfg(test)]
 mod tests {
-    use nvsim_save::{SaveFile, SaveHeader, Section};
+    use nvsim_core::Precision;
+    use nvsim_save::{
+        SaveFile, SaveHeader, SaveSection, Section, SectionId, SectionReader, SectionWriter,
+        SessionKeys,
+    };
     use nvsim_testkit::{Plugins, id};
+    use nvsim_world::Space;
 
     use super::*;
 
@@ -177,6 +228,7 @@ mod tests {
             lies: act == Act::Rests,
             act,
             pose,
+            mark_at: None,
         }
     }
 
@@ -202,10 +254,100 @@ mod tests {
     fn everybody_sits_where_he_sat() {
         let seats = (1..).zip(Act::ALL).map(|(local, act)| {
             let pose = (local % 2 == 0).then(|| id(1, 8));
-            (id(1, local), seat(id(0, 40 + local), pose, act))
+            let mark_at = (local % 3 == 0).then(|| Spot {
+                space: Space::Inside(id(0, 9)),
+                at: [1.0, 2.0, 3.0],
+            });
+            let seat = Seat {
+                mark_at,
+                ..seat(id(0, 40 + local), pose, act)
+            };
+            (id(1, local), seat)
         });
         let seats: Vec<_> = seats.collect();
         assert_eq!(read(&seats, 2), SeatsSection(seats.into_iter().collect()));
+    }
+
+    /// The section as version 1 wrote it: no mark was kept, so there is none in a seat.
+    struct SeatsV1(BTreeMap<FormId, Seat>);
+
+    impl SaveSection for SeatsV1 {
+        type State = Self;
+        const ID: SectionId = SectionId::new("ai-furniture");
+        const VERSION: u32 = 1;
+        const CAN_START_EMPTY: bool = true;
+
+        fn write(
+            state: &Self,
+            keys: &SessionKeys<'_>,
+            out: &mut SectionWriter,
+        ) -> Result<(), SaveError> {
+            out.list(&state.0, |out, (id, seat)| {
+                let mut writer = Writer { out, keys };
+                writer.form(*id)?;
+                writer.form(seat.furniture)?;
+                writer.out.u8(seat.mark);
+                writer.out.u8(seat.kind);
+                writer.out.bool(seat.lies);
+                writer.out.u8(seat.act.number());
+                writer.maybe(seat.pose)
+            })
+        }
+
+        fn read(_: &mut SectionReader<'_>, _: &SessionKeys<'_>) -> Result<Self, SaveError> {
+            unreachable!("a save of version 1 is only written here")
+        }
+    }
+
+    #[test]
+    fn a_save_from_before_the_mark_was_kept_lets_everybody_sit_on() {
+        let two = plugins(2);
+        let keys = SessionKeys::new(two.order());
+        let mut file = file(&two);
+        let seats = [
+            (id(1, 1), seat(id(0, 7), Some(id(1, 8)), Act::Stays)),
+            (
+                id(0, 2),
+                Seat {
+                    mark_at: Some(Spot {
+                        space: Space::Inside(id(0, 9)),
+                        at: [1.0, 2.0, 3.0],
+                    }),
+                    ..seat(id(0, 7), None, Act::Rests)
+                },
+            ),
+        ];
+        let old = SeatsV1(seats.into_iter().collect());
+        file.put::<SeatsV1>(&old, &keys).unwrap();
+        let read = file.get::<SeatsSection>(&keys).unwrap().unwrap();
+        // Nobody stands up: every seat is there, and where the mark was is not known, not even for one that had it,
+        // because version 1 wrote no such place.
+        let expected: Vec<_> = seats
+            .into_iter()
+            .map(|(id, mut seat)| {
+                seat.mark_at = None;
+                (id, seat)
+            })
+            .collect();
+        assert_eq!(read, SeatsSection(expected.into_iter().collect()));
+    }
+
+    #[test]
+    fn wherever_the_mark_was_changes_the_hash() {
+        let hash = |seat: &Seat| {
+            let mut hash = StateHash::new(Precision::Exact);
+            hash.put(seat);
+            hash.finish()
+        };
+        let one = seat(id(0, 7), None, Act::Stays);
+        let other = Seat {
+            mark_at: Some(Spot {
+                space: Space::Inside(id(0, 9)),
+                at: [1.0, 2.0, 3.0],
+            }),
+            ..one
+        };
+        assert_ne!(hash(&one), hash(&other));
     }
 
     #[test]
@@ -240,9 +382,10 @@ mod tests {
             let read = file.get::<SeatsSection>(&keys);
             read.map(|_| ()).unwrap_err().to_string()
         };
-        // The last byte says that there is no pose, and the one before it how far he is.
+        // The last byte says that the mark was not kept, the one before it that there is no pose, and the one before
+        // that how far he is.
         let mut act = body(&[1]);
-        let at = act.len() - 2;
+        let at = act.len() - 3;
         act[at] = 9;
         assert!(refused(act).contains("nobody is 9 on a chair"));
         // Where two sections differ that have another second person is its number.

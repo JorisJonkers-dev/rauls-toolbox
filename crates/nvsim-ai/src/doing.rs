@@ -195,7 +195,7 @@ impl Writer<'_, '_> {
         }
     }
 
-    fn spot(&mut self, spot: Spot) -> Result<(), SaveError> {
+    pub(crate) fn spot(&mut self, spot: Spot) -> Result<(), SaveError> {
         self.space(spot.space)?;
         self.at(spot.at);
         Ok(())
@@ -298,7 +298,7 @@ impl<'i, 'a, 'k> Reader<'i, 'a, 'k> {
         Ok([self.number()?, self.number()?, self.number()?])
     }
 
-    fn spot(&mut self) -> Result<Spot, SaveError> {
+    pub(crate) fn spot(&mut self) -> Result<Spot, SaveError> {
         let space = self.space()?;
         let at = self.at()?;
         Ok(Spot { space, at })

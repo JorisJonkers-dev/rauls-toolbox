@@ -19,7 +19,7 @@ use crate::forms::furniture::furniture_of;
 use crate::grounds::Spot;
 use crate::idles::PoseLeftOut;
 use crate::lines::{length, point};
-use crate::numbers::SEAT;
+use crate::numbers::{MOVED, SEAT};
 use crate::seat::{Act, Seat};
 use crate::stores::seats::{SEATS, taken};
 
@@ -70,8 +70,13 @@ impl<A> Decide<A> {
         let marks = self.around.marks(change, furniture);
         let seat = change.read(SEATS).get(person.id);
         let seat = seat.filter(|seat| seat.furniture == furniture);
-        let seat = seat.and_then(|seat| marks.get(usize::from(seat.mark)));
-        if seat.is_some_and(|mark| is_on(mark, person)) {
+        let on_his_mark = seat.and_then(|seat| {
+            let mark = marks.get(usize::from(seat.mark))?;
+            Some((seat, mark))
+        });
+        // He stays only while his mark is where it was when he took it and he is near it still: a piece that was
+        // moved lets him up.
+        if on_his_mark.is_some_and(|(seat, mark)| !moved(seat, mark) && is_on(mark, person)) {
             return Some(Ok(Next::Stays));
         }
         let marks = (0..=u8::MAX).zip(marks);
@@ -118,6 +123,8 @@ impl<A> Decide<A> {
     {
         let marker = doing.mark.map(|(mark, _)| mark);
         let marker = marker.filter(|mark| super::waits_at(change.forms(), *mark) > 0);
+        // A piece that is switched off stands where it stood, but nobody sits on it.
+        let marker = marker.filter(|mark| self.around.is_on(change, *mark));
         let next = marker.and_then(|marker| self.next_on(change, person, marker, true));
         if let Some(Ok(Next::Sits(free))) = next {
             self.sits(change, person, free);
@@ -149,6 +156,7 @@ impl<A> Decide<A> {
             lies,
             act,
             pose,
+            mark_at: Some(mark.spot),
         };
         // The files ask how far he is, and so does everybody who answers them.
         change
@@ -202,7 +210,8 @@ impl<A> Decide<A> {
         change.write(SEATS).remove(person.id);
         let marks = self.around.marks(change, seat.furniture);
         let mark = marks.get(usize::from(seat.mark));
-        let mark = mark.filter(|mark| is_on(mark, person));
+        // A mark that was moved since he took it does not pull him to its new place: he stays where he is.
+        let mark = mark.filter(|mark| !moved(&seat, mark) && is_on(mark, person));
         let mark = mark.filter(|mark| self.around.put(change, person.id, mark.spot, mark.look));
         mark.map_or(person.spot, |mark| mark.spot)
     }
@@ -212,6 +221,15 @@ impl<A> Decide<A> {
 fn is_on(mark: &Mark, person: &Person) -> bool {
     let far = length(point(mark.spot.at), point(person.spot.at));
     mark.spot.space == person.spot.space && far <= SEAT
+}
+
+/// Whether the mark is not where it was when somebody took it: in another space, or farther than [`MOVED`]. One whose
+/// place was not kept, as in a save from before version 2, counts as not moved, so that nobody stands up for that.
+fn moved(seat: &Seat, mark: &Mark) -> bool {
+    let Some(was) = seat.mark_at else {
+        return false;
+    };
+    was.space != mark.spot.space || length(point(was.at), point(mark.spot.at)) > MOVED
 }
 
 #[cfg(test)]

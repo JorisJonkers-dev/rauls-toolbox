@@ -18,6 +18,7 @@ use crate::area::{Area, has_arrived};
 use crate::around::{Around, Person};
 use crate::doing::{Doing, Now, Route, Stage};
 use crate::events::{chosen, done, gave_up};
+use crate::forms::furniture::furniture_of;
 use crate::forms::person::tasks;
 use crate::forms::placed::{Creature, Human, Thing};
 use crate::grounds::{Grounds, Spot};
@@ -32,13 +33,14 @@ use crate::steer::{steer, turned_to};
 use crate::stores::routes::ROUTES;
 use crate::stores::seats::SEATS;
 use crate::stores::tasks::TASKS;
-use crate::task::{Choice, Kind, Near, Task, choose};
+use crate::task::{Choice, Kind, Near, Task, WhyNot, choose};
 use crate::way::{NoWay, Search, Stop};
 
 /// Why somebody does not get where his task wants him.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Why {
-    /// The place of the task is nowhere: its reference is not in the world, or the person has no linked reference.
+    /// The place of the task is nowhere: its reference is not in the world, the person has no linked reference, or the
+    /// piece of furniture is switched off.
     NoPlace,
     /// There is no way.
     NoWay(NoWay),
@@ -286,17 +288,53 @@ impl<A> Decide<A> {
         }
     }
 
-    /// Whether the reference that a task needs is there. A task without one has a place in any case.
-    fn has_place<E>(&self, change: &Change<'_, E>, person: FormId, task: &Task) -> bool
+    /// Whether the reference that a task needs is there, and why not when it is not. A task without one has a place in
+    /// any case, except one to eat, to sleep or to use something: that goes only to a piece of furniture with a mark
+    /// that can be used, claims C32 and C33 of `specs/actors/tasks-of-a-person.md`. A piece of furniture and the first
+    /// marker of a patrol that are switched off are nowhere for every task: the original still uses them, which counts as a
+    /// fault, claim C19 of `specs/original-faults/engine-bugs-jip-jg-ttw.md`. Any other marker only says where a place
+    /// is, and it says that switched off too.
+    fn has_place<E>(
+        &self,
+        change: &Change<'_, E>,
+        person: FormId,
+        task: &Task,
+    ) -> Result<(), WhyNot>
     where
         A: Around<E>,
     {
+        let forms = change.forms();
+        let to_a_piece = matches!(task.kind, Kind::Eat | Kind::Sleep | Kind::UseItemAt);
         let mark = match (task.kind, task.place.near) {
-            (Kind::Patrol, _) | (_, Near::Linked) => link(change.forms(), person),
+            (Kind::Patrol, _) | (_, Near::Linked) => link(forms, person),
             (_, Near::Reference(id)) => Some(id),
-            _ => return true,
+            _ if to_a_piece => return Err(WhyNot::NoFurniture),
+            _ => return Ok(()),
         };
-        mark.is_some_and(|mark| self.around.spot(change, mark).is_some())
+        let Some(mark) = mark else {
+            return Err(WhyNot::Nowhere);
+        };
+        let piece = furniture_of(forms, mark);
+        if to_a_piece && piece.is_none() {
+            return Err(WhyNot::NoFurniture);
+        }
+        let is_used = piece.is_some() || task.kind == Kind::Patrol;
+        if is_used && !self.around.is_on(change, mark) {
+            return Err(WhyNot::Nowhere);
+        }
+        if self.around.spot(change, mark).is_none() {
+            return Err(WhyNot::Nowhere);
+        }
+        if let Some(piece) = piece.filter(|_| to_a_piece) {
+            // A piece without a mark that can be used, no model that can be read or all of its marks switched off, is
+            // left out with its reason, as a place that is no piece is. One whose marks are all taken is not: he gives
+            // up there and tries again.
+            let marks = self.around.marks(change, mark);
+            if !marks.iter().enumerate().any(|(at, _)| piece.uses(at)) {
+                return Err(WhyNot::NoMark);
+            }
+        }
+        Ok(())
     }
 
     /// Takes the next step of a task. Whoever is new begins at his place, when that is a piece of furniture.
@@ -360,14 +398,24 @@ impl<A> Decide<A> {
             spot.ok_or(Why::NoPlace)
         };
         let radius = task.place.radius;
-        // One with a width is an area around the piece, and nobody has to be on it.
+        // One with a width is an area around the piece, and nobody has to be on it. A task to eat, to sleep or to use
+        // something goes to the piece itself, however wide its place is: claim C32 of `specs/actors/tasks-of-a-person.md`.
+        let to_a_piece = matches!(task.kind, Kind::Eat | Kind::Sleep | Kind::UseItemAt);
         let named = match task.place.near {
-            Near::Reference(id) if radius <= 0.0 => Some(id),
-            Near::Linked if radius <= 0.0 => link(forms, person.id),
+            Near::Reference(id) if radius <= 0.0 || to_a_piece => Some(id),
+            Near::Linked if radius <= 0.0 || to_a_piece => link(forms, person.id),
             _ => None,
         };
+        // A piece that is switched off stands where it stood, but nobody sits on it: claim C32 of
+        // `specs/actors/tasks-of-a-person.md` for a task to eat, to sleep or to use something, and
+        // `docs/features/engine-people-on-places.md` for every task.
+        let named = named.filter(|id| self.around.is_on(change, *id));
         if let Some(next) = named.and_then(|id| self.next_on(change, person, id, is_new)) {
             return next;
+        }
+        if to_a_piece {
+            // `has_place` let only a piece of furniture through, so this one is gone since.
+            return Err(Why::NoPlace);
         }
         let round = |middle| Area::round(&self.grounds, middle, radius);
         let area = match task.place.near {
@@ -423,8 +471,9 @@ impl<A> Decide<A> {
         );
         let stays = doing.mark.is_some_and(|(before, _)| before == mark);
         doing.mark = Some((mark, back));
-        // Nobody sits down on a chair that he only passes.
+        // Nobody sits down on a chair that he only passes, or on a piece that is switched off.
         if (round.marks().len() == 1 || waits_at(forms, mark) > 0)
+            && self.around.is_on(change, mark)
             && let Some(next) = self.next_on(change, person, mark, is_new)
         {
             return next;

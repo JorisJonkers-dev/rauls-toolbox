@@ -60,8 +60,9 @@ A game in which people stand, travel, patrol and wander needs these claims, in t
 | Somebody travels | C11, C15, C19, C20, C21, C28 | C21 |
 | Somebody patrols | C13, C24, C25, C26 | none |
 | Somebody wanders | C11, C22 | C22 |
+| Somebody eats, sleeps or uses a thing at a piece of furniture | C11, C14, C20, C31, C32, C33 | C32, C33 |
 
-A hypothesis here is also the choice for a first version: build it as it is written, in one place, until its request is answered. No page gives a speed (C28), so a first version picks its own for walking and running and marks them as its own. The way over the ground, also through a door, is in [ground-for-paths](../world/ground-for-paths.md). What can wait: the marks for doors and talk (C16, C17), Sandbox with its furniture (C23, C27), Follow and the other kinds (C18), and people far away (C30): until then a person whose cell comes to life starts at his place in the plugin, unless the place of his task is a piece of furniture. Then he starts on it.
+A hypothesis here is also the choice for a first version: build it as it is written, in one place, until its request is answered. No page gives a speed (C28), so a first version picks its own for walking and running and marks them as its own. The way over the ground, also through a door, is in [ground-for-paths](../world/ground-for-paths.md). What can wait: the marks for doors and talk (C16, C17), Sandbox with its furniture (C23, C27), Follow and the kinds that are left (C18), these three at a place that is no piece of furniture (C33), and people far away (C30): until then a person whose cell comes to life starts at his place in the plugin, unless the place of his task is a piece of furniture. Then he starts on it.
 
 ## Claims
 
@@ -449,6 +450,30 @@ A hypothesis here is also the choice for a first version: build it as it is writ
 - confidence: low
 - falsified-by: Such a person of the original who stands beside his chair in the first frame, or two of them on one mark.
 
+### C32
+
+- claim: A task of the kinds Eat, Sleep and Use Item At whose place is a piece of furniture — the reference that it names, or the linked reference of the person — has the person on a free mark of it, turned as the mark says, one person to each mark, in the use that the piece has. The radius of the place does not make an area around the piece for these kinds: one whose task names a bed with a radius of 200 is on the bed. When his cell is loaded in the hours of the task he is on the mark at once, and when the task ends, by its hours or because its conditions no longer hold, he gets up and the mark is free. A piece that is switched off is left alone: the task is not taken while it is off, and somebody on it gets up when the tasks are asked again.
+- tag: hypothesis
+- source: none
+- method: not measured yet; the request is [actor-task-sleep-eat](../observations/actor-task-sleep-eat.md). The pages Sleep Package, Eat Package and Use Item At Package of the GECK Wiki were tried on 2027-01-02 and did not open: the site refuses automated reads, and no saved copy could be read either. Nothing was taken from them or from memory.
+- tried: rung 1 (the pages did not open)
+- date: 2027-01-02
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: Such a person of the original who stands beside his bed while his task names it, one who is not on the mark in the first frame of his cell, or two of them on one mark.
+
+### C33
+
+- claim: A task of the kinds Eat, Sleep and Use Item At whose place is not a piece of furniture is left out by a first version, and the person stays where he is, as with a task that nobody can do yet. A Sleep that looks for a bed by itself within its radius, and an Eat that looks for a seat and food, have a place of the kind 4 or 5; which one of several things he takes is not known, and what he does at a place that is no piece of furniture is not known either.
+- tag: hypothesis
+- source: none
+- method: not measured yet; how a person chooses among the things near him is asked in [actor-task-wander](../observations/actor-task-wander.md), and what these kinds do at such a place in [actor-task-sleep-eat](../observations/actor-task-sleep-eat.md). The pages of the three kinds did not open, as C32 says.
+- tried: rung 1 (the pages did not open)
+- date: 2027-01-02
+- by: JorisJonkers-dev
+- confidence: low
+- falsified-by: A person of the original who takes a task of these kinds at a place that is no piece of furniture and does something there that can be named, or who takes one of two beds within the radius by a rule that can be stated.
+
 ## Open questions
 
 - In which order the list is searched, and how often (C3, C4, C5). This decides how the whole system is built. Request: [actor-task-choice](../observations/actor-task-choice.md).
@@ -457,7 +482,9 @@ A hypothesis here is also the choice for a first version: build it as it is writ
 - What a person does at the end of a patrol that does not repeat, and where he goes on after a fight (C24, C26). Request: [actor-task-patrol](../observations/actor-task-patrol.md).
 - How far and how often a person in a Wander moves, and how a Sandbox chooses among the things near him (C22, C23). Request: [actor-task-wander](../observations/actor-task-wander.md).
 - What happens to the people whose cell is not loaded (C30), and what somebody does whose chair is taken (C31). The first version leaves him where he is. Request: [actor-task-unloaded](../observations/actor-task-unloaded.md).
+- What a task of the kinds Eat, Sleep and Use Item At does at a piece of furniture whose radius is above 0, and what somebody does when the hours of such a task are over (C32). Request: [actor-task-sleep-eat](../observations/actor-task-sleep-eat.md).
+- Which bed a Sleep takes when several are within its radius, and what these kinds do at a place that is no piece of furniture (C33). Requests: [actor-task-wander](../observations/actor-task-wander.md) and [actor-task-sleep-eat](../observations/actor-task-sleep-eat.md).
 - What the mark 0x100000 is (C15). It concerns looks alone, so it has no request.
 - Whether a task that was interrupted starts from its beginning or goes on. The page on the change says that it is replaced only for a time. For a patrol it is part of [actor-task-patrol](../observations/actor-task-patrol.md).
 - What the hours of the meals and of sleep in a Sandbox are: the settings for breakfast, lunch, dinner and sleep are known by name (GECK Wiki, Settings), their values are not.
-- Wanted pages of the GECK Wiki, none of them saved: AI Package, Category:Packages with its flags, AI Packages Tab, the pages Travel, Patrol, Wander, Sandbox, Guard, Follow, Escort, Find, Eat, Sleep, Ambush, Use Item At and Dialogue Package, EvaluatePackage, ResetAI, AddScriptPackage, GetCurrentAIProcedure, Movement Settings and ISandBoxPreventRepeatedActionTime. The record page of UESP and the wikis of the later editors refused to open.
+- Wanted pages of the GECK Wiki, none of them saved: AI Package, Category:Packages with its flags, AI Packages Tab, the pages Travel, Patrol, Wander, Sandbox, Guard, Follow, Escort, Find, Eat, Sleep, Ambush, Use Item At and Dialogue Package, EvaluatePackage, ResetAI, AddScriptPackage, GetCurrentAIProcedure, Movement Settings and ISandBoxPreventRepeatedActionTime. The record page of UESP and the wikis of the later editors refused to open. On 2027-01-02 the pages Sleep Package, Eat Package and Use Item At Package were tried again: the site refused automated reads and no saved copy of them could be read either, so nothing was taken from them.

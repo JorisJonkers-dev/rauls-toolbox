@@ -17,6 +17,7 @@ use nvsim_quests::holds_for;
 use nvsim_save::{SaveError, SectionReader, SectionWriter, SessionKeys};
 use nvsim_world::forms::reference::find;
 use nvsim_world::stores::attended::ATTENDED;
+use nvsim_world::stores::disabled::{DISABLED, is_enabled};
 use nvsim_world::stores::positions::POSITIONS;
 use nvsim_world::stores::spaces::{SPACES, behind, send_reference, space_of};
 use nvsim_world::stores::turns::{TURNS, turn_of};
@@ -82,6 +83,10 @@ impl Around<Any> for World {
         let space = space_of(change.forms(), change.read(SPACES), reference)?;
         let at = change.read(POSITIONS).get(reference)?.xyz();
         Some(Spot { space, at })
+    }
+
+    fn is_on(&self, change: &Change<'_, Any>, reference: FormId) -> bool {
+        is_enabled(change.read(DISABLED), reference)
     }
 
     /// The person is the subject. A condition about the target asks for a player, and holds when it does for one of those who
