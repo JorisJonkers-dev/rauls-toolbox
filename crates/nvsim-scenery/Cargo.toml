@@ -29,5 +29,9 @@ nvsim-testkit = { path = "../nvsim-testkit" }
 [build-dependencies]
 nvbase-discover = { path = "../nvbase-discover" }
 
+[[bench]]
+name = "budget"
+harness = false
+
 [lints]
 workspace = true

@@ -52,6 +52,15 @@ pub enum DdsError {
     UnsupportedShape(Shape),
     /// The texture has no side of this number, counted from 0.
     NoSide(usize),
+    /// The texture has no size of this level, counted from 0 (the largest size).
+    NoLevel(u32),
+    /// Reading from the reader failed before the bytes were complete.
+    Io {
+        /// The part that was being read.
+        part: &'static str,
+        /// The kind of the failure.
+        kind: std::io::ErrorKind,
+    },
     /// An uncompressed pixel layout this reader does not cover: another bit count, neither colours, grey nor alpha,
     /// or masks that are not separate runs of bits.
     UnsupportedPixelLayout {
@@ -164,6 +173,8 @@ impl fmt::Display for DdsError {
                 "the file is {shape}, expected a flat texture or the six sides of a cube"
             ),
             Self::NoSide(side) => write!(f, "the texture has no side with the number {side}"),
+            Self::NoLevel(level) => write!(f, "the texture has no size with the level {level}"),
+            Self::Io { part, kind } => write!(f, "reading the {part} failed: {kind}"),
             Self::UnsupportedFormat([0, 0, 0, 0]) => f.write_str(
                 "the header gives no code for its pixel format (flags at offset 80, code at offset 84), \
                  expected DXT1, DXT3, DXT5 or ATI2",

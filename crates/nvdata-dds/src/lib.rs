@@ -22,6 +22,7 @@ mod error;
 mod image;
 mod masked;
 mod newer;
+mod partial;
 mod resize;
 mod texture;
 
@@ -33,6 +34,7 @@ pub use dds::{
 pub use error::{DdsError, Result, Shape};
 pub use image::{Image, MAX_DIMENSION, adjust_brightness_contrast, apply_gamma, check_dimensions};
 pub use masked::Masks;
+pub use partial::{LevelPlace, PartialTexture, StoredLevel, level_places};
 pub use resize::{
     Filter, mip_chain, mip_chain_with_threads, mip_count, mip_size, resize, resize_with_threads,
 };
