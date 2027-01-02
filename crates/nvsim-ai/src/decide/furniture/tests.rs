@@ -819,6 +819,36 @@ fn a_piece_that_is_switched_off_is_left_out_with_that_reason() {
 }
 
 #[test]
+fn a_marker_that_is_switched_off_still_says_where_a_journey_ends_and_is_no_place_of_a_patrol() {
+    let at = place(HALL, 100.0, 100.0);
+    let with_off = || Fixed {
+        off: [BEHIND].into(),
+        ..fixed(chair())
+    };
+    let rest = TaskSpec::new(WANDER, (2, 0, 0));
+    let journey = TaskSpec::new(TRAVEL, (0, BEHIND, 100));
+    let mut game = village(&[(ANN, at, &[journey, rest][..])], with_off(), 0x4000_0003);
+    let told = game.tick();
+    assert_eq!(told.first(), Some(&chose(ANN, FIRST_TASK, Vec::new())));
+
+    let mut ann = linked(placed(ANN, BASE, [0.0; 3]), BEHIND);
+    ann.sig = *b"ACHR";
+    let records = [
+        TaskSpec::new(PATROL, (6, 0, 0)).record(FIRST_TASK),
+        rest.record(FIRST_TASK + 1),
+        ann,
+        person(BASE, &[FIRST_TASK, FIRST_TASK + 1]),
+    ];
+    let mut game = town(&[(ANN, BASE, at)], &records, with_off());
+    let left = LeftOut {
+        task: id(0, FIRST_TASK),
+        why: WhyNot::Nowhere,
+    };
+    let told = game.tick();
+    assert_eq!(told.first(), Some(&chose(ANN, FIRST_TASK + 1, vec![left])));
+}
+
+#[test]
 fn a_mark_counts_as_moved_only_when_it_is_not_where_it_was_taken() {
     let spot = |at: [f32; 3]| Spot {
         space: Space::Inside(id(0, HALL)),

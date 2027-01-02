@@ -290,8 +290,10 @@ impl<A> Decide<A> {
 
     /// Whether the reference that a task needs is there, and why not when it is not. A task without one has a place in
     /// any case, except one to eat, to sleep or to use something: that goes only to a piece of furniture with a mark
-    /// that can be used, claims C32 and C33 of `specs/actors/tasks-of-a-person.md`. A reference that is switched off is
-    /// nowhere for every task, as `docs/features/engine-people-on-places.md` says.
+    /// that can be used, claims C32 and C33 of `specs/actors/tasks-of-a-person.md`. A piece of furniture and the marker
+    /// of a patrol that are switched off are nowhere for every task: the original still uses them, which counts as a
+    /// fault, claim C19 of `specs/original-faults/engine-bugs-jip-jg-ttw.md`. Any other marker only says where a place
+    /// is, and it says that switched off too.
     fn has_place<E>(
         &self,
         change: &Change<'_, E>,
@@ -312,21 +314,18 @@ impl<A> Decide<A> {
         let Some(mark) = mark else {
             return Err(WhyNot::Nowhere);
         };
-        let piece = if to_a_piece {
-            let Some(piece) = furniture_of(forms, mark) else {
-                return Err(WhyNot::NoFurniture);
-            };
-            Some(piece)
-        } else {
-            None
-        };
-        if !self.around.is_on(change, mark) {
+        let piece = furniture_of(forms, mark);
+        if to_a_piece && piece.is_none() {
+            return Err(WhyNot::NoFurniture);
+        }
+        let is_used = piece.is_some() || task.kind == Kind::Patrol;
+        if is_used && !self.around.is_on(change, mark) {
             return Err(WhyNot::Nowhere);
         }
         if self.around.spot(change, mark).is_none() {
             return Err(WhyNot::Nowhere);
         }
-        if let Some(piece) = piece {
+        if let Some(piece) = piece.filter(|_| to_a_piece) {
             // A piece without a mark that can be used, no model that can be read or all of its marks switched off, is
             // left out with its reason, as a place that is no piece is. One whose marks are all taken is not: he gives
             // up there and tries again.

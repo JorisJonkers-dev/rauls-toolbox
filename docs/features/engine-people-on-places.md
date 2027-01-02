@@ -47,7 +47,8 @@ with other conditions.
 - **To sleep, to eat, to use something.** A task of one of these kinds whose place is a piece of furniture, named or the linked
   reference, ends on a free mark of it like a travel does: at once when the cell loads, whatever the radius the task names, and one
   person to each mark. When the task ends, by its hours or by a condition, he gets up, the mark is free and the next task begins.
-- **A piece that is switched off** is left alone: the task is not taken while it is off, and somebody on it gets up.
+- **A piece that is switched off** is left alone: the task is not taken while it is off, and somebody on it gets up. The marker of a
+  patrol is the same. Any other marker that is switched off still says where a task has its place.
 - **A piece that was moved** is found at its new place. Moved while somebody is on it, he gets up when its mark is more than 16 units from
   where it was when he took it; a nudge of a unit, which physics can give the piece, is no move and leaves him sitting.
 - **Two people and one bed**: the second gives up, with the reason that the mark is taken, and takes the bed when the first gets up.
