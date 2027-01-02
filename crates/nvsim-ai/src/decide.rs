@@ -290,8 +290,8 @@ impl<A> Decide<A> {
 
     /// Whether the reference that a task needs is there, and why not when it is not. A task without one has a place in
     /// any case, except one to eat, to sleep or to use something: that goes only to a piece of furniture with a mark
-    /// that can be used, claims C32 and C33 of `specs/actors/tasks-of-a-person.md`. A piece of furniture and the marker
-    /// of a patrol that are switched off are nowhere for every task: the original still uses them, which counts as a
+    /// that can be used, claims C32 and C33 of `specs/actors/tasks-of-a-person.md`. A piece of furniture and the first
+    /// marker of a patrol that are switched off are nowhere for every task: the original still uses them, which counts as a
     /// fault, claim C19 of `specs/original-faults/engine-bugs-jip-jg-ttw.md`. Any other marker only says where a place
     /// is, and it says that switched off too.
     fn has_place<E>(
