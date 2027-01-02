@@ -15,7 +15,7 @@
   "osvVulnerabilityAlerts": true,
   "semanticCommits": "enabled",
   "semanticCommitType": "chore",
-  "semanticCommitScope": "deps",
+  "semanticCommitScope": null,
   "commitBody": "Signed-off-by: {{{gitAuthor}}}",
   "prConcurrentLimit": 2,
   "lockFileMaintenance": {
