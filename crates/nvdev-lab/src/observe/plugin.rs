@@ -25,9 +25,8 @@ fn zstring(text: &str) -> Vec<u8> {
     bytes
 }
 
-/// A record with its editor id, which the pages of the requests name the form by; no script
-/// text names a form by it — every form is built from a place and an object index with
-/// `BuildRef` and tested with `IsFormValid`.
+/// A record with its editor id, by which somebody who opens the plugin in an editor finds it. No script text names a form
+/// by it: every form is built from a place and an object index with `BuildRef` and tested with `IsFormValid`.
 fn named(sig: [u8; 4], form_id: u32, edid: &str) -> RecordSpec {
     RecordSpec::new(&sig, form_id).sub(b"EDID", &zstring(edid))
 }
