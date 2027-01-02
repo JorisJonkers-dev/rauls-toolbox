@@ -70,12 +70,15 @@ use bevy::image::Image;
 use bevy::math::{Vec2, Vec3};
 use bevy::render::error_handler::{RenderErrorHandler, RenderErrorPolicy};
 use bevy::render::renderer::RenderAdapterInfo;
+use bevy::render::settings::{WgpuFeatures, WgpuSettings};
 use bevy::time::TimeUpdateStrategy;
 use nvdata_testkit::TempDir;
 use nvengine_assets::{AssetReport, FaceColours, FaceShapes, Loads, Model, Skeleton, SkinnedModel};
 use nvengine_loop::{Frame, RunningGame};
 use nvengine_render::{CameraState, RenderBackend, RenderCaps, Renderer, SceneFrame, Sky};
-use nvengine_render_wgpu::{Picture, Target, adapter};
+use nvengine_render_wgpu::{
+    Picture, Target, adapter, renderer_with, request_adapter, with_disabled_features,
+};
 use nvengine_settings::Settings;
 use nvengine_sky::REAL;
 use nvengine_testkit::MadeUpWorld;
@@ -102,6 +105,10 @@ const DRAWN_SURFACES: Test = (
 const DRAWN_MOVEMENT: Test = (
     "drawn::the_normals_and_the_movement_are_in_the_picture",
     movement_steps,
+);
+const DRAWN_NO_BUFFER_LISTS: Test = (
+    "drawn::the_card_without_lists_of_buffers_draws_the_same",
+    no_buffer_lists_steps,
 );
 const LEFT_OUT: Test = ("all_left_out_because_there_is_no_graphics_driver", say_why);
 
@@ -341,6 +348,69 @@ fn movement_steps() {
     ]);
 }
 
+/// A card with lists of textures but no lists of buffers, as Direct3D 12 at its third tier has.
+/// Bevy asks each half of an extended material by itself, and without the repair in `adapter.rs`
+/// the halves disagree: Bevy's half puts its textures into lists, the extension cannot put its
+/// buffers into lists, and wgpu refuses the mix. The repair switches the lists of textures off
+/// too, and the same things are in the picture as with both kinds of lists.
+fn no_buffer_lists_steps() {
+    let settings = WgpuSettings::default();
+    let Some(adapter) = request_adapter(&settings) else {
+        println!("no graphics driver was found, so nothing was drawn and nothing was checked");
+        return;
+    };
+    let features = adapter.features();
+    let limits = adapter.limits();
+    // A driver with no lists of textures at all has nothing to switch off; there is only drawn.
+    if !features.contains(WgpuFeatures::TEXTURE_BINDING_ARRAY) {
+        println!("the card has no lists of textures, so nothing is switched off and only drawn");
+        let mut shown = Shown::new();
+        the_things_are_in_the_picture(&mut shown);
+        return;
+    }
+    // Simulate the card: BUFFER_BINDING_ARRAY is switched off, as on Direct3D 12 tier 3.
+    let simulated = WgpuSettings {
+        disabled_features: Some(WgpuFeatures::BUFFER_BINDING_ARRAY),
+        ..settings
+    };
+    // The deciding function must see the card without what is already switched off, and must
+    // switch off TEXTURE_BINDING_ARRAY as well.
+    let fixed = with_disabled_features(simulated, features, &limits);
+    let disabled = fixed.disabled_features.unwrap_or_default();
+    assert!(
+        disabled.contains(WgpuFeatures::TEXTURE_BINDING_ARRAY),
+        "the lists of textures must be switched off too, or the halves disagree"
+    );
+    // Draw the same world both ways. A material in a list and one by itself may round differently
+    // on another driver, so the pictures are compared as the neighbours do: the same things must
+    // be in both, with the same room for their edges.
+    let mut reference = Shown::new();
+    the_things_are_in_the_picture(&mut reference);
+    let mut repaired = Shown::with_renderer(Some(renderer_with(fixed)));
+    the_things_are_in_the_picture(&mut repaired);
+}
+
+/// The ground and the things of the yard are in the picture, as `each_thing` checks them. Fails
+/// when the ground or a thing is missing.
+fn the_things_are_in_the_picture(shown: &mut Shown) {
+    let picture = shown.picture();
+    let camera = *shown.app.world().resource::<CameraState>();
+    let there = |colour: fn([f32; 3]) -> bool| area(&picture, colour).unwrap();
+    for (area, thing) in [
+        (there(red), BOX),
+        (there(blue), POST),
+        (there(yellow), BOARD),
+    ] {
+        assert!(
+            is_block(&area, &camera, thing.middle, thing.sides),
+            "{area:?}"
+        );
+        assert!(area.full() > 0.85, "{area:?}");
+    }
+    let ground = there(green);
+    assert!(ground.from.y > 96.0 && ground.to.y > 190.0, "{ground:?}");
+}
+
 fn say_why() {
     println!("no graphics driver was found, so nothing was drawn and nothing was checked");
 }
@@ -348,7 +418,13 @@ fn say_why() {
 /// The part of the interface of Rust's test programs that a test runner uses.
 fn main() -> ExitCode {
     let tests: &[Test] = if adapter().is_some() {
-        &[DRAWN_WORLD, DRAWN_PEOPLE, DRAWN_SURFACES, DRAWN_MOVEMENT]
+        &[
+            DRAWN_WORLD,
+            DRAWN_PEOPLE,
+            DRAWN_SURFACES,
+            DRAWN_MOVEMENT,
+            DRAWN_NO_BUFFER_LISTS,
+        ]
     } else {
         &[LEFT_OUT]
     };
@@ -390,6 +466,12 @@ struct Shown {
 
 impl Shown {
     fn new() -> Self {
+        Self::with_renderer(None)
+    }
+
+    /// Builds the app with a renderer made from other settings of the card, for a drawing test
+    /// that simulates a card.
+    fn with_renderer(renderer: Option<bevy::render::RenderPlugin>) -> Self {
         let mut app = App::new();
         app.insert_resource(TimeUpdateStrategy::ManualDuration(Duration::ZERO));
         let target = Target::Memory {
@@ -419,7 +501,12 @@ impl Shown {
         let files = files.chain(foot::files()).chain(pages::files());
         let files = files.chain(clouds::files()).chain(dome::files());
         let made_up = made_up.with_files(files);
-        let folder = world::show(&mut app, target, &made_up, &Yard);
+        let folder = match renderer {
+            Some(renderer) => {
+                world::show_with_renderer(&mut app, target, &made_up, &Yard, Some(renderer))
+            }
+            None => world::show(&mut app, target, &made_up, &Yard),
+        };
         // Else the picture stays empty on a card that refuses something, and nobody reads why.
         app.insert_resource(RenderErrorHandler(|error, _, _| {
             println!("{:?} error of the card: {}", error.ty, error.description);
