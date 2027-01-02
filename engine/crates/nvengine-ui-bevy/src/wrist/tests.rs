@@ -8,7 +8,10 @@ use bevy::app::App;
 use bevy::ecs::message::Messages;
 use bevy::input::ButtonState;
 use bevy::input::keyboard::{Key, KeyCode, KeyboardInput};
+use bevy::input::mouse::{MouseButton, MouseButtonInput, MouseScrollUnit, MouseWheel};
+use bevy::input::touch::TouchPhase;
 use bevy::time::TimeUpdateStrategy;
+use bevy::window::CursorMoved;
 use nvengine_input::InputPlugins;
 use nvengine_loop::LoopPlugins;
 use nvengine_settings::SettingsPlugins;
@@ -140,6 +143,62 @@ impl Player {
     fn hears_quests(&mut self) -> Vec<String> {
         let mut wants = self.app.world_mut().resource_mut::<Messages<WithQuest>>();
         wants.drain().map(|want| want.key).collect()
+    }
+
+    /// The name of the part with the focus now.
+    fn focused(&mut self) -> String {
+        self.app
+            .world_mut()
+            .resource_mut::<Menus>()
+            .0
+            .focus()
+            .map_or_default(ToString::to_string)
+    }
+
+    /// Takes one step with a direction, and lets what follows from it happen, before he says what is seen.
+    fn steps(&mut self, direction: Direction) -> String {
+        self.app
+            .world_mut()
+            .resource_mut::<Menus>()
+            .0
+            .navigate(direction);
+        self.app.update();
+        self.app.update();
+        self.sees()
+    }
+
+    /// What the mouse did in one frame: where it moved to, whether its button went down and up, and how far its
+    /// wheel turned down. Then what follows from it has happened.
+    fn mouse(&mut self, at: Option<[f32; 2]>, click: bool, down: f32) {
+        let window = bevy::ecs::entity::Entity::PLACEHOLDER;
+        let world = self.app.world_mut();
+        if let Some(at) = at {
+            world.write_message(CursorMoved {
+                window,
+                position: at.into(),
+                delta: None,
+            });
+        }
+        if click {
+            for state in [ButtonState::Pressed, ButtonState::Released] {
+                world.write_message(MouseButtonInput {
+                    button: MouseButton::Left,
+                    state,
+                    window,
+                });
+            }
+        }
+        if down != 0.0 {
+            world.write_message(MouseWheel {
+                unit: MouseScrollUnit::Line,
+                x: 0.0,
+                y: -down,
+                window,
+                phase: TouchPhase::Moved,
+            });
+        }
+        self.app.update();
+        self.app.update();
     }
 }
 
@@ -338,4 +397,111 @@ fn a_quest_is_followed_by_a_click_and_the_mark_goes_with_the_knowledge() {
     player.app.update();
     let seen = player.sees();
     assert!(seen.contains("[Find the bell] *"), "{seen}");
+}
+
+/// Two quests on his list: one with a single objective, and one with these. The one with many stands last,
+/// for the list of the objectives stands below the list of the quests, and down from a row goes below it.
+fn with_quests(texts: &[String]) -> Known {
+    let objective = |text: &str| Objective {
+        text: text.to_owned(),
+        is_done: false,
+    };
+    let other = Quest {
+        key: "1".to_owned(),
+        name: "Open the door".to_owned(),
+        is_bright: true,
+        is_followed: false,
+        objectives: vec![objective("Open it.")],
+    };
+    let owner = Quest {
+        key: "2".to_owned(),
+        name: "Find the bell".to_owned(),
+        is_bright: true,
+        is_followed: false,
+        objectives: texts.iter().map(|text| objective(text)).collect(),
+    };
+    Known {
+        quests: vec![other, owner],
+        ..Known::default()
+    }
+}
+
+/// Opens the page of the quests with these objectives of the last quest, more than fit in the list.
+fn on_the_quests(player: &mut Player, texts: &[String]) {
+    player.screen = PlainText::with_lists_of(5);
+    player.key(KeyCode::Tab);
+    player.uses("section data");
+    player.wrist().known = with_quests(texts);
+    player.app.update();
+    for _ in 0..2 {
+        player.app.world_mut().resource_mut::<Menus>().0.turn(true);
+        player.app.update();
+    }
+    player.goes_to("quest 2");
+}
+
+#[test]
+fn the_directions_reach_every_objective_and_lead_back_to_their_quest() {
+    let mut player = Player::new();
+    // More objectives than fit in the list, and one of them long, so that all of it is read.
+    let long = "Ring the bell of the old tower and leave it ringing behind you when you go down into the dark";
+    let texts: Vec<String> = (0..12)
+        .map(|at| {
+            if at == 5 {
+                long.to_owned()
+            } else {
+                format!("Ring the bell {at}.")
+            }
+        })
+        .collect();
+    on_the_quests(&mut player, &texts);
+    let seen = player.sees();
+    assert!(seen.contains(&texts[0]), "{seen}");
+    assert!(!seen.contains("Open it."), "{seen}");
+    // Down from the row of the quest to its first objective, and on to the last one.
+    for (at, text) in texts.iter().enumerate() {
+        let seen = player.steps(Direction::Down);
+        assert_eq!(player.focused(), format!("goal {at}"));
+        // The list still belongs to the same quest, and the text of the one with the focus is shown whole.
+        assert!(seen.contains(text), "{seen}");
+        assert!(!seen.contains("Open it."), "{seen}");
+    }
+    // Back up to the first one.
+    for (at, text) in texts.iter().enumerate().take(11).rev() {
+        let seen = player.steps(Direction::Up);
+        assert_eq!(player.focused(), format!("goal {at}"));
+        assert!(seen.contains(text), "{seen}");
+        assert!(!seen.contains("Open it."), "{seen}");
+    }
+    // And from it back to the row of the quest that the objectives belong to, not to the first row.
+    let seen = player.steps(Direction::Up);
+    assert_eq!(player.focused(), "quest 2");
+    assert!(seen.contains("Find the bell"), "{seen}");
+    assert!(seen.contains(&texts[0]), "{seen}");
+}
+
+#[test]
+fn a_click_on_an_objective_and_the_wheel_over_the_list() {
+    let mut player = Player::new();
+    let texts: Vec<String> = (0..12).map(|at| format!("Ring the bell {at}.")).collect();
+    on_the_quests(&mut player, &texts);
+    // A click on an objective: the mouse moves to its row, and the button goes down and up.
+    let seen = player.sees();
+    let lines: Vec<_> = seen.lines().collect();
+    let row = lines
+        .iter()
+        .position(|line| line.contains(&texts[2]))
+        .unwrap();
+    let y = f32::from(u16::try_from(row).unwrap()) + 0.5;
+    player.mouse(Some([2.0, y]), true, 0.0);
+    assert_eq!(player.focused(), "goal 2");
+    let seen = player.sees();
+    assert!(seen.contains(&texts[2]), "{seen}");
+    assert!(!seen.contains("Open it."), "{seen}");
+    // The wheel over the list moves it down to the last objectives, and not the focus.
+    player.mouse(None, false, 1.0);
+    let seen = player.sees();
+    assert!(seen.contains(&texts[11]), "{seen}");
+    assert!(!seen.contains(&texts[0]), "{seen}");
+    assert_eq!(player.focused(), "goal 2");
 }

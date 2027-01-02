@@ -81,6 +81,7 @@ fn shown(section: Section, known: &Known) -> Wrist<'_> {
         section,
         page: None,
         focus: None,
+        quest: None,
         sort: Sort::Name,
         said: None,
         known,
@@ -573,6 +574,17 @@ fn a_long_objective_is_read_whole_and_stands_about_its_row() {
     assert!(!screen.sees().ends_with(long), "{}", screen.sees());
     assert_eq!(screen.go(&[Down]), "goal 0");
     assert!(screen.sees().ends_with(long), "{}", screen.sees());
+    // The same with the focus on the objective itself: the page goes on showing the objectives of the quest whose row
+    // had the focus last, so that whoever shows the menu can draw it again while the player walks over them.
+    let goal = NodeId::from("goal 0");
+    let wrist = Wrist {
+        page: Some(&page),
+        focus: Some(&goal),
+        quest: Some(&focus),
+        ..shown(Section::Data, &known)
+    };
+    let all = as_text(&menu(&ENGLISH, &wrist));
+    assert!(all.contains(long), "{all}");
 }
 
 #[test]
@@ -620,6 +632,26 @@ fn a_walk_over_the_objectives_with_the_directions_alone_reaches_every_one() {
     }
     reached.sort();
     assert_eq!(reached.len(), 12, "{reached:?}");
+    // The same with the focus on one of the objectives: the list still belongs to the same quest and shows every one.
+    let goal = NodeId::from("goal 5");
+    let wrist = Wrist {
+        page: Some(&page),
+        focus: Some(&goal),
+        quest: Some(&focus),
+        ..shown(Section::Data, &known)
+    };
+    let all = as_text(&menu(&ENGLISH, &wrist));
+    for at in 0..12 {
+        assert!(all.contains(&format!("Objective {at}")), "{all}");
+    }
+    // With no quest remembered nothing shows, as when no quest has the focus.
+    let wrist = Wrist {
+        page: Some(&page),
+        focus: Some(&goal),
+        ..shown(Section::Data, &known)
+    };
+    let all = as_text(&menu(&ENGLISH, &wrist));
+    assert!(!all.contains("Objective 0"), "{all}");
 }
 
 #[test]

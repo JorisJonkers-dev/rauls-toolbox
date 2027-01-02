@@ -195,6 +195,7 @@ pub(super) fn as_at_first(game: Game, menu: &MenuId) -> Option<UiModel> {
             section,
             page: None,
             focus,
+            quest: None,
             sort: Sort::Name,
             said: Some(texts.wrist.cannot_use),
             known: &known,

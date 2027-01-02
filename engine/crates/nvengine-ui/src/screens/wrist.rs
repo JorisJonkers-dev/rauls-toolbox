@@ -298,6 +298,9 @@ pub struct Wrist<'a> {
     pub page: Option<&'a NodeId>,
     /// The part with the focus. What stands beside the list is about it.
     pub focus: Option<&'a NodeId>,
+    /// The row of the quest whose objectives stand beside the list while the focus is on one of them: the one whose row
+    /// had the focus last. Whoever shows the menu remembers it, for the screen itself holds no state.
+    pub quest: Option<&'a NodeId>,
     /// By what the things are ordered.
     pub sort: Sort,
     /// A line about what the player just wanted.
@@ -336,6 +339,8 @@ const THING: &str = "thing ";
 const FIGURE: &str = "figure ";
 /// The same for a quest.
 const QUEST: &str = "quest ";
+/// The same for an objective of a quest.
+const GOAL: &str = "goal ";
 
 impl Wish {
     /// What the player wanted with this answer of the host, or nothing when it is about another menu.
@@ -624,17 +629,24 @@ fn quests(texts: &Texts, wrist: &Wrist<'_>) -> Branch {
         list("list quests", rows)
     };
     // The objectives of the quest with the focus, the open ones at the top and the done ones at the bottom: claim C28.
-    // Within the two they keep their own order: `[hypothesis]`. What shows when no quest has the focus is not said, so
-    // nothing shows: `[hypothesis]`.
+    // Within the two they keep their own order: `[hypothesis]`. While the focus is on one of the objectives, the page
+    // goes on showing those of the quest whose row had the focus last, so that the directions reach every one of them
+    // and lead back to its row. What shows when no quest has the focus and none is remembered is not said, so nothing
+    // shows: `[hypothesis]`.
     let focus = wrist.focus.map_or_default(NodeId::as_str);
-    let chosen = focus
+    let row = match focus.strip_prefix(QUEST) {
+        Some(_) => focus,
+        None if focus.starts_with(GOAL) => wrist.quest.map_or_default(NodeId::as_str),
+        None => "",
+    };
+    let chosen = row
         .strip_prefix(QUEST)
         .and_then(|key| known.quests.iter().find(|quest| quest.key == key));
     let objectives = chosen.map(|quest| {
         let mut open = Vec::new();
         let mut done = Vec::new();
         for (at, objective) in quest.objectives.iter().enumerate() {
-            let id = format!("goal {at}");
+            let id = format!("{GOAL}{at}");
             // The whole text, not a name cut to a line: an objective is read on, and what is long breaks into lines.
             // The same text stands about the row, so all of it is read where the row itself is too narrow.
             let text = whole(&objective.text);
