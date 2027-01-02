@@ -190,4 +190,34 @@ mod tests {
         assert_eq!(Portion::default().bytes(), None);
         assert_eq!(Portion::on_the_way(400_000), Duration::from_micros(250));
     }
+
+    /// A cell with 8,000 things comes in while the camera moves, and every frame keeps its portion (#765). The work is
+    /// counted, not the time: each thing costs a fixed share of an hour, and the real time that passes meanwhile is
+    /// microseconds against an hour, so no machine is too slow for the test.
+    #[test]
+    fn a_cell_with_8000_things_comes_in_over_many_frames() {
+        const THINGS: usize = 8_000;
+        // A frame may take a hundredth of an hour, and each thing costs a thousandth, so ten things fit in a frame.
+        let frame = HOUR / 100;
+        let cost = HOUR / 1_000;
+        let mut portion = Portion::of(Some(frame));
+        let mut taken = 0;
+        let mut frames = 0;
+        while taken < THINGS {
+            portion.renews(Some(frame));
+            frames += 1;
+            let taking = portion.begins();
+            let before = taken;
+            while taken < THINGS && taking.has_room_for(cost) {
+                taking.costs(cost);
+                taken += 1;
+            }
+            let in_this_frame = taken - before;
+            // No frame took more than its share, and at least one thing came in, so nothing waits for ever.
+            assert!(in_this_frame <= 10, "frame {frames} took {in_this_frame}");
+            assert!(in_this_frame >= 1, "frame {frames} took none");
+        }
+        // 8,000 things at ten a frame take at least 800 frames.
+        assert!(frames >= 800, "{frames} frames for {THINGS} things");
+    }
 }

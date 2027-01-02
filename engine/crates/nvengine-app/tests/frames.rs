@@ -86,6 +86,54 @@ fn a_long_tick_is_named_as_one() {
     assert!(stutter.above >= 200.0, "{stutter}");
 }
 
+/// A tick made slow on purpose (#765). The time it is slow by is derived from what the frames before it took: twice the
+/// one in the middle and 20 ms more, so that its frame is late on any machine, however fast or slow it is. The ticks run
+/// in the frame today, so the frame that holds the tick is late by the time it takes, and the picture stands still for as
+/// long; no thread takes the ticks out of the frame yet. The watch names the cause, and the frames around it are not
+/// judged: another one may stand still for longer when the machine is busy.
+#[test]
+fn a_slow_tick_makes_its_own_frame_late() {
+    let home = TempDir::new("slow-tick");
+    // Set once what a frame took before is known; the plant sleeps it in the frame with the number PLANTED.
+    let slow = Arc::new(std::sync::Mutex::new(Duration::ZERO));
+    let planted = Arc::clone(&slow);
+    let (mut app, _village) = app(&home, Stage::Step, move || {
+        std::thread::sleep(*planted.lock().unwrap());
+    });
+    let clock = Arc::clone(&app.world().resource::<Frames>().0);
+    let watch = Watch::new(Arc::clone(&clock), |_| (), |_| ());
+    for _ in 0..PLANTED - 1 {
+        app.update();
+    }
+    // What a frame took before, as the watch has judged the frames: the one in the middle of them, as the judge takes it.
+    let mut took: Vec<_> = watch.takes().iter().map(|frame| frame.took).collect();
+    took.sort_by(f64::total_cmp);
+    let usual = took.get(took.len() / 2).copied().unwrap_or(0.0);
+    // Twice the usual and 20 ms more: the frame is late whatever the machine did meanwhile.
+    let milliseconds = usual * 2.0 + 20.0;
+    *slow.lock().unwrap() = Duration::from_secs_f64(milliseconds / 1000.0);
+    for _ in 0..=20 {
+        app.update();
+    }
+    // It looks each millisecond, when the machine lets it. Another stutter may be told first, so only the planted frame
+    // ends the wait.
+    let mut stutters = Vec::new();
+    for _ in 0..500 {
+        stutters.extend(watch.stutters());
+        if let Some(found) = stutters
+            .iter()
+            .find(|one: &&Stutter| one.frame.number == u64::from(PLANTED))
+        {
+            assert_eq!(found.cause, Cause::Ticks, "{found}");
+            // The frame took at least half of the planted time above the usual, whatever the machine did meanwhile.
+            assert!(found.above >= milliseconds / 2.0, "{found}");
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    panic!("the frame {PLANTED} is not told as a stutter: {stutters:?}");
+}
+
 #[test]
 fn a_wait_outside_of_the_ticks_is_one_of_the_main_world() {
     let stutter = worst("wait", Stage::Present, || std::thread::sleep(LONG));

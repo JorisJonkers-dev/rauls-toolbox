@@ -162,6 +162,15 @@ fn rests_where_it_was_put(
 ///
 /// Nobody knows yet what a death in the game does besides, so this looks at what changed and not at a death. A player does not
 /// fall: that needs a picture for them first.
+///
+/// The system looks in every tick, also while the world rests, like `world.who-is-where` does, and it remembers nothing
+/// outside the state. It asks after the changes of the last two ticks: what is written after it ran in a tick is marked with
+/// that tick and is seen in the next one. A store that has forgotten them says `full` and visits everybody as added, so
+/// everybody is looked at; after a load that is everybody, because the stores forget all before the tick of the save.
+///
+/// The neighbours stand still while the world rests: `physics.move` and `physics.fall` are in `Moves`, which rests. So a body
+/// that dies in a rest is only marked then, and begins to fall when the world goes on. The mark is in `FALLEN`, which is
+/// state: a save holds it, and a machine that joins receives it.
 struct Dies;
 
 impl SimSystem<Any> for Dies {
@@ -176,8 +185,9 @@ impl SimSystem<Any> for Dies {
     }
 
     fn run(&self, change: &mut Change<'_, Any>) {
-        let before = Tick(change.tick().0.saturating_sub(1));
-        let new = change.read(VALUES).changed_since(before);
+        // The last two ticks, so that what was written after this system ran is seen in the next tick.
+        let since = Tick(change.tick().0.saturating_sub(2));
+        let new = change.read(VALUES).changed_since(since);
         let is_dead = |id: &FormId| {
             let people = People::during(change);
             // Of whom no record says a health, nobody knows whether they have any.
@@ -210,7 +220,7 @@ pub fn register(parts: &mut Parts) {
     }));
     parts
         .systems_from
-        .push((Phase::Moves, |_| Some(Box::new(Dies))));
+        .push((Phase::End, |_| Some(Box::new(Dies))));
     parts.systems_from.push((Phase::Moves, |given| {
         let world = World(Arc::clone(given.ground));
         let (rules, cache) = (*given.ground.rules(), Arc::clone(given.ground.cache()));

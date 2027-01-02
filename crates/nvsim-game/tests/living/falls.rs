@@ -34,7 +34,8 @@ const BEAST: [u32; 2] = [0x46, 0x5f];
 /// As far from the player as nothing is that is near.
 const FAR: u32 = 0x42;
 
-fn game() -> Played {
+/// A new game of the street, before anybody plays.
+fn fresh() -> Played {
     let put = |local, base, at| {
         let mut put = stands(local, base, at, FRAC_PI_2);
         put.sig = *b"ACHR";
@@ -69,7 +70,11 @@ fn game() -> Played {
             },
         ),
     ];
-    let mut game = street(people, Vec::new(), &objects);
+    street(people, Vec::new(), &objects)
+}
+
+fn game() -> Played {
+    let mut game = fresh();
     game.lab(comes(0, [1000.0, 1000.0, 0.0]));
     game
 }
@@ -81,6 +86,18 @@ fn hurts(game: &mut Played, person: nvdata_resolve::FormId, by: f32) {
         what: ValueChange::Damage(by),
         by: None,
     }));
+}
+
+/// The last health goes by a command, which `Players` applies also while the world rests. No tick is made here.
+fn dies(game: &mut Played, person: u32) {
+    game.send(nvsim_core::CommandSource::Lab, {
+        ActorCommand::from(change_value::Command {
+            person: of(person),
+            value: ActorValue::HEALTH.code(),
+            what: ValueChange::Damage(1000.0),
+            by: None,
+        })
+    });
 }
 
 fn fallen(game: &Played, local: u32) -> Option<&Fallen> {
@@ -175,4 +192,123 @@ fn neither_a_player_nor_somebody_without_health_falls() {
     game.ticks(60);
     let waits = fallen(&game, FAR).unwrap();
     assert!(waits.parts.is_empty(), "{waits:?}");
+}
+
+/// Whoever dies while the world rests is marked then and falls when it goes on. The neighbours stand still then:
+/// `physics.move` and `physics.fall` are in `Moves`, which rests, so a body is only marked in a rest. A command can take
+/// the last health all the same, because `Players` goes on. A rest of 70 ticks is longer than a store remembers.
+#[test]
+fn whoever_dies_during_a_rest_falls_when_it_ends() {
+    let pause = |on| nvsim_time::TimeCommand::from(nvsim_time::commands::pause::Command { on });
+    for rests in [3, 70] {
+        let mut game = game();
+        // A first hurt, so that the values of this one are in the store at all.
+        hurts(&mut game, of(BEN), 40.0);
+        game.ticks(2);
+        assert_eq!(fallen(&game, BEN), None, "they are only hurt");
+        game.lab(pause(true));
+        dies(&mut game, BEN);
+        game.ticks(rests);
+        // Marked, but the fall itself has not begun: `Moves` rests.
+        let waits = fallen(&game, BEN)
+            .unwrap_or_else(|| panic!("in a rest of {rests} ticks nobody is marked"));
+        assert!(waits.parts.is_empty(), "{waits:?}");
+        game.lab(pause(false));
+        game.ticks(2);
+        let falls = fallen(&game, BEN)
+            .unwrap_or_else(|| panic!("after a rest of {rests} ticks nobody fell"));
+        assert!(!falls.parts.is_empty(), "{falls:?}");
+    }
+}
+
+/// A death in a pause is in the save: a new game that loads it before the world goes on lets the body fall all the same,
+/// and both games stay equal. The mark travels with the state; without it the new game would look at its own tick only
+/// and leave the body standing, which is a world of its own.
+#[test]
+fn a_death_in_a_pause_survives_a_save_and_a_load() {
+    let pause = |on| nvsim_time::TimeCommand::from(nvsim_time::commands::pause::Command { on });
+    for rests in [3, 70] {
+        let mut game = game();
+        hurts(&mut game, of(BEN), 40.0);
+        game.ticks(2);
+        game.lab(pause(true));
+        dies(&mut game, BEN);
+        game.ticks(rests);
+        // The world still rests. A new game, which has made no tick, loads the save before it goes on. Whoever loads has no
+        // menu: the load closes it, so that world goes on at once. The menu is closed here for the same tick.
+        let mut loaded = game.loaded(fresh());
+        game.lab(pause(false));
+        loaded.ticks(1);
+        assert_eq!(loaded.digests(), game.digests(), "a rest of {rests} ticks");
+        for _ in 0..5 {
+            game.ticks(1);
+            loaded.ticks(1);
+            assert_eq!(loaded.digests(), game.digests(), "a rest of {rests} ticks");
+        }
+        let falls = fallen(&loaded, BEN).expect("the loaded game let them stand");
+        assert!(!falls.parts.is_empty(), "{falls:?}");
+        // Nobody falls twice: when the body lies, another hurt changes nothing of it.
+        game.ticks(440);
+        loaded.ticks(440);
+        assert!(
+            fallen(&game, BEN).is_some_and(|falls| falls.rests),
+            "{rests}"
+        );
+        let before = fallen(&game, BEN).cloned();
+        hurts(&mut game, of(BEN), 5.0);
+        hurts(&mut loaded, of(BEN), 5.0);
+        game.ticks(90);
+        loaded.ticks(90);
+        assert_eq!(fallen(&game, BEN).cloned(), before, "nobody dies twice");
+        assert_eq!(fallen(&loaded, BEN).cloned(), before, "nobody dies twice");
+        assert_eq!(loaded.digests(), game.digests(), "a rest of {rests} ticks");
+    }
+}
+
+/// The same for a machine that joins with a save of the resting world, before it goes on: both play on the same, and the
+/// body falls on both. The patterns are those of `rest.rs` and `loaded.rs`, which compare two games by their digests.
+#[test]
+fn a_death_in_a_pause_is_the_same_for_a_machine_that_joins() {
+    let pause = |on| nvsim_time::TimeCommand::from(nvsim_time::commands::pause::Command { on });
+    for rests in [3, 70] {
+        let mut game = game();
+        hurts(&mut game, of(BEN), 40.0);
+        game.ticks(2);
+        game.lab(pause(true));
+        dies(&mut game, BEN);
+        game.ticks(rests);
+        // A second machine joins with a save of the resting world, before it goes on.
+        let save = game.game.save().unwrap();
+        let mut joined = fresh();
+        joined.game.join(save).unwrap();
+        joined.seq = game.seq;
+        game.ticks(2);
+        joined.ticks(2);
+        assert_eq!(joined.digests(), game.digests(), "a rest of {rests} ticks");
+        game.lab(pause(false));
+        joined.lab(pause(false));
+        assert_eq!(joined.digests(), game.digests(), "a rest of {rests} ticks");
+        for _ in 0..5 {
+            game.ticks(1);
+            joined.ticks(1);
+            assert_eq!(joined.digests(), game.digests(), "a rest of {rests} ticks");
+        }
+        let falls = fallen(&joined, BEN).expect("the machine that joined let them stand");
+        assert!(!falls.parts.is_empty(), "{falls:?}");
+        // Nobody falls twice: when the body lies, another hurt changes nothing of it.
+        game.ticks(440);
+        joined.ticks(440);
+        assert!(
+            fallen(&game, BEN).is_some_and(|falls| falls.rests),
+            "{rests}"
+        );
+        let before = fallen(&game, BEN).cloned();
+        hurts(&mut game, of(BEN), 5.0);
+        hurts(&mut joined, of(BEN), 5.0);
+        game.ticks(90);
+        joined.ticks(90);
+        assert_eq!(fallen(&game, BEN).cloned(), before, "nobody dies twice");
+        assert_eq!(fallen(&joined, BEN).cloned(), before, "nobody dies twice");
+        assert_eq!(joined.digests(), game.digests(), "a rest of {rests} ticks");
+    }
 }

@@ -104,6 +104,16 @@ Everybody stands still from the tick in which it begins: the wish to walk or to 
 
 A conversation goes on for as long as the leader does not answer, and a player who leads and leaves ends it.
 
+### Who reads the changes of a store, and can miss one
+
+A store remembers its changes for 60 ticks. A reader that looks only at the changes of its own tick misses what changed while it stood still. These are all the readers in the game, and whether one of them can miss a change after a pause, a conversation or a load:
+
+- **`world.who-is-where`** (`src/ground.rs`, in `End`) looks at the end of every tick, also while the world rests, and asks after the last two ticks. The stores it reads are written by systems that rest, but also by commands in `Players`, which goes on: a player who joins or leaves writes positions, spaces and turns in a rest. It sees them all the same, because it looks in every tick. It cannot miss a change.
+- **`game.dies`** (`src/domains/physics.rs`, in `End`) looks in every tick, also while the world rests, and remembers nothing outside the state: it asks after the last two ticks of `actors.values`, which a command writes in `Players`, and that goes on. What is written after it ran in a tick is seen in the next one. A body that dies in a rest is only marked then, because its neighbours `physics.move` and `physics.fall` stand still; the mark is in `physics.fallen`, which is state, so a save holds it and a machine that joins receives it. `tests/living/falls.rs` has a death during a pause with a save and a load before the world goes on, a machine that joins in the pause, and a rest longer than the 60 ticks that a store remembers.
+- **`items.refill`** ([`nvsim-items`](../nvsim-items/README.md), in `Refill`) goes on during a rest. It reads `time.cells` after its own tick only, and a cell is reset in the tick in which somebody enters it: `enter_cell` names that tick in `reset_in` and writes the row then. Every writer of the store runs before it in that tick, the commands `enter`, `leave` and `expire` in `Players`, which goes on, and the system `time.cells` in `Near`, so it sees every reset in the tick of it. It cannot miss a change.
+- **`light.near`** ([`nvsim-light`](../nvsim-light/README.md), in `End`) goes on during a rest. It reads the changes of its own tick in the stores of positions, spaces, turns and the like. When one of them has forgotten them, it works everything out anew. It cannot miss a change.
+- A **load** replaces the stores, and they forget every change before it. Every reader starts again then, but not every one gets `full`: `world.who-is-where` is made anew (`Index::of`), the stores that `light.near` writes are worked out anew when its section is restored, and `game.dies` asks after two ticks, so its first look reaches before the load, gets `full` and looks at everybody. `items.refill` asks after its own tick only and gets no `full`; it needs nothing older, because a reset is marked in the tick it happens.
+
 ## Who plays, and what is near them
 
 Whoever runs the session sends `Join` and `Leave` of [`nvsim-actors`](../nvsim-actors/README.md), and nothing else. All other domains take from the characters who plays:
