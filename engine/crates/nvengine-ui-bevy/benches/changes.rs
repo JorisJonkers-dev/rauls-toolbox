@@ -228,7 +228,7 @@ fn settings_menu(app: &mut App) -> UiModel {
         world.resource::<Settings>(),
         world.resource::<OptionPreview>(),
     );
-    settings_page::menu(settings, texts, UNSAID, None, false, preview)
+    settings_page::menu(settings, texts, UNSAID, None, false, None, preview)
 }
 
 /// Turns the switch of the colours. This page has no list: what changes is a switch and the colours with it, and the
