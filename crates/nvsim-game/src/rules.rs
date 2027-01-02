@@ -2,7 +2,7 @@
 
 //! The rules in which the games differ, as one value that every domain gets its part of.
 
-use nvsim_actors::{ValueNames, ValueRules};
+use nvsim_actors::{LevelRules, ValueNames, ValueRules};
 use nvsim_core::Stores;
 use nvsim_time::FirstDay;
 use nvsim_time::stores::rules::TimeRules;
@@ -33,6 +33,8 @@ pub struct GameRules {
     pub values: ValueRules,
     /// When a cell expires.
     pub time: TimeRules,
+    /// How much experience a level needs, and what the highest level is.
+    pub levels: LevelRules,
 }
 
 impl GameRules {
@@ -44,12 +46,14 @@ impl GameRules {
             time: TimeRules {
                 hours_to_respawn: hours.and_then(TimeRules::hours),
             },
+            levels: LevelRules::new(|name| settings.int(name)),
         }
     }
 
     /// Hands every domain its part. That is done for new stores before anything else is done with them.
     pub(crate) fn hand_in(&self, stores: &mut Stores) {
         nvsim_actors::stores::rules::hand_in(stores, self.values);
+        nvsim_actors::stores::rules::hand_in_levels(stores, self.levels);
         nvsim_time::stores::rules::hand_in(stores, self.time);
     }
 }
@@ -76,7 +80,31 @@ pub fn used() -> impl Iterator<Item = Used> {
             SettingValue::Float(_) => false,
         },
     };
-    values.chain([hours])
+    // The settings of the levels are whole numbers, and each rule says which numbers it can use.
+    let levels = [
+        Used {
+            name: LevelRules::BASE,
+            can_be: |value| match value {
+                SettingValue::Int(number) => LevelRules::base(number).is_some(),
+                SettingValue::Float(_) => false,
+            },
+        },
+        Used {
+            name: LevelRules::BUMP,
+            can_be: |value| match value {
+                SettingValue::Int(number) => LevelRules::bump(number).is_some(),
+                SettingValue::Float(_) => false,
+            },
+        },
+        Used {
+            name: LevelRules::HIGHEST,
+            can_be: |value| match value {
+                SettingValue::Int(number) => LevelRules::highest(number).is_some(),
+                SettingValue::Float(_) => false,
+            },
+        },
+    ];
+    values.chain([hours]).chain(levels)
 }
 
 /// The names of all settings that a rule of the simulation follows from, for whoever keeps the table of a game.

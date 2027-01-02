@@ -3,6 +3,7 @@
 //! [`Ground`]: what holds a body in every cell, and who is where.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use nvdata_resolve::FormId;
@@ -21,6 +22,7 @@ use nvsim_world::forms::size::size_of;
 use nvsim_world::rows::reference::ReferenceRow;
 use nvsim_world::stores::attended::Near;
 use nvsim_world::stores::disabled::{DISABLED, is_enabled};
+use nvsim_world::stores::doors::{DOORS, Leaf, is_in_place};
 use nvsim_world::stores::positions::POSITIONS;
 use nvsim_world::stores::spaces::{SPACES, space_of};
 use nvsim_world::stores::turns::{TURNS, turn_of};
@@ -45,6 +47,13 @@ pub struct Ground {
     bodies: Arc<Bodies>,
     rules: Rules,
     index: Mutex<Index>,
+    /// How many references the questions about doors have looked at. It is no state: it says whether the cost of a tick
+    /// grows with the things of a cell that are no doors, which only a test asks. See [`Ground::door_looks`].
+    looks: AtomicU64,
+    /// How often the leaf of a door was asked for, also only for a test. See [`Ground::leaf_looks`].
+    leaves: AtomicU64,
+    /// How often a walker was compared with a door, also only for a test. See [`Ground::comparisons`].
+    comparisons: AtomicU64,
 }
 
 /// Looks at the end of every tick, also while the world rests and none of the others looks.
@@ -91,6 +100,9 @@ struct Residents {
     /// What could be solid.
     things: BTreeSet<FormId>,
     people: BTreeSet<FormId>,
+    /// The doors that only close a wall: a small ordered set, which the index takes things into and out of, so that a
+    /// question about the doors of a cell costs as much as there are doors near and not as much as there are things.
+    ways: BTreeSet<FormId>,
     /// Those of any kind whose script has something to run in a tick.
     scripted: BTreeSet<FormId>,
     /// The solid things as the mover wants them, until one of them is different. It is cheap to compare a list with
@@ -104,6 +116,8 @@ struct Residents {
 #[derive(Debug, Clone, Copy)]
 struct Lists {
     kind: Option<Kind>,
+    /// Whether it is a door that only closes a wall.
+    is_way: bool,
     has_script: bool,
 }
 
@@ -124,6 +138,9 @@ impl Ground {
             cache: Arc::default(),
             rules: Rules::default(),
             index: Mutex::default(),
+            looks: AtomicU64::new(0),
+            leaves: AtomicU64::new(0),
+            comparisons: AtomicU64::new(0),
         }
     }
 
@@ -164,7 +181,7 @@ impl Ground {
     /// Adds what a system reads that asks here.
     pub fn reads(access: Access) -> Access {
         let access = access.reads(POSITIONS).reads(SPACES);
-        access.reads(TURNS).reads(DISABLED)
+        access.reads(TURNS).reads(DISABLED).reads(DOORS)
     }
 
     /// Takes in what has changed since the last look. Whoever asks one of the next questions does it first.
@@ -195,6 +212,137 @@ impl Ground {
         let there = there.flat_map(|cell| cell.people.iter().copied());
         let disabled = now.store(DISABLED);
         there.filter(|id| is_enabled(disabled, *id)).collect()
+    }
+
+    /// The cell in which a reference is, as the index knows it. Nothing for one that it does not know, and nothing
+    /// before the first look.
+    pub fn cell_of(&self, id: FormId) -> Option<CellKey> {
+        self.index().at.get(&id).copied()
+    }
+
+    /// The people who are switched on in a cell and in those beside it. How many it looked at is counted by
+    /// [`Ground::door_looks`].
+    pub fn people_around(&self, now: &impl Reads, cell: CellKey) -> Vec<FormId> {
+        let index = self.index();
+        let disabled = now.store(DISABLED);
+        let mut people = Vec::new();
+        for cell in cells_around(cell) {
+            let there = index.cells.get(&cell).into_iter();
+            let there = there.flat_map(|cell| cell.people.iter().copied());
+            people.extend(there.filter(|id| is_enabled(disabled, *id)));
+        }
+        self.counts(people.len());
+        people
+    }
+
+    /// Calls `with` for every person who is switched on in a cell, in the order of the ids. It copies nothing, so a cell
+    /// in which nobody is of interest costs no memory. `with` must not ask the ground anything.
+    pub fn for_people(&self, now: &impl Reads, cell: CellKey, with: impl FnMut(FormId)) {
+        let index = self.index();
+        let disabled = now.store(DISABLED);
+        let there = index.cells.get(&cell).into_iter();
+        let there = there.flat_map(|cell| cell.people.iter().copied());
+        there.filter(|id| is_enabled(disabled, *id)).for_each(with);
+    }
+
+    /// The doors that only close a wall in a cell and in those beside it, in the order of their ids: a walker near the
+    /// border of a cell opens a door that stands in the next one. How many it looked at is counted by
+    /// [`Ground::door_looks`], and it is never the things that are no doors.
+    pub fn ways_around(&self, cell: CellKey) -> Vec<FormId> {
+        let index = self.index();
+        let mut ways = Vec::new();
+        for cell in cells_around(cell) {
+            let there = index.cells.get(&cell).into_iter();
+            ways.extend(there.flat_map(|cell| cell.ways.iter().copied()));
+        }
+        self.counts(ways.len());
+        ways
+    }
+
+    /// The leaf of a door that only closes a wall: from where to where it reaches along X, Y and Z. The ground takes it
+    /// from the model of the door, turned as it is turned and as large as its size says, as the mover sees the same
+    /// thing: for a door that stands along the axes that is its leaf, and for one that stands aslant the smallest box
+    /// around it, a little larger, so that the door counts as standing in somebody's way rather than closing on him.
+    /// Nothing when its model is not there.
+    pub fn leaf(&self, now: &impl Reads, door: FormId) -> Option<Leaf> {
+        self.leaves.fetch_add(1, Ordering::Relaxed);
+        let forms = now.forms();
+        let position = *now.store(POSITIONS).get(door)?;
+        let model = ReferenceRow::row(door, &position, forms).model?;
+        let solid = self.models.solid(&model)?;
+        let size = size_of(forms, door).times();
+        let turn = quaternion(turn_of(forms, now.store(TURNS), door).axes());
+        let at = position.xyz();
+        let mut leaf = Leaf {
+            low: [f32::MAX; 3],
+            high: [f32::MIN; 3],
+        };
+        for x in [solid.low[0], solid.high[0]] {
+            for y in [solid.low[1], solid.high[1]] {
+                for z in [solid.low[2], solid.high[2]] {
+                    let corner = turned_by(turn, [x * size, y * size, z * size]);
+                    for axis in 0..3 {
+                        let at = corner[axis] + at[axis];
+                        leaf.low[axis] = leaf.low[axis].min(at);
+                        leaf.high[axis] = leaf.high[axis].max(at);
+                    }
+                }
+            }
+        }
+        Some(leaf)
+    }
+
+    /// How far the leaf of a door reaches from where it stands at most, in the unit of the plugin file: as large as its
+    /// size says, times the distance of the farthest corner of the box around its model, which a turn does not change.
+    /// Nothing when its model is not there: then the leaf is [`Leaf::of_place`], which reaches no farther across the
+    /// ground than where the door stands. This is not the leaf itself, so asking it works out no leaf.
+    pub fn leaf_reaches(&self, now: &impl Reads, door: FormId) -> Option<f32> {
+        let forms = now.forms();
+        let position = *now.store(POSITIONS).get(door)?;
+        let model = ReferenceRow::row(door, &position, forms).model?;
+        let solid = self.models.solid(&model)?;
+        let size = size_of(forms, door).times();
+        let corner = [0, 1, 2].map(|axis| solid.low[axis].abs().max(solid.high[axis].abs()));
+        Some(size * corner[0].hypot(corner[1]).hypot(corner[2]))
+    }
+
+    /// How many references the questions about doors have looked at since the last [`Ground::forget_door_looks`]. It
+    /// says whether the cost of a tick grows with the things that are no doors, which only a test asks.
+    #[cfg(test)]
+    pub fn door_looks(&self) -> u64 {
+        self.looks.load(Ordering::Relaxed)
+    }
+
+    /// How often [`Ground::leaf`] was asked since the last [`Ground::forget_door_looks`].
+    #[cfg(test)]
+    pub fn leaf_looks(&self) -> u64 {
+        self.leaves.load(Ordering::Relaxed)
+    }
+
+    /// How often a walker was compared with a door since the last [`Ground::forget_door_looks`]. It says whether the
+    /// work of a tick grows with the walkers times the doors near them, which only a test asks.
+    #[cfg(test)]
+    pub fn comparisons(&self) -> u64 {
+        self.comparisons.load(Ordering::Relaxed)
+    }
+
+    /// Sets the counts of [`Ground::door_looks`], [`Ground::leaf_looks`] and [`Ground::comparisons`] back to nothing.
+    #[cfg(test)]
+    pub fn forget_door_looks(&self) {
+        self.looks.store(0, Ordering::Relaxed);
+        self.leaves.store(0, Ordering::Relaxed);
+        self.comparisons.store(0, Ordering::Relaxed);
+    }
+
+    /// Counts what a question about doors looked at.
+    fn counts(&self, looked: usize) {
+        #[allow(clippy::cast_precision_loss, reason = "it is small")]
+        self.looks.fetch_add(looked as u64, Ordering::Relaxed);
+    }
+
+    /// Counts one comparison of a walker with a door. Only a test asks how many there were.
+    pub(crate) fn compared(&self) {
+        self.comparisons.fetch_add(1, Ordering::Relaxed);
     }
 
     /// Everything near a player whose script runs in a tick, in the order of the ids. What is switched off is there too, and
@@ -233,13 +381,12 @@ impl Ground {
         }
     }
 
-    /// The doors in a cell that hold nobody, because they are only a way through a wall. They are drawn all the same. Nothing where
-    /// no thing is.
+    /// The doors in a cell that hold nobody, because they are open. They are drawn all the same. Nothing where no thing is.
     pub fn doors(&self, now: &impl Reads, cell: CellKey) -> Option<Arc<Solids>> {
         let mut index = self.index();
         let Residents { things, doors, .. } = index.cells.get_mut(&cell)?;
         let doors = doors.get_or_insert_with(|| {
-            let ways = things.iter().filter(|id| is_way(now.forms(), **id));
+            let ways = things.iter().filter(|id| holds_nobody(now, **id));
             let contents = Contents {
                 things: ways.filter_map(|id| self.any_thing(now, *id)).collect(),
                 land: None,
@@ -262,7 +409,7 @@ impl Ground {
 
     /// The thing for a body to bump into. Nothing for one that holds nobody.
     fn thing(&self, now: &impl Reads, id: FormId) -> Option<Thing> {
-        let holds = !is_way(now.forms(), id);
+        let holds = !holds_nobody(now, id);
         holds.then(|| self.any_thing(now, id)).flatten()
     }
 
@@ -339,6 +486,7 @@ impl Index {
                 now.store(SPACES).changed_since(seen),
                 now.store(TURNS).changed_since(seen),
                 now.store(DISABLED).changed_since(seen),
+                now.store(DOORS).changed_since(seen),
             ]
         });
         let known = changes.filter(|changes| changes.iter().all(|store| !store.full));
@@ -388,6 +536,7 @@ impl Lists {
     fn of(forms: Forms<'_>, id: FormId) -> Self {
         Self {
             kind: kind_of(forms, id),
+            is_way: is_in_place(forms, id),
             has_script: runs_in_a_tick::<References>(forms, id),
         }
     }
@@ -410,6 +559,9 @@ impl Residents {
             }
             None => {}
         }
+        if lists.is_way {
+            self.ways.insert(id);
+        }
         if lists.has_script {
             self.scripted.insert(id);
         }
@@ -426,10 +578,46 @@ impl Residents {
             }
             None => {}
         }
+        if lists.is_way {
+            self.ways.remove(&id);
+        }
         if lists.has_script {
             self.scripted.remove(&id);
         }
     }
+}
+
+/// A cell and those beside it on the grid: whoever is near the border of one is near the things of another. A room is
+/// one cell, so it has none beside it.
+fn cells_around(cell: CellKey) -> Vec<CellKey> {
+    let Some([x, y]) = cell.grid else {
+        return vec![cell];
+    };
+    let mut cells = Vec::new();
+    for side in [-1, 0, 1] {
+        for other in [-1, 0, 1] {
+            cells.push(CellKey {
+                space: cell.space,
+                grid: Some([x + side, y + other]),
+            });
+        }
+    }
+    cells
+}
+
+/// Where a point is when the world is turned so: `v + 2w(q×v) + 2 q×(q×v)`, as the mover turns the shapes of a thing.
+/// It is made of `+`, `-` and `×` only, which every system rounds in the same way.
+fn turned_by([x, y, z, w]: [f32; 4], point: [f32; 3]) -> [f32; 3] {
+    let cross = |a: [f32; 3], b: [f32; 3]| {
+        [
+            a[1] * b[2] - a[2] * b[1],
+            a[2] * b[0] - a[0] * b[2],
+            a[0] * b[1] - a[1] * b[0],
+        ]
+    };
+    let once = cross([x, y, z], point);
+    let twice = cross([x, y, z], once);
+    [0, 1, 2].map(|axis| point[axis] + 2.0 * (w * once[axis] + twice[axis]))
 }
 
 /// Whether these are the same ones, and not only equal ones. Then nothing was put there, taken away or moved between them.
@@ -501,19 +689,32 @@ fn kind_of(forms: Forms<'_>, id: FormId) -> Option<Kind> {
     }
 }
 
-/// Whether this is a door that is only a way through a wall: it leads to no other cell and has no lock.
+/// Whether a door that only closes a wall is open: the state play has put it in, or, when play has not touched it, the
+/// state its plugin has it in. That start state is the choice named in `specs/world/doors-in-place.md`: one without a
+/// lock starts open, one with a lock starts closed, which is what the rule here was before doors had a state.
+pub fn is_open(now: &impl Reads, id: FormId) -> bool {
+    if let Some(state) = now.store(DOORS).get(id) {
+        return state.is_open();
+    }
+    let locked = now
+        .forms()
+        .get::<placed::Thing>(id)
+        .is_some_and(|thing| thing.lock.is_some());
+    !locked
+}
+
+/// Whether this holds nobody: a door that only closes a wall holds nobody when it is open, and everybody when it is
+/// closed. One that leads to another cell holds, because whoever uses it is on the other side and never walks through,
+/// and so does every other thing.
 ///
-/// Nothing opens such a door yet, so it would shut everybody out for ever. A door with a lock holds like any other thing,
-/// and so does one that leads to another cell, because whoever uses that one is on the other side and never walks through.
-fn is_way(forms: Forms<'_>, id: FormId) -> bool {
+/// What each state holds is a `[hypothesis]`: claim C3 of `specs/world/doors-in-place.md`.
+fn holds_nobody(now: &impl Reads, id: FormId) -> bool {
+    let forms = now.forms();
     let Some(form) = find(forms, id) else {
         return false;
     };
     let is_door = forms.record_kind(form.base) == Some(FormKind::new(*b"DOOR"));
-    let is_locked = forms
-        .get::<placed::Thing>(id)
-        .is_some_and(|thing| thing.lock.is_some());
-    is_door && form.door.is_none() && !is_locked
+    is_door && form.door.is_none() && is_open(now, id)
 }
 
 /// The ground of every cell that has some. Of two lands of one cell the one with the highest id counts, as in the rows.
@@ -574,13 +775,20 @@ fn quaternion(axes: [[f32; 3]; 3]) -> [f32; 4] {
 mod tests {
     use nvdata_testkit::plugin_file::{GroupSpec, PluginFile, RecordSpec};
     use nvdata_testkit::rng::Rng;
+    use nvsim_actors::stores::wishes::{Asked, WISHES, ask};
+    use nvsim_core::{EventLog, EventSeq, Origin, Overrides, Start};
     use nvsim_physics::{Body, Motion, Wish, seconds_per_tick, step_body};
-    use nvsim_testkit::{CellSpec, Plugins, id, inner_cells, placed};
+    use nvsim_testkit::records::healthy;
+    use nvsim_testkit::{CellSpec, Plugins, cell, id, inner_cells, placed, worldspace};
     use nvsim_world::commands::{enable, turn};
+    use nvsim_world::stores::attended::ATTENDED;
+    use nvsim_world::stores::doors::State;
     use nvsim_world::{Turn, WorldCommand};
 
     use super::*;
-    use crate::made_models::{STATIC, blocks, file};
+    use crate::domains::world::Doors;
+    use crate::made_models::{Corners, STATIC, blocks, drawn, file};
+    use crate::simulation::first_stores;
     use crate::testing::{lab, room, simulation};
     use crate::{Command, Simulation};
 
@@ -748,5 +956,229 @@ mod tests {
         assert_eq!(first.len(), 1);
         game.sim_mut().run(1, |_| ());
         assert!(Arc::ptr_eq(&first, &list(&game)));
+    }
+
+    /// A worldspace whose grid border runs at 4096 along X: a door that only closes a wall just west of it, somebody
+    /// just east of it, and as many crates as `crates` says east of it too.
+    fn border(crates: u32) -> Simulation {
+        let door = placed(0x30, 7, [4090.0, 512.0, 0.0]);
+        let west = CellSpec::new(cell(0x10, Some([0, 0])), vec![door]);
+        let body = |local: u32, at: [f32; 3]| {
+            let place = [at, [0.0; 3]]
+                .concat()
+                .into_iter()
+                .map(f32::to_le_bytes)
+                .collect::<Vec<_>>()
+                .concat();
+            RecordSpec::new(b"ACHR", local)
+                .sub(b"NAME", &8u32.to_le_bytes())
+                .sub(b"DATA", &place)
+        };
+        let mut east = vec![body(0x31, [4100.0, 512.0, 0.0])];
+        east.extend((0..crates).map(|more| {
+            let east = f32::from(u8::try_from(more % 13).unwrap()) * 7.0;
+            placed(0x40 + more, 9, [4100.0 + east, 100.0, 0.0])
+        }));
+        let east = CellSpec::new(cell(0x11, Some([1, 0])), east);
+        let objects = [
+            RecordSpec::new(b"DOOR", 7),
+            RecordSpec::new(b"NPC_", 8),
+            RecordSpec::new(b"STAT", 9),
+        ];
+        let world = worldspace(
+            RecordSpec::new(b"WRLD", 1),
+            CellSpec::new(cell(2, None), Vec::new()),
+            vec![west, east],
+        );
+        let mut file = PluginFile::new().group(world);
+        for object in objects {
+            file = file.record(object);
+        }
+        let plugins = Plugins::from_files(&[("Base.esm", file)]);
+        simulation(&plugins)
+    }
+
+    #[test]
+    fn the_doors_around_a_cell_are_a_small_set_which_the_other_things_do_not_make_longer() {
+        for crates in [0, 2000] {
+            let game = border(crates);
+            let world = game.sim().world();
+            game.ground.look(world);
+            let person = id(0, 0x31);
+            let at = world.store(POSITIONS).get(person).unwrap();
+            let cell = cell_at(Space::World(id(0, 1)), *at).unwrap();
+            // The door stands in the cell beside, just across the border, and it is found from the cell of the person.
+            let ways = game.ground.ways_around(cell);
+            assert_eq!(ways, [id(0, 0x30)], "{crates} crates");
+            // What a question about doors looks at does not grow with the things that are no doors.
+            game.ground.forget_door_looks();
+            let (people, _) = (
+                game.ground.people_around(world, cell),
+                game.ground.ways_around(cell),
+            );
+            assert_eq!(people, [person]);
+            assert_eq!(game.ground.door_looks(), 2, "{crates} crates");
+        }
+        // The same of one tick of the system of the doors itself: five people walk near four doors, and what it looks
+        // at, works out and compares is bounded by the doors near them, and grows with neither the things that are no
+        // doors nor the doors that are far.
+        for crates in [0, 2000] {
+            let (looked, leaves, compared) = a_tick_with_walkers(crates);
+            assert_eq!((looked, leaves, compared), (4, 4, 20), "{crates} crates");
+        }
+    }
+
+    /// One tick of the system of the doors with five people who walk south near four doors in one cell of a
+    /// worldspace, three doors in a cell that is not near, and `crates` things that are no doors. Gives how many
+    /// references the questions about doors looked at, how often the leaf of a door was worked out, and how often a
+    /// walker was compared with a door.
+    fn a_tick_with_walkers(crates: u32) -> (u64, u64, u64) {
+        let walker = |local: u32| {
+            let place = [[100.0, 100.0, 0.0], [0.0; 3]]
+                .concat()
+                .into_iter()
+                .map(f32::to_le_bytes)
+                .collect::<Vec<_>>()
+                .concat();
+            RecordSpec::new(b"ACHR", local)
+                .sub(b"NAME", &8u32.to_le_bytes())
+                .sub(b"DATA", &place)
+        };
+        let mut records = vec![
+            placed(0x30, 7, [100.0, 140.0, 0.0]),
+            placed(0x31, 7, [140.0, 100.0, 0.0]),
+            placed(0x32, 7, [60.0, 100.0, 0.0]),
+            placed(0x33, 7, [140.0, 140.0, 0.0]),
+            walker(0x40),
+            walker(0x41),
+            walker(0x42),
+            walker(0x43),
+            walker(0x44),
+        ];
+        records.extend((0..crates).map(|more| {
+            let east = f32::from(u8::try_from(more % 13).unwrap()) * 7.0;
+            placed(0x100 + more, 9, [300.0 + east, 300.0, 0.0])
+        }));
+        let near = CellSpec::new(cell(0x10, Some([0, 0])), records);
+        let far = CellSpec::new(
+            cell(0x11, Some([2, 0])),
+            vec![
+                placed(0x50, 7, [9000.0, 100.0, 0.0]),
+                placed(0x51, 7, [9100.0, 100.0, 0.0]),
+                placed(0x52, 7, [9200.0, 100.0, 0.0]),
+            ],
+        );
+        let world = worldspace(
+            RecordSpec::new(b"WRLD", 1),
+            CellSpec::new(cell(2, None), Vec::new()),
+            vec![near, far],
+        );
+        let mut file = PluginFile::new().group(world);
+        for object in [
+            RecordSpec::new(b"DOOR", 7),
+            healthy(RecordSpec::new(b"NPC_", 8), 50),
+            RecordSpec::new(b"STAT", 9),
+        ] {
+            file = file.record(object);
+        }
+        let plugins = Plugins::from_files(&[("Base.esm", file)]);
+        let game = simulation(&plugins);
+        let domains: [fn(&mut Start<'_>); 3] = [
+            nvsim_time::stores::register,
+            nvsim_world::stores::register,
+            nvsim_actors::stores::register,
+        ];
+        let mut stores = first_stores(game.plugins(), &Overrides::default(), &domains).unwrap();
+        let mut events = EventLog::<crate::Event>::new(64, EventSeq(0));
+        let origin = Origin::System(SystemId("a test"));
+        let mut change = Change::new(&mut stores, &mut events, Tick(1), origin);
+        for local in [0x30, 0x31, 0x32, 0x33, 0x50, 0x51, 0x52] {
+            change.write(DOORS).insert(id(0, local), State::Closed);
+        }
+        for local in 0x40..0x45 {
+            let person = id(0, local);
+            let space = space_of(change.forms(), change.read(SPACES), person).unwrap();
+            let position = *change.read(POSITIONS).get(person).unwrap();
+            let place = CellPlace::at(space, position).unwrap();
+            change.write(ATTENDED).insert(FormId::MAX, place);
+            change.write(WISHES).insert(person, Asked::default());
+            // South, away from every door, so that none opens and every comparison comes to the leaf.
+            let wish = nvsim_actors::Wish {
+                walk: nvsim_actors::Walk {
+                    direction: 0,
+                    share: 255,
+                },
+                look: nvsim_actors::Look::level(32_768),
+                jump: false,
+            };
+            ask(&mut change, person, wish).unwrap();
+        }
+        game.ground.forget_door_looks();
+        Doors {
+            ground: Arc::clone(&game.ground),
+        }
+        .run(&mut change);
+        (
+            game.ground.door_looks(),
+            game.ground.leaf_looks(),
+            game.ground.comparisons(),
+        )
+    }
+
+    /// A reference that stands upright and is not turned.
+    fn stands(local: u32, base: u32, at: [f32; 3]) -> RecordSpec {
+        let place = [at, [0.0; 3]]
+            .concat()
+            .into_iter()
+            .map(f32::to_le_bytes)
+            .collect::<Vec<_>>()
+            .concat();
+        RecordSpec::new(b"REFR", local)
+            .sub(b"NAME", &base.to_le_bytes())
+            .sub(b"DATA", &place)
+    }
+
+    #[test]
+    fn the_leaf_of_a_door_is_its_model_turned_as_it_stands() {
+        let records = vec![
+            RecordSpec::new(b"DOOR", 7).sub(b"MODL", b"door.nif\0"),
+            stands(0x30, 7, [100.0, 200.0, 0.0]),
+            room(),
+        ];
+        let game = simulation(&Plugins::new(&[("Base.esm", &[], &records)]));
+        let box_: Corners = ([-40.0, -3.0, 0.0], [40.0, 3.0, 130.0]);
+        let made = file(&blocks(&[box_], STATIC), Some(&drawn(box_)));
+        let mut game = game.with_models(move |_| Ok(made.clone()));
+        let leaf_of = |game: &Simulation| {
+            let world = game.sim().world();
+            game.ground.look(world);
+            game.ground.leaf(world, id(0, 0x30)).unwrap()
+        };
+        let leaf = leaf_of(&game);
+        assert_eq!(
+            leaf,
+            Leaf {
+                low: [60.0, 197.0, 0.0],
+                high: [140.0, 203.0, 130.0],
+            }
+        );
+        // Turned by a quarter, its width runs along Y.
+        lab::send(
+            &mut game,
+            1,
+            Command::from(WorldCommand::from(turn::Command {
+                reference: id(0, 0x30),
+                to: [0.0, 0.0, 1.570_796_4],
+            })),
+        );
+        game.sim_mut().run(2, |_| ());
+        let leaf = leaf_of(&game);
+        let near = |one: Leaf| {
+            (0..3).all(|axis| {
+                (one.low[axis] - [97.0, 160.0, 0.0][axis]).abs() < 0.01
+                    && (one.high[axis] - [103.0, 240.0, 130.0][axis]).abs() < 0.01
+            })
+        };
+        assert!(near(leaf), "{leaf:?}");
     }
 }

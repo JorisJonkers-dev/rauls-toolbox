@@ -44,7 +44,8 @@ pub enum Why {
     NoWay(NoWay),
     /// There is a way, and something holds him on it.
     Stuck,
-    /// He cannot go through this door.
+    /// He cannot go through this door. It is one that leads to another mesh. A door that only closes a wall is no stop of
+    /// his way here: the game domain opens it when he walks at it, by `specs/world/doors-in-place.md`, and he walks on.
     Door(FormId),
     /// There is no room for him on this piece of furniture.
     NoMark(FormId, WhyNoMark),

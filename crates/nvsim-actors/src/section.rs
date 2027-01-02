@@ -2,6 +2,7 @@
 
 //! What a save keeps of this domain.
 
+pub(crate) mod levels;
 pub(crate) mod values;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -15,6 +16,7 @@ use nvsim_world::Position;
 use nvsim_world::forms::reference::ReferenceForm;
 use nvsim_world::stores::positions::POSITIONS;
 
+use self::levels::KeptLevels;
 use self::values::KeptValues;
 use crate::character::{read_position, write_position};
 use crate::rows::person::PersonRow;
@@ -23,8 +25,9 @@ use crate::stores::players::{PLAYERS, place_of};
 use crate::stores::wishes::{Asked, WISHES};
 use crate::{Character, CharacterId, CharacterState};
 
-/// The section `actors`: every character of a player, by its body, what those want who play, and what was changed in the
-/// values of everybody. That the body is a reference is in the section `world`.
+/// The section `actors`: every character of a player, by its body, what those want who play, what was changed in the
+/// values of everybody, and the level and the experience of every character. That the body is a reference is in the
+/// section `world`.
 ///
 /// It is a copy, so it can be written while the game goes on. The bodies are in the order of their numbers, so the same
 /// state gives the same bytes.
@@ -32,6 +35,7 @@ use crate::{Character, CharacterId, CharacterState};
 pub struct ActorsSection {
     characters: BTreeMap<StableKey, Kept>,
     values: KeptValues,
+    levels: KeptLevels,
 }
 
 impl ActorsSection {
@@ -99,6 +103,7 @@ impl DomainSection for ActorsSection {
             section.characters.insert(keys.to_stable(body)?, kept);
         }
         section.values.add(stores, *keys)?;
+        section.levels.add(stores, *keys)?;
         Ok(section)
     }
 
@@ -146,18 +151,20 @@ impl DomainSection for ActorsSection {
             false
         });
         self.values.restore(stores, *keys);
+        self.levels.restore(stores, *keys);
         self
     }
 }
 
 /// Version 1 is a list. An item is a body, its character, and for a character that is played X, Y and Z of the body as
-/// `f32`, whether it stands on something as `bool`, and the last wish with its tick. Version 2 has a second list behind it:
-/// what was changed in the values of people.
+/// `f32`, whether it stands on something as `bool`, and the last wish with its tick. Version 2 has a second list behind
+/// it: what was changed in the values of people. Version 3 has a third list behind it: the level and the experience of
+/// the characters.
 impl SaveSection for ActorsSection {
     type State = Self;
     const ID: SectionId = SectionId::new("actors");
-    const VERSION: u32 = 2;
-    const UPGRADES: &'static [Upgrade] = &[values::ADD_VALUES];
+    const VERSION: u32 = 3;
+    const UPGRADES: &'static [Upgrade] = &[values::ADD_VALUES, levels::ADD_LEVELS];
     // Yes would mean: when this section is damaged, the player may go on, and every body stands in the world for ever as
     // a thing that nobody plays, while everybody who joins gets a new one.
     const CAN_START_EMPTY: bool = false;
@@ -177,7 +184,8 @@ impl SaveSection for ActorsSection {
             }
             Ok(())
         })?;
-        state.values.write(out)
+        state.values.write(out)?;
+        state.levels.write(out)
     }
 
     fn read(input: &mut SectionReader<'_>, _keys: &SessionKeys<'_>) -> Result<Self, SaveError> {
@@ -211,6 +219,7 @@ impl SaveSection for ActorsSection {
             Ok(())
         })?;
         section.values = KeptValues::read(input)?;
+        section.levels = KeptLevels::read(input)?;
         Ok(section)
     }
 }
@@ -269,6 +278,7 @@ mod tests {
             &[64, 255, 0, 0, 0xfe, 0xff, 1],       // and wants to go right and to jump,
             &[4, 0, 0, 0, 0, 0, 0, 0],             // since this tick.
             &[0; 4], // Nobody has another value than their record says.
+            &[0; 4], // Nobody has a level or experience.
         ];
         assert_eq!(bytes(&two()), expected.concat());
     }
@@ -369,7 +379,7 @@ mod tests {
         let good = [away(body(1), 1, 0.0, 0), plays(2, 0), plays(3, 1)];
         let read = |items: &[Vec<u8>]| {
             let count = u32::try_from(items.len()).unwrap().to_le_bytes();
-            game.read([&count[..], &items.concat(), &[0; 4]].concat())
+            game.read([&count[..], &items.concat(), &[0; 8]].concat())
         };
         assert_eq!(read(&good).unwrap().characters.len(), 3);
         for (bad, told) in [

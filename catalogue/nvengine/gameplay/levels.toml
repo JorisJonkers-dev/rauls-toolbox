@@ -14,14 +14,16 @@ notes = "First version. [documented] GECK wiki 'MenuMode'; specs/tweaks/settings
 [[item]]
 id = "experience"
 title = "Earn experience for kills, quests, places, locks and talks"
-status = "missing"
-notes = "First version. [documented] specs/tweaks/settings-hud-1.md C5; specs/tweaks/settings-misc.md C22; official manual page 24. [hypothesis] The amount for a kill follows the level of the one who died."
+status = "partial"
+notes = "First version. [documented] specs/tweaks/settings-hud-1.md C5; specs/tweaks/settings-misc.md C22; official manual page 24. [hypothesis] The amount for a kill follows the level of the one who died. Built: every character keeps its own level and experience in the save, so each player has their own, and the command `GiveExperience` gives experience. Missing, counted by name: kills (no source says how much), quests, places, locks, talks, hacking and computers (the simulation knows no such event yet), and a script function that calls the command."
+evidence = ["crates/nvsim-actors/src/stores/levels.rs#fn give_experience", "crates/nvsim-game/tests/levels.rs#fn a_gift_exactly_at_the_border"]
 
 [[item]]
 id = "next_level"
 title = "Reach a new level outside of a fight"
-status = "missing"
-notes = "First version. [documented] official manual page 11; GECK wiki 'Settings'. [documented] specs/tweaks/settings-misc.md C5."
+status = "partial"
+notes = "First version. [documented] official manual page 11; GECK wiki 'Settings'. [documented] specs/tweaks/settings-misc.md C5. Built: the command `TakeLevel` takes the level when the experience is enough, one event says how many levels were reached, and the curve and the highest level come from the settings iXPBase, iXPBumpBase and iMaxCharacterLevel. Missing: coming by itself outside a fight (the simulation has no fight state yet; a command takes the level until the screen exists)."
+evidence = ["crates/nvsim-actors/src/stores/levels.rs#fn take_level", "crates/nvsim-game/tests/levels.rs#fn a_save_in_the_middle_keeps_the_level"]
 
 [[item]]
 id = "perks"

@@ -238,11 +238,12 @@ provisional until a bench has run.
 | 1 | Commands apply: `Join`, `Steer`, `Use`, an answer in a conversation | each domain | |
 | | `game.players`: who plays, for the quests and the things, before anything of the world | `nvsim-game` | |
 | 2 | `time.advance` | #440 | |
-| 3 | `world.attend`: after the commands, so that a player who joined counts | `nvsim-world` | below 0.05 ms |
+| 3 | `world.attend` and `world.discover`: after the commands, so that a player who joined counts, and the places whose marks come near are found | `nvsim-world` | below 0.05 ms |
 | 4 | `ai.decide`: tasks and routes become wishes; a set number of routes per tick, the rest waits | `nvsim-ai` | 0.5 ms |
 | 5 | `script.game-mode`, alone, in attended cells | #436 | bounded there |
 | 6 | `physics.move`: after everything that sets a wish or moves a thing | `nvsim-physics` | 0.8 ms for 50 bodies; a body at rest costs nothing |
 | | `physics.fall`, then `game.dies`: whoever has fallen limp moves on, and who has no health left falls from the next tick on ([bodies-that-fall](bodies-that-fall.md)) | `nvsim-physics`, `nvsim-game` | 0.06 ms for one who falls, 0.6 ms for ten at once; a body at rest costs nothing |
+| | `world.doors`: a door that only closes a wall opens and closes (#616), after the mover and before the quests | `nvsim-game` | not measured; no door is looked at where nobody walks and none waits, and the leaf of a door is worked out once in a step at most |
 | 7 | Quests, conversations, the refill of containers | #464, #440 | |
 | | Solids of a new cell: beside the tick, in it only when late | `nvsim-physics` | 20 ms on another thread |
 | | The whole tick, 99 of 100 | | 6 ms, of it 2 ms for `nvsim-physics` |

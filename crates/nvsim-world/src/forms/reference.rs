@@ -13,6 +13,7 @@ const BASE: [u8; 4] = *b"NAME";
 const POSITION: [u8; 4] = *b"DATA";
 const PARENT: [u8; 4] = *b"XESP";
 const DOOR: [u8; 4] = *b"XTEL";
+const LOCK: [u8; 4] = *b"XLOC";
 
 /// The flag of a record that is switched off when the game starts: `[documented]`, claim C6 of
 /// `specs/script/jip-references-2.md`.
@@ -143,6 +144,38 @@ pub(crate) fn is_object(forms: Forms<'_>, id: FormId) -> bool {
 /// Adds the kinds of this file. The build calls it.
 pub fn register(kinds: &mut FormKinds) {
     kinds.add::<ReferenceForm>();
+    kinds.add::<Locked>();
+}
+
+/// Whether a reference is locked, as far as its record says: it has an `XLOC` whose level is not 0. That a level of 0 is
+/// an open lock is a `[hypothesis]`, as it is for `nvsim-ai`: the levels are those of the skill that picks a lock.
+///
+/// It is a form of its own, like the size, so that a damaged lock leaves out the lock alone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Locked(bool);
+
+impl Form for Locked {
+    const KIND: FormKind = FormKind::new(*b"REFR");
+
+    fn from_record(record: &FormRecord<'_>) -> Result<Self, FormError> {
+        ReferenceForm::from_record(record)?;
+        let locked = match record.value(LOCK)? {
+            Some(value) => match value.field("level") {
+                Some(Value::Unsigned(level)) => *level != 0,
+                _ => false,
+            },
+            None => false,
+        };
+        Ok(Self(locked))
+    }
+}
+
+/// Whether a reference is locked by its record. One that was made in play is not, and so is one that nobody knows.
+#[must_use]
+pub fn is_locked(forms: Forms<'_>, reference: FormId) -> bool {
+    forms
+        .get::<Locked>(reference)
+        .is_some_and(|Locked(locked)| *locked)
 }
 
 impl Form for ReferenceForm {

@@ -19,6 +19,8 @@ Role: `domain`. No file, no clock of the machine, no process. The plan is in [co
 | `src/values/people.rs` | `People`: at which number a value of somebody stands |
 | `src/values/worked_out.rs` | What a value is that no record has a field for |
 | `src/stores/values.rs` | What play changed in the values of people, with `change_value` |
+| `src/levels.rs` | `LevelRules`: how much experience a level needs and what the highest level is, and `Progress`: the level and the experience of a character |
+| `src/stores/levels.rs` | The level and the experience of the characters, with `give_experience` and `take_level` |
 | `src/values/show.rs`, `src/rows/values.rs` | `ShowValues`, the system that writes the `ValuesRow`: what a screen shows of the values of a player |
 | `src/section.rs`, `src/section/` | What a save keeps of all that |
 | `src/sharding.rs` | How two machines of a session cut the stores, to find and repair what differs |
@@ -94,7 +96,7 @@ A value has a number from 0 to 76 and a name, `ActorValue`. A few numbers have a
 
 ### What 3,000 people cost
 
-Nothing, for as long as nobody touches them: the section `actors` is 8 bytes long with them and without. A person with one changed value takes 30 bytes there: 12 for who it is, and 18 for the value. Every further value takes 18 more, and one whose base was set 4 on top of that. So 3,000 people who were all hurt are 90 kB before the save is packed. A test checks these numbers. The system that writes the rows looks at the players alone.
+Nothing, for as long as nobody touches them: the section `actors` is 12 bytes long with them and without, three empty lists. A person with one changed value takes 30 bytes there: 12 for who it is, and 18 for the value. Every further value takes 18 more, and one whose base was set 4 on top of that. So 3,000 people who were all hurt are 90 kB before the save is packed. A test checks these numbers. The system that writes the rows looks at the players alone.
 
 ### Which claims are built
 
@@ -141,6 +143,8 @@ A template that is a list of people is not followed, because nobody draws from i
 | `actors.wishes` | The last wish of everybody in the world, by the body. For now these are the players | `ask`, `steer` and `halt` | Yes | One shard |
 | `actors.values` | What play changed in the values of people, by the person | `change_value`, and `join` and `leave` for who plays them | Yes | One shard for each player who is there, and one for everybody else |
 | `actors.rules` | What the values are called in the game that is played and which it has, and the numbers of the settings that a formula uses | Nobody in play. Whoever starts or loads a game hands them in | No, they follow from the plugins | No |
+| `actors.levels` | The level and the experience of every character that has them, by its body | `give_experience` and `take_level` | Yes | One shard: no cut of its own yet |
+| `actors.level-rules` | How much experience a level needs and what the highest level is, from the settings `iXPBase`, `iXPBumpBase` and `iMaxCharacterLevel` | Nobody in play. Whoever starts or loads a game hands them in | No, they follow from the plugins | No |
 | `actors.persons` | The row of everybody in the world | `actors.show` alone | No, it follows from the rest | No |
 | `actors.shown-values` | The values of every player in the world | `actors.show-values` alone | No, it follows from the rest | No |
 
@@ -150,7 +154,7 @@ For themselves each player has: a number, a character with a body, a place, a lo
 
 ## The save
 
-The section `actors` holds every character, and for one that is played the place of its body, whether it stands on something, and the last wish with its tick. So a game goes on in the middle of a step or a jump. Behind that it holds what was changed in the values of people. A save of version 1, from before the values, is brought up when it is read, and nobody in it has a changed value.
+The section `actors` holds every character, and for one that is played the place of its body, whether it stands on something, and the last wish with its tick. So a game goes on in the middle of a step or a jump. Behind that it holds what was changed in the values of people, and behind that the level and the experience of the characters. A save of version 1, from before the values, and one of version 2, from before the levels, are brought up when they are read, and nobody in them has a changed value or a level.
 
 - **A character whose player is not there** stays in the save for as long as the save lives, with its place and its look. Nothing removes one yet.
 - **A body whose object no plugin has any more** is not in the world after the load, and its character stays with nobody. `Join` is refused with the reason until the plugin is back. Then the character comes back where it was. The player can play another character until then.
@@ -165,7 +169,7 @@ The section `actors` holds every character, and for one that is played the place
 ## What is not here yet
 
 - The mover, and what holds a body: `nvsim-physics`.
-- What a person wears and carries, effects and perks, levels, and death.
+- What a person wears and carries, effects and perks, and death.
 - What scripts call to read and change a value. The functions for it are `People` and `change_value`.
 - People who act by themselves. They will write wishes with `ask` like a player.
 - Proof of who somebody is. The machine of a player brings the number of a character, and `nvsim-coop` believes it when nobody plays that one.

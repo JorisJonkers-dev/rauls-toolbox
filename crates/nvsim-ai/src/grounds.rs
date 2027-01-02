@@ -91,6 +91,11 @@ pub struct Grounds {
     /// Of every corner of every triangle, whether the ground ends there: one bit for each corner.
     edges: Vec<Vec<u8>>,
     exits: BTreeMap<(u32, u16), Vec<Exit>>,
+    /// The triangles on which a door stands that nobody opens. No way goes over them, and whoever looks for one takes
+    /// another way or gives up, as he does where the ground ends: a locked door is an obstacle for the search, also one
+    /// that only closes a wall (`[hypothesis]`, claim C6 of `specs/world/doors-in-place.md` and claim C28 of
+    /// `specs/world/ground-for-paths.md`, with the request `actor-path-door`; who has a key is not read yet).
+    shut: BTreeSet<(u32, u16)>,
     /// Of every triangle, the number of its island.
     islands: Vec<Vec<u32>>,
     /// The places at which somebody arrives through a door, by their space.
@@ -103,14 +108,33 @@ impl Grounds {
     /// A mesh names its doors by id, and a door names the place behind it. So a door that is not among them leads nowhere,
     /// and everything else stands.
     #[must_use]
-    pub fn new(mut pieces: Vec<Piece>, doors: &BTreeMap<FormId, Doorway>) -> Self {
+    pub fn new(pieces: Vec<Piece>, doors: &BTreeMap<FormId, Doorway>) -> Self {
+        Self::with_shut(pieces, doors, &BTreeSet::new())
+    }
+
+    /// These meshes, these doors, and the doors by their ids that nobody opens: their triangles are shut, no way goes
+    /// over them. What the mesh says of its doors names them, and the caller says which of them nobody opens.
+    #[must_use]
+    pub fn with_shut(
+        mut pieces: Vec<Piece>,
+        doors: &BTreeMap<FormId, Doorway>,
+        shut: &BTreeSet<FormId>,
+    ) -> Self {
         pieces.sort_by_key(|piece| piece.id);
         pieces.dedup_by_key(|piece| piece.id);
         let mut grounds = Self {
             boxes: pieces.iter().map(|piece| reach(&piece.mesh)).collect(),
             pieces,
+            shut: BTreeSet::new(),
             ..Self::default()
         };
+        for (number, piece) in (0..).zip(&grounds.pieces) {
+            for &(id, triangle) in piece.mesh.doors() {
+                if shut.contains(&id) {
+                    grounds.shut.insert((number, triangle));
+                }
+            }
+        }
         for (number, piece) in (0..).zip(&grounds.pieces) {
             let same = grounds.in_space.entry(piece.space).or_default();
             same.push(number);
@@ -138,6 +162,10 @@ impl Grounds {
     /// locked: who has a key is not known yet, and a person for whom a door is closed goes another way (a `[hypothesis]`,
     /// claim C28 of `specs/world/ground-for-paths.md`, with the request `actor-path-door`).
     ///
+    /// A door that only closes a wall leads to no other mesh, so it is not one of these doors, and one without a lock is
+    /// open ground: the game domain opens it when a person walks at it, by `specs/world/doors-in-place.md`. One with a
+    /// lock is shut: the mesh says where it stands, and no way goes over its triangle.
+    ///
     /// The kinds of the forms of this crate and of `nvsim-world` have to be there.
     #[must_use]
     pub fn of(forms: Forms<'_>) -> Self {
@@ -151,21 +179,39 @@ impl Grounds {
                 mesh: Arc::clone(&form.mesh),
             })
         });
-        let doors = forms.ids_of::<Thing>().filter_map(|id| {
-            let thing = forms.get::<Thing>(id)?;
-            let door = thing.door.as_ref()?;
-            let space = forms.get::<ReferenceForm>(door.other)?.space?;
-            let way = Doorway {
-                at: door.at.xyz(),
-                to: Spot {
-                    space,
-                    at: door.to.xyz(),
-                },
-                turn: door.turn,
+        let mut doors = BTreeMap::new();
+        let mut shut = BTreeSet::new();
+        for id in forms.ids_of::<Thing>() {
+            let Some(thing) = forms.get::<Thing>(id) else {
+                continue;
             };
-            thing.lock.is_none().then_some((id, way))
-        });
-        Self::new(pieces.collect(), &doors.collect())
+            match (&thing.door, &thing.lock) {
+                (Some(door), None) => {
+                    let Some(space) = forms
+                        .get::<ReferenceForm>(door.other)
+                        .and_then(|it| it.space)
+                    else {
+                        continue;
+                    };
+                    doors.insert(
+                        id,
+                        Doorway {
+                            at: door.at.xyz(),
+                            to: Spot {
+                                space,
+                                at: door.to.xyz(),
+                            },
+                            turn: door.turn,
+                        },
+                    );
+                }
+                (None, Some(_)) => {
+                    shut.insert(id);
+                }
+                _ => {}
+            }
+        }
+        Self::with_shut(pieces.collect(), &doors, &shut)
     }
 
     /// The way out through a door that is used from this triangle, when there is ground behind it.
@@ -254,8 +300,9 @@ impl Grounds {
         Some(self.piece(mesh)?.mesh.corners_of(found))
     }
 
-    /// The triangle behind a side, with the number of its mesh. Nothing where the ground ends, and also where the
-    /// neighbour is a mesh that is not there, has no such triangle, or lies in another space.
+    /// The triangle behind a side, with the number of its mesh. Nothing where the ground ends, where the neighbour is a
+    /// mesh that is not there, has no such triangle, lies in another space, or is shut: the triangle of a door that
+    /// nobody opens holds like a wall.
     #[must_use]
     pub fn behind(&self, mesh: u32, triangle: u16, side: usize) -> Option<(u32, u16)> {
         let there = match self.triangle(mesh, triangle)?.sides.get(side)? {
@@ -269,7 +316,10 @@ impl Grounds {
                 (self.space(other) == self.space(mesh)).then_some((other, joint.triangle))
             }
         };
-        there.filter(|(mesh, triangle)| self.triangle(*mesh, *triangle).is_some_and(is_ground))
+        there.filter(|(mesh, triangle)| {
+            !self.shut.contains(&(*mesh, *triangle))
+                && self.triangle(*mesh, *triangle).is_some_and(is_ground)
+        })
     }
 
     /// The doors that are used from this triangle.
@@ -467,6 +517,7 @@ mod tests {
     use super::*;
     use crate::made::{Drawn, teleport};
     use crate::testing::{grounds, room, spot};
+    use crate::way::{NoWay, Search};
     use nvdata_testkit::plugin_file::{PluginFile, RecordSpec};
     use nvsim_core::{FormKinds, FormTable};
 
@@ -715,5 +766,49 @@ mod tests {
         let off = Grounds::of(Forms::new(&table));
         assert_eq!(off.in_cell(id(0, 0x10)).count(), 0);
         assert_eq!(off.pieces().len(), 1);
+    }
+
+    /// A mesh of three squares in a row, whose middle one is a doorway: both its triangles are named with a door in
+    /// place. When `locked` says so, the door has a lock.
+    fn street(locked: bool) -> Grounds {
+        let mut drawn = Drawn::squares(&["..."], SIDE, [0.0; 3]);
+        let [one, two] = drawn.at(1, 0);
+        drawn.doors = vec![(0x30, one), (0x30, two)];
+        let mesh = drawn.record(0x20, 0x10);
+        let mut door = placed(0x30, 7, [192.0, 64.0, 0.0]);
+        if locked {
+            door = door.sub(b"XLOC", &[[25, 0, 0, 0], [0; 4], [0; 4]].concat());
+        }
+        let records = vec![RecordSpec::new(b"DOOR", 7), door, mesh];
+        let room = CellSpec::new(cell(0x10, None), records);
+        let file = PluginFile::new().group(inner_cells(vec![room]));
+        let plugins = Plugins::from_files(&[("Base.esm", file)]);
+        let mut kinds = FormKinds::new();
+        crate::forms::register(&mut kinds);
+        nvsim_world::forms::register(&mut kinds);
+        let open = |plugin: &_| plugins.open(plugin);
+        let (table, problems) =
+            FormTable::build(&kinds, plugins.order(), plugins.records(), schema(), open).unwrap();
+        assert_eq!(problems, []);
+        Grounds::of(Forms::new(&table))
+    }
+
+    #[test]
+    fn a_locked_door_in_place_shuts_its_way_and_the_search_gives_up() {
+        // Without a lock the doorway is open ground: whoever walks at it, the game domain opens it.
+        let open = street(false);
+        let west = open.nearest(spot(0x10, [64.0, 64.0, 0.0])).unwrap();
+        let east = open.nearest(spot(0x10, [320.0, 64.0, 0.0])).unwrap();
+        assert!(open.may_be_joined(&west, &east));
+        // With a lock nobody opens, its triangles hold like a wall: no way goes over them.
+        let shut = street(true);
+        let west = shut.nearest(spot(0x10, [64.0, 64.0, 0.0])).unwrap();
+        let east = shut.nearest(spot(0x10, [320.0, 64.0, 0.0])).unwrap();
+        assert!(!shut.may_be_joined(&west, &east));
+        // Whoever looks for a way gives up in the usual way.
+        let from = spot(0x10, [64.0, 64.0, 0.0]);
+        let to = spot(0x10, [320.0, 64.0, 0.0]);
+        assert_eq!(Search::new(&shut, from, to).unwrap_err(), NoWay::NotJoined);
+        assert!(Search::new(&open, from, to).is_ok());
     }
 }

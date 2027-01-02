@@ -5,17 +5,19 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use nvdata_resolve::FormId;
-use nvsim_core::{DomainSection, Start, Stores, Tick};
+use nvsim_core::{DomainSection, Start, StoreKey, Stores, Tick};
 use nvsim_save::{
     SaveError, SaveSection, SectionId, SectionReader, SectionWriter, SessionKeys, StableKey,
     Upgrade,
 };
 
 use crate::forms::cell::CellForm;
+use crate::forms::mark::MarkForm;
 use crate::forms::reference::{ReferenceForm, find, is_object};
 use crate::space::SpaceKey;
 use crate::stores::attended::{ATTENDED, CENTRES, HOME, SIDE, side};
 use crate::stores::disabled::{put_back, switched};
+use crate::stores::places::{FOUND, Found, VISITED, Visited};
 use crate::stores::positions::POSITIONS;
 use crate::stores::spaces::SPACES;
 use crate::stores::turns::{TURNS, turn_of};
@@ -46,6 +48,11 @@ pub struct WorldSection {
     /// The references that are in another space than their plugin has them in. They are not among those that were moved or
     /// turned, because without the space neither means anything.
     crossed: BTreeMap<StableKey, Crossed>,
+    /// The marks that a player has found, by the reference of each. A place that one player finds is found for all: the
+    /// choice taken in `docs/design/co-op.md`, open to change. One whose plugin is gone sleeps until it is back.
+    found: BTreeSet<StableKey>,
+    /// The marks that a player has visited, by the same choice as `found`.
+    visited: BTreeSet<StableKey>,
 }
 
 /// Where a reference is that was put into another space.
@@ -123,6 +130,13 @@ impl DomainSection for WorldSection {
         for (id, on) in switched(stores) {
             section.switched.insert(keys.to_stable(id)?, on);
         }
+        // What sleeps is kept, and what is found or visited now comes to it.
+        for (id, _) in stores.get(FOUND).iter() {
+            section.found.insert(keys.to_stable(id)?);
+        }
+        for (id, _) in stores.get(VISITED).iter() {
+            section.visited.insert(keys.to_stable(id)?);
+        }
         section.side = side(stores.get(SIDE));
         let centres = stores.get(CENTRES).iter();
         section.centres = centres.map(|(body, centre)| (body, *centre)).collect();
@@ -142,6 +156,9 @@ impl DomainSection for WorldSection {
     ///
     /// The cells that were near a player are so again. Of what no plugin has any more nothing is kept: when it is back, a
     /// player reaches it anew.
+    ///
+    /// A place that was found or visited is so again when its mark is there still. One whose plugin is gone, or whose record
+    /// is no mark any more, sleeps until it is back.
     ///
     /// # Panics
     ///
@@ -182,6 +199,14 @@ impl DomainSection for WorldSection {
             let id = keys.from_stable(key);
             !id.is_some_and(|id| put_back(stores, id, *on))
         });
+        self.found.retain(|key| {
+            let id = keys.from_stable(key);
+            !id.is_some_and(|id| put_back_place(stores, FOUND, id, Found))
+        });
+        self.visited.retain(|key| {
+            let id = keys.from_stable(key);
+            !id.is_some_and(|id| put_back_place(stores, VISITED, id, Visited))
+        });
         let mut sides = stores.get_mut(SIDE).at(Tick(0), &Start::ORIGIN);
         sides.insert(HOME, self.side);
         let mut centres = stores.get_mut(CENTRES).at(Tick(0), &Start::ORIGIN);
@@ -201,6 +226,8 @@ impl DomainSection for WorldSection {
             turned: self.turned,
             switched: self.switched,
             crossed: self.crossed,
+            found: self.found,
+            visited: self.visited,
             ..Self::default()
         }
     }
@@ -246,6 +273,28 @@ fn put_back_turn(stores: &mut Stores, id: FormId, turn: Turn) {
     }
 }
 
+/// Puts a place back as found or visited, and returns whether it could: the plugins have the reference, and its record is
+/// a map mark still. One whose plugin is gone, or whose record is no mark any more, sleeps until it is back.
+fn put_back_place<V: 'static>(
+    stores: &mut Stores,
+    store: StoreKey<V>,
+    id: FormId,
+    value: V,
+) -> bool {
+    let is_mark = stores
+        .forms()
+        .get::<MarkForm>(id)
+        .is_some_and(|form| form.mark.is_some());
+    if !is_mark {
+        return false;
+    }
+    stores
+        .get_mut(store)
+        .at(Tick(0), &Start::ORIGIN)
+        .insert(id, value);
+    true
+}
+
 impl Placed {
     /// The reference with its id in this session, when the plugins have what it needs. `now` is where it is, when that is
     /// another space than the one in which it was made.
@@ -280,7 +329,7 @@ impl Placed {
 /// The byte in the place of a space that nobody knows.
 const NOWHERE: u8 = 0;
 
-/// Version 3 is two lists, the side of the square of cells around a player as `u8`, and five more lists.
+/// Version 4 is two lists, the side of the square of cells around a player as `u8`, and seven more lists.
 ///
 /// 1. The references that were moved: which one, and where it stands: X, Y and Z as `f32`.
 /// 2. The references that were made in play: which one, its object, its space, where it was put first, and how it was turned
@@ -292,13 +341,20 @@ const NOWHERE: u8 = 0;
 /// 6. The references that were switched on or off: which one, and whether it is on.
 /// 7. The references that are in another space than their plugin has them in: which one, its space, whether it is in the
 ///    world, and only then X, Y and Z, and its angles. None of them is in the first list or the fifth.
+/// 8. The marks that a player has found: which one.
+/// 9. The marks that a player has visited: which one.
 ///
-/// Version 2 has no turn in the second list and ends after the fourth. Version 1 is the first two lists, without a space.
+/// Version 3 ends after the seventh list. Version 2 has no turn in the second list and ends after the fourth. Version 1 is
+/// the first two lists, without a space.
 impl SaveSection for WorldSection {
     type State = Self;
     const ID: SectionId = SectionId::new("world");
-    const VERSION: u32 = 3;
-    const UPGRADES: &'static [Upgrade] = &[nobody_knows_the_space, nothing_is_turned_or_switched];
+    const VERSION: u32 = 4;
+    const UPGRADES: &'static [Upgrade] = &[
+        nobody_knows_the_space,
+        nothing_is_turned_or_switched,
+        no_place_is_found_yet,
+    ];
     // Yes would mean: when this section is damaged, the player may go on, and every reference stands where its plugin
     // puts it and those that were made in play are gone, until the section is repaired.
     const CAN_START_EMPTY: bool = false;
@@ -354,7 +410,9 @@ impl SaveSection for WorldSection {
             }
             crossed.turn.write(out);
             Ok(())
-        })
+        })?;
+        out.list(&state.found, SectionWriter::form)?;
+        out.list(&state.visited, SectionWriter::form)
     }
 
     fn read(input: &mut SectionReader<'_>, keys: &SessionKeys<'_>) -> Result<Self, SaveError> {
@@ -441,6 +499,22 @@ impl SaveSection for WorldSection {
             section.crossed.insert(reference, crossed);
             Ok(())
         })?;
+        input.list(|input| {
+            let place = input.form()?;
+            if section.found.contains(&place) {
+                return Err(input.wrong(format!("{place} was found twice")));
+            }
+            section.found.insert(place);
+            Ok(())
+        })?;
+        input.list(|input| {
+            let place = input.form()?;
+            if section.visited.contains(&place) {
+                return Err(input.wrong(format!("{place} was visited twice")));
+            }
+            section.visited.insert(place);
+            Ok(())
+        })?;
         Ok(section)
     }
 }
@@ -514,6 +588,67 @@ fn nothing_is_turned_or_switched(
     Ok(())
 }
 
+/// From version 3 to 4: no place is found or visited yet.
+fn no_place_is_found_yet(
+    input: &mut SectionReader<'_>,
+    _: SessionKeys<'_>,
+    out: &mut SectionWriter,
+) -> Result<(), SaveError> {
+    /// A space, and with a square of a grid its two numbers. Its first byte says which.
+    fn copy_space(input: &mut SectionReader<'_>, out: &mut SectionWriter) -> Result<u8, SaveError> {
+        let kind = input.u8()?;
+        out.u8(kind);
+        if kind != 0 {
+            copy_form(input, out)?;
+        }
+        Ok(kind)
+    }
+    input.list_into(out, |input, out| {
+        copy_form(input, out)?;
+        copy_place(input, out)
+    })?;
+    input.list_into(out, |input, out| {
+        copy_form(input, out)?;
+        copy_form(input, out)?;
+        copy_space(input, out)?;
+        copy_place(input, out)?;
+        copy_place(input, out)
+    })?;
+    out.u8(input.u8()?);
+    input.list_into(out, |input, out| {
+        copy_form(input, out)?;
+        if copy_space(input, out)? == 1 {
+            out.i32(input.i32()?);
+            out.i32(input.i32()?);
+        }
+        Ok(())
+    })?;
+    input.list_into(out, copy_form)?;
+    input.list_into(out, |input, out| {
+        copy_form(input, out)?;
+        copy_place(input, out)
+    })?;
+    input.list_into(out, |input, out| {
+        copy_form(input, out)?;
+        out.bool(input.bool()?);
+        Ok(())
+    })?;
+    input.list_into(out, |input, out| {
+        copy_form(input, out)?;
+        copy_space(input, out)?;
+        let at = input.bool()?;
+        out.bool(at);
+        if at {
+            copy_place(input, out)?;
+        }
+        copy_place(input, out)
+    })?;
+    // Two lists with nothing in them.
+    out.u32(0);
+    out.u32(0);
+    Ok(())
+}
+
 fn copy_form(input: &mut SectionReader<'_>, out: &mut SectionWriter) -> Result<(), SaveError> {
     out.form(&input.form()?)
 }
@@ -540,10 +675,11 @@ fn read_position(input: &mut SectionReader<'_>) -> Result<Position, SaveError> {
 mod tests {
     use super::*;
     use crate::stores::disabled::{DISABLED, is_enabled};
+    use crate::stores::places::{is_found, is_visited};
     use crate::stores::spaces::space_of;
     use crate::testing::{
-        Game, by_a_rule, cell, enable, id, made, move_to, object, place, placed, send_to, standing,
-        switched_off, turn_to, with_parent,
+        Game, by_a_rule, cell, enable, id, made, marked, move_to, named, object, place, placed,
+        send_to, standing, switched_off, turn_to, with_parent,
     };
     use crate::{Space, Stand};
     use nvdata_testkit::plugin_file::{PluginFile, RecordSpec};
@@ -560,14 +696,17 @@ mod tests {
         turned: BTreeMap::new(),
         switched: BTreeMap::new(),
         crossed: BTreeMap::new(),
+        found: BTreeSet::new(),
+        visited: BTreeSet::new(),
     };
 
     /// How a section ended before version 3 in which nobody attends anything.
     const NO_PLAYER: &[u8] = &[5, 0, 0, 0, 0, 0, 0, 0, 0];
 
-    /// How a section ends in which nobody attends anything, and nothing is turned, switched or in another space.
+    /// How a section ends in which nobody attends anything, and nothing is turned, switched, in another space, found or
+    /// visited.
     const NO_MORE: &[u8] = &[
-        5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     ];
 
     /// The cell in which references are placed.
@@ -714,6 +853,61 @@ mod tests {
             assert_eq!(at(&back, id(1, 0x20)), [3.0; 3]);
             assert_eq!(&asleep, NONE);
         }
+    }
+
+    #[test]
+    fn what_was_found_and_visited_is_so_after_a_load_and_sleeps_without_its_mark() {
+        let base = ("Base.esm", &[][..], &[object(7)][..]);
+        let mark =
+            |local: u32| marked(named(placed(0x0100_0000 | local, 7, [1.0; 3]), "Deep Cave"));
+        let places = (
+            "Places.esp",
+            &["Base.esm"][..],
+            &[mark(0x20), mark(0x21)][..],
+        );
+        let whole = Game::new(&[base, places]);
+        assert_eq!(whole.problems, []);
+        let mut stores = whole.stores();
+        let (one, other) = (id(1, 0x20), id(1, 0x21));
+        by_a_rule(&mut stores, |change| {
+            change.write(FOUND).insert(one, Found);
+            change.write(FOUND).insert(other, Found);
+            change.write(VISITED).insert(one, Visited);
+            Ok(())
+        });
+        let bytes = saved(&whole, &stores, NONE);
+        let (again, asleep) = loaded(&whole, &bytes);
+        assert_eq!(&asleep, NONE);
+        assert!(is_found(again.get(FOUND), one) && is_found(again.get(FOUND), other));
+        assert!(is_visited(again.get(VISITED), one) && !is_visited(again.get(VISITED), other));
+        assert_eq!(saved(&whole, &again, NONE), bytes);
+
+        // Without the plugin of the marks both sleep in the save, and are back when it is.
+        let without = Game::new(&[base]);
+        let (stores, asleep) = loaded(&without, &bytes);
+        assert!(stores.get(FOUND).is_empty() && stores.get(VISITED).is_empty());
+        assert_eq!((asleep.found.len(), asleep.visited.len()), (2, 1));
+        let kept = saved(&without, &stores, &asleep);
+        assert_eq!(kept, bytes);
+        let (back, asleep) = loaded(&whole, &kept);
+        assert_eq!(&asleep, NONE);
+        assert!(is_found(back.get(FOUND), one) && is_visited(back.get(VISITED), one));
+
+        // A new version of the plugin whose record is no mark any more: the place sleeps until the mark is back.
+        let changed = Game::new(&[
+            base,
+            (
+                "Places.esp",
+                &["Base.esm"][..],
+                &[named(placed(0x0100_0020, 7, [1.0; 3]), "Deep Cave")][..],
+            ),
+        ]);
+        let (stores, asleep) = loaded(&changed, &bytes);
+        assert!(stores.get(FOUND).is_empty() && stores.get(VISITED).is_empty());
+        assert_eq!((asleep.found.len(), asleep.visited.len()), (2, 1));
+        let (back, asleep) = loaded(&whole, &saved(&changed, &stores, &asleep));
+        assert_eq!(&asleep, NONE);
+        assert!(is_found(back.get(FOUND), other) && is_visited(back.get(VISITED), one));
     }
 
     /// A game with the objects 7 and 8 and a room, in which two references were placed and one of those was moved.
@@ -889,6 +1083,28 @@ mod tests {
             let error = read(&game, &[&[0; 8], &ends.concat()[..]].concat()).unwrap_err();
             assert!(error.to_string().contains(told), "{error}");
         }
+    }
+
+    #[test]
+    fn a_place_that_was_found_or_visited_twice_is_refused() {
+        let game = Game::new(&[("Base.esm", &[], &[object(7)])]);
+        // What is read before the found ones: two lists, the side with two lists, and three more lists.
+        let head = [&[0; 8], NO_PLAYER, &[0; 4], &[0; 4], &[0; 4]].concat();
+        let twice = list(&[NINE.to_vec(), NINE.to_vec()]);
+        let error = read(&game, &[&head[..], &twice].concat()).unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("made in play:000009 was found twice"),
+            "{error}"
+        );
+        let error = read(&game, &[&head[..], &[0; 4], &twice].concat()).unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("made in play:000009 was visited twice"),
+            "{error}"
+        );
     }
 
     /// The bytes that version 1 had: two lists, and no space.
@@ -1412,5 +1628,66 @@ mod tests {
         assert_eq!(digest(&again), digest(&stores));
         // Bytes after the four lists are of no version.
         assert!(read_version(&game, 2, &[&old[..], &[0; 4]].concat()).is_err());
+    }
+
+    /// A save of version 3 with an entry in each of its seven lists: a reference moved, one made in play in a room
+    /// and turned, a body that attends a square of the grid and a room, a reference turned, one switched off, and one
+    /// in another space.
+    #[test]
+    fn a_save_of_version_3_loads_and_no_place_is_found_in_it() {
+        let records = [
+            object(7),
+            cell(ROOM, None),
+            RecordSpec::new(b"WRLD", 1),
+            placed(0x10, 7, [1.0; 3]),
+            placed(0x11, 7, [5.0; 3]),
+            placed(0x12, 7, [3.0; 3]),
+            placed(0x13, 7, [4.0; 3]),
+        ];
+        let game = Game::new(&[("Base.esm", &[], &records)]);
+        let mut stores = game.stores();
+        move_to(&mut stores, id(0, 0x10), [2.0; 3]);
+        let own = place(
+            &mut stores,
+            id(0, 7),
+            Space::Inside(id(0, ROOM)),
+            Stand::turned([6.0, 7.0, 8.0], [0.0, 0.0, 3.0]),
+        );
+        attending(
+            &mut stores,
+            made(9),
+            CellPlace::Grid(id(0, 1), [2, 3]),
+            &[(id(0, ROOM), CellPlace::Room(id(0, ROOM)))],
+        );
+        turn_to(&mut stores, id(0, 0x11), [1.0; 3]);
+        enable(&mut stores, id(0, 0x12), false);
+        send_to(
+            &mut stores,
+            id(0, 0x13),
+            Space::Inside(id(0, ROOM)),
+            Stand::turned([5.0; 3], [0.0, 0.0, 2.0]),
+        );
+        let bytes = saved(&game, &stores, NONE);
+        // Version 3 ends after the seventh list: the last eight bytes are the two new empty lists.
+        let old = &bytes[..bytes.len() - 8];
+        let section = read_version(&game, 3, old).unwrap();
+        assert_eq!(section, read(&game, &bytes).unwrap());
+        assert!(section.found.is_empty() && section.visited.is_empty());
+        // Every list of version 3 had an entry, so the upgrade has copied every kind of bytes.
+        assert_eq!(section.moved.len(), 1);
+        assert_eq!(section.placed.len(), 1);
+        assert_eq!(section.centres.len(), 1);
+        assert_eq!(section.attended.len(), 1);
+        assert_eq!(section.turned.len(), 1);
+        assert_eq!(section.switched.len(), 1);
+        assert_eq!(section.crossed.len(), 1);
+        let mut stores = game.stores();
+        assert_eq!(&section.restore(&mut stores, &game.keys()), NONE);
+        assert_eq!(at(&stores, id(0, 0x10)), [2.0; 3]);
+        assert_eq!(at(&stores, own), [6.0, 7.0, 8.0]);
+        assert_eq!(turn(&stores, id(0, 0x11)), [1.0; 3]);
+        assert_eq!(side(stores.get(SIDE)).cells(), 7);
+        // The next save is of the present version again, with the two lists, and the same bytes.
+        assert_eq!(saved(&game, &stores, NONE), bytes);
     }
 }

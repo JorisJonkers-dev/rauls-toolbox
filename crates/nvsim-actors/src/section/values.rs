@@ -202,7 +202,7 @@ mod tests {
     #[test]
     fn the_values_have_these_bytes_behind_the_characters() {
         let mut game = new_game();
-        assert_eq!(bytes(&game), [0; 8]);
+        assert_eq!(bytes(&game), [0; 12]);
         for (value, what) in [
             (ActorValue::GUNS, ValueChange::SetBase(40.0)),
             (ActorValue::GUNS, ValueChange::Add(-0.5)),
@@ -223,6 +223,7 @@ mod tests {
             &40.0_f32.to_le_bytes(),         //
             &(-0.5_f64).to_le_bytes(),       // something taken off,
             &0.0_f64.to_le_bytes(),          // and no damage.
+            &[0; 4],                         // Nobody has a level or experience.
         ];
         assert_eq!(bytes(&game), expected.concat());
     }
@@ -248,15 +249,15 @@ mod tests {
         assert_eq!(again.hash(), game.hash());
     }
 
-    /// Version 1 has the characters alone.
+    /// Version 1 has the characters alone; the values and the levels are empty lists behind them.
     #[test]
     fn a_save_from_before_the_values_loads() {
         let mut game = two();
         game.host(ActorCommand::from(enters(CID, 72))).unwrap();
         let mut save = game.save();
         let now = bytes(&game);
-        let (before, values) = now.split_at(now.len() - 4);
-        assert_eq!(values, [0; 4]);
+        let (before, tail) = now.split_at(now.len() - 8);
+        assert_eq!(tail, [0; 8]);
         let section = Section::new(ActorsSection::ID, 1, before.to_vec());
         save.file.insert(section);
         let mut again = new_game();
@@ -319,7 +320,7 @@ mod tests {
         let hurt = || value(16, None, 0.0, 3.0);
         let read = |people: &[Vec<u8>]| {
             let count = u32::try_from(people.len()).unwrap().to_le_bytes();
-            game.read([&[0; 4][..], &count, &people.concat()].concat())
+            game.read([&[0; 4][..], &count, &people.concat(), &[0; 4]].concat())
         };
         let good = [person(1, &[hurt(), value(41, Some(-1.0), -2.0, 0.0)])];
         assert!(read(&good).is_ok());
@@ -367,7 +368,7 @@ mod tests {
             file.section(&ActorsSection::ID).unwrap().body().len()
         };
         assert!(record_of(world.stores.forms(), id(0, FIRST + 2999)).is_some());
-        assert_eq!((world.stores.get(VALUES).len(), size(&world)), (0, 8));
+        assert_eq!((world.stores.get(VALUES).len(), size(&world)), (0, 12));
         world.tick(|change| {
             for person in crowd().map(|local| id(0, local)) {
                 let hurts = ValueChange::Damage(1.0);
@@ -375,6 +376,6 @@ mod tests {
             }
         });
         // The name of the plugin is there once.
-        assert_eq!(size(&world), 8 + 12 + 3000 * 30);
+        assert_eq!(size(&world), 12 + 12 + 3000 * 30);
     }
 }
