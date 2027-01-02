@@ -2,7 +2,7 @@
 
 What the saved public documentation holds, what the spec files already say, and in which order the rest should be written. This is an inventory: counts, names, titles and addresses only. It records no behaviour; what a page says is for the spec session that writes the claim ([specs/README.md](../README.md)).
 
-**Refreshed 2026-12-25. The spec side (spec files, claims per tag, observation files) is counted in the tree that this file is committed with; when a later commit changes `specs/`, those counts are old.** The page side is explained under "How the counts are made".
+**Refreshed 2027-01-02. The spec side (spec files, claims per tag, observation files) is counted in the tree that this file is committed with; when a later commit changes `specs/`, those counts are old.** The page side is explained under "How the counts are made".
 
 First written 2026-12-14 from the owner's source folder (see [docs/source-archive.md](../../docs/source-archive.md)) and the spec files of this repository. Rebuilding it needs the folder and a script; the method is below, so it can be redone after the next batch of pages or the next spec.
 
@@ -17,7 +17,8 @@ First written 2026-12-14 from the owner's source folder (see [docs/source-archiv
 - **The lists** under `specs/coverage/` are the to-do lists: one table per row that is not complete, sorted by family and name, each item with the saved date and the address the manifest records. Names and titles only.
 - **Spec files and claims**: a spec file is a Markdown file of a system folder of `specs/` that holds at least one claim (a heading `### C<n>` with a `tag` line); `README.md` files, `_templates/`, `coverage/`, `observations/`, `analysis-requests/` and `rebuilds/` are not spec files. A claim is counted once under the tag on its own `tag` line. No claim carries the tag `refuted`: the four tags of [specs/README.md](../README.md) have no such tag, so that column is 0 by definition; an observation that finds a source wrong says so in its result and the claim keeps one of the four tags.
 - **Observation files**: the files of `specs/observations/` other than its README, counted by the `status` line of their front matter (`open`, `done`).
-- **163 or 172 spec files**: 163 was the number in the middle of December, by the rule above. 172 was an over-count: it added the nine rebuild files of `specs/rebuilds/`, which are written in the same form and hold no claim, so they are not spec files. (The map before this one counted ten there, because it took the README of that folder along.) On 24 December it was 171: the same 163 and eight new files, the six of the first systems, [records/placed-reference.md](../records/placed-reference.md) and [records/record-winner.md](../records/record-winner.md). That 171 is close to 172 is chance. The number now is 180, with nine new files: four on how people decide ([tasks-of-a-person](../actors/tasks-of-a-person.md), [factions](../actors/factions.md), [noticing](../actors/noticing.md), [ground-for-paths](../world/ground-for-paths.md)), [inventory/stacks.md](../inventory/stacks.md), [records/sound.md](../records/sound.md), [nif/skins-and-animations.md](../nif/skins-and-animations.md), [script/function-rows.md](../script/function-rows.md) and [records/cell-world-land.md](../records/cell-world-land.md).
+- **163 or 172 spec files**: 163 was the number in the middle of December, by the rule above. 172 was an over-count: it added the nine rebuild files of `specs/rebuilds/`, which are written in the same form and hold no claim, so they are not spec files. (The map before this one counted ten there, because it took the README of that folder along.) On 24 December it was 171: the same 163 and eight new files, the six of the first systems, [records/placed-reference.md](../records/placed-reference.md) and [records/record-winner.md](../records/record-winner.md). That 171 is close to 172 is chance. The number now is 183, with three new files since the last refresh: [script/showoff-events-1.md](../script/showoff-events-1.md), [script/showoff-events-2.md](../script/showoff-events-2.md) and [script/base-game-functions.md](../script/base-game-functions.md).
+- **The refresh of 2027-01-02**: three new spec files in `script/`: [showoff-events-1.md](../script/showoff-events-1.md) and [showoff-events-2.md](../script/showoff-events-2.md) cover the 28 ShowOff event pages, and [base-game-functions.md](../script/base-game-functions.md) covers the 4 base game function pages. The to-do lists `events.md` and `base-game-functions.md` are empty and removed; the Events row and the Base game script functions row are now complete. The old count had listed the 28 ShowOff event pages twice, once under each of the two family names the manifests give them (`Event Handlers (NVSE, JIP and the base game)` and `ShowOff events (no register entry)`, one address), so the Events row showed 94 pages saved and 56 without a spec where 66 unique pages and 28 without were meant; the row, the totals and the views now count each page once. The pages saved were not looked at again and are carried.
 - **The refresh of 2026-12-25**: recounted are the spec files and claims, the observation files, the hypotheses, the open questions, and which listed page a claim cites. The pages saved were not looked at again and are carried. Five of the new spec files came between the two refreshes without a count here; they are in it now, but only those of the systems above have a list with their pages.
 - **The refresh of 2026-12-24**: recounted are the spec files and claims, the observation files, the hypotheses, the open questions, and which listed page a claim cites. The fuller folder was not opened. Its pages were recounted from the list of its files that the older archive keeps (`manifests/SNAPSHOT.tsv`, made before the batch of 2026-12-14): 3427 files in the site folders, less nine names that differ in case or in a space, less four lists in `tools-docs/`, plus the 21 Nexus pages and the one GECK Wiki page of that batch that were new, give 3436, the number of the map. A page saved after 2026-12-14 is not seen. Function pages of an extender that a spec cites for a fact about the original game stay on the list of their group, by the rule for names.
 - **The refresh of 2026-12-15**: the fuller folder was not named in the brief of this refresh, so the pages saved per group, the names in a register and the table of the older archive against the source folder are carried from the map of 2026-12-14. What is recounted: the items cited by a claim (the address of each listed item against the `source` and `method` lines of every non-register spec file), the spec files and claims per group and tag, the observation files per status, the older archive by file name (listing only), and the groups of the new specs. Rows whose spec files did not change since the map of 2026-12-14 keep their counts; `git diff` of `specs/` between the two commits shows no change in them.
@@ -29,10 +30,10 @@ First written 2026-12-14 from the owner's source folder (see [docs/source-archiv
 
 | Group | Unit counted | Pages saved | Names in a register | With a claim | Without any spec | Spec files | State | To do |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | --- | --- |
-| Base game script functions (GECK Wiki, no extender) | function pages | 4 | - | 0 | 4 | 0 | not started | [list](base-game-functions.md) |
+| Base game script functions (GECK Wiki, no extender) | function pages | 4 | - | 4 | 0 | 1 | complete | - |
 | Script language, tutorials and modding techniques (GECK Wiki) | page titles | 84 | - | 46 | 38 | 22 | partial | [list](script-language.md), [specs](script-language-specs.md), [first systems](simulation-specs.md) |
 | Engine reference tables (GECK Wiki, differences from Fallout 3) | page titles | 6 | - | 3 | 3 | 3 | partial | [list](engine-reference.md), [first systems](simulation-specs.md) |
-| Events (GECK Wiki, no plugin family of their own) | event pages | 94 | - | 38 | 56 | 2 | partial | [list](events.md) |
+| Events (GECK Wiki, no plugin family of their own) | event pages | 66 | - | 66 | 0 | 4 | complete | - |
 | GECK Wiki hub and redirect pages | page titles | 15 | - | 6 | 9 | 6 | partial | [list](hub-pages.md) |
 
 ### Script extenders and their companions
@@ -42,7 +43,7 @@ First written 2026-12-14 from the owner's source folder (see [docs/source-archiv
 | xNVSE | function names and page titles | 660 | 600 | 632 | 24 | 36 (+2 register) | partial | [list](xnvse.md) |
 | JIP LN NVSE | function names and page titles | 1062 | 1050 | 1050 | 13 | 36 (+3 register) | partial | [list](jip-ln.md) |
 | JohnnyGuitar NVSE | function names | 362 | 359 | 360 | 2 | 11 (+2 register) | partial | [list](johnnyguitar.md) |
-| ShowOff xNVSE | function names and page titles | 176 | 173 | 173 | 3 | 6 (+1 register) | partial | [list](showoff.md) |
+| ShowOff xNVSE | function names and page titles | 176 | 173 | 173 | 3 | 8 (+1 register) | partial | [list](showoff.md) |
 | kNVSE | function names and page titles | 54 | - | 31 | 3 | 4 | partial | [list](knvse.md) |
 | Mod Configuration Menu and MCM Extender | function names and page titles | 16 | - | 12 | 4 | 4 | partial | [list](mcm.md) |
 | lStewieAl's Tweaks and Engine Optimizations | INI keys and page titles | 11 | - | 592 | 43 | 22 (+6 register) | partial | [list](tweaks.md) |
@@ -97,7 +98,7 @@ First written 2026-12-14 from the owner's source folder (see [docs/source-archiv
 
 | Pages saved | Of them never opened | Items counted | With a claim | Without any spec |
 | ---: | ---: | ---: | ---: | ---: |
-| 3436 | 24 | 4037 | 2979 | **1058** |
+| 3408 | 24 | 4009 | 3011 | **998** |
 
 Pages saved are the files of the source folder (14 folders); items are the names and page titles to specify. The two differ by the pages never opened, by the register names with no file (1, see below) and by the INI keys of the Tweaks register (624), which are names without a page.
 
@@ -136,12 +137,13 @@ Spec files and claims per system folder of `specs/`, counted by the rule above. 
 | xNVSE (script/xnvse-*) | 33 | 33 | 1033 | 1033 | 1033 | 0 | 0 | 0 | 0 | [list](xnvse.md) |
 | JIP LN NVSE (script/jip-*) | 41 | 41 | 761 | 761 | 761 | 0 | 0 | 0 | 0 | [list](jip-ln.md) |
 | JohnnyGuitar NVSE (script/johnnyguitar-*) | 12 | 12 | 202 | 202 | 202 | 0 | 0 | 0 | 0 | [list](johnnyguitar.md) |
-| ShowOff xNVSE (script/showoff-*) | 7 | 7 | 128 | 128 | 128 | 0 | 0 | 0 | 0 | [list](showoff.md) |
+| ShowOff xNVSE (script/showoff-*) | 7 | 9 | 128 | 157 | 157 | 0 | 0 | 0 | 0 | [list](showoff.md) |
+| Base game functions (script/base-game-*) | 0 | 1 | 0 | 6 | 6 | 0 | 0 | 0 | 0 | - |
 | kNVSE (knvse) | 4 | 4 | 154 | 154 | 154 | 0 | 0 | 0 | 0 | [list](knvse.md) |
 | Mod Configuration Menu (mcm) | 4 | 4 | 126 | 126 | 124 | 0 | 0 | 2 | 0 | [list](mcm.md) |
 | lStewieAl's Tweaks (tweaks) | 27 | 27 | 958 | 958 | 958 | 0 | 0 | 0 | 0 | [list](tweaks.md) |
 | Faults of the original program (original-faults) | 11 | 11 | 273 | 273 | 272 | 0 | 0 | 1 | 0 | [list](engine-fixes.md) |
-| **Total** | 163 | 180 | 4106 | 4559 | 4403 | 28 | 0 | 128 | 0 | |
+| **Total** | 163 | 183 | 4106 | 4594 | 4438 | 28 | 0 | 128 | 0 | |
 
 ## Observation requests
 
@@ -288,7 +290,7 @@ Settled by documentation on 2026-12-24: [esm/form-ids.md](../esm/form-ids.md) Q2
 
 Settled by observation and no longer open: [records/cell-world-land-oblivion.md](../records/cell-world-land-oblivion.md) Q1 ("The land page calls the form ids ..."), by claim C19 and [plugin-form-id-byte-order](../observations/plugin-form-id-byte-order.md).
 
-Open questions in all spec files: 686 bullets. Per group: first systems of the simulation 98, plugin container and records and compressed data 46, archives 9, textures 4, skins and animations 9, LOD settings 3, script language 22, rows of script functions 6.
+Open questions in all spec files: 700 bullets. Per group: first systems of the simulation 98, plugin container and records and compressed data 46, archives 9, textures 4, skins and animations 9, LOD settings 3, script language 22, rows of script functions 6, ShowOff xNVSE 33, base game functions 5.
 
 ## The register recount
 
@@ -319,7 +321,7 @@ Counted by title and family over every saved page; the pages are already in the 
 | Console commands | 28 | 26 | 2 | xNVSE 25, Vheyes-nvse 1, JIP LN NVSE 1, itr-nvse 1 |
 | Game settings and INI setting functions | 41 | 35 | 6 | JIP LN NVSE 12, xNVSE 11, ShowOff xNVSE 9, SUP NVSE Plugin 5, Mod Configuration Menu and MCM Extender 2, JohnnyGuitar NVSE 1 |
 | UI and menu XML: tiles, traits, UI components, HUD, menus | 247 | 135 | 112 | JIP LN NVSE 56, JohnnyGuitar NVSE 51, SUP NVSE Plugin 50, CacheUI Plugin 41, xNVSE 19, itr-nvse 12 |
-| Events and event handlers | 241 | 112 | 129 | Events 94, itr-nvse 55, JIP LN NVSE 40, JohnnyGuitar NVSE 23, 1111 NVSE Plugin 11, xNVSE 10 |
+| Events and event handlers | 213 | 140 | 73 | Events 66, itr-nvse 55, JIP LN NVSE 40, JohnnyGuitar NVSE 23, 1111 NVSE Plugin 11, xNVSE 10 |
 | AI packages | 23 | 22 | 1 | xNVSE 15, JIP LN NVSE 4, Events 3, Script language, tutorials and modding techniques 1 |
 | Quests, dialogue and topics | 89 | 43 | 46 | itr-nvse 20, JohnnyGuitar NVSE 17, SUP NVSE Plugin 16, JIP LN NVSE 10, xNVSE 10, ShowOff xNVSE 6 |
 | File format and archive pages (UESP, data files, NIF, BSA, DDS, plugin headers) | 49 | 33 | 16 | JIP LN NVSE 16, File formats 14, SUP NVSE Plugin 11, Script language, tutorials and modding techniques 5, ShowOff xNVSE 2, JohnnyGuitar NVSE 1 |
@@ -450,22 +452,20 @@ The remaining groups, by what the engine and the toolbox need first. Sources of 
 | # | Group | Size | Why here |
 | ---: | --- | --- | --- |
 | 1 | File formats and the plugin container | 14 pages saved, 13 cited by a claim now, 1 left (the GRUP page of UESP) | Kernel formats and resolution come before simulation (port-map section 3, ports 2, 3, 6 and 11; plan section 8.6 for the VFS and the archive order). The container spec exists; the UESP record and archive pages feed the record families, the DDS size limit and the archive precedence cases. |
-| 2 | Script language, base game functions and events | 84 language pages, 46 cited by a claim now, 4 base-game function pages saved (the category pages that would list the rest are not saved), 94 event pages | The script VM (port-map section 3, ports 4, 7 and 8; plan section 8.8 "Scripting") runs vanilla quests and dialogue and needs the language rules and the base function table before any extender row; the stopgap scoreboard rows "Script bytecode and catalogue", "Script compiler" and "Script VM" are all open. |
+| 2 | Script language, tutorials and modding techniques | 84 language pages, 46 cited by a claim now, 38 left | The script VM (port-map section 3, ports 4, 7 and 8; plan section 8.8 "Scripting") runs vanilla quests and dialogue and needs the language rules and the base function table before any extender row; the stopgap scoreboard rows "Script bytecode and catalogue", "Script compiler" and "Script VM" are all open. The 4 base-game function pages and the 66 event pages are now covered. |
 | 3 | The other systems of the simulation: barter, repair, hardcore needs, how somebody fights | no count: their pages are function pages in the extender rows | The first systems have a spec each ([list](simulation-specs.md)), and so have the tasks of people, the ground for paths, factions and noticing. No saved page says which task of his list a person takes, so page 12 of the wanted list is still wanted, and the request [actor-task-choice](../observations/actor-task-choice.md) asks the game. |
 | 4 | UI and menu XML | 247 function and tutorial pages across the extender rows (112 without a spec); no page of the menu XML format itself is saved | Port-map section 3, port 10 (`nvdata-menu`) needs a menu spec first, and the Mod Configuration Menu rebuild builds its pages from tiles and traits; the stopgap scoreboard row "Menu XML" is open. |
 | 5 | xNVSE, remaining names | 24 items without a claim of 656 | Its register has no name left; what remains is pages that are not functions (the NVSE language and tutorial pages, GitHub wiki pages). Finishing it closes the extender base that the other rows call (plan section 8.8, decision 17). |
 | 6 | Mod Configuration Menu, kNVSE and Tweaks, remaining names | 50 items without a claim | Small and nearly done; these three are the rebuilds the owner ships first (specs/rebuilds), and their last gaps are named in their to-do lists. |
-| 7 | JIP LN, JohnnyGuitar and ShowOff, what is left | register names left: 0, 0 and 0; other items without a claim (Nexus, GitHub and concept pages, ShowOff events): 18 | The registers are covered; what remains is pages that are not functions, plus the second reads the spec files wait for (plan section 8.8, decision 17). Small, so it follows the groups above. |
+| 7 | JIP LN, JohnnyGuitar and ShowOff, what is left | register names left: 0, 0 and 0; other items without a claim (Nexus, GitHub and concept pages): 18 | The registers are covered; what remains is pages that are not functions, plus the second reads the spec files wait for (plan section 8.8, decision 17). Small, so it follows the groups above. The ShowOff events are now covered. |
 | 8 | FOMOD, LOOT, MO2 and LOD documents | 146 pages | The toolbox side: ttwright and the installers (FOMOD), loot-rs behind `nvmod-sort`, the conflict viewer, and lodwright (plan section 8.8 "TTW, LOD, LOOT" and section 8.6); none of it blocks the engine. |
 | 9 | Engine bug pages and fix plugins | 13 items without a claim of 28 | Partly done (specs/original-faults); each remaining fault is judged for whether the engine shares it, so it follows the engine work (specs/rebuilds/small-fixes.md). |
 | 10 | Other plugin families, guides, Portmod, Fallout Wiki and the collections | 612 function and event pages of other plugin families, 86 guide and article pages | Written when a mod list in the compatibility work (plan section 18) names the plugin; the guides carry mod sets, load order advice and INI settings for the compatibility verdicts, not engine behaviour. |
 
 ## To-do lists
 
-- [Base game script functions (GECK Wiki, no extender)](base-game-functions.md): 4
 - [Script language, tutorials and modding techniques (GECK Wiki)](script-language.md): 38
 - [Engine reference tables (GECK Wiki, differences from Fallout 3)](engine-reference.md): 3
-- [Events (GECK Wiki, no plugin family of their own)](events.md): 56
 - [xNVSE](xnvse.md): 24
 - [JIP LN NVSE](jip-ln.md): 13
 - [JohnnyGuitar NVSE](johnnyguitar.md): 2
