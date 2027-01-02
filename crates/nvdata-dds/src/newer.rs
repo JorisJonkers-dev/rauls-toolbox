@@ -14,7 +14,7 @@ use crate::texture::Layout;
 
 // source: dds-dx10-header
 /// Bytes of the newer header.
-const LEN: usize = 20;
+pub(crate) const LEN: usize = 20;
 /// Where the pixels begin in a file that has it.
 pub(crate) const DATA_AT: usize = HEADER_LEN + LEN;
 

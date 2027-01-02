@@ -32,7 +32,7 @@ pub enum Layout {
 
 impl Layout {
     /// Bytes of one level.
-    fn surface_bytes(&self, width: u32, height: u32) -> usize {
+    pub(crate) fn surface_bytes(&self, width: u32, height: u32) -> usize {
         match self {
             Self::Block(kind) => kind.surface_bytes(width, height),
             Self::Masked(masks) => masks.surface_bytes(width, height),
@@ -68,7 +68,7 @@ pub struct TextureHeader {
 
 impl TextureHeader {
     /// The sizes of the levels, the largest first.
-    fn levels(&self) -> impl Iterator<Item = (u32, u32)> + use<> {
+    pub(crate) fn levels(&self) -> impl Iterator<Item = (u32, u32)> + use<> {
         let (width, height) = (self.width, self.height);
         (0..self.mip_count).map(move |level| mip_size(width, height, level))
     }
@@ -105,7 +105,7 @@ impl Sides {
     const EACH: u32 = 0xfc00;
 
     /// What the second word of capabilities in the older header says.
-    const fn of(capabilities: u32) -> Self {
+    pub(crate) const fn of(capabilities: u32) -> Self {
         if capabilities & Self::CUBE == 0 {
             return Self::One;
         }
@@ -116,7 +116,7 @@ impl Sides {
     }
 
     /// The sides that can be asked for. A file always has a first one.
-    const fn count(self) -> usize {
+    pub(crate) const fn count(self) -> usize {
         match self {
             Self::One | Self::Missing(0) => 1,
             Self::Six => 6,
@@ -172,6 +172,31 @@ impl Start {
     }
 }
 
+/// The header of the texture, its sides and where the pixels begin, from a whole older header (and the newer one
+/// when it follows). The length of the file is not looked at, so a file cut off behind the header still gives its
+/// shape; [`Texture::read`] and `partial` check the length themselves. Shared with `partial`, which reads a file
+/// in parts.
+pub(crate) fn read_shape(bytes: &[u8]) -> Result<(TextureHeader, Sides, usize)> {
+    check_header(bytes)?;
+    let start = Start::read(bytes)?;
+    let capabilities = le32(bytes, 112);
+    let sides = if newer::follows(bytes) && newer::is_cube(bytes)? {
+        Sides::Six
+    } else {
+        Sides::of(capabilities)
+    };
+    if capabilities & VOLUME != 0 && le32(bytes, 24) > 1 {
+        return Err(DdsError::UnsupportedShape(Shape::Depth));
+    }
+    let header = TextureHeader {
+        width: start.width,
+        height: start.height,
+        mip_count: level_count(bytes, start.width, start.height)?,
+        layout: start.layout,
+    };
+    Ok((header, sides, start.data_at))
+}
+
 impl<'a> Texture<'a> {
     /// Reads the headers of a file, the older one alone or with the newer one, and checks that every level of its first
     /// side is there. Bytes behind that are no fault.
@@ -182,29 +207,13 @@ impl<'a> Texture<'a> {
     /// [`DdsError::UnsupportedPixelLayout`] or [`DdsError::UnsupportedShape`].
     // source: dds-header-layout, dds-mip-chain
     pub fn read(file: &'a [u8]) -> Result<Self> {
-        check_header(file)?;
-        let start = Start::read(file)?;
-        let capabilities = le32(file, 112);
-        let sides = if newer::follows(file) && newer::is_cube(file)? {
-            Sides::Six
-        } else {
-            Sides::of(capabilities)
-        };
-        if capabilities & VOLUME != 0 && le32(file, 24) > 1 {
-            return Err(DdsError::UnsupportedShape(Shape::Depth));
-        }
-        let header = TextureHeader {
-            width: start.width,
-            height: start.height,
-            mip_count: level_count(file, start.width, start.height)?,
-            layout: start.layout,
-        };
-        check_length(file, EVERY_LEVEL, start.data_at, header.data_bytes())?;
+        let (header, sides, data_at) = read_shape(file)?;
+        check_length(file, EVERY_LEVEL, data_at, header.data_bytes())?;
         Ok(Self {
             header,
             sides,
             file,
-            data_at: start.data_at,
+            data_at,
         })
     }
 
