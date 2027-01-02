@@ -1,0 +1,120 @@
+; observe-scripts/plugin-record-missing-from-master/probe.txt
+;
+; The probe of the request plugin-record-missing-from-master (#33, second request). The
+; console line in START-HERE compiles this file at run time and calls it:
+;
+;   Call (CompileScript "plugin-record-missing-from-master/probe.txt") "observe33b-m-t.txt" "m-t"
+;
+; The first argument is the name of the console output file (Con_SCOF, specs/script/
+; xnvse-debugging.md C9); the second is the name of the start, which the end marker
+; carries. One text serves all four starts: it reads which plugins are active
+; (IsModLoaded) and the places of M, T and U (GetModIndex), both from
+; crates/nvdata-script/catalogue/xnvse_extender_and_plugins.toml.
+;
+; The probe builds the forms it asks about with BuildRef (a form from a place and an object
+; index, the index in decimal) and asks IsFormValid before anything else is done with the
+; form, since a wrong one can end the game (crates/nvdata-script/catalogue/
+; xnvse_extender_and_plugins.toml, xnvse_references.toml). No form is named by its editor
+; id in this text: an editor id of a plugin is not known to a text compiled at run time,
+; and a text that names a form that is not loaded may not compile at all (see the Inputs
+; of the request). The weight is read with GetWeight on the base form
+; (specs/script/xnvse-inventory-refs.md C30). The base form of the placed reference of T
+; is read with GetBaseObject on the reference built from the place of T and its object
+; index, when that reference is there and is a reference (IsReference, asked on a
+; separate line before the call); that is why the starts with T active move the player
+; into the cell of T first (the START-HERE page names the console command).
+;
+; asked: 0 = M, 1 = T, 2 = U. active: 0 = M alone, 1 = M and T, 2 = M, T and U, 3 = M and U.
+; Every variable is declared once, at its first use (language-variables-and-values C3).
+
+Begin Function {string_var fileName}{string_var startName}
+
+	Con_SCOF fileName
+
+	let int nM := GetModIndex "ObserveM.esp"
+	let int nT := GetModIndex "ObserveT.esp"
+	let int nU := GetModIndex "ObserveU.esp"
+
+	; which plugins are active in this start
+	let int nActive := 0
+	if IsModLoaded "ObserveT.esp" == 1
+		if IsModLoaded "ObserveU.esp" == 1
+			let nActive := 2
+		else
+			let nActive := 1
+		endif
+	else
+		if IsModLoaded "ObserveU.esp" == 1
+			let nActive := 3
+		endif
+	endif
+
+	; the place of M must be 02 in every start
+	PrintToConsole "observe plugin-record-missing-from-master mod active=%.0f place_m=%.0f" nActive nM
+
+	; the item 000800 of M
+	let ref fA := BuildRef nM 2048
+	let int nA := IsFormValid fA
+	if nA == 1
+		let float wA := GetWeight fA
+		PrintToConsole "observe plugin-record-missing-from-master item active=%.0f asked=0 idx=2048 found=1 id=%i weight=%.1f" nActive fA wA
+	else
+		PrintToConsole "observe plugin-record-missing-from-master item active=%.0f asked=0 idx=2048 found=0 id=00000000 weight=0.0" nActive
+	endif
+
+	; the index 000900 at the place of M
+	let ref fB := BuildRef nM 2304
+	let int nB := IsFormValid fB
+	if nB == 1
+		let float wB := GetWeight fB
+		PrintToConsole "observe plugin-record-missing-from-master item active=%.0f asked=0 idx=2304 found=1 id=%i weight=%.1f" nActive fB wB
+	else
+		PrintToConsole "observe plugin-record-missing-from-master item active=%.0f asked=0 idx=2304 found=0 id=00000000 weight=0.0" nActive
+	endif
+
+	; the index 000900 at the place of T, when T is active
+	if IsModLoaded "ObserveT.esp" == 1
+		let ref fC := BuildRef nT 2304
+		let int nC := IsFormValid fC
+		if nC == 1
+			let float wC := GetWeight fC
+			PrintToConsole "observe plugin-record-missing-from-master item active=%.0f asked=1 idx=2304 found=1 id=%i weight=%.1f" nActive fC wC
+		else
+			PrintToConsole "observe plugin-record-missing-from-master item active=%.0f asked=1 idx=2304 found=0 id=00000000 weight=0.0" nActive
+		endif
+	endif
+
+	; the index 000900 at the place of U, when U is active
+	if IsModLoaded "ObserveU.esp" == 1
+		let ref fD := BuildRef nU 2304
+		let int nD := IsFormValid fD
+		if nD == 1
+			let float wD := GetWeight fD
+			PrintToConsole "observe plugin-record-missing-from-master item active=%.0f asked=2 idx=2304 found=1 id=%i weight=%.1f" nActive fD wD
+		else
+			PrintToConsole "observe plugin-record-missing-from-master item active=%.0f asked=2 idx=2304 found=0 id=00000000 weight=0.0" nActive
+		endif
+	endif
+
+	; the base form of the placed reference of T, when T is active: the reference is
+	; built from the place of T and its object index 000901 and tested, and the base
+	; form is read on it when it is there and is a reference
+	if IsModLoaded "ObserveT.esp" == 1
+		let ref rT := BuildRef nT 2305
+		let int nTValid := IsFormValid rT
+		let int nTFound := 0
+		if nTValid == 1
+			let nTFound := IsReference rT
+		endif
+		if nTFound == 1
+			let ref rTBase := rT.GetBaseObject
+			PrintToConsole "observe plugin-record-missing-from-master base active=%.0f found=%.0f base=%i" nActive nTFound rTBase
+		else
+			PrintToConsole "observe plugin-record-missing-from-master base active=%.0f found=%.0f base=00000000" nActive nTFound
+		endif
+	endif
+
+	PrintToConsole "done plugin-record-missing-from-master start=%z" startName
+	Con_QuitGame
+
+End

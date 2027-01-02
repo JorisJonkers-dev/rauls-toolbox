@@ -1,0 +1,173 @@
+; observe-scripts/plugin-form-id-above-master-count/probe.txt
+;
+; The probe of the request plugin-form-id-above-master-count (#33, first request).
+; The console line in START-HERE compiles this file at run time and calls it:
+;
+;   Call (CompileScript "plugin-form-id-above-master-count/probe.txt") "observe33a-place01.txt"
+;
+; The one argument is the name of the console output file (Con_SCOF, specs/script/
+; xnvse-debugging.md C9). The person moves the player into the cell of the test
+; plugin first (the START-HERE page names the console command), so its references are
+; loaded and %i prints their ids (specs/script/xnvse-string-formatting.md, the claim
+; on the letter i).
+;
+; The probe asks with three functions of the extender itself, as the request names
+; them: GetModIndex (place of a plugin, by file name), BuildRef (a form from a place
+; and an object index, the index in decimal, without its load-order part) and
+; IsFormValid (whether a form is there now); all three from
+; crates/nvdata-script/catalogue/xnvse_extender_and_plugins.toml and
+; xnvse_references.toml. IsFormValid is asked before anything else is done with
+; the form, since a wrong one can end the game.
+;
+; No form is named by its editor id in this text: an editor id of a plugin is not
+; known to a text compiled at run time, and a text that names a form that is not
+; loaded may not compile at all (see the Inputs of the request). Every form is built
+; from a place and an object index with BuildRef and tested with IsFormValid.
+;
+; The two calibration rows whose form must be found also print its id in play (%i),
+; as a guard, as the requests #32 and #33b do: an id printed in another way makes
+; the run not decided, not refuted.
+;
+; Per object of the test plugin and per place asked (00 to the one after the test
+; plugin, and FE): whether a form stands there and its id in play (%i). For the
+; placed references, the id of the base form is read with GetBaseObject on the form
+; found at the place asked, when that form is a reference (IsReference, asked on a
+; separate line before the call, so the call never lands on a base form); when
+; nothing is found or the form found is not a reference, base prints 00000000. The
+; id in the file is not printed: the reader knows it from the request. Every variable
+; is declared once, at its first use (language-variables-and-values C3); the prefixes
+; cal, w and f keep the names of the sections apart.
+;
+; Then the placed reference with the object index 000901 at the place of the test
+; plugin is disabled (Disable, called on the reference built and tested above), the
+; game is saved and loaded (Con_Save, Con_LoadGame), and the watchdog afterload.txt
+; prints whether the change was kept, then the end marker and ends the game.
+
+Begin Function {string_var fileName}
+
+	Con_SCOF fileName
+
+	let int nPlace := GetModIndex "ObserveAboveMaster.esp"
+
+	; calibration: 000800 and 000801 must be found at the place of the test plugin,
+	; each with its id in play (%i) as a guard, so an id printed in another way makes
+	; the run not decided, not refuted (the page does not know how many digits a
+	; loaded id gets, specs/script/xnvse-string-formatting.md C13); 000AAA must not
+	; be found, and its row carries no id
+	let ref fCal800 := BuildRef nPlace 2048
+	let int nCal800 := IsFormValid fCal800
+	if nCal800 == 1
+		PrintToConsole "observe plugin-form-id-above-master-count cal place=%.0f idx=2048 found=%.0f id=%i" nPlace nCal800 fCal800
+	else
+		PrintToConsole "observe plugin-form-id-above-master-count cal place=%.0f idx=2048 found=%.0f id=00000000" nPlace nCal800
+	endif
+
+	let ref fCal801 := BuildRef nPlace 2049
+	let int nCal801 := IsFormValid fCal801
+	if nCal801 == 1
+		PrintToConsole "observe plugin-form-id-above-master-count cal place=%.0f idx=2049 found=%.0f id=%i" nPlace nCal801 fCal801
+	else
+		PrintToConsole "observe plugin-form-id-above-master-count cal place=%.0f idx=2049 found=%.0f id=00000000" nPlace nCal801
+	endif
+
+	let ref fCalaaa := BuildRef nPlace 2730
+	let int nCalaaa := IsFormValid fCalaaa
+	PrintToConsole "observe plugin-form-id-above-master-count cal place=%.0f idx=2730 found=%.0f" nPlace nCalaaa
+
+	; the objects of the test plugin, at every place from 00 to the one after it, and
+	; at FE; nWant says whether the place is one of those
+	let int nAsked := 0
+	let int nWant := 0
+	while nAsked <= 254
+		let nWant := 0
+		if nAsked <= nPlace + 1
+			let nWant := 1
+		endif
+		if nAsked == 254
+			let nWant := 1
+		endif
+		if nWant == 1
+
+			; object 0: an activator, no base key on its rows
+			let ref fw0 := BuildRef nAsked 2048
+			let int nw0 := IsFormValid fw0
+			if nw0 == 1
+				PrintToConsole "observe plugin-form-id-above-master-count obj place=%.0f obj=0 asked=%.0f found=%.0f id=%i" nPlace nAsked nw0 fw0
+			else
+				PrintToConsole "observe plugin-form-id-above-master-count obj place=%.0f obj=0 asked=%.0f found=%.0f id=00000000" nPlace nAsked nw0
+			endif
+
+			; object 1: a placed reference, base read on the form found
+			let ref fw1 := BuildRef nAsked 2049
+			let int nw1 := IsFormValid fw1
+			if nw1 == 1
+				let int nr1 := IsReference fw1
+				if nr1 == 1
+					let ref rb1 := fw1.GetBaseObject
+					PrintToConsole "observe plugin-form-id-above-master-count obj place=%.0f obj=1 asked=%.0f found=%.0f id=%i base=%i" nPlace nAsked nw1 fw1 rb1
+				else
+					PrintToConsole "observe plugin-form-id-above-master-count obj place=%.0f obj=1 asked=%.0f found=%.0f id=%i base=00000000" nPlace nAsked nw1 fw1
+				endif
+			else
+				PrintToConsole "observe plugin-form-id-above-master-count obj place=%.0f obj=1 asked=%.0f found=%.0f id=00000000 base=00000000" nPlace nAsked nw1
+			endif
+
+			; object 2: an activator, no base key on its rows
+			let ref fw2 := BuildRef nAsked 2304
+			let int nw2 := IsFormValid fw2
+			if nw2 == 1
+				PrintToConsole "observe plugin-form-id-above-master-count obj place=%.0f obj=2 asked=%.0f found=%.0f id=%i" nPlace nAsked nw2 fw2
+			else
+				PrintToConsole "observe plugin-form-id-above-master-count obj place=%.0f obj=2 asked=%.0f found=%.0f id=00000000" nPlace nAsked nw2
+			endif
+
+			; object 3: a placed reference, base read on the form found
+			let ref fw3 := BuildRef nAsked 2305
+			let int nw3 := IsFormValid fw3
+			if nw3 == 1
+				let int nr3 := IsReference fw3
+				if nr3 == 1
+					let ref rb3 := fw3.GetBaseObject
+					PrintToConsole "observe plugin-form-id-above-master-count obj place=%.0f obj=3 asked=%.0f found=%.0f id=%i base=%i" nPlace nAsked nw3 fw3 rb3
+				else
+					PrintToConsole "observe plugin-form-id-above-master-count obj place=%.0f obj=3 asked=%.0f found=%.0f id=%i base=00000000" nPlace nAsked nw3 fw3
+				endif
+			else
+				PrintToConsole "observe plugin-form-id-above-master-count obj place=%.0f obj=3 asked=%.0f found=%.0f id=00000000 base=00000000" nPlace nAsked nw3
+			endif
+
+			; object 4: a placed reference, base read on the form found
+			let ref fw4 := BuildRef nAsked 2306
+			let int nw4 := IsFormValid fw4
+			if nw4 == 1
+				let int nr4 := IsReference fw4
+				if nr4 == 1
+					let ref rb4 := fw4.GetBaseObject
+					PrintToConsole "observe plugin-form-id-above-master-count obj place=%.0f obj=4 asked=%.0f found=%.0f id=%i base=%i" nPlace nAsked nw4 fw4 rb4
+				else
+					PrintToConsole "observe plugin-form-id-above-master-count obj place=%.0f obj=4 asked=%.0f found=%.0f id=%i base=00000000" nPlace nAsked nw4 fw4
+				endif
+			else
+				PrintToConsole "observe plugin-form-id-above-master-count obj place=%.0f obj=4 asked=%.0f found=%.0f id=00000000 base=00000000" nPlace nAsked nw4
+			endif
+
+		endif
+		let nAsked := nAsked + 1
+	loop
+
+	; disable the placed reference with the object index 000901 at the place of the
+	; test plugin, save, load; the watchdog prints the rest
+	let ref hHandler := CompileScript "plugin-form-id-above-master-count/afterload.txt"
+	SetEventHandler "LoadGame" hHandler
+	let ref fDis := BuildRef nPlace 2305
+	let int nDisValid := IsFormValid fDis
+	if nDisValid == 1
+		let int nDisRef := IsReference fDis
+		if nDisRef == 1
+			fDis.Disable
+		endif
+	endif
+	Con_Save "observe33a"
+	Con_LoadGame "observe33a"
+
+End

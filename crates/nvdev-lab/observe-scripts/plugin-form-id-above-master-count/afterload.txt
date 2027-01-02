@@ -1,0 +1,36 @@
+; observe-scripts/plugin-form-id-above-master-count/afterload.txt
+;
+; Watchdog of the request plugin-form-id-above-master-count (#33, first request). The probe
+; registers it for the event LoadGame before it saves and loads (SetEventHandler; handlers
+; survive a load, specs/script/xnvse-events-1.md C2). LoadGame passes the save file name as
+; its one argument (specs/script/xnvse-events-2.md C22), so the function declares one string
+; parameter (xnvse-events-1.md C5: a handler must declare the parameters its event passes).
+;
+; After the load it builds the placed reference with the object index 000901 at the place
+; of the test plugin (BuildRef, tested with IsFormValid and IsReference, never named by
+; its editor id; see the probe), reads whether it is still disabled (GetDisabled, called on
+; the reference; crates/nvdata-script/catalogue/vanilla_called_world.toml) and prints the
+; change row: found says whether the reference is there after the load, kept whether it is
+; still disabled. Then it prints the end marker, which names the start (the starts are
+; place-01 and place-04, so the marker writes the place with a leading zero), and ends the
+; game (Con_QuitGame, specs/script/xnvse-debugging.md C30).
+
+Begin Function {string_var saveName}
+
+	let int nPlace := GetModIndex "ObserveAboveMaster.esp"
+	let ref fHigh := BuildRef nPlace 2305
+	let int nValid := IsFormValid fHigh
+	let int nFound := 0
+	let int nKept := 0
+	if nValid == 1
+		let nFound := IsReference fHigh
+	endif
+	if nFound == 1
+		let nKept := fHigh.GetDisabled
+	endif
+
+	PrintToConsole "observe plugin-form-id-above-master-count change place=%.0f found=%.0f kept=%.0f" nPlace nFound nKept
+	PrintToConsole "done plugin-form-id-above-master-count start=place-0%.0f" nPlace
+	Con_QuitGame
+
+End
