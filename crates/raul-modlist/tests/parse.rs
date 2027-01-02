@@ -62,7 +62,7 @@ source = { type = "manual", note = "ask nicely" }
 
 /// A made-up list, in the bytes that Raul wrote for it before it knew a second game.
 const BEFORE: &str = r#"# SPDX-License-Identifier: CC0-1.0
-# A Mod list (schema raul-modlist/1, docs/adr/0023): references only, no mod file is in it.
+# A mod list (schema raul-modlist/1, docs/adr/0023): references only, no mod file is in it.
 schema = "raul-modlist/1"
 id = "tiny"
 name = "Tiny"
@@ -282,7 +282,7 @@ fn another_schema_version_is_refused_with_a_plain_line() {
     let err = ModList::parse(&HEAD.replace("raul-modlist/1", "raul-modlist/2")).unwrap_err();
     assert_eq!(
         err.to_string(),
-        "the Mod list is `raul-modlist/2` and this raul reads `raul-modlist/1`; update raul or the list"
+        "the mod list is `raul-modlist/2` and this raul reads `raul-modlist/1`; update raul or the list"
     );
 }
 
@@ -291,7 +291,7 @@ fn a_list_without_a_schema_line_is_refused() {
     let err = ModList::parse("id = \"x\"").unwrap_err();
     assert_eq!(
         err,
-        Error::Schema("the Mod list has no `schema` line".into())
+        Error::Schema("the mod list has no `schema` line".into())
     );
 }
 
@@ -309,6 +309,6 @@ source = { type = "manual" }
     .unwrap_err();
     assert_eq!(
         err.to_string(),
-        "the Mod list breaks 1 rule(s):\n  Mod `a` is switched off and does not say why (`why_off`)"
+        "the mod list breaks 1 rule:\n  Mod `a` is switched off and does not say why (`why_off`)"
     );
 }

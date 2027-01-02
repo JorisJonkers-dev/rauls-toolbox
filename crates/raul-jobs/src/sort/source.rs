@@ -63,7 +63,7 @@ impl Source {
     pub fn fetcher(&self) -> Result<&dyn Fetcher, Failure> {
         match self.fetcher.as_deref() {
             Some(fetcher) => Ok(fetcher),
-            None => Err(Failure::refused("this program fetches nothing")),
+            None => Err(Failure::refused("this program downloads nothing")),
         }
     }
 

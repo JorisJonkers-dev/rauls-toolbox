@@ -12,7 +12,7 @@ use nvbase_fetch::{FetchError, ScriptedFetcher, Step};
 use nvbase_jobs::{CancelToken, Event, FailureKind, NoProgress, Outcome};
 use nvbase_time::FixedClock;
 use nvdata_testkit::plugin_builder::PluginBuilder;
-use nvmod_instance::{Game, values};
+use nvmod_instance::{Game, NotStaged, values};
 use nvmod_testkit::{BaseBuilder, snapshot};
 use raul_core::pinned::MasterlistPin;
 use raul_job::{Done, ExitCode, Face, Format, Job, Plan, Rendered, Shell, render, run_guarded};
@@ -339,7 +339,7 @@ fn a_sort_that_cannot_start_is_refused_and_writes_nothing() {
     for (request, expected) in [
         (json!({"profile": "Other"}), "Other"),
         (json!({"masterlist": "/made/up.yaml"}), "/made/up.yaml"),
-        (json!({}), "this program fetches nothing"),
+        (json!({}), "this program downloads nothing"),
         (json!({"instance": "three"}), "no Instance is called"),
     ] {
         let shown = printed(&job, request);
@@ -351,11 +351,11 @@ fn a_sort_that_cannot_start_is_refused_and_writes_nothing() {
     let unstaged = Scratch::unstaged();
     let shown = printed(&unstaged.sort(), json!({"masterlist": unstaged.rules()}));
     assert_eq!(shown.code, ExitCode::Refused);
-    assert!(
-        shown.stderr.contains("has no Staging tree"),
-        "{}",
-        shown.stderr
-    );
+    let expected = NotStaged {
+        profile: "Default".to_owned(),
+    }
+    .to_string();
+    assert!(shown.stderr.contains(&expected), "{}", shown.stderr);
     assert!(!unstaged.instance().join("staging/Default").exists());
 }
 
@@ -680,13 +680,13 @@ fn the_rules_are_fetched_once_and_the_status_tells_how_old_they_are() {
     let status = s.job(&["sort", "rules", "status"], &source);
     insta::assert_snapshot!(done(run(&status, json!({}))).text, @r"
     the rules were never updated on this machine
-    this Raul pins version v1: `raul sort rules update` gets it
+    this Raul pins version v1: `raul sort rules update` downloads it
     ");
     let update = s.job(&["sort", "rules", "update"], &source);
     let shown = plan(&update, json!({}));
     assert_eq!(
         shown.changes,
-        ["fetch version v1 of the rules from https://example.test/v1.yaml"]
+        ["update version v1 of the rules from https://example.test/v1.yaml"]
     );
     assert!(!s.temp.path().join("store").exists(), "only a preview");
     done(update.apply(shown, &mut NoProgress, &CancelToken::new()));
@@ -716,7 +716,7 @@ fn an_instance_of_fallout_3_is_sorted_with_the_rules_of_fallout_3() {
     let shown = plan(&update, json!({}));
     assert_eq!(
         shown.changes,
-        ["fetch version v1 of the rules for Fallout 3 from https://example.test/v1.yaml"]
+        ["update version v1 of the rules for Fallout 3 from https://example.test/v1.yaml"]
     );
     let updated = done(update.apply(shown, &mut NoProgress, &CancelToken::new()));
     assert_eq!(updated.value["game"], "fallout3");
@@ -761,7 +761,7 @@ fn an_update_that_fails_its_check_or_is_for_another_version_keeps_nothing() {
     assert!(why.summary.contains("the plan is out of date"), "{why:?}");
     let none = update(&s.no_source());
     let why = failure(run(&none, json!({})));
-    assert!(why.summary.contains("fetches nothing"), "{why:?}");
+    assert!(why.summary.contains("downloads nothing"), "{why:?}");
     assert!(!s.temp.path().join("data").exists());
 }
 

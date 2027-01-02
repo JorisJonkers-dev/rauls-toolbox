@@ -34,7 +34,7 @@ impl fmt::Display for PicksListError {
         match self {
             Self::UnknownMod { group, mod_id } => write!(
                 f,
-                "the pick for group `{group}` names the Mod `{mod_id}`, which the list does not have"
+                "the pick for group `{group}` names the mod `{mod_id}`, which the list does not have"
             ),
             Self::BadGroup(group) => write!(f, "the pick names `{group}`, which is not a group id"),
             Self::Picks(why) => write!(f, "{why}"),
@@ -107,9 +107,9 @@ pub fn import_picks(list: &ModList) -> Result<Picks, PicksListError> {
 pub struct LaidPicks {
     /// The groups whose picks are now those of the list.
     pub set: Vec<String>,
-    /// The groups in which the person picked a Mod that the list does not pick. They stay as they are.
+    /// The groups in which the person picked a mod that the list does not pick. They stay as they are.
     pub kept: Vec<String>,
-    /// The picks that do nothing, as `group: Mod`: the Mod is not switched on in the Profile, or the Instance has no such
+    /// The picks that do nothing, as `group: Mod`: the mod is not switched on in the Profile, or the Instance has no such
     /// group.
     pub out: Vec<String>,
 }
@@ -181,19 +181,19 @@ pub(crate) fn problems(list: &ModList, out: &mut Vec<String>) {
     for pick in &list.picks {
         if GroupId::new(&pick.group).is_err() {
             out.push(format!(
-                "the pick of the Mod `{}` names `{}`, which is not a group id (a-z, 0-9, - and _)",
+                "the pick of the mod `{}` names `{}`, which is not a group id (a-z, 0-9, - and _)",
                 pick.mod_id, pick.group
             ));
         }
         if !ids.contains(pick.mod_id.as_str()) {
             out.push(format!(
-                "the pick for group `{}` names the Mod `{}`, which the list does not have",
+                "the pick for group `{}` names the mod `{}`, which the list does not have",
                 pick.group, pick.mod_id
             ));
         }
         if !seen.insert((pick.group.as_str(), pick.mod_id.as_str())) {
             out.push(format!(
-                "the Mod `{}` is picked twice for group `{}`",
+                "the mod `{}` is picked twice for group `{}`",
                 pick.mod_id, pick.group
             ));
         }
@@ -354,12 +354,12 @@ type = "manual"
         );
         assert_eq!(
             import_picks(&list).unwrap_err().to_string(),
-            "the pick for group `roads` names the Mod `ghost`, which the list does not have"
+            "the pick for group `roads` names the mod `ghost`, which the list does not have"
         );
         // and a list file that says so is refused whole, with the sentence
         let text = with_picks("[[picks]]\ngroup = \"roads\"\nmod = \"ghost\"\n");
         let error = ModList::parse(&text).unwrap_err().to_string();
-        assert!(error.contains("names the Mod `ghost`"), "{error}");
+        assert!(error.contains("names the mod `ghost`"), "{error}");
     }
 
     #[test]

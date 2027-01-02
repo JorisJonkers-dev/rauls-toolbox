@@ -28,7 +28,7 @@ raul inspect nvse-usage --names ~/names.tsv            # which extender commands
 - `raul inspect catalog` lists what provides each plugin in the original game and in nv-rs. When the Instance has nv-rs, it
   also says how many commands of each extender that has. Your own additions in `catalogue.d` of the settings folder count.
 - `raul inspect nvse-usage` counts the commands of the script extenders in the compiled scripts of the active plugins, and
-  says which plugins call them. It reads the plugins from the Staging tree, so `raul profile stage` comes first. The names
+  says which plugins call them. It reads the plugins from the prepared mods, so `raul profile stage` comes first. The names
   of the commands come from a list that you give: on each line the opcode in hexadecimal digits, a tab and the name. With
   a name, and with nv-rs in the Instance, it also says whether nv-rs has the command. A plugin that is damaged, or that
   ends before its own sizes say, is counted as far as it can be read. It is then named, with the reason and the byte in the

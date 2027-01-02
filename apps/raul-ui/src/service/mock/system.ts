@@ -150,7 +150,7 @@ export function systemReads(world: World): Scripts {
             {
               engine: 'nvengine',
               ready: false,
-              note: 'it is not installed; `raul engine install nvengine` gets it',
+              note: 'it is not installed; `raul engine install nvengine` downloads it',
             },
           ] as const).map((one) => ({ ...one, chosen: one.engine === at.engine })),
           nv_rs: versionsOf(world, !!request.check),
@@ -216,7 +216,7 @@ export function systemReads(world: World): Scripts {
           address: 'https://example.org/raul/report',
           steps: [
             'write down what you did, what happened and what you expected',
-            'run `raul report bundle` for a file with the versions, the lists of an Instance and the last logs; with --hide-names it has no names of Mods',
+            'run `raul report bundle` for a file with the versions, the lists of an Instance and the last logs; with --hide-names it has no names of mods',
             'look through that file, and leave out what you do not want to share',
             'open the address below in a browser and fill in the form; add the file there if you want to',
           ],
@@ -233,7 +233,7 @@ export function systemReads(world: World): Scripts {
 const ITEMS: ReportBundleOutcomeBundleItem[] = [
   { name: 'versions.json', bytes: 112, what: 'the version of Raul, the system and the processor' },
   { name: 'config.json', bytes: 491, what: 'the settings of Raul and the folders of the Instances' },
-  { name: 'mods.json', bytes: 902, what: 'the Mods of the Profile' },
+  { name: 'mods.json', bytes: 902, what: 'the mods of the Profile' },
   { name: 'plugins.json', bytes: 540, what: 'the plugins in Load order' },
   { name: 'doctor.json', bytes: 2513, what: 'what the Doctor found' },
   { name: 'logs/demo-run-2.ndjson', bytes: 398, what: 'a run log, the end of a long one' },
@@ -273,7 +273,7 @@ export function systemChanges(world: World): Changes {
           : [
               `play the Instance \`${at.name}\` with \`${engine}\` instead of \`${before}\``,
               ...engine === 'nvengine'
-                ? ['`nvengine` is not ready: it is not installed; `raul engine install nvengine` gets it']
+                ? ['`nvengine` is not ready: it is not installed; `raul engine install nvengine` downloads it']
                 : [],
             ],
         make: () => {
@@ -296,7 +296,7 @@ export function systemChanges(world: World): Changes {
           ? []
           : [
               `download nv-rs ${NEWEST}, check it against its checksum, and let it check the Instance \`${at.name}\``,
-              `run nv-rs ${NEWEST} in the place of ${before}, which is kept to go back to`,
+              `run nv-rs ${NEWEST} in the place of ${before}, which is kept to roll back to`,
               players().length
                 ? `these Instances are played with it from the next start: ${players().join(', ')}`
                 : 'no Instance is played with nv-rs; `raul engine use nv-rs` chooses it',
@@ -321,9 +321,9 @@ export function systemChanges(world: World): Changes {
     engine_rollback: () => {
       const { engines } = raul
       const { previous, active } = engines
-      if (!previous) return refused('there is no earlier engine to go back to')
+      if (!previous) return refused('there is no earlier engine to roll back to')
       return {
-        changes: [`run nv-rs ${previous} in the place of ${active}, which is kept to go back to`],
+        changes: [`run nv-rs ${previous} in the place of ${active}, which is kept to roll back to`],
         make: () => {
           Object.assign(engines, { active: previous, previous: active })
           return {
@@ -340,7 +340,7 @@ export function systemChanges(world: World): Changes {
     engine_remove: ({ release }) => {
       const { engines } = raul
       if (!engines.installed.includes(release)) return refused(`nv-rs ${release} is not on this machine (there are: ${engines.installed.join(', ')})`)
-      if (release === engines.active || release === engines.previous) return refused(`nv-rs ${release} is kept: it runs, or it is the one to go back to`)
+      if (release === engines.active || release === engines.previous) return refused(`nv-rs ${release} is kept: it runs, or it is the one that a rollback returns to`)
       return {
         changes: [`delete nv-rs ${release} from this machine`],
         make: () => {
@@ -367,13 +367,13 @@ export function systemChanges(world: World): Changes {
     }),
     update_install: () => raul.ready
       ? move(raul.ready, raul.version, [
-          `install version ${raul.ready} in the place of ${raul.version}, which is kept to go back to`,
-          'start the new version once to see that it works, and go back when it does not',
+          `install version ${raul.ready} in the place of ${raul.version}, which is kept to roll back to`,
+          'start the new version once to see that it works, and roll back when it does not',
         ])
       : refused('no update is downloaded, so there is nothing to install'),
     update_rollback: () => raul.previous
-      ? move(raul.previous, null, [`put version ${raul.previous} back in the place of ${raul.version}`])
-      : refused('there is no earlier version to go back to'),
+      ? move(raul.previous, null, [`restore version ${raul.previous} in place of ${raul.version}`])
+      : refused('there is no earlier version to roll back to'),
     report_bundle: (request) => {
       const at = instanceOf(world, request)
       if (isRefusal(at)) return at
@@ -384,7 +384,7 @@ export function systemChanges(world: World): Changes {
           `write ${file} with`,
           ...ITEMS.map((one) => `${one.name}  ${one.bytes} bytes  ${one.what}`),
           ...request.hide_names
-            ? ['a word stands in for the name of every Mod and plugin']
+            ? ['a word stands in for the name of every mod and plugin']
             : [],
         ],
         make: () => {

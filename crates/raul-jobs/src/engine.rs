@@ -118,7 +118,7 @@ pub(crate) fn chosen(
 
 /// What the original engine does not do yet, said wherever it is about to start.
 pub(crate) const ORIGINAL_READS_ITS_OWN: &str = "the original engine reads the `Data` folder of the game itself, so \
-                                                 the Mods of the Profile are not in the game yet";
+                                                 the mods of the Profile are not in the game yet";
 
 /// How many plugins are active in the Profile that would be played. None when none can be chosen or read, which the
 /// start says in its own words.
@@ -211,7 +211,7 @@ fn line_text(line: &EngineLine) -> String {
     facts.extend(line.version.as_ref().map(|v| format!("version {v}")));
     facts.extend(
         line.plugin_limit
-            .map(|most| format!("takes {most} plugins at most")),
+            .map(|most| format!("takes {} at most", crate::instance::plural(most, "plugin"))),
     );
     let note = line
         .note
@@ -225,9 +225,10 @@ fn state_text(state: &EngineState) -> String {
         "the Instance `{}` is played with `{}`{}",
         state.instance,
         state.engine.word(),
-        state
-            .plugins
-            .map_or_else(String::new, |n| format!("; {n} plugin(s) are active"))
+        state.plugins.map_or_else(String::new, |n| {
+            let verb = if n == 1 { "is" } else { "are" };
+            format!("; {} {verb} active", crate::instance::plural(n, "plugin"))
+        })
     )];
     lines.extend(state.engines.iter().map(line_text));
     lines.extend(state.nv_rs.iter().flat_map(EngineVersions::lines));

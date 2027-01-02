@@ -823,7 +823,7 @@ fn a_profile_with_our_engine_hears_how_each_graphics_and_display_mod_stands_in_b
         );
         let text = report.to_text();
         assert!(
-            text.contains("[works in part] NMC's Texture Pack (in the Mod Pack): "),
+            text.contains("[works in part] NMC's Texture Pack (in the mod Pack): "),
             "{text}"
         );
         let json = serde_json::to_value(&report).unwrap();

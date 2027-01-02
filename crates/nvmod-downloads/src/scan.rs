@@ -40,7 +40,7 @@ pub enum MatchedBy {
 /// The installed Mod an archive matches.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct MatchedMod {
-    /// The Mod's folder name.
+    /// The mod's folder name.
     pub name: String,
     /// How it matched.
     pub by: MatchedBy,
@@ -98,7 +98,7 @@ pub struct Archive {
 /// An installed Mod that has no archive in the downloads folder.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct ModWithoutArchive {
-    /// The Mod's folder name.
+    /// The mod's folder name.
     pub name: String,
     /// Its `installationFile`: a file name only, `None` when it names none.
     pub installation_file: Option<String>,
@@ -144,7 +144,7 @@ pub struct ListOptions {
 /// An installed Mod, as far as the library needs it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct InstalledMod {
-    /// The Mod's folder name.
+    /// The mod's folder name.
     pub name: String,
     /// `installationFile` of its `meta.ini`, as a file name only.
     pub installation_file: Option<String>,

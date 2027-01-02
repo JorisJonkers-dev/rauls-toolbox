@@ -72,8 +72,7 @@ pub(super) fn delete(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
             "Move saves of a Profile to the trash.",
             &format!(
                 "Moves saves, by the names that `raul saves list` shows, to the trash of the Instance, each with its \
-                 co-save of the script extender. They stay there 14 days unless the Instance says otherwise. `raul \
-                 instance undo` does not bring them back: move the files out of the trash yourself; the answer names \
+                 co-save of the script extender. They stay there 14 days unless the Instance says otherwise. `raul instance undo` does not restore them: move the files out of the trash yourself; the answer names \
                  the folder. Backups of the saves are left alone. It refuses while the game runs. {ASKS}"
             ),
             PAGE,

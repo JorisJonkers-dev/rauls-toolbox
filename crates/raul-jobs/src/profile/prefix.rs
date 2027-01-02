@@ -84,7 +84,10 @@ fn lines(instance: &Path, first: String, report: &PrefixReport) -> Vec<String> {
     let named = report.actions.iter().filter(|a| a.action != "mkdir");
     lines.extend(named.map(|action| change(instance, action)));
     if let Some(files) = report.staged_files {
-        lines.push(format!("the Staging tree was built again: {files} file(s)"));
+        lines.push(format!(
+            "the mods of the Profile were prepared again: {}",
+            crate::instance::plural(files, "file")
+        ));
     }
     lines
 }

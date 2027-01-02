@@ -21,7 +21,7 @@ pub(crate) fn findings(problems: &[Problem]) -> Vec<Finding> {
                 reason,
             } => Some(finding(source, path, &reason.to_string())),
             Problem::SymlinkEscape { source, path } => {
-                Some(finding(source, path, "the link leaves the Mod's folder"))
+                Some(finding(source, path, "the link leaves the mod's folder"))
             }
             _ => None,
         })
@@ -115,7 +115,7 @@ mod tests {
         ]);
         assert_eq!(found.len(), 1);
         assert!(found[0].message.contains("leak.txt"));
-        assert!(found[0].message.contains("leaves the Mod's folder"));
+        assert!(found[0].message.contains("leaves the mod's folder"));
     }
 
     #[test]

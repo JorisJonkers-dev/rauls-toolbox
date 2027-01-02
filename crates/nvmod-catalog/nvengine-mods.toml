@@ -28,7 +28,7 @@ id = "textures"
 
 [way.nvengine]
 verdict = "works-in-part"
-reason = "its textures and models are used like those of the game, and the last Mod wins. The engine draws their colours, and not yet their gloss, glow and reflections"
+reason = "its textures and models are used like those of the game, and the last mod wins. The engine draws their colours, and not yet their gloss, glow and reflections"
 rows = ["rendering.materials.colour_and_shape_maps", "rendering.scene.static_meshes"]
 source = "https://www.nexusmods.com/newvegas/mods/43135"
 tag = "hypothesis"

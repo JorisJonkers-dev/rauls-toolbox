@@ -212,7 +212,7 @@ export function pluginChanges(world: World): Changes {
         one.on = true
       }
       return turned.length
-        ? [`make active in the Profile \`${lists.name}\`: ${turned.join(', ')}`]
+        ? [`enable in the Profile \`${lists.name}\`: ${turned.join(', ')}`]
         : []
     }),
     plugins_disable: onProfile(world, (lists, request) => {
@@ -224,7 +224,7 @@ export function pluginChanges(world: World): Changes {
         one.on = false
       }
       return turned.length
-        ? [`make inactive in the Profile \`${lists.name}\`: ${turned.join(', ')}`]
+        ? [`disable in the Profile \`${lists.name}\`: ${turned.join(', ')}`]
         : []
     }),
     plugins_move: onProfile(world, (lists, request, at) => {
@@ -313,7 +313,7 @@ export function pluginChanges(world: World): Changes {
         if (isRefusal(lists)) return lists
         files = 12 + lists.mods.filter((one) => one.on).flatMap((one) => at.installed[one.name]?.files ?? []).length
         const changes = lists.unstaged
-          ? [`build the Staging tree of the Profile \`${lists.name}\` with ${files} files`]
+          ? [`prepare the mods of the Profile \`${lists.name}\`: ${files} files`]
           : []
         delete lists.unstaged
         return changes
@@ -335,8 +335,8 @@ export function pluginChanges(world: World): Changes {
     sort_rules_update: () => ({
       changes: world.rules
         ? []
-        : ['fetch the masterlist 0.1-demo and keep it'],
-      steps: ['Fetching the masterlist'],
+        : ['download the masterlist 0.1-demo and keep it'],
+      steps: ['Downloading the masterlist'],
       make: () => {
         world.rules = true
         return {

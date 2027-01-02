@@ -94,7 +94,7 @@ pub fn read_slots(profile_dir: &Path) -> Result<Vec<Slot>, Error> {
 /// `Refused` when the tree does not exist.
 pub fn staging_data(instance: &NvmodInstance, profile: &str) -> Result<PathBuf, Error> {
     let data = instance.staged_data(profile);
-    data.map_err(|missing| Error::Refused(format!("{missing}; `raul profile stage` builds it")))
+    data.map_err(|missing| Error::Refused(format!("{missing}; `raul profile stage` prepares them")))
 }
 
 /// Read a masterlist.

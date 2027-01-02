@@ -59,8 +59,8 @@ impl fmt::Display for ExportError {
             ExportError::Io(why) | ExportError::Profile(why) => write!(f, "{why}"),
             ExportError::Invalid(p) => write!(
                 f,
-                "the exported list breaks {} rule(s): {}",
-                p.len(),
+                "the exported list breaks {}: {}",
+                nvmod_core::plural(p.len(), "rule"),
                 p.join("; ")
             ),
         }
@@ -84,7 +84,7 @@ impl ModList {
 /// `body`, the text of a list, below the lines that say what it is.
 pub(crate) fn with_head(body: &str) -> String {
     format!(
-        "# SPDX-License-Identifier: CC0-1.0\n# A Mod list (schema {SCHEMA}, docs/adr/0023): references only, no mod file is in it.\n{body}"
+        "# SPDX-License-Identifier: CC0-1.0\n# A mod list (schema {SCHEMA}, docs/adr/0023): references only, no mod file is in it.\n{body}"
     )
 }
 
@@ -195,8 +195,8 @@ pub fn export_profile(
             .unwrap_or_else(|| slug(&profile, "profile")),
         name: options.name.clone().unwrap_or_else(|| profile.clone()),
         description: Some(format!(
-            "Exported from the Profile `{profile}`: {} Mods.",
-            mods.len()
+            "Exported from the Profile `{profile}`: {}.",
+            nvmod_core::plural(mods.len(), "mod")
         )),
         game: options.game,
         target: options.target,
@@ -399,9 +399,9 @@ fn source_of(meta: &Meta, has_folder: bool, game: Game) -> (Source, Option<Strin
             file_pattern: None,
             note: Some(
                 if has_folder {
-                    "no Nexus mod id in this Mod's meta.ini; find the file yourself"
+                    "no Nexus mod id in this mod's meta.ini; find the file yourself"
                 } else {
-                    "the Profile lists this Mod but the Instance has no folder for it; find the file yourself"
+                    "the Profile lists this mod but the Instance has no folder for it; find the file yourself"
                 }
                 .to_string(),
             ),
@@ -474,7 +474,7 @@ mod tests {
 
     #[test]
     fn the_upload_time_and_version_come_out_of_the_archive_name() {
-        let p = archive_parts("Some Mod-12345-2-0-1-1700000000.7z", 12345);
+        let p = archive_parts("Some mod-12345-2-0-1-1700000000.7z", 12345);
         assert_eq!(p.uploaded, Some(1_700_000_000));
         assert_eq!(p.version.as_deref(), Some("2.0.1"));
         let p = archive_parts("Plain.zip", 7);

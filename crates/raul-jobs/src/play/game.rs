@@ -49,7 +49,7 @@ pub struct PlayRequest {
     pub engine_program: Option<PathBuf>,
     /// The Proton program that starts the original engine. Without it, `proton` on the search path.
     pub proton: Option<PathBuf>,
-    /// Build the Staging tree again even when it is current.
+    /// Prepare the mods of the Profile again even when they are current.
     pub restage: bool,
     /// Make no backup of the saves before the start.
     pub no_backup: bool,
@@ -121,7 +121,7 @@ struct Ready {
     plan: PlayPlan,
     /// What the start of the program is, in words.
     start: Vec<String>,
-    /// What happens to the Staging tree, and in words when something does.
+    /// What happens to the prepared mods, and in words when something does.
     staging: (Staging, Option<String>),
     /// Whether the Profile goes into the Wine prefix.
     place: bool,
@@ -337,16 +337,16 @@ fn own_engine(
         return no(not_started(name, &why));
     }
     let mut start = vec![format!(
-        "start the game with `{}` {} and the Profile `{}`: {} folder(s), {} archive(s), {} plugin(s)",
+        "start the game with `{}` {} and the Profile `{}`: {}, {}, {}",
         name.word(),
         can.engine_version,
         parts.profile,
-        launch.data_folders.len(),
-        launch.archives.len(),
-        launch.plugins.len()
+        crate::instance::plural(launch.data_folders.len(), "folder"),
+        crate::instance::plural(launch.archives.len(), "archive"),
+        crate::instance::plural(launch.plugins.len(), "plugin")
     )];
     start.extend(parts.missing_plugins.iter().map(|plugin| {
-        format!("note: `{plugin}` is active, but no enabled Mod has it, so it is left out")
+        format!("note: `{plugin}` is active, but no enabled mod has it, so it is left out")
     }));
     let lists = lists(instance, &parts.profile, progress, cancel);
     then(lists, |lists| {
@@ -493,7 +493,7 @@ fn changes(instance: &KnownInstance, ready: &Ready, request: &PlayRequest) -> Ve
     match &ready.staging {
         (_, Some(tree)) => lines.push(tree.clone()),
         (_, None) if changes_mods && ready.place => {
-            lines.push("build the Staging tree again, with the add-ons".to_owned());
+            lines.push("prepare the mods of the Profile again, with the add-ons".to_owned());
         }
         _ => {}
     }
@@ -615,7 +615,7 @@ pub(super) fn play(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
         &["play"],
         "Start the game, or end one that runs.",
         "Starts the game with the engine of the Instance and waits until it has ended. Before the start it brings the \
-         add-ons and the Staging tree up to date, places the Profile when the engine needs that, sets the game settings \
+         add-ons and the prepared mods up to date, places the Profile when the engine needs that, sets the game settings \
          that Tale of Two Wastelands needs when the Profile has it and you set none of your own, and backs up the saves \
          unless the newest backup has them all. Afterwards it collects what the game changed in the INIs and the plugin list, and \
          says how the game ended and which saves are new, changed or gone. It never writes into the folder of the game. \

@@ -558,10 +558,10 @@ pub fn plan(
     // The stub of a packed LOD takes a Plugin slot of its own: with every slot taken there is no room for it.
     if !parts["output"].is_null() && plugins.len() >= MAX_PLUGINS {
         return Err(format!(
-            "the Load order has {} active plugins and the game takes {MAX_PLUGINS}; the packed LOD needs one more for \
+            "the Load order has {} and the game takes {MAX_PLUGINS}; the packed LOD needs one more for \
              its own Plugin, so there is no room. Turn off \"{}\" in the LOD settings, or turn off a plugin you do not \
              need, then generate again",
-            plugins.len(),
+            nvmod_instance::plural(plugins.len(), "active plugin"),
             settings::catalogue::PACK
         ));
     }

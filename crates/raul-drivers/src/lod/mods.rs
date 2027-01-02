@@ -19,7 +19,7 @@ pub const MODS_CONTRACT: &str = "raul-lod-mods";
 /// The version of that document this build prints.
 pub const MODS_SCHEMA_VERSION: u32 = 1;
 
-/// The generated LOD Mods of a Profile (Contract `raul-lod-mods`, version 1).
+/// The generated LOD mods of a Profile (Contract `raul-lod-mods`, version 1).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct LodMods {
     /// The document version; 1.
@@ -32,40 +32,40 @@ pub struct LodMods {
     pub instance: PathBuf,
     /// The Profile.
     pub profile: String,
-    /// The name `raul lod generate` gives this Profile's LOD Mod, whether or not it exists yet.
+    /// The name `raul lod generate` gives this Profile's LOD mod, whether or not it exists yet.
     pub own_name: String,
-    /// The generated LOD Mods the Profile lists, highest priority first; empty when it lists none.
+    /// The generated LOD mods the Profile lists, highest priority first; empty when it lists none.
     pub mods: Vec<GeneratedMod>,
 }
 
-/// One generated LOD Mod in a Profile.
+/// One generated LOD mod in a Profile.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct GeneratedMod {
-    /// The Mod's folder name.
+    /// The mod's folder name.
     pub name: String,
-    /// Its place in the Profile's list, 1 the highest priority (separators count, as in `raul mods list`).
+    /// Its place in the Profile's list, 1 the highest priority (groups count, as in `raul mods list`).
     #[schemars(range(min = 1))]
     pub position: usize,
     /// Whether the Profile enables it.
     pub enabled: bool,
-    /// It is this Profile's own LOD Mod, the one `raul lod generate` replaces.
+    /// It is this Profile's own LOD mod, the one `raul lod generate` replaces.
     pub own: bool,
     /// It has the name every Profile shared before and no marker: the Profile's next `raul lod generate` hands its
-    /// place and state to the Profile's own Mod.
+    /// place and state to the Profile's own mod.
     pub legacy: bool,
-    /// The Profile it was generated for; `null` for a Mod of the old name without a marker.
+    /// The Profile it was generated for; `null` for a mod of the old name without a marker.
     pub profile: Option<String>,
     /// lodwright's digest of the request it was built from; `null` without a marker.
     pub request_digest: Option<String>,
     /// The lodwright version that built it; `null` without a marker.
     pub lodwright_version: Option<String>,
-    /// How out of date it is: only this Profile's own Mod has it, and `null` for the others.
+    /// How out of date it is: only this Profile's own mod has it, and `null` for the others.
     pub stale: Option<Staleness>,
     /// When it was generated, in seconds since 1970-01-01 UTC: the time of its marker file; `null` when the file
     /// cannot say.
     #[serde(default)]
     pub generated_at: Option<u64>,
-    /// How many files the Mod holds (its folder, without `meta.ini`); `null` when the folder cannot be read.
+    /// How many files the mod holds (its folder, without `meta.ini`); `null` when the folder cannot be read.
     #[serde(default)]
     pub files: Option<u64>,
 }

@@ -203,7 +203,7 @@ fn what_one_of_two_lists_says_of_a_mod_counts_and_when_both_do_the_later_one() {
         };
         assert_eq!(names(&whole), left);
         assert_eq!(whole.notes.len(), 2, "{:?}", whole.notes);
-        let about = whole.notes.iter().find(|note| note.contains("Mod `D`"));
+        let about = whole.notes.iter().find(|note| note.contains("mod `D`"));
         assert!(
             about.is_some_and(|note| note.contains(says)),
             "{:?}",
@@ -691,11 +691,11 @@ fn a_circle_and_a_list_that_is_not_there_are_refused_with_the_names() {
     let why = tried(&[&a, &b, &c]).unwrap_err().to_string();
     assert_eq!(
         why,
-        "these Mod lists are based on each other in a circle: c -> a -> b -> c"
+        "these mod lists are based on each other in a circle: c -> a -> b -> c"
     );
     let why = tried(&[&a]).unwrap_err().to_string();
     assert!(
-        why.starts_with("the Mod list `a` is based on `b`, and there is no list of that name here"),
+        why.starts_with("the mod list `a` is based on `b`, and there is no list of that name here"),
         "{why}"
     );
     assert_eq!(ModList::parse(&a).unwrap_err().to_string(), why);
@@ -741,7 +741,7 @@ fn the_rules_of_the_layers_are_checked_when_the_file_is_read() {
     let many = (0..20_000).map(|n| format!("[[removes]]\nmod = \"m{n}\"\nwhy = \"old\"\n"));
     let why = broken(&(on("own", &["base"]) + &many.collect::<String>()));
     assert!(
-        why.ends_with("20001 entries, and a Mod list has 20000 at most"),
+        why.ends_with("20001 entries, and a mod list has 20000 at most"),
         "{why}"
     );
 

@@ -147,9 +147,14 @@ fn remove(
 fn stopped(instance: &KnownInstance, why: &str) -> String {
     match start::journal(&instance.folder) {
         Ok(journal) if !journal.finished().is_empty() => format!(
-            "{why}\n{} of {} steps are done and kept in {}: {}\n{} goes on with the next one, and {} removes the Instance",
+            "{why}\n{} of {} {} done and kept in {}: {}\n{} goes on with the next one, and {} removes the Instance",
             journal.finished().len(),
-            journal.list().len(),
+            crate::instance::plural(journal.list().len(), "step"),
+            if journal.finished().len() == 1 {
+                "is"
+            } else {
+                "are"
+            },
             instance.folder.display(),
             journal.finished().join(", "),
             command(instance, "resume"),
@@ -265,7 +270,10 @@ pub(super) fn text(done: &SetupOutcome) -> String {
         0 => String::new(),
         more => format!(", after {more} of an earlier run"),
     };
-    let ran = format!("{} step(s) done{before}", count(StepState::Done));
+    let ran = format!(
+        "{} done{before}",
+        crate::instance::plural(count(StepState::Done), "step")
+    );
     let passes = done.verified != Some(false);
     let mut lines = vec![if passes {
         format!("the Instance `{name}` in {folder} is ready and passes the check: {ran}")
@@ -284,12 +292,12 @@ pub(super) fn text(done: &SetupOutcome) -> String {
                 )
             }),
     );
-    // The engine of the game is there with the game. nv-rs is a program of its own, which the setup does not get.
+    // The engine of the game is there with the game. nv-rs is a program of its own, which the setup does not download.
     let is_for_nv_rs = done.steps.iter().any(|one| one.step == Step::Target.id());
     lines.push(if passes {
         let engine = if is_for_nv_rs {
             format!(
-                "`raul engine update --instance {name}` gets its engine `nv-rs` when that is not on this computer yet, "
+                "`raul engine update --instance {name}` downloads its engine `nv-rs` when that is not on this computer yet, "
             )
         } else {
             String::new()

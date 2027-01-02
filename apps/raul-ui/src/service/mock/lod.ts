@@ -263,7 +263,7 @@ export function lodReads(world: World): Scripts {
 /* the refusal of a build that may not use the memory it needs, with the number that is enough */
 function tooLittle(of: { instance: string; profile: string }, limit: number): Refusal {
   return refused(
-    `this run needs ${NEEDS} MiB of memory, and its limit is ${limit} MiB; the Mod is as it was. Set the LOD setting \`memory_cap_mib\` to ${NEEDS}, which is enough, and generate again (error memory_limit)`,
+    `this run needs ${NEEDS} MiB of memory, and its limit is ${limit} MiB; the mod is as it was. Set the LOD setting \`memory_cap_mib\` to ${NEEDS}, which is enough, and generate again (error memory_limit)`,
     {
       job: 'lod_settings_set',
       request: {
@@ -290,7 +290,7 @@ export function lodChanges(world: World): Changes {
     }),
     lod_settings_unset: setting(world, (lists, { key }) => Object.fromEntries(Object.entries(lists.lod.set).filter(([other]) => other !== key))),
     lod_settings_reset: setting(world, () => ({})),
-    lod_settings_undo: setting(world, (lists) => lists.lod.before ?? refused('there is no change to take back')),
+    lod_settings_undo: setting(world, (lists) => lists.lod.before ?? refused('there is no change to undo')),
     lod_generate: (request) => {
       let made = ''
       let current = false
@@ -316,8 +316,8 @@ export function lodChanges(world: World): Changes {
           `build the LOD of every world with land from ${lists.plugins.filter((one) => one.on).length} plugins`,
           'about 7 minutes, and about 640 MB',
           there
-            ? `put it in the place of the Mod \`${made}\``
-            : `add it as the Mod \`${made}\`, above the other Mods`,
+            ? `put it in the place of the mod \`${made}\``
+            : `add it as the mod \`${made}\`, above the other mods`,
           ...(current
             ? ['the LOD looks up to date; when it is, nothing is written']
             : []),

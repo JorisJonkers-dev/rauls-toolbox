@@ -13,7 +13,7 @@ const STEPS = [
   'Checking the games',
   'Making the files',
   'Building the archives',
-  'Adding the Mod',
+  'Adding the mod',
 ]
 
 function isPackage(path: string): ReturnType<typeof refused> | null {
@@ -91,7 +91,7 @@ export function ttwChanges(world: World): Changes {
             ? ['go on with the install that stopped']
             : []),
           `make the files of ${NAME} ${VERSION} from Fallout 3 in ${request.fallout3 ?? FALLOUT3} and Fallout: New Vegas in /games/New Vegas, which stay as they are`,
-          `add them as the Mod \`${NAME}\`, enable it and its plugins in the Profile \`${lists.name}\`, and sort the Load order`,
+          `add them as the mod \`${NAME}\`, enable it and its plugins in the Profile \`${lists.name}\`, and sort the Load order`,
         ]
       }, (at) => ({
         instance: at.name,

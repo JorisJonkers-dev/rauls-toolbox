@@ -1,15 +1,15 @@
 # The downloads library
 
-Summary: list the archives in the downloads folder with their Mod Organizer 2 state, match them to Mods, install and tidy them.
+Summary: list the archives in the downloads folder with their Mod Organizer 2 state, match them to mods, install and tidy them.
 
 `raul mods downloads` reads the downloads folder of an Instance (by default `<instance>/downloads`). For each archive it
 shows the state that Mod Organizer 2 keeps in the `.meta` file beside it (installed, not installed, hidden, unfinished)
-and the Mod it matches; `show` adds the Nexus Mods ids and what else is known. It can also install an archive
+and the mod it matches; `show` adds the Nexus Mods ids and what else is known. It can also install an archive
 and hide or forget it. It never uses the network.
 
 ## State
 
-Built. Fetching downloads is not part of it (there is no network use here); see
+Built. Downloading is not part of it (there is no network use here); see
 [Mod lists and collections](mod-lists-and-collections.md) for watching download folders.
 
 ## How to use it
@@ -17,7 +17,7 @@ Built. Fetching downloads is not part of it (there is no network use here); see
 ```sh
 raul mods downloads list                       # --downloads <dir> for another folder
 raul mods downloads list --hash --json         # with SHA-256 and MD5
-raul mods downloads list --unmatched           # archives with no Mod, and Mods with no archive
+raul mods downloads list --unmatched           # archives with no mod, and mods with no archive
 raul mods downloads show "Fine Grass-777-2-0-1700000000.zip"
 raul mods downloads install "Fine Grass-777-2-0-1700000000.zip" --name "Fine Grass"
 raul mods downloads hide Other.zip             # raul mods downloads unhide undoes it
@@ -29,32 +29,32 @@ something shows what it would change and asks `Go on? [y/N]`; `--yes` does not a
 stops.
 
 A line of `list` looks like `installed     Fine Grass-777-2-0-1700000000.zip -> Fine Grass`: the state, the file and the
-matched Mod.
+matched mod.
 
 ## What happens
 
 - A missing `.meta` file is not an error. The archive is listed, its Nexus ids come from the file name when it has the
-  Nexus pattern (`name-modid-version-time`), and its state is read from the Mods alone.
+  Nexus pattern (`name-modid-version-time`), and its state is read from the mods alone.
 - A `.meta` is never written whole. The few keys that Raul sets (`installed`, `uninstalled`, `removed`) are edited in place,
   so every other byte stays as Mod Organizer 2 wrote it. `hide` and `unhide` edit only the `.meta`.
 - `install` is [`raul mods install`](mod-install.md) on the archive (same options: `--profile`, `--name`, `--choose`,
-  `--answers`, `--on-conflict`, `--other-game`, a place in the Mod list and the extraction limits) and then marks the `.meta`
-  installed. A Mod of the other game is refused here too, unless you give `--other-game`. When the mark cannot be written, the Mod is installed all the same and the text says why. `raul instance
-  undo` removes the Mod again.
+  `--answers`, `--on-conflict`, `--other-game`, a place in the mod list and the extraction limits) and then marks the `.meta`
+  installed. A mod of the other game is refused here too, unless you give `--other-game`. When the mark cannot be written, the mod is installed all the same and the text says why. `raul instance
+  undo` removes the mod again.
 - `--hash` reads each file and caches the sums by size and time.
 - `forget` moves the archive and its `.meta` to `.nvmod/trash/downloads/<id>`; they stay 14 days, and
-  `raul instance trash` shows and clears them ([Undo and trash](undo-and-trash.md)). A move that fails is put back.
-  `raul instance undo` does not bring a forgotten archive back: move the file out of the trash yourself.
+  `raul instance trash` shows and clears them ([Undo and trash](undo-and-trash.md)). A move that fails is undone.
+  `raul instance undo` does not restore a forgotten archive: move the file out of the trash yourself.
 - A name with a directory part, or a file that is not there, is refused (exit 2). Names are always bare file names.
 - A file named `*.unfinished`, or a `.meta` with `paused=true`, shows as `unfinished`. Raul's own temporary files are
   not listed as archives, and sub-folders are not read. A `.meta` with `removed=true` shows as `hidden`.
 
 ## Limits and known faults
 
-- A Mod is matched to an archive by the file that installed it, then by Nexus mod id; when two Mods tie, the first by
+- A mod is matched to an archive by the file that installed it, then by Nexus mod id; when two mods tie, the first by
   folder name wins.
 - After an undo of an install, the `.meta` of the archive still says that it is installed: `list` then shows it as
-  `installed`, with no Mod behind it.
+  `installed`, with no mod behind it.
 - Raul never pauses or resumes a download; that state is only read.
 
 ## Where it lives

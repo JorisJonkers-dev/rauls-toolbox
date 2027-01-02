@@ -4,6 +4,7 @@
 import type { ModsConflictsOutcome, ModsListOutcomeModLine, ModsQuestionsOutcome } from '../jobs.gen'
 import type { Changes, Scripts } from './script'
 import type { Download, Installed, Instance, ModEntry, Of, Profile, World } from './world'
+import { plural } from '../../parts/words'
 import { refused } from './script'
 import { CATEGORIES, changing, instanceOf, isRefusal, onProfile, profileOf } from './world'
 
@@ -19,7 +20,7 @@ function placeOf(mods: ModEntry[], to: Place): number | Refusal {
   if (name) {
     const at = mods.findIndex((one) => one.name === name)
     return at < 0
-      ? refused(`\`${name}\` is not in the Mod list`)
+      ? refused(`\`${name}\` is not in the mod list`)
       : at + (to.before
         ? 0
         : 1)
@@ -30,7 +31,7 @@ function placeOf(mods: ModEntry[], to: Place): number | Refusal {
     : 0
 }
 function entryOf(lists: Profile, name: string): ModEntry | Refusal {
-  return lists.mods.find((one) => one.name === name) ?? refused(`\`${name}\` is not in the Mod list`)
+  return lists.mods.find((one) => one.name === name) ?? refused(`\`${name}\` is not in the mod list`)
 }
 /* the entries of a group with its separator, which closes it */
 function groupOf(mods: ModEntry[], label: string): ModEntry[] {
@@ -94,7 +95,7 @@ function downloadOf(at: Instance, archive: string): Download | Refusal {
 }
 /* the archive that a Mod was installed from */
 function archiveOf(at: Instance, mod: string): Download | Refusal {
-  return at.downloads.find((one) => one.from === mod) ?? refused(`the archive that the Mod \`${mod}\` was installed from is not there any more`)
+  return at.downloads.find((one) => one.from === mod) ?? refused(`the archive that the mod \`${mod}\` was installed from is not there any more`)
 }
 const idOf = (ask: { step: string; group: string }): string => `${ask.step}/${ask.group}`
 /* the answers of `Step/Group=Option`, by question */
@@ -297,7 +298,7 @@ export function modReads(world: World): Scripts {
       }
     },
     * mods_conflicts(request) {
-      yield { label: 'Reading the Mods', done: 0, total: 1 }
+      yield { label: 'Reading the mods', done: 0, total: 1 }
       const found = read(request)
       if (isRefusal(found)) return found
       const value = conflictsOf(found.at, found.lists, !!request.archives)
@@ -366,7 +367,7 @@ export function modReads(world: World): Scripts {
 
 function install(at: Instance, lists: Profile, from: Download, name: string, holds: Installed, how: string, to: Place): string[] | Refusal {
   const there = lists.mods.find((one) => one.name === name)
-  if (name in at.installed && how === 'refuse') return refused(`the Instance has a Mod \`${name}\` already; replace it, add to it, or give this one another name`)
+  if (name in at.installed && how === 'refuse') return refused(`the Instance has a mod \`${name}\` already; replace it, add to it, or give this one another name`)
   const before = at.installed[name]
   at.installed[name] = how === 'merge' && before
     ? {
@@ -393,10 +394,10 @@ function install(at: Instance, lists: Profile, from: Download, name: string, hol
       ? how === 'merge'
         ? 'add to'
         : 'replace'
-      : 'install'} the Mod \`${name}\` from \`${from.file}\``,
-    `${holds.files.length} files, enabled in the Profile \`${lists.name}\``,
+      : 'install'} the mod \`${name}\` from \`${from.file}\``,
+    `${plural(holds.files.length, 'file')}, enabled in the Profile \`${lists.name}\``,
     ...(holds.plugin
-      ? [`make active: ${holds.plugin}`]
+      ? [`activate, at the end of the Load order: ${holds.plugin}`]
       : []),
   ]
 }
@@ -411,19 +412,19 @@ export function modChanges(world: World): Changes {
       const lines = move(lists, [one], request)
       return isRefusal(lines) || !lines.length
         ? lines
-        : [`change the place of \`${one.name}\` in the Mod list of the Profile \`${lists.name}\``, ...lines]
+        : [`change the place of \`${one.name}\` in the mod list of the Profile \`${lists.name}\``, ...lines]
     }),
     mods_category_set: changing(world, (at, request) => {
       const holds = at.installed[request.name]
-      if (!holds) return refused(`the Instance has no Mod \`${request.name}\``)
+      if (!holds) return refused(`the Instance has no mod \`${request.name}\``)
       const ids = (request.categories ?? []).map((word) => [word, Object.entries(CATEGORIES).find(([id, name]) => id === word || name.toLowerCase() === word.toLowerCase())?.[0]] as const)
       const unknown = ids.find(([, id]) => id === undefined)
       if (unknown) return refused(`the Instance has no category \`${unknown[0]}\`; it has ${Object.values(CATEGORIES).join(', ')}`)
       holds.categories = ids.map(([, id]) => Number(id))
       return [
         holds.categories.length
-          ? `set the categories of the Mod \`${request.name}\` to ${holds.categories.map((id) => `${CATEGORIES[id]} (${id})`).join(', ')}`
-          : `clear the categories of the Mod \`${request.name}\``,
+          ? `set the categories of the mod \`${request.name}\` to ${holds.categories.map((id) => `${CATEGORIES[id]} (${id})`).join(', ')}`
+          : `clear the categories of the mod \`${request.name}\``,
       ]
     }),
     mods_remove: onProfile(world, (lists, request, at) => {
@@ -438,13 +439,13 @@ export function modChanges(world: World): Changes {
         if (from.from === one.name) from.from = null
       }
       followMods(at, lists)
-      return [`move the Mod \`${one.name}\` to the trash`]
+      return [`uninstall the mod \`${one.name}\` (it goes to the trash)`]
     }),
     mods_rename: onProfile(world, (lists, { name, to }, at) => {
       const one = entryOf(lists, name)
       if (isRefusal(one)) return one
       const holds = at.installed[name]
-      if (!holds || to in at.installed) return refused(`there is a Mod \`${to}\` already`)
+      if (!holds || to in at.installed) return refused(`there is a mod \`${to}\` already`)
       delete at.installed[name]
       at.installed[to] = holds
       for (const other of at.profiles) {
@@ -455,30 +456,30 @@ export function modChanges(world: World): Changes {
       for (const from of at.downloads) {
         if (from.from === name) from.from = to
       }
-      return [`rename the Mod \`${name}\` to \`${to}\``]
+      return [`rename the mod \`${name}\` to \`${to}\``]
     }),
     mods_separator_add: onProfile(world, (lists, request) => {
-      if (lists.mods.some((one) => one.name === request.label + END)) return refused(`there is a separator \`${request.label}\` already`)
+      if (lists.mods.some((one) => one.name === request.label + END)) return refused(`there is a group \`${request.label}\` already`)
       const at = placeOf(lists.mods, request)
       if (typeof at !== 'number') return at
       lists.mods.splice(at, 0, { name: request.label + END, on: false, separator: true })
-      return [`add the separator \`${request.label}\``]
+      return [`create the group \`${request.label}\``]
     }),
     mods_separator_rename: onProfile(world, (lists, request) => {
       const one = entryOf(lists, request.label + END)
       if (isRefusal(one)) return one
       one.name = request.to + END
-      return [`rename the separator \`${request.label}\` to \`${request.to}\``]
+      return [`rename the group \`${request.label}\` to \`${request.to}\``]
     }),
     mods_separator_remove: onProfile(world, (lists, request) => {
       const one = entryOf(lists, request.label + END)
       if (isRefusal(one)) return one
       lists.mods = lists.mods.filter((entry) => entry !== one)
-      return [`remove the separator \`${request.label}\``]
+      return [`delete the group \`${request.label}\``]
     }),
     mods_separator_move: onProfile(world, (lists, request) => {
       const group = groupOf(lists.mods, request.label)
-      if (!group.length) return refused(`there is no separator \`${request.label}\``)
+      if (!group.length) return refused(`there is no group \`${request.label}\``)
       const lines = move(lists, group, {
         before: request.before
           ? groupOf(lists.mods, request.before)[0]?.name ?? ''
@@ -491,7 +492,7 @@ export function modChanges(world: World): Changes {
       })
       return isRefusal(lines) || !lines.length
         ? lines
-        : [`move the separator \`${request.label}\` with its group`, ...lines]
+        : [`move the group \`${request.label}\` with its mods`, ...lines]
     }),
     mods_downloads_install: onProfile(world, (lists, request, at) => {
       const from = downloadOf(at, request.archive)
@@ -506,7 +507,7 @@ export function modChanges(world: World): Changes {
       const from = archiveOf(at, request.name)
       const holds = at.installed[request.name]
       if (isRefusal(from)) return from
-      if (!holds) return refused(`there is no Mod \`${request.name}\``)
+      if (!holds) return refused(`there is no mod \`${request.name}\``)
       const { answers = {} } = holds
       const all = {
         ...answers,
@@ -521,7 +522,7 @@ export function modChanges(world: World): Changes {
           ...chosenFiles(from, all),
         ].sort(),
       }
-      return [`install again the Mod \`${request.name}\` with other answers`]
+      return [`reinstall the mod \`${request.name}\` with other answers`]
     }),
     mods_downloads_hide: changing(world, (at, request) => {
       const one = downloadOf(at, request.archive)

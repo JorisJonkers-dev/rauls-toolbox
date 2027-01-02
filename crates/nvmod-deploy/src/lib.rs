@@ -173,7 +173,7 @@ pub struct Report {
     /// What was built.
     #[serde(flatten)]
     pub manifest: Manifest,
-    /// The folder of the tree.
+    /// The folder of the prepared mods.
     pub tree: String,
     /// Mods with files that collide after lowercasing.
     pub collisions: Vec<Collision>,
@@ -254,7 +254,7 @@ pub fn stage_without(
     let owned = ["mods", "profiles", "staging", OVERWRITE_DIR, "run"];
     if owned.iter().any(|f| inside(dest, &instance.root.join(f))) || inside(dest, base) {
         return refuse(format!(
-            "{} is inside the Instance's mods, profiles, Staging trees, Overwrite or base copy; pick another folder",
+            "{} is inside the Instance's mods, profiles, prepared mods, Overwrite or base copy; pick another folder",
             dest.display()
         ));
     }
@@ -278,7 +278,7 @@ pub fn stage_without(
             Some(entry) => left_out.push(entry.name.clone()),
             None => {
                 return refuse(format!(
-                    "profile `{profile}` does not enable a Mod `{name}`"
+                    "profile `{profile}` does not enable a mod `{name}`"
                 ));
             }
         }
@@ -362,7 +362,7 @@ fn manifest_findings(
             "stage.interrupted",
             Severity::Warning,
             profile,
-            "a staging run stopped half way, so the Staging tree may be part old and part new; run `raul profile stage`, which puts it right",
+            "preparing the mods stopped halfway, so the prepared mods may be partly old and partly new; run `raul profile stage`, which puts this right",
         ));
     }
     match manifest {
@@ -370,16 +370,24 @@ fn manifest_findings(
             "stage.missing",
             Severity::Info,
             profile,
-            "no Staging tree has been built for this profile; run `raul profile stage`",
+            "the mods of this profile have not been prepared yet; run `raul profile stage`",
         )),
         Some(m) if m.copied > 0 => findings.push(Finding::new(
             "stage.degraded",
             Severity::Warning,
             profile,
-            format!(
-                "{} of {} files in the Staging tree are copies, not hard links: it takes more space and does not follow edits of the mods",
-                m.copied, m.files
-            ),
+            if m.copied == 1 {
+                format!(
+                    "1 of {} in the prepared mods is a copy, not a hard link: it takes more space and does not follow edits of the mod",
+                    nvmod_core::plural(m.files, "file")
+                )
+            } else {
+                format!(
+                    "{} of {} in the prepared mods are copies, not hard links: they take more space and do not follow edits of the mods",
+                    m.copied,
+                    nvmod_core::plural(m.files, "file")
+                )
+            },
         )),
         Some(_) => {}
     }
@@ -393,7 +401,10 @@ fn unswept_finding(profile: &str, count: usize) -> Finding {
         Severity::Warning,
         profile,
         format!(
-            "{count} path(s) of the Staging tree differ from what was built (a program wrote, replaced or removed them); run `raul mods overwrite sweep` to take the output into Overwrite and put the Mods' files back"
+            "{} in the prepared mods {} from what was prepared (a program wrote, replaced or removed {}); run `raul mods overwrite sweep` to take the output into Overwrite and restore the files of the mods",
+            nvmod_core::plural(count, "path"),
+            if count == 1 { "differs" } else { "differ" },
+            if count == 1 { "it" } else { "them" }
         ),
     )
 }
@@ -408,7 +419,7 @@ fn collision_findings(collisions: &[Collision]) -> Vec<Finding> {
                 Severity::Warning,
                 c.mod_name.clone(),
                 format!(
-                    "files differ only in case ({}); the Staging tree keeps `{}`",
+                    "files differ only in case ({}); the prepared mods keep `{}`",
                     c.paths.join(", "),
                     c.kept
                 ),
@@ -434,7 +445,7 @@ pub fn stage(
     }
     let failed = |why: String| {
         StageError::Failed(format!(
-            "{why}; rolled back, the old Staging tree is untouched"
+            "{why}; the mods that were prepared before are unchanged"
         ))
     };
     // One build at a time per profile, in this process or another: two builds must never write one partial tree.
@@ -811,7 +822,11 @@ mod tests {
     fn the_unswept_finding_counts_the_paths() {
         let f = unswept_finding("P", 3);
         assert_eq!((f.code, f.severity), ("stage.unswept", Severity::Warning));
-        assert!(f.message.starts_with("3 path(s)"), "{}", f.message);
+        assert!(
+            f.message.starts_with("3 paths in the prepared mods differ"),
+            "{}",
+            f.message
+        );
     }
 
     #[test]
@@ -1209,7 +1224,7 @@ mod tests {
     fn building_without_a_mod_the_profile_does_not_enable_is_refused_naming_it() {
         let s = scratch();
         let why = without_refusal(&s, &["Nope"], &s.dir.path().join("x"));
-        assert!(why.contains("does not enable a Mod `Nope`"), "{why}");
+        assert!(why.contains("does not enable a mod `Nope`"), "{why}");
         assert!(!s.dir.path().join("x").exists());
     }
 
@@ -1239,8 +1254,8 @@ mod tests {
         let s = scratch();
         let own = s.instance.staging_dir("Default");
         for (dest, word) in [
-            (own.clone(), "Staging trees"),
-            (own.join("data"), "Staging trees"),
+            (own.clone(), "prepared mods"),
+            (own.join("data"), "prepared mods"),
             (s.instance.profile_dir("Default"), "profiles"),
             (s.instance.root.join("overwrite/x"), "Overwrite"),
             (s.instance.root.join("mods/Rocks/x"), "mods"),

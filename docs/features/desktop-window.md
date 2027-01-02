@@ -21,7 +21,7 @@ Partly built. It has the pages that work on the jobs:
   with it, and a command that waits for something has one for what comes first.
 - **Commands** lists everything that Raul can do from a window, with a form for the options of each command.
 - **System** has the engines, the updates of Raul, the trash, the run logs, and the file for a bug report.
-- **Add-ons and tools** has the small mods that Raul makes for yours and the [tools and data files](pinned-tools.md) that it fetches, each with its version and where it stands.
+- **Add-ons and tools** has the small mods that Raul makes for yours and the [tools and data files](pinned-tools.md) that it downloads, each with its version and where it stands.
 - **Settings** has the folders of the game, the free space, the stores that sold the game, to which you [sign in](store-sign-in.md), and the account of Nexus Mods, for which it [saves the key](nexus-key.md). Under General are how the
   window looks, whether Raul [backs up a Profile](backups.md) before a change, and whether it checks for updates at startup.
 
@@ -71,21 +71,21 @@ is told that it is in use and by what. What only reads is never in the way of a 
 that it shows you. An Instance that you add in a terminal is known to the next thing you start in the window.
 
 **A command that changes something.** It first makes a plan, which changes nothing, and the window shows it: what will change, and what it asks you to choose.
-Raul does what the plan lists once you agree, and refuses it when the Instance has changed since then. A change that can be taken back has Undo in the message
+Raul does what the plan lists once you agree, and refuses it when the Instance has changed since then. A change that can be undone has Undo in the message
 that says it is done.
 
-**When something else comes first.** Some commands need another one before them: sorting and building LOD read the plugins of a Profile in its Staging tree, which a
-Profile that was never put together does not have. The window then says so and has a button for what comes first. It shows what that would change, does it after your
+**When something else comes first.** Some commands need another one before them: sorting and building LOD read the plugins of a Profile in its prepared mods, which a
+Profile whose mods were never prepared does not have. The window then says so and has a button for what comes first. It shows what that would change, does it after your
 yes, and then asks again about the change that you wanted. The pages Load order and LOD offer it too, in the place of what they cannot show yet.
 
-**When Play is refused.** The window says why, and has the button that helps beside the reason: for an engine that cannot play, the one that goes back to the game's own engine,
+**When Play is refused.** The window says why, and has the button that helps beside the reason: for an engine that cannot play, the one that rolls back to the game's own engine,
 which then asks about Play again; for anything else, the Doctor. Nothing is started and nothing is changed until your yes.
 
-**What is gone, and how it comes back.** A backup, or a set of saves, that you put back first keeps the state before as a new backup, so putting that one back undoes it. Only a save that came back with it stays. A save that you delete goes
-to the trash of the Instance. Undo does not bring it back, and the window says so before your yes. Old backups that you remove are gone for good, and it says that too.
-A mod list that you saved and delete under Collections stands there under Deleted lists, with a button that puts it back.
+**What is gone, and how it comes back.** A backup, or a set of saves, that you restore first keeps the state before as a new backup, so restoring that one undoes it. Only a save that was restored with it stays. A save that you delete goes
+to the trash of the Instance. Undo does not restore it, and the window says so before your yes. Old backups that you remove are gone for good, and it says that too.
+A mod list that you saved and delete under Collections stands there under Deleted lists, with a button that restores it.
 
-**Your answers to installers.** The menu of a mod on the page Mods has them under Installer options: other answers install the mod again in its place, and Undo takes that back.
+**Your answers to installers.** The menu of a mod on the page Mods has them under Installer options: other answers reinstall the mod in its place, and Undo undoes that.
 An open list under Collections has those that you gave for its mods, and drops them when you want the ones of the list again.
 
 **Which Instance.** The window opens the current Instance and its active Profile, as a command does that names neither. The only Instance is the current one. The bar at the
@@ -98,7 +98,7 @@ top changes the Profile, and with several Instances also the Instance. `raul con
 | Nothing | The window goes. |
 | A command that changes nothing | It is asked to stop. The window goes at once when it has stopped, and after two seconds at the latest. |
 | A command that changes something | It is asked to stop at a safe point, and the window waits for it. Its title says so, and nothing new starts. |
-| The same, and it does not stop | After ten seconds the title says that. Close the window again to end it where it is. The next command can open the Instance, and `raul instance undo` takes back what was half done. |
+| The same, and it does not stop | After ten seconds the title says that. Close the window again to end it where it is. The next command can open the Instance, and `raul instance undo` undoes what was half done. |
 | The game, or a program started with `raul run` | It goes on, and so does the window, whose title says that it closes when the game ends. Close the window again to stop the game. |
 
 Ctrl-C in the terminal that started the window counts as closing it, and so does the signal that a Linux system sends to programs when it shuts down (SIGTERM).
@@ -123,7 +123,7 @@ it is the dialog of GTK 3; under Wayland it may open beside the window and not o
 
 - A page that is loaded again, from the menu of the web view, loses its results. What it had started is asked to stop, but for the game.
 - A file is typed: there is no button to look for one. A folder can be chosen, but not on the page Commands, where a field does not say which of the two it wants.
-- A tool that was fetched cannot be removed: Raul has no command for that.
+- A tool that was downloaded cannot be removed: Raul has no command for that.
 - Programs that you start with `raul run` have no page of their own. Their commands are on the page Commands.
 - When you add an Instance while the window is open, the log shows its folder by its path until the window is opened again. The home folder is always replaced.
 - `raul update` in the window is about the window's own program, and a build from source gets no updates.

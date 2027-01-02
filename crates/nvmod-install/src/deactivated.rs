@@ -10,8 +10,7 @@ use std::fmt::Write as _;
 /// The file in the Profile folder. The journal of a Mods change saves and restores it with `plugins.txt`.
 pub const FILE: &str = "deactivated.txt";
 
-const HEADER: &str =
-    "# plugins taken out of plugins.txt by `raul mods disable`; `raul mods enable` puts them back.";
+const HEADER: &str = "# plugins taken out of plugins.txt by `raul mods disable`; `raul mods enable` enables them again.";
 
 /// One line taken out of `plugins.txt`.
 #[derive(Debug, Clone, PartialEq, Eq)]

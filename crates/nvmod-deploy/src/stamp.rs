@@ -257,7 +257,7 @@ mod tests {
         assert!(stamps[0].linked);
         assert_eq!(apply(&stamps), Ok(1), "one detached");
         assert_eq!(modified(&tree), target_time(0));
-        assert_eq!(modified(&from), before, "the Mod's own file is untouched");
+        assert_eq!(modified(&from), before, "the mod's own file is untouched");
         assert_eq!(fs::read(&tree).expect("read"), b"content");
         assert!(!tree.with_extension("nvmod-copy").exists());
     }

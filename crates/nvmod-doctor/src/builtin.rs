@@ -182,7 +182,7 @@ pub(crate) fn capabilities_state(
             let finding = warn(
                 "capabilities.missing",
                 format!(
-                    "{shown} does not exist, so the installed nv-rs's coverage is unknown: no coverage was used (install the engine again, or install a newer one)"
+                    "{shown} does not exist, so the installed nv-rs's coverage is unknown: no coverage was used (reinstall the engine, or install a newer one)"
                 ),
             );
             let reason = Some("the file does not exist".to_owned());
@@ -257,8 +257,9 @@ fn coverage_findings(
     findings: &mut Vec<Finding>,
 ) {
     let line = format!(
-        "built in on nv-rs, {} of {} commands implemented",
-        coverage.implemented, coverage.total
+        "built in on nv-rs, {} of {} implemented",
+        coverage.implemented,
+        nvmod_core::plural(coverage.total, "command")
     );
     let (severity, message) = if coverage.missing() == 0 {
         (Severity::Info, format!("{line} (coverage from {path})"))
@@ -276,7 +277,7 @@ fn coverage_findings(
         (
             severity,
             format!(
-                "{line}, {} missing{note} (coverage from {path}); which commands a Mod's scripts use is not checked",
+                "{line}, {} missing{note} (coverage from {path}); which commands a mod's scripts use is not checked",
                 coverage.missing()
             ),
         )

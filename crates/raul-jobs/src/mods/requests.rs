@@ -108,7 +108,7 @@ pub struct ModsListRequest {
     pub instance: Option<String>,
     /// The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.
     pub profile: Option<String>,
-    /// Only the Mods that have this category, by its number.
+    /// Only the mods that have this category, by its number.
     pub category: Option<u32>,
 }
 
@@ -132,14 +132,14 @@ pub struct ModsNamedRequest {
     /// The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.
     #[serde(default)]
     pub profile: Option<String>,
-    /// The Mods, by the names of their folders.
+    /// The mods, by the names of their folders.
     pub mods: Vec<String>,
 }
 
 placed! {
     /// What `mods reorder` is asked.
     pub struct ReorderRequest {
-        /// The Mod or the separator to move.
+        /// The mod or the group to move.
         pub name: String,
     }
 }
@@ -147,7 +147,7 @@ placed! {
 placed! {
     /// What `mods create` is asked.
     pub struct ModCreateRequest {
-        /// The name of the new Mod.
+        /// The name of the new mod.
         pub name: String,
     }
 }
@@ -166,7 +166,7 @@ placed! {
 placed! {
     /// What `mods separator add` is asked.
     pub struct SeparatorAddRequest {
-        /// The label of the new separator.
+        /// The label of the new group.
         pub label: String,
     }
 }
@@ -174,9 +174,9 @@ placed! {
 placed! {
     /// What `mods separator move` is asked.
     pub struct SeparatorMoveRequest {
-        /// The label of the separator.
+        /// The label of the group.
         pub label: String,
-        /// Move the group in the other Profiles that have the separator too.
+        /// Move the group in the other Profiles that have the group too.
         #[serde(default)]
         pub all_profiles: bool,
     }
@@ -192,9 +192,9 @@ pub struct ModRemoveRequest {
     /// The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.
     #[serde(default)]
     pub profile: Option<String>,
-    /// The Mod, by the name of its folder.
+    /// The mod, by the name of its folder.
     pub name: String,
-    /// Remove it although active plugins of other Mods need its plugins.
+    /// Remove it although active plugins of other mods need its plugins.
     #[serde(default)]
     pub force: bool,
 }
@@ -244,7 +244,7 @@ pub struct ModCloneRequest {
     /// The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.
     #[serde(default)]
     pub profile: Option<String>,
-    /// The Mod to copy.
+    /// The mod to copy.
     pub name: String,
     /// The name of the copy. Without it, `<name> backup`, or the first free `<name> backup<n>`.
     #[serde(default)]
@@ -264,9 +264,9 @@ pub struct ModFileRequest {
     /// The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.
     #[serde(default)]
     pub profile: Option<String>,
-    /// The Mod, by the name of its folder.
+    /// The mod, by the name of its folder.
     pub name: String,
-    /// The file, as its place inside the folder of the Mod: `textures/a.txt`.
+    /// The file, as its place inside the folder of the mod: `textures/a.txt`.
     pub file: String,
 }
 
@@ -280,7 +280,7 @@ pub struct ModNoteRequest {
     /// The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.
     #[serde(default)]
     pub profile: Option<String>,
-    /// The Mod, by the name of its folder.
+    /// The mod, by the name of its folder.
     pub name: String,
     /// The note. Without it, the note is cleared.
     #[serde(default)]
@@ -297,9 +297,9 @@ pub struct CategorySetRequest {
     /// The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.
     #[serde(default)]
     pub profile: Option<String>,
-    /// The Mod, by the name of its folder.
+    /// The mod, by the name of its folder.
     pub name: String,
-    /// The categories, each by its name or its number, the main one first. Without any, the Mod gets none.
+    /// The categories, each by its name or its number, the main one first. Without any, the mod gets none.
     #[serde(default)]
     pub categories: Vec<String>,
 }
@@ -314,7 +314,7 @@ pub struct SeparatorRemoveRequest {
     /// The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.
     #[serde(default)]
     pub profile: Option<String>,
-    /// The label of the separator.
+    /// The label of the group.
     pub label: String,
     /// Remove it from the other Profiles that have it too.
     #[serde(default)]
@@ -329,7 +329,7 @@ pub struct ConflictsRequest {
     pub instance: Option<String>,
     /// The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.
     pub profile: Option<String>,
-    /// Only what involves this enabled Mod.
+    /// Only what involves this enabled mod.
     pub only: Option<String>,
     /// Also show the archives that the game loads, and the files in them that another source has too.
     pub archives: bool,
@@ -345,7 +345,7 @@ pub struct TreeRequest {
     pub profile: Option<String>,
     /// Only the files under this folder of the tree: `textures/armor`.
     pub under: Option<String>,
-    /// Show what changes without this enabled Mod. Give it once for each Mod.
+    /// Show what changes without this enabled mod. Give it once for each mod.
     pub without: Vec<String>,
 }
 
@@ -370,7 +370,7 @@ names_instance!(
     TreeRequest,
 );
 
-/// A category of a Mod.
+/// A category of a mod.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct CategoryLine {
     /// Its number.
@@ -379,20 +379,20 @@ pub struct CategoryLine {
     pub name: Option<String>,
 }
 
-/// One entry of the Mod list.
+/// One entry of the mod list.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct ModLine {
-    /// Its position, 1 at the top. The Mod at the top has the highest priority and wins a file that several have.
+    /// Its position, 1 at the top. The mod at the top has the highest priority and wins a file that several have.
     pub position: u64,
     /// The name of its folder.
     pub name: String,
-    /// `enabled`, `disabled`, or another word for an entry that is not a Mod of this Instance.
+    /// `enabled`, `disabled`, or another word for an entry that is not a mod of this Instance.
     pub state: String,
     /// `mod`, `separator`, or another word for an entry of another kind.
     pub kind: String,
     /// Whether its folder is there.
     pub installed: bool,
-    /// The separator whose group it is in.
+    /// The group that it is in.
     pub group: Option<String>,
     /// Its categories, the main one first.
     pub categories: Vec<CategoryLine>,
@@ -400,11 +400,11 @@ pub struct ModLine {
     pub version: Option<String>,
     /// Its note.
     pub note: Option<String>,
-    /// Whether Raul generated the Mod, as it does for the far view.
+    /// Whether Raul generated the mod, as it does for the far view.
     pub generated: bool,
 }
 
-/// The Mod list of a Profile.
+/// The mod list of a Profile.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct ModsListed {
     /// The Profile.
@@ -413,7 +413,7 @@ pub struct ModsListed {
     pub mods: Vec<ModLine>,
 }
 
-/// An installed Mod that a Profile does not list.
+/// An installed mod that a Profile does not list.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct UnlistedLine {
     /// The name of its folder.
@@ -424,25 +424,25 @@ pub struct UnlistedLine {
     pub listed_in: Vec<String>,
 }
 
-/// The installed Mods that a Profile does not list.
+/// The installed mods that a Profile does not list.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct ModsUnlisted {
     /// The Profile.
     pub profile: String,
-    /// The Mods.
+    /// The mods.
     pub mods: Vec<UnlistedLine>,
 }
 
-/// The files that more than one Mod of a Profile has.
+/// The files that more than one mod of a Profile has.
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
 pub struct ConflictsFound {
     /// The Profile.
     pub profile: String,
-    /// The Mod that the report was limited to, when it was.
+    /// The mod that the report was limited to, when it was.
     pub only: Option<String>,
     /// How many files more than one source has, among those the report covers.
     pub contested: u64,
-    /// The whole report: each Mod with what it wins and loses, each contested file with its winner, and the
+    /// The whole report: each mod with what it wins and loses, each contested file with its winner, and the
     /// archives when they were asked for.
     pub report: Value,
     /// What is not in the report, and why; the report has it too.
@@ -458,20 +458,20 @@ pub struct ConflictsFound {
 pub struct TreeLine {
     /// The file, in lower case, as the tree has it.
     pub path: String,
-    /// The Mod it comes from, or the game.
+    /// The mod it comes from, or the game.
     pub provider: String,
     /// The file as its provider spells it.
     pub source_path: String,
 }
 
-/// A file that another source gives, or none, without the Mods that are left out.
+/// A file that another source gives, or none, without the mods that are left out.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct TreeChange {
     /// The file, as the tree has it.
     pub path: String,
-    /// The Mod it comes from now.
+    /// The mod it comes from now.
     pub from: String,
-    /// Where it comes from then: another Mod or the game. None when it is gone.
+    /// Where it comes from then: another mod or the game. None when it is gone.
     pub to: Option<String>,
 }
 
@@ -482,7 +482,7 @@ pub struct TreeShown {
     pub profile: String,
     /// The folder of the tree that the list was limited to, when it was.
     pub under: Option<String>,
-    /// The Mods that are left out, when some are.
+    /// The mods that are left out, when some are.
     pub without: Vec<String>,
     /// What changes without them, sorted. `files` is the tree that is left then.
     pub changes: Vec<TreeChange>,

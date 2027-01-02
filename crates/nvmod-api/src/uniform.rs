@@ -62,7 +62,7 @@ pub struct FindingOut {
     pub code: String,
     /// How serious it is: `info`, `warning` or `error`.
     pub severity: String,
-    /// What it is about: a file, a Mod or a plugin.
+    /// What it is about: a file, a mod or a plugin.
     pub subject: String,
     /// What was found and, where it helps, what to do.
     pub message: String,

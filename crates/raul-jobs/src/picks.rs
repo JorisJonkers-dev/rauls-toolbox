@@ -3,7 +3,7 @@
 //! Which Mod wins for a group of files: `raul picks`.
 //!
 //! Each job is a job of `nvmod-api` with the name of an Instance in the place of its folder; the rules are there. A pick is
-//! in the record of the Profile and not in the journal, so the text of a change says how to take it back.
+//! in the record of the Profile and not in the journal, so the text of a change says how to undo it.
 
 use std::path::Path;
 use std::sync::Arc;
@@ -56,7 +56,7 @@ pub struct SetRequest {
     pub profile: Option<String>,
     /// The group of files, by its id, such as `roads`.
     pub group: String,
-    /// The Mod that wins the group, as the Mod list names it.
+    /// The mod that wins the group, as the mod list names it.
     pub name: String,
     /// Make it the weakest pick of the group, for the files that the others do not have.
     #[serde(default)]
@@ -75,7 +75,7 @@ pub struct ClearRequest {
     pub profile: Option<String>,
     /// The group of files, by its id, such as `roads`.
     pub group: String,
-    /// Only the pick of this Mod. Without it, every pick of the group.
+    /// Only the pick of this mod. Without it, every pick of the group.
     #[serde(default)]
     pub name: Option<String>,
 }
@@ -101,7 +101,7 @@ names_instance!(
 pub struct GroupPicks {
     /// The id of the group.
     pub group: String,
-    /// The picked Mods, the strongest first.
+    /// The picked mods, the strongest first.
     pub mods: Vec<String>,
 }
 
@@ -112,14 +112,14 @@ pub struct Listed {
     pub profile: String,
     /// The groups that have a pick.
     pub picks: Vec<GroupPicks>,
-    /// Picks that fit no group or no enabled Mod, and asset rules that are not in use, one sentence each.
+    /// Picks that fit no group or no enabled mod, and asset rules that are not in use, one sentence each.
     pub problems: Vec<String>,
 }
 
-/// What one Mod has in a group.
+/// What one mod has in a group.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct Offer {
-    /// The Mod.
+    /// The mod.
     pub name: String,
     /// How many textures and meshes it has in the group.
     pub files: u64,
@@ -151,9 +151,9 @@ pub struct Group {
     pub id: String,
     /// Its title.
     pub title: String,
-    /// The picked Mods, the strongest first.
+    /// The picked mods, the strongest first.
     pub picked: Vec<String>,
-    /// The Mods that have files in it.
+    /// The mods that have files in it.
     pub mods: Vec<Offer>,
 }
 
@@ -168,7 +168,7 @@ pub struct Disagreement {
     pub by_use: String,
 }
 
-/// What the Mods of a Profile have in each group, and who wins.
+/// What the mods of a Profile have in each group, and who wins.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct Offers {
     /// The groups that have files or picks.
@@ -253,8 +253,8 @@ fn listed_text(list: &Listed) -> String {
 fn list(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     let spec = JobSpec::of::<ListRequest, Listed>(
         &["picks", "list"],
-        "Show which Mods are picked for which group of files.",
-        "Shows the picks of a Profile: for each group of files, such as roads or rocks, the Mods that win it whatever their \
+        "Show which mods are picked for which group of files.",
+        "Shows the picks of a Profile: for each group of files, such as roads or rocks, the mods that win it whatever their \
          priority. It also names picks that no longer fit. It reads only.",
         PAGE,
     )
@@ -326,9 +326,9 @@ fn grouped(report: api::GroupsReport) -> Offers {
 
 fn offer_text(offer: &Offer) -> String {
     let mut parts = vec![format!(
-        "  {}: {} file(s), {}",
+        "  {}: {}, {}",
         offer.name,
-        offer.files,
+        crate::instance::plural(offer.files, "file"),
         crate::packages::size(offer.bytes)
     )];
     for counted in [&offer.sizes, &offer.formats] {
@@ -359,7 +359,7 @@ fn groups_text(shown: &Offers) -> String {
         lines.extend(group.mods.iter().map(offer_text));
     }
     if lines.is_empty() {
-        lines.push("no enabled Mod has a texture or a mesh, and nothing is picked".to_owned());
+        lines.push("no enabled mod has a texture or a mesh, and nothing is picked".to_owned());
     }
     lines.extend(
         shown
@@ -385,9 +385,9 @@ fn groups_text(shown: &Offers) -> String {
 fn groups(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     let spec = JobSpec::of::<GroupsRequest, Offers>(
         &["picks", "groups"],
-        "Show what each Mod has in each group of files, and who wins.",
-        "Reads the textures and meshes of the enabled Mods and shows them by group: how many files each Mod has, their size, \
-         the sizes and formats of the textures, and how many files of the group the Mod wins. It warns about picks that do \
+        "Show what each mod has in each group of files, and who wins.",
+        "Reads the textures and meshes of the enabled mods and shows them by group: how many files each mod has, their size, \
+         the sizes and formats of the textures, and how many files of the group the mod wins. It warns about picks that do \
          nothing and about meshes that may not fit the texture that wins. It reads only.",
         PAGE,
     )
@@ -409,13 +409,13 @@ fn groups(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     ))
 }
 
-/// What a change of the picks says. `how` is the change itself, `back` how to take it back.
+/// What a change of the picks says. `how` is the change itself, `back` how to undo it.
 fn change_shown(done: &ChangeOutput, how: String, back: String) -> Shown {
     let mut lines = Vec::new();
     if done.changed {
         lines.push(how);
         lines.push(if done.picks.is_empty() {
-            format!("`{}` then follows the priority of the Mods", done.group)
+            format!("`{}` then follows the priority of the mods", done.group)
         } else {
             format!(
                 "`{}` then has these picks, the strongest first: {}",
@@ -424,7 +424,7 @@ fn change_shown(done: &ChangeOutput, how: String, back: String) -> Shown {
             )
         });
         lines.push(
-            "the game gets it when the Staging tree is built again: at its next start, or now with `raul profile stage`"
+            "the game gets it when the mods of the Profile are prepared again: at its next start, or now with `raul profile stage`"
                 .to_owned(),
         );
         lines.push(back);
@@ -468,18 +468,18 @@ fn set_shown(asked: &Asked<SetRequest>) -> Shown {
             "pick `{name}` for the group `{group}` in the Profile `{}`, as {place} pick",
             asked.done.profile
         ),
-        format!("`raul picks clear {group} \"{name}\"` takes the pick away again"),
+        format!("`raul picks clear {group} \"{name}\"` removes the pick again"),
     )
 }
 
 fn set(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     let spec = JobSpec::of::<SetRequest, Changed>(
         &["picks", "set"],
-        "Pick the Mod that wins a group of files.",
+        "Pick the mod that wins a group of files.",
         &format!(
-            "Makes one Mod win a group of files in this Profile, such as roads or rocks, whatever its priority. Files that it \
-             does not have go to the next pick, and then to the Mod with the highest priority. `raul picks groups` shows the \
-             groups and what each Mod has in them. {ASKS} `raul picks clear` takes a pick away again."
+            "Makes one mod win a group of files in this Profile, such as roads or rocks, whatever its priority. Files that it \
+             does not have go to the next pick, and then to the mod with the highest priority. `raul picks groups` shows the \
+             groups and what each mod has in them. {ASKS} `raul picks clear` removes a pick again."
         ),
         PAGE,
     )
@@ -508,28 +508,33 @@ fn clear_shown(asked: &Asked<ClearRequest>) -> Shown {
     let (group, done) = (&asked.request.group, &asked.done);
     let how = match &asked.request.name {
         Some(name) => format!(
-            "take the pick of `{name}` for the group `{group}` away in the Profile `{}`",
+            "remove the pick of `{name}` for the group `{group}` in the Profile `{}`",
+            done.profile
+        ),
+        None if done.removed == 1 => format!(
+            "remove the only pick of the group `{group}` in the Profile `{}`",
             done.profile
         ),
         None => format!(
-            "take all {} pick(s) of the group `{group}` away in the Profile `{}`",
-            done.removed, done.profile
+            "remove all {} of the group `{group}` in the Profile `{}`",
+            crate::instance::plural(done.removed, "pick"),
+            done.profile
         ),
     };
     change_shown(
         done,
         how,
-        format!("`raul picks set {group} <mod>` picks a Mod again"),
+        format!("`raul picks set {group} <mod>` picks a mod again"),
     )
 }
 
 fn clear_picks(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     let spec = JobSpec::of::<ClearRequest, Changed>(
         &["picks", "clear"],
-        "Take the picks of a group away.",
+        "Remove the picks of a group.",
         &format!(
-            "Takes the pick of one Mod for a group away, or every pick of the group when no Mod is named. The group then \
-             follows the picks that are left, and the priority of the Mods. No file of a Mod changes. {ASKS}"
+            "Removes the pick of one mod for a group, or every pick of the group when no mod is named. The group then \
+             follows the picks that are left, and the priority of the mods. No file of a mod changes. {ASKS}"
         ),
         PAGE,
     )
@@ -624,7 +629,7 @@ fn rules(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
 /// The jobs and the groups of this family.
 pub(crate) fn family(env: &Env) -> Result<Family, SpecError> {
     Ok(Family::new()
-        .group(&["picks"], "Choose which Mod wins for a group of files.")
+        .group(&["picks"], "Choose which mod wins for a group of files.")
         .job(list(env)?)
         .job(groups(env)?)
         .job(set(env)?)
@@ -702,7 +707,7 @@ mod tests {
         let done = world.ok(&["picks", "clear"], json!({"group": "roads"}));
         assert!(
             done.text
-                .starts_with("done: take all 2 pick(s) of the group `roads` away")
+                .starts_with("done: remove all 2 picks of the group `roads`")
         );
         assert_eq!(
             world

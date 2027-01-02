@@ -22,13 +22,13 @@ What works:
 - `raul picks groups` reads the mod folders and archives of the Profile and shows, per group, what
   each mod offers: files, size, texture sizes and formats, where the mod stands among the
   picks and how many files it wins. It prints the warnings and the disagreements.
-- The Staging tree, the conflict view and the virtual Data tree take their winners from one
+- The prepared mods, the conflict view and the virtual Data tree take their winners from one
   place, `nvdata-vfs`, so they agree. With no picks they are exactly what they were.
 - An Instance may have a file with rules of your own, `asset-rules.toml`. They go in front of the
   shipped rules, and staging, the conflict view and the commands follow them.
 - The launch plan carries the picks and its digest covers them.
-- A mod list carries the picks as rules (a group and the id of a Mod of the list, never a
-  file); a rule that names a Mod the list lacks is refused with a sentence.
+- A mod list carries the picks as rules (a group and the id of a mod of the list, never a
+  file); a rule that names a mod the list lacks is refused with a sentence.
 
 **Not built yet:** no window offers the groups or the picks; nothing reads the use table from
 plugins and meshes, so a texture in an odd folder lands in `other` instead of with the object
@@ -59,7 +59,7 @@ shows the plan and stops.
    `raul picks groups` shows the winners at once, without staging.
 4. `raul picks clear roads` removes every pick of the group, `raul picks clear roads <mod>`
    one pick. Clearing nothing is not an error. The group `other` can be picked like any other.
-   A pick is not in the journal: `raul instance undo` does not take it back, `clear` does.
+   A pick is not in the journal: `raul instance undo` does not undo it, `clear` removes it.
 
 Exit codes: 0 done, 1 when `rules` finds a mistake in your own rules, 2 refused (an unknown
 group, a mod that is not an enabled mod of the Profile, or a `profile.json` this build cannot
@@ -84,7 +84,7 @@ $ raul picks set roads SynthWeathered
 $ raul profile stage
 ```
 
-The roads of the Staging tree are `SynthWeathered`'s; its normal map does not exist, so that
+The roads of the prepared mods are `SynthWeathered`'s; its normal map does not exist, so that
 file stays `SynthCrisp`'s (fall-through); the rocks and the wall are still `SynthCrisp`'s.
 `raul picks set rocks SynthOdd` then makes `raul picks groups rocks` warn that the mesh of
 `SynthOdd` names a texture `SynthCrisp` wins. The program test
@@ -121,7 +121,7 @@ The third line is the look "roads of one mod, rocks of another, the rest by prio
   and when no pick has it, to the normal priority order. A group without a pick follows the
   normal priority order.
 - **Loose and archive.** `raul picks groups` applies a pick to a mod's files wherever they are, but
-  staging can only choose between loose files ([Limits and known faults](#limits-and-known-faults)).
+  the preparation can only choose between loose files ([Limits and known faults](#limits-and-known-faults)).
   Between files of the same pick rank, any loose file beats any archive. Of two archives the one that is loaded
   first wins, and one with an `.override` file beside it wins over those without
   ([more](mod-conflicts-view.md#the-override-file-of-a-pack)); this is not verified in the game. The Load order of their plugins decides that, not
@@ -175,19 +175,19 @@ file_kind = "texture"
 - The [shipped rules](../../crates/nvmod-assets/rules/default.toml) show every kind of rule.
 
 After a change run `raul picks rules` to check the file, and `raul picks groups` to see where the
-files are now. The next start builds the Staging tree again. When you *delete* the file, run
+files are now. The next start prepares the mods again. When you *delete* the file, run
 `raul profile stage` yourself: Raul does not notice that at the start.
 
 Rules hold folders, name patterns and kinds of record, never names taken from a game file.
 
 ## Limits and known faults
 
-- **A pick does not reach into an archive.** Staging chooses between loose files. When the picked
+- **A pick does not reach into an archive.** Preparing the mods chooses between loose files. When the picked
   mod has a file only inside its archive (`.bsa`), `raul picks groups` names it as the winner, but the
   game still reads a loose file of another mod, or the archive it loads first. The game's own
   archives load before those of a mod, so they win over them. To make such a pick work, unpack
   the files from the archive into the mod as loose files and keep archive invalidation on. See
-  [When the archive of a Mod loses](mod-conflicts-view.md#when-the-archive-of-a-mod-loses).
+  [When the archive of a mod loses](mod-conflicts-view.md#when-the-archive-of-a-mod-loses).
 - Textures and meshes only. Sounds, interface files, animations and record-level picks are
   later and each needs its own decision.
 - The shipped rule set knows the conventional first-level folders of the data folder and a few

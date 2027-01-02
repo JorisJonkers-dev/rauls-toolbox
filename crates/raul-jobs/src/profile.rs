@@ -107,7 +107,7 @@ pub enum Switch {
     LocalSaves,
     /// The Profile keeps its own settings files of the game.
     LocalSettings,
-    /// The loose files of the Mods are used although the archives of the game are newer.
+    /// The loose files of the mods are used although the archives of the game are newer.
     ArchiveInvalidation,
 }
 
@@ -147,7 +147,7 @@ pub struct StageRequest {
     pub profile: Option<String>,
     /// Copy every file and make no hard link.
     pub copy: bool,
-    /// Build the whole tree again, not only what differs from the last time.
+    /// Prepare everything again, not only what differs from the last time.
     pub full: bool,
 }
 
@@ -188,22 +188,22 @@ pub struct ProfileSelected {
     pub changed: bool,
 }
 
-/// The Staging tree that `profile stage` built.
+/// The prepared mods that `profile stage` made.
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
 pub struct Staged {
     /// The Profile.
     pub profile: String,
-    /// The folder of the tree.
+    /// The folder of the prepared mods.
     pub tree: String,
-    /// How many files the tree has.
+    /// How many files the prepared mods have.
     pub files: u64,
     /// How many of them are hard links.
     pub linked: u64,
     /// How many of them are copies.
     pub copied: u64,
-    /// How many files a Mod of a higher priority replaced.
+    /// How many files a mod of a higher priority replaced.
     pub overridden: u64,
-    /// `full` when the whole tree was built, `incremental` when only what differed was changed.
+    /// `full` when everything was prepared, `incremental` when only what differed was changed.
     pub mode: String,
     /// How many file operations the run did.
     pub operations: u64,
@@ -252,7 +252,7 @@ fn list_request(folder: &Path) -> profile_ops::ListRequest {
     }
 }
 
-const LIST_HELP: &str = "Lists the Profiles of an Instance: for each one its Mods (enabled and listed), its plugins \
+const LIST_HELP: &str = "Lists the Profiles of an Instance: for each one its mods (enabled and listed), its plugins \
 (active and listed) and its three switches. A star marks the active Profile. It reads only.";
 
 /// `profile list`.
@@ -276,7 +276,7 @@ fn list(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     ))
 }
 
-const CREATE_HELP: &str = "Makes an empty Profile: a Mod list without Mods, and a Load order that holds the plugins \
+const CREATE_HELP: &str = "Makes an empty Profile: a mod list without mods, and a Load order that holds the plugins \
 of the game itself. The name is `Default` unless one is given, and must be usable as the name of a folder. The command \
 shows what it would make and asks first; --yes does not ask and --dry-run only shows. Exit code 2 when the Instance \
 has a Profile of that name already.";
@@ -350,13 +350,16 @@ fn change_shown(report: &Report) -> Shown {
         _ => format!("move the Profile `{}` to the trash", report.profile),
     }];
     if let Some(files) = report.files {
-        lines.push(format!("{files} file(s) copied"));
+        lines.push(format!("{} copied", crate::instance::plural(files, "file")));
     }
     if let Some(to) = &report.trashed_to {
         lines.push(format!("it is kept in {to}"));
     }
     if let Some(files) = report.staged_files {
-        lines.push(format!("the Staging tree was built again: {files} file(s)"));
+        lines.push(format!(
+            "the mods of the Profile were prepared again: {}",
+            crate::instance::plural(files, "file")
+        ));
     }
     Shown {
         profile: Some(report.profile.clone()),
@@ -374,8 +377,8 @@ fn change(folder: &Path, profile: &str, change: Change, dry_run: bool) -> Change
     }
 }
 
-const COPY_HELP: &str = "Copies a Profile to a new one: its Mod list, its Load order and its settings files, and \
-with --with-saves its saves. It never copies a Mod. The command shows what it would do and asks first; --yes does not \
+const COPY_HELP: &str = "Copies a Profile to a new one: its mod list, its Load order and its settings files, and \
+with --with-saves its saves. It never copies a mod. The command shows what it would do and asks first; --yes does not \
 ask and --dry-run only shows. Exit code 2 when the name is taken or not usable, or while the game or Mod Organizer 2 \
 runs.";
 
@@ -409,9 +412,10 @@ fn copy(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     )
 }
 
-const RENAME_HELP: &str = "Gives a Profile a new name. A Staging tree it had is built again. The active Profile is \
+const RENAME_HELP: &str = "Gives a Profile a new name. When the mods of the Profile have been prepared, \
+they are prepared again. The active Profile is \
 refused: select another one first. The command shows what it would do and asks first; --yes does not ask and \
---dry-run only shows. One undo takes the change back.";
+--dry-run only shows. One undo undoes the change.";
 
 /// `profile rename`.
 fn rename(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
@@ -442,9 +446,9 @@ fn rename(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     )
 }
 
-const DELETE_HELP: &str = "Moves a Profile to the trash of the Instance, where it is kept for 14 days. The Mods stay. \
+const DELETE_HELP: &str = "Moves a Profile to the trash of the Instance, where it is kept for 14 days. The mods stay. \
 The active Profile is refused: select another one first. The command shows what it would do and asks first; --yes \
-does not ask and --dry-run only shows. One undo brings the Profile back.";
+does not ask and --dry-run only shows. One undo restores the Profile.";
 
 /// `profile delete`.
 fn delete(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
@@ -664,32 +668,37 @@ fn staged(output: &nvmod_api::stage::StageOutput) -> Staged {
 
 fn staged_text(done: &Staged) -> String {
     let mut lines = vec![format!(
-        "built the Staging tree of the Profile `{}`: {} file(s) in {} ({} hard link(s), {} copied, {} replaced by a \
-         Mod of a higher priority)",
-        done.profile, done.files, done.tree, done.linked, done.copied, done.overridden
+        "prepared the mods of the Profile `{}`: {} in {} ({}, {} copied, {} replaced by a \
+         mod of a higher priority)",
+        done.profile,
+        crate::instance::plural(done.files, "file"),
+        done.tree,
+        crate::instance::plural(done.linked, "hard link"),
+        done.copied,
+        done.overridden
     )];
     if done.mode == "incremental" {
         lines.push(format!(
-            "  only what differed was changed: {} file operation(s)",
-            done.operations
+            "  only what differed was changed: {}",
+            crate::instance::plural(done.operations, "file operation")
         ));
     }
     lines.extend(done.notes.iter().map(|note| format!("  {note}")));
     lines.join("\n")
 }
 
-const STAGE_HELP: &str = "Builds the Staging tree of a Profile: the files of the game and of the enabled Mods as one \
-folder, the way the game will see them. A file that several Mods have comes from the Mod of the highest priority. \
+const STAGE_HELP: &str = "Prepares the mods of a Profile: the files of the game and of the enabled mods as one \
+folder, the way the game will see them. A file that several mods have comes from the mod of the highest priority. \
 Files are hard links where the disk allows it, and copies otherwise or with --copy. Only what differs from the last \
-time is changed, unless --full builds the whole tree again. The old tree stays until the new one is complete. The game \
-and the Mods are only read. The command shows what it would do and asks first; --yes does not ask and --dry-run only \
+time is changed, unless --full prepares everything again. The old preparation stays until the new one is complete. The game \
+and the mods are only read. The command shows what it would do and asks first; --yes does not ask and --dry-run only \
 shows.";
 
 /// `profile stage`.
 fn stage(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     let spec = JobSpec::of::<StageRequest, Staged>(
         &["profile", "stage"],
-        "Build the Staging tree of a Profile.",
+        "Prepare the mods of a Profile.",
         STAGE_HELP,
         "staging",
     )
@@ -720,9 +729,10 @@ fn stage(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
                     }
                     Planned {
                         changes: vec![format!(
-                            "build the Staging tree of the Profile `{profile}`: {files} file(s){}{}",
+                            "prepare the mods of the Profile `{profile}`: {}{}{}",
+                            crate::instance::plural(files, "file"),
                             if request.full {
-                                ", the whole tree again"
+                                ", everything again"
                             } else {
                                 ""
                             },
@@ -773,11 +783,11 @@ pub(crate) fn family(env: &Env) -> Result<Family, SpecError> {
         )
         .group(
             &["profile", "versions"],
-            "Save a Profile as a named version, and take it back to one.",
+            "Save a Profile as a named version, and restore it to one.",
         )
         .group(
             &["profile", "stable"],
-            "Record that a Profile runs well, and take it back to there.",
+            "Mark that a Profile runs well, and restore it to there.",
         )
         .job(list(env)?)
         .job(create(env)?)
@@ -916,7 +926,7 @@ mod tests {
         assert_eq!(
             snapshot(&world.folder().join("mods")),
             mods,
-            "no Mod was touched"
+            "no mod was touched"
         );
         assert_eq!(done.value["profile"], "Default");
         assert_eq!(done.value["undo"], true);
@@ -1090,7 +1100,7 @@ mod tests {
         let plan = world.plan(&["profile", "stage"], json!({}));
         assert_eq!(plan.changes.len(), 1);
         assert!(
-            plan.changes[0].starts_with("build the Staging tree of the Profile `Default`: "),
+            plan.changes[0].starts_with("prepare the mods of the Profile `Default`: "),
             "{}",
             plan.changes[0]
         );
@@ -1103,7 +1113,7 @@ mod tests {
         assert_eq!(done.value["overridden"], 1);
         assert!(
             done.text
-                .starts_with("built the Staging tree of the Profile `Default`: "),
+                .starts_with("prepared the mods of the Profile `Default`: "),
             "{}",
             done.text
         );
@@ -1116,14 +1126,14 @@ mod tests {
                 .folder()
                 .join("staging/Default/data/textures/gamma.txt")
                 .exists(),
-            "a disabled Mod is not in the tree"
+            "a disabled mod is not in the tree"
         );
         let again = world.ok(&["profile", "stage"], json!({}));
         assert_eq!(again.value["mode"], "incremental");
         assert!(
             again
                 .text
-                .contains("only what differed was changed: 0 file operation(s)"),
+                .contains("only what differed was changed: 0 file operations"),
             "{}",
             again.text
         );
@@ -1133,7 +1143,7 @@ mod tests {
     fn a_plan_to_stage_is_out_of_date_when_a_mod_got_a_file_since() {
         let world = World::new();
         let plan = world.plan(&["profile", "stage"], json!({"full": true}));
-        assert!(plan.changes[0].ends_with(", the whole tree again"));
+        assert!(plan.changes[0].ends_with(", everything again"));
         world.write("mods/Alpha/textures/new.txt", b"new");
         assert!(world.out_of_date(&["profile", "stage"], plan));
         assert!(!world.folder().join("staging").exists());
@@ -1161,7 +1171,7 @@ mod tests {
         assert_eq!(same_counts.changes, plan.changes);
         assert_eq!(
             same_counts.data["from"], plan.data["from"],
-            "as many files of each Mod"
+            "as many files of each mod"
         );
         assert!(world.out_of_date(&["profile", "stage"], plan));
         assert!(!world.folder().join("staging").exists());

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! The versions of nv-rs on this machine: which one runs, which one is kept to go back to, and which releases an
+//! The versions of nv-rs on this machine: which one runs, which one is kept to roll back to, and which releases an
 //! update takes. Every Instance that is played with nv-rs uses the same one. The store and its rules are in
 //! `raul_core::engine`; this is what the person asks and is told. `engine install` also gets nvengine, which has no
 //! channel and no check of an Instance yet.
@@ -138,11 +138,11 @@ pub struct EngineVersions {
     pub channel: EngineChannel,
     /// The version that runs. None when there is none.
     pub active: Option<String>,
-    /// The version that `engine rollback` goes back to.
+    /// The version that `engine rollback` rolls back to.
     pub previous: Option<String>,
     /// Every version that is here, the newest first.
     pub installed: Vec<String>,
-    /// The release that `engine update` gets, when it was looked up and the channel has one.
+    /// The release that `engine update` downloads, when it was looked up and the channel has one.
     pub offered: Option<EngineOffer>,
 }
 
@@ -169,7 +169,7 @@ pub struct EngineChannelChange {
 pub struct EngineUpdateRequest {
     /// The name of the Instance that the new version checks before it runs. Without it, the current Instance.
     pub instance: Option<String>,
-    /// The version to get, such as 0.27.0. Without it, the newest one of the channel.
+    /// The version to update to, such as 0.27.0. Without it, the newest one of the channel.
     pub to: Option<String>,
 }
 
@@ -178,7 +178,7 @@ pub struct EngineUpdateRequest {
 pub struct EngineUpdated {
     /// The version that runs now.
     pub version: String,
-    /// The version that ran before, which is kept to go back to.
+    /// The version that ran before, which is kept to roll back to.
     pub before: Option<String>,
     /// Whether it was downloaded. It was not when it was here already.
     pub downloaded: bool,
@@ -194,7 +194,7 @@ pub struct EngineRollbackRequest {}
 /// What `engine rollback` did.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct EngineRolledBack {
-    /// The version that ran before. The next rollback goes back to it.
+    /// The version that ran before. The next rollback rolls back to it.
     pub from: Option<String>,
     /// The version that runs now.
     pub to: String,
@@ -364,7 +364,7 @@ impl EngineVersions {
             if self.active.as_ref() == Some(version) {
                 format!("{version} (runs)")
             } else if self.previous.as_ref() == Some(version) {
-                format!("{version} (kept to go back to)")
+                format!("{version} (kept to roll back to)")
             } else {
                 version.clone()
             }
@@ -386,7 +386,9 @@ impl EngineVersions {
                     "nv-rs {version}{build} is the one that the channel offers, and it runs already"
                 )
             } else {
-                format!("the channel offers nv-rs {version}{build}; `raul engine update` gets it")
+                format!(
+                    "the channel offers nv-rs {version}{build}; `raul engine update` downloads it"
+                )
             });
             lines.extend(offer.notes.iter().map(|note| format!("    - {note}")));
         }
@@ -530,7 +532,7 @@ impl Wanted {
             match &self.before {
                 Some(before) => {
                     format!(
-                        "run nv-rs {version} in the place of {before}, which is kept to go back to"
+                        "run nv-rs {version} in the place of {before}, which is kept to roll back to"
                     )
                 }
                 None => format!("run nv-rs {version}"),
@@ -550,7 +552,7 @@ fn updated_text(done: &EngineUpdated) -> String {
         for_whom(&done.players),
     ];
     let before = done.before.iter();
-    lines.extend(before.map(|before| format!("go back to {before} with `raul engine rollback`")));
+    lines.extend(before.map(|before| format!("roll back to {before} with `raul engine rollback`")));
     lines.join("\n")
 }
 
@@ -558,12 +560,12 @@ fn updated_text(done: &EngineUpdated) -> String {
 fn update(env: &Env, releases: &Releases) -> Result<Arc<dyn Job>, SpecError> {
     let spec = JobSpec::of::<EngineUpdateRequest, EngineUpdated>(
         &["engine", "update"],
-        "Get a newer version of nv-rs and run it.",
-        "Gets the newest version of nv-rs that the channel offers, or the one that --to names. The download is checked \
-         against the checksum of its release before it is unpacked, and the new version checks your Instance before it \
-         runs. The version before it is kept, and stays the one that runs when anything fails. It refuses while a game \
-         runs. The command asks first; --yes does not ask, and --dry-run only shows. Exit code 2 when the channel offers \
-         no version, 3 when the download is damaged.",
+        "Update nv-rs to a newer version and run it.",
+        "Updates to the newest version of nv-rs that the channel offers, or the one that --to names. The download is \
+         checked against the checksum of its release before it is unpacked, and the new version checks your Instance \
+         before it runs. The version before it is kept, and stays the one that runs when anything fails. It refuses \
+         while a game runs. The command asks first; --yes does not ask, and --dry-run only shows. Exit code 2 when the \
+         channel offers no version, 3 when the download is damaged.",
         PAGE,
     )
     .faces(PERSON)
@@ -708,8 +710,8 @@ fn not_installed(error: &UpdateError) -> Failure {
 fn install(env: &Env, releases: &Releases) -> Result<Arc<dyn Job>, SpecError> {
     let spec = JobSpec::of::<EngineInstallRequest, EngineInstalled>(
         &["engine", "install"],
-        "Get the engine nvengine.",
-        "Gets the newest release of nvengine, or the one that --to names, checks it against the checksum of its release, \
+        "Download the engine nvengine.",
+        "Downloads the newest release of nvengine, or the one that --to names, checks it against the checksum of its release, \
          asks it for its version and keeps it for `raul engine use nvengine`. nvengine cannot start a game yet. nv-rs, \
          which comes with `raul engine update`, is not changed. The command asks first; --yes does not ask, and \
          --dry-run only shows. Exit code 2 when there is no release for this system, 3 when the download is damaged.",
@@ -730,7 +732,7 @@ fn install(env: &Env, releases: &Releases) -> Result<Arc<dyn Job>, SpecError> {
             let (env, releases) = &planning;
             if request.engine != EngineName::NvEngine {
                 return Err(Failure::invalid(
-                    "only nvengine is installed this way; `raul engine update` gets nv-rs",
+                    "only nvengine is installed this way; `raul engine update` downloads nv-rs",
                 ));
             }
             if releases.development {
@@ -794,9 +796,9 @@ fn install(env: &Env, releases: &Releases) -> Result<Arc<dyn Job>, SpecError> {
 fn rollback(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     let spec = JobSpec::of::<EngineRollbackRequest, EngineRolledBack>(
         &["engine", "rollback"],
-        "Go back to the version of nv-rs that ran before.",
+        "Roll back to the version of nv-rs that ran before.",
         "Runs the version of nv-rs that ran before the last update. The one that runs now is kept, so the same command \
-         goes back to it. Nothing is downloaded, and your Instances and saves stay as they are. It refuses while a game \
+         rolls back to it. Nothing is downloaded, and your Instances and saves stay as they are. It refuses while a game \
          runs, and when there is no earlier version. The command asks first; --yes does not ask, and --dry-run only \
          shows.",
         PAGE,
@@ -822,7 +824,7 @@ fn rollback(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
             all_free(&planning)?;
             let (_, back) = look(&planning, cancel)?;
             let kept = back.from.as_ref().map_or_else(String::new, |from| {
-                format!(" in the place of {from}, which is kept to go back to")
+                format!(" in the place of {from}, which is kept to roll back to")
             });
             Ok(Planned {
                 changes: vec![
@@ -869,7 +871,7 @@ fn why_kept(kept: Kept, version: &str, status: &Status, players: &[String]) -> F
             )
         }
         Kept::Previous => format!(
-            "nv-rs {version} is the one that `raul engine rollback` goes back to, so it is kept"
+            "nv-rs {version} is the one that `raul engine rollback` rolls back to, so it is kept"
         ),
         Kept::NotInstalled if status.installed.is_empty() => {
             format!("nv-rs {version} is not on this machine, and no other version is")
@@ -887,7 +889,7 @@ fn remove(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
         &["engine", "remove"],
         "Delete a version of nv-rs from this machine.",
         "Deletes the files of a version of nv-rs that no Instance uses any more. The version that runs and the one that \
-         `raul engine rollback` goes back to are kept. A version that was removed can be downloaded again with `raul \
+         `raul engine rollback` rolls back to are kept. A version that was removed can be downloaded again with `raul \
          engine update --to`. It refuses while a game runs. The command asks first; --yes does not ask, and --dry-run \
          only shows.",
         PAGE,

@@ -112,7 +112,7 @@ fn play_starts_the_original_engine_and_tells_what_changed() {
     let before = nvmod_testkit::snapshot(&world.game());
     let plan = world.plan(PLAY, json!({}));
     let lines = slashes(&plan.changes);
-    assert!(lines[0].starts_with("build the Staging tree of profile `Default`"));
+    assert!(lines[0].starts_with("prepare the mods of profile `Default`"));
     let start = lines
         .iter()
         .find(|l| l.starts_with("start the game with `original`"));
@@ -147,7 +147,7 @@ fn play_starts_the_original_engine_and_tells_what_changed() {
         "{}",
         done.text
     );
-    assert!(done.text.contains("\nsaves: 1 new file(s), 0 changed"));
+    assert!(done.text.contains("\nsaves: 1 new file, 0 changed"));
     let asked = programs.asked.lock().unwrap();
     assert_eq!(asked.len(), 1);
     assert!(asked[0].whole_env, "the game needs the display");
@@ -224,7 +224,7 @@ fn play_hands_the_launch_plan_to_an_engine_that_can_play() {
     let plan = world.plan(PLAY, request.clone());
     assert_eq!(
         plan.changes[1],
-        "start the game with `nvengine` 1.2.3 and the Profile `Default`: 3 folder(s), 0 archive(s), 3 plugin(s)"
+        "start the game with `nvengine` 1.2.3 and the Profile `Default`: 3 folders, 0 archives, 3 plugins"
     );
     // The plugin of a Mod that is enabled is found, so nothing is left out, and nothing is staged.
     assert_eq!(plan.changes.len(), 2, "{:?}", plan.changes);
@@ -301,13 +301,13 @@ fn an_engine_that_is_not_there_or_says_no_starts_nothing() {
     assert!(world.refused(PLAY, own).contains("--engine-program is for"));
 
     let mut engine = MadeUp::new("nvengine");
-    engine.play = Err(EngineError::StalePlan(vec!["a Mod is gone".to_owned()]));
+    engine.play = Err(EngineError::StalePlan(vec!["a mod is gone".to_owned()]));
     let (world, _) = with_nvengine(with_a_save(), engine);
     let Outcome::Failed(failure) = world.run(PLAY, json!({"engine": "nvengine"})) else {
         panic!("it was started");
     };
     assert!(
-        failure.summary.contains("a Mod is gone") && failure.summary.contains("raul engine use"),
+        failure.summary.contains("a mod is gone") && failure.summary.contains("raul engine use"),
         "{failure}"
     );
 }
@@ -427,7 +427,7 @@ fn run_starts_a_program_by_its_path_on_the_merged_mods_and_shows_what_it_prints(
     let tool = world.folder().join("tool");
     let request = json!({"program": tool, "args": ["-a", "b c"]});
     let plan = world.plan(RUN, request.clone());
-    assert!(plan.changes[0].starts_with("build the Staging tree"));
+    assert!(plan.changes[0].starts_with("prepare the mods"));
     assert!(
         plan.changes.last().unwrap().contains("`NVMOD_DATA_DIR`"),
         "{:?}",

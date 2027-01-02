@@ -784,12 +784,9 @@ fn a_profile_that_was_never_put_together_is_sorted_and_gets_lod_by_clicks_alone(
     window.page("far", "Something else comes first");
     window.page("load", "Load order");
     window.press("button", "Sort…");
-    window.sees("[role=dialog]", "has no Staging tree");
+    window.sees("[role=dialog]", "has no prepared mods");
     let tree = window.file("instance/staging/Default/data");
-    window.press(
-        "[role=dialog] button",
-        "Build the Staging tree of a Profile",
-    );
+    window.press("[role=dialog] button", "Prepare the mods of a Profile");
     window.sees("[role=dialog]", "After it you are asked: Sort");
     assert!(!tree.exists(), "nothing is done without a yes");
     window.press("[role=dialog] button", "Continue");
@@ -802,6 +799,11 @@ fn a_profile_that_was_never_put_together_is_sorted_and_gets_lod_by_clicks_alone(
     assert!(!sorted(), "a plan changes nothing");
     window.press("[role=dialog] button", "Sort");
     wait("the sorted Load order", || sorted().then_some(()));
+    // While a change is made the window asks for no other one, and the file is there before the change has ended.
+    wait("the end of the sort", || {
+        let gone = "done(!document.querySelector('[role=dialog]'))";
+        (window.script(gone, &json!([])) == true).then_some(())
+    });
 
     window.page("far", "Not built");
     window.press("[data-test=lod-build]", "Build LOD");

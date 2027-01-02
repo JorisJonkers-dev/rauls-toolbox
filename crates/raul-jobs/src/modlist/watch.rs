@@ -98,7 +98,10 @@ impl Watch<'_> {
         }
         while !self.wanted.is_empty() && !cancel.is_cancelled() {
             progress.report(&Event::new(
-                format!("waiting for {} file(s); Ctrl-C ends it", self.wanted.len()),
+                format!(
+                    "waiting for {}; Ctrl-C ends it",
+                    crate::instance::plural(self.wanted.len(), "file")
+                ),
                 self.got.len() as u64,
                 (self.got.len() + self.wanted.len()) as u64,
             ));
@@ -210,7 +213,8 @@ fn plan(env: &Env, scope: &Scope, request: &WatchRequest) -> Result<Vec<String>,
         ". A file that is there already is left out; --scan-existing takes it too"
     };
     Ok(vec![format!(
-        "copy the {wanted} file(s) that are missing into {} {when} {}{old}",
+        "copy {} into {} {when} {}{old}",
+        crate::instance::plural(wanted, "missing file"),
         scope.downloads.display(),
         shown.collect::<Vec<_>>().join(" and ")
     )])
@@ -284,9 +288,10 @@ fn text(done: &ListWatched) -> String {
         ));
     } else {
         let names: Vec<String> = done.waiting.iter().map(|need| need.name.clone()).collect();
+        let verb = if names.len() == 1 { "is" } else { "are" };
         lines.push(format!(
-            "{} file(s) are still missing: {}. `raul modlist fetch {}` says where each one is",
-            names.len(),
+            "{} {verb} still missing: {}. `raul modlist fetch {}` says where each one is",
+            crate::instance::plural(names.len(), "file"),
             crate::packages::some_of(&names),
             done.called
         ));
@@ -298,7 +303,7 @@ fn text(done: &ListWatched) -> String {
 pub(super) fn watch(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     let spec = with_list(JobSpec::of::<WatchRequest, ListWatched>(
         &["modlist", "watch"],
-        "Take over the archives of a Mod list as you download them.",
+        "Take over the archives of a mod list as you download them.",
         "Watches the downloads folder of your browser and copies each archive that the list names and the Profile lacks \
          into the downloads folder of the Instance. An archive is known by its checksum, its name, the number of its page \
          or its size; one that differs from what the list says is not taken, and the command says why (exit code 1). Your \

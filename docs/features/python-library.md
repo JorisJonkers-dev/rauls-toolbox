@@ -1,6 +1,6 @@
 # The Python library
 
-Summary: read plugins, a load order and the conflicts of two Mods from Python, with `import rauls_toolbox`, for people who write tools for mods.
+Summary: read plugins, a load order and the conflicts of two mods from Python, with `import rauls_toolbox`, for people who write tools for mods.
 
 ```python
 from rauls_toolbox import LoadOrder
@@ -126,7 +126,7 @@ The order comes from a list file, from a list of names, or from the folder alone
 the plugins themselves, for plugins in different folders. `order.winner(form_id)` and `order.versions(form_id)` ask for
 one record, and `order.conflicts("A.esp", "B.esp")` for what those two both change.
 
-### The conflicts of two Mods
+### The conflicts of two mods
 
 ```python
 from rauls_toolbox import PluginError, conflicts
@@ -149,8 +149,8 @@ WEAP MadeUpWorld.esm:000801 comes from StrongerRifle.esp
 damaged: CutHeader.esp
 ```
 
-The files of the second Mod win, as those of a Mod further down in the list of Mod Organizer 2. Which record wins is up to
-the load order of the plugins: give yours with `load_order=order`. It has to have the plugins of both Mods. Those that it
+The files of the second mod win, as those of a mod further down in the list of Mod Organizer 2. Which record wins is up to
+the load order of the plugins: give yours with `load_order=order`. It has to have the plugins of both mods. Those that it
 lacks are in `both.missing_plugins`, and their records are not compared.
 
 ## What happens
@@ -175,8 +175,8 @@ lacks are in `both.missing_plugins`, and their records are not compared.
 ## Limits and known faults
 
 - It only reads. There is no way to change or write a plugin.
-- `conflicts` of two Mods compares loose files and plugins. It does not look into BSA archives.
-- When both Mods have a plugin of one name, it is among the `files`, and only the one of the second Mod is looked into.
+- `conflicts` of two mods compares loose files and plugins. It does not look into BSA archives.
+- When both mods have a plugin of one name, it is among the `files`, and only the one of the second mod is looked into.
 - A record whose number is 0 is there when you walk its plugin. It wins nothing and is in no conflict.
 - The package has to be built on each kind of system. One build works for Python 3.11 and every newer one.
 - A record type or a field without a known layout is `bytes`.

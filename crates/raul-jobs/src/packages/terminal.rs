@@ -21,7 +21,7 @@ use crate::nvmod::carry;
 use crate::on_instance::NamesInstance;
 
 /// How a refusal begins when an installer asks something that nothing answers.
-pub(super) const ASKS_FIRST: &str = "the installer of this Mod asks something first";
+pub(super) const ASKS_FIRST: &str = "the installer of this mod asks something first";
 
 /// A job that installs, around the one with the two phases.
 struct Asks<R> {
@@ -85,7 +85,7 @@ impl<R: NamesInstance + DeserializeOwned> Asks<R> {
         let instance = self.env.resolve_instance(asked.instance())?;
         let next = (self.installer)(&instance.folder, &asked)
             .map_err(|why| nvmod_api::uniform::failure_of(&why))?;
-        person.tell("The installer of this Mod asks something. Type the numbers of your choice, or nothing for what is ticked.");
+        person.tell("The installer of this mod asks something. Type the numbers of your choice, or nothing for what is ticked.");
         let ended = carry(
             &mut NoProgress,
             cancel,

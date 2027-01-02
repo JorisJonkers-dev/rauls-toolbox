@@ -35,7 +35,7 @@ raul inspect nvse-usage --names ./names.tsv        # which extender commands the
   the game executable, and says whether the script extender starts (when the base copy has its loader, `nvse_loader.exe` or
   `fose_loader.exe`, and the library beside it, `nvse_1_4.dll` or `fose_1_7.dll`) or not. A Fallout 3 that the Fallout Anniversary Patcher has patched loads FOSE by itself, so it is started
   without the loader, and the plan says so. Raul takes it as patched when the `Fallout3_backup.exe` of the patcher is there and is
-  another file than the program: a store that repairs the game puts the old program back, and then the loader is used again.
+  another file than the program: a store that repairs the game restores the old program, and then the loader is used again.
 - The install is confirmed when no finding of the Doctor is at or above `--fail-on` (default `error`; also `warning`,
   `info`) and nv-rs, if installed, matches its record. A mismatch, a record without a checksum or a missing program fails it.
   No nv-rs install is reported, not failed. The report is printed in both cases.
@@ -50,9 +50,9 @@ raul inspect nvse-usage --names ./names.tsv        # which extender commands the
   it exports an NVSE plugin entry point, and the export count. A file that is not a readable PE exits 3.
 - `catalog` lists each entry with its DLL name, where it comes from, the date it was observed or marked unverified, and what provides it on the vanilla and nv-rs targets. For
   an Instance with nv-rs it also reads the `capabilities.json` there and says how many commands of each extender nv-rs has.
-- `nvse-usage` needs a staged Instance. For the active plugins of the Profile it reads the compiled script bytes and counts
+- `nvse-usage` needs prepared mods. For the active plugins of the Profile it reads the compiled script bytes and counts
   call sites of extender opcodes. The report holds only opcode numbers, command names from a list you name, counts and plugin file names; script text and record contents never reach it. Without
-  `--names` the rows have no name. Exit 2 when the Instance, Profile, `plugins.txt`, staging tree or the list cannot be
+  `--names` the rows have no name. Exit 2 when the Instance, Profile, `plugins.txt`, prepared mods or the list cannot be
   read ([Look inside a file](nvdata-inspector.md)).
 
 ## Limits and known faults

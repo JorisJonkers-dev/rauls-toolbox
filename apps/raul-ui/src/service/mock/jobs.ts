@@ -38,7 +38,7 @@ const FINDINGS: DoctorOutcomeFindingOut[] = [
     code: 'game.no-backup',
     severity: 'info',
     subject: 'game folder',
-    message: 'There is no copy of the game folder. Make one to go back to.',
+    message: 'There is no copy of the game folder. Make one that you can restore.',
   },
 ]
 /* how the tools beside the game and the Mods of the Instance Trial stand with nvengine, as the real report has it, the most serious first */
@@ -73,7 +73,7 @@ const STANDINGS = [
     files: [],
     verdict: 'works-in-part',
     words: 'works in part',
-    says: 'its textures and models are used like those of the game, and the last Mod wins. This is expected: nobody has tried it with this engine yet',
+    says: 'its textures and models are used like those of the game, and the last mod wins. The engine draws their colours, and not yet their gloss, glow and reflections. This is expected: nobody has tried it with this engine yet',
     expected: true,
     source: 'https://example.org/sharp-walls',
   },
@@ -160,7 +160,7 @@ function sortable(world: World, of: Of): DoctorOutcomeCommandReady {
         says: no.failure.summary,
         first: no.failure.first ?? null,
       }
-    : { command, state: 'ready', says: '143 plugin(s)' }
+    : { command, state: 'ready', says: '143 plugins' }
 }
 
 function* doctor(world: World, request: RequestOf<'doctor'>): Generator<Step, End<OutcomeOf<'doctor'>>, void> {

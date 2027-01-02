@@ -26,17 +26,16 @@ fn found(request: &ConflictsRequest, output: nvmod_api::conflicts::ReportOutput)
     for found in &report.mods {
         if found.wins + found.losses > 0 {
             lines.push(format!(
-                "{}: {} file(s), wins {}, loses {}",
-                found.name, found.files, found.wins, found.losses
+                "{}: {}, wins {}, loses {}",
+                found.name,
+                crate::instance::plural(found.files, "file"),
+                found.wins,
+                found.losses
             ));
         }
     }
     for contested in &report.conflicts {
-        let losers: Vec<&str> = contested
-            .losers
-            .iter()
-            .map(|loser| loser.name.as_str())
-            .collect();
+        let losers: Vec<&str> = contested.losers.iter().map(|l| l.name.as_str()).collect();
         lines.push(format!(
             "  {}: {} over {}",
             contested.path,
@@ -48,11 +47,15 @@ fn found(request: &ConflictsRequest, output: nvmod_api::conflicts::ReportOutput)
         let of = request
             .only
             .as_ref()
-            .map_or_else(String::new, |name| format!(" of the Mod `{name}`"));
+            .map_or_else(String::new, |name| format!(" of the mod `{name}`"));
+        let (a, c) = (archives.archives.len(), archives.conflicts.len());
         lines.push(format!(
-            "{} archive(s){of} are loaded, and {} file(s) in them come from more than one source ({})",
-            archives.archives.len(),
-            archives.conflicts.len(),
+            "{}{of} {} loaded, and {} in {} {} from more than one source ({})",
+            crate::instance::plural(a, "archive"),
+            if a == 1 { "is" } else { "are" },
+            crate::instance::plural(c, "file"),
+            if a == 1 { "it" } else { "them" },
+            if c == 1 { "comes" } else { "come" },
             archives.basis
         ));
         for archive in &archives.archives {
@@ -62,8 +65,11 @@ fn found(request: &ConflictsRequest, output: nvmod_api::conflicts::ReportOutput)
                     archive.name, archive.provider
                 ),
                 None => format!(
-                    "  {} of {}: {} file(s), loaded by {}",
-                    archive.name, archive.provider, archive.files, archive.loaded_by
+                    "  {} of {}: {}, loaded by {}",
+                    archive.name,
+                    archive.provider,
+                    crate::instance::plural(archive.files, "file"),
+                    archive.loaded_by
                 ),
             });
         }
@@ -117,14 +123,19 @@ fn source(name: &str, archive: Option<&str>) -> String {
 fn text(found: &ConflictsFound) -> String {
     let scope = found.only.as_ref().map_or_else(
         || format!("of the Profile `{}`", found.profile),
-        |name| format!("of the Mod `{name}` in the Profile `{}`", found.profile),
+        |name| format!("of the mod `{name}` in the Profile `{}`", found.profile),
     );
     let mut lines = vec![if found.contested == 0 {
         format!("no loose file {scope} comes from more than one source")
     } else {
         format!(
-            "{} loose file(s) {scope} come from more than one source; the first one named wins",
-            found.contested
+            "{} {scope} {} from more than one source; the first one named wins",
+            crate::instance::plural(found.contested, "loose file"),
+            if found.contested == 1 {
+                "comes"
+            } else {
+                "come"
+            }
         )
     }];
     lines.extend(found.notes.iter().map(|note| format!("note: {note}")));
@@ -132,16 +143,16 @@ fn text(found: &ConflictsFound) -> String {
     lines.join("\n")
 }
 
-const HELP: &str = "Shows every file that more than one enabled Mod of a Profile has, or a Mod and the game, and whose \
-copy the game will see: the one of the Mod with the highest priority. Each Mod is listed with how many files it wins and \
-loses. --only shows what involves one Mod. --archives adds the archives that the game loads, and the files in them that \
+const HELP: &str = "Shows every file that more than one enabled mod of a Profile has, or a mod and the game, and whose \
+copy the game will see: the one of the mod with the highest priority. Each mod is listed with how many files it wins and \
+loses. --only shows what involves one mod. --archives adds the archives that the game loads, and the files in them that \
 another source has too. It reads only; change the outcome with `raul mods reorder` or `raul mods hide`.";
 
 /// `mods conflicts`.
 pub(super) fn job(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     let spec = JobSpec::of::<ConflictsRequest, ConflictsFound>(
         &["mods", "conflicts"],
-        "Show the files that more than one Mod has, and which Mod wins.",
+        "Show the files that more than one mod has, and which mod wins.",
         HELP,
         PAGE,
     )

@@ -101,9 +101,14 @@ pub fn pass(
             ErrorKind::Failed,
             PASS,
             format!(
-                "{} thing(s) of the trash could not be removed ({} were): {first}",
-                report.failures.len(),
-                report.removed.len()
+                "{} of the trash could not be removed ({} {} removed): {first}",
+                nvmod_core::plural(report.failures.len(), "item"),
+                report.removed.len(),
+                if report.removed.len() == 1 {
+                    "was"
+                } else {
+                    "were"
+                }
             ),
         ));
     }

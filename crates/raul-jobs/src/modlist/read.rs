@@ -42,7 +42,7 @@ pub struct ShowRequest {
     pub list: Option<String>,
     /// A file with the list, in the place of its name.
     pub file: Option<PathBuf>,
-    /// The name of the Instance that the list is for. When it is played with the engine of this project, each Mod says how
+    /// The name of the Instance that the list is for. When it is played with the engine of this project, each mod says how
     /// it stands with that one. Without it, the current Instance, when there is one.
     pub instance: Option<String>,
 }
@@ -70,11 +70,11 @@ pub struct ListLine {
     pub id: String,
     /// The name for a person.
     pub name: Option<String>,
-    /// How many Mods it names.
+    /// How many mods it names.
     pub mods: usize,
     /// Whether Raul carries it. The others were saved on this machine.
     pub bundled: bool,
-    /// The names of the lists that it is based on. Their Mods are in its number.
+    /// The names of the lists that it is based on. Their mods are in its number.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub based_on: Vec<String>,
     /// Why the list cannot be read, when it cannot.
@@ -86,7 +86,7 @@ pub struct ListLine {
 pub struct Lists {
     /// The lists, those that Raul carries first.
     pub lists: Vec<ListLine>,
-    /// The names of the saved lists that were deleted and that `raul modlist restore` brings back.
+    /// The names of the saved lists that were deleted and that `raul modlist restore` restores.
     pub deleted: Vec<String>,
 }
 
@@ -94,10 +94,10 @@ pub struct Lists {
 pub(super) fn list(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     let spec = JobSpec::of::<ListsRequest, Lists>(
         &["modlist", "list"],
-        "List the Mod lists that can be installed.",
-        "Lists the Mod lists that Raul carries, and those that `raul modlist nexus --save` saved on this machine. The \
+        "List the mod lists that can be installed.",
+        "Lists the mod lists that Raul carries, and those that `raul modlist nexus --save` saved on this machine. The \
          first word of a line is the name that the other commands take. A last line names the saved lists that were \
-         deleted and can come back.",
+         deleted and can be restored.",
         PAGE,
     )
     .finish()?;
@@ -130,7 +130,8 @@ pub(super) fn list(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
                         [] => String::new(),
                         lists => format!(", based on {}", lists.join(" and ")),
                     };
-                    format!("{}: {name}, {} Mods{on}", list.id, list.mods)
+                    let mods = crate::instance::plural(list.mods, "mod");
+                    format!("{}: {name}, {mods}{on}", list.id)
                 }
                 (None, why) => format!(
                     "{}: cannot be read: {}",
@@ -141,7 +142,7 @@ pub(super) fn list(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
             let mut lines: Vec<String> = found.lists.iter().map(line).collect();
             if !found.deleted.is_empty() {
                 lines.push(format!(
-                    "deleted, and `raul modlist restore <name>` brings one back: {}",
+                    "deleted, and `raul modlist restore <name>` restores one: {}",
                     found.deleted.join(", ")
                 ));
             }
@@ -157,7 +158,7 @@ fn based_on(stack: &Stack) -> Vec<String> {
     top.map_or_default(|layer| layer.based_on.clone())
 }
 
-/// A Mod of a list.
+/// A mod of a list.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct ListedMod {
     /// Its place in the list. 1 goes in first and loses every file conflict.
@@ -186,7 +187,7 @@ pub struct ListedMod {
     pub how: Option<String>,
     /// Whether the list answers the questions of its installer.
     pub choices: bool,
-    /// How it stands with the engine of this project, for an Instance that is played with it. None for a Mod that Raul knows
+    /// How it stands with the engine of this project, for an Instance that is played with it. None for a mod that Raul knows
     /// nothing about.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub engine: Option<WithOurEngine>,
@@ -234,7 +235,7 @@ impl ListedMod {
     }
 }
 
-/// A list of Mods.
+/// A list of mods.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct ListShown {
     /// The name that the commands take.
@@ -251,26 +252,26 @@ pub struct ListShown {
     /// other one.
     #[serde(default)]
     pub layers: Vec<ListLayer>,
-    /// What the list says of Mods that the lists below it do not have any more, and where two of those differ.
+    /// What the list says of mods that the lists below it do not have any more, and where two of those differ.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub notes: Vec<String>,
     /// The settings of the engine of this project that the list is made for. The player sets them in the engine.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub graphics: Option<Graphics>,
-    /// How its Mods stand with that engine, when the Instance is played with it.
+    /// How its mods stand with that engine, when the Instance is played with it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub engine: Option<ListWithOurEngine>,
-    /// The Mods, in the order in which they go in.
+    /// The mods, in the order in which they go in.
     pub mods: Vec<ListedMod>,
 }
 
 fn list_text(list: &ListShown) -> String {
     let off = list.mods.iter().filter(|entry| !entry.enabled).count();
     let mut lines = vec![format!(
-        "{} ({}): {} Mods, {off} of them switched off by the list",
+        "{} ({}): {}, {off} of them switched off by the list",
         list.name,
         list.id,
-        list.mods.len()
+        crate::instance::plural(list.mods.len(), "mod")
     )];
     lines.extend(list.description.clone());
     let games = list.requires.iter().map(|word| {
@@ -317,9 +318,9 @@ fn list_text(list: &ListShown) -> String {
 pub(super) fn show(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     let spec = with_list(JobSpec::of::<ShowRequest, ListShown>(
         &["modlist", "show"],
-        "Show what a Mod list holds.",
-        "Shows the Mods of a list in the order in which they go in, and what the list needs. For an Instance that is \
-         played with `nvengine` it says of each Mod what is known about it with that engine. With --json it also says where \
+        "Show what a mod list holds.",
+        "Shows the mods of a list in the order in which they go in, and what the list needs. For an Instance that is \
+         played with `nvengine` it says of each mod what is known about it with that engine. With --json it also says where \
          each one comes from. It reads only.",
         PAGE,
     ))
@@ -387,7 +388,7 @@ fn mods_in(stack: &Stack, known: Option<&Known>) -> Vec<ListedMod> {
         .collect()
 }
 
-/// A Mod of a list, and whether the Profile has it.
+/// A mod of a list, and whether the Profile has it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct PlannedMod {
     /// Whether the Profile has it.
@@ -404,18 +405,18 @@ pub struct ListPlan {
     pub list: String,
     /// The Profile.
     pub profile: String,
-    /// How many Mods are in each state.
+    /// How many mods are in each state.
     pub counts: Counts,
-    /// What the list says of Mods that the lists below it do not have any more, and where two of those differ.
+    /// What the list says of mods that the lists below it do not have any more, and where two of those differ.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub notes: Vec<String>,
     /// The settings of the engine of this project that the list is made for. The player sets them in the engine.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub graphics: Option<Graphics>,
-    /// How its Mods stand with that engine, when the Instance is played with it.
+    /// How its mods stand with that engine, when the Instance is played with it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub engine: Option<ListWithOurEngine>,
-    /// The Mods, in the order in which they go in.
+    /// The mods, in the order in which they go in.
     pub mods: Vec<PlannedMod>,
 }
 
@@ -426,7 +427,7 @@ fn plan_text(plan: &ListPlan) -> String {
         skipped,
     } = plan.counts;
     let mut lines = vec![format!(
-        "the Profile `{}` has {present} of the Mods of `{}` and lacks {missing}; the list switches {skipped} off",
+        "the Profile `{}` has {present} of the mods of `{}` and lacks {missing}; the list switches {skipped} off",
         plan.profile, plan.list
     )];
     lines.extend(plan.notes.iter().cloned());
@@ -454,8 +455,8 @@ fn plan_text(plan: &ListPlan) -> String {
 pub(super) fn plan(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     let spec = with_list(JobSpec::of::<ListOfProfileRequest, ListPlan>(
         &["modlist", "plan"],
-        "Show which Mods of a list a Profile has, and where to get the others.",
-        "Compares a Mod list with a Profile: which of its Mods are there, which are not, and the page or the address of \
+        "Show which mods of a list a Profile has, and where to get the others.",
+        "Compares a mod list with a Profile: which of its mods are there, which are not, and the page or the address of \
          each one that is not. It reads only and asks no server.",
         PAGE,
     ))
@@ -510,7 +511,7 @@ pub(super) fn plan(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
 pub struct PluginNeeds {
     /// The plugin.
     pub plugin: String,
-    /// The Mod that it is from.
+    /// The mod that it is from.
     pub from: Option<String>,
     /// The plugins that must load before it.
     pub masters: Vec<String>,
@@ -523,7 +524,7 @@ pub struct MissingMaster {
     pub master: String,
     /// The active plugins that need it.
     pub plugins: Vec<String>,
-    /// The Mod of the list that brings it.
+    /// The mod of the list that brings it.
     pub brought_by: Option<String>,
 }
 
@@ -546,13 +547,18 @@ fn masters_text(found: &Masters) -> String {
         );
     }
     let mut lines = vec![format!(
-        "{} plugin(s) that others need are not there or not active in the Profile `{}`:",
-        found.missing.len(),
+        "{} that others need {} not there or not active in the Profile `{}`:",
+        crate::instance::plural(found.missing.len(), "plugin"),
+        if found.missing.len() == 1 {
+            "is"
+        } else {
+            "are"
+        },
         found.profile
     )];
     lines.extend(found.missing.iter().map(|missing| {
         let brings = match &missing.brought_by {
-            Some(name) => format!("; the Mod `{name}` of the list brings it"),
+            Some(name) => format!("; the mod `{name}` of the list brings it"),
             None => String::new(),
         };
         format!(
@@ -570,7 +576,7 @@ pub(super) fn masters(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
         &["modlist", "masters"],
         "Show which plugins wait for another one that is not there.",
         "Names each plugin that an active plugin of the Profile needs and that is not there or not active. With a list it \
-         also says which Mod of the list brings it. The exit code is 1 when one is missing. It reads only.",
+         also says which mod of the list brings it. The exit code is 1 when one is missing. It reads only.",
         PAGE,
     ))
     .finish()?;

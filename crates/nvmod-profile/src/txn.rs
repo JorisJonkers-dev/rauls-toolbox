@@ -221,14 +221,14 @@ fn cut_off_run(dir: &Path, roots: &[PathBuf]) -> Result<Option<Journal>, String>
         .and_then(|bytes| serde_json::from_slice(&bytes).map_err(|e| e.to_string()))
         .map_err(|why| {
             format!(
-                "{}: {why}; a run was cut off here and cannot be put back by itself. Copies of the files as they were are in that folder, each with the name of its file: copy back what you need, delete the folder and try again",
+                "{}: {why}; a run was cut off here and cannot be restored automatically. Copies of the files as they were are in that folder, each with the name of its file: copy back what you need, delete the folder and try again",
                 path.display()
             )
         })?;
     for entry in &journal.entries {
         if !within(Path::new(&entry.path), roots) {
             return Err(format!(
-                "{}: a run was cut off here, and it names `{}`, which is neither in this Instance nor in the prefix of this run; nothing was put back. If that run was for another prefix, run it again with that one. If the Instance was copied or moved since, copies of the files as they were are in that folder: copy back what you need, delete the folder and try again",
+                "{}: a run was cut off here, and it names `{}`, which is neither in this Instance nor in the prefix of this run; nothing was restored. If that run was for another prefix, run it again with that one. If the Instance was copied or moved since, copies of the files as they were are in that folder: copy back what you need, delete the folder and try again",
                 path.display(),
                 entry.path
             ));
@@ -237,7 +237,7 @@ fn cut_off_run(dir: &Path, roots: &[PathBuf]) -> Result<Option<Journal>, String>
             && !is_one_name(name)
         {
             return Err(format!(
-                "{}: a run was cut off here, and `{name}` is not the name of a copy in that folder; nothing was put back. Copy back what you need, delete the folder and try again",
+                "{}: a run was cut off here, and `{name}` is not the name of a copy in that folder; nothing was restored. Copy back what you need, delete the folder and try again",
                 path.display()
             ));
         }
@@ -928,7 +928,7 @@ mod tests {
         assert_eq!(fs::read(&file).unwrap(), b"original");
         assert!(!r.prefix.join("new.txt").exists());
         assert!(!journal_dir(&r).exists());
-        assert_eq!(recover_all(&r), Ok(0), "nothing left to put back");
+        assert_eq!(recover_all(&r), Ok(0), "nothing left to restore");
     }
 
     /// Leaves the journal of a run that was cut off, with `entries` and one copy `0.bak`.
@@ -977,7 +977,7 @@ mod tests {
             let run = cut_off(&r, "0001-1", vec![bad, entry(&mine, copy())]);
             let why = recover_all(&r).unwrap_err();
             assert!(why.contains(&named), "{why}");
-            assert!(why.contains("nothing was put back"), "{why}");
+            assert!(why.contains("nothing was restored"), "{why}");
             assert_eq!(fs::read(&outside).unwrap(), b"theirs");
             assert_eq!(fs::read(&mine).unwrap(), b"half way");
             assert!(!above.join("new").exists());

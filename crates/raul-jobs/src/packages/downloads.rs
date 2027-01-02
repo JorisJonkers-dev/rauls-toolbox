@@ -37,9 +37,9 @@ fn with_folder(spec: SpecDraft) -> SpecDraft {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "kebab-case")]
 pub enum DownloadState {
-    /// A Mod came from it.
+    /// A mod came from it.
     Installed,
-    /// No Mod came from it, or the Mod is gone.
+    /// No mod came from it, or the mod is gone.
     NotInstalled,
     /// It is hidden in the list.
     Hidden,
@@ -67,7 +67,7 @@ pub struct Download {
     pub size: u64,
     /// What became of it.
     pub state: DownloadState,
-    /// The Mod that came from it.
+    /// The mod that came from it.
     pub installed_as: Option<String>,
     /// The name that its page gives it.
     pub name: Option<String>,
@@ -75,7 +75,7 @@ pub struct Download {
     pub version: Option<String>,
     /// The newest version that was known when the file beside it was written.
     pub newest_version: Option<String>,
-    /// The number of the Mod at Nexus Mods, as text.
+    /// The number of the mod at Nexus Mods, as text.
     pub nexus_mod: Option<String>,
     /// The number of the file at Nexus Mods, as text.
     pub nexus_file: Option<String>,
@@ -92,7 +92,7 @@ pub struct Downloads {
     pub folder: String,
     /// The archives, sorted by name.
     pub archives: Vec<Download>,
-    /// With `unmatched`, the Mods that none of the archives belongs to.
+    /// With `unmatched`, the mods that none of the archives belongs to.
     pub mods_without_archive: Vec<String>,
 }
 
@@ -132,8 +132,8 @@ fn listed(list: ListOutput) -> Downloads {
 
 fn list_text(list: &Downloads) -> String {
     let mut lines = vec![format!(
-        "{} archive(s) in {}",
-        list.archives.len(),
+        "{} in {}",
+        crate::instance::plural(list.archives.len(), "archive"),
         list.folder
     )];
     lines.extend(list.archives.iter().map(|archive| {
@@ -161,7 +161,7 @@ fn show_text(archive: &Download) -> String {
         format!("  size: {}", super::size(archive.size)),
     ];
     for (what, value) in [
-        ("Mod", &archive.installed_as),
+        ("mod", &archive.installed_as),
         ("name", &archive.name),
         ("version", &archive.version),
         ("newest version", &archive.newest_version),
@@ -182,8 +182,8 @@ pub(super) fn list(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     let spec = with_folder(JobSpec::of::<DownloadsListRequest, Downloads>(
         &["mods", "downloads", "list"],
         "List the archives in the downloads folder.",
-        "Lists the archives in the downloads folder of the Instance with their state and the Mod that came from each. \
-         With --unmatched, only what does not fit together: archives without a Mod, and Mods without an archive. It \
+        "Lists the archives in the downloads folder of the Instance with their state and the mod that came from each. \
+         With --unmatched, only what does not fit together: archives without a mod, and mods without an archive. It \
          reads only and never uses the network.",
         DOWNLOADS,
     ))
@@ -211,7 +211,7 @@ pub(super) fn show(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     let spec = with_folder(JobSpec::of::<DownloadShowRequest, Download>(
         &["mods", "downloads", "show"],
         "Show what is known about one download.",
-        "Shows the state of one archive of the downloads folder, the Mod that came from it, and what the file beside it \
+        "Shows the state of one archive of the downloads folder, the mod that came from it, and what the file beside it \
          says about its origin. It reads only and never uses the network.",
         DOWNLOADS,
     ))
@@ -248,7 +248,7 @@ fn installed_shown(done: &Installed) -> Shown {
     let mut shown = shown(&done.report);
     if let Some(why) = &done.not_marked {
         shown.lines.push(format!(
-            "the Mod is installed, and only the note beside the archive that says so could not be written: {why}"
+            "the mod is installed, and only the note beside the archive that says so could not be written: {why}"
         ));
     }
     shown
@@ -257,15 +257,15 @@ fn installed_shown(done: &Installed) -> Shown {
 /// `mods downloads install`.
 pub(super) fn install(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     let help = format!(
-        "Installs the Mod in an archive of the downloads folder, as `raul mods install` does with the path of it, and \
-         marks the archive as installed. {OTHER_GAME} When the installer of the Mod asks something, nothing is installed and the \
+        "Installs the mod in an archive of the downloads folder, as `raul mods install` does with the path of it, and \
+         marks the archive as installed. {OTHER_GAME} When the installer of the mod asks something, nothing is installed and the \
          questions are listed (exit code 2): answer them with --choose or --answers. At a terminal the command asks them \
          one by one. The command shows what it would \
-         change and asks first; --yes does not ask and --dry-run only shows. `raul instance undo` removes the Mod again."
+         change and asks first; --yes does not ask and --dry-run only shows. `raul instance undo` removes the mod again."
     );
     let spec = with_folder(JobSpec::of::<DownloadInstallRequest, Changed>(
         &["mods", "downloads", "install"],
-        "Install a Mod from the downloads folder.",
+        "Install a mod from the downloads folder.",
         &help,
         DOWNLOADS,
     ))
@@ -337,7 +337,7 @@ fn change_shown(done: &ChangeOutput) -> Shown {
         });
         if done.action == Action::Forget {
             lines.push(
-                "no Mod changes; the archive is deleted when its time in the trash is over"
+                "no mod changes; the archive is deleted when its time in the trash is over"
                     .to_owned(),
             );
         }
@@ -370,8 +370,8 @@ pub(super) fn change(env: &Env, action: Action) -> Result<Arc<dyn Job>, SpecErro
             "forget",
             "Move a download to the trash.",
             "Moves an archive of the downloads folder to the trash of the Instance, where it stays 14 days unless the \
-             Instance says otherwise. The Mod that came from it stays, but can no longer be installed again without it. \
-             `raul instance undo` does not bring it back: move the file out of the trash yourself.",
+             Instance says otherwise. The mod that came from it stays, but can no longer be reinstalled without it. \
+             `raul instance undo` does not restore it: move the file out of the trash yourself.",
         ),
     };
     let help = format!(

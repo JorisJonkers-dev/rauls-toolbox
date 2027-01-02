@@ -41,19 +41,19 @@ pub struct ChoicesRequest {
     pub downloads: Option<PathBuf>,
     /// Compare the answers with the installers in the archives that are there.
     pub check: bool,
-    /// One Mod of the list, by its id: shows its questions, its options and what is chosen.
+    /// One mod of the list, by its id: shows its questions, its options and what is chosen.
     pub r#mod: Option<String>,
-    /// Your answer for the Mod: `Step/Group=Option`. Give it once for each option that you choose.
+    /// Your answer for the mod: `Step/Group=Option`. Give it once for each option that you choose.
     pub choose: Vec<String>,
-    /// A file with your answers for the Mod, as an install keeps them.
+    /// A file with your answers for the mod, as an install keeps them.
     pub answers: Option<PathBuf>,
-    /// Drop your answers for the Mod, so those of the list count again.
+    /// Drop your answers for the mod, so those of the list count again.
     pub clear: bool,
 }
 
 names_scope!(ChoicesRequest);
 
-/// A Mod whose installer asks something.
+/// A mod whose installer asks something.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ModChoices {
     /// Its name in the list, which the commands take.
@@ -66,7 +66,7 @@ pub struct ModChoices {
     pub message: Option<String>,
     /// Its archive in the downloads folder.
     pub archive: Option<String>,
-    /// Whether the Instance has the Mod.
+    /// Whether the Instance has the mod.
     pub installed: bool,
     /// What is wrong with the answers. Only a check looks for it.
     pub problems: Vec<Problem>,
@@ -79,9 +79,9 @@ pub struct ListChoices {
     pub list: String,
     /// The Profile.
     pub profile: String,
-    /// The Mods whose installer asks something, or the one Mod that was asked for.
+    /// The mods whose installer asks something, or the one mod that was asked for.
     pub mods: Vec<ModChoices>,
-    /// The questions of the one Mod, as they follow from the answers.
+    /// The questions of the one mod, as they follow from the answers.
     pub steps: Vec<ExploredStep>,
     /// What changed.
     pub changed: Option<String>,
@@ -202,7 +202,7 @@ fn plan(
 ) -> Ran<Plan> {
     let changes = request.clear || !request.choose.is_empty() || request.answers.is_some();
     if changes && request.r#mod.is_none() {
-        return Err(refused("say with --mod for which Mod of the list this is"));
+        return Err(refused("say with --mod for which mod of the list this is"));
     }
     if request.clear && (!request.choose.is_empty() || request.answers.is_some()) {
         return Err(refused("give answers or --clear, not both"));
@@ -329,7 +329,7 @@ fn text(shown: &ListChoices) -> String {
         .collect();
     if shown.mods.is_empty() {
         lines.push(format!(
-            "no Mod of `{}` that is there has an installer that asks something",
+            "no mod of `{}` that is there has an installer that asks something",
             shown.list
         ));
     }
@@ -383,11 +383,11 @@ fn is_question(request: &Value) -> bool {
 pub(super) fn choices(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     let spec = with_list(JobSpec::of::<ChoicesRequest, ListChoices>(
         &["modlist", "choices"],
-        "Show and change what the installers of a list's Mods are answered.",
-        "Shows each Mod of a list whose installer asks something, and who answers it: the list, you, or nobody yet. \
+        "Show and change what the installers of a list's mods are answered.",
+        "Shows each mod of a list whose installer asks something, and who answers it: the list, you, or nobody yet. \
          --check compares the answers with the installers (exit code 1 when one does not fit). --mod shows the questions \
-         and the options of one Mod; with --choose or --answers it keeps your own answers for this Profile, and with \
-         --clear those of the list count again. No Mod is installed here: the answers count when the list is \
+         and the options of one mod; with --choose or --answers it keeps your own answers for this Profile, and with \
+         --clear those of the list count again. No mod is installed here: the answers count when the list is \
          installed. A change is shown first and asks; --yes does not ask and --dry-run only shows.",
         PAGE,
     ))

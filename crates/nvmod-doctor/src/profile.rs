@@ -28,12 +28,12 @@ pub(crate) const MO2: Words = Words {
 
 /// The sentences for an Instance.
 pub(crate) const RAUL: Words = Words {
-    folder_missing: "listed in modlist.txt but has no folder in mods/; raul leaves it out of the game. Install it again, or take it off the list with `raul mods remove`",
+    folder_missing: "listed in modlist.txt but has no folder in mods/; raul leaves it out of the game. Reinstall it, or take it off the list with `raul mods remove`",
     unlisted: "has a folder in mods/ but no Profile lists it; raul leaves it out of the game. `raul mods adopt` puts it on the list",
     ini_read_only: "the Profile's fallout.ini is read-only; raul does not put the Profile in place until the read-only flag is cleared",
     no_plugins: "the Profile has no such file; raul counts every plugin as inactive",
     no_load_order: "the Profile has no such file; raul takes the order of plugins.txt",
-    wrong_id: "raul goes by the id in meta.ini and takes this Mod for another one",
+    wrong_id: "raul goes by the id in meta.ini and takes this mod for another one",
 };
 
 /// The checks of `profile` of `instance`, told in `words`. `unlisted_too` says whether a folder that the list of the

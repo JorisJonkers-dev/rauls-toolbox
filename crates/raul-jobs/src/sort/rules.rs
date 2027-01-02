@@ -102,15 +102,17 @@ impl RulesStatus {
         let updated = match self.updated_days_ago {
             None => format!("{rules} were never updated on this machine"),
             Some(days) => format!(
-                "{rules} were updated {days} days ago: {} messages, {} new",
-                self.messages, self.new_messages
+                "{rules} were updated {} ago: {}, {} new",
+                crate::instance::plural(days, "day"),
+                crate::instance::plural(self.messages, "message"),
+                self.new_messages
             ),
         };
         let pinned = &self.pinned;
         let version = if self.is_current() {
             format!("they are the version that this Raul pins, {pinned}")
         } else {
-            format!("this Raul pins version {pinned}: `raul sort rules update` gets it")
+            format!("this Raul pins version {pinned}: `raul sort rules update` downloads it")
         };
         let mut text = format!("{updated}\n{version}");
         if !self.bash_tags.is_empty() {
@@ -165,7 +167,7 @@ fn plan(source: &Source) -> Result<Planned<UpdatePlan>, Failure> {
         )]
     } else {
         vec![format!(
-            "fetch version {version} of the rules{of_game} from {}",
+            "update version {version} of the rules{of_game} from {}",
             pinned.url
         )]
     };
@@ -202,20 +204,20 @@ fn apply(
     whole_status(source)
 }
 
-const UPDATE_HELP: &str = "Fetches the masterlist that this Raul pins, checks its checksum and keeps it, so that a \
+const UPDATE_HELP: &str = "Updates the masterlist that this Raul pins, checks its checksum and keeps it, so that a \
 later sort needs no network. Each game has its own: the one of the Instance is meant, New Vegas without any. It says how many messages the rules hold and how many are new since the last update. A new \
 version of the masterlist comes with a new version of Raul, so this does nothing when the pinned one is here already.";
 
 const STATUS_HELP: &str = "Says which version of the masterlist this Raul pins, whether it is on this machine, when \
 the rules were last updated, how many messages they hold and which Bash Tags they know. Each game has its own rules: \
-those of the Instance are meant, those of New Vegas without any. It reads only and fetches \
+those of the Instance are meant, those of New Vegas without any. It reads only and downloads \
 nothing.";
 
 /// `sort rules update`: fetches the pinned masterlist.
 pub(super) fn update(env: &Env, source: &Source) -> Result<Arc<dyn Job>, SpecError> {
     let spec = JobSpec::of::<SortRulesIn, RulesStatus>(
         &["sort", "rules", "update"],
-        "Fetch the masterlist that this Raul pins.",
+        "Update the masterlist that this Raul pins.",
         UPDATE_HELP,
         PAGE,
     )

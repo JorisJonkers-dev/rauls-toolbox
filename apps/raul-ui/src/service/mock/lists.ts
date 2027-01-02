@@ -5,6 +5,7 @@ import type { ModlistFillOutcome, ModlistInstallOutcome, ModlistListOutcomeListL
 import type { Failure } from '../types'
 import type { Change, Changes, Scripts } from './script'
 import type { Download, Installed, Instance, Of, Profile, Question, World } from './world'
+import { plural } from '../../parts/words'
 import { refused } from './script'
 import { BASE, emptyProfile, instanceOf, isRefusal, keyOf, onInstance, profileNamed, profileOf } from './world'
 
@@ -201,7 +202,7 @@ function find(world: World, { list, file }: Asked): MadeList | Refusal {
           name: 'A list from a file',
           description: 'A made-up list that stands for the file.',
         }
-      : refused(`${file}: the Mod list could not be read`)
+      : refused(`${file}: the mod list could not be read`)
   }
   const all = [
     ...LISTS,
@@ -254,7 +255,7 @@ function open(world: World, at: Instance, request: Asked, own = false): Open | R
   if (list.ttw && !list.mods.filter(isMade).every((mod) => has(lists, mod))) {
     return refused(`the list \`${list.id}\` needs Tale of Two Wastelands, and the Instance does not have it. Nothing was changed; \`raul ttw install\` makes it from your own copies of the games`)
   }
-  if (request.only && !list.mods.some((mod) => mod.id === request.only)) return refused(`the list has no Mod \`${request.only}\``)
+  if (request.only && !list.mods.some((mod) => mod.id === request.only)) return refused(`the list has no mod \`${request.only}\``)
   return {
     at,
     lists,
@@ -326,7 +327,7 @@ const names = (mods: { name: string }[]): string => mods.map((mod) => mod.name).
 function planned(done: ModlistInstallOutcome): string[] {
   return [
     ...(done.went_in.length
-      ? [`install ${done.went_in.length} Mod(s) into the Profile \`${done.profile}\`, in the order of the list: ${names(done.went_in)}`]
+      ? [`install ${plural(done.went_in.length, 'mod')} into the Profile \`${done.profile}\`, in the order of the list: ${names(done.went_in)}`]
       : []),
     ...(done.went_in.length
       ? done.waiting.map((one) => `\`${one.name}\` stays out as long as nobody answers its installer: ${one.why}`)
@@ -395,7 +396,7 @@ function fetch({ at, todo, lists, list }: Open, pages: boolean): ModlistFillOutc
 function fetchLines(got: ReturnType<typeof fetch>): string[] {
   return [
     ...(got.got.length
-      ? [`download ${got.got.length} archive(s) into ${got.downloads}: ${names(got.got)}`]
+      ? [`download ${plural(got.got.length, 'archive')} into ${got.downloads}: ${names(got.got)}`]
       : []),
     ...(got.opened
       ? ['open the pages of the files that you get yourself in the browser, 10 at most']
@@ -474,7 +475,7 @@ export function listReads(world: World): Scripts {
         value: { lists, deleted: world.deleted },
         text: lists.map((one) => one.name === null
           ? `${one.id}: cannot be read: ${one.problem}`
-          : `${one.id}: ${one.name}, ${one.mods} Mods`).join('\n'),
+          : `${one.id}: ${one.name}, ${plural(one.mods, 'mod')}`).join('\n'),
         exit: 0,
       }
     },
@@ -492,7 +493,7 @@ export function listReads(world: World): Scripts {
             : ['fnv'],
           mods: list.mods.map(listed),
         },
-        text: `${list.name}: ${list.mods.length} Mods`,
+        text: `${list.name}: ${plural(list.mods.length, 'mod')}`,
         exit: 0,
       }
     },
@@ -524,7 +525,7 @@ export function listReads(world: World): Scripts {
           counts,
           mods,
         },
-        text: `the Profile \`${lists.name}\` has ${counts.present} of the Mods of \`${list.id}\` and lacks ${counts.missing}`,
+        text: `the Profile \`${lists.name}\` has ${counts.present} of the mods of \`${list.id}\` and lacks ${counts.missing}`,
         exit: counts.missing ? 1 : 0,
       }
     },
@@ -569,7 +570,7 @@ export function listChanges(world: World): Changes {
   return {
     modlist_delete({ list: id }) {
       if (LISTS.some((one) => one.id === id)) return refused(`Raul carries the list \`${id}\` itself, so it is not deleted`)
-      if (!world.collections.includes(id)) return refused(`no Mod list is called \`${id}\``)
+      if (!world.collections.includes(id)) return refused(`no mod list is called \`${id}\``)
       return {
         changes: [
           `delete the saved list \`${id}\``,
@@ -591,10 +592,10 @@ export function listChanges(world: World): Changes {
       }
     },
     modlist_restore({ list: id }) {
-      if (!world.deleted.includes(id)) return refused(`no Mod list is called \`${id}\``)
-      if (world.collections.includes(id)) return refused(`there is a list called \`${id}\` again, so the deleted one is not put back`)
+      if (!world.deleted.includes(id)) return refused(`no mod list is called \`${id}\``)
+      if (world.collections.includes(id)) return refused(`there is a list called \`${id}\` again, so the deleted one is not restored`)
       return {
-        changes: [`put the deleted list \`${id}\` back`],
+        changes: [`restore the deleted list \`${id}\``],
         make: () => {
           world.deleted = without(world.deleted, id)
           world.collections.push(id)
@@ -651,7 +652,7 @@ export function listChanges(world: World): Changes {
       const mod = request.mod
         ? list.mods.find((one) => one.id === request.mod)
         : undefined
-      if (request.mod && !mod) return refused(`the list has no Mod \`${request.mod}\``)
+      if (request.mod && !mod) return refused(`the list has no mod \`${request.mod}\``)
       if (mod?.asks && !archiveOf(at, mod)) {
         return refused(`the archive of \`${mod.name}\` is not in ${at.folder}/downloads, so its questions cannot be read. \`raul modlist fetch ${list.id}\` says where it comes from`)
       }
@@ -723,7 +724,7 @@ export function listChanges(world: World): Changes {
       return {
         lines: fetchLines(value),
         value,
-        text: `${value.got.length} archive(s) came, ${value.by_hand.length} you get yourself`,
+        text: `${plural(value.got.length, 'archive')} came, ${plural(value.by_hand.length, 'file')} for you to get`,
         exit: value.by_hand.length ? 1 : 0,
       }
     }, {
@@ -737,7 +738,7 @@ export function listChanges(world: World): Changes {
       const folders = ['/home/you/Downloads']
       return {
         lines: got.length
-          ? [`copy the ${got.length} file(s) that are missing into ${at.folder}/downloads as they come into ${folders.join()}`]
+          ? [`copy ${plural(got.length, 'missing file')} into ${at.folder}/downloads as they come into ${folders.join()}`]
           : [],
         value: {
           list: list.id,
@@ -748,7 +749,9 @@ export function listChanges(world: World): Changes {
           refused: [],
           waiting: [],
         },
-        text: `${got.length} archive(s) were taken over`,
+        text: `${plural(got.length, 'archive')} ${got.length === 1
+          ? 'was'
+          : 'were'} copied`,
       }
     }, {
       undo: false,
@@ -763,7 +766,7 @@ export function listChanges(world: World): Changes {
           ...planned(installed),
         ],
         value: { fetched, installed },
-        text: `${installed.went_in.length} Mod(s) went into the Profile \`${installed.profile}\``,
+        text: `${plural(installed.went_in.length, 'mod')} went into the Profile \`${installed.profile}\``,
         exit: installed.waiting.length || installed.missing.length
           ? 1
           : 0,
@@ -789,7 +792,7 @@ export function listChanges(world: World): Changes {
       return {
         lines: planned(value),
         value,
-        text: `${value.went_in.length} Mod(s) went into the Profile \`${value.profile}\``,
+        text: `${plural(value.went_in.length, 'mod')} went into the Profile \`${value.profile}\``,
         exit: value.waiting.length || value.missing.length
           ? 1
           : 0,
@@ -803,7 +806,7 @@ export function listChanges(world: World): Changes {
       for (const one of turned) one.on = !off
       return {
         lines: turned.length
-          ? [`switch ${turned.length} Mod(s) of \`${list.id}\` ${off ? 'off' : 'on'} in the Profile \`${lists.name}\`: ${names(turned)}`]
+          ? [`${off ? 'disable' : 'enable'} ${plural(turned.length, 'mod')} of \`${list.id}\` in the Profile \`${lists.name}\`: ${names(turned)}`]
           : [],
         value: {
           list: list.id,
@@ -813,7 +816,9 @@ export function listChanges(world: World): Changes {
           kept_off: [],
           present: list.mods.filter((mod) => has(lists, mod)).length,
         },
-        text: `done: ${turned.length} Mod(s) are ${off ? 'off' : 'on'}`,
+        text: `done: ${plural(turned.length, 'mod')} ${turned.length === 1
+          ? 'is'
+          : 'are'} ${off ? 'disabled' : 'enabled'}`,
       }
     }),
     modlist_export(request) {
@@ -826,7 +831,7 @@ export function listChanges(world: World): Changes {
       const name = request.name ?? lists.name
       return {
         changes: request.output
-          ? [`write the list \`${name}\` with ${mods.length} Mod(s) into ${request.output}`]
+          ? [`write the list \`${name}\` with ${plural(mods.length, 'mod')} into ${request.output}`]
           : [],
         make: () => {
           if (request.output) world.written.push(request.output)

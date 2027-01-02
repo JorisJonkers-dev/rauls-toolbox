@@ -56,18 +56,18 @@ fn a_pinned_tool_is_fetched_once_and_run_with_its_checksum() {
     let request = json!({"tool": "pinned", "lock": lock});
     let run = json!({"tool": "pinned", "lock": lock, "args": ["--version"]});
     let Outcome::Failed(why) = world.run(&["tools", "run"], run.clone()) else {
-        panic!("it is not fetched")
+        panic!("the run did not fail")
     };
-    assert_eq!(why.summary, "pinned 2 is not fetched yet");
+    assert_eq!(why.summary, "pinned 2 is not downloaded yet");
     assert_eq!(offered(&why, &lock), "raul tools fetch --lock LOCK pinned");
     let plan = world.plan(fetch, request.clone());
     assert_eq!(
         plan.changes,
-        ["fetch pinned 2 from https://example.test/pinned"]
+        ["download pinned 2 from https://example.test/pinned"]
     );
     let done = world.ok(fetch, request.clone());
     assert!(
-        done.text.starts_with("fetched: pinned 2 is at "),
+        done.text.starts_with("downloaded: pinned 2 is at "),
         "{}",
         done.text
     );
@@ -177,7 +177,7 @@ fn the_tools_of_raul_itself_are_listed_and_an_unknown_one_is_refused() {
     let listed = world.ok(&["tools", "list"], json!({}));
     assert!(listed.text.contains("loot-rs"), "{}", listed.text);
     let why = world.refused(&["tools", "fetch"], json!({"tool": "loot-rs"}));
-    assert!(why.contains("is not fetched"), "{why}");
+    assert!(why.contains("is not downloaded"), "{why}");
     let why = world.refused(&["tools", "fetch"], json!({"tool": "nope"}));
     assert!(why.contains("pins no tool called `nope`"), "{why}");
     let why = world.refused(&["tools", "list"], json!({"instance": "nope"}));

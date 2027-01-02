@@ -120,7 +120,7 @@ fn backup_refusal(e: BackupError) -> Refusal {
         BackupError::Failed(why) => refusal("failed", why),
         BackupError::Corrupt(why) => refusal(
             "unreadable",
-            format!("the saved snapshot does not match its record: {why}"),
+            format!("the saved backup does not match its record: {why}"),
         ),
     }
 }
@@ -597,7 +597,7 @@ pub fn discard(instance: &NvmodInstance, profile: &str, now: i64) -> Result<Plan
     let Some(current) = store.current_version() else {
         return Err(refusal(
             "no_version",
-            "The profile is not on a saved version, so there is nothing to go back to.",
+            "The profile is not on a saved version, so there are no changes to discard.",
         ));
     };
     revert(instance, profile, &current.id.clone(), now)
@@ -873,7 +873,7 @@ impl ProfileVersions {
         self.store()?.current_version().cloned().ok_or_else(|| {
             refusal(
                 "no_version",
-                "The profile is not on a saved version, so there is nothing to go back to.",
+                "The profile is not on a saved version, so there are no changes to discard.",
             )
         })
     }

@@ -69,13 +69,13 @@ pub fn keep_answers(path: &Path, answers: &Answers) -> std::io::Result<()> {
 pub fn read(instance: &NvmodInstance, name: &str) -> Result<(String, AnswersFile), String> {
     let folder = find_ci(&instance.root.join("mods"), name)
         .filter(|p| p.is_dir())
-        .ok_or_else(|| format!("there is no Mod folder `{name}` in the Instance"))?;
+        .ok_or_else(|| format!("there is no mod folder `{name}` in the Instance"))?;
     let folder_name = folder
         .file_name()
         .map_or_default(|n| n.to_string_lossy().into_owned());
     let path = folder.join(ANSWERS_PATH);
     let text = fs::read_to_string(&path).map_err(|_| {
-        format!("`{folder_name}` has no saved FOMOD answers ({ANSWERS_PATH}); install it again from its archive")
+        format!("`{folder_name}` has no saved FOMOD answers ({ANSWERS_PATH}); reinstall it from its archive")
     })?;
     let file: AnswersFile = serde_json::from_str(&text)
         .map_err(|e| format!("{}: not a FOMOD answers file: {e}", path.display()))?;

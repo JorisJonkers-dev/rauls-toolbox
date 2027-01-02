@@ -137,7 +137,7 @@ impl Scope {
         let mods = &self.list.mods;
         mods.iter().find(|entry| entry.id == id).ok_or_else(|| {
             refused(format!(
-                "the list `{}` has no Mod `{id}`; `raul modlist show {} --json` has the id of each one",
+                "the list `{}` has no mod `{id}`; `raul modlist show {} --json` has the id of each one",
                 self.list.id, self.called
             ))
         })

@@ -45,7 +45,7 @@ pub(crate) fn read_pins(
     let path = pins_path(instance, profile);
     let refuse = |why: String| {
         Error::Refused(format!(
-            "{}: {why}; which snapshots are pinned is not known, so nothing was changed (repair the file, or delete it and pin again what you want to keep: with nothing pinned, the next prune can remove a snapshot that was pinned)",
+            "{}: {why}; which backups are pinned is not known, so nothing was changed (repair the file, or delete it and pin again what you want to keep: with nothing pinned, the next prune can remove a backup that was pinned)",
             path.display()
         ))
     };
@@ -85,7 +85,7 @@ pub fn pin(instance: &NvmodInstance, profile: &str, id: &str) -> Result<(), Erro
     let dir = backups_dir(instance, profile).join(id);
     if !dir.is_dir() || read_manifest(&dir).is_err() {
         return Err(Error::Refused(format!(
-            "`{id}` is not a snapshot of profile `{profile}`"
+            "`{id}` is not a backup of profile `{profile}`"
         )));
     }
     let mut ids = read_pins(instance, profile)?;
@@ -115,12 +115,12 @@ pub fn unpin(instance: &NvmodInstance, profile: &str, id: &str) -> Result<(), Er
 /// when the folder cannot be removed.
 pub fn remove(instance: &NvmodInstance, profile: &str, id: &str) -> Result<(), Error> {
     if read_pins(instance, profile)?.contains(id) {
-        return Err(Error::Refused(format!("snapshot `{id}` is pinned")));
+        return Err(Error::Refused(format!("backup `{id}` is pinned")));
     }
     let dir = backups_dir(instance, profile).join(id);
     if id.is_empty() || id.contains(['/', '\\']) || id.starts_with('.') || !dir.is_dir() {
         return Err(Error::Refused(format!(
-            "`{id}` is not a snapshot of profile `{profile}`"
+            "`{id}` is not a backup of profile `{profile}`"
         )));
     }
     fs::remove_dir_all(&dir).map_err(|e| Error::Failed(io(&dir, &e)))
@@ -168,7 +168,7 @@ mod scratch_tests {
         for id in ["missing", "no-manifest"] {
             let error = pin(&s.instance, "Default", id).unwrap_err();
             assert!(
-                matches!(&error, Error::Refused(why) if why.contains("is not a snapshot")),
+                matches!(&error, Error::Refused(why) if why.contains("is not a backup")),
                 "{id}"
             );
         }

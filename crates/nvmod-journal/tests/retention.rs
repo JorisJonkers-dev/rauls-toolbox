@@ -272,7 +272,7 @@ fn restore_to_a_removed_change_is_refused_in_plain_words() {
     assert_eq!(
         refused,
         RollbackError::Refused(format!(
-            "journal `{old}` is no longer kept and cannot be rolled back: a change older than 14 days is \
+            "journal `{old}` is no longer kept and cannot be undone: a change older than 14 days is \
              removed with its trash, except the newest 20 of a Profile that exists"
         ))
     );
@@ -316,7 +316,7 @@ fn rollback_with_every_change_removed_has_nothing_to_roll_back() {
 
     assert_eq!(
         rollback(&s.instance).unwrap_err(),
-        RollbackError::Refused("there is no install to roll back".to_owned())
+        RollbackError::Refused("there is no install to undo".to_owned())
     );
 }
 

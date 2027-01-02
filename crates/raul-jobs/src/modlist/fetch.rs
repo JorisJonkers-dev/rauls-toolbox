@@ -31,7 +31,7 @@ pub struct FetchRequest {
     pub profile: Option<String>,
     /// Another downloads folder than `downloads` of the Instance.
     pub downloads: Option<PathBuf>,
-    /// Only the archive of this Mod of the list, by its id.
+    /// Only the archive of this mod of the list, by its id.
     pub only: Option<String>,
     /// Open the pages of the files that you get yourself in the browser.
     pub open: bool,
@@ -77,8 +77,8 @@ fn verdict(done: &ListFetched) -> Verdict {
 pub(super) fn fetch(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     let spec = with_list(JobSpec::of::<FetchRequest, ListFetched>(
         &["modlist", "fetch"],
-        "Get the archives that a Profile lacks of a Mod list.",
-        "Gets the archives of the Mods that a list names and a Profile lacks, and installs nothing. Raul downloads a file \
+        "Download the archives that a Profile lacks of a mod list.",
+        "Downloads the archives of the mods that a list names and a Profile lacks, and installs nothing. Raul downloads a file \
          from an address that the list names with its checksum, and from Nexus Mods when you saved an API key (`raul \
          account nexus-key set`) and your account has Premium. For every other file it names the page; --open opens those \
          pages in the browser, 10 at a time. A file gets its name in the downloads folder only when it is whole and \
@@ -118,8 +118,15 @@ pub(super) fn fetch(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
             };
             if cancel.is_cancelled() {
                 let came = fetched.got.len();
-                let said =
-                    format!("stopped; {came} file(s) came and stay, and the same command goes on");
+                let verb = if came == 1 {
+                    "came and stays"
+                } else {
+                    "came and stay"
+                };
+                let said = format!(
+                    "stopped; {} {verb}, and the same command goes on",
+                    crate::instance::plural(came, "file")
+                );
                 progress.report(&Event::new(said, 0, 0));
                 return Outcome::Cancelled;
             }

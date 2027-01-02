@@ -32,14 +32,14 @@ use super::todo::{How, Step, Todo, cut_off, lay, look, put_back};
 use crate::env::Env;
 use crate::nvmod::carry;
 
-/// A Mod that went in.
+/// A mod that went in.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct WentIn {
-    /// The name of the Mod in the list.
+    /// The name of the mod in the list.
     pub id: String,
     /// The name of its folder in the Instance.
     pub name: String,
-    /// The Mod list below that brings it, when that is another one than the list itself.
+    /// The mod list below that brings it, when that is another one than the list itself.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub from: Option<String>,
     /// The archive that it came from.
@@ -57,23 +57,23 @@ pub struct Installed {
     pub profile: String,
     /// The downloads folder.
     pub downloads: PathBuf,
-    /// How many Mods of the list the Profile had already.
+    /// How many mods of the list the Profile had already.
     pub present: usize,
-    /// What was put right before the first Mod, one line each.
+    /// What was put right before the first mod, one line each.
     pub first: Vec<String>,
-    /// The Mods that went in, in this order.
+    /// The mods that went in, in this order.
     pub went_in: Vec<WentIn>,
-    /// The Mods whose installer asks something that nobody answered.
+    /// The mods whose installer asks something that nobody answered.
     pub waiting: Vec<NotGot>,
-    /// The Mods that could not be installed.
+    /// The mods that could not be installed.
     pub failed: Vec<NotGot>,
-    /// The Mods whose folder is there although the Profile does not list it.
+    /// The mods whose folder is there although the Profile does not list it.
     pub left: Vec<NotGot>,
-    /// The Mods without an archive.
+    /// The mods without an archive.
     pub missing: Vec<NotGot>,
-    /// The Mods that something else makes.
+    /// The mods that something else makes.
     pub elsewhere: Vec<NotGot>,
-    /// What came of putting the Mods into the groups of the list. None when nothing was due.
+    /// What came of putting the mods into the groups of the list. None when nothing was due.
     pub groups: Option<Grouped>,
     /// Whether the Load order was sorted.
     pub sorted: bool,
@@ -124,7 +124,9 @@ pub fn install(
     if matches!(ended, Outcome::Cancelled) {
         let said = match count {
             Some((there, all)) => {
-                format!("stopped; {there} of {all} Mods are in, and the same command goes on")
+                let verb = if there == 1 { "is" } else { "are" };
+                let all = crate::instance::plural(all, "mod");
+                format!("stopped; {there} of {all} {verb} in, and the same command goes on")
             }
             None => "stopped; the same command goes on".to_owned(),
         };
@@ -280,7 +282,7 @@ impl Run<'_> {
             if *off {
                 completed!(self.switch_off(name, progress, cancel));
                 done.first.push(format!(
-                    "the Mod `{name}` is switched off, as the list says"
+                    "the mod `{name}` is switched off, as the list says"
                 ));
             }
             kept!(self.known.is_in());
@@ -299,7 +301,7 @@ impl Run<'_> {
         match change(root, profile, Change::Disable { mods }, progress, cancel) {
             // The next run knows that this is what is left, so this one goes no further.
             Outcome::Failed(why) => Outcome::Failed(failed(format!(
-                "the Mod `{name}` is in, and it could not be switched off as the list says: {}. The same command goes on",
+                "the mod `{name}` is in, and it could not be switched off as the list says: {}. The same command goes on",
                 why.summary
             ))),
             ended => ended,
@@ -364,7 +366,7 @@ impl Run<'_> {
                 // A Mod that is half there is put back by the next run. Another change on top of it would be in the way.
                 if completed!(cut_off(&self.scope.root, progress, cancel)).is_some() {
                     return Outcome::Failed(failed(format!(
-                        "the install of `{}` failed: {}. The same command puts it back first and goes on",
+                        "the install of `{}` failed: {}. The same command undoes that first and then goes on",
                         step.name, why.summary
                     )));
                 }
@@ -439,7 +441,7 @@ impl Run<'_> {
                     Outcome::Failed(why) => {
                         done.unfinished = true;
                         done.remarks.push(format!(
-                            "the Mods are not in the groups of the list: {}",
+                            "the mods are not in the groups of the list: {}",
                             why.summary
                         ));
                     }

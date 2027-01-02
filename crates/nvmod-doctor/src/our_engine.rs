@@ -52,7 +52,7 @@ pub struct Standing {
     pub settings: Vec<String>,
     /// The rows of the feature catalogue of the engine that the verdict hangs on.
     pub rows: Vec<String>,
-    /// The public page that says what the Mod does.
+    /// The public page that says what the mod does.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub source: Option<String>,
     /// How sure that is.
@@ -117,8 +117,8 @@ impl OurEngineReport {
         let mut parts = Vec::new();
         if !only.is_empty() {
             let who = match only.len() {
-                1 => "1 Mod or tool of this Profile works".to_owned(),
-                many => format!("{many} Mods and tools of this Profile work"),
+                1 => "1 mod or tool of this Profile works".to_owned(),
+                many => format!("{many} mods and tools of this Profile work"),
             };
             parts.push(format!(
                 "{who} only with the original game: {}",
@@ -191,7 +191,7 @@ impl Standing {
     fn line(&self) -> String {
         let place = match (&self.in_mod, self.place) {
             (Some(name), _) if *name == self.name => String::new(),
-            (Some(name), _) => format!(" (in the Mod {name})"),
+            (Some(name), _) => format!(" (in the mod {name})"),
             (None, "game") => " (in the copy of the game)".to_owned(),
             (None, _) => " (in Overwrite)".to_owned(),
         };

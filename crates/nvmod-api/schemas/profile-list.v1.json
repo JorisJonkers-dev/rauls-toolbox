@@ -47,13 +47,13 @@
           "type": "boolean"
         },
         "mods_enabled": {
-          "description": "Mods listed and enabled in `modlist.txt` (separators and foreign entries are not counted).",
+          "description": "Mods listed and enabled in `modlist.txt` (groups and foreign entries are not counted).",
           "type": "integer",
           "format": "uint",
           "minimum": 0
         },
         "mods_total": {
-          "description": "Mods listed in `modlist.txt`, enabled or not (separators and foreign entries are not counted).",
+          "description": "Mods listed in `modlist.txt`, enabled or not (groups and foreign entries are not counted).",
           "type": "integer",
           "format": "uint",
           "minimum": 0

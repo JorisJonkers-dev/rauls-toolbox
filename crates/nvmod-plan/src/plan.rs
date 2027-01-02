@@ -69,16 +69,18 @@ impl StagingAction {
     pub fn describe(&self, profile: &str) -> String {
         match self {
             StagingAction::Build => {
-                format!("build the Staging tree of profile `{profile}` (none yet)")
+                format!("prepare the mods of profile `{profile}` (not prepared yet)")
             }
             StagingAction::Rebuild { reason } => {
-                format!("rebuild the Staging tree of profile `{profile}` ({reason})")
+                format!("prepare the mods of profile `{profile}` again ({reason})")
             }
             StagingAction::Current => {
-                format!("keep the Staging tree of profile `{profile}` (newer than its inputs)")
+                format!(
+                    "keep the prepared mods of profile `{profile}` (newer than what they were made from)"
+                )
             }
             StagingAction::Skipped => {
-                format!("leave the Staging tree of profile `{profile}` as it is (--no-stage)")
+                format!("leave the prepared mods of profile `{profile}` as they are (--no-stage)")
             }
         }
     }
@@ -302,7 +304,7 @@ fn plan_game(req: &Request) -> Result<RunPlan, String> {
     if via_proton {
         proton_env(req, &mut env, game_number(req.instance));
         notes.push(format!(
-            "the game reads the base copy's Data folder; the staged Data folder is {} (NVMOD_DATA_DIR), and binding it as the game's Data waits for the overlay backend behind the Deploy design",
+            "the game reads the base copy's Data folder; the prepared Data folder is {} (NVMOD_DATA_DIR), and binding it as the game's Data waits for the overlay backend behind the Deploy design",
             data.display()
         ));
     }
@@ -351,7 +353,7 @@ fn plan_nv_rs(req: &Request) -> Result<RunPlan, String> {
             staging: StagingAction::Current,
             native: None,
             notes: vec![
-                "nv-rs starts with the staged Data folder; no executable is copied".to_owned(),
+                "nv-rs starts with the prepared Data folder; no executable is copied".to_owned(),
             ],
         });
     }
@@ -397,7 +399,7 @@ fn plan_nv_rs(req: &Request) -> Result<RunPlan, String> {
             viewer,
         }),
         notes: vec![
-            "nv-rs starts natively from the run folder: its Data is the staged tree, its FalloutNV.exe a link to the base copy's; no game file is copied and the Steam folder is not touched".to_owned(),
+            "nv-rs starts natively from the run folder: its Data is the prepared folder, its FalloutNV.exe a link to the base copy's; no game file is copied and the Steam folder is not touched".to_owned(),
             "the profile's INIs, plugins.txt and loadorder.txt are placed in the run folder's user data; plugin order comes from file times, which `raul sort` sets".to_owned(),
         ],
     })
@@ -455,7 +457,7 @@ fn plan_program(req: &Request, kind: &'static str, entry: &Executable) -> Result
             .unwrap_or_else(|| game_number(req.instance));
         proton_env(req, &mut env, number);
         notes.push(
-            "a Windows program: it runs through Proton; `%DATA%` in its arguments is the staged Data folder as Wine names it"
+            "a Windows program: it runs through Proton; `%DATA%` in its arguments is the prepared Data folder as Wine names it"
                 .to_owned(),
         );
         let mut args = vec!["run".to_owned(), binary.to_string_lossy().into_owned()];
@@ -504,7 +506,7 @@ impl RunPlan {
         let c = &self.command;
         let mut lines = vec![format!("run `{}` ({})", self.entry, self.kind)];
         lines.push(format!(
-            "  staging: {}",
+            "  mods: {}",
             self.staging.describe(&profile_of(self))
         ));
         lines.push(format!("  data: {}", self.data_dir.display()));
@@ -598,7 +600,7 @@ pub fn plan_staging(
                 .display()
                 .to_string();
             return StagingAction::Rebuild {
-                reason: format!("{name} changed after the tree was built"),
+                reason: format!("{name} changed after the mods were prepared"),
             };
         }
     }
@@ -639,7 +641,7 @@ mod tests {
         assert_eq!(
             action(),
             StagingAction::Rebuild {
-                reason: "asset-rules.toml changed after the tree was built".to_owned()
+                reason: "asset-rules.toml changed after the mods were prepared".to_owned()
             }
         );
     }

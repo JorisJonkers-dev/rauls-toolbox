@@ -155,7 +155,7 @@ impl Acquire<'_> {
     pub fn fetch(&self, entry: &ToolEntry) -> Result<Acquired, AcquireError> {
         if entry.kind == Kind::Linked {
             return Err(AcquireError::Refused(format!(
-                "{} is linked into nvmod, not fetched",
+                "{} is linked into nvmod, not downloaded",
                 entry.name
             )));
         }

@@ -273,7 +273,7 @@ export function raulChanges(world: World): Changes {
           `start the game with \`${engine}\` and the Profile \`${lists.name}\``,
         ],
         steps: [
-          'Building the Staging tree',
+          'Preparing the mods',
           'Starting the game',
           ...Array.from<string>({ length: 6 }).fill('The game is running'),
         ],

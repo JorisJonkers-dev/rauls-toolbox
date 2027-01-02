@@ -89,8 +89,8 @@ pub fn describe(step: &Step, request: &Request) -> String {
         Step::Profile => "make the first profile".to_owned(),
         Step::Target => "make nv-rs the target of the Instance".to_owned(),
         Step::Ttw => "install Tale of Two Wastelands".to_owned(),
-        Step::Mod(_) => format!("install the Mod {}", &step.id()["mod:".len()..]),
-        Step::Stage => "build the Staging tree".to_owned(),
+        Step::Mod(_) => format!("install the mod {}", &step.id()["mod:".len()..]),
+        Step::Stage => "prepare the mods of the Profile".to_owned(),
         Step::Sort => {
             "compute the Load order with loot-rs, write it and stamp the plugin file times"
                 .to_owned()
@@ -186,7 +186,8 @@ fn plan_event(
     events.put(
         json!({"event": "plan", "dry_run": dry, "resume": resume, "instance": request.instance, "steps": steps}),
         format!(
-            "raul setup: {total} step(s){}",
+            "raul setup: {}{}",
+            nvmod_instance::plural(total, "step"),
             if dry { " (dry run: nothing is written)" } else { "" }
         ),
     );

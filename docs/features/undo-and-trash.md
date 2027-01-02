@@ -3,7 +3,7 @@
 Summary: undo the last change to an Instance with `raul instance undo`, and see or empty the trash that makes undo possible.
 
 A command that changes an Instance first writes a journal entry and moves what it removes or replaces into `.nvmod/trash`
-of the Instance, so that `raul instance undo` can put it back. The trash is kept for a limited time. `raul instance trash`
+of the Instance, so that `raul instance undo` can restore it. The trash is kept for a limited time. `raul instance trash`
 shows how big it is and what is due to go.
 
 ## State
@@ -15,7 +15,7 @@ done again; no command offers those.
 ## How to use it
 
 ```sh
-raul mods remove "Road Pack"                          # a change: the Mod folder goes to the trash
+raul mods remove "Road Pack"                          # a change: the mod folder goes to the trash
 raul instance undo --dry-run                          # say which change it would undo
 raul instance undo                                    # undo it; run again to undo the one before
 raul instance trash                                   # size of the trash and what a pass would remove
@@ -31,25 +31,25 @@ something shows what it would do and asks `Go on? [y/N]`; `--yes` does not ask, 
 - A change writes `.nvmod/journal/<id>/journal.json` and a copy of the profile files it will change. What it removes goes
   to `.nvmod/trash/<id>/`. The change is marked `complete` when it ends.
 - `raul instance undo` takes the newest entry that is not `rolled-back` and not a sweep, and undoes it. Its plan names the
-  change and when it was made. Run it again to go back one more change. A pick is not in the journal; take it back with
+  change and when it was made. Run it again to undo one more change. A pick is not in the journal; remove it with
   `raul picks clear` ([Asset groups and picks](asset-groups-and-picks.md)).
-- An undo covers installs, sorts, `mods` and `plugins` changes, Mod removals and renames, Profile copy, rename and delete,
+- An undo covers installs, sorts, `mods` and `plugins` changes, mod removals and renames, Profile copy, rename and delete,
   Overwrite changes and the migration of an old Instance file to the current schema. What each kind
-  restores differs: a sort restores only the two plugin lists and the Staging tree, an install removes the Mod and
+  restores differs: a sort restores only the two plugin lists and the prepared mods, an install removes the mod and
   restores the lists, a Profile change undoes its recorded file moves.
 - An undo removes only what the change itself made. When a change ends, the size and time of every file that it made go to
   `.nvmod/journal/<id>/made.json`. A file that was added or changed since goes to `.nvmod/trash/<id>/undone/`, under the path
-  that it had, and is named in the answer. The same holds for files that a program wrote into the first Staging tree. A
+  that it had, and is named in the answer. The same holds for files that a program wrote into prepared mods that the change made for the first time. A
   change that was cut off, and one of an older version, has no such list: all that it made goes to the trash.
 - `raul mods overwrite sweep` writes an entry but is never undone, so that what a program wrote is not lost
   (see [the Overwrite folder](overwrite-folder.md)).
-- The text line says what was undone for each kind: an install names the Mod it removed; a Mods change, Mod change, sort,
+- The text line says what was undone for each kind: an install names the mod it removed; a mods change, mod change, sort,
   plugins change, Profile change or migration says so, with the Profile where there is one. `--json` prints the entry's
-  kind, Mod and Profile, and `kept`: the paths of the files that it did not remove.
+  kind, mod and Profile, and `kept`: the paths of the files that it did not remove.
 - Before the first step an undo checks the whole entry. A kind that this version does not know (a newer one made it), and
-  a Mod name, Profile name or path that is not inside the Instance, refuse the undo and change nothing.
-- When you made a Mod of the same name again after a removal, the undo stops and names both. The old Mod stays in the
-  trash and the entry stays undoable: move or rename the new Mod and undo again.
+  a mod name, Profile name or path that is not inside the Instance, refuse the undo and change nothing.
+- When you made a mod of the same name again after a removal, the undo stops and names both. The old mod stays in the
+  trash and the entry stays undoable: move or rename the new mod and undo again.
 - An entry whose `journal.json` cannot be read stops the undo (exit 4), because an older change is never undone
   across one that is unknown. An entry folder without that file is a change that was cut off before it began; it is
   passed over.
@@ -67,13 +67,13 @@ something shows what it would do and asks `Go on? [y/N]`; `--yes` does not ask, 
   runs the pass now; `--keep` and `--days` set the numbers for this run only. `trash empty` removes every trash folder
   and, for each Profile, the journal entries up to the newest one that has files in the trash, because an older entry
   cannot be undone across a change whose files are gone. `--keep` or `--days` with `empty` is a usage error (exit 5).
-- Rolling back a change that the pass already removed is refused, and the message says how long changes are kept.
+- Undoing a change that the pass already removed is refused, and the message says how long changes are kept.
 
 ## Limits and known faults
 
-- A removed Staging tree is counted at the size of its files, but it is made of hard links, so emptying the trash frees
+- Removed prepared mods are counted at the size of their files, but they are made of hard links, so emptying the trash frees
   less than the report says.
-- The journal does not hold Mod files, saves or the base copy; undo covers what the change touched. Snapshots of the lists
+- The journal does not hold mod files, saves or the base copy; undo covers what the change touched. Backups of the lists
   and saves are [Backups](backups.md).
 - `redo` exists in the library as a mark only; it restores nothing.
 

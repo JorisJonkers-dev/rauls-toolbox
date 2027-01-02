@@ -2,7 +2,7 @@
 
 Summary: make an Instance from a game copy, then make, list, copy, rename, delete and select its Profiles, and choose what it runs on.
 
-An Instance is one managed set of Mods for one base copy of the game, New Vegas or Fallout 3. A Profile is one selection and order of those Mods,
+An Instance is one managed set of mods for one base copy of the game, New Vegas or Fallout 3. A Profile is one selection and order of those mods,
 with its own plugin lists. `raul instance init` makes the Instance and `raul profile` makes and manages the Profiles. The
 base copy is only read. `raul engine use` chooses the engine that plays it ([Run the game](launch-and-run.md)).
 
@@ -21,9 +21,9 @@ raul profile copy Default Testing --with-saves   # copy the lists and INIs
 raul profile list                                # counts and switches; * marks the active Profile
 raul profile rename Testing Playthrough          # not the active Profile
 raul profile select Playthrough
-raul profile delete Default                      # to the trash; one undo brings it back
+raul profile delete Default                      # to the trash; one undo restores it
 raul profile set local-saves on                  # a switch: local-saves, local-settings or archive-invalidation
-raul profile stage                               # build the Staging tree; see the page on staging
+raul profile stage                               # prepare the mods; see the page on preparing them
 ```
 
 The settings of Raul (`config.toml`) name the Instances and say which one is the current one. `instance init` writes both:
@@ -64,18 +64,18 @@ has.
   base copy's masters that are present, all active: the main file of the game and its DLC. A name must be usable as a folder name on every system: no `\ / : * ?
   " < > |`, no control character, no leading or trailing blank, no trailing dot, no Windows device name. A name the Instance
   already has is refused, by `raul profile create` before the question.
-- `copy` copies the lists and INIs; `--with-saves` adds `saves/`. It never copies Mods. A link or special file in a
-  Profile folder refuses the copy. `rename` moves the folder and rewrites the name in `profile.json`; a Staging tree it
-  had is built again. `delete` moves the folder to `.nvmod/trash/<id>/profiles/<name>`. All three are journaled and undone
+- `copy` copies the lists and INIs; `--with-saves` adds `saves/`. It never copies mods. A link or special file in a
+  Profile folder refuses the copy. `rename` moves the folder and rewrites the name in
+  `profile.json`; the prepared mods it had are prepared again. `delete` moves the folder to `.nvmod/trash/<id>/profiles/<name>`. All three are journaled and undone
   by `raul instance undo` ([Undo and the trash](undo-and-trash.md)); a deleted Profile is kept 14 days. `raul` says so after
   the change.
 - `rename` and `delete` refuse the selected Profile ("select another profile first") and a Profile whose files are placed
-  in a Wine prefix (run `raul profile finish` first). A change that is not a dry run is refused while the game or Mod
+  in a Wine prefix (run `raul profile finish` first). A change that is not a dry run is refused while the game or mod
   Organizer 2 runs. `select` accepts the one Profile that matches ignoring case. `raul profile select` asks nothing when
   the Profile is the active one already.
 - `set` records one of the three switches in the `settings.ini` of the Profile. The launch of the game applies it
   ([Profile launch](profile-launch.md)). Setting a switch to what it is already changes nothing.
-- `list` shows, per Profile, the Mods enabled and listed, the active and listed Plugins, and the three switches.
+- `list` shows, per Profile, the mods enabled and listed, the active and listed Plugins, and the three switches.
 - Opening an Instance whose file has an older schema migrates it on disk and backs the old file up under the journal, so
   `raul instance undo` restores it byte for byte. A file of a newer schema is refused.
 - Exit codes: 0 done, 2 refused, 4 a step failed and was rolled back, or the answer to the question was no, 5 command
@@ -84,7 +84,7 @@ has.
 ## Limits and known faults
 
 - Storefront markers are unverified against every edition of the game copy (a comment in `storefront.rs`).
-- `copy` never takes the Mods, only the Profile's own files.
+- `copy` never takes the mods, only the Profile's own files.
 
 ## Where it lives
 

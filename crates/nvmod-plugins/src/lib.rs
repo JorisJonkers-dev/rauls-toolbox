@@ -45,7 +45,7 @@ fn refuse<T>(why: impl Into<String>) -> Result<T, PluginsError> {
 pub struct MasterRow {
     /// The master's file name as the header spells it.
     pub name: String,
-    /// A Mod or the base copy provides the file.
+    /// A mod or the base copy provides the file.
     pub present: bool,
     /// The master is listed active in the profile.
     pub active: bool,
@@ -64,9 +64,9 @@ pub struct PluginRow {
     pub locked: Option<usize>,
     /// A forced primary plugin: always first, not movable.
     pub forced: bool,
-    /// A Mod or the base copy provides the file.
+    /// A mod or the base copy provides the file.
     pub installed: bool,
-    /// The Mod (or `Overwrite`, or `the base copy`) whose file wins.
+    /// The mod (or `Overwrite`, or `the base copy`) whose file wins.
     pub provider: Option<String>,
     /// The masters its header declares; empty when it is not installed or its header cannot be read.
     pub masters: Vec<MasterRow>,
@@ -368,14 +368,14 @@ fn enable_one(
             Some(p) => p.spelling.rsplit('/').next().unwrap_or(name).to_owned(),
             None => {
                 return refuse(format!(
-                    "`{name}` is not in the Load order and no Mod provides it"
+                    "`{name}` is not in the Load order and no mod provides it"
                 ));
             }
         },
     };
     if !ctx.installed(&canonical) {
         return refuse(format!(
-            "`{canonical}` is not installed (no Mod or base file provides it), so it cannot be enabled"
+            "`{canonical}` is not installed (no mod or base file provides it), so it cannot be enabled"
         ));
     }
     let masters = match ctx.masters(&canonical) {
@@ -398,8 +398,13 @@ fn enable_one(
                 }
             })
             .collect();
+        let (needs, them) = if words.len() == 1 {
+            ("a master that is not active", "it")
+        } else {
+            ("masters that are not active", "them")
+        };
         return refuse(format!(
-            "`{canonical}` needs master(s) that are not active: {}; enable them first or pass --with-masters",
+            "`{canonical}` needs {needs}: {}; enable {them} first or pass --with-masters",
             words.join(", ")
         ));
     }
@@ -537,8 +542,13 @@ fn disable(ctx: &Context, names: &[String], e: &mut Edited) -> Result<(), Plugin
     for name in canon.iter().filter(|n| is_active(&e.order, n)) {
         let dep = dependants(ctx, &e.order, name, &canon);
         if !dep.is_empty() {
+            let (plugins, them) = if dep.len() == 1 {
+                ("the active plugin", "that one")
+            } else {
+                ("the active plugins", "those")
+            };
             return refuse(format!(
-                "`{name}` is a master of active plugin(s) {}; disable those first",
+                "`{name}` is a master of {plugins} {}; disable {them} first",
                 dep.join(", ")
             ));
         }
@@ -585,8 +595,13 @@ fn lock_plugin(
     forced_refusal(&e.order, &canonical, "locked")?;
     let forced = primary_plugins(&e.order).len();
     if position <= forced || position > e.order.len() {
+        let taken = if forced == 1 {
+            "the first place belongs to the forced primary plugin".to_owned()
+        } else {
+            format!("the first {forced} places belong to the forced primary plugins")
+        };
         return refuse(format!(
-            "position {position} is outside {}..={} (the first {forced} place(s) belong to the forced primary plugins)",
+            "position {position} is outside {}..={} ({taken})",
             forced + 1,
             e.order.len()
         ));

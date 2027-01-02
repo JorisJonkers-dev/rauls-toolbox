@@ -94,7 +94,7 @@ impl<'de> Deserialize<'de> for Override {
         };
         if own.fields.contains_key("id") {
             return Err(D::Error::custom(
-                "an override cannot change the `id` of a Mod",
+                "an override cannot change the `id` of a mod",
             ));
         }
         // On a Mod that is nothing but a name: so a misspelt field is found also when the lists below are not there.
@@ -229,11 +229,11 @@ impl Layer {
             .parse()
             .map_err(|e: toml::de::Error| Error::Syntax(e.to_string()))?;
         match table.get("schema").and_then(toml::Value::as_str) {
-            None => return Err(Error::Schema("the Mod list has no `schema` line".into())),
+            None => return Err(Error::Schema("the mod list has no `schema` line".into())),
             Some(SCHEMA) => {}
             Some(other) => {
                 return Err(Error::Schema(format!(
-                    "the Mod list is `{other}` and this raul reads `{SCHEMA}`; update raul or the list"
+                    "the mod list is `{other}` and this raul reads `{SCHEMA}`; update raul or the list"
                 )));
             }
         }
@@ -264,7 +264,7 @@ impl Layer {
         let entries = own + self.groups.len() + self.picks.len() + self.based_on.len();
         if entries > MOST {
             return vec![format!(
-                "the list has {entries} entries, and a Mod list has {MOST} at most"
+                "the list has {entries} entries, and a mod list has {MOST} at most"
             )];
         }
         let mut out = Vec::new();
@@ -287,7 +287,7 @@ impl Layer {
             );
             say(
                 !self.removes.is_empty(),
-                "the list takes Mods out (`removes`) and does not say of which list (`based_on`)",
+                "the list takes mods out (`removes`) and does not say of which list (`based_on`)",
             );
             let is_placed = self.mods.iter().any(|one| one.after.is_some())
                 || self.groups.iter().any(|one| one.after.is_some());
@@ -297,7 +297,7 @@ impl Layer {
             );
             say(
                 !self.overrides.is_empty(),
-                "the list changes Mods (`overrides`) and does not say of which list (`based_on`)",
+                "the list changes mods (`overrides`) and does not say of which list (`based_on`)",
             );
             return out;
         }
@@ -330,7 +330,7 @@ impl Layer {
         {
             if !named.insert(id) {
                 out.push(format!(
-                    "Mod id `{id}` is used twice: a list adds a Mod, changes it or takes it out, and only once"
+                    "Mod id `{id}` is used twice: a list adds a mod, changes it or takes it out, and only once"
                 ));
             }
         }

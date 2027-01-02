@@ -5,8 +5,8 @@ Summary: install an MPI package with `raul ttw install`, in a safe order, with a
 ## What it is
 
 `raul ttw install` installs an installer package (an MPI file, the format of the Tale of Two Wastelands installer) into a
-new Mod, or into a folder that you name: it copies, patches and converts files from game copies and from the package,
-builds archives and runs the post-installation steps. It never writes outside that Mod or folder. How to use it is in
+new mod, or into a folder that you name: it copies, patches and converts files from game copies and from the package,
+builds archives and runs the post-installation steps. It never writes outside that mod or folder. How to use it is in
 [ttw-install.md](ttw-install.md); this page says in which order it works, and what is left after a stop.
 
 ## State
@@ -16,7 +16,7 @@ Built.
 ## How to use it
 
 ```sh
-raul ttw install TTW.mpi                      # into a new Mod of the current Instance
+raul ttw install TTW.mpi                      # into a new mod of the current Instance
 raul ttw install TTW.mpi --folder ~/ttw       # into a new folder
 raul ttw install TTW.mpi --dry-run            # read and check everything, write nothing
 raul ttw install TTW.mpi --resume             # go on with an install that was stopped or that failed

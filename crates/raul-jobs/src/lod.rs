@@ -47,7 +47,7 @@ fn opened(env: &Env, instance: Option<&str>, profile: Option<&str>) -> Result<Pr
     ProfileLod::open(&instance.folder, profile).map_err(Failure::refused)
 }
 
-/// The same, for a job that reads the plugins of the Profile: one without a Staging tree has none to read.
+/// The same, for a job that reads the plugins of the Profile: one without prepared mods has none to read.
 fn opened_staged(
     env: &Env,
     instance: Option<&str>,

@@ -221,17 +221,17 @@ fn plan(
         Change::Enable(names) | Change::Disable(names) => {
             let enable = matches!(change, Change::Enable(_));
             if names.is_empty() {
-                return refuse("name at least one Mod");
+                return refuse("name at least one mod");
             }
             for wanted in names {
                 let i = doc.find(wanted)?;
                 let entry = &parsed.entries[i];
                 if entry.kind == EntryKind::Separator || entry.state == ModState::Foreign {
-                    return refuse(format!("`{}` is not a Mod", entry.name));
+                    return refuse(format!("`{}` is not a mod", entry.name));
                 }
                 if enable && find_ci(mods_dir, &entry.name).is_none() {
                     return refuse(format!(
-                        "the Mod folder of `{}` is not in the Instance, so it cannot be enabled",
+                        "the mod folder of `{}` is not in the Instance, so it cannot be enabled",
                         entry.name
                     ));
                 }
@@ -250,7 +250,7 @@ fn plan(
         Change::Move { name, to } => {
             let from = doc.find(name)?;
             if parsed.entries[from].state == ModState::Foreign {
-                return refuse(format!("`{}` is not a Mod", parsed.entries[from].name));
+                return refuse(format!("`{}` is not a mod", parsed.entries[from].name));
             }
             let count = doc.entries.len();
             // The slot among the entries (0-based, after the entry is taken out) the entry goes to.

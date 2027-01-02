@@ -127,9 +127,9 @@ names_instance!(
 
 fn list_text(report: &ListReport) -> String {
     let mut lines = vec![format!(
-        "the Load order of the Profile `{}`: {} plugin(s), `*` marks an active one",
+        "the Load order of the Profile `{}`: {}, `*` marks an active one",
         report.profile,
-        report.plugins.len()
+        crate::instance::plural(report.plugins.len(), "plugin")
     )];
     for plugin in &report.plugins {
         let mut notes = Vec::new();
@@ -184,8 +184,8 @@ fn edit_shown(report: &EditReport) -> Shown {
     if !report.changed.is_empty() {
         let names = report.changed.join(", ");
         lines.push(match report.action {
-            "enable" => format!("make active in the Profile `{}`: {names}", report.profile),
-            "disable" => format!("make inactive in the Profile `{}`: {names}", report.profile),
+            "enable" => format!("enable in the Profile `{}`: {names}", report.profile),
+            "disable" => format!("disable in the Profile `{}`: {names}", report.profile),
             "move" => format!(
                 "change the place in the Load order of the Profile `{}` of: {names}",
                 report.profile
@@ -215,8 +215,8 @@ fn edit_shown(report: &EditReport) -> Shown {
         });
         if report.stamped > 0 && !report.dry_run {
             lines.push(format!(
-                "the time of {} plugin file(s) was set, to match the Load order",
-                report.stamped
+                "the time of {} was set, to match the Load order",
+                crate::instance::plural(report.stamped, "plugin file")
             ));
         }
     }
@@ -247,7 +247,7 @@ fn change(
 
 const ASKS: &str = "The change writes the plugin lists of the Profile and sets the times of the plugin files to match \
 the Load order. The command shows what it would change and asks first; --yes does not ask and --dry-run only shows. \
-One undo takes the change back.";
+One undo undoes the change.";
 
 fn help(what: &str) -> String {
     format!("{what} {ASKS}")
@@ -258,7 +258,7 @@ fn list(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     let spec = JobSpec::of::<PluginsListRequest, ListReport>(
         &["plugins", "list"],
         "List the plugins of a Profile in the Load order.",
-        "Lists the plugins of a Profile in the order the game loads them, with the Mod each comes from, the plugins \
+        "Lists the plugins of a Profile in the order the game loads them, with the mod each comes from, the plugins \
          it needs that are missing, and the positions that are locked. `*` marks an active plugin. It reads only.",
         PAGE,
     )
@@ -527,7 +527,7 @@ mod tests {
         let lines: Vec<&str> = done.text.lines().collect();
         assert_eq!(
             lines[0],
-            "the Load order of the Profile `Default`: 3 plugin(s), `*` marks an active one"
+            "the Load order of the Profile `Default`: 3 plugins, `*` marks an active one"
         );
         assert!(lines[1].starts_with("   1 * FalloutNV.esm  (always first; "));
         assert!(lines[2].starts_with("   2 * Beta.esp  (") && lines[2].ends_with("from Beta)"));
@@ -542,14 +542,14 @@ mod tests {
         let plan = world.plan(&["plugins", "disable"], request.clone());
         assert_eq!(
             plan.changes,
-            ["make inactive in the Profile `Default`: Alpha.esp"]
+            ["disable in the Profile `Default`: Alpha.esp"]
         );
         let Outcome::Completed(done) = world.apply(&["plugins", "disable"], plan) else {
             panic!("not applied");
         };
         assert_eq!(
             done.text,
-            format!("done: make inactive in the Profile `Default`: Alpha.esp\nundo with `{UNDO}`")
+            format!("done: disable in the Profile `Default`: Alpha.esp\nundo with `{UNDO}`")
         );
         assert_eq!(order(&world)[2], ("Alpha.esp".to_owned(), false));
         let again = world.ok(&["plugins", "disable"], request.clone());
@@ -557,7 +557,7 @@ mod tests {
         let done = world.ok(&["plugins", "enable"], request);
         assert_eq!(
             done.value["changes"][0],
-            "make active in the Profile `Default`: Alpha.esp"
+            "enable in the Profile `Default`: Alpha.esp"
         );
         assert_eq!(order(&world)[2], ("Alpha.esp".to_owned(), true));
         let why = world.refused(&["plugins", "enable"], json!({"plugins": ["Nope.esp"]}));
