@@ -5,11 +5,11 @@
 use nvdata_resolve::FormId;
 use nvsim_core::{Change, Refusal, Start, StoreKey};
 
+use crate::ActorEvent;
 use crate::events::level_reached;
 use crate::levels::Progress;
 use crate::stores::players::PLAYERS;
 use crate::stores::rules::{self, LEVEL_RULES};
-use crate::ActorEvent;
 
 /// The level and the experience of every character that has them, by its body. A character that is as new has no
 /// entry, so a world in which nobody gained experience costs nothing here, in a hash and in a save.
@@ -54,7 +54,11 @@ fn write<E>(change: &mut Change<'_, E>, person: FormId, progress: Progress) {
 ///
 /// Returns [`Refusal::Impossible`] with the reason when this is no character of this game, when the amount is below 0
 /// (no page says what the original does with one), and when the experience would overflow. Nothing is changed then.
-pub fn give_experience<E>(change: &mut Change<'_, E>, person: FormId, amount: i64) -> Result<(), Refusal> {
+pub fn give_experience<E>(
+    change: &mut Change<'_, E>,
+    person: FormId,
+    amount: i64,
+) -> Result<(), Refusal> {
     let refused = |reason: String| Refusal::Impossible { reason };
     if change.read(PLAYERS).get(person).is_none() {
         return Err(no_character(person));
@@ -93,14 +97,20 @@ pub fn give_experience<E>(change: &mut Change<'_, E>, person: FormId, amount: i6
 /// Returns [`Refusal::Impossible`] with the reason when this is no character of this game, and when it is not known
 /// how much experience a level needs (one of the settings [`LevelRules::BASE`](crate::levels::LevelRules::BASE) and
 /// [`LevelRules::BUMP`](crate::levels::LevelRules::BUMP) is unknown). Nothing is changed then.
-pub fn take_level<E: From<ActorEvent>>(change: &mut Change<'_, E>, person: FormId) -> Result<(), Refusal> {
+pub fn take_level<E: From<ActorEvent>>(
+    change: &mut Change<'_, E>,
+    person: FormId,
+) -> Result<(), Refusal> {
     let refused = |reason: String| Refusal::Impossible { reason };
     if change.read(PLAYERS).get(person).is_none() {
         return Err(no_character(person));
     }
     let rules = rules::of_levels(change.read(LEVEL_RULES));
     let mut progress = progress(change, person);
-    if rules.highest.is_some_and(|highest| progress.level >= highest) {
+    if rules
+        .highest
+        .is_some_and(|highest| progress.level >= highest)
+    {
         return Ok(());
     }
     if rules.base.is_none() || rules.bump.is_none() {
@@ -203,7 +213,12 @@ mod tests {
 
     /// The level and the experience of the person with this local id.
     fn progress_of(world: &World, local: u32) -> Progress {
-        world.stores.get(LEVELS).get(id(local)).copied().unwrap_or_default()
+        world
+            .stores
+            .get(LEVELS)
+            .get(id(local))
+            .copied()
+            .unwrap_or_default()
     }
 
     fn give(world: &mut World, local: u32, amount: i64) -> Result<(), String> {

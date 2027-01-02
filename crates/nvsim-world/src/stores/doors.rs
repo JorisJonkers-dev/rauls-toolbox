@@ -400,7 +400,8 @@ mod tests {
             placed(IN_PLACE, DOOR, [0.0; 3]),
             leading(placed(OUT, DOOR, [500.0; 3]), 0x13, [0.0; 3]),
             // Its lock is level 25, and no key is named.
-            placed(LOCKED, DOOR, [2000.0; 3]).sub(b"XLOC", &[[25, 0, 0, 0], [0; 4], [0; 4]].concat()),
+            placed(LOCKED, DOOR, [2000.0; 3])
+                .sub(b"XLOC", &[[25, 0, 0, 0], [0; 4], [0; 4]].concat()),
             standing(*b"ACHR", BODY, PERSON, [1000.0, 1000.0, 0.0]),
         ]
     }
@@ -478,7 +479,9 @@ mod tests {
         let (mut stores, mut events) = (game().stores(), log());
         let (door, body) = (id(0, IN_PLACE), id(0, BODY));
         // The person stands in the way of the door.
-        by_a_rule(&mut stores, |change| move_reference(change, body, [10.0, 0.0, 0.0]));
+        by_a_rule(&mut stores, |change| {
+            move_reference(change, body, [10.0, 0.0, 0.0])
+        });
         let people = [body];
         let who = InTheWay {
             people: &people,
@@ -570,7 +573,9 @@ mod tests {
         let (mut stores, mut events) = (game().stores(), log());
         let (door, body) = (id(0, IN_PLACE), id(0, BODY));
         // He stands in its way, but he is switched off.
-        by_a_rule(&mut stores, |change| move_reference(change, body, [10.0, 0.0, 0.0]));
+        by_a_rule(&mut stores, |change| {
+            move_reference(change, body, [10.0, 0.0, 0.0])
+        });
         by_a_rule(&mut stores, |change| {
             crate::stores::disabled::enable_reference(change, body, false)
         });
@@ -668,7 +673,12 @@ mod tests {
     /// Every state a door can be in, every command, with and without somebody in its way, with and without a lock.
     #[test]
     fn every_state_and_command_with_and_without_somebody_and_a_lock() {
-        let states = [None, Some(State::Closed), Some(State::Open), Some(State::Closing)];
+        let states = [
+            None,
+            Some(State::Closed),
+            Some(State::Open),
+            Some(State::Closing),
+        ];
         for (local, at) in [(IN_PLACE, [0.0; 3]), (LOCKED, [2000.0; 3])] {
             for (start, open, somebody) in states.into_iter().flat_map(|start| {
                 [(true, false), (true, true), (false, false), (false, true)]

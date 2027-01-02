@@ -59,9 +59,9 @@ impl SaveCommand for Command {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ActorCommand;
     use crate::testing::{BOB, Game, made};
     use crate::values::testing::{enters, game, id};
-    use crate::ActorCommand;
     use nvdata_resolve::LoadOrder;
     use nvsim_core::{CommandSource, Precision};
     use nvsim_save::{Packed, SectionId};

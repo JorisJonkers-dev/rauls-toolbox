@@ -76,10 +76,7 @@ mod tests {
 
     /// A game with one door in place.
     fn game() -> Game {
-        let records = [
-            RecordSpec::new(b"DOOR", 7),
-            placed(0x10, 7, [0.0; 3]),
-        ];
+        let records = [RecordSpec::new(b"DOOR", 7), placed(0x10, 7, [0.0; 3])];
         Game::new(&[("Base.esm", &[], &records)])
     }
 

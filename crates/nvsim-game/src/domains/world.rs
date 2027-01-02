@@ -9,10 +9,10 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use nvdata_resolve::FormId;
+use nvsim_actors::forms::person::opens_doors;
 use nvsim_actors::stores::players::PLAYERS;
 use nvsim_actors::stores::wishes::{WISHES, ask};
 use nvsim_actors::{ActorValue, Look, People, Used, Wish};
-use nvsim_actors::forms::person::opens_doors;
 use nvsim_ai::forms::placed::Thing;
 use nvsim_ai::turned;
 use nvsim_core::{Access, Change, Refusal, SimSystem, SystemId};
@@ -135,8 +135,8 @@ impl SimSystem<crate::Event> for Doors {
                 .reads(WISHES),
         )
         .writes(DOORS)
-            .after(SystemId("physics.move"))
-            .after(SystemId("physics.fall"))
+        .after(SystemId("physics.move"))
+        .after(SystemId("physics.fall"))
     }
 
     fn run(&self, change: &mut Change<'_, crate::Event>) {
@@ -298,7 +298,8 @@ fn is_walked_at(at: [f32; 3], towards: [f32; 2], leaf: Leaf) -> bool {
     let mut to = [on[0] - at[0], on[1] - at[1]];
     // Inside the box around a door that stands aslant there is no nearest point to walk to: its middle counts then.
     if to == [0.0, 0.0] {
-        to = [0, 1].map(|axis| leaf.low[axis] + (leaf.high[axis] - leaf.low[axis]) * 0.5 - at[axis]);
+        to =
+            [0, 1].map(|axis| leaf.low[axis] + (leaf.high[axis] - leaf.low[axis]) * 0.5 - at[axis]);
     }
     to[0] * towards[0] + to[1] * towards[1] > 0.0
 }
@@ -635,10 +636,7 @@ mod tests {
             (State::Closed, 0)
         );
         // An open one that is told to close closes with exactly one event and stays closed.
-        assert_eq!(
-            one_dies_in_his_tick(State::Open, true),
-            (State::Closed, 1)
-        );
+        assert_eq!(one_dies_in_his_tick(State::Open, true), (State::Closed, 1));
     }
 
     /// One tick of the system of the doors with one large door and one person at the far end of its leaf, 1650 from
