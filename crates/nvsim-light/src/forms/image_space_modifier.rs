@@ -43,7 +43,8 @@ impl<const N: usize> Curve<N> {
         };
         let number = |moment: &Value, field: &str| {
             let value = moment.field(field);
-            let value = value.ok_or_else(|| wrong(name, format!("has no {field} in its layout")))?;
+            let value =
+                value.ok_or_else(|| wrong(name, format!("has no {field} in its layout")))?;
             float(name, value)
         };
         let moments = moments.iter().map(|moment| {

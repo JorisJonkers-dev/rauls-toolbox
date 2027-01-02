@@ -9,9 +9,9 @@ use bevy::math::{Rect, Vec2};
 use bevy::tasks::{IoTaskPool, Task, TaskPool, block_on};
 use nvdata_resolve::FormId;
 use nvengine_assets::{AssetSource, LOG_LIMIT};
+use nvengine_loop::drop_beside;
 use nvengine_render::place::{TreeState, TreesId, TreesState};
 use nvengine_render::{CellId, Place};
-use nvengine_loop::drop_beside;
 use nvengine_world::axes::to_bevy;
 use nvengine_world::{Near, Spot, Things};
 use nvsim_core::{Forms, ProjectionDelta};
@@ -75,10 +75,14 @@ impl Trees {
         !matches!(self.looks, Some((_, Looks::Coming(_)))) && self.brights.is_empty()
     }
 
-    /// Somebody has read the pictures of the far trees, and nobody has taken them yet.
+    /// Somebody has read the pictures of the far trees. They can be taken in the frame that asked for them.
     #[cfg(test)]
     pub fn has_read(&self) -> bool {
-        matches!(&self.looks, Some((_, Looks::Coming(task))) if task.is_finished())
+        match &self.looks {
+            Some((_, Looks::Coming(task))) => task.is_finished(),
+            Some((_, Looks::There(_))) => true,
+            None => false,
+        }
     }
 
     pub const fn without_picture(&self) -> &BTreeSet<FormId> {

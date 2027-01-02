@@ -279,8 +279,7 @@ impl On<'_, '_> {
         // All of the map is as high as three such windows.
         let size = 3.0 * rect.height;
         let place = at.map(|share| f32::from(share) / f32::from(u16::MAX));
-        let begins =
-            |middle: f32, share: f32, window: f32| begins(middle, share, window, size);
+        let begins = |middle: f32, share: f32, window: f32| begins(middle, share, window, size);
         let whole = Rect {
             left: rect.left + begins(rect.width / 2.0, place[0], rect.width),
             top: rect.top + begins(rect.height / 2.0, place[1], rect.height),
@@ -382,4 +381,3 @@ mod tests {
         assert_eq!(begins(50.0, 0.25, 100.0, 300.0), -25.0);
     }
 }
-

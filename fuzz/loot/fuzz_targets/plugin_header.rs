@@ -13,7 +13,8 @@ fuzz_target!(|data: &[u8]| {
         let _ = header.is_master();
         let _ = header.is_light();
         let _ = header.masters.len();
-        let size = loot_core::plugin_header::header_data_size(data).expect("a parsed header has a size");
+        let size =
+            loot_core::plugin_header::header_data_size(data).expect("a parsed header has a size");
         assert!(size <= data.len());
     }
 });

@@ -32,9 +32,8 @@ jobs:
       - run: cargo xtask sync-workspace --check
       - run: cargo xtask codeowners --check
       - run: cargo xtask features --check
-      - run: cargo fmt --all --check
-      - run: cargo fmt --all --check
-        working-directory: engine
+      - name: Every tracked Rust file is formatted
+        run: cargo xtask check --only fmt
 
   # When a pull request drops out, GitHub builds the groups behind it anew and lets their first runs go on, with the
   # machines they hold. This stops the runs whose branch the queue has deleted, which it does before it starts the new ones.

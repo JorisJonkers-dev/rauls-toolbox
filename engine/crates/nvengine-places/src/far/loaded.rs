@@ -22,7 +22,8 @@ use nvdata_lod::names::{BlockId, FarFile, diffuse_path, normal_path, tree_atlas_
 use nvdata_lod::trees::parse_block;
 use nvdata_vfs::VPath;
 use nvengine_assets::{
-    AssetError, AssetLoader, AssetProblem, AssetReport, AssetSource, Edges, Model, TextureKind, bytes_of,
+    AssetError, AssetLoader, AssetProblem, AssetReport, AssetSource, Edges, Model, TextureKind,
+    bytes_of,
 };
 use nvengine_render::Place;
 use nvengine_render::place::{FarBlockState, FarId, FarPictures, TreeState, TreesState};

@@ -307,3 +307,67 @@ fn steps(now: &[Now], limbs: &Limbs, rules: &Rules, seconds: f32, near: &[NearBa
     let [least, most] = STEPS;
     (fastest * seconds / STRIDE).ceil().clamp(least, most) as u8
 }
+
+#[cfg(test)]
+mod tests {
+    use parry3d::math::{Matrix, Pose};
+
+    use super::super::limbs::Ball;
+    use super::*;
+    use crate::testing::World;
+
+    /// A part with this one ball, at rest where it stands.
+    fn limb(ball: Ball, reach: f32) -> Limb {
+        Limb {
+            bone: String::new(),
+            rest: Pose::IDENTITY,
+            middle: Vector::ZERO,
+            light: 1.0,
+            turns: Matrix::IDENTITY,
+            balls: vec![ball],
+            reach,
+            friction: 1.0,
+            slows: [0.0; 2],
+        }
+    }
+
+    #[test]
+    fn a_ball_near_the_ground_holds_the_body_and_one_high_above_it_does_not() {
+        // Flat ground at the height 0. The origin of the body is at (100, 100, 0) and its one part
+        // at (0, -10, 2) from it, with one ball of 0.5 at (0, 0, -1) in the part, so the ball is at
+        // (0, -10, 1): 1 above the ground, within the 1.5 by which something counts as touched, and
+        // the ground holds the body up. Taken away instead of added, the ball would be at
+        // (0, -10, 3), too high above the ground to touch it.
+        let world = World::flat(&[]);
+        let solids = world.solids([100.0, 100.0, 0.0]);
+        let fallen = |height| Fallen {
+            origin: [100.0, 100.0, 0.0],
+            parts: vec![Part {
+                at: [0.0, -10.0, height],
+                turn: [0.0, 0.0, 0.0, 1.0],
+                speed: [0.0; 3],
+                spin: [0.0; 3],
+            }],
+            ..Fallen::default()
+        };
+        let limbs = Limbs {
+            parts: vec![limb(
+                Ball {
+                    at: Vector::new(0.0, 0.0, -1.0),
+                    radius: 0.5,
+                },
+                1.5,
+            )],
+            joints: Vec::new(),
+            apart: Vec::new(),
+            starts: vec![0],
+            weight: 1.0,
+            tips: Vector::ZERO,
+            sunk: 0.0,
+        };
+        let is_held = |height| is_held(&fallen(height), &limbs, &Rules::default(), &solids);
+        assert!(is_held(2.0));
+        // The ball is at the height 4, and nothing is within its reach.
+        assert!(!is_held(5.0));
+    }
+}

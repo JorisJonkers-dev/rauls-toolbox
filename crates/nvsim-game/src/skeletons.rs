@@ -199,7 +199,8 @@ mod tests {
     use std::thread;
     use std::time::Duration;
 
-    use nvsim_testkit::{UPRIGHT, limbs};
+    use nvsim_testkit::looks::{PersonSpec, SexSpec, person, race};
+    use nvsim_testkit::{Plugins, UPRIGHT, id, limbs, placed};
 
     use super::*;
 
@@ -239,5 +240,56 @@ mod tests {
         assert_eq!(other.recv_timeout(long), Ok(true), "it waits for the first");
         go_on.send(()).unwrap();
         assert_eq!(slow.recv_timeout(long), Ok(true));
+    }
+
+    /// The body of a person of this height and sex, beside a race with these heights of men and
+    /// women, with a skeleton of its own.
+    fn body(height: f32, is_female: bool, men: f32, women: f32) -> Option<(String, f32)> {
+        const RACE: u32 = 0x60;
+        const PERSON: u32 = 0x61;
+        const REF: u32 = 0x62;
+        let sexes = [
+            SexSpec {
+                height: men,
+                ..SexSpec::default()
+            },
+            SexSpec {
+                height: women,
+                ..SexSpec::default()
+            },
+        ];
+        let person = person(
+            PERSON,
+            &PersonSpec {
+                is_female,
+                skeleton: "made\\bones.nif".into(),
+                race: RACE,
+                height,
+                ..PersonSpec::default()
+            },
+        );
+        let records = [race(RACE, &sexes), person, placed(REF, PERSON, [0.0; 3])];
+        let game = crate::testing::simulation(&Plugins::new(&[("Base.esm", &[], &records)]));
+        body_of(game.sim().world().stores().forms(), id(0, REF))
+    }
+
+    #[test]
+    fn the_size_of_a_body_is_its_height_times_the_height_of_its_race() {
+        // The path of a model counts from the folder of the models, so the skeleton is
+        // "meshes\made\bones.nif". A man of 2.0 beside a race whose men are 1.5 is 3.0.
+        assert_eq!(
+            body(2.0, false, 1.5, 0.5),
+            Some(("meshes\\made\\bones.nif".to_owned(), 3.0))
+        );
+        // A height of nothing says 1.0, so a man beside a race whose men are 2.0 is 2.0.
+        assert_eq!(
+            body(0.0, false, 2.0, 1.0),
+            Some(("meshes\\made\\bones.nif".to_owned(), 2.0))
+        );
+        // A woman takes the height of the women of her race: 2.0 beside 0.5 is 1.0.
+        assert_eq!(
+            body(2.0, true, 1.5, 0.5),
+            Some(("meshes\\made\\bones.nif".to_owned(), 1.0))
+        );
     }
 }

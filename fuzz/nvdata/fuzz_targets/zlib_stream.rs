@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #![no_main]
 use libfuzzer_sys::fuzz_target;
-use nvdata_inflate::{Trailer, adler32, zlib_decompress, zlib_decompress_ex, zlib_prefix, zlib_store};
+use nvdata_inflate::{
+    Trailer, adler32, zlib_decompress, zlib_decompress_ex, zlib_prefix, zlib_store,
+};
 
 /// The output limit the target gives a stream that declares a size, so that a bomb costs little here.
 const DECLARED_LIMIT: usize = 1 << 20;
@@ -13,7 +15,10 @@ fuzz_target!(|data: &[u8]| {
         return;
     };
     let (declared, rest) = if pick & 1 == 1 && rest.len() >= 2 {
-        (Some(usize::from(u16::from_le_bytes([rest[0], rest[1]]))), &rest[2..])
+        (
+            Some(usize::from(u16::from_le_bytes([rest[0], rest[1]]))),
+            &rest[2..],
+        )
     } else {
         (None, rest)
     };
@@ -33,10 +38,11 @@ fuzz_target!(|data: &[u8]| {
         match trailer {
             Trailer::Verified | Trailer::Extra { .. } => {
                 assert_eq!(zlib_decompress(&stream, declared).as_deref(), Ok(&out[..]));
-                let at = stream.len() - match trailer {
-                    Trailer::Extra { bytes } => bytes + 4,
-                    _ => 4,
-                };
+                let at = stream.len()
+                    - match trailer {
+                        Trailer::Extra { bytes } => bytes + 4,
+                        _ => 4,
+                    };
                 assert_eq!(stream[at..at + 4], adler32(&out).to_be_bytes());
             }
             _ => assert!(zlib_decompress(&stream, declared).is_err()),

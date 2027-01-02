@@ -11,10 +11,10 @@ use std::collections::HashSet;
 use std::path::Path;
 
 use esplugin::{GameId, ParseOptions, Plugin};
-use nvdata_esm::{Encoding, PluginHeader, Rules, read_header_from};
 use nvdata_esm::loot_records::{
     MAX_RECORDS_TOTAL, NameIds, PluginRecords, RecordsError, read_records_from,
 };
+use nvdata_esm::{Encoding, PluginHeader, Rules, read_header_from};
 
 /// The header of the plugin at `path`, read by the header reader of nvdata-esm under the rules of the load-order sorter.
 fn read_header(path: &Path) -> std::io::Result<PluginHeader> {

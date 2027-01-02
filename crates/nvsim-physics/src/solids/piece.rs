@@ -264,3 +264,32 @@ fn between(sides: impl Iterator<Item = (f32, f32)>) -> Option<[f32; 2]> {
     }
     Some([low, high])
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The corners of a box between these corners.
+    fn box_points(low: [f32; 3], high: [f32; 3]) -> Vec<Vector> {
+        let ends = [low, high];
+        (0..8_usize)
+            .map(|corner| {
+                Vector::from_array(std::array::from_fn(|axis| ends[corner >> axis & 1][axis]))
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_hull_reaches_as_far_as_its_sides_and_its_skin() {
+        // A box from -1 to 1, from -2 to 2 and from -3 to 3, with a skin of 0.5: the upright line
+        // through the zero meets its highest side at 3, and with the skin at 3.5.
+        let hull = Hull::of(&box_points([-1.0, -2.0, -3.0], [1.0, 2.0, 3.0]), 0.5).unwrap();
+        let piece = Piece::Hull(Pose::IDENTITY, 1.0, &hull);
+        assert_eq!(piece.top_at_zero(), Some(3.5));
+        // A box from 2 to 4 along X and from -1 to 1 along the others, with a skin of 0.5: the zero
+        // is 2 from its nearest side, so it is 2 - 0.5 = 1.5 from the hull with its skin.
+        let hull = Hull::of(&box_points([2.0, -1.0, -1.0], [4.0, 1.0, 1.0]), 0.5).unwrap();
+        let piece = Piece::Hull(Pose::IDENTITY, 1.0, &hull);
+        assert_eq!(piece.far(Vector::X), Some(1.5));
+    }
+}

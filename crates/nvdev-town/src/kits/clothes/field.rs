@@ -255,10 +255,7 @@ impl Field {
         let deep = wide * high;
         let corner = |place: usize| self.far[base + place];
         let all = [
-            [
-                [corner(0), corner(1)],
-                [corner(wide), corner(wide + 1)],
-            ],
+            [[corner(0), corner(1)], [corner(wide), corner(wide + 1)]],
             [
                 [corner(deep), corner(deep + 1)],
                 [corner(deep + wide), corner(deep + wide + 1)],
@@ -334,8 +331,6 @@ impl Field {
         ];
         Some((far, unit(out)))
     }
-
-
 
     /// The spot of the skin that is nearest to a point.
     pub(super) fn nearest(&self, at: V) -> Option<Near> {

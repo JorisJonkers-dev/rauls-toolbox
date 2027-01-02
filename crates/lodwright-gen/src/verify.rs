@@ -509,8 +509,8 @@ pub fn verify_folder(root: &Path) -> Verification {
             match LodSettings::parse(&bytes) {
                 Err(e) => ctx.err(rel, e.to_string()),
                 Ok(s) => {
-                    // the width is the corner span plus one (a world without declared corners), or the span rounded up
-                    // to a power of two (`game-lod-settings-extent`)
+                    // the width is the span rounded up to a power of two (`game-lod-settings-extent`); folders that
+                    // older versions wrote for a world without declared corners have the span plus one
                     let dx = i32::from(s.north_east.0) - i32::from(s.south_west.0);
                     let dy = i32::from(s.north_east.1) - i32::from(s.south_west.1);
                     let span = u32::try_from(dx.max(dy)).unwrap_or(0);

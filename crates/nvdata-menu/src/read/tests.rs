@@ -2,6 +2,8 @@
 
 use std::collections::BTreeMap;
 
+use super::ends::is_missing;
+use crate::scan::Scanner;
 use crate::{
     Added, Content, Element, Fault, Includes, Kind, Limits, MenuDoc, MenuProblem, More, NoIncludes,
     Object, Place, Why,
@@ -749,4 +751,26 @@ fn a_file_that_is_added_and_damaged_costs_only_itself() {
             None
         ]
     );
+}
+
+#[test]
+fn a_trait_is_missing_when_a_closing_tag_of_an_object_ends_what_is_open() {
+    // A trait "y" opens in the element "x" that has just begun, and the closing tag of the
+    // object "rect" ends them both: nothing is left open, so the trait has no closing tag.
+    assert!(is_missing(&Scanner::new("<y></rect>", 0), Some("x")));
+    // The closing tag of the element itself comes, and then the text ends: not missing.
+    assert!(!is_missing(&Scanner::new("</x>", 0), Some("x")));
+}
+
+#[test]
+fn a_trait_never_stands_in_a_trait_and_objects_stand_in_others_of_their_name() {
+    // `<x>` in the open "x" is its closing tag without the slash, so "x" is closed, and the
+    // closing tag of "y" finds nothing open and is no object's: not missing.
+    assert!(!is_missing(&Scanner::new("<x></y></rect>", 0), Some("x")));
+    // Two "rect" open, one in the other, and each closing tag ends one of them. The text ends
+    // with "t" still open: not missing.
+    assert!(!is_missing(
+        &Scanner::new("<rect><rect></rect></rect>", 0),
+        Some("t"),
+    ));
 }

@@ -669,3 +669,104 @@ fn boxed(low: Vector, high: Vector, shell: f32, each: &mut dyn FnMut(Ball)) {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A part with these balls, at rest where it stands.
+    fn limb(balls: Vec<Ball>) -> Limb {
+        Limb {
+            bone: String::new(),
+            rest: Pose::IDENTITY,
+            middle: Vector::ZERO,
+            light: 1.0,
+            turns: Matrix::IDENTITY,
+            balls,
+            reach: 0.0,
+            friction: 1.0,
+            slows: [0.0; 2],
+        }
+    }
+
+    /// One ball at this place, with this radius.
+    fn ball(at: [f32; 3], radius: f32) -> Vec<Ball> {
+        vec![Ball {
+            at: Vector::from_array(at),
+            radius,
+        }]
+    }
+
+    #[test]
+    fn a_part_in_one_piece_tips_over_its_thinner_side_and_a_flat_one_does_not() {
+        // Two balls of 1 on the upright line, 10 apart: half is (1, 1, 6), as thick along X as
+        // along Y, so it falls on its face, about -X. The lift over the edge is sqrt(37) - 6, which
+        // gives a turn of about 2.2769.
+        let upright = limb(vec![
+            Ball {
+                at: Vector::ZERO,
+                radius: 1.0,
+            },
+            Ball {
+                at: Vector::new(0.0, 0.0, 10.0),
+                radius: 1.0,
+            },
+        ]);
+        let tips = upright.tips();
+        assert_eq!((tips.y, tips.z), (0.0, 0.0));
+        assert!((tips.x + 2.2769).abs() < 0.001, "{tips:?}");
+        // A part that is no higher than it is wide lies already: it does not tip.
+        let flat = limb(vec![
+            Ball {
+                at: Vector::ZERO,
+                radius: 1.0,
+            },
+            Ball {
+                at: Vector::new(0.0, 5.0, 0.0),
+                radius: 1.0,
+            },
+        ]);
+        assert_eq!(flat.tips(), Vector::ZERO);
+    }
+
+    #[test]
+    fn the_angle_of_a_way_counts_from_x_and_of_no_way_it_is_zero() {
+        use std::f32::consts::{FRAC_PI_2, PI};
+        assert_eq!(angle(Vector2::new(1.0, 0.0)), 0.0);
+        assert_eq!(angle(Vector2::new(0.0, 1.0)), FRAC_PI_2);
+        assert_eq!(angle(Vector2::new(-1.0, 0.0)), PI);
+        // No way has no angle, also with a negative zero, for which atan2 says half a turn.
+        assert_eq!(angle(Vector2::new(-0.0, 0.0)), 0.0);
+    }
+
+    #[test]
+    fn parts_that_touch_at_rest_are_not_apart_and_those_a_joint_holds_are_not_either() {
+        // Two balls of 2 whose middles are 3 apart touch, and two that are 5 apart do not.
+        let touching = apart(
+            &[limb(ball([0.0; 3], 2.0)), limb(ball([3.0, 0.0, 0.0], 2.0))],
+            &[],
+        );
+        assert!(touching.is_empty(), "{touching:?}");
+        let far = apart(
+            &[limb(ball([0.0; 3], 2.0)), limb(ball([5.0, 0.0, 0.0], 2.0))],
+            &[],
+        );
+        assert_eq!(far, [[0, 1]]);
+        // A joint holds them together, so they are not apart, however far they are.
+        let end = |part| End {
+            part,
+            at: Vector::ZERO,
+            along: Vector::X,
+            across: Vector::Y,
+        };
+        let joint = Joint {
+            ends: [end(0), end(1)],
+            limits: Limits::Free,
+        };
+        let held = apart(
+            &[limb(ball([0.0; 3], 2.0)), limb(ball([5.0, 0.0, 0.0], 2.0))],
+            &[joint],
+        );
+        assert!(held.is_empty(), "{held:?}");
+    }
+}

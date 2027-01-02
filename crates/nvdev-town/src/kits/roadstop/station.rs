@@ -643,7 +643,11 @@ fn workshop(b: &mut Build, pit: bool) {
             let centre = x;
             let edge = edge.iter().map(|[x, z]| {
                 let part = 0.7 + 0.5 * cloud([*x, 0.0, *z], 0.25, seed);
-                [between(f32::midpoint(centre, *x), *x, part), FLOOR + 0.004, *z]
+                [
+                    between(f32::midpoint(centre, *x), *x, part),
+                    FLOOR + 0.004,
+                    *z,
+                ]
             });
             crate::form::fill(part, &edge.collect::<Vec<_>>(), UP);
         });

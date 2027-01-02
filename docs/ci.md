@@ -106,8 +106,8 @@ starts the workflow again on `main`. When a run fails, the site stays as it was,
    plan decided the change cannot affect it. This is the only required check, so the list of
    required checks never needs editing when a job is added.
 
-A pull request that changes only documents runs Plan, Guard and Pipeline Complete, and no Rust
-job.
+A pull request that changes only documents runs Plan, Guard, Workflow security, Secret scan and
+Pipeline Complete, and no Rust job.
 
 ### Which systems run where
 
@@ -580,10 +580,10 @@ files lands.
 
 | Part | Waits for |
 | --- | --- |
-| The fuzz job in `nightly.yml` | The first `fuzz/Cargo.toml` |
-| Test levels T3 and T4 in `nightly.yml` | Registered self-hosted runners |
-| The clone check and `claim-scope` in the Guard job | The fingerprint artifact (phase 11) and the claim workflow (phase 3) |
-| Building, signing and publishing installers in `release.yml` | The owner's test of a local build; the legal review is done ([ADR 0063](adr/0063-the-legal-review-is-done.md)) |
+| Test levels T3 and T4 in `nightly.yml` | Registered self-hosted runners; the two jobs are comments |
+| The clone check in the Guard job | The fingerprint artifact (phase 11) |
+| `digest.yml` and `imports.yml` | Their variables, and for the digest its Discussion ([#44](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/44)); every run so far was skipped |
+| The programs of a release: `packages.yml`, which `release.yml` starts | The file itself ([releases](features/releases.md)) and the owner's test of a local build; the legal review is done ([ADR 0063](adr/0063-the-legal-review-is-done.md)) |
 
 ## Not carried yet
 
@@ -603,48 +603,50 @@ before it can run.
 ## To prove on GitHub
 
 Each row is a check from the plan's "done when" lists, or a risk found while writing the
-files.
+files. The third column says what had shown it by 1 January 2027.
 
-| Check | Where |
-| --- | --- |
-| A pull request touching one `raul` crate tests that crate and its dependents only | `pr.yml` |
-| A documents-only pull request runs no Rust job | `pr.yml` |
-| A second run of an unchanged pull request is at least twice as fast as the first | `actions/setup` |
-| A pull request touching `Cargo.lock` without the label `deps` fails | `pr.yml`, Guard |
-| A pull request with a `.esm` file, a 50 MB file or an image off the allow-list fails | `pr.yml`, Guard |
-| A commit with an agent trailer and one without both pass | `pr.yml`, Guard |
-| A pull request from a fork runs with a read-only token and no secrets | `pr.yml` |
-| The runners install Rust 1.100.1 from `rust-toolchain.toml` without a toolchain action, on all three platforms | all |
-| The cooldown in `.cargo/config.toml` does not break a build from a committed lock file | all |
-| The `build-dir` setting in `.cargo/config.toml` puts intermediate files outside `target/`; check that rust-cache still saves something useful, or set a build directory for CI | `actions/setup` |
-| sccache gets hits with the `ci` profile on all three platforms | `actions/setup` |
-| `jdx/mise-action` accepts `install_args` and installs only the named tools | `actions/setup` |
-| nextest writes `target/nextest/ci/junit.xml` in both workspaces with `--config-file` | `pr.yml` |
-| `cargo mutants --in-diff` with `--test-tool nextest` works per workspace | `nightly.yml` |
-| `git log --author='\[bot\]' main` shows only queue squashes of bot pull requests | all |
-| release-please opens one pull request that writes the two `version.txt` files, and a run of `pr.yml` started by hand counts as its required check ([the trial](features/releases.md#a-trial)) | `release.yml`, `pr.yml` |
+| Check | Where | Shown by |
+| --- | --- | --- |
+| A pull request touching one `raul` crate tests that crate and its dependents only | `pr.yml` | Shown: [#475](https://github.com/JorisJonkers-dev/rauls-toolbox/pull/475) changed a test of `raul-jobs`; Plan chose it and the crates that use it, and no engine test ([run](https://github.com/JorisJonkers-dev/rauls-toolbox/actions/runs/51817025811)). [#484](https://github.com/JorisJonkers-dev/rauls-toolbox/pull/484) did the same for `raul-runner` |
+| A documents-only pull request runs no Rust job | `pr.yml` | Shown: [#735](https://github.com/JorisJonkers-dev/rauls-toolbox/pull/735) changed only `.md` files; every Rust job was skipped ([run 52026972712](https://github.com/JorisJonkers-dev/rauls-toolbox/actions/runs/52026972712)) |
+| A second run of an unchanged pull request is at least twice as fast as the first | `actions/setup` | Not shown, and not to be expected as written: a pull request saves no cache, so both runs read the same cache of `main`. What is shown is the gain from that cache ([Caches](#when-dependencies-change)). Trial: run all jobs of a green run again and compare the two times |
+| A pull request touching `Cargo.lock` without the label `deps` fails | `pr.yml`, Guard | Shown: [#923](https://github.com/JorisJonkers-dev/rauls-toolbox/pull/923), refused by "Lock files change only in dependency pull requests" ([run 53191063516](https://github.com/JorisJonkers-dev/rauls-toolbox/actions/runs/53191063516)) |
+| A pull request with a `.esm` file, a 50 MB file or an image off the allow-list fails | `pr.yml`, Guard | Shown: [#920](https://github.com/JorisJonkers-dev/rauls-toolbox/pull/920), refused for a `.esm` file, an image, a file over the limit of 1 MiB (1.1 MB was tried) and a plugin under another name ([run 53191037039](https://github.com/JorisJonkers-dev/rauls-toolbox/actions/runs/53191037039)) |
+| A commit with an agent trailer and one without both pass | `pr.yml`, Guard | Half shown: commits without one pass. No commit of a merged pull request has a `Co-authored-by` trailer. Trial: a draft pull request with one signed-off commit that has such a trailer; Guard must pass |
+| A pull request from a fork runs with a read-only token and no secrets | `pr.yml` | Not shown: no pull request came from a fork. Trial: open one from a fork and read the token permissions at the start of a job's log |
+| The runners install Rust 1.100.1 from `rust-toolchain.toml` without a toolchain action, on all three platforms | all | Shown: the test jobs on Linux, macOS and Windows of a merge queue run build with 1.100.1 ([run 52868168015](https://github.com/JorisJonkers-dev/rauls-toolbox/actions/runs/52868168015)) |
+| The cooldown in `.cargo/config.toml` does not break a build from a committed lock file | all | Shown: the same run built on all three from the committed lock files and passed ([run 52868168015](https://github.com/JorisJonkers-dev/rauls-toolbox/actions/runs/52868168015)) |
+| The `build-dir` setting in `.cargo/config.toml` puts intermediate files outside `target/`; check that rust-cache still saves something useful, or set a build directory for CI | `actions/setup` | No longer applies: there is no `build-dir` setting ([ADR 0023](adr/0023-no-build-dir-template.md)). rust-cache restored 391 to 510 MB on the three systems ([run 52868168015](https://github.com/JorisJonkers-dev/rauls-toolbox/actions/runs/52868168015)) |
+| sccache gets hits with the `ci` profile on all three platforms | `actions/setup` | No longer so as written: only the fuzz targets use sccache, on Linux, with hits. On all three it found little before it was taken out ([measured](#why-only-the-fuzz-targets-use-sccache)) |
+| `jdx/mise-action` accepts `install_args` and installs only the named tools | `actions/setup` | Shown: in the logs of the test jobs it runs `mise install` for nextest alone ([run 52868168015](https://github.com/JorisJonkers-dev/rauls-toolbox/actions/runs/52868168015)) |
+| nextest writes `target/nextest/ci/junit.xml` in both workspaces with `--config-file` | `pr.yml` | Shown: a nightly run kept `junit-root-*` and `junit-engine-*` for all three systems ([run 53120859809](https://github.com/JorisJonkers-dev/rauls-toolbox/actions/runs/53120859809)) |
+| `cargo mutants --in-diff` with `--test-tool nextest` works per workspace | `nightly.yml` | Shown: the artifact `mutants` holds results of the root and of the engine workspace ([run 52083367865](https://github.com/JorisJonkers-dev/rauls-toolbox/actions/runs/52083367865)) |
+| `git log --author='\[bot\]' main` shows only queue squashes of bot pull requests | all | Not shown: `main` has no commit of a bot yet, because no pull request of a bot was merged. Trial: run the command after the first Renovate pull request is merged |
+| release-please opens one pull request that writes the two `version.txt` files, and a run of `pr.yml` started by hand counts as its required check ([the trial](features/releases.md#a-trial)) | `release.yml`, `pr.yml` | Shown for the pull request: [#934](https://github.com/JorisJonkers-dev/rauls-toolbox/pull/934) opened after the merge of [#925](https://github.com/JorisJonkers-dev/rauls-toolbox/pull/925) with both `version.txt` files and the manifest, and its [run](https://github.com/JorisJonkers-dev/rauls-toolbox/actions/runs/53218921505) began by itself, because the app of the releases opened it. Not shown: the run started by hand, which is needed only without the app, and a release |
 
 ## Unverified points
 
-- **Action inputs were not checked against each action's documentation**, only the pinned
-  commits were (each resolved from the release tag with `gh api` on 2026-12-13):
-  `jdx/mise-action` (`install_args`, `cache`), `Swatinem/rust-cache` (`workspaces`, `key`,
-  `save-if`), `actions/download-artifact` (`pattern`, `run-id`, `github-token`),
-  `actions/create-github-app-token` (`app-id`, `private-key`, `permission-*`).
+- **Action inputs.** Every input that the workflows and actions give to an action is declared in
+  that action's `action.yml` at the pinned commit (compared on 1 January 2027).
+  `actions/create-github-app-token` marks `app-id` as deprecated in favour of `client-id`.
 - **tally's command line.** The `Catalogue ids` job runs `cargo xtask catalogue check --base`,
   which runs `tally check` on every catalogue (the lodwright evidence documents that were not
   brought over are the counted list in `catalogue/lodwright/known-gaps.tsv`). `pages.yml` runs `cargo xtask tally ingest --junit --os` and
   `cargo xtask tally site`; both were run locally on the results of a nightly run of 2026-12-24.
-- **`report-skipped = "all"`** in the JUnit settings comes from the plan. nextest 0.9.152 loads
-  the file without a warning and writes `target/nextest/ci/junit.xml` locally; that skipped
-  tests really appear in the file is not checked, because no test skips yet.
-- **Renovate presets** (`config:recommended`, `helpers:pinGitHubActionDigests`) are read:
-  Renovate has its dashboard
-  ([#1](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/1)). The release-age rule has
-  not been seen at work yet.
-- **Security pull requests from Renovate** update the lock file by running Cargo, which reads
-  the cooldown from `.cargo/config.toml`. Whether such a pull request can lock a fix younger
-  than seven days is not checked; if it cannot, the procedure by hand applies.
+- **`report-skipped = "all"`** works: the JUnit file of the root tests on Linux of a nightly run
+  has skipped tests in it ([run 53120859809](https://github.com/JorisJonkers-dev/rauls-toolbox/actions/runs/53120859809)).
+- **Renovate** reads the presets: its dashboard ([#1](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/1)) lists the pinning of actions
+  that `helpers:pinGitHubActionDigests` asks for. The release age is at work there: on 1 January 2027
+  `@antfu/eslint-config` 11.0.0, three days old, waited under "Pending Status Checks", and for `vue`
+  and `vue-tsc` the dashboard offered 3.5.48 and 3.4.4 while 3.5.49 (one day old) and 3.4.5 (six days
+  old) were out. Not seen: Renovate has opened no pull request yet, so no status of the release age on
+  one, and nothing of the weekly schedule.
+- **Security pull requests from Renovate** are not seen. Dependabot had open alerts with a fixed
+  version for `katex`, `domutils` and `minimatch` in `apps/raul-ui/pnpm-lock.yaml` on 1 January 2027,
+  and no security pull request existed. None of the three is a direct dependency of the front end.
+  Such a pull request updates a lock file by running the package manager; for Cargo that reads the
+  cooldown from `.cargo/config.toml`, and whether it can then lock a fix younger than seven days is
+  not checked. If it cannot, the procedure by hand applies.
 - **release-please** has components `raul` and `nvengine`. `platinum-modsdk` from the plan has
   no crate yet, and `tally` is not one of them. Its workflow was repaired in
   [#925](https://github.com/JorisJonkers-dev/rauls-toolbox/pull/925).

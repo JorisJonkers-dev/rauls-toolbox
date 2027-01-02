@@ -15,9 +15,7 @@ use bevy::math::Vec3;
 use bevy::reflect::TypePath;
 use nvdata_nif::figure::Figure;
 use nvdata_resolve::FormId;
-use nvengine_assets::{
-    AssetLoader, ConvertCtx, Converter, ConverterPlugin, EngineAsset, Loads,
-};
+use nvengine_assets::{AssetLoader, ConvertCtx, Converter, ConverterPlugin, EngineAsset, Loads};
 use nvengine_render::{InstanceId, Scene};
 use nvengine_world::axes::to_bevy;
 
@@ -109,7 +107,9 @@ pub(super) fn ask(
     } = &mut *lights;
     let meshes = &scene.frame().meshes;
     let changed = meshes.changed().map(|InstanceId(id)| id);
-    models.due.extend(changed.filter(|id| lamps.contains_key(id)));
+    models
+        .due
+        .extend(changed.filter(|id| lamps.contains_key(id)));
     for id in std::mem::take(&mut models.due) {
         if !lamps.contains_key(&id) {
             models.waiting.remove(&id);

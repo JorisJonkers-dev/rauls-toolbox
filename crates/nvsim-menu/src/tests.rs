@@ -1133,3 +1133,55 @@ fn a_menu_reads_what_another_menu_has() {
     assert_eq!(tree.settle().changed, [a]);
     assert_eq!(tree.value(a, "x"), Some(40.0.into()));
 }
+
+/// A menu with a trait that a step reads as a series of one member.
+fn with_a_series() -> MenuDoc {
+    let menu = menu()
+        .with("_x_0", 1)
+        .works("_w", [Part::from("copy", "me()", "_x_")]);
+    document(&menu)
+}
+
+#[test]
+fn a_series_counts_its_members_as_parts() {
+    // The pattern of the menu holds the tile, the two traits and the one step with the one
+    // member of the series `_x_`: 5 parts. The tree holds the screen, its other tile and its
+    // two traits before it: 4. Together 9, so a limit of 8 refuses the menu and 9 builds it.
+    let doc = with_a_series();
+    let setup = |parts| Setup {
+        limits: TreeLimits {
+            parts,
+            ..TreeLimits::default()
+        },
+        ..Setup::default()
+    };
+    assert_eq!(
+        TileTree::build(&doc, &setup(8)).as_ref().err(),
+        Some(&TreeProblem::TooManyParts)
+    );
+    assert!(TileTree::build(&doc, &setup(9)).is_ok());
+}
+
+/// A menu with the piece whose values all menus share.
+fn tree_that_shares() -> TileTree {
+    let shared = piece("<rect name=\"Shared\"><_thick>4</_thick></rect>");
+    TileTree::build_with(&document(&menu()), Some(&shared), &Setup::default()).expect("tiles")
+}
+
+#[test]
+fn a_value_that_all_menus_share_is_set_and_read_back() {
+    let mut tree = tree_that_shares();
+    let globals = tree.id(tree.globals.expect("the values that all menus share"));
+    // The program sets one that is new and one that the piece already has, and both are there
+    // afterwards.
+    assert!(tree.set_shared("_wide", 7.0.into()));
+    assert!(tree.set_shared("_thick", 9.0.into()));
+    assert_eq!(tree.value(globals, "_wide"), Some(7.0.into()));
+    assert_eq!(tree.value(globals, "_thick"), Some(9.0.into()));
+}
+
+#[test]
+fn a_tree_without_shared_values_sets_none() {
+    let mut tree = tree(&menu());
+    assert!(!tree.set_shared("_wide", 7.0.into()));
+}

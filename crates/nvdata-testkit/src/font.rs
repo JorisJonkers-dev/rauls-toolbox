@@ -139,7 +139,25 @@ impl FontMaker {
 
 #[cfg(test)]
 mod tests {
-    use super::FontMaker;
+    use super::{FontMaker, NAME};
+
+    /// The fourteen numbers of a letter in the table. Twelve bytes of numbers and the name come before the letters, and a
+    /// letter has fourteen numbers of four bytes.
+    fn numbers(table: &[u8], letter: u8) -> [f32; 14] {
+        let at = 12 + NAME + usize::from(letter) * 14 * 4;
+        let mut all = [0.0; 14];
+        let (chunks, _) = table[at..at + 14 * 4].as_chunks::<4>();
+        for (number, bytes) in all.iter_mut().zip(chunks) {
+            *number = f32::from_le_bytes(*bytes);
+        }
+        all
+    }
+
+    /// What the picture has at (x, y) of a letter that stands in the cell at (left, top).
+    fn pixel(sheet: &[u8], (left, top): (usize, usize), (x, y): (usize, usize)) -> [u8; 4] {
+        let at = 8 + ((top + y) * 512 + left + x) * 4;
+        sheet[at..at + 4].try_into().unwrap()
+    }
 
     #[test]
     fn the_two_files_are_as_long_as_those_of_a_game() {
@@ -148,5 +166,64 @@ mod tests {
         let side = 512_usize;
         assert_eq!(font.sheet().len(), 8 + side * side * 4);
         assert_eq!(font.sheet()[..8], [0, 2, 0, 0, 0, 2, 0, 0]);
+    }
+
+    #[test]
+    fn a_letter_in_the_table_takes_the_room_that_it_is_drawn_in() {
+        let font = FontMaker::new("made_up");
+        let table = font.table();
+        // 'A' is 65: 8 + 65 % 5 = 8 wide, and stands in the second column of the fifth line of sixteen cells of 32 pixels.
+        let a = numbers(&table, b'A');
+        assert_eq!(a[..1], [0.0]);
+        assert_eq!(
+            a[1..9],
+            [
+                32.0 / 512.0,
+                128.0 / 512.0,
+                46.0 / 512.0,
+                128.0 / 512.0,
+                32.0 / 512.0,
+                150.0 / 512.0,
+                46.0 / 512.0,
+                150.0 / 512.0
+            ]
+        );
+        // 8 + 2 * 3 wide and 16 + 2 * 3 high, 3 before and after it, and a capital stands 16 + 3 above the line.
+        assert_eq!(a[9..], [14.0, 22.0, -3.0, -3.0, 19.0]);
+        // A blank takes 7 and has no picture.
+        assert_eq!(
+            numbers(&table, b' '),
+            [
+                0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 7.0, 0.0
+            ]
+        );
+        // A letter that the font does not have takes nothing.
+        assert_eq!(numbers(&table, 0xE9), [0.0; 14]);
+    }
+
+    #[test]
+    fn a_letter_in_the_picture_is_a_block_with_a_soft_edge() {
+        let font = FontMaker::new("made_up");
+        let sheet = font.sheet();
+        // 'A' stands at (32, 128) and is 8 wide. Its block goes from 3 to 3 + 8 - 2 = 9 and from 3 to 3 + 16 - 1 = 18. One
+        // pixel further out is one away from the block, two are two away, three are three away: the further, the weaker.
+        let a = |x, y| pixel(&sheet, (32, 128), (x, y));
+        assert_eq!(a(3, 3), [255; 4], "the first pixel of the block");
+        assert_eq!(a(9, 18), [255; 4], "the last pixel of the block");
+        assert_eq!(a(10, 18), [200, 200, 200, 90]);
+        assert_eq!(a(2, 2), [200, 200, 200, 90]);
+        assert_eq!(a(1, 1), [200, 200, 200, 60]);
+        assert_eq!(a(0, 0), [200, 200, 200, 30], "the outermost corner");
+        assert_eq!(a(12, 21), [200, 200, 200, 30]);
+        assert_eq!(a(13, 21), [0; 4], "nothing is drawn beyond the soft edge");
+        // Below the block the soft edge goes on as far as beside it: one pixel down is one away, and four down is beyond it.
+        assert_eq!(a(3, 19), [200, 200, 200, 90]);
+        assert_eq!(a(3, 22), [0; 4]);
+        // 'B' stands at (64, 128) and is 9 wide: its block is one pixel wider.
+        let b = |x, y| pixel(&sheet, (64, 128), (x, y));
+        assert_eq!(b(10, 9), [255; 4]);
+        assert_eq!(b(11, 9), [200, 200, 200, 90]);
+        // Nothing is drawn for a letter that the font does not have.
+        assert_eq!(pixel(&sheet, (288, 448), (0, 0)), [0; 4]);
     }
 }

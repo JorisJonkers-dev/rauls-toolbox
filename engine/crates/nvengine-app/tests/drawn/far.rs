@@ -29,7 +29,7 @@ use nvplay_contract::describe::SettingValue;
 use nvsim_world::Space;
 
 use crate::hands::{Hands, shows_the_menus};
-use crate::saltwell::saltwell;
+use crate::saltwell::{Saltwell, saltwell};
 use crate::{SIZE, middle, walk};
 
 /// The worldspace has no name, and the files of its far land are found by one.
@@ -118,6 +118,9 @@ fn with_far_land(mut play: Play, size: Size, files: PathBuf) -> Play {
         play.chosen
             .insert(name.to_owned(), SettingValue::Integer(number));
     }
+    // Neither test looks at the sky, and under the plain sky the sun throws no shadows.
+    play.chosen
+        .insert("sky.real".to_owned(), SettingValue::Bool(false));
     play
 }
 
@@ -140,7 +143,16 @@ fn settles(hands: &mut Hands) {
     });
 }
 
-pub fn to_the_horizon() {
+/// The village with its far land, started and settled: what both tests of this file share. The folders stay while the game runs.
+struct Started {
+    /// The saves and the files of the far land.
+    _home: TempDir,
+    /// The village, whose archive the game reads.
+    _village: Saltwell,
+    hands: Hands,
+}
+
+fn started() -> Started {
     let home = TempDir::new("far-drawn");
     let size = Size {
         cells_around: 3,
@@ -154,7 +166,17 @@ pub fn to_the_horizon() {
     shows_the_menus(&mut hands.app);
     walk::begins(&mut hands, "new-game");
     settles(&mut hands);
+    Started {
+        _home: home,
+        _village: village,
+        hands,
+    }
+}
 
+/// A mountain stands behind the last near cell, unless the player wants coarser land there.
+pub fn the_mountain_behind_the_last_near_cell() {
+    let mut started = started();
+    let hands = &mut started.hands;
     println!(
         "a mountain stands behind the last near cell, unless the player wants coarser land there"
     );
@@ -163,7 +185,7 @@ pub fn to_the_horizon() {
         let seen = middle(hands);
         seen.y > 1.5 * seen.x.max(seen.z)
     };
-    assert!(is_green(&mut hands));
+    assert!(is_green(hands));
     let wants = |hands: &mut Hands, number| {
         let mut settings = hands.app.world_mut().resource_mut::<Settings>();
         settings
@@ -172,26 +194,31 @@ pub fn to_the_horizon() {
         hands.waits(2);
         settles(hands);
     };
-    wants(&mut hands, 1);
-    assert!(!is_green(&mut hands));
-    wants(&mut hands, 12);
-    assert!(is_green(&mut hands));
+    wants(hands, 1);
+    assert!(!is_green(hands));
+    wants(hands, 12);
+    assert!(is_green(hands));
+}
 
+/// Somebody goes over three cells and back, and in no frame is there a hole or land twice.
+pub fn no_hole_or_land_twice_in_any_frame() {
+    let mut started = started();
+    let hands = &mut started.hands;
     println!(
         "somebody goes over three cells and back, and in no frame is there a hole or land twice"
     );
-    from_above(&mut hands, Vec2::new(60_000.0, 0.0));
+    from_above(hands, Vec2::new(60_000.0, 0.0));
     hands.waits(2);
-    settles(&mut hands);
+    settles(hands);
     let nothing = Picture::of(&mut hands.app)
         .pixels()
         .next()
         .expect("a pixel")
         .1;
     let start = Vec2::new(-1.5 * CELL, -0.5 * CELL);
-    from_above(&mut hands, start);
+    from_above(hands, start);
     hands.waits(2);
-    settles(&mut hands);
+    settles(hands);
     // A frame of the walk waits for nothing, so the shader of land that is cut has to be there.
     look(&Picture::of(&mut hands.app), start, None, nothing);
     let before = blocks(&hands.app);
@@ -199,7 +226,7 @@ pub fn to_the_horizon() {
     let there = 0..=44_u8;
     for step in there.clone().chain(there.rev()) {
         let camera = start + Vec2::X * 3.0 * CELL * f32::from(step) / 44.0;
-        from_above(&mut hands, camera);
+        from_above(hands, camera);
         let picture = Picture::at_once(&mut hands.app);
         let world = hands.app.world();
         let near = world

@@ -21,7 +21,9 @@ fn load(order: &LoadOrder, files: &[Vec<u8>], reading: impl Iterator<Item = usiz
     let keys: Vec<_> = order.iter().collect();
     let mut loader = TableLoader::new(order, LIMITS);
     for at in reading {
-        loader.add(scan_plugin(order, keys[at], Cursor::new(&files[at]), &LIMITS).expect("in the order"));
+        loader.add(
+            scan_plugin(order, keys[at], Cursor::new(&files[at]), &LIMITS).expect("in the order"),
+        );
     }
     loader.finish()
 }
@@ -36,7 +38,11 @@ fuzz_target!(|data: &[u8]| {
         let mut file = Vec::new();
         if let [mode, low, high, bytes @ ..] = rest {
             let length = usize::from(u16::from_le_bytes([*low, *high])).min(bytes.len());
-            let (own, after) = bytes.split_at(if at + 1 == NAMES.len() { bytes.len() } else { length });
+            let (own, after) = bytes.split_at(if at + 1 == NAMES.len() {
+                bytes.len()
+            } else {
+                length
+            });
             if mode % 2 == 1 {
                 file.extend_from_slice(b"TES4");
             }
@@ -61,10 +67,16 @@ fuzz_target!(|data: &[u8]| {
         assert!(versions.is_sorted_by_key(|version| (version.plugin, version.handle.offset)));
         assert_eq!(table.versions(id), versions);
         assert_eq!(table.winner(id), versions.last());
-        assert_eq!(table.object(id), versions.last().filter(|version| !version.deleted));
+        assert_eq!(
+            table.object(id),
+            versions.last().filter(|version| !version.deleted)
+        );
     }
     // What the walk kept is there to read.
-    let mut readers: Vec<_> = files.iter().map(|file| BodyReader::new(Cursor::new(file))).collect();
+    let mut readers: Vec<_> = files
+        .iter()
+        .map(|file| BodyReader::new(Cursor::new(file)))
+        .collect();
     for version in table.records().flatten().chain(&loaded.nameless) {
         let at = version.plugin.position().expect("a plugin");
         let record = readers[at].record(version).expect("the record is there");

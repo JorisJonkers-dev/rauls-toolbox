@@ -2,9 +2,11 @@
 
 //! Windows and doors: frames, sashes, panes that are whole or not, curtains behind them and boards over them.
 
-use super::{Paint, bare_wood, brass, rust, seldom};
-use super::timber::{Board, Dice, End, Heap, Point, facing, mix, one_board, plane, planed, plus, quad, unit};
+use super::timber::{
+    Board, Dice, End, Heap, Point, facing, mix, one_board, plane, planed, plus, quad, unit,
+};
 use super::walls::{Hole, Siding, streaks};
+use super::{Paint, bare_wood, brass, rust, seldom};
 use crate::kit::{MODULE, Material, Part, STOREY, State, Surface};
 
 const FRONT: Point = [0.0, 0.0, -1.0];

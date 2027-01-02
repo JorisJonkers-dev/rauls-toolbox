@@ -7,8 +7,8 @@
 //! they are views of one parse (versions 103 and 105 are taken by the loot reader only).
 use libfuzzer_sys::fuzz_target;
 use nvdata_bsa::lod_reader::Archive;
-use nvdata_bsa::sorter_index::{read_archive_from, PathIds, MAX_ASSETS_TOTAL};
-use nvdata_testkit::{BsaBuilder};
+use nvdata_bsa::sorter_index::{MAX_ASSETS_TOTAL, PathIds, read_archive_from};
+use nvdata_testkit::BsaBuilder;
 use std::io::Cursor;
 
 fn every_reader(bytes: &[u8]) {
@@ -37,7 +37,9 @@ fn every_reader(bytes: &[u8]) {
 }
 
 fuzz_target!(|data: &[u8]| {
-    let Some((&mode, rest)) = data.split_first() else { return };
+    let Some((&mode, rest)) = data.split_first() else {
+        return;
+    };
     if mode % 2 == 0 {
         every_reader(rest);
         return;

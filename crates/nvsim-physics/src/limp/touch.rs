@@ -317,3 +317,35 @@ fn nearest_on_line(line: &Segment, at: Vector) -> Vector {
 fn nearest_on(triangle: &Triangle, at: Vector) -> Vector {
     triangle.project_local_point(at, false).point
 }
+
+#[cfg(test)]
+mod tests {
+    use parry3d::math::Pose;
+    use parry3d::shape::Cuboid;
+
+    use super::*;
+
+    /// A box of half 1 about the zero, and what `passed` says of a ball that flew so.
+    fn flown(from: [f32; 3], to: [f32; 3]) -> Option<(f32, Vector)> {
+        let piece = Piece::Block(Pose::IDENTITY, Cuboid::new(Vector::splat(1.0)));
+        let (from, to) = (Vector::from_array(from), Vector::from_array(to));
+        passed(&piece, from, to, 0.5).map(|touch| (touch.deep, touch.out))
+    }
+
+    #[test]
+    fn a_ball_that_flew_through_a_box_comes_back_to_where_it_went_in() {
+        // Through the box from +X to -X: it went in over +X a quarter of the way and out over -X
+        // three quarters, so it comes back over +X, 3.5 deep.
+        assert_eq!(
+            flown([2.0, 0.0, 0.0], [-2.0, 0.0, 0.0]),
+            Some((3.5, Vector::X))
+        );
+        // Past the box, above it: both ends are in front of +Y, so nothing holds it.
+        assert_eq!(flown([2.0, 2.0, 0.0], [-2.0, 2.0, 0.0]), None);
+        // To a place exactly on the side it went in over: it comes back over +X, 0.5 deep.
+        assert_eq!(
+            flown([2.0, 0.0, 0.0], [1.0, 0.0, 0.0]),
+            Some((0.5, Vector::X))
+        );
+    }
+}

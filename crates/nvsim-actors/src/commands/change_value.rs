@@ -201,10 +201,11 @@ mod tests {
             out.bool(false);
             Ok(())
         });
-        let opened = wrong
-            .unwrap()
-            .open(SectionId::new("test"), &[], keys, read);
+        let opened = wrong.unwrap().open(SectionId::new("test"), &[], keys, read);
         let refused = opened.unwrap_err().to_string();
-        assert!(refused.contains("nothing that happens to a value is 5"), "{refused}");
+        assert!(
+            refused.contains("nothing that happens to a value is 5"),
+            "{refused}"
+        );
     }
 }

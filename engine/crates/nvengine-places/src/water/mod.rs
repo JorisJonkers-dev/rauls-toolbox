@@ -206,8 +206,7 @@ impl Waters {
         let cell = *self.cells.get(&CellPlace::Grid(world, grid))?;
         let space = Space::World(world);
         let ground = land.land(Spot { space, grid });
-        let is_over =
-            |water: &Water| ground.is_none_or(|(_, land)| reaches(water, &land.ground));
+        let is_over = |water: &Water| ground.is_none_or(|(_, land)| reaches(water, &land.ground));
         let over_land =
             |water: &Water| matches!(ground, Some((_, land)) if reaches(water, &land.ground));
         let water = water_of_cell(forms, cell).filter(is_over);

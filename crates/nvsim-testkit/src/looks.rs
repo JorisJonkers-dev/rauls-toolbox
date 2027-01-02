@@ -251,3 +251,38 @@ pub fn garment(kind: &[u8; 4], local: u32, of: &GarmentSpec) -> RecordSpec {
     let guard = [&[0; 4][..], &of.threshold.to_le_bytes(), &[0; 4]].concat();
     record.sub(b"DATA", &data).sub(b"DNAM", &guard)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The data of the subrecord with this signature, if the record has one.
+    fn sub(record: &RecordSpec, sig: [u8; 4]) -> Option<&[u8]> {
+        record
+            .subs
+            .iter()
+            .find(|sub| sub.sig == sig)
+            .map(|sub| sub.data.as_slice())
+    }
+
+    #[test]
+    fn a_creature_with_a_template_names_it_and_one_without_writes_no_tpl() {
+        let made = creature(
+            0x10,
+            &CreatureSpec {
+                skeleton: "made\\hound.nif".to_owned(),
+                template: Some((7, 3)),
+                ..CreatureSpec::default()
+            },
+        );
+        // TPLT holds the template as four bytes, and the marks of what comes from it stand in the last two bytes of ACBS.
+        assert_eq!(sub(&made, *b"TPLT"), Some(&7_u32.to_le_bytes()[..]));
+        let mut configuration = vec![0; 22];
+        configuration.extend_from_slice(&3_u16.to_le_bytes());
+        assert_eq!(sub(&made, *b"ACBS"), Some(configuration.as_slice()));
+        // A creature without a template writes no TPLT, and its ACBS is 24 bytes of nothing.
+        let plain = creature(0x10, &CreatureSpec::default());
+        assert_eq!(sub(&plain, *b"TPLT"), None);
+        assert_eq!(sub(&plain, *b"ACBS"), Some(&[0_u8; 24][..]));
+    }
+}

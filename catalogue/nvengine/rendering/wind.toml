@@ -14,8 +14,8 @@ notes = "Ours: one rule for the wind at a place and a time, from the weather tha
 [[item]]
 id = "own_movement"
 title = "Plays models whose shape changes, as mods for flags and cloth have them"
-status = "missing"
-notes = "Original: a controller in a model changes the places of its corners [documented] PyFFI, the list of blocks. Package N2. Needs: rendering.scene.view_culling."
+status = "partial"
+notes = "Original: a controller in a model changes the places of its corners [documented] PyFFI, the list of blocks. Package N2. Built: the reader of the controller with its writer, its fuzz target and the shape at a time as a pure function (#683), and the conversion for the engine, which no caller has yet. Missing: playing it at the time of the game in the picture, standing still out of sight and out of step (package N4). Needs: rendering.scene.view_culling."
 
 [[item]]
 id = "cloth_and_flags"

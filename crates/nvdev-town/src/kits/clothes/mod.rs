@@ -20,22 +20,22 @@ mod over;
 pub(super) mod records;
 mod sewn;
 mod shell;
+#[cfg(test)]
+mod tests;
 mod things;
 mod top;
 mod wear;
 mod worn;
-#[cfg(test)]
-mod tests;
-use std::collections::{BTreeMap, BTreeSet};
-use std::sync::{Arc, Mutex, OnceLock, PoisonError};
-use nvbase_digest::Sha256;
 use super::people::{self, sheet, thin::thin};
-use crate::kit::{Bodies, Budget, Kind, Kit, Map, Name, Piece, Surface, Town, With};
 #[cfg(test)]
 use crate::kit::Covers;
+use crate::kit::{Bodies, Budget, Kind, Kit, Map, Name, Piece, Surface, Town, With};
 use form::Form;
 use garments::Dress;
+use nvbase_digest::Sha256;
 use outfits::{Cut, OUTFITS, WEIGHTS};
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use worn::Worn;
 /// The kit.
 #[must_use]
@@ -122,7 +122,9 @@ fn pictures_of(all: &[Piece]) -> Vec<(String, Vec<u8>)> {
     std::thread::scope(|scope| {
         let painted: Vec<_> = drawn
             .iter()
-            .map(|(path, piece)| scope.spawn(move || (path.clone(), sheet::file(&icon::picture(piece), true))))
+            .map(|(path, piece)| {
+                scope.spawn(move || (path.clone(), sheet::file(&icon::picture(piece), true)))
+            })
             .collect();
         painted
             .into_iter()
@@ -252,7 +254,12 @@ fn dressed(bodies: &dyn Bodies, outfits: &[Vec<Cut>]) -> Vec<Piece> {
         let measured: Vec<_> = all
             .into_iter()
             .map(|(female, weight)| {
-                scope.spawn(move || ((female, weight), Form::new(bodies.body(female, WEIGHTS[weight].1))))
+                scope.spawn(move || {
+                    (
+                        (female, weight),
+                        Form::new(bodies.body(female, WEIGHTS[weight].1)),
+                    )
+                })
             })
             .collect();
         measured

@@ -231,7 +231,10 @@ fn who_leads_sees_the_votes_of_the_others() {
     played.row.enough = vec![of(CAT)];
     played.screen.go(&[Down]);
     let seen = played.frame();
-    assert!(seen.contains("Bob: answer 2\nCat: wants to skip\n"), "{seen}");
+    assert!(
+        seen.contains("Bob: answer 2\nCat: wants to skip\n"),
+        "{seen}"
+    );
     assert!(seen.ends_with("\n\nVotes: Bob, Cat."), "{seen}");
     // The votes decide nothing.
     assert_eq!(played.press(), Some(played.wish(What::Choose(topic(1)))));

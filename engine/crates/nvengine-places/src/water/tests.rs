@@ -322,8 +322,8 @@ fn far_water_over_a_near_cell_whose_own_lies_under_its_land() {
     made.stand([9, 0]);
     let all = far(&mut made);
     let over = all.iter().find(|(cell, _)| *cell == POND).unwrap();
-    assert!((over.1 .0 - 30.0).abs() < 1.0e-4, "{all:?}");
-    assert!((over.1 .1.width() - 2.0 * SIDE).abs() < 0.01, "{all:?}");
+    assert!((over.1.0 - 30.0).abs() < 1.0e-4, "{all:?}");
+    assert!((over.1.1.width() - 2.0 * SIDE).abs() < 0.01, "{all:?}");
 }
 
 #[test]
@@ -335,4 +335,3 @@ fn another_game_and_no_game_take_the_water_of_the_one_before_away() {
     made.0.world_mut().remove_resource::<RunningGame>();
     assert_eq!(made.see(), []);
 }
-

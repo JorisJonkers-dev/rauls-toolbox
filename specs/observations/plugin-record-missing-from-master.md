@@ -31,6 +31,7 @@ The record loads as a form of its own under the place of the master, as if the m
 
 - rung 1: the xEdit manual, chapter 18, has a name for such records, injected records, and a function that makes them, so they are known and used by mods. It does not say what the game does with them.
 - rung 2: observation:plugin-form-id-top-byte found 39 of them in 5 of 9 plugins of New Vegas that have a master, none deleted, and no plugin of the roots defines them. The data does not say why they are there or whether they load.
+- rung 2, on 2027-01-01, the test `game_data_observed_form_ids_that_no_master_explains` (`cargo nextest run -p nvdev-systest --profile game-data -E 'test(no_master_explains)'`, with the variables of the game-data lane). New Vegas, its own files alone: 39 records in 5 plugins; 38 have an object index of 0x1000 or above; 30 are named by a field of exactly 4 bytes in their own plugin, so the plugin itself uses them; no other plugin of the game has a record for any of them. Their types: STAT 10, MESG 5, QUST 5, SCPT 5, ARMO 4, WEAP 4, TXST 3, AVIF 1, MISC 1, SPEL 1. Fallout 3: none. The plugins of the owner's mod folders, with masters read from all copies: 26 such records in 8 plugins, 20 with an object index of 0x1000 or above, 1 named by such a field, none held by another plugin. Files can show that the records are used, not that the game loads them.
 
 ## Inputs
 

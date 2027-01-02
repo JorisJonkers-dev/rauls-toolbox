@@ -541,7 +541,10 @@ pub(super) fn cheek(heap: &mut Heap, dice: &mut Dice, paint: &Paint, state: Stat
 pub(super) fn far(state: State, modules: u8) -> Vec<Part> {
     let mut heap = Heap::default();
     let width = f32::from(modules) * MODULE;
-    let steel = heap.on(Surface::new(Material::CorrugatedMetal, seldom(worse(state))));
+    let steel = heap.on(Surface::new(
+        Material::CorrugatedMetal,
+        seldom(worse(state)),
+    ));
     let at = [
         [width, EDGE, 0.0],
         [0.0, EDGE, 0.0],

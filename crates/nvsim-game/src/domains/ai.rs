@@ -9,9 +9,7 @@ use std::sync::Arc;
 use nvdata_resolve::FormId;
 use nvsim_actors::stores::players::PLAYERS;
 use nvsim_actors::{ActorValue, People};
-use nvsim_ai::{
-    AiSection, Around, Decide, Mark, Person, SeatsSection, Spot, Task, turned,
-};
+use nvsim_ai::{AiSection, Around, Decide, Mark, Person, SeatsSection, Spot, Task, turned};
 use nvsim_conditions::{Asked, Condition, Doubt};
 use nvsim_core::{Access, Change, Forms, Guarded, Permission, Refusal, SaveCommand};
 use nvsim_physics::stores::fallen::FALLEN;

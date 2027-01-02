@@ -49,9 +49,9 @@ impl JointedBones {
     /// A file with a figure on whose bones these bodies are. Each body is on the first node with the name of its bone.
     ///
     /// # Errors
-    /// Those of [`Figure::to_file`]. [`NifError::Inconsistent`] also when a body has no shape, stands beside its bone or has a
-    /// bone that is not in the figure, when a joint names a body that is not there, and when it turns in a way that its kind
-    /// cannot have.
+    /// Those of [`Figure::to_file`]. [`NifError::Inconsistent`] also when a body has no shape, stands beside its bone,
+    /// has a bone that is not in the figure or a place that cannot be undone, when a joint names a body that is not
+    /// there, and when it turns in a way that its kind cannot have.
     pub fn to_file_with(&self, figure: &Figure) -> Result<NifFile> {
         let (mut out, roots) = figure.to_blocks()?;
         let places = figure.places(|_, node| node.transform);
@@ -63,7 +63,7 @@ impl JointedBones {
                 return Err(NifError::Inconsistent("a body beside its bone"));
             }
             let target = i32::try_from(node).map_err(|_| NifError::Inconsistent("nodes"))?;
-            let back = back(&bone.place);
+            let back = back(&bone.place)?;
             let shapes: Vec<_> = bone
                 .shapes
                 .iter()
@@ -126,19 +126,39 @@ struct Made {
     back: Transform,
 }
 
-/// The way back of a place.
-fn back(place: &Transform) -> Transform {
+/// The way back of a place: what undoes it. The columns of the inverse turn are the crosses of the rows of the
+/// place, divided by its determinant; the transpose is only the inverse of a turn that is exactly square, and a
+/// place that is a little sheared would come back three times as sheared. A place that cannot be undone, a scale
+/// of nothing or a turn that is folded, has no way back.
+fn back(place: &Transform) -> Result<Transform> {
     let [x, y, z] = place.rotation;
+    let (yz, zx, xy) = (cross(y, z), cross(z, x), cross(x, y));
+    let determinant = x[0] * yz[0] + x[1] * yz[1] + x[2] * yz[2];
+    if determinant == 0.0
+        || !determinant.is_finite()
+        || place.scale == 0.0
+        || !place.scale.is_finite()
+    {
+        return Err(NifError::Inconsistent(
+            "a body with a place that cannot be undone",
+        ));
+    }
     let turned = Transform {
-        rotation: [0, 1, 2].map(|axis| [x[axis], y[axis], z[axis]]),
+        rotation: [0, 1, 2].map(|at| [yz[at], zx[at], xy[at]].map(|n| n / determinant)),
         scale: 1.0 / place.scale,
         translation: [0.0; 3],
     };
     let translation = turned.point(place.translation).map(|n| 0.0 - n);
-    Transform {
+    let back = Transform {
         translation,
         ..turned
+    };
+    if !back.is_finite() {
+        return Err(NifError::Inconsistent(
+            "a body with a place that cannot be undone",
+        ));
     }
+    Ok(back)
 }
 
 fn is_near(one: &Transform, other: &Transform) -> bool {

@@ -19,10 +19,12 @@ pub mod tally_ids_gen {
 
     /// Words that cannot name a module or constant.
     const KEYWORDS: &[&str] = &[
-        "as", "async", "await", "break", "const", "continue", "crate", "dyn", "else", "enum", "extern", "false", "fn",
-        "for", "gen", "if", "impl", "in", "let", "loop", "match", "mod", "move", "mut", "pub", "ref", "return", "self",
-        "static", "struct", "super", "trait", "true", "type", "unsafe", "use", "where", "while", "abstract", "become",
-        "box", "do", "final", "macro", "override", "priv", "try", "typeof", "unsized", "virtual", "yield", "union",
+        "as", "async", "await", "break", "const", "continue", "crate", "dyn", "else", "enum",
+        "extern", "false", "fn", "for", "gen", "if", "impl", "in", "let", "loop", "match", "mod",
+        "move", "mut", "pub", "ref", "return", "self", "static", "struct", "super", "trait",
+        "true", "type", "unsafe", "use", "where", "while", "abstract", "become", "box", "do",
+        "final", "macro", "override", "priv", "try", "typeof", "unsized", "virtual", "yield",
+        "union",
     ];
 
     /// One item as the generator sees it.
@@ -157,7 +159,11 @@ pub mod tally_ids_gen {
                 section = match header {
                     "[group]" => Section::Group,
                     "[[item]]" => {
-                        items.push(GenItem { id: String::new(), retired: false, aliases: Vec::new() });
+                        items.push(GenItem {
+                            id: String::new(),
+                            retired: false,
+                            aliases: Vec::new(),
+                        });
                         item_ids.push(None);
                         Section::Item
                     }
@@ -165,18 +171,25 @@ pub mod tally_ids_gen {
                 };
                 continue;
             }
-            let Some((key, value)) = line.split_once('=') else { continue };
+            let Some((key, value)) = line.split_once('=') else {
+                continue;
+            };
             let (key, value) = (key.trim(), value.trim());
             match (&section, key) {
                 (Section::Group, "id") => {
-                    group_id = Some(plain_string(value).ok_or_else(|| format!("{}: write `id = \"...\"` on one line", at(n)))?);
+                    group_id =
+                        Some(plain_string(value).ok_or_else(|| {
+                            format!("{}: write `id = \"...\"` on one line", at(n))
+                        })?);
                 }
                 (Section::Group, "items_from") => {
-                    items_from =
-                        Some(plain_string(value).ok_or_else(|| format!("{}: write `items_from = \"...\"` on one line", at(n)))?);
+                    items_from = Some(plain_string(value).ok_or_else(|| {
+                        format!("{}: write `items_from = \"...\"` on one line", at(n))
+                    })?);
                 }
                 (Section::Item, "id") => {
-                    let id = plain_string(value).ok_or_else(|| format!("{}: write `id = \"...\"` on one line", at(n)))?;
+                    let id = plain_string(value)
+                        .ok_or_else(|| format!("{}: write `id = \"...\"` on one line", at(n)))?;
                     if let (Some(item), Some(slot)) = (items.last_mut(), item_ids.last_mut()) {
                         item.id.clone_from(&id);
                         *slot = Some(id);
@@ -188,8 +201,12 @@ pub mod tally_ids_gen {
                     }
                 }
                 (Section::Item, "aliases") => {
-                    let list = plain_array(value)
-                        .ok_or_else(|| format!("{}: write `aliases = [\"...\"]` on one line, plain strings", at(n)))?;
+                    let list = plain_array(value).ok_or_else(|| {
+                        format!(
+                            "{}: write `aliases = [\"...\"]` on one line, plain strings",
+                            at(n)
+                        )
+                    })?;
                     if let Some(item) = items.last_mut() {
                         item.aliases = list;
                     }
@@ -201,7 +218,12 @@ pub mod tally_ids_gen {
         if let Some(pos) = item_ids.iter().position(Option::is_none) {
             return Err(format!("{}: item {} has no `id`", file.display(), pos + 1));
         }
-        Ok(GenGroup { file: file.to_path_buf(), id, items_from, items })
+        Ok(GenGroup {
+            file: file.to_path_buf(),
+            id,
+            items_from,
+            items,
+        })
     }
 
     /// The keys of a reference list (first column, header line skipped).
@@ -230,7 +252,11 @@ pub mod tally_ids_gen {
             if let Some(list) = &group.items_from {
                 for key in list_keys(&catalogue.join(list))? {
                     if !group.items.iter().any(|i| i.id == key) {
-                        group.items.push(GenItem { id: key, retired: false, aliases: Vec::new() });
+                        group.items.push(GenItem {
+                            id: key,
+                            retired: false,
+                            aliases: Vec::new(),
+                        });
                     }
                 }
             }
@@ -245,9 +271,16 @@ pub mod tally_ids_gen {
         consts: BTreeMap<String, (String, Option<String>)>,
     }
 
-    fn insert(root: &mut Node, full: &str, value: &str, deprecated: Option<String>) -> Result<(), String> {
+    fn insert(
+        root: &mut Node,
+        full: &str,
+        value: &str,
+        deprecated: Option<String>,
+    ) -> Result<(), String> {
         if !valid_id(full) || !full.contains('.') {
-            return Err(format!("`{full}` is not a valid id (dotted lower-case segments, no Rust keywords)"));
+            return Err(format!(
+                "`{full}` is not a valid id (dotted lower-case segments, no Rust keywords)"
+            ));
         }
         let mut parts: Vec<&str> = full.split('.').collect();
         let last = parts.pop().unwrap_or_default();
@@ -270,7 +303,10 @@ pub mod tally_ids_gen {
             if let Some(note) = deprecated {
                 let _ = writeln!(out, "{indent}#[deprecated(note = \"{note}\")]");
             }
-            let _ = writeln!(out, "{indent}pub const {name}: {up}Id = {up}Id(\"{value}\");");
+            let _ = writeln!(
+                out,
+                "{indent}pub const {name}: {up}Id = {up}Id(\"{value}\");"
+            );
         }
         for (name, child) in &node.children {
             let _ = writeln!(out, "{indent}pub mod {name} {{");
@@ -299,7 +335,9 @@ pub mod tally_ids_gen {
             }
         }
         let mut out = String::from(HEADER);
-        out.push_str("#[allow(dead_code, non_snake_case, clippy::all, clippy::pedantic)]\npub mod ids {\n");
+        out.push_str(
+            "#[allow(dead_code, non_snake_case, clippy::all, clippy::pedantic)]\npub mod ids {\n",
+        );
         emit(&root, 1, &mut out);
         out.push_str("}\n");
         Ok(out)

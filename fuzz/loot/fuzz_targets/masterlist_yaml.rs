@@ -36,7 +36,10 @@ fuzz_target!(|data: &[u8]| {
     let counted = metadata::expanded_node_count(text);
     let parsed = metadata::parse(text);
     if counted.is_err() {
-        assert!(parsed.is_err(), "the reader accepted what the counter refused");
+        assert!(
+            parsed.is_err(),
+            "the reader accepted what the counter refused"
+        );
     }
     if let Ok(metadata) = parsed {
         messages(&metadata.globals);

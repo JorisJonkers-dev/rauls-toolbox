@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# The features of models whose shape changes that a test shows (docs/testing.md).
+test	covers
+crates/nvdata-nif/src/shapes/tests.rs::every_kind_of_shape_and_key_is_written_and_read_again_the_same	rendering.wind.own_movement
+crates/nvdata-nif/src/shapes/tests.rs::the_weight_of_each_morph_at_five_times_c5	rendering.wind.own_movement
+crates/nvdata-nif/src/shapes/tests.rs::the_shape_at_five_times_c6	rendering.wind.own_movement
+crates/nvdata-nif/src/shapes/tests.rs::a_damaged_file_is_named_and_the_rest_is_read	rendering.wind.own_movement
+crates/nvdata-nif/src/shapes/tests.rs::the_writer_refuses_a_mover_whose_morphs_do_not_fit	rendering.wind.own_movement
+crates/nvdata-nif/src/shapes/tests.rs::a_tree_that_comes_back_refuses_the_file	rendering.wind.own_movement
+engine/crates/nvengine-assets/src/convert/shapes.rs::a_mover_with_the_part_that_it_moves_gives_the_shape_at_a_time	rendering.wind.own_movement
+engine/crates/nvengine-assets/src/convert/shapes.rs::a_mover_whose_morphs_do_not_fit_the_part_gives_nothing	rendering.wind.own_movement

@@ -171,12 +171,13 @@ fn triangle(canvas: &mut [Pixel], part: &Part, seen: &[V], three: [u32; 3]) {
         });
         for x in left..=right {
             let at = real(x) + 0.5;
-            let raw = rows.map(|(across, along, down, from_x)| {
-                across * down - along * (at - from_x)
-            });
+            let raw =
+                rows.map(|(across, along, down, from_x)| across * down - along * (at - from_x));
             // A point is outside when an edge says so: with the sign of the area, before the division that the
             // points inside need.
-            let outside = raw.iter().any(|one| if area > 0.0 { *one < 0.0 } else { *one > 0.0 });
+            let outside = raw
+                .iter()
+                .any(|one| if area > 0.0 { *one < 0.0 } else { *one > 0.0 });
             if outside {
                 continue;
             }

@@ -114,6 +114,15 @@ fn a_letter_without_a_width_is_one_that_the_font_lacks() {
 }
 
 #[test]
+fn a_font_without_a_capital_h_stands_its_letters_at_seven_tenths_of_the_line() {
+    // 0.7 * 24 = 16.8
+    let mut maker = FontMaker::new("made_up");
+    maker.letters.retain(|letter| *letter != b'H');
+    let font = Font::read(&maker.table()).unwrap();
+    assert!(is_near(font.baseline(), 16.8));
+}
+
+#[test]
 fn a_text_is_as_wide_as_its_letters_and_breaks_at_blanks() {
     covers(&[ids::formats::fonts::FONT_TEXT]);
     let (_, font) = made();
@@ -215,6 +224,15 @@ fn a_damaged_table_is_refused_with_a_reason() {
     let outside = FontProblem::Outside { letter: b'A' };
     assert_eq!(with(a + 12, &1.5_f32.to_le_bytes()), outside);
     assert_eq!(with(a + 12, &0.0_f32.to_le_bytes()), outside);
+    // A letter that is seen needs room in the sheet: its edges are a quarter of the sheet from its left edge on.
+    let mut same = table.clone();
+    same[a + 4..a + 8].copy_from_slice(&0.25_f32.to_le_bytes());
+    same[a + 12..a + 16].copy_from_slice(&0.25_f32.to_le_bytes());
+    assert_eq!(Font::read(&same).unwrap_err(), outside);
+    // The same when its upper and its lower edge meet: the upper one of an A stands at a quarter of the sheet already.
+    let mut same = table.clone();
+    same[a + 24..a + 28].copy_from_slice(&0.25_f32.to_le_bytes());
+    assert_eq!(Font::read(&same).unwrap_err(), outside);
     assert_eq!(
         outside.to_string(),
         "the letter 65 stands beyond its picture"

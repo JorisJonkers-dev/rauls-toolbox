@@ -427,3 +427,26 @@ fn a_file_that_is_missing_or_damaged_is_named_and_gives_nothing() {
     assert!(said[0].starts_with("meshes\\made\\bad.nif: its marks cannot be read"));
     assert!(said[1].starts_with("meshes\\made\\gone.kf: the way of its body cannot"));
 }
+
+#[test]
+fn the_look_of_a_stand_is_its_share_of_a_whole_turn() {
+    // A look counts in 65_536ths of a whole turn: 16_384 is a quarter turn and 32_768 is half
+    // one, and the place of the spot is kept as it is.
+    let spot = |at| Spot {
+        space: Space::World(FormId::MAX),
+        at,
+    };
+    assert_eq!(
+        stand(spot([1.0, 2.0, 3.0]), 16_384),
+        Stand::turned([1.0, 2.0, 3.0], [0.0, 0.0, FRAC_PI_2])
+    );
+    assert_eq!(
+        stand(spot([1.0, 2.0, 3.0]), 32_768),
+        Stand::turned([1.0, 2.0, 3.0], [0.0, 0.0, PI])
+    );
+    // A look of nothing is no turn at all.
+    assert_eq!(
+        stand(spot([1.0, 2.0, 3.0]), 0),
+        Stand::turned([1.0, 2.0, 3.0], [0.0, 0.0, 0.0])
+    );
+}

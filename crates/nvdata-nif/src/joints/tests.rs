@@ -332,3 +332,72 @@ fn a_skeleton_without_bodies_has_one_for_all() {
     let still = JointedBones::default().or_one_for_all(&far);
     assert_eq!(still.bones, []);
 }
+
+/// The turn of the node that a bone hangs from, set to a matrix that is not quite a turn. The nodes are the first
+/// blocks of the file, in the order of the bones.
+fn sheared_node(file: &mut NifFile, bone: usize, turn: [[f32; 3]; 3]) {
+    let mut nodes = file
+        .blocks
+        .iter_mut()
+        .filter_map(|block| match &mut block.body {
+            Body::Node(node) => Some(node),
+            _ => None,
+        });
+    let node = nodes.nth(bone).expect("a node for each bone of the tail");
+    node.av.rotation = std::array::from_fn(|at| turn[at / 3][at % 3]);
+}
+
+/// The length of a direction.
+fn length(of: [f32; 3]) -> f32 {
+    of.iter().map(|n| n * n).sum::<f32>().sqrt()
+}
+
+/// A body on a node whose turn is sheared a little comes back the same when it is written and read again. The way
+/// back of a place must be its true inverse: taken as a transpose, it would triple the shear in what is written, and
+/// the body would be left out of what is read back.
+#[test]
+fn a_body_on_a_sheared_node_comes_back_the_same() {
+    covers(&[ids::formats::meshes_and_images::NIF_JOINTED_BONES_HOSTILE_INPUT]);
+    let mut file = tail().to_file().unwrap();
+    // One number sheared by six thousandths: within the hundredth that the place of a shape may be from a turn, so
+    // the body is read.
+    sheared_node(
+        &mut file,
+        1,
+        [[1.0, 0.006, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
+    );
+    let read = JointedBones::of(&file).unwrap();
+    assert_eq!(read.bones.len(), 5);
+    assert_eq!(read.joints.len(), 4);
+    let written = read.to_file().unwrap();
+    let again = JointedBones::of(&written).unwrap();
+    assert_eq!(again.bones.len(), read.bones.len());
+    assert_eq!(again.joints.len(), read.joints.len());
+}
+
+/// The directions of a joint are of length 1 and square to each other in the space of the model, whatever the place
+/// of the body they hang from is: they are made square there, after the place, and not before it.
+#[test]
+fn the_directions_of_a_joint_are_square_whatever_the_place() {
+    covers(&[ids::formats::meshes_and_images::NIF_JOINTED_BONES_HOSTILE_INPUT]);
+    let mut file = tail().to_file().unwrap();
+    // The first number a four thousandth above one: the place is still near enough to a turn for the body to be read,
+    // and a direction along the first axis comes out a four thousandth too long if it is only made square before the
+    // place.
+    sheared_node(
+        &mut file,
+        1,
+        [[1.004, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
+    );
+    let read = JointedBones::of(&file).unwrap();
+    assert_eq!(read.bones.len(), 5);
+    assert_eq!(read.joints.len(), 4);
+    for joint in &read.joints {
+        for end in &joint.ends {
+            assert!((length(end.along) - 1.0).abs() < 1e-4, "{end:?}");
+            assert!((length(end.across) - 1.0).abs() < 1e-4, "{end:?}");
+            let askew: f32 = end.along.iter().zip(end.across).map(|(a, b)| a * b).sum();
+            assert!(askew.abs() < 1e-4, "{end:?}");
+        }
+    }
+}

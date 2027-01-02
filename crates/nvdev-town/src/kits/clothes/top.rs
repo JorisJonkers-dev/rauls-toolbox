@@ -541,7 +541,9 @@ fn arm_of(
     let count = (((end - straight) / 0.0195).round() as usize).max(1);
     for down in crease::rows(straight, end, count, &[(elbow, 0.075), (end - 0.04, 0.05)]) {
         let at_down = form.along(limb, joints, down);
-        let ring: Vec<V> = (0..SLEEVE).map(|column| turn(down, column, at_down)).collect();
+        let ring: Vec<V> = (0..SLEEVE)
+            .map(|column| turn(down, column, at_down))
+            .collect();
         rows.push(
             ring.into_iter()
                 .map(|at| cloth.point(at, cut.gap, ARMS[side]))

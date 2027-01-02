@@ -2,8 +2,8 @@
 // Ported-From: nvmod-rs/nvmod-fuzz
 #![no_main]
 use libfuzzer_sys::fuzz_target;
+use nvdata_testkit::TempDir;
 use nvmod_install::Limits;
-use nvdata_testkit::{TempDir};
 
 /// Magic numbers of every format that is read in process. One is put in front of the input so every input
 /// reaches a reader.

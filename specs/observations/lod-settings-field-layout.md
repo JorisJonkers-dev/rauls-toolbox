@@ -2,18 +2,18 @@
 id: lod-settings-field-layout
 spec: lod/lod-settings-file
 rung: 2
-status: open
+status: refuted
 requested-by: JorisJonkers-dev
 date: 2026-12-24
-game: none
+game: the owner's New Vegas and Fallout 3 data folders, store and edition not read
 oracle-class: none
 provisional: no
 extender: none
-language: none
+language: not read
 mods: none
 scenario: none
-capture: none
-runs: 0
+capture: lane-report-game-data-observed
+runs: 2
 reproduced-by: none
 ---
 
@@ -62,4 +62,26 @@ A file whose width does not follow from its corners, a block outside them, or le
 
 ## Result
 
-Not run yet.
+Run on 2027-01-01. **Refuted**: the numbers are eight and stand where the hypothesis puts them, but the width does not follow from the corners as it says, and the north-east pair is not the last cell. What was seen instead is the request [lod-settings-numbers](lod-settings-numbers.md).
+
+Method: the test `game_data_observed_distant_terrain_settings_follow_one_layout_of_eight_numbers` in `crates/nvdev-systest/tests/game_data_observed_textures.rs`. It reads every `.dlodsettings` file of a game, loose or in an archive (the same name with the same bytes counts once), takes the names of the block files of far land from the same places, and takes the range of exterior cells of the worldspace of that name from the `XCLC` fields of the cells in exterior sub-blocks of every plugin of that game. Set `NVENGINE_GAME_DATA` (New Vegas) and `NVENGINE_GAME_DATA_FO3` (Fallout 3), then run `cargo nextest run -p nvdev-systest --profile game-data -E 'test(follow_one_layout)'`. The counts are in the file of the test in the report folder.
+
+| Count | New Vegas | Fallout 3 |
+| --- | ---: | ---: |
+| `files_read`, all of 24 bytes | 25 | 28 |
+| `files_fitting`: width equals the east difference of the corners plus one | 4 | 3 |
+| Width equals the north difference plus one | 3 | 4 |
+| `first_number` 4 | 25 | 28 |
+| `last_number` 4 / 8 | 25 / 0 | 21 / 7 |
+| `level_pairs` 4 and 4 / 8 / 16 / 32 | 11 / 7 / 6 / 1 | 14 / 9 / 3 / 2 |
+| Files with object blocks of level 4 / 8 (`object_block_levels`) | 24 / 0 | 21 / 7 |
+| Terrain blocks | 3,533 | 2,231 |
+| `blocks_inside`: wholly inside the corners, both included | 3,412 | 1,910 |
+| Blocks across an edge | 121 | 150 |
+| `blocks_outside`: wholly outside | 0 | 171 |
+| `levels_without_blocks`: files with blocks whose levels differ from the named ones | 0 of 24 | 0 of 15 |
+| Files without terrain blocks | 1 | 13 |
+| `cells_outside`: worldspaces with exterior cells outside the corners | 2 (17 of 43,527 cells) | 9 (24,676 of 48,707 cells) |
+| Files whose corners are exactly the cell range | 2 | 0 |
+
+Every file has a worldspace of its name. The two runs gave the same counts.

@@ -48,7 +48,9 @@ impl Face {
         let sum = |one: &[f32], other: &[f32]| {
             let long = one.len().max(other.len());
             let at = |list: &[f32], at: usize| list.get(at).copied().unwrap_or_default();
-            (0..long).map(|mode| at(one, mode) + at(other, mode)).collect()
+            (0..long)
+                .map(|mode| at(one, mode) + at(other, mode))
+                .collect()
         };
         Self {
             shape: sum(&self.shape, &race.shape),

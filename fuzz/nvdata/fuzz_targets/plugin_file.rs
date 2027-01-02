@@ -32,7 +32,10 @@ fn scripts(bytes: &[u8]) {
     assert_eq!(report.scripts, count);
     assert!(count <= SCRIPT_LIMITS.scripts && kept <= SCRIPT_LIMITS.script_bytes);
     assert_eq!(report.first_unread.is_some(), report.unread_records > 0);
-    for fault in [report.first_unread, report.ended_early].into_iter().flatten() {
+    for fault in [report.first_unread, report.ended_early]
+        .into_iter()
+        .flatten()
+    {
         assert!(fault.at < bytes.len());
         let _ = fault.to_string();
     }
@@ -65,15 +68,15 @@ fuzz_target!(|data: &[u8]| {
         assert!(unit.bytes.len() <= SCRIPT_LIMITS.script_bytes);
     });
     assert!(units <= SCRIPT_LIMITS.scripts);
-    visit_records(plugin.nodes(), &mut |record, _| {
-        match record.payload_limited(LIMITS.max_decompressed_record) {
-            Ok((payload, _)) => {
-                assert!(payload.len() <= LIMITS.max_decompressed_record.max(record.raw.len()));
-                let _ = record.subrecords();
-            }
-            Err(error) => {
-                let _ = error.to_string();
-            }
+    visit_records(plugin.nodes(), &mut |record, _| match record
+        .payload_limited(LIMITS.max_decompressed_record)
+    {
+        Ok((payload, _)) => {
+            assert!(payload.len() <= LIMITS.max_decompressed_record.max(record.raw.len()));
+            let _ = record.subrecords();
+        }
+        Err(error) => {
+            let _ = error.to_string();
         }
     });
 });

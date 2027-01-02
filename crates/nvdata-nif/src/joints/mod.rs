@@ -210,15 +210,18 @@ fn all(links: &mut Links<'_>, joints: &Joints) -> Result<Vec<BoneJoint>> {
 fn joint(raw: &Raw, places: [&(usize, Transform); 2]) -> Read<BoneJoint> {
     let end = |at: usize| -> Read<BoneEnd> {
         let (bone, place) = places[at];
-        let (along, across) = match raw.turns {
-            Some(turns) => square(turns[at])?,
-            None => ([0.0, 0.0, 1.0], [1.0, 0.0, 0.0]),
+        // The directions are made square in the space of the model, after the place rather than before it, so that
+        // they are of length 1 and square there whatever the place is; one that folds them too far costs the joint.
+        let ways = match raw.turns {
+            Some(turns) => turns[at],
+            None => [[0.0, 0.0, 1.0], [1.0, 0.0, 0.0]],
         };
+        let (along, across) = square(ways.map(|way| place.direction(way)))?;
         Ok(BoneEnd {
             bone: *bone,
             point: near(place.point(raw.points[at]))?,
-            along: place.direction(along),
-            across: place.direction(across),
+            along,
+            across,
         })
     };
     let numbers = raw.numbers;

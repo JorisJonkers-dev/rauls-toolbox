@@ -503,7 +503,7 @@ fn origin(plugin: &Facts, id: u32) -> Option<(String, u32)> {
 }
 
 /// The records every plugin defines as its own: (world, plugin, object index) to type.
-fn natives(all: &[Facts]) -> HashMap<(u8, String, u32), [u8; 4]> {
+fn natives<'a>(all: impl IntoIterator<Item = &'a Facts>) -> HashMap<(u8, String, u32), [u8; 4]> {
     let mut map = HashMap::new();
     for plugin in all {
         for (sig, id, _) in &plugin.records {
@@ -1430,6 +1430,383 @@ fn game_data_observed_script_variables_hold_two_type_values_and_globals_three_le
             if other != 0 || bad_len != 0 {
                 findings.fail("observed.refuted.script_variable_types", any, kind);
             }
+        }
+    }
+    findings.finish(name, &roots, FLOOR_PLUGINS);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// specs/observations/plugin-form-id-several-masters.md, and what the files alone say about
+// plugin-form-id-above-master-count.md and plugin-record-missing-from-master.md.
+// ---------------------------------------------------------------------------------------------------------------
+
+/// One plugin, once: copies of the same name and the same bytes are one.
+struct Distinct<'a> {
+    facts: &'a Facts,
+    path: &'a std::path::Path,
+}
+
+/// The plugins of `all`, without the copies that are the same byte for byte.
+fn distinct<'a>(found: &'a Found, all: &'a [Facts]) -> Vec<Distinct<'a>> {
+    let mut seen = std::collections::HashSet::new();
+    found
+        .files
+        .iter()
+        .zip(all)
+        .filter_map(|(source, facts)| {
+            let bytes = std::fs::read(&source.path).ok()?;
+            seen.insert((world_of(facts.root), facts.name.clone(), bytes))
+                .then_some(Distinct {
+                    facts,
+                    path: &source.path,
+                })
+        })
+        .collect()
+}
+
+/// The most ids that an order of the master list can name: a position gets one master and a master one position
+/// (the assignment problem, solved by the Hungarian method). `named[t][m]` counts the ids with the top byte `t`
+/// that master `m` defines.
+fn best_order(named: &[Vec<u64>]) -> u64 {
+    let n = named.len();
+    let cost = |i: usize, j: usize| -i64::try_from(named[i - 1][j - 1]).expect("a count");
+    let (mut u, mut v) = (vec![0_i64; n + 1], vec![0_i64; n + 1]);
+    let (mut owner, mut way) = (vec![0_usize; n + 1], vec![0_usize; n + 1]);
+    for row in 1..=n {
+        owner[0] = row;
+        let mut column = 0;
+        let mut least = vec![i64::MAX; n + 1];
+        let mut used = vec![false; n + 1];
+        while owner[column] != 0 {
+            used[column] = true;
+            let (at, mut delta, mut next) = (owner[column], i64::MAX, 0);
+            for j in 1..=n {
+                if used[j] {
+                    continue;
+                }
+                let reduced = cost(at, j) - u[at] - v[j];
+                if reduced < least[j] {
+                    least[j] = reduced;
+                    way[j] = column;
+                }
+                if least[j] < delta {
+                    delta = least[j];
+                    next = j;
+                }
+            }
+            for j in 0..=n {
+                if used[j] {
+                    u[owner[j]] += delta;
+                    v[j] -= delta;
+                } else {
+                    least[j] -= delta;
+                }
+            }
+            column = next;
+        }
+        while column != 0 {
+            owner[column] = owner[way[column]];
+            column = way[column];
+        }
+    }
+    (1..=n).map(|j| named[owner[j] - 1][j - 1]).sum()
+}
+
+#[test]
+#[allow(clippy::too_many_lines)] // one flat list of the measurements of one question
+fn game_data_observed_form_id_top_byte_names_the_master_at_its_place_in_several_masters() {
+    let name =
+        "game_data_observed_form_id_top_byte_names_the_master_at_its_place_in_several_masters";
+    let Some(roots) = game_data::start(name) else {
+        return;
+    };
+    if roots.all().iter().all(|(kind, _)| *kind != RootKind::Mods) {
+        eprintln!("{name}: needs the mods root, whose plugins are the ones with several masters");
+        return;
+    }
+    let found = plugins(&roots);
+    let all = load_all(found);
+    assert_eq!(all.len(), found.files.len(), "a plugin could not be read");
+    let native = natives(&all);
+    // The same, but a master that the game root has is read from there alone and not from its copies in mods.
+    let game_names: std::collections::HashSet<&str> = all
+        .iter()
+        .filter(|p| p.root == RootKind::Game)
+        .map(|p| p.name.as_str())
+        .collect();
+    let game_first = natives(all.iter().filter(|p| {
+        p.root == RootKind::Game
+            || (p.root == RootKind::Mods && !game_names.contains(p.name.as_str()))
+    }));
+    let unique = distinct(found, &all);
+    // How many different contents carry a name: a master with several is read as the union of them.
+    let mut contents: HashMap<(u8, &str), u64> = HashMap::new();
+    for plugin in &unique {
+        *contents
+            .entry((world_of(plugin.facts.root), &plugin.facts.name))
+            .or_default() += 1;
+    }
+    let mut findings = Findings::new();
+    for source in &found.files {
+        findings.checked(source.root);
+    }
+    let mut table: BTreeMap<String, u64> = BTreeMap::new();
+    let mut masters_named: BTreeMap<String, bool> = BTreeMap::new();
+    for plugin in unique.iter().filter(|p| p.facts.root == RootKind::Mods) {
+        let facts = plugin.facts;
+        let n = facts.masters.len();
+        bump(&mut table, "plugins.distinct");
+        if facts.refused {
+            bump(&mut table, "plugins.refused");
+        }
+        if n < 2 {
+            continue;
+        }
+        if !facts
+            .masters
+            .iter()
+            .all(|m| contents.contains_key(&(0, m.as_str())))
+        {
+            bump(
+                &mut table,
+                "plugins.two_or_more_masters.a_master_is_missing",
+            );
+            continue;
+        }
+        bump(&mut table, "plugins_read");
+        bump(&mut table, format!("master_count.{n:03}.plugins"));
+        for master in &facts.masters {
+            let several = contents[&(0, master.as_str())] > 1;
+            masters_named.insert(master.clone(), several);
+        }
+        let mut named = vec![vec![0_u64; n]; n];
+        let records = facts.records.iter().map(|(_, id, _)| ("record", *id));
+        let refs = facts
+            .refs
+            .iter()
+            .map(|r| ("reference", u32::from_le_bytes(r.raw)));
+        for (what, id) in records.chain(refs) {
+            let (top, low) = ((id >> 24) as usize, id & 0x00FF_FFFF);
+            if id == 0 || top >= n || low < 0x1000 {
+                continue;
+            }
+            let by: Vec<usize> = (0..n)
+                .filter(|m| native.contains_key(&(0, facts.masters[*m].clone(), low)))
+                .collect();
+            for m in &by {
+                named[top][*m] += 1;
+            }
+            let has = |m: usize| game_first.contains_key(&(0, facts.masters[m].clone(), low));
+            let second = if has(top) {
+                "named_by_position"
+            } else if (0..n).any(has) {
+                "named_only_by_other"
+            } else {
+                "named_by_no_master"
+            };
+            let byte = if top == 0 { "00" } else { "above_00" };
+            bump(
+                &mut table,
+                format!("game_copy_of_a_master_first.top_byte_{byte}.{second}"),
+            );
+            let class = if by.contains(&top) {
+                "named_by_position"
+            } else if by.is_empty() {
+                "named_by_no_master"
+            } else {
+                "named_only_by_other"
+            };
+            let byte = if top == 0 { "00" } else { "above_00" };
+            bump(&mut table, format!("{what}.top_{top:02x}.ids"));
+            bump(&mut table, format!("{what}.top_{top:02x}.{class}"));
+            bump(&mut table, format!("both.top_{top:02x}.ids"));
+            bump(&mut table, format!("both.top_{top:02x}.{class}"));
+            bump(&mut table, format!("{what}.top_byte_{byte}.{class}"));
+            if by.len() == 1 {
+                bump(
+                    &mut table,
+                    format!("{what}.defined_by_exactly_one_master.{class}"),
+                );
+            }
+        }
+        let listed: u64 = (0..n).map(|t| named[t][t]).sum();
+        let best = best_order(&named);
+        bump(
+            &mut table,
+            format!("plugins_read.another_order_names_more.{}", best > listed),
+        );
+        *table
+            .entry("ids_more_under_the_best_order".to_owned())
+            .or_default() += best - listed;
+        *table
+            .entry("ids_named_under_the_listed_order".to_owned())
+            .or_default() += listed;
+    }
+    for several in masters_named.values() {
+        bump(
+            &mut table,
+            format!("master_names.several_contents.{several}"),
+        );
+    }
+    for (key, n) in &table {
+        findings.count(&format!("mods.{key}"), *n);
+    }
+    // The verdict of the request: for no top byte more than one id in a hundred that only another master defines,
+    // and no plugin that another order of its list serves better.
+    if let Some(any) = found.files.first() {
+        for (key, ids) in &table {
+            let Some(prefix) = key
+                .strip_prefix("both.top_")
+                .and_then(|k| k.strip_suffix(".ids"))
+            else {
+                continue;
+            };
+            let other = table
+                .get(&format!("both.top_{prefix}.named_only_by_other"))
+                .copied()
+                .unwrap_or(0);
+            if other * 100 > *ids {
+                findings.fail("observed.refuted.top_byte_names_its_place", any, prefix);
+            }
+        }
+        if table.contains_key("plugins_read.another_order_names_more.true") {
+            findings.fail("observed.refuted.master_list_order", any, "");
+        }
+    }
+    findings.finish(name, &roots, FLOOR_PLUGINS);
+}
+
+#[test]
+#[allow(clippy::too_many_lines)] // one flat list of the measurements of one question
+fn game_data_observed_form_ids_that_no_master_explains() {
+    let name = "game_data_observed_form_ids_that_no_master_explains";
+    let Some(roots) = game_data::start(name) else {
+        return;
+    };
+    let found = plugins(&roots);
+    let all = load_all(found);
+    assert_eq!(all.len(), found.files.len(), "a plugin could not be read");
+    // A game root is read alone; a plugin of a mod sees every copy of its masters.
+    let native_of = [
+        natives(all.iter().filter(|p| p.root == RootKind::Game)),
+        natives(all.iter().filter(|p| p.root == RootKind::Fallout3)),
+        natives(&all),
+    ];
+    let slot = |root: RootKind| match root {
+        RootKind::Game => 0,
+        RootKind::Fallout3 => 1,
+        RootKind::Mods => 2,
+    };
+    let unique = distinct(found, &all);
+    // Which distinct plugins have a record for an origin.
+    let mut holders: HashMap<(u8, String, u32), Vec<usize>> = HashMap::new();
+    for (i, plugin) in unique.iter().enumerate() {
+        for (_, id, _) in &plugin.facts.records {
+            if let Some((from, low)) = origin(plugin.facts, *id) {
+                let key = (world_of(plugin.facts.root), from, low);
+                holders.entry(key).or_default().push(i);
+            }
+        }
+    }
+    let present: std::collections::HashSet<(u8, &str)> = unique
+        .iter()
+        .map(|p| (world_of(p.facts.root), p.facts.name.as_str()))
+        .collect();
+    let mut findings = Findings::new();
+    for source in &found.files {
+        findings.checked(source.root);
+    }
+    for (i, plugin) in unique.iter().enumerate() {
+        let facts = plugin.facts;
+        let (w, world_id, n) = (world(facts.root), world_of(facts.root), facts.masters.len());
+        let native = &native_of[slot(facts.root)];
+        // The ids of this plugin of either kind: above the count, or naming a master that does not define them.
+        let mut odd: Vec<([u8; 4], u32, bool)> = Vec::new();
+        for (sig, id, _) in &facts.records {
+            let (top, low) = ((id >> 24) as usize, id & 0x00FF_FFFF);
+            let above = top > n;
+            let missing = top < n
+                && present.contains(&(world_id, facts.masters[top].as_str()))
+                && !native.contains_key(&(world_id, facts.masters[top].clone(), low));
+            if above || missing {
+                odd.push((*sig, *id, above));
+            }
+        }
+        if odd.is_empty() {
+            continue;
+        }
+        // The values of the fields of exactly four bytes of the plugin: where a reference to a record stands.
+        let bytes = std::fs::read(plugin.path).expect("read before");
+        let mut fields = std::collections::HashSet::new();
+        visit_records(
+            Plugin::parse(&bytes).expect("parsed before").nodes(),
+            &mut |record, _| {
+                let _ = record.visit_subrecords(|_, data| {
+                    if let Ok(four) = <[u8; 4]>::try_from(data) {
+                        fields.insert(u32::from_le_bytes(four));
+                    }
+                });
+            },
+        );
+        let own: std::collections::HashSet<u32> = facts
+            .records
+            .iter()
+            .filter(|(_, id, _)| (id >> 24) as usize == n)
+            .map(|(_, id, _)| id & 0x00FF_FFFF)
+            .collect();
+        for above in [true, false] {
+            if odd.iter().any(|o| o.2 == above) {
+                let class = if above {
+                    "above_count"
+                } else {
+                    "missing_from_master"
+                };
+                findings.count(&format!("{w}.{class}.plugins"), 1);
+            }
+        }
+        for (sig, id, above) in odd {
+            let (top, low) = ((id >> 24) as usize, id & 0x00FF_FFFF);
+            let class = format!(
+                "{w}.{}",
+                if above {
+                    "above_count"
+                } else {
+                    "missing_from_master"
+                }
+            );
+            let mut say = |what: String| findings.count(&format!("{class}.{what}"), 1);
+            say("records".to_owned());
+            say(format!("record_type.{}", tag(sig)));
+            say(format!(
+                "named_by_a_field_of_this_plugin_as_stored.{}",
+                fields.contains(&id)
+            ));
+            let (from, index) = if above {
+                say(format!("top_byte_minus_master_count.{}", top - n));
+                say(format!("object_index_below_0x1000.{}", low < 0x1000));
+                say(format!(
+                    "own_record_has_the_same_object_index.{}",
+                    own.contains(&low)
+                ));
+                let own_form = u32::try_from(n).expect("few masters") << 24 | low;
+                say(format!(
+                    "named_by_a_field_with_the_own_top_byte.{}",
+                    fields.contains(&own_form)
+                ));
+                (facts.name.clone(), low)
+            } else {
+                say(format!("object_index_below_0x1000.{}", low < 0x1000));
+                (facts.masters[top].clone(), low)
+            };
+            let others = holders.get(&(world_id, from, index)).is_some_and(|h| {
+                h.iter().any(|h| {
+                    let other = unique[*h].facts;
+                    *h != i
+                        && other.name != facts.name
+                        && (facts.root == RootKind::Mods || other.root == facts.root)
+                })
+            });
+            say(format!("another_plugin_has_a_record_for_it.{others}"));
         }
     }
     findings.finish(name, &roots, FLOOR_PLUGINS);

@@ -3,8 +3,8 @@
 // Ported-From: loot-rs/loot-rs
 
 use libfuzzer_sys::fuzz_target;
-use loot_core::condition::Arg;
 use loot_api::exe_version::{evaluate, preflight};
+use loot_core::condition::Arg;
 use nvdata_pe::PeSpec;
 
 // A valid synthetic image with bytes overwritten as the input says (three bytes per edit: position and value),

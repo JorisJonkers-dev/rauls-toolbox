@@ -78,7 +78,6 @@ const fn hint(text: &'static str, only: &'static [Only], from: &'static str) -> 
     Hint { text, only, from }
 }
 
-
 /// All hints.
 pub const HINTS: &[Hint] = &[
     // The first steps.

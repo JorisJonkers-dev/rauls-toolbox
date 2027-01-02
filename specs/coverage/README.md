@@ -123,12 +123,12 @@ Spec files and claims per system folder of `specs/`, counted by the rule above. 
 | Conditions and dialogue (dialogue) | 0 | 1 | 0 | 35 | 28 | 0 | 0 | 7 | 0 | [specs](simulation-specs.md) |
 | Leveled lists, zones and stacks (inventory) | 0 | 2 | 0 | 32 | 21 | 0 | 0 | 11 | 0 | [specs](simulation-specs.md) |
 | Time, cell reset, ownership, ground for paths (world) | 0 | 2 | 0 | 63 | 51 | 0 | 0 | 12 | 0 | [specs](simulation-specs.md) |
-| Plugin container and records (esm, records) | 8 | 12 | 103 | 167 | 120 | 16 | 0 | 31 | 0 | [specs](plugin-container-and-records.md) |
+| Plugin container and records (esm, records) | 8 | 12 | 103 | 168 | 120 | 17 | 0 | 31 | 0 | [specs](plugin-container-and-records.md) |
 | Compressed data (inflate) | 1 | 1 | 8 | 8 | 5 | 2 | 0 | 1 | 0 | [specs](plugin-container-and-records.md) |
 | Archives (bsa) | 1 | 1 | 23 | 28 | 24 | 4 | 0 | 0 | 0 | [specs](archives.md) |
 | Textures (dds) | 1 | 1 | 9 | 13 | 9 | 2 | 0 | 2 | 0 | [specs](textures.md) |
 | Skins and animations (nif) | 0 | 1 | 0 | 37 | 26 | 0 | 0 | 11 | 0 | - |
-| LOD settings (lod) | 1 | 1 | 3 | 4 | 3 | 1 | 0 | 0 | 0 | [specs](lod-settings.md) |
+| LOD settings (lod) | 1 | 1 | 3 | 5 | 3 | 2 | 0 | 0 | 0 | [specs](lod-settings.md) |
 | Script language (script/language-*) | 3 | 3 | 65 | 65 | 64 | 1 | 0 | 0 | 0 | [specs](script-language-specs.md) |
 | Script bytecode (script/bytecode) | 1 | 1 | 12 | 12 | 0 | 0 | 0 | 12 | 0 | - |
 | Rows of script functions (script/function-*) | 0 | 1 | 0 | 7 | 0 | 0 | 0 | 7 | 0 | - |
@@ -141,11 +141,11 @@ Spec files and claims per system folder of `specs/`, counted by the rule above. 
 | Mod Configuration Menu (mcm) | 4 | 4 | 126 | 126 | 124 | 0 | 0 | 2 | 0 | [list](mcm.md) |
 | lStewieAl's Tweaks (tweaks) | 27 | 27 | 958 | 958 | 958 | 0 | 0 | 0 | 0 | [list](tweaks.md) |
 | Faults of the original program (original-faults) | 11 | 11 | 273 | 273 | 272 | 0 | 0 | 1 | 0 | [list](engine-fixes.md) |
-| **Total** | 163 | 180 | 4106 | 4557 | 4403 | 26 | 0 | 128 | 0 | |
+| **Total** | 163 | 180 | 4106 | 4559 | 4403 | 28 | 0 | 128 | 0 | |
 
 ## Observation requests
 
-The 96 files of [specs/observations/](../observations/README.md), by status. Nine are `done` (all nine were run on 2026-12-14 against the data files of the owner's roots); 87 are `open`, not run yet; none is refuted. Each is cited by the claims of its spec file. Nine more were run on 2026-12-27 against both games. They are in the table of those that are done and not in these counts; `script-block-codes` was one of the 87.
+The 96 files of [specs/observations/](../observations/README.md), by status. Nine are `done` (all nine were run on 2026-12-14 against the data files of the owner's roots); 87 are `open`, not run yet; none is refuted. Each is cited by the claims of its spec file. Nine more were run on 2026-12-27 against both games. They are in the table of those that are done and not in these counts; `script-block-codes` was one of the 87. On 2027-01-01 `plugin-form-id-several-masters` was run and is `done`, `lod-settings-field-layout` was run and is `refuted`, and `lod-settings-numbers` was added as `done`.
 
 | Status | Files |
 | --- | ---: |
@@ -160,8 +160,10 @@ The 96 files of [specs/observations/](../observations/README.md), by status. Nin
 | [archive-layout-and-compression](../observations/archive-layout-and-compression.md) | [bsa/archive-layout](../bsa/archive-layout.md) | Does an archive of the two games follow the layout of version 104 on the archive page, which flag says that files are compressed by default, does bit ... (quoted in full in the file) | Supported in the main, with one claim that the data cannot decide. |
 | [archive-name-hash-prose](../observations/archive-name-hash-prose.md) | [bsa/archive-layout](../bsa/archive-layout.md) | Does the preparation of a name described on the archive page (lower case, backslash, no separator at the ends of a folder path, the file name alone with its extension) give, with the crate's own hash function, the hash that every archive stores, and are the records stored in rising order? | Supported. |
 | [lod-settings-files](../observations/lod-settings-files.md) | [lod/lod-settings-file](../lod/lod-settings-file.md) | Does the data of New Vegas or Fallout 3 hold a settings file for distant terrain of the 16-byte layout and the extension lod that Skyrim uses? | Supported for the extension and the size, not for the fields. |
+| [lod-settings-numbers](../observations/lod-settings-numbers.md) | [lod/lod-settings-file](../lod/lod-settings-file.md) | Which rules do the width, the levels and the last number of the 24-byte settings files of both games follow? | Supported. |
 | [plugin-container-headers](../observations/plugin-container-headers.md) | [esm/container](../esm/container.md) | How many bytes are the record header and the group header of the plugins of New Vegas and Fallout 3, in which order are their fields, which group types occur and how is a group label read, and do the subrecords of every record tile its data? | Supported. |
 | [plugin-form-id-byte-order](../observations/plugin-form-id-byte-order.md) | [records/cell-world-land-oblivion](../records/cell-world-land-oblivion.md) | Are the form ids in the texture fields of LAND records, and in the reference fields of placed references, worlds and land textures, stored low byte first (little-endian) or high byte first, as the land page of the Oblivion editor says for some of its fields? | Supported, and the big-endian reading of the land page is refuted for these games. |
+| [plugin-form-id-several-masters](../observations/plugin-form-id-several-masters.md) | [esm/form-ids](../esm/form-ids.md) | In a plugin with two or more masters, does each top byte below the number of masters name the master at that position of the list, and does 00 name the first master only? | Supported. |
 | [plugin-form-id-top-byte](../observations/plugin-form-id-top-byte.md) | [esm/form-ids](../esm/form-ids.md) | Is the top byte of a form id in a plugin an index into the plugin's own list of masters, with the number of masters naming the plugin itself, and does a plugin follow this for every record? | Supported with exceptions that stay unexplained. |
 | [plugin-record-compression](../observations/plugin-record-compression.md) | [inflate/zlib-streams](../inflate/zlib-streams.md) | Does every compressed record of the plugins hold an inflated size and a zlib stream that inflates to exactly that size, which header bytes do the streams have, and does the Adler-32 at the end always match? | Supported. |
 | [compiled-script-layout](../observations/compiled-script-layout.md) | [script/bytecode](../script/bytecode.md) | Do the claims C1 to C9 of the bytecode page read every compiled script of both games to its end, and does what they read say the same as the text of the script? | Supported. |

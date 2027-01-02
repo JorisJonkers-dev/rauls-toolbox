@@ -29,6 +29,7 @@ fn the_committed_fuzz_seeds_are_the_generated_ones() {
         ("motion", 350, &[0]),
         ("solid", 270, &[0]),
         ("joints", 330, &[0]),
+        ("shapes", 90, &[0]),
         ("particles", 1_100, &[0, 2]),
     ] {
         let mut folder = Path::new(env!("CARGO_MANIFEST_DIR")).to_path_buf();
