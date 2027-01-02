@@ -22,13 +22,13 @@ raul plugins lock Stones.esp 4                      # raul plugins unlock Stones
 Each of these but `list` shows what it would change and asks `Go on? [y/N]`; `--yes` does not ask and `--dry-run` shows
 the plan and stops.
 
-`list` prints position, `*` for active, the name and notes: `forced first`, `locked at <n>`, the Mod that provides it, and
+`list` prints position, `*` for active, the name and notes: `forced first`, `locked at <n>`, the mod that provides it, and
 the masters it needs that are missing. Every write command takes `--dry-run`.
 
 ## What happens
 
 - A write sets `plugins.txt` (Windows code page), `loadorder.txt` and, for a lock, `lockedorder.txt` together in one
-  journaled step, then sets the file times of the staged Plugins. `raul instance undo` restores the files byte for byte.
+  journaled step, then sets the file times of the prepared Plugins. `raul instance undo` restores the files byte for byte.
 - The forced primary Plugins are the main file of the game, `FalloutNV.esm` or `Fallout3.esm`, and for Tale of Two Wastelands the
   masters of both games. They stay first and cannot be moved, disabled or locked; nothing can be placed before them. A
   move to `--top` puts the Plugin right after them.
@@ -37,7 +37,7 @@ the masters it needs that are missing. Every write command takes `--dry-run`.
 - `disable` is refused while an active Plugin has it as a master.
 - `move` is refused for a locked Plugin, for a place that breaks the master order, and for a name not in the Load order.
   `lock` takes a position inside the range after the forced Plugins, and is refused when it would break the master order.
-- A refusal exits 2 and writes nothing; a step that fails is restore (exit 4).
+- A refusal exits 2 and writes nothing; a step that fails is rolled back (exit 4).
 
 ## Limits and known faults
 
@@ -46,7 +46,7 @@ the masters it needs that are missing. Every write command takes `--dry-run`.
   limit and fails above it; an engine that gives no limit has none, so nothing is said. No command shows this count yet:
   it comes with the choice of an engine for an Instance (#10), where the adapter of the original game states its limit.
 - Only the Plugin list of one Profile; it does not read the masterlist and gives no advice. Run the sort for that.
-- A disabled or moved Plugin is not checked against what a Mod needs at run time; the
+- A disabled or moved Plugin is not checked against what a mod needs at run time; the
   [Doctor](doctor.md) checks missing masters.
 - The crate has no file access of its own and is planned to merge into `nvmod-profile`.
 

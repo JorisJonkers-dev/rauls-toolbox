@@ -94,9 +94,9 @@ pub struct VersionLine {
     pub saved_at: i64,
     /// Whether the Profile is on it.
     pub current: bool,
-    /// Whether it has the Mods and plugins that were marked as stable.
+    /// Whether it has the mods and plugins that were marked as stable.
     pub stable: bool,
-    /// How many Mods it lists.
+    /// How many mods it lists.
     pub mods: u64,
     /// How many of them are enabled.
     pub enabled: u64,
@@ -235,7 +235,7 @@ fn list_text(list: &VersionsListed) -> String {
     }];
     lines.extend(list.versions.iter().map(|version| {
         format!(
-            "{} {}  saved {}  Mods {}/{}  plugins {}  {}{}",
+            "{} {}  saved {}  mods {}/{}  plugins {}  {}{}",
             if version.current { "*" } else { " " },
             version.name,
             time(version.saved_at),
@@ -258,7 +258,7 @@ fn list(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     let spec = JobSpec::of::<VersionsRequest, VersionsListed>(
         &["profile", "versions", "list"],
         "List the saved versions of a Profile.",
-        "Lists the versions of a Profile that were saved: when, how many Mods and plugins each has, and how large its \
+        "Lists the versions of a Profile that were saved: when, how many mods and plugins each has, and how large its \
          backup is. A star marks the version that the Profile is on, and `stable` the one with the setup that was \
          marked as stable. The first line says whether the Profile changed since its version, and in which files. It \
          reads only.",
@@ -379,8 +379,8 @@ fn save(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
         &["profile", "versions", "save"],
         "Save a Profile as a named version.",
         &format!(
-            "Keeps the Profile as it is now under a name: its Mod list, its Load order, its settings files and its \
-             switches, but no Mod and no saved game. The Profile is on that version then. A version stays until it is \
+            "Keeps the Profile as it is now under a name: its mod list, its Load order, its settings files and its \
+             switches, but no mod and no saved game. The Profile is on that version then. A version stays until it is \
              deleted; `raul backup prune` leaves it alone. {ASKS} Exit code 2 when the name is taken or not usable."
         ),
         PAGE,
@@ -419,7 +419,7 @@ fn update(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
         "Make the version of a Profile what the Profile is now.",
         &format!(
             "Changes the version that the Profile is on to the Profile as it is now. What the version was before is gone \
-             for good. A version with the setup that was marked as stable is only updated to other Mods or plugins \
+             for good. A version with the setup that was marked as stable is only updated to other mods or plugins \
              with --replace-stable, and its old backup stays. {ASKS} Exit code 2 when the Profile is on no version."
         ),
         PAGE,
@@ -491,13 +491,18 @@ fn back_shown(report: &Report) -> Shown {
             "restore the Profile `{}` to the version `{}`: {}",
             report.profile,
             report.version,
-            report.files(["removed", "restored", "restored"])
+            report.files(["removed", "changed back", "restored"])
         )
     }];
     if !report.missing_mods.is_empty() {
         lines.push(format!(
-            "the Instance no longer has {} of this version, so they are missing: {}",
+            "the Instance no longer has {} of this version, so {} missing: {}",
             crate::instance::plural(report.missing_mods.len(), "mod"),
+            if report.missing_mods.len() == 1 {
+                "it is"
+            } else {
+                "they are"
+            },
             report.missing_mods.join(", ")
         ));
     }
@@ -524,8 +529,8 @@ fn discard(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
         &["profile", "versions", "discard"],
         "Discard changes in a Profile since its version.",
         &format!(
-            "Puts the lists and the settings files of a Profile back as the version has them that the Profile is on. No \
-             Mod is changed or removed. The state of now is kept as a new backup first, so `raul backup restore` \
+            "Restores the lists and the settings files of a Profile to how the version that it is on has them. No \
+             mod is changed or removed. The state of now is kept as a new backup first, so `raul backup restore` \
              restores it. {ASKS} Exit code 2 when the Profile is on no version, or while the game runs."
         ),
         PAGE,
@@ -554,7 +559,7 @@ fn revert(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
         "Restore a Profile to a saved version.",
         &format!(
             "Puts the lists and the settings files of a Profile back as a version has them, and the Profile is on that \
-             version then. No Mod is changed or removed; the command names the Mods of the version that the Instance no \
+             version then. No mod is changed or removed; the command names the mods of the version that the Instance no \
              longer has. The state of now is kept as a new backup first, so `raul backup restore` restores it. \
              {ASKS} Exit code 2 when there is no such version, or while the game runs."
         ),

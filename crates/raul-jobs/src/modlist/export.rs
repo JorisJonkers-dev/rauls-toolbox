@@ -42,7 +42,7 @@ pub struct ExportRequest {
     /// The name of a list that the Profile was installed from. The new list keeps what it says about the choices of
     /// installers.
     pub notes: Option<String>,
-    /// The name of a list that the new one is based on. The new list then only holds what the Profile has otherwise: the Mods
+    /// The name of a list that the new one is based on. The new list then only holds what the Profile has otherwise: the mods
     /// that it adds, those that it does not have, and what is changed.
     pub based_on: Option<String>,
     /// The name of the Instance. Without it, the current Instance.
@@ -63,16 +63,16 @@ pub struct Exported {
     /// The list that it is based on.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub based_on: Option<String>,
-    /// The Mods of that list that the new one takes out, because the Profile does not have them.
+    /// The mods of that list that the new one takes out, because the Profile does not have them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub takes_out: Vec<String>,
-    /// How many Mods it names. In a list that is based on another one, those that it adds or changes.
+    /// How many mods it names. In a list that is based on another one, those that it adds or changes.
     pub mods: usize,
-    /// How many picks it has: a group of files, and the Mod of the list that wins it.
+    /// How many picks it has: a group of files, and the mod of the list that wins it.
     pub picks: usize,
-    /// The Mods that a person has to find, because nothing in the Instance says where they came from.
+    /// The mods that a person has to find, because nothing in the Instance says where they came from.
     pub by_hand: Vec<String>,
-    /// The Mods whose installer was answered and whose answers cannot be read. The list has no answers for them.
+    /// The mods whose installer was answered and whose answers cannot be read. The list has no answers for them.
     pub damaged: Vec<String>,
     /// The file that was written.
     pub written: Option<PathBuf>,
@@ -133,7 +133,7 @@ fn exported(
     })?;
     export_picks(&mut list, &picks.picks).map_err(|why| {
         refused(format!(
-            "the picks of the Profile do not fit its Mods: {why}. `raul picks list` shows them, and `raul picks clear` \
+            "the picks of the Profile do not fit its mods: {why}. `raul picks list` shows them, and `raul picks clear` \
              takes one away"
         ))
     })?;
@@ -199,9 +199,9 @@ impl Exported {
         let mods = match &self.based_on {
             Some(base) => format!(
                 "{} that `{base}` has not or has otherwise",
-                crate::instance::plural(self.mods, "Mod")
+                crate::instance::plural(self.mods, "mod")
             ),
-            None => crate::instance::plural(self.mods, "Mod"),
+            None => crate::instance::plural(self.mods, "mod"),
         };
         match self.picks {
             0 => mods,
@@ -219,7 +219,7 @@ fn out_note(data: &Exported) -> Option<String> {
     (!data.takes_out.is_empty()).then(|| {
         format!(
             "it takes out {} of `{base}` that the Profile does not have: {}",
-            crate::instance::plural(data.takes_out.len(), "Mod"),
+            crate::instance::plural(data.takes_out.len(), "mod"),
             some_of(&data.takes_out)
         )
     })
@@ -261,10 +261,10 @@ fn text(done: &Exported) -> String {
 pub(super) fn export(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     let spec = JobSpec::of::<ExportRequest, Exported>(
         &["modlist", "export"],
-        "Write a Profile as a Mod list.",
-        "Writes the Mods of a Profile as a list that another person can install: their order, whether they are on, where \
+        "Write a Profile as a mod list.",
+        "Writes the mods of a Profile as a list that another person can install: their order, whether they are on, where \
          each one came from, what its installer was answered, and which of them is picked to win a group of files. The \
-         list holds names, numbers and pages, and no file of a Mod. With --based-on it holds only what the Profile has \
+         list holds names, numbers and pages, and no file of a mod. With --based-on it holds only what the Profile has \
          otherwise than that list, which stays as it is. Without --output it prints the list. The Instance is only read. When the file is there already, the \
          command says so and asks first; --yes does not ask and --dry-run only shows.",
         PAGE,

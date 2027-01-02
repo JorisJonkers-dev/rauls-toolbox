@@ -42,13 +42,13 @@ pub struct FillRequest {
     pub new_profile: bool,
     /// Another downloads folder than `downloads` of the Instance.
     pub downloads: Option<PathBuf>,
-    /// Only this Mod of the list, by its id.
+    /// Only this mod of the list, by its id.
     pub only: Option<String>,
     /// Open the pages of the files that you get yourself in the browser.
     pub open: bool,
     /// How many pages to open at once. Without it, 10.
     pub limit: Option<usize>,
-    /// Answer the installers yourself: a Mod for which only the list has answers waits for yours.
+    /// Answer the installers yourself: a mod for which only the list has answers waits for yours.
     pub ask: bool,
     /// Leave the Load order as it is.
     pub no_sort: bool,
@@ -138,12 +138,12 @@ fn verdict(done: &ListFilled) -> Verdict {
 pub(super) fn fill(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     let spec = with_list(JobSpec::of::<FillRequest, ListFilled>(
         &["modlist", "fill"],
-        "Download the archives of a Mod list and install them.",
+        "Download the archives of a mod list and install them.",
         "Does what `raul modlist fetch` does and then what `raul modlist install` does, in one run: it downloads the archives \
-         that the Profile lacks and Raul may download, names the page of every other one, and installs each Mod whose \
-         archive is there, in the order of the list. What came stays, and a Mod that is in is left alone, so the same \
+         that the Profile lacks and Raul may download, names the page of every other one, and installs each mod whose \
+         archive is there, in the order of the list. What came stays, and a mod that is in is left alone, so the same \
          command goes on after a stop and after you got a file yourself. It shows what it would do and asks first; --yes \
-         does not ask and --dry-run only shows. Exit code 1 when a file did not come, a Mod could not be installed, or the \
+         does not ask and --dry-run only shows. Exit code 1 when a file did not come, a mod could not be installed, or the \
          groups, the sort or the picks did not come.",
         PAGE,
     ))

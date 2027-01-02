@@ -516,7 +516,7 @@ impl Install {
     fn going_back(&self) -> Result<Planned<VersionChanged>, Failure> {
         let back = self.before()?;
         let mut changes = vec![format!(
-            "put version {} back in the place of {}",
+            "restore version {} in place of {}",
             back.to, back.from
         )];
         let status = flow::status(&self.updatable()?).map_err(|error| failure(&error))?;

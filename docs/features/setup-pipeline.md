@@ -3,7 +3,7 @@
 Summary: make an Instance that is ready to play with `raul setup`, and go on after a stop or start again.
 
 `raul setup` makes an Instance from a copy of the game, or from a Profile of Mod Organizer 2, in one run: the Instance and
-its first Profile, the engine, Tale of Two Wastelands, your Mods, the prepared mods, the Load order, and a check at the
+its first Profile, the engine, Tale of Two Wastelands, your mods, the prepared mods, the Load order, and a check at the
 end. It first reads everything you gave it, shows each step and asks. A run that stops keeps what it made, and goes on
 later without doing a step twice.
 
@@ -26,18 +26,18 @@ raul setup --instance main --restart                                  # remove w
 ```
 
 The command shows what it will do and asks `Go on? [y/N]`. `--yes` does not ask, and `--dry-run` shows the plan and stops.
-A plan with two Mods looks like this:
+A plan with two mods looks like this:
 
 ```
 add the Instance `main` in /raul/main to the settings (/home/me/.config/raul/config.toml), as the current one
 make the Instance `main` in /raul/main for the Steam copy of the game in /games/fnv
 make the empty Profile `Default`
 play it with the engine `nv-rs`
-install the Mod `roads` from /downloads/roads.zip: 41 files, with Roads.esp
-install the Mod `lights` from /downloads/lights.7z: 12 files
-build the prepared mods, with the add-ons of Raul that go with the Mods
-sort the Load order by the LOOT rules that Raul pins, version v0.29, which are fetched first when they are not here
-check the Instance, also by the LOOT rules that Raul pins, version v0.29, which are fetched first when they are not here
+install the mod `roads` from /downloads/roads.zip: 41 files, with Roads.esp
+install the mod `lights` from /downloads/lights.7z: 12 files
+prepare the mods of the Profile, with the add-ons of Raul that go with the mods
+sort the Load order by the LOOT rules that Raul pins, version v0.29, which are downloaded first when they are not here
+check the Instance, also by the LOOT rules that Raul pins, version v0.29, which are downloaded first when they are not here
 ```
 
 | Option | Use |
@@ -47,7 +47,7 @@ check the Instance, also by the LOOT rules that Raul pins, version v0.29, which 
 | `--game <folder>` | The copy of the game, New Vegas or Fallout 3; the program in it says which. It is only read. `raul game find` lists the copies on this machine |
 | `--mo2 <folder>` | Import a Profile of this Mod Organizer 2 instance instead of making an empty Instance |
 | `--profile <name>` | The Profile to make, or the one to import |
-| `--mod <file>` | An archive or a folder to install as a Mod. Give it once for each, in the order of the installs |
+| `--mod <file>` | An archive or a folder to install as a mod. Give it once for each, in the order of the installs |
 | `--answers <file>` | The answers to the questions of installers: `{"answers": {"Step/Group": ["Option"]}}` |
 | `--package <file>` | The package of Tale of Two Wastelands |
 | `--fallout3 <folder>` | The copy of Fallout 3 for the package. Not needed when this machine has one copy |
@@ -60,9 +60,9 @@ check the Instance, also by the LOOT rules that Raul pins, version v0.29, which 
 ## What happens
 
 **Before the question.** The plan writes nothing. It refuses what no run could finish: a folder that holds something, a
-copy of the game that does not pass the Doctor, an archive that cannot be read, a Mod of [the other game](mod-install.md#what-happens), an installer with a question that
+copy of the game that does not pass the Doctor, an archive that cannot be read, a mod of [the other game](mod-install.md#what-happens), an installer with a question that
 `--answers` does not answer, `nv-rs` for a copy of Fallout 3, the package of Tale of Two Wastelands with a copy of Fallout 3 in
-`--game`, two archives that would become the same Mod, lists of Mod Organizer 2 that contradict each
+`--game`, two archives that would become the same mod, lists of Mod Organizer 2 that contradict each
 other, LOOT rules that cannot be read, and a package of Tale of Two Wastelands that Raul does not install. When one of
 the files changes between the plan and the yes, the command says that the plan is out of date and writes nothing.
 
@@ -76,7 +76,7 @@ stopped, there is no Instance, and the settings are again as they were. After it
 `--folder`. After a `--restart` the Instance is still in the settings: set it up again with its name.
 
 **The steps.** They run in the order of the plan. An imported Instance keeps the Load order of Mod Organizer 2, and its
-plugins get the file times that go with it, unless you give `--sort`. The LOOT rules are fetched before the first step, so
+plugins get the file times that go with it, unless you give `--sort`. The LOOT rules are downloaded before the first step, so
 without a connection nothing is made. The Instance is locked from the moment it exists until the run ends, so no other
 command changes it in between.
 
@@ -85,12 +85,12 @@ a step fails, everything that was made stays, and the message says which steps a
 
 - `--resume` shows the steps that are left and goes on with the next one. No step runs twice, and an install of Tale of Two
   Wastelands goes on where it was. It needs only the Instance: the journal knows what you asked for.
-- `--restart` removes the Instance, so that you can start again. It never touches the game or the folder of Mod
+- `--restart` removes the Instance, so that you can start again. It never touches the game or the folder of mod
   Organizer 2; where the Instance has hard links to its files, only the links go.
 
 **What `--restart` refuses.** It removes only what the setup made. It refuses a folder without a journal, an Instance whose
 setup is finished, an Instance that is in use, and one where something was added or changed since. The message names the
-Mods, Profiles or files that are not as the setup left them. Move away what you want to keep, or go on with `--resume`,
+mods, Profiles or files that are not as the setup left them. Move away what you want to keep, or go on with `--resume`,
 which leaves your changes alone.
 
 **The check at the end.** When the Instance does not pass, it stays, and the outcome names what was found. Put that right,
@@ -110,8 +110,8 @@ Instance and nothing else). With `--json` the outcome has `steps`, each with its
 - An installer that looks for a plugin of Tale of Two Wastelands other than `TaleOfTwoWastelands.esm` is tried in the plan
   without it, so it may still stop the run with a question. Add the answer to the file of `--answers`, and go on with `--resume`.
 - After a crash in the middle of a step, `--restart` cannot tell what that step wrote from what you did, so it refuses and
-  names the parts. When the crash came in the install of a Mod or right after it, `--resume` refuses too, until
-  `raul instance undo` has taken the install back.
+  names the parts. When the crash came in the install of a mod or right after it, `--resume` refuses too, until
+  `raul instance undo` has undone the install.
 - When something else changes the settings while the first step of a new Instance fails, its name stays in them. The message
   says so, and `raul setup` with only the name makes it.
 - `--restart` refuses an Instance whose setup was begun by a Raul that kept no record of what it made.

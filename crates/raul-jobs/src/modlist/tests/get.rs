@@ -186,7 +186,7 @@ fn a_file_that_is_not_the_one_of_the_list_is_not_kept_and_none_of_the_person_is_
     );
     assert_eq!(done.value["got"], json!([]), "{}", done.text);
     let why = world.refused(&FETCH, json!({"list": "made-up", "only": "nothing"}));
-    assert!(why.contains("has no Mod `nothing`"), "{why}");
+    assert!(why.contains("has no mod `nothing`"), "{why}");
 }
 
 #[test]
@@ -355,7 +355,7 @@ fn what_a_person_downloaded_is_copied_under_the_name_of_the_list() {
     world.saved("holiday.zip", b"PK\x03\x04 and more than that");
     world.saved("Disc.zip.part", ZIP);
     let plan = world.plan(&WATCH, json!({"list": "made-up", "once": true}));
-    assert!(plan.changes[0].starts_with("copy the 4 files missing into"));
+    assert!(plan.changes[0].starts_with("copy 4 missing files into"));
     assert!(!plan.changes[0].contains("--scan-existing"), "{plan:?}");
     let plan = world.plan(&WATCH, json!({"list": "made-up"}));
     assert!(

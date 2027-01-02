@@ -66,7 +66,7 @@ fn same_game(mo2: &Mo2Instance, base: &Path) -> Result<(), ImportError> {
     }
     let (theirs, ours) = (values(theirs).name, values(ours).name);
     Err(refuse(&format!(
-        "the MO2 instance is for {theirs} and the copy of the game is {ours}; nothing was brought over. Choose a copy of {theirs}, or another MO2 instance"
+        "the MO2 instance is for {theirs} and the copy of the game is {ours}; nothing was imported. Choose a copy of {theirs}, or another MO2 instance"
     )))
 }
 
@@ -125,7 +125,7 @@ fn folders(mo2: &Mo2Instance, profile: &Mo2Profile) -> Result<(Vec<String>, Vec<
             "import.overwrite-not-imported",
             Severity::Warning,
             "overwrite",
-            "the MO2 overwrite folder holds files (generated output); move them into a Mod first if they matter",
+            "the MO2 overwrite folder holds files (generated output); move them into a mod first if they matter",
         ));
     }
     Ok((folders, left_out))
@@ -271,7 +271,7 @@ mod tests {
         assert_eq!(
             std::fs::read(temp.path().join("new/categories.dat")).unwrap(),
             b"4|Roads||0\r\n",
-            "the numbers in the Mods keep their names"
+            "the numbers in the mods keep their names"
         );
     }
 

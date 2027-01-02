@@ -62,7 +62,7 @@ fn list_shows_the_mods_in_the_order_of_their_priority() {
     let done = world.ok(&["mods", "list"], json!({}));
     assert_eq!(
         done.text,
-        "the Mod list of the Profile `Default`: 3 entries, the highest priority first\n   \
+        "the mod list of the Profile `Default`: 3 entries, the highest priority first\n   \
          1 + Alpha\n   2 + Beta\n   3 - Gamma"
     );
     assert_eq!(
@@ -84,7 +84,7 @@ fn disable_and_enable_show_which_plugins_go_and_come_back() {
         plan.changes,
         [
             "disable `Beta` in the Profile `Default`",
-            "no longer active, because no enabled Mod has them: Beta.esp"
+            "no longer active, because no enabled mod has them: Beta.esp"
         ]
     );
     assert_eq!(
@@ -140,7 +140,7 @@ fn reorder_changes_which_mod_wins_a_file_that_two_have() {
     let done = world.ok(&["mods", "reorder"], json!({"name": "Beta", "top": true}));
     assert_eq!(
         done.value["changes"],
-        json!(["change the place of `Beta` in the Mod list of the Profile `Default`"])
+        json!(["change the place of `Beta` in the mod list of the Profile `Default`"])
     );
     assert_eq!(list(&world), ["+Beta", "+Alpha", "-Gamma"]);
     assert_eq!(
@@ -191,13 +191,13 @@ fn a_mod_is_made_renamed_annotated_and_copied() {
     let done = world.ok(&["mods", "create"], json!({"name": "Made", "bottom": true}));
     assert_eq!(
         done.text,
-        format!("done: make the empty Mod `Made`\nundo with `{UNDO}`")
+        format!("done: make the empty mod `Made`\nundo with `{UNDO}`")
     );
     assert_eq!(list(&world).last().map(String::as_str), Some("+Made"));
     let done = world.ok(&["mods", "rename"], json!({"name": "Made", "to": "Named"}));
     assert_eq!(
         done.value["changes"],
-        json!(["rename the Mod `Made` to `Named`"])
+        json!(["rename the mod `Made` to `Named`"])
     );
     assert!(world.folder().join("mods/Named").is_dir());
     let done = world.ok(
@@ -206,14 +206,14 @@ fn a_mod_is_made_renamed_annotated_and_copied() {
     );
     assert_eq!(
         done.value["changes"],
-        json!(["write the note of the Mod `Named`"])
+        json!(["write the note of the mod `Named`"])
     );
     let row = world.ok(&["mods", "list"], json!({})).value["mods"][3].clone();
     assert_eq!(row["note"], "a made-up note");
     let done = world.ok(&["mods", "note"], json!({"name": "Named"}));
     assert_eq!(
         done.value["changes"],
-        json!(["clear the note of the Mod `Named`"])
+        json!(["clear the note of the mod `Named`"])
     );
     let done = world.ok(
         &["mods", "clone"],
@@ -221,7 +221,7 @@ fn a_mod_is_made_renamed_annotated_and_copied() {
     );
     assert_eq!(
         done.value["changes"],
-        json!(["copy the Mod `Alpha` to `Alpha two`"])
+        json!(["copy the mod `Alpha` to `Alpha two`"])
     );
     assert_eq!(
         world.text("mods/Alpha two/textures/shared.txt"),
@@ -231,8 +231,8 @@ fn a_mod_is_made_renamed_annotated_and_copied() {
     assert_eq!(
         backup.value["changes"],
         json!([
-            "copy the Mod `Alpha` to `Alpha backup`",
-            "its name makes it a backup, so it is not in the Mod list"
+            "copy the mod `Alpha` to `Alpha backup`",
+            "its name makes it a backup, so it is not in the mod list"
         ])
     );
     assert!(
@@ -258,7 +258,7 @@ fn hide_takes_a_file_out_of_the_tree_and_unhide_brings_it_back() {
     let plan = world.plan(&["mods", "hide"], request.clone());
     assert_eq!(
         plan.changes,
-        ["hide the file `textures/shared.txt` of the Mod `Alpha`"]
+        ["hide the file `textures/shared.txt` of the mod `Alpha`"]
     );
     let Outcome::Completed(_) = world.apply(&["mods", "hide"], plan) else {
         panic!("not applied");
@@ -270,7 +270,7 @@ fn hide_takes_a_file_out_of_the_tree_and_unhide_brings_it_back() {
     let done = world.ok(&["mods", "unhide"], request);
     assert_eq!(
         done.value["changes"],
-        json!(["show the file `textures/shared.txt` of the Mod `Alpha` again"])
+        json!(["show the file `textures/shared.txt` of the mod `Alpha` again"])
     );
     assert_eq!(
         provider(&world, "textures/shared.txt").as_deref(),
@@ -292,18 +292,18 @@ fn hide_takes_a_file_out_of_the_tree_and_unhide_brings_it_back() {
         "/etc/hostname",
     ] {
         let why = world.refused(&["mods", "hide"], json!({"name": "Alpha", "file": file}));
-        assert!(why.contains("is not a path inside the Mod"), "{why}");
+        assert!(why.contains("is not a path inside the mod"), "{why}");
     }
 }
 
 #[test]
-fn remove_uninstalls_a_mod_to_the_trash_with_its_plugins() {
+fn remove_moves_a_mod_to_the_trash_with_its_plugins() {
     let world = made_up();
     let plan = world.plan(&["mods", "remove"], json!({"name": "Alpha"}));
     assert_eq!(
         plan.changes,
         [
-            "uninstall the Mod `Alpha` (it goes to the trash)",
+            "uninstall the mod `Alpha` (it goes to the trash)",
             "its plugins leave the Load order: Alpha.esp"
         ]
     );
@@ -376,7 +376,7 @@ fn a_plan_to_remove_is_out_of_date_when_the_mod_was_renamed_since() {
 fn unlisted_finds_a_folder_the_profile_does_not_list_and_adopt_lists_it() {
     let world = made_up();
     let none = world.ok(&["mods", "unlisted"], json!({}));
-    assert_eq!(none.text, "the Profile `Default` lists every installed Mod");
+    assert_eq!(none.text, "the Profile `Default` lists every installed mod");
     world.write("mods/Stray/textures/stray.txt", b"made up");
     let found = world.ok(&["mods", "unlisted"], json!({}));
     assert_eq!(
@@ -393,7 +393,7 @@ fn unlisted_finds_a_folder_the_profile_does_not_list_and_adopt_lists_it() {
     );
     assert_eq!(
         plan.changes,
-        ["list the Mod `Stray` in the Profile `Default`"]
+        ["list the mod `Stray` in the Profile `Default`"]
     );
     let Outcome::Completed(_) = world.apply(&["mods", "adopt"], plan) else {
         panic!("not applied");
@@ -417,7 +417,7 @@ fn category_set_changes_the_category_and_nothing_else_and_one_undo_takes_it_back
     let plan = world.plan(&set, json!({"name": "Alpha", "categories": ["9", "roads"]}));
     assert_eq!(
         plan.changes,
-        ["set the categories of the Mod `Alpha` to Rocks (9), Roads (4)"]
+        ["set the categories of the mod `Alpha` to Rocks (9), Roads (4)"]
     );
     let Outcome::Completed(done) = world.apply(&set, plan) else {
         panic!("not applied");
@@ -456,7 +456,7 @@ fn category_set_changes_the_category_and_nothing_else_and_one_undo_takes_it_back
     assert!(
         cleared
             .text
-            .starts_with("done: clear the categories of the Mod `Alpha`")
+            .starts_with("done: clear the categories of the mod `Alpha`")
     );
     assert!(!world.text("mods/Alpha/meta.ini").contains("category"));
 }
@@ -481,7 +481,7 @@ fn the_text_of_the_conflicts_has_the_archives_with_their_files_and_who_wins() {
         "  Beta - Broken.bsa of Beta: its files are not in this list: ",
         "  textures/packed.txt: Beta (Beta.bsa) over Alpha (Alpha.bsa)",
         "do not turn on bInvalidateOlderFiles",
-        "To make a Mod's file win",
+        "To make a mod's file win",
     ] {
         assert!(found.text.contains(line), "{line}\n{}", found.text);
     }
@@ -496,13 +496,13 @@ fn the_text_of_the_conflicts_has_the_archives_with_their_files_and_who_wins() {
         json!({"only": "Alpha", "archives": true}),
     );
     assert!(
-        one.text.starts_with("no loose file of the Mod `Alpha` "),
+        one.text.starts_with("no loose file of the mod `Alpha` "),
         "{}",
         one.text
     );
     assert!(
         one.text
-            .contains("1 archive of the Mod `Alpha` is loaded, and 1 file"),
+            .contains("1 archive of the mod `Alpha` is loaded, and 1 file"),
         "{}",
         one.text
     );
@@ -578,7 +578,7 @@ fn conflicts_and_tree_read_only_and_refuse_a_mod_that_is_not_enabled() {
     );
     assert!(
         found.text.starts_with(
-            "1 loose file of the Mod `Beta` in the Profile `Default` comes from more than one source; the first one \
+            "1 loose file of the mod `Beta` in the Profile `Default` comes from more than one source; the first one \
              named wins\n"
         ),
         "{}",
@@ -629,7 +629,7 @@ fn the_tree_without_a_mod_says_what_another_one_gives_then_and_what_is_gone() {
     let disabled = world.ok(&["mods", "tree"], json!({}));
     assert_eq!(disabled.value["files"], shown.value["files"]);
     let why = world.refused(&["mods", "tree"], json!({"without": ["Alpha"]}));
-    assert!(why.contains("does not enable a Mod `Alpha`"), "{why}");
+    assert!(why.contains("does not enable a mod `Alpha`"), "{why}");
 }
 
 #[test]

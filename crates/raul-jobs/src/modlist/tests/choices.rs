@@ -131,7 +131,7 @@ fn the_questions_of_a_mod_are_shown_as_they_follow_from_the_answers() {
     let why = world.refused(&CHOICES, json!({"list": "made-up", "mod": "plain"}));
     assert!(why.contains("no installer"), "{why}");
     let why = world.refused(&CHOICES, json!({"list": "made-up", "mod": "nothing"}));
-    assert!(why.contains("has no Mod `nothing`"), "{why}");
+    assert!(why.contains("has no mod `nothing`"), "{why}");
     std::fs::remove_file(world.folder().join("downloads/Paint.zip")).unwrap();
     let why = world.refused(&CHOICES, json!({"list": "made-up", "mod": "paint"}));
     assert!(why.contains("raul modlist fetch made-up"), "{why}");

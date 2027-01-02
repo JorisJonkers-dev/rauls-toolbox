@@ -172,7 +172,7 @@ impl std::fmt::Display for Problem {
             }
             Problem::NoPackageInside { path } => write!(
                 f,
-                "{} holds no TTW package (no `.mpi` file in it). {WANTED}; it comes from {DOWNLOAD_FROM}. An archive of patches or other Mods is not the package",
+                "{} holds no TTW package (no `.mpi` file in it). {WANTED}; it comes from {DOWNLOAD_FROM}. An archive of patches or other mods is not the package",
                 path.display()
             ),
             Problem::SeveralInside { path, count } => write!(
@@ -574,7 +574,7 @@ mod tests {
             &path,
             &[
                 ("YUPTTW.esm", b"TES4 made-up"),
-                ("Fallout - Meshes.bsa", b"BSA\0 inside a Mod, not a package"),
+                ("Fallout - Meshes.bsa", b"BSA\0 inside a mod, not a package"),
                 ("Fallout - Textures.bsa", b"BSA\0 another"),
                 ("YUPTTW.esm.override", b""),
             ],

@@ -215,7 +215,7 @@
           "$ref": "#/$defs/MatchedBy"
         },
         "name": {
-          "description": "The Mod's folder name.",
+          "description": "The mod's folder name.",
           "type": "string"
         }
       },
@@ -236,7 +236,7 @@
           ]
         },
         "name": {
-          "description": "The Mod's folder name.",
+          "description": "The mod's folder name.",
           "type": "string"
         },
         "nexus_mod_id": {

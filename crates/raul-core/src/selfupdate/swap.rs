@@ -96,7 +96,7 @@ impl fmt::Display for Error {
             Self::Unsettled => {
                 f.write_str("an earlier update has not finished; it is settled first")
             }
-            Self::NothingToRollBack => f.write_str("there is no earlier version to go back to"),
+            Self::NothingToRollBack => f.write_str("there is no earlier version to roll back to"),
             Self::NotPlain(p) => write!(f, "{p} is not a plain file"),
             Self::Locked => f.write_str("another update of this install is running"),
             Self::LockUnclear(file) => write!(

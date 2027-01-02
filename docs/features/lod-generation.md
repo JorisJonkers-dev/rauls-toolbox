@@ -4,7 +4,7 @@ Summary: build the distant view (terrain, water, objects, trees) for a Profile, 
 
 lodwright reads a Load order and the files of a Data folder and writes LOD: terrain blocks with water, terrain
 textures, the world settings file, object blocks with atlases, tree LOD and a manifest. `raul lod generate` does this
-for a Profile and keeps the output as the Mod `Generated LOD (<Profile>)`.
+for a Profile and keeps the output as the mod `Generated LOD (<Profile>)`.
 
 ## State
 
@@ -42,19 +42,19 @@ active Profile. A run without an Instance takes `--data`, `--plugins` or `--plug
 ## What happens
 
 - `raul lod request` builds the request from the active plugins of the Profile, its prepared mods and `raul-lod.toml` in
-  the folder of the Profile, checks it against the published schema and shows it. A Profile without a prepared mods is
-  refused, and the last line is the command that builds one, with the Instance and the Profile. That goes for
+  the folder of the Profile, checks it against the published schema and shows it. A Profile whose mods are not prepared is
+  refused, and the last line is the command that prepares them, with the Instance and the Profile. That goes for
   `raul lod estimate`, `raul lod masters` and `raul lod generate` too.
 - `raul lod generate` first says what it builds, how large that is and how long it takes, which plugins are left out, and
-  whether it adds the Mod or takes the place of the one before. A plan is refused when the plugins or the settings changed
+  whether it adds the mod or takes the place of the one before. A plan is refused when the plugins or the settings changed
   since it was made.
 - Before a run it compares the size with the free space where the LOD is built, and refuses when that is too little. For
   files that size is the terrain only, so with objects and trees keep more free. For a
-  Profile it counts the size twice, because the LOD is built in a folder of its own and copied into the Mod.
-- A run can be stopped. The Mod then stays as it was, and the next run goes on with the blocks that are done.
-- `lod generate` builds in a folder next to the output and replaces the output only when it is complete. The Mod it
-  replaces gives the new one its place and its enabled state; a new Mod goes on top, enabled. If the new Mod cannot be added,
-  the old one is restore. A run that stops early leaves the Mod as it was.
+  Profile it counts the size twice, because the LOD is built in a folder of its own and copied into the mod.
+- A run can be stopped. The mod then stays as it was, and the next run goes on with the blocks that are done.
+- `lod generate` builds in a folder next to the output and replaces the output only when it is complete. The mod it
+  replaces gives the new one its place and its enabled state; a new mod goes on top, enabled. If the new mod cannot be added,
+  the old one is restored. A run that stops early leaves the mod as it was.
 - An output folder inside a git working tree is refused unless `--allow-in-repo` (this run) or the Profile's
   `allow_in_repo` setting allows it. `--timeout-secs` (default two hours, at most a week) is checked between terrain blocks,
   worlds and steps. `--dry-run` shows the plan and builds nothing.
@@ -62,7 +62,7 @@ active Profile. A run without an Instance takes `--data`, `--plugins` or `--plug
   the process that has the folder: let that one finish or stop it, then run again. When a run is killed, or the computer
   stops, the next run goes on and you do not have to remove a file. It does not matter which program started the other run.
 - The finished files are on the disk before they take the place of the ones before. When the computer stops while they do,
-  the next run puts one whole LOD back, the new one or the one before.
+  the next run restores one whole LOD, the new one or the one before.
 - A second run with the same request and plugins does nothing; when only some inputs changed, terrain blocks whose inputs
   did not change are kept.
 - `raul lod settings set` checks a value first; a refused value changes nothing. `reset` removes every generation setting
@@ -159,7 +159,7 @@ Two things help. You need only one of them:
 
 - **Install JIP LN**, a plugin for the script extender. It reads the `.override` file and lets the new archive win. You do
   not have to generate the LOD again.
-- **Turn packing off** and generate the LOD again. The files are then loose files in the Mod, and a loose file wins over
+- **Turn packing off** and generate the LOD again. The files are then loose files in the mod, and a loose file wins over
   every archive while archive invalidation is on:
   `raul lod settings set output.pack false`.
 

@@ -16,7 +16,7 @@ struct World {
 }
 
 impl World {
-    /// The Mods `High` and `Low`, enabled, and `Off`. The plugins `Low.esp` and `High.esp` are active in that order, and
+    /// The mods `High` and `Low`, enabled, and `Off`. The plugins `Low.esp` and `High.esp` are active in that order, and
     /// each has an archive of its name. The Profile keeps its own saves.
     fn new() -> Self {
         let world = Self {

@@ -130,7 +130,7 @@ fn an_engine_is_told_which_game_it_plays() {
     plugin(&world, "TaleOfTwoWastelands.esm", b"made up");
     assert_eq!(played(), [Game::NewVegas, Game::Fallout3]);
     world.ok(&["mods", "disable"], json!({"mods": ["Alpha"]}));
-    assert_eq!(played(), [Game::NewVegas], "its Mod is off");
+    assert_eq!(played(), [Game::NewVegas], "its mod is off");
 
     let program = |game: Game| world.game().join(game.executable_name());
     std::fs::rename(program(Game::NewVegas), program(Game::Fallout3)).unwrap();

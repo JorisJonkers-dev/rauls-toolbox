@@ -28,11 +28,11 @@ impl std::fmt::Display for Error {
             Self::Swap(e) => write!(f, "The update was not installed: {e}"),
             Self::RolledBack(why) => write!(
                 f,
-                "The update did not work, so raul went back to the old version. {why}"
+                "The update did not work, so raul rolled back to the old version. {why}"
             ),
             Self::Stuck(why, back) => write!(
                 f,
-                "The update did not work and going back failed too. {why} {back}"
+                "The update did not work, and the rollback failed too. {why} {back}"
             ),
         }
     }
@@ -129,7 +129,7 @@ pub fn settle_at_start(
                 swap::rollback(root)?;
                 let _ = std::fs::remove_file(&file);
                 return Ok(Startup::RolledBack(
-                    "The new version did not finish starting, so raul went back to the old one."
+                    "The new version did not finish starting, so raul rolled back to the old one."
                         .to_owned(),
                 ));
             }
@@ -191,7 +191,7 @@ mod tests {
             e,
             Error::RolledBack("The new version did not start.".to_owned())
         );
-        assert!(e.to_string().contains("went back to the old version"));
+        assert!(e.to_string().contains("rolled back to the old version"));
         assert_eq!(
             (read(&t).as_str(), state(&t)),
             ("raul 1", State::RolledBack)

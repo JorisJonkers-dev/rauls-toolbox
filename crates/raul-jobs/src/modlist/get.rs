@@ -35,7 +35,7 @@ const NO_PREMIUM: &str = "Nexus Mods gives files only to an account with Premium
 /// A file that a person gets.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ByHand {
-    /// The name of the Mod in the list.
+    /// The name of the mod in the list.
     pub id: String,
     /// The name of its folder in an Instance.
     pub name: String,
@@ -52,7 +52,7 @@ pub struct ByHand {
 /// A file that Raul downloaded.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Got {
-    /// The name of the Mod in the list.
+    /// The name of the mod in the list.
     pub id: String,
     /// The name of its folder in an Instance.
     pub name: String,
@@ -63,7 +63,7 @@ pub struct Got {
 /// A file that did not come.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct NotGot {
-    /// The name of the Mod in the list.
+    /// The name of the mod in the list.
     pub id: String,
     /// The name of its folder in an Instance.
     pub name: String,
@@ -76,7 +76,7 @@ pub struct NotGot {
 pub struct Fetched {
     /// The downloads folder.
     pub downloads: PathBuf,
-    /// The Mods of the list that the Profile lacks and whose archive was there already.
+    /// The mods of the list that the Profile lacks and whose archive was there already.
     pub there: Vec<String>,
     /// What Raul downloaded. Each file was checked before it got its name.
     pub got: Vec<Got>,
@@ -550,8 +550,14 @@ pub(super) fn text(done: &Fetched, list: &str) -> String {
     if !done.by_hand.is_empty() {
         let verb = if done.by_hand.len() == 1 { "is" } else { "are" };
         lines.push(format!(
-            "{} {verb} for you to get. `raul modlist watch {list}` takes them over when they are in your downloads:",
-            crate::instance::plural(done.by_hand.len(), "file")
+            "{} {verb} for you to get. `raul modlist watch {list}` takes {} over when {} in your downloads:",
+            crate::instance::plural(done.by_hand.len(), "file"),
+            if done.by_hand.len() == 1 { "it" } else { "them" },
+            if done.by_hand.len() == 1 {
+                "it is"
+            } else {
+                "they are"
+            }
         ));
         for need in &done.by_hand {
             let page = need.page.as_deref().unwrap_or("no page is known");

@@ -547,7 +547,12 @@ pub(crate) mod tests {
         let line = "  [warning] main: 3.0 GiB is free on the disk of the Instance.";
         assert!(done.text.contains(line), "{}", done.text);
         let counted = done.value["summary"]["warnings"].as_u64().unwrap();
-        assert!(counted > 0, "a warning is counted");
+        assert!(
+            done.text
+                .contains(&crate::instance::plural(counted, "warning")),
+            "{}",
+            done.text
+        );
         let errors = done.value["summary"]["errors"].as_u64().unwrap();
         assert_eq!(done.value["found"], json!(errors > 0), "it is no error");
         let done = look(&world, json!({"fail_on": "warning"}));

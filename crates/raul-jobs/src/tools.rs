@@ -125,7 +125,7 @@ pub struct ToolFetched {
     pub path: PathBuf,
     /// The SHA-256 of the file.
     pub sha256: String,
-    /// Whether it was fetched now. If not, it was here already.
+    /// Whether it was downloaded now. If not, it was here already.
     pub fetched: bool,
     /// The checks it passed, one line each.
     pub checks: Vec<String>,

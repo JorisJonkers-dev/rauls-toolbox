@@ -89,7 +89,7 @@ pub struct Stand {
     /// The test in this repository that shows it, as a path from its root.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub proof: Option<String>,
-    /// The public page that says what the Mod does. Only "not known" goes without one.
+    /// The public page that says what the mod does. Only "not known" goes without one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source: Option<String>,
     /// How sure the claim is.

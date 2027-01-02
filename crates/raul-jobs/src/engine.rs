@@ -118,7 +118,7 @@ pub(crate) fn chosen(
 
 /// What the original engine does not do yet, said wherever it is about to start.
 pub(crate) const ORIGINAL_READS_ITS_OWN: &str = "the original engine reads the `Data` folder of the game itself, so \
-                                                 the Mods of the Profile are not in the game yet";
+                                                 the mods of the Profile are not in the game yet";
 
 /// How many plugins are active in the Profile that would be played. None when none can be chosen or read, which the
 /// start says in its own words.
@@ -211,7 +211,7 @@ fn line_text(line: &EngineLine) -> String {
     facts.extend(line.version.as_ref().map(|v| format!("version {v}")));
     facts.extend(
         line.plugin_limit
-            .map(|most| format!("takes {most} plugins at most")),
+            .map(|most| format!("takes {} at most", crate::instance::plural(most, "plugin"))),
     );
     let note = line
         .note

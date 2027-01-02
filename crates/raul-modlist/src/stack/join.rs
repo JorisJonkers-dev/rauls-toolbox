@@ -212,7 +212,7 @@ impl Builder<'_> {
     ) -> Result<Whole, Error> {
         if earlier.game != later.game {
             return Err(Error::Stack(format!(
-                "the Mod lists {} are for different games, so no list can be based on them together",
+                "the mod lists {} are for different games, so no list can be based on them together",
                 quoted(named)
             )));
         }
@@ -291,7 +291,7 @@ impl Builder<'_> {
     fn taken_out(&mut self, whole: &mut Whole, later: &mut Whole, named: &[String]) {
         let mut differ = |row: &Row, says: String| {
             self.notes.push(format!(
-                "the lists {} say different things about the Mod `{}`; {says} counts",
+                "the lists {} say different things about the mod `{}`; {says} counts",
                 quoted(named),
                 row.entry.name
             ));
@@ -337,7 +337,7 @@ impl Builder<'_> {
                 if there.contains(&own) {
                     row.entry.id = unique(&own, &mut used);
                     self.notes.push(format!(
-                        "the lists {} have two Mods with the id `{own}`; `{}` has the id `{}` here",
+                        "the lists {} have two mods with the id `{own}`; `{}` has the id `{}` here",
                         quoted(named),
                         row.entry.name,
                         row.entry.id
@@ -355,7 +355,7 @@ impl Builder<'_> {
                 };
                 if !here.trail.leads_to(&row.trail) && here.entry != same {
                     self.notes.push(format!(
-                        "the lists {} say different things about the Mod `{}`; what `{}` says counts",
+                        "the lists {} say different things about the mod `{}`; what `{}` says counts",
                         quoted(named),
                         row.entry.name,
                         row.trail.last()
@@ -412,7 +412,7 @@ impl Builder<'_> {
         }
         if !row.places.starts_with(&here.places) {
             self.notes.push(format!(
-                "the lists {} put the Mod `{}` in different places; where `{}` puts it counts",
+                "the lists {} put the mod `{}` in different places; where `{}` puts it counts",
                 quoted(named),
                 row.entry.name,
                 row.places.last().map_or("", String::as_str)
@@ -446,7 +446,7 @@ impl Builder<'_> {
             let other = folders.get(&folder(row)).filter(|_| !is_of_later);
             if let Some(other) = other {
                 self.notes.push(format!(
-                    "the lists {} have two Mods with the folder name `{}`; `{other}` counts",
+                    "the lists {} have two mods with the folder name `{}`; `{other}` counts",
                     quoted(named),
                     row.entry.name
                 ));

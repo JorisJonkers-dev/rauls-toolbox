@@ -24,7 +24,7 @@ pub fn fetch_file(
     mut into: TempFile,
     delay: Duration,
 ) -> Result<(TempFile, FetchDone), VerifyError> {
-    let failed = |why: String| VerifyError::Failed(format!("fetch failed: {url}: {why}"));
+    let failed = |why: String| VerifyError::Failed(format!("download failed: {url}: {why}"));
     let address = url.parse().map_err(|e| failed(format!("{e}")))?;
     let retries = Retries {
         times: RETRIES,

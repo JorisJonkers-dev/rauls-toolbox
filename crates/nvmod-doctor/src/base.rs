@@ -109,8 +109,10 @@ impl BaseReport {
             lines.extend(nv_rs.readiness.to_lines());
         }
         lines.push(format!(
-            "findings: {} error(s), {} warning(s), {} info",
-            self.summary.errors, self.summary.warnings, self.summary.info
+            "findings: {}, {}, {} info",
+            nvmod_core::plural(self.summary.errors, "error"),
+            nvmod_core::plural(self.summary.warnings, "warning"),
+            self.summary.info
         ));
         for f in &self.findings {
             lines.push(format!(
@@ -284,7 +286,7 @@ fn check_mods(
                 "profile.list-missing",
                 Severity::Warning,
                 "modlist.txt",
-                format!("the list of the Mods cannot be read, so none of them is checked: {why}"),
+                format!("the list of the mods cannot be read, so none of them is checked: {why}"),
             ));
             return None;
         }
@@ -678,7 +680,7 @@ mod tests {
         )]);
         assert_eq!(
             r.to_text(),
-            "raul doctor: base copy /base (Steam)\nfindings: 1 error(s), 0 warning(s), 0 info\n  [error] Data: no Data (base.data-missing)\n"
+            "raul doctor: base copy /base (Steam)\nfindings: 1 error, 0 warnings, 0 info\n  [error] Data: no Data (base.data-missing)\n"
         );
     }
 

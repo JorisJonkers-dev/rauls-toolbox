@@ -94,7 +94,7 @@ impl Overrides {
     }
 }
 
-/// Who answers the installer of a Mod.
+/// Who answers the installer of a mod.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "kebab-case")]
 pub enum AnsweredBy {
@@ -102,9 +102,9 @@ pub enum AnsweredBy {
     List,
     /// The person did, for this list and Profile.
     Person,
-    /// The Mod is there, installed with other answers than those of the list.
+    /// The mod is there, installed with other answers than those of the list.
     Installed,
-    /// Nobody did: the installer asks when the Mod goes in.
+    /// Nobody did: the installer asks when the mod goes in.
     Nobody,
 }
 

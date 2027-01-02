@@ -51,7 +51,7 @@ pub(crate) fn family(env: &Env) -> Result<Family, SpecError> {
         )
         .group(
             &["mods", "overwrite"],
-            "Decide about the files that programs wrote and no Mod owns.",
+            "Decide about the files that programs wrote and no mod owns.",
         )
         .job(install::install(env)?)
         .job(install::reinstall(env)?)

@@ -16,24 +16,24 @@ use serde::Serialize;
 use super::read::ListedMod;
 use crate::engine::EngineName;
 
-/// How a Mod stands with the engine of this project.
+/// How a mod stands with the engine of this project.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct WithOurEngine {
     /// `only-original`, `not-known`, `works-in-part`, `works`, `built-in` or `not-needed`, as the Doctor says it.
     pub verdict: String,
     /// The same for a person: `built in`.
     pub words: String,
-    /// The sentence for a person, which goes on after the name of the Mod.
+    /// The sentence for a person, which goes on after the name of the mod.
     pub says: String,
     /// What the player has to do, if anything.
     pub to_do: Option<String>,
-    /// Whether nobody has tried the Mod itself with this engine.
+    /// Whether nobody has tried the mod itself with this engine.
     pub expected: bool,
     /// Whether the engine is to do the same by itself, and does not yet.
     pub planned: bool,
     /// The settings of the engine that do the same.
     pub settings: Vec<String>,
-    /// The public page that says what the Mod does.
+    /// The public page that says what the mod does.
     pub source: Option<String>,
 }
 
@@ -67,14 +67,14 @@ impl From<&Stand> for WithOurEngine {
     }
 }
 
-/// How the Mods of a list stand together with the engine of this project.
+/// How the mods of a list stand together with the engine of this project.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct ListWithOurEngine {
     /// The name of the engine.
     pub engine: EngineName,
-    /// How many Mods have each verdict, in the words for a person. Only the words that some Mod has.
+    /// How many mods have each verdict, in the words for a person. Only the words that some mod has.
     pub counts: BTreeMap<String, usize>,
-    /// How many Mods Raul knows nothing about. Most of them are quests, places and rules of the game.
+    /// How many mods Raul knows nothing about. Most of them are quests, places and rules of the game.
     pub others: usize,
 }
 
@@ -156,7 +156,7 @@ impl ListWithOurEngine {
             "with `{}`, the engine of this Instance: {}; Raul knows nothing about the other {}",
             self.engine.word(),
             if known.is_empty() {
-                "no Mod that it knows".to_owned()
+                "no mod that it knows".to_owned()
             } else {
                 known.join(", ")
             },

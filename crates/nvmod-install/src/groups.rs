@@ -198,9 +198,9 @@ fn find_block(parsed: &Parsed<'_>, blocks: &[Vec<usize>], label: &str) -> Result
         .collect();
     match hits.as_slice() {
         [one] => Ok(*one),
-        [] => refuse(format!("`{label}` is not a separator in modlist.txt")),
+        [] => refuse(format!("`{label}` is not a group in modlist.txt")),
         _ => refuse(format!(
-            "`{label}` matches several separators; use the exact label"
+            "`{label}` matches several groups; use the exact label"
         )),
     }
 }

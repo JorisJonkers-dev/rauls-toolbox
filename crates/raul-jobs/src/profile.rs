@@ -107,7 +107,7 @@ pub enum Switch {
     LocalSaves,
     /// The Profile keeps its own settings files of the game.
     LocalSettings,
-    /// The loose files of the Mods are used although the archives of the game are newer.
+    /// The loose files of the mods are used although the archives of the game are newer.
     ArchiveInvalidation,
 }
 
@@ -193,15 +193,15 @@ pub struct ProfileSelected {
 pub struct Staged {
     /// The Profile.
     pub profile: String,
-    /// The folder of the tree.
+    /// The folder of the prepared mods.
     pub tree: String,
-    /// How many files the tree has.
+    /// How many files the prepared mods have.
     pub files: u64,
     /// How many of them are hard links.
     pub linked: u64,
     /// How many of them are copies.
     pub copied: u64,
-    /// How many files a Mod of a higher priority replaced.
+    /// How many files a mod of a higher priority replaced.
     pub overridden: u64,
     /// `full` when everything was prepared, `incremental` when only what differed was changed.
     pub mode: String,
@@ -252,7 +252,7 @@ fn list_request(folder: &Path) -> profile_ops::ListRequest {
     }
 }
 
-const LIST_HELP: &str = "Lists the Profiles of an Instance: for each one its Mods (enabled and listed), its plugins \
+const LIST_HELP: &str = "Lists the Profiles of an Instance: for each one its mods (enabled and listed), its plugins \
 (active and listed) and its three switches. A star marks the active Profile. It reads only.";
 
 /// `profile list`.
@@ -276,7 +276,7 @@ fn list(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     ))
 }
 
-const CREATE_HELP: &str = "Makes an empty Profile: a Mod list without Mods, and a Load order that holds the plugins \
+const CREATE_HELP: &str = "Makes an empty Profile: a mod list without mods, and a Load order that holds the plugins \
 of the game itself. The name is `Default` unless one is given, and must be usable as the name of a folder. The command \
 shows what it would make and asks first; --yes does not ask and --dry-run only shows. Exit code 2 when the Instance \
 has a Profile of that name already.";
@@ -377,8 +377,8 @@ fn change(folder: &Path, profile: &str, change: Change, dry_run: bool) -> Change
     }
 }
 
-const COPY_HELP: &str = "Copies a Profile to a new one: its Mod list, its Load order and its settings files, and \
-with --with-saves its saves. It never copies a Mod. The command shows what it would do and asks first; --yes does not \
+const COPY_HELP: &str = "Copies a Profile to a new one: its mod list, its Load order and its settings files, and \
+with --with-saves its saves. It never copies a mod. The command shows what it would do and asks first; --yes does not \
 ask and --dry-run only shows. Exit code 2 when the name is taken or not usable, or while the game or Mod Organizer 2 \
 runs.";
 
@@ -412,9 +412,10 @@ fn copy(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     )
 }
 
-const RENAME_HELP: &str = "Gives a Profile a new name. The mods of a Profile that were prepared are prepared again. The active Profile is \
+const RENAME_HELP: &str = "Gives a Profile a new name. When the mods of the Profile have been prepared, \
+they are prepared again. The active Profile is \
 refused: select another one first. The command shows what it would do and asks first; --yes does not ask and \
---dry-run only shows. One undo takes the change back.";
+--dry-run only shows. One undo undoes the change.";
 
 /// `profile rename`.
 fn rename(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
@@ -445,9 +446,9 @@ fn rename(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     )
 }
 
-const DELETE_HELP: &str = "Moves a Profile to the trash of the Instance, where it is kept for 14 days. The Mods stay. \
+const DELETE_HELP: &str = "Moves a Profile to the trash of the Instance, where it is kept for 14 days. The mods stay. \
 The active Profile is refused: select another one first. The command shows what it would do and asks first; --yes \
-does not ask and --dry-run only shows. One undo brings the Profile back.";
+does not ask and --dry-run only shows. One undo restores the Profile.";
 
 /// `profile delete`.
 fn delete(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
@@ -667,12 +668,12 @@ fn staged(output: &nvmod_api::stage::StageOutput) -> Staged {
 
 fn staged_text(done: &Staged) -> String {
     let mut lines = vec![format!(
-        "prepared the mods of the Profile `{}`: {} in {} ({} hard links, {} copied, {} replaced by a \
+        "prepared the mods of the Profile `{}`: {} in {} ({}, {} copied, {} replaced by a \
          mod of a higher priority)",
         done.profile,
         crate::instance::plural(done.files, "file"),
         done.tree,
-        done.linked,
+        crate::instance::plural(done.linked, "hard link"),
         done.copied,
         done.overridden
     )];
@@ -686,11 +687,11 @@ fn staged_text(done: &Staged) -> String {
     lines.join("\n")
 }
 
-const STAGE_HELP: &str = "Prepares the mods of a Profile: the files of the game and of the enabled Mods as one \
-folder, the way the game will see them. A file that several Mods have comes from the Mod of the highest priority. \
+const STAGE_HELP: &str = "Prepares the mods of a Profile: the files of the game and of the enabled mods as one \
+folder, the way the game will see them. A file that several mods have comes from the mod of the highest priority. \
 Files are hard links where the disk allows it, and copies otherwise or with --copy. Only what differs from the last \
 time is changed, unless --full prepares everything again. The old preparation stays until the new one is complete. The game \
-and the Mods are only read. The command shows what it would do and asks first; --yes does not ask and --dry-run only \
+and the mods are only read. The command shows what it would do and asks first; --yes does not ask and --dry-run only \
 shows.";
 
 /// `profile stage`.
@@ -925,7 +926,7 @@ mod tests {
         assert_eq!(
             snapshot(&world.folder().join("mods")),
             mods,
-            "no Mod was touched"
+            "no mod was touched"
         );
         assert_eq!(done.value["profile"], "Default");
         assert_eq!(done.value["undo"], true);
@@ -1094,7 +1095,7 @@ mod tests {
     }
 
     #[test]
-    fn stage_prepares_the_mods_with_the_file_of_the_mod_of_the_highest_priority() {
+    fn stage_builds_the_tree_with_the_file_of_the_mod_of_the_highest_priority() {
         let world = World::new();
         let plan = world.plan(&["profile", "stage"], json!({}));
         assert_eq!(plan.changes.len(), 1);
@@ -1125,7 +1126,7 @@ mod tests {
                 .folder()
                 .join("staging/Default/data/textures/gamma.txt")
                 .exists(),
-            "a disabled Mod is not in the tree"
+            "a disabled mod is not in the tree"
         );
         let again = world.ok(&["profile", "stage"], json!({}));
         assert_eq!(again.value["mode"], "incremental");
@@ -1170,7 +1171,7 @@ mod tests {
         assert_eq!(same_counts.changes, plan.changes);
         assert_eq!(
             same_counts.data["from"], plan.data["from"],
-            "as many files of each Mod"
+            "as many files of each mod"
         );
         assert!(world.out_of_date(&["profile", "stage"], plan));
         assert!(!world.folder().join("staging").exists());

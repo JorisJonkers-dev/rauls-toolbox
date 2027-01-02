@@ -282,7 +282,7 @@ fn a_profile_has_one_finding_and_none_when_nothing_is_missing() {
     assert_eq!(finding.severity, Severity::Warning);
     assert!(
         finding.message.starts_with(
-            "7 Mods and tools of this Profile work only with the original game: A, B, C, D, E and 2 more. Raul does not know"
+            "7 mods and tools of this Profile work only with the original game: A, B, C, D, E and 2 more. Raul does not know"
         ),
         "{}",
         finding.message
@@ -297,7 +297,7 @@ fn a_tool_that_is_there_twice_is_one_name_in_the_finding() {
     assert_eq!(report.counts[&Verdict::OnlyOriginal], 3);
     let said = report.finding("Main").unwrap().message;
     let start =
-        "2 Mods and tools of this Profile work only with the original game: The glow, Lamps. ";
+        "2 mods and tools of this Profile work only with the original game: The glow, Lamps. ";
     assert!(said.starts_with(start), "{said}");
 }
 
@@ -312,7 +312,7 @@ fn the_text_has_a_line_for_each_and_says_once_how_to_play_with_the_original_game
          [only with the original game] The glow (in the copy of the game): it is glow\n  \
          [only with the original game] Lamps: it is shader-files\n  \
          [only with the original game] Rugs: it is menu-files\n  \
-         [works in part] The rocks (in the Mod Rocks 2): it is rocks. This is expected: nobody has tried it with this engine yet\n  \
+         [works in part] The rocks (in the mod Rocks 2): it is rocks. This is expected: nobody has tried it with this engine yet\n  \
          to have what only the original game gives, play this Profile with it: `raul play --engine original`"
     );
 }

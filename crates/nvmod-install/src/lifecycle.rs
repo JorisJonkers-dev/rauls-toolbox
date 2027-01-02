@@ -271,10 +271,10 @@ fn valid_name(name: &str, what: &str) -> Result<(), ModsError> {
 }
 
 fn valid_mod_name(name: &str) -> Result<(), ModsError> {
-    valid_name(name, "Mod")?;
+    valid_name(name, "mod")?;
     if name.ends_with("_separator") {
         return refuse(format!(
-            "`{name}` ends in `_separator`, which names a separator; use `raul mods separator add`"
+            "`{name}` ends in `_separator`, which names a group; use `raul mods separator add`"
         ));
     }
     if is_backup_name(name) {
@@ -298,7 +298,7 @@ fn inner_path(path: &str) -> Result<Vec<&str>, ModsError> {
             .any(|p| p.is_empty() || *p == "." || *p == ".." || p.chars().any(char::is_control))
     {
         return refuse(format!(
-            "`{path}` is not a path inside the Mod (use `/`, no `..`, no empty parts)"
+            "`{path}` is not a path inside the mod (use `/`, no `..`, no empty parts)"
         ));
     }
     Ok(parts)
@@ -487,12 +487,12 @@ impl Ctx<'_> {
             let entry = &self.parsed.entries[i];
             if entry.kind == EntryKind::Separator {
                 return refuse(format!(
-                    "`{}` is a separator; use a command of `raul mods separator`",
+                    "`{}` is a group; use a command of `raul mods separator`",
                     entry.name
                 ));
             }
             if entry.state == ModState::Foreign {
-                return refuse(format!("`{}` is not a Mod", entry.name));
+                return refuse(format!("`{}` is not a mod", entry.name));
             }
         }
         Ok(found)
@@ -508,7 +508,7 @@ impl Ctx<'_> {
         found.folder.as_deref().map_or_else(
             || {
                 refuse(format!(
-                    "the Mod folder of `{}` is not in the Instance",
+                    "the mod folder of `{}` is not in the Instance",
                     found.name
                 ))
             },
@@ -574,7 +574,7 @@ impl Ctx<'_> {
         plan.name.clone_from(&found.name);
         if !dependants.is_empty() && !force {
             return refuse(format!(
-                "active plugin(s) of other Mods need a plugin of `{}`: {}; pass --force to remove it anyway",
+                "active plugins of other mods need a plugin of `{}`: {}; pass --force to uninstall it anyway",
                 found.name,
                 dependants.join(", ")
             ));
@@ -670,9 +670,9 @@ impl Ctx<'_> {
         let found = self.mod_found(target)?;
         let folder = Self::folder_or_refuse(&found)?;
         let dest = if let Some(name) = name {
-            valid_name(name, "Mod")?;
+            valid_name(name, "mod")?;
             if name.ends_with("_separator") {
-                return refuse("a clone cannot be named like a separator");
+                return refuse("a clone cannot be named like a group");
             }
             if self.taken(name, None) {
                 return refuse(format!("`{name}` already exists"));
@@ -688,7 +688,7 @@ impl Ctx<'_> {
             }
             candidate
         };
-        valid_name(&dest, "Mod")?;
+        valid_name(&dest, "mod")?;
         plan.name.clone_from(&dest);
         plan.detail = Some(format!("copy of {}", found.name));
         plan.steps.push(Step::Copy {
@@ -723,7 +723,7 @@ impl Ctx<'_> {
         };
         inner_path(inner)?;
         if inner.eq_ignore_ascii_case("meta.ini") {
-            return refuse("meta.ini is not a Mod file and cannot be hidden");
+            return refuse("meta.ini is not a mod file and cannot be hidden");
         }
         let (visible, hidden) = (
             self.mods.join(folder).join(inner),
@@ -829,8 +829,13 @@ impl Ctx<'_> {
             .map(ToString::to_string)
             .collect();
         if !unknown.is_empty() {
+            let (noun, verb) = if unknown.len() == 1 {
+                ("id", "is")
+            } else {
+                ("ids", "are")
+            };
             return refuse(format!(
-                "category id(s) {} are not in categories.dat of the Instance",
+                "category {noun} {} {verb} not in categories.dat of the Instance",
                 unknown.join(", ")
             ));
         }
@@ -855,7 +860,7 @@ impl Ctx<'_> {
         let found = resolve(&self.doc, &self.parsed, &self.mods, &name)?;
         match found.entry {
             Some(i) if self.parsed.entries[i].kind == EntryKind::Separator => Ok(found),
-            _ => refuse(format!("`{label}` is not a separator")),
+            _ => refuse(format!("`{label}` is not a group")),
         }
     }
 
@@ -863,7 +868,7 @@ impl Ctx<'_> {
         valid_name(label, "separator")?;
         let name = separator_name(label);
         if self.taken(&name, None) {
-            return refuse(format!("a separator `{label}` already exists"));
+            return refuse(format!("a group `{label}` already exists"));
         }
         plan.name.clone_from(&name);
         let at = insert_index(&self.doc, place)?;
@@ -954,7 +959,7 @@ impl Ctx<'_> {
             return refuse(format!("`{to}` is already the label"));
         }
         if self.taken(&new, Some(&found.name)) {
-            return refuse(format!("a separator `{to}` already exists"));
+            return refuse(format!("a group `{to}` already exists"));
         }
         if let Some(folder) = &found.folder {
             plan.steps.push(Step::Move {
@@ -1004,10 +1009,16 @@ impl Ctx<'_> {
             .find(|e| e.kind == EntryKind::Separator && e.state != ModState::Foreign);
         plan.detail = Some(match next {
             Some(n) => format!(
-                "{members} entr(ies) now belong to `{}`",
+                "{} now {} to `{}`",
+                nvmod_core::plural(members, "entry"),
+                if members == 1 { "belongs" } else { "belong" },
                 groups::label_of(&n.name)
             ),
-            None => format!("{members} entr(ies) now belong to no group"),
+            None => format!(
+                "{} now {} to no group",
+                nvmod_core::plural(members, "entry"),
+                if members == 1 { "belongs" } else { "belong" }
+            ),
         });
         if all_profiles {
             self.in_other_profiles(plan, |bytes| {
@@ -1070,7 +1081,7 @@ impl Ctx<'_> {
         let folder = Self::folder_or_refuse(&found)?;
         if folder.ends_with("_separator") {
             return refuse(format!(
-                "`{folder}` is a separator; use `raul mods separator add`"
+                "`{folder}` is a group; use `raul mods separator add`"
             ));
         }
         if is_backup_name(folder) {
@@ -1079,7 +1090,7 @@ impl Ctx<'_> {
             ));
         }
         if !self.mods.join(folder).is_dir() {
-            return refuse(format!("`{folder}` is not a Mod folder"));
+            return refuse(format!("`{folder}` is not a mod folder"));
         }
         folder.clone_into(&mut plan.name);
         let at = insert_index(&self.doc, place)?;
@@ -1239,7 +1250,7 @@ pub(crate) fn copy_tree(from: &Path, to: &Path, hardlink: bool) -> Result<(), St
                 .map_err(|e| io(&source, e))?;
         } else {
             return Err(format!(
-                "{} is a link or a special file; a Mod folder holds neither",
+                "{} is a link or a special file; a mod folder holds neither",
                 source.display()
             ));
         }
@@ -1416,7 +1427,7 @@ pub fn apply(
             Ok(report)
         }
         Err(why) if plan.sweep => Err(ModsError::Failed(format!(
-            "{why}; the sweep stopped, nothing is lost (files already moved are in Overwrite or the Mod); run `raul mods overwrite sweep` again"
+            "{why}; the sweep stopped, nothing is lost (files already moved are in Overwrite or the mod); run `raul mods overwrite sweep` again"
         ))),
         Err(why) => match journal::undo(instance, &entry) {
             Ok(()) => Err(ModsError::Failed(format!(
@@ -1444,7 +1455,7 @@ mod tests {
         ] {
             assert!(is_backup_name(yes), "{yes}");
         }
-        for no in ["Mod backups", "Backup mod", "Mod", "backup x", "b4ckup"] {
+        for no in ["Mod backups", "Backup Mod", "Mod", "backup x", "b4ckup"] {
             assert!(!is_backup_name(no), "{no}");
         }
     }

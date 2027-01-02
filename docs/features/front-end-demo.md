@@ -6,7 +6,7 @@ Raul's screens are one set of Vue components (`apps/raul-ui/`). The demo is the 
 
 ## State
 
-Partly built. The components of the design are in place: the shell with its sidebar and top bar, the pages Home, Mods, Collections, Load order, Versions, Game settings, Screenshots, LOD, Benchmarks, Stability, Doctor, Commands, System and Settings, the Setup steps, and the dialogs. Side by side, Benchmarks and Stability are a design only: no job of Raul answers them yet, and each says so above itself. The window of the desktop app leaves them out.
+Partly built. The components of the design are in place: the shell with its sidebar and top bar, the pages Home, mods, Collections, Load order, Versions, Game settings, Screenshots, LOD, Benchmarks, Stability, Doctor, Commands, System and Settings, the Setup steps, and the dialogs. Side by side, Benchmarks and Stability are a design only: no job of Raul answers them yet, and each says so above itself. The window of the desktop app leaves them out.
 
 These work the way the desktop app will:
 
@@ -15,7 +15,7 @@ These work the way the desktop app will:
 - **The search** at the top, or Ctrl and K, finds pages, profiles, instances, commands, and the mods and plugins of the open profile. The arrow keys move through what it finds, Enter opens it, and Escape closes the search. It also starts the setup of another instance.
 - **Mods** lists the mods with their switches, order, groups and conflicts, and installs a download with the questions of its installer.
 - **Load order** lists the plugins and what is wrong with them, and sorts them with the reasons.
-- **LOD** builds the LOD, checks its files, and explains each setting. **Tale of Two Wastelands** opens from the menu of Mods.
+- **LOD** builds the LOD, checks its files, and explains each setting. **Tale of Two Wastelands** opens from the menu of mods.
 - **Versions** saves the open profile under a name, restores or deletes a version, and rolls back to the point where the profile was marked as stable. The plan names the mods of a version that are gone.
 - **Collections** has the mod lists that Raul carries, a collection of Nexus Mods or a list from a file. Install downloads what Raul may download, installs it, and names what you get yourself and which mods wait for your answers. The answers are kept for the open profile. The open profile is exported as a list.
 - **The first setup** opens by itself on a computer without an Instance: it finds the game, asks what the Instance begins with, the engine and the package of Tale of Two Wastelands, and then shows its plan and does all of it in one run. A setup that stopped offers to go on or to start over.

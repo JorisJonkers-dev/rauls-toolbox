@@ -27,31 +27,10 @@ use crate::nvmod::carry;
 use crate::on_instance::{MakesInstance, NamesInstance, is_there, on_instance, on_new_instance};
 use crate::packages::size;
 
+pub(crate) use nvmod_instance::plural;
+
 /// How a job of `nvmod-api` ends.
 pub(crate) type Ran<T> = Result<nvmod_api::Outcome<T>, JobError>;
-
-/// A count and its noun, with the plural when the count is not one: "1 mod", "2 mods", "2 entries".
-/// A noun that ends in a consonant and `y` takes `ies`; any other takes `s`. A count that does not
-/// fit a `usize` counts as the largest one.
-pub(crate) fn plural(count: impl TryInto<usize>, noun: &str) -> String {
-    let count = count.try_into().unwrap_or(usize::MAX);
-    if count == 1 {
-        return format!("{count} {noun}");
-    }
-    let mut word = noun.to_owned();
-    if word.ends_with('y')
-        && word[..word.len() - 1]
-            .chars()
-            .last()
-            .is_some_and(|c| c.is_ascii_alphabetic() && !"aeiou".contains(c))
-    {
-        word.pop();
-        word.push_str("ies");
-    } else {
-        word.push('s');
-    }
-    format!("{count} {word}")
-}
 
 /// A report of `nvmod-api` as JSON.
 pub(crate) fn json<T: Serialize>(report: &T) -> Value {
@@ -68,7 +47,7 @@ pub(crate) fn game_of_instance(instance: &KnownInstance) -> Game {
 pub(crate) const UNDO: &str = "raul instance undo";
 
 /// What a report of a change says to a person: which Profile it was for, what changed (or would) one line each,
-/// and whether one undo takes it back.
+/// and whether one undo undoes it.
 pub(crate) struct Shown {
     /// The Profile, when the change is to one.
     pub profile: Option<String>,
@@ -85,7 +64,7 @@ pub struct Changed {
     pub profile: Option<String>,
     /// What was changed, one line each. Empty when there was nothing to change.
     pub changes: Vec<String>,
-    /// Whether the change is in the journal of the Instance, so that one undo takes it back.
+    /// Whether the change is in the journal of the Instance, so that one undo undoes it.
     pub undo: bool,
     /// The whole report of the change, as the rules of the mod manager return it.
     pub report: Value,
@@ -102,7 +81,7 @@ impl Changed {
         }
     }
 
-    /// The outcome as text: what was done, the first line first and the rest under it, and how to take it back.
+    /// The outcome as text: what was done, the first line first and the rest under it, and how to undo it.
     pub(crate) fn text(&self) -> String {
         if self.changes.is_empty() {
             return "nothing to change".to_owned();
@@ -308,7 +287,7 @@ pub struct ImportFinding {
     pub code: String,
     /// How serious it is: `info` or `warning`.
     pub severity: String,
-    /// What it is about: a file, a Mod or a plugin.
+    /// What it is about: a file, a mod or a plugin.
     pub subject: String,
     /// What was found.
     pub message: String,
@@ -323,9 +302,9 @@ pub struct Mo2Imported {
     pub folder: PathBuf,
     /// The Profile that was imported.
     pub profile: String,
-    /// How many Mod folders were brought over.
+    /// How many mod folders were brought over.
     pub mods: u64,
-    /// The enabled Mods, the highest priority first.
+    /// The enabled mods, the highest priority first.
     pub enabled_mods: Vec<String>,
     /// Every plugin, in the Load order.
     pub load_order: Vec<String>,
@@ -377,7 +356,7 @@ fn made_text(made: &InstanceMade) -> String {
     )
 }
 
-const INIT_HELP: &str = "Makes an Instance: the folder that holds the Mods and the Profiles for one copy of the game. \
+const INIT_HELP: &str = "Makes an Instance: the folder that holds the mods and the Profiles for one copy of the game. \
 A new one needs a name and a folder, which must not exist yet: --instance main --folder <folder>. It is added to the \
 settings and becomes the current Instance. Without --folder the command makes the Instance that the settings give for the \
 name, or the current one. --game is the folder of a Steam or GOG copy of New Vegas or of Fallout 3; the program in it says \
@@ -476,7 +455,7 @@ fn imported_text(done: &Mo2Imported) -> String {
         done.profile,
         done.name,
         done.folder.display(),
-        plural(done.mods, "Mod folder"),
+        plural(done.mods, "mod folder"),
         done.enabled_mods.len(),
         plural(done.load_order.len(), "plugin"),
         plural(done.linked, "hard link"),
@@ -530,8 +509,8 @@ pub(crate) fn import_lines(
             folders.base.display(),
         ),
         format!(
-            "bring over {} with {}, {} ({})",
-            plural(plan.mods.len(), "Mod folder"),
+            "import {} with {}, {} ({})",
+            plural(plan.mods.len(), "mod folder"),
             plural(plan.files, "file"),
             size(plan.bytes),
             if request.copy {
@@ -541,8 +520,8 @@ pub(crate) fn import_lines(
             }
         ),
         format!(
-            "the Mod list has {}, {} enabled; the Load order has {}, {} active",
-            plural(plan.listed_mods, "Mod"),
+            "the mod list has {}, {} enabled; the Load order has {}, {} active",
+            plural(plan.listed_mods, "mod"),
             plan.enabled_mods.len(),
             plural(plan.load_order.len(), "plugin"),
             plan.plugins.len()
@@ -553,7 +532,7 @@ pub(crate) fn import_lines(
     lines
 }
 
-const IMPORT_HELP: &str = "Makes an Instance from one Profile of a Mod Organizer 2 instance: its Mods, its Mod list \
+const IMPORT_HELP: &str = "Makes an Instance from one Profile of a Mod Organizer 2 instance: its mods, its mod list \
 and its Load order. The Mod Organizer 2 instance (--mo2) and the copy of the game (--game) are only read, and must be of the same game, New Vegas or Fallout 3. A new Instance \
 needs a name and a folder: --instance main --folder <folder>. It is added to the settings and becomes the current one. \
 Without --folder it is the one that the settings give for the name, or the current one. The folder must not exist yet and \
@@ -659,19 +638,6 @@ pub(crate) mod tests {
 
     use super::*;
 
-    #[test]
-    fn a_count_and_its_noun_take_the_right_plural() {
-        assert_eq!(plural(0, "mod"), "0 mods");
-        assert_eq!(plural(1, "mod"), "1 mod");
-        assert_eq!(plural(2, "mod"), "2 mods");
-        assert_eq!(plural(0, "entry"), "0 entries");
-        assert_eq!(plural(1, "entry"), "1 entry");
-        assert_eq!(plural(2, "entry"), "2 entries");
-        assert_eq!(plural(2, "copy"), "2 copies");
-        assert_eq!(plural(2, "library"), "2 libraries");
-        assert_eq!(plural(2, "day"), "2 days");
-        assert_eq!(plural(2, "Mod folder"), "2 Mod folders");
-    }
     use crate::seams::{Held, InstanceLocks};
 
     /// Locks in memory: one holder for each folder.
@@ -1061,8 +1027,8 @@ pub(crate) mod tests {
         assert_eq!(
             &plan.changes[1..3],
             [
-                "bring over 3 Mod folders with 8 files, 49 bytes (hard links where the disk allows it)",
-                "the Mod list has 3 Mods, 2 enabled; the Load order has 3 plugins, 3 active"
+                "import 3 mod folders with 8 files, 49 bytes (hard links where the disk allows it)",
+                "the mod list has 3 mods, 2 enabled; the Load order has 3 plugins, 3 active"
             ]
         );
         let done = world.ok(&["instance", "import-mo2"], second);
@@ -1078,7 +1044,7 @@ pub(crate) mod tests {
         );
         assert!(
             done.text
-                .contains("3 Mod folders, 2 enabled, 3 plugins in the Load order"),
+                .contains("3 mod folders, 2 enabled, 3 plugins in the Load order"),
             "{}",
             done.text
         );

@@ -171,7 +171,7 @@ pub fn disagreements(mo2: &Mo2Instance, profile: &Mo2Profile) -> Vec<Finding> {
                 "import.plugin-in-disabled-mod",
                 Severity::Error,
                 name,
-                "plugins.txt activates this plugin, but only a disabled Mod provides it",
+                "plugins.txt activates this plugin, but only a disabled mod provides it",
             ));
         }
     }
@@ -355,8 +355,9 @@ fn build(
             Severity::Info,
             "mods",
             format!(
-                "{} file(s) were copied because a hard link could not be made (another drive?)",
-                counts.1
+                "{} {} copied because a hard link could not be made (another drive?)",
+                nvmod_core::plural(counts.1, "file"),
+                if counts.1 == 1 { "was" } else { "were" }
             ),
         ));
     }

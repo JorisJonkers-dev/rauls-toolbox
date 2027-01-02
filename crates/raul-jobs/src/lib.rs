@@ -266,30 +266,22 @@ mod tests {
         assert_eq!(build(vec![family]).unwrap().groups(), []);
     }
 
-    /// The words of the left column of the ticket, which no text for people may use, in
-    /// the forms they take in a text. Each is built from parts, so that no literal of this
+    /// The words that the ticket replaced, as they stand in a text. Each is built from parts, so that no literal of this
     /// file trips the scan of `no_text_in_the_sources_uses_an_old_word_or_a_wrong_plural`.
     const OLD_WORDS: &[&str] = &[
         concat!("snap", "shot"),
-        concat!("is ", "pinned"),
         concat!("make ", "active"),
         concat!("makes ", "active"),
         concat!("made ", "active"),
         concat!("make ", "inactive"),
         concat!("makes ", "inactive"),
         concat!("made ", "inactive"),
-        concat!("bring ", "back"),
-        concat!("brings ", "back"),
-        concat!("brought ", "back"),
-        concat!("put ", "back"),
-        concat!("puts ", "back"),
-        concat!("take ", "back"),
-        concat!("takes ", "back"),
-        concat!("took ", "back"),
         concat!("move a mod ", "to the trash"),
         concat!("moves a mod ", "to the trash"),
         concat!("install ", "again"),
         concat!("installs ", "again"),
+        concat!("install it ", "again"),
+        concat!("installs it ", "again"),
         concat!("get the ", "archives"),
         concat!("gets the ", "archives"),
         concat!("got the ", "archives"),
@@ -299,19 +291,59 @@ mod tests {
         concat!("record ", "as stable"),
         concat!("records ", "as stable"),
         concat!("recorded ", "as stable"),
-        concat!("take a ", "profile back"),
-        concat!("takes a ", "profile back"),
         concat!("drop what ", "changed"),
         concat!("drops what ", "changed"),
         concat!("staging ", "tree"),
-        concat!("go ", "back"),
-        concat!("goes ", "back"),
-        concat!("went ", "back"),
+        concat!("staging ", "run"),
+        concat!("staged ", "data"),
+        concat!("to go ", "back to"),
+        concat!("go back to ", "the version"),
+        concat!("goes back to ", "the version"),
         concat!("get a ", "newer"),
         concat!("take one ", "setting"),
         concat!("takes one ", "setting"),
         concat!("(", "s)"),
+        concat!("(", "es)"),
+        concat!("(", "ies)"),
     ];
+
+    /// The verbs that mean "restore" or "undo" when "back" follows them, also with words between.
+    const BACK_VERBS: &[&str] = &[
+        "take", "takes", "took", "taken", "put", "puts", "bring", "brings", "brought",
+    ];
+
+    /// How many words may stand between such a verb and its "back".
+    const BETWEEN: usize = 4;
+
+    /// The first old word or old phrase of `text`.
+    fn old_word(text: &str) -> Option<String> {
+        let cleaned = without_command_names(text).to_lowercase();
+        if let Some(old) = OLD_WORDS.iter().find(|old| cleaned.contains(**old)) {
+            return Some((*old).to_owned());
+        }
+        cleaned
+            .split(['.', ';', ':', '!', '?', ','])
+            .find_map(|sentence| {
+                let words: Vec<&str> = sentence
+                    .split(|c: char| !c.is_ascii_alphanumeric())
+                    .filter(|word| !word.is_empty())
+                    .collect();
+                words.iter().enumerate().find_map(|(at, verb)| {
+                    let near = words.iter().skip(at + 1).take(BETWEEN + 1);
+                    (BACK_VERBS.contains(verb) && near.into_iter().any(|word| *word == "back"))
+                        .then(|| format!("{verb} ... back"))
+                })
+            })
+    }
+
+    #[test]
+    fn an_old_phrase_is_found_with_words_between_and_right_english_is_not_refused() {
+        assert!(old_word(concat!("One undo takes the whole sort ", "back.")).is_some());
+        assert!(old_word(concat!("it puts the lists ", "back")).is_some());
+        assert_eq!(old_word("the backup is pinned"), None);
+        assert_eq!(old_word("the stick goes to the middle again"), None);
+        assert_eq!(old_word("put it here. Then go on, and look back"), None);
+    }
 
     /// A text that names a command may use its name, even when it holds an old word.
     fn without_command_names(text: &str) -> String {
@@ -336,72 +368,98 @@ mod tests {
             "raul mods enable",
             "raul mods remove",
             "raul modlist install",
+            // The doc comments of a command and of a state name them without `raul`.
+            "`modlist fetch`",
+            "`tools fetch`",
+            "`not-fetched`",
         ] {
             cleaned = cleaned.replace(command, "");
         }
         cleaned
     }
 
-    #[test]
-    fn no_help_or_title_of_a_command_uses_an_old_word() {
-        for spec in registry(&Env::default()).unwrap().specs() {
-            for (what, text) in [
-                ("summary", spec.summary.as_str()),
-                ("help", spec.help.as_str()),
-            ] {
-                let cleaned = without_command_names(text).to_lowercase();
-                for old in OLD_WORDS {
-                    assert!(
-                        !cleaned.contains(old),
-                        "{} of `{}` uses the old word `{old}`: {text}",
-                        what,
-                        spec.name
-                    );
+    /// The texts under the keys of `value` that a person reads: the help and the descriptions, which the doc comments
+    /// of a request and of an outcome become.
+    fn read_texts(value: &serde_json::Value, out: &mut Vec<String>) {
+        match value {
+            serde_json::Value::Object(map) => {
+                for (key, value) in map {
+                    match value.as_str() {
+                        // A title of one word is the name of a type, not a text.
+                        Some(text)
+                            if matches!(
+                                key.as_str(),
+                                "summary" | "help" | "description" | "no_plan"
+                            ) || (key == "title" && text.contains(' ')) =>
+                        {
+                            out.push(text.to_owned());
+                        }
+                        _ => read_texts(value, out),
+                    }
                 }
             }
-            for param in &spec.params {
-                let cleaned = without_command_names(&param.help).to_lowercase();
-                for old in OLD_WORDS {
-                    assert!(
-                        !cleaned.contains(old),
-                        "help of `--{}` of `{}` uses the old word `{old}`: {}",
-                        param.name,
-                        spec.name,
-                        param.help
-                    );
+            serde_json::Value::Array(list) => {
+                for value in list {
+                    read_texts(value, out);
                 }
             }
-        }
-        for (_, title) in registry(&Env::default()).unwrap().groups() {
-            let cleaned = without_command_names(title).to_lowercase();
-            for old in OLD_WORDS {
-                assert!(
-                    !cleaned.contains(old),
-                    "group `{title}` uses the old word `{old}`"
-                );
-            }
+            _ => {}
         }
     }
 
-    /// The literals that quote a text of an `nvmod-*` crate, which lies outside this ticket,
-    /// with the file each stands in. Built from parts, as `OLD_WORDS` is.
-    const QUOTED_FROM_OTHER_CRATES: &[(&str, &str)] = &[
-        (
-            "play/tests.rs",
-            concat!("build the Staging ", "tree of profile `Default`"),
-        ),
-        ("play/tests.rs", concat!("build the Staging ", "tree")),
-        ("tools/tests.rs", concat!("pinned 2 is not f", "etched yet")),
-        ("tools/tests.rs", concat!("is not f", "etched")),
-    ];
+    #[test]
+    fn no_help_or_title_of_a_command_uses_an_old_word() {
+        let registry = registry(&Env::default()).unwrap();
+        for spec in registry.specs() {
+            let mut texts = Vec::new();
+            read_texts(&serde_json::to_value(spec).unwrap(), &mut texts);
+            for text in texts {
+                let old = old_word(&text);
+                assert_eq!(old, None, "`{}` says: {text}", spec.name);
+            }
+        }
+        for (_, title) in registry.groups() {
+            assert_eq!(old_word(title), None, "a group says: {title}");
+        }
+    }
 
     /// Whether `literal` is one small word, which names code and not a thing for people: a
-    /// field of `--json`, a command word, a status code. The ticket keeps those.
+    /// field of `--json`, a command word, a status code, a path. The ticket keeps those.
     fn is_code_word(literal: &str) -> bool {
         !literal.is_empty()
             && literal.chars().all(|c| {
-                c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '_' | '.' | '-')
+                c.is_ascii_lowercase()
+                    || c.is_ascii_digit()
+                    || matches!(c, '_' | '.' | '-' | '/' | '{' | '}')
             })
+    }
+
+    /// The crates whose texts Raul prints: this one, and those whose texts it passes on.
+    fn crates_with_texts() -> Vec<PathBuf> {
+        let here = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let mut out = vec![here.to_path_buf()];
+        for entry in std::fs::read_dir(here.parent().unwrap()).unwrap() {
+            let path = entry.unwrap().path();
+            let name = path.file_name().unwrap().to_string_lossy().into_owned();
+            let passed_on = matches!(name.as_str(), "raul-core" | "raul-drivers" | "raul-modlist")
+                || (name.starts_with("nvmod-") && name != "nvmod-testkit");
+            if passed_on {
+                out.push(path);
+            }
+        }
+        out.sort();
+        out
+    }
+
+    /// `source` up to its test module. The tests of another crate may name the old words.
+    fn without_test_module(source: &str) -> &str {
+        source
+            .match_indices("#[cfg(test)]\n")
+            .find(|(at, mark)| {
+                let next = source[at + mark.len()..].lines().next().unwrap_or_default();
+                next.trim_start_matches("pub(crate) ").starts_with("mod ") && next.ends_with('{')
+            })
+            .map_or(source, |(at, _)| &source[..at])
     }
 
     /// The `.rs` files under `root`, sorted by their path against `root`.
@@ -583,8 +641,6 @@ mod tests {
     }
 
     /// The end of a char literal whose `'` stands at `quote`, or just past the `'` of a
-    /// lifetime.
-    /// The end of a char literal whose `'` stands at `quote`, or just past the `'` of a
     /// lifetime. One char between two quotes is a char literal, a longer name a lifetime.
     fn char_or_lifetime(bytes: &[u8], quote: usize) -> usize {
         let n = bytes.len();
@@ -617,37 +673,37 @@ mod tests {
         quote + 1
     }
 
-    /// No text for people in the sources of this crate uses a word of the ticket or a wrong
-    /// plural. The scan reads every string literal of every `.rs` file under `src/`, so it
-    /// sees the plans, the questions, the results, the warnings and the errors, which no
-    /// test sees unless it runs that path; the help and the titles are checked above, at
-    /// runtime. Three kinds of literal are left out, each for a reason named here: one small
-    /// word (code, which the ticket keeps), a command name inside a text (the ticket keeps
-    /// the names), and a literal that quotes a text of an `nvmod-*` crate (outside this
-    /// ticket).
+    /// No text for people uses a word of the ticket or a wrong plural, in this crate and in those whose texts it
+    /// passes on. The scan reads every string literal of their `src/`, so it sees the plans, the questions, the
+    /// results, the warnings and the errors, which no test sees unless it runs that path; the help and the titles are
+    /// checked above, at runtime. Two kinds of literal are left out: one small word (code, which the ticket keeps) and
+    /// a command name inside a text (the ticket keeps the names).
     #[test]
     fn no_text_in_the_sources_uses_an_old_word_or_a_wrong_plural() {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
         let mut failures = Vec::new();
-        for (name, path) in rs_files_under(&root) {
-            let source = std::fs::read_to_string(&path).unwrap();
-            for (line, literal) in string_literals(&source) {
-                if is_code_word(&literal) {
+        let roots = crates_with_texts();
+        assert!(roots.len() > 10, "{roots:?}");
+        for root in roots {
+            let own = root == Path::new(env!("CARGO_MANIFEST_DIR"));
+            for (name, path) in rs_files_under(&root.join("src")) {
+                if !own && (name.contains("test") || name.contains("golden")) {
                     continue;
                 }
-                if QUOTED_FROM_OTHER_CRATES
-                    .iter()
-                    .any(|(file, quoted)| *file == name && *quoted == literal)
-                {
-                    continue;
-                }
-                let cleaned = without_command_names(&literal).to_lowercase();
-                for old in OLD_WORDS {
-                    if cleaned.contains(old) {
+                let source = std::fs::read_to_string(&path).unwrap();
+                let read = if own {
+                    source.as_str()
+                } else {
+                    without_test_module(&source)
+                };
+                for (line, literal) in string_literals(read) {
+                    if is_code_word(&literal) {
+                        continue;
+                    }
+                    if let Some(old) = old_word(&literal) {
+                        let path = path.display();
                         failures.push(format!(
-                            "{name}:{line}: a text for people uses `{old}`: {literal}"
+                            "{path}:{line}: a text for people uses `{old}`: {literal}"
                         ));
-                        break;
                     }
                 }
             }

@@ -111,7 +111,7 @@ pub struct GameSpace {
     pub instance: String,
     /// Why this folder is offered for a new Instance. None for an Instance that the settings know.
     pub offered: Option<Offered>,
-    /// The folder of the Instance itself, with its Mods, its Profiles and its prepared mods.
+    /// The folder of the Instance itself, with its mods, its Profiles and its prepared mods.
     pub folder: FolderSpace,
     /// The folder of its downloads, which can be on another storage.
     pub downloads: FolderSpace,

@@ -260,7 +260,7 @@ fn prepare(req: &TtwRequest, profile: &mut String) -> Result<Ready, (TtwErrorCod
                     MissingInput,
                     format!(
                         "{} is inside the Instance in {}; choose a folder outside it, or leave out `--folder` to add the files as a \
-                         Mod of it",
+                         mod of it",
                         folder.display(),
                         instance.display()
                     ),
@@ -309,7 +309,7 @@ fn prepare(req: &TtwRequest, profile: &mut String) -> Result<Ready, (TtwErrorCod
     if !req.dry_run && mods.is_some_and(|mods| find_ci(&mods, MOD_NAME).is_some()) {
         return Err((
             ModExists,
-            format!("the Instance already has a Mod `{MOD_NAME}`; raul does not overwrite it"),
+            format!("the Instance already has a mod `{MOD_NAME}`; raul does not overwrite it"),
         ));
     }
     Ok(Ready {
@@ -711,7 +711,7 @@ fn run(req: &TtwRequest, stop: Stop<'_>, emit: &mut dyn FnMut(Event)) -> Outcome
         return draft.fail(
             Status::Cancelled,
             TtwErrorCode::Cancelled,
-            "cancelled before the Mod was added; `raul ttw install` with `--resume` continues",
+            "cancelled before the mod was added; `raul ttw install` with `--resume` continues",
         );
     }
     if req.dry_run {
@@ -765,7 +765,7 @@ fn run(req: &TtwRequest, stop: Stop<'_>, emit: &mut dyn FnMut(Event)) -> Outcome
                     changed: true,
                 };
             }
-            Err(why) => format!("adding the Mod failed and nothing was added: {why}"),
+            Err(why) => format!("adding the mod failed and nothing was added: {why}"),
         },
         Some(profile) => {
             let request = Request {
@@ -824,13 +824,13 @@ fn run(req: &TtwRequest, stop: Stop<'_>, emit: &mut dyn FnMut(Event)) -> Outcome
         return draft.fail(
             Status::Cancelled,
             TtwErrorCode::Cancelled,
-            format!("cancelled while adding the Mod; nothing was added ({why})"),
+            format!("cancelled while adding the mod; nothing was added ({why})"),
         );
     }
     draft.fail(
         Status::Failed,
         TtwErrorCode::AddModFailed,
-        format!("adding the Mod failed and was rolled back: {why}"),
+        format!("adding the mod failed and was rolled back: {why}"),
     )
 }
 
@@ -864,7 +864,7 @@ fn copy_tree(from: &Path, to: &Path) -> Result<(), String> {
             .file_type()
             .map_err(|e| format!("{}: {e}", source.display()))?;
         if kind.is_symlink() {
-            return Err(format!("{} is a link; a Mod holds none", source.display()));
+            return Err(format!("{} is a link; a mod holds none", source.display()));
         } else if kind.is_dir() {
             copy_tree(&source, &dest)?;
         } else {
@@ -1295,7 +1295,7 @@ mod no_profile_tests {
             prepare(&req, &mut profile).expect("the build is not refused for want of a profile");
         assert_eq!(
             ready.profile, None,
-            "the Mod is installed, and enabled in no profile"
+            "the mod is installed, and enabled in no profile"
         );
         assert!(profile.is_empty(), "the result names no profile");
     }

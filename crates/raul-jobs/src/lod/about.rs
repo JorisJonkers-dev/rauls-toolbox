@@ -56,9 +56,9 @@ impl LodRequest {
     fn text(&self) -> String {
         let mut lines = vec![
             format!(
-                "Profile `{}`: {} plugins, {}",
+                "Profile `{}`: {}, {}",
                 self.profile,
-                self.request.plugins.len(),
+                crate::instance::plural(self.request.plugins.len(), "plugin"),
                 worlds_text(&self.request.worlds)
             ),
             format!("  data:   {}", self.request.data_folder),
@@ -159,7 +159,7 @@ fn mod_text(found: &GeneratedMod) -> String {
 fn mods_text(found: &LodMods) -> String {
     if found.mods.is_empty() {
         return format!(
-            "Profile `{}` has no generated LOD; `raul lod generate` makes the Mod `{}`",
+            "Profile `{}` has no generated LOD; `raul lod generate` makes the mod `{}`",
             found.profile, found.own_name
         );
     }
@@ -263,8 +263,8 @@ pub(super) fn jobs(env: &Env) -> Result<[Arc<dyn Job>; 4], SpecError> {
         reading(
             env,
             &["lod", "mods"],
-            "Show the generated LOD in the Mods of a Profile.",
-            "Lists the Mods of a Profile that hold generated LOD, with their place, when they were made and whether \
+            "Show the generated LOD in the mods of a Profile.",
+            "Lists the mods of a Profile that hold generated LOD, with their place, when they were made and whether \
              they are out of date.",
             mods_text,
             mods,

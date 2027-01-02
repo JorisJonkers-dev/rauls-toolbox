@@ -213,8 +213,8 @@ fn plan(env: &Env, scope: &Scope, request: &WatchRequest) -> Result<Vec<String>,
         ". A file that is there already is left out; --scan-existing takes it too"
     };
     Ok(vec![format!(
-        "copy the {} missing into {} {when} {}{old}",
-        crate::instance::plural(wanted, "file"),
+        "copy {} into {} {when} {}{old}",
+        crate::instance::plural(wanted, "missing file"),
         scope.downloads.display(),
         shown.collect::<Vec<_>>().join(" and ")
     )])
@@ -303,7 +303,7 @@ fn text(done: &ListWatched) -> String {
 pub(super) fn watch(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     let spec = with_list(JobSpec::of::<WatchRequest, ListWatched>(
         &["modlist", "watch"],
-        "Take over the archives of a Mod list as you download them.",
+        "Take over the archives of a mod list as you download them.",
         "Watches the downloads folder of your browser and copies each archive that the list names and the Profile lacks \
          into the downloads folder of the Instance. An archive is known by its checksum, its name, the number of its page \
          or its size; one that differs from what the list says is not taken, and the command says why (exit code 1). Your \

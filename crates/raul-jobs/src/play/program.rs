@@ -128,7 +128,7 @@ fn planned(plan: &RunPlan, restage: bool, lists: String) -> Planned<StartPlan> {
         command.join(" ")
     ));
     changes.push(format!(
-        "note: the merged Mods are in {}, which the program gets as `%DATA%` in its arguments and as `NVMOD_DATA_DIR`",
+        "note: the merged mods are in {}, which the program gets as `%DATA%` in its arguments and as `NVMOD_DATA_DIR`",
         plan.data_dir.display()
     ));
     Planned {
@@ -164,9 +164,9 @@ fn ran_verdict(ran: &ProgramRan) -> Verdict {
 pub(super) fn run(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     let spec = JobSpec::of::<RunRequest, ProgramRan>(
         &["run"],
-        "Start a program on the merged view of the Mods.",
+        "Start a program on the merged view of the mods.",
         "Starts a program from the list of the Instance (`raul exec list`) or by its path, and waits until it has \
-         ended. Before the start it brings the prepared mods up to date, so that the program sees the Mods as the game \
+         ended. Before the start it brings the prepared mods up to date, so that the program sees the mods as the game \
          would: the folder is `%DATA%` in the arguments of the list and `NVMOD_DATA_DIR` in the environment. A Windows \
          program runs through Proton where that is needed, and gets the Profile in the Wine prefix. What the program \
          prints is shown. Afterwards the command says how the program ended and which saves changed; it makes no \

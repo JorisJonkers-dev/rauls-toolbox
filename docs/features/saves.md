@@ -60,7 +60,7 @@ An assistant that uses Raul's tool server cannot give a prefix.
 - `delete` moves saves, by the names that `list` shows, to a new folder in `.nvmod/trash/saves/` of the Instance, each with
   its co-save. Nothing goes when one of the names is no save of the folder, or while the game runs, and a move that fails
   restores what was moved. The files stay in the trash as long as other things there: 14 days, or what the Instance says
-  ([Undo and the trash](undo-and-trash.md)). `raul instance undo` does not bring them back, because the saves may be in a
+  ([Undo and the trash](undo-and-trash.md)). `raul instance undo` does not restore them, because the saves may be in a
   prefix outside the Instance; the answer names the folder to move them back from. Backups of the saves stay.
 - `check` compares each save's Plugin list with `plugins.txt` of the Profile (names without regard to case; the
   base game's main plugin counts as always active). A Profile without `plugins.txt` is refused.

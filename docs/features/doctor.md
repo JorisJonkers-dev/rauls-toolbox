@@ -45,21 +45,21 @@ second list. The catalogue is of plugins of xNVSE, so for Fallout 3 nothing that
   (`extender.library-missing`: `nvse_loader.exe` without `nvse_1_4.dll`, or `fose_loader.exe` without `fose_1_7.dll`) starts no
   extender `[hypothesis]`. `raul play` and `raul verify` count on none then: they start the program of the game itself and say why.
 - `--instance` also checks the chosen Profile, or the only one there is:
-  - The prepared mods: there is none (`stage.missing`), a run stopped half way (`stage.interrupted`), it is made of copies
-    (`stage.degraded`), a program changed it (`stage.unswept`), or files of a Mod differ only in case
+  - The prepared mods: there are none (`stage.missing`), preparing them stopped halfway (`stage.interrupted`), they are copies
+    (`stage.degraded`), a program changed them (`stage.unswept`), or files of a mod differ only in case
     (`stage.case-collision`).
-  - The lists and the Mod folders: a listed Mod has no folder (`profile.mod-folder-missing`), a folder is in the list of no
+  - The lists and the mod folders: a listed mod has no folder (`profile.mod-folder-missing`), a folder is in the list of no
     Profile (`profile.mod-unlisted`), a list is missing (`profile.list-missing`), or the Profile's `fallout.ini` is read-only
     (`profile.fallout-ini-read-only`).
-  - The Nexus id in the `meta.ini` of a Mod that the catalogue knows: another one (`meta.modid-mismatch`) or none
+  - The Nexus id in the `meta.ini` of a mod that the catalogue knows: another one (`meta.modid-mismatch`) or none
     (`meta.modid-missing`).
-  - A Mod that is enabled and of the other game (`mod.other-game`), with the reasons that
-    [an install](mod-install.md#what-happens) gives. A Mod with a part for this game is no finding, and neither is a Mod of
-    Fallout 3 in a Profile with Tale of Two Wastelands, unless all it has is a folder `fose`. The game that Raul or Mod
+  - A mod that is enabled and of the other game (`mod.other-game`), with the reasons that
+    [an install](mod-install.md#what-happens) gives. A mod with a part for this game is no finding, and neither is a mod of
+    Fallout 3 in a Profile with Tale of Two Wastelands, unless all it has is a folder `fose`. The game that Raul or mod
     Organizer 2 wrote into the `meta.ini` counts only when it is the other one.
-  - The libraries (DLLs) of the extender plugins, in the merged view of the Mods, Overwrite and the base copy: one cannot be
+  - The libraries (DLLs) of the extender plugins, in the merged view of the mods, Overwrite and the base copy: one cannot be
     read (`pe.unreadable`), is not 32-bit (`pe.not-32-bit`), is no library (`pe.not-a-dll`) or no plugin
-    (`pe.not-nvse-plugin`), or needs the Visual C++ runtime (`pe.needs-vc-runtime`); two Mods hold the same one
+    (`pe.not-nvse-plugin`), or needs the Visual C++ runtime (`pe.needs-vc-runtime`); two mods hold the same one
     (`plugin.shadowed`, which names the copy that wins).
   - What the catalogue says about those libraries: one that a library needs is missing (`plugin.missing-requirement`), two do
     not go together (`plugin.conflict`), a newer one replaces it (`plugin.replaced`), its settings file is missing
@@ -68,7 +68,7 @@ second list. The catalogue is of plugins of xNVSE, so for Fallout 3 nothing that
     player's own (`catalog.user-entry`). The extender itself has `extender.missing`, `extender.version-mismatch` and
     `extender.version-unknown`.
   - A file that the virtual file system refuses to mount (`mod.path-refused`): its path is absolute, has a `..` part or a
-    control character, or it is a link that leaves the folder of the Mod or Overwrite. The finding has the Mod's name and
+    control character, or it is a link that leaves the folder of the mod or Overwrite. The finding has the mod's name and
     the reason.
   - The Load order: a missing master (`loadorder.missing-master`, which says when the master is of the other game), plugin file times that do not follow the order
     (`loadorder.times-out-of-order`), an order other than the one the sort would give (`loadorder.differs-from-loot`), a base
@@ -85,15 +85,15 @@ second list. The catalogue is of plugins of xNVSE, so for Fallout 3 nothing that
   `specs/observations/fallout3-files-of-a-setup.md`, so there `loadorder.base-master-unlisted` says that the DLC is not in the game.
 - A fault is said once. When the check of the Load order says that a Profile has no lists, `profile.list-missing` does not say it
   again, and what `extender.*` or the built-in extenders of nv-rs settle is no missing requirement.
-- `--mo2` takes a folder of Mod Organizer 2. The checks of the lists, the libraries, the Mods of the other game and the refused
+- `--mo2` takes a folder of Mod Organizer 2. The checks of the lists, the libraries, the mods of the other game and the refused
   paths are the same ones there, and their sentences say what Mod Organizer 2 does. Only there it also names a library that
   the catalogue does not know (`catalog.unknown-plugin`) and says whether anything starts the extender (`launch.*`).
-- For an Instance that is played with `nvengine`, the engine of this project, it says how the Mods and tools for the picture,
+- For an Instance that is played with `nvengine`, the engine of this project, it says how the mods and tools for the picture,
   the menus and the script extender stand with it: see [below](#mods-with-nvengine).
 - For an Instance, `raul doctor` also looks at its disk: less than 20 GiB free is a warning (`disk.low-space`), because an
   install or a LOD run may fill it. Free space that the system does not say is no finding. `raul game space` shows the figures.
 - After the findings it says for `raul play`, `raul sort` and `raul lod generate` whether they can do their work on this
-  Instance, and why not, such as a prepared mods that is not built. Each is asked for its plan as the command makes it,
+  Instance, and why not, such as mods that have not been prepared. Each is asked for its plan as the command makes it,
   without anything written or started. This does not change the exit code. An engine that is a program of its own
   (`nvengine`, `nv-rs`) is not asked, because the Doctor starts nothing; `raul play --dry-run` does.
 
@@ -105,8 +105,8 @@ second list. The catalogue is of plugins of xNVSE, so for Fallout 3 nothing that
   ```
 - `--mo2` looks at a folder of Mod Organizer 2 as it is, for what to put right there before
   [`raul instance import-mo2`](mo2-import.md) brings it over: plugin files that are damaged or not for this game (`pe.*`), one
-  DLL in two Mods (`plugin.shadowed`), what the catalogue knows about a plugin (a missing requirement, a conflict, a
-  replacement, missing settings: `plugin.*`), and the problems of the Profile (`profile.*`, such as a Mod with no folder).
+  DLL in two mods (`plugin.shadowed`), what the catalogue knows about a plugin (a missing requirement, a conflict, a
+  replacement, missing settings: `plugin.*`), and the problems of the Profile (`profile.*`, such as a mod with no folder).
   `--profile` names the Profile, else it is the one that is selected there. `--game` names the copy of the game, for a folder
   that says another one or none. Nothing in the folder is written.
 - A field the catalogue does not record is reported as unknown; nothing is guessed.
@@ -129,7 +129,7 @@ so what they do is not there, or it does the same by itself. The Doctor says so 
 `nvengine` (`raul engine use nvengine`). With another engine it says nothing of this.
 
 There is one finding for the Profile, `nvengine.mods`: a warning when something works only with the original game, or an information
-when Raul only does not know something. It never stops a start. Behind the findings is a line for each Mod or tool:
+when Raul only does not know something. It never stops a start. Behind the findings is a line for each mod or tool:
 
 ```
 Mods and tools with `nvengine`, the engine of this Instance: 1 only with the original game, 1 works in part, 1 not needed
@@ -141,48 +141,48 @@ Mods and tools with `nvengine`, the engine of this Instance: 1 only with the ori
 
 In the window the page Doctor has the same list under "Mods with this engine", with a link "What it does" to the page about each. When
 something works only with the original game, the button "Play with the original game" starts that once, and the engine of the Instance
-stays. On the page Mods a Mod of the list has its verdict beside its name, and the reason in its detail.
+stays. On the page Mods a mod of the list has its verdict beside its name, and the reason in its detail.
 
 | Verdict | What it means |
 | --- | --- |
 | works | It does all that it does in the original game. A test of this project shows it |
-| works in part | The line says which part. "Expected" means that nobody has tried the Mod itself with this engine yet |
+| works in part | The line says which part. "Expected" means that nobody has tried the mod itself with this engine yet |
 | built in | The engine does the same by itself, and that is finished |
 | not needed | It helps the original program with something that this engine needs no help with. It can stay |
 | only with the original game | What it does is not there. The line says when it is planned for this engine |
 | not known | Raul has no page about it, so it does not guess |
 
-**Today no Mod has "works" or "built in".** Nobody has played with a real Mod in this engine yet, and what the engine is to do instead of
-such a Mod is not finished. The large texture packs (SALVO, NMC's and others) work in part, and that is expected. The display Mods (JAM, One
+**Today no mod has "works" or "built in".** Nobody has played with a real mod in this engine yet, and what the engine is to do instead of
+such a mod is not finished. The large texture packs (SALVO, NMC's and others) work in part, and that is expected. The display mods (JAM, One
 HUD, Vanilla UI Plus, DarNified UI and others) work only with the original game.
 
-**How a Mod is known.** By its number on Nexus Mods in the `meta.ini`, by its name, by the name of its library, or by a file that only it has:
+**How a mod is known.** By its number on Nexus Mods in the `meta.ini`, by its name, by the name of its library, or by a file that only it has:
 `enbseries.ini` or `enblocal.ini` for ENB, `reshade.ini` for ReShade, `dxvk.conf` for DXVK. A library in front of the graphics driver
 (`d3d9.dll`, `dxgi.dll` and others) without such a file is "not known". So is a plugin of the script extender that Raul has no page
-about. A Mod that Raul does not know and that brings shader files or menu files is listed with what holds for such files, and one that brings
-both has a line for each. The same holds for a Mod whose verdict is "works in part", because that verdict is about its textures and models. A
-verdict of "only with the original game" or "not needed" is about the whole Mod, so what is in it gets no more lines, but for a plugin that Raul
+about. A mod that Raul does not know and that brings shader files or menu files is listed with what holds for such files, and one that brings
+both has a line for each. The same holds for a mod whose verdict is "works in part", because that verdict is about its textures and models. A
+verdict of "only with the original game" or "not needed" is about the whole mod, so what is in it gets no more lines, but for a plugin that Raul
 knows by name. Raul looks at names and places. For this list it opens no program and starts none, and it uses no network.
 
-**What is not listed.** A Mod that Raul does not know and that brings only textures, models, sounds or plugins of the game. Its files are used
-like those of any other Mod. Files inside archives are not looked at.
+**What is not listed.** A mod that Raul does not know and that brings only textures, models, sounds or plugins of the game. Its files are used
+like those of any other mod. Files inside archives are not looked at.
 
-It is the same for New Vegas, Fallout 3 and Tale of Two Wastelands. In Tale of Two Wastelands a Mod of Fallout 3 is known by its name, and by
+It is the same for New Vegas, Fallout 3 and Tale of Two Wastelands. In Tale of Two Wastelands a mod of Fallout 3 is known by its name, and by
 its number when its `meta.ini` says that it is of Fallout 3. A number without a game is taken as one of the game
 of the Instance. The libraries that Raul knows by name are those of New Vegas.
 
 The verdicts are data: `nvengine-mods.toml` and the parts `[plugin.nvengine]` of `nvse-plugins.toml` in
-[`nvmod-catalog`](../../crates/nvmod-catalog/). Each has its reason, the public page that says what the Mod does, whether that page was read, and
+[`nvmod-catalog`](../../crates/nvmod-catalog/). Each has its reason, the public page that says what the mod does, whether that page was read, and
 the rows of [the engine's feature catalogue](../../catalogue/nvengine/) that it hangs on. A test fails when a verdict says "built in" and
 the row is not done, and when one says "only with the original game" and every row is done. With `--json` all of it is in the
 field `nvengine` of the report.
 
 ## Limits and known faults
 
-- No line about `nvengine` comes from a trial with the Mod itself. The page of a Mod on Nexus Mods was read by nobody, because the site refuses
+- No line about `nvengine` comes from a trial with the mod itself. The page of a mod on Nexus Mods was read by nobody, because the site refuses
   automated readers: such a line has the tag `hypothesis` in the JSON.
 - `raul play --engine nvengine` for one time does not say it, when the Instance has another engine. Raul does not remember whether a Profile
-  was started before, so the finding stays as long as the Mods do.
+  was started before, so the finding stays as long as the mods do.
 
 - Read only. The Doctor advises on a 4GB patch and never applies it.
 - Facts that nobody has verified yet are named in the code as unverified assumptions, among them the game executable
@@ -197,5 +197,5 @@ field `nvengine` of the report.
 - Job: `doctor` in [`raul-jobs`](../../crates/raul-jobs/src/doctor.rs), over `nvmod_api::uniform` in [`nvmod-api`](../../crates/nvmod-api/src/uniform.rs).
 - Crate: [`nvmod-doctor`](../../crates/nvmod-doctor/), built on `nvdata-pe` and the catalogue crate `nvmod-catalog`.
   Component: [nvmod](../components/nvmod.md).
-- Tests: unit tests of the job in `raul-jobs`, `crates/nvmod-api/tests/uniform.rs` and `doctor.rs` (the Mods of an Instance), unit tests in the crate (one per check family) and `crates/nvmod-doctor/tests/doctor.rs`.
+- Tests: unit tests of the job in `raul-jobs`, `crates/nvmod-api/tests/uniform.rs` and `doctor.rs` (the mods of an Instance), unit tests in the crate (one per check family) and `crates/nvmod-doctor/tests/doctor.rs`.
 - Related: [Verify an install](verify-install.md), [Load order sorting](load-order-sorting.md).

@@ -36,23 +36,23 @@ pub(crate) fn undo_lines(next: &NextUndo) -> Vec<String> {
     let of = format!("in the Profile `{}`", next.profile);
     let what = match next.kind.as_str() {
         "install" => format!(
-            "undo the install of the Mod `{}` {of}: the Mod is removed",
+            "undo the install of the mod `{}` {of}: the mod is removed",
             next.r#mod
         ),
-        "mods" => format!("undo the last change of the Mod list {of}"),
+        "mods" => format!("undo the last change of the mod list {of}"),
         // The name is a Mod, or a file of Overwrite.
         "lifecycle" if !next.r#mod.is_empty() => format!(
-            "undo the last change to a Mod or to Overwrite {of}, the one of `{}`",
+            "undo the last change to a mod or to Overwrite {of}, the one of `{}`",
             next.r#mod
         ),
-        "lifecycle" => format!("undo the last change to a Mod or to Overwrite {of}"),
+        "lifecycle" => format!("undo the last change to a mod or to Overwrite {of}"),
         "sort" => format!("undo the sort of the Load order {of}"),
         "plugins" => format!("undo the last change of the plugins {of}"),
         "profile" => format!(
             "undo the last change of the Profile `{}` itself",
             next.profile
         ),
-        "migrate" => "put the file of the Instance back as an older version wrote it".to_owned(),
+        "migrate" => "restore the file of the Instance as an older version wrote it".to_owned(),
         other => format!("undo the change of the kind `{other}` {of}"),
     };
     let label = if next.label.is_empty() {
@@ -102,8 +102,8 @@ pub(super) fn undo(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
         &["instance", "undo"],
         "Undo the last change to an Instance.",
         &format!(
-            "Undoes the last change to the Instance that is not undone yet: an install, a change of the Mod list, of a \
-             Mod, of the plugins or of a Profile, or a sort. Run it again to undo one change more. A sweep is passed \
+            "Undoes the last change to the Instance that is not undone yet: an install, a change of the mod list, of a \
+             mod, of the plugins or of a Profile, or a sort. Run it again to undo one change more. A sweep is passed \
              over, and a change is kept for a limited time (`raul instance trash`). There is no way to do an undone change \
              again but to make it again. {ASKS}"
         ),
@@ -152,7 +152,7 @@ pub struct TrashLine {
 /// The trash of an Instance.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct TrashShown {
-    /// The size of its files in bytes. Files that are links to the files of Mods count too.
+    /// The size of its files in bytes. Files that are links to the files of mods count too.
     pub bytes: u64,
     /// How many files it holds.
     pub files: u64,
@@ -221,9 +221,10 @@ fn trash_text(shown: &TrashShown) -> String {
     } else {
         let bytes = shown.due.iter().map(|item| item.bytes).sum();
         lines.push(format!(
-            "due to go: {}, {}; `raul instance trash clean` removes them now",
-            crate::instance::plural(shown.due.len(), "thing"),
-            super::size(bytes)
+            "due to go: {}, {}; `raul instance trash clean` removes {} now",
+            crate::instance::plural(shown.due.len(), "item"),
+            super::size(bytes),
+            if shown.due.len() == 1 { "it" } else { "them" }
         ));
         // What holds no file is in the count; it says nothing to a person.
         lines.extend(
@@ -253,11 +254,10 @@ fn pass_shown(report: &Report) -> Shown {
             .count();
         let other = report.removed.len() - changes;
         lines.push(format!(
-            "delete {} of the trash for good: {} that can then no longer be undone, and {} other {}",
+            "delete {} of the trash for good: {} that can then no longer be undone, and {}",
             super::size(report.freed_bytes),
             crate::instance::plural(changes, "change"),
-            other,
-            if other == 1 { "thing" } else { "things" }
+            crate::instance::plural(other, "other item")
         ));
         lines.extend(
             report
@@ -280,7 +280,7 @@ pub(super) fn trash(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
         &["instance", "trash"],
         "Show what the trash of an Instance holds.",
         "Shows how large the trash of the Instance is and what is due to go. The trash holds what changes removed or \
-         replaced, so that `raul instance undo` can put it back. After each change, what is no longer kept is deleted by \
+         replaced, so that `raul instance undo` can restore it. After each change, what is no longer kept is deleted by \
          itself. It reads only.",
         PAGE,
     )

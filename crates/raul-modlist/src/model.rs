@@ -79,7 +79,7 @@ pub struct Group {
     pub title: String,
 }
 
-/// Where a Mod comes from.
+/// Where a mod comes from.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "lowercase", deny_unknown_fields)]
 pub enum Source {

@@ -29,7 +29,7 @@ pub struct ListRequest {
 pub enum Change {
     /// Move the files that one of `globs` names, or all of them when there is none, into a new Mod.
     CreateMod {
-        /// The name of the new Mod.
+        /// The name of the new mod.
         name: String,
         /// Patterns with `*`, `?` and `**`, ignoring case.
         globs: Vec<String>,
@@ -38,7 +38,7 @@ pub enum Change {
     Move {
         /// The path.
         path: String,
-        /// The Mod.
+        /// The mod.
         to: String,
     },
     /// Move files or folders to the trash.

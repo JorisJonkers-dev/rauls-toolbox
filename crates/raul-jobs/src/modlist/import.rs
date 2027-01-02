@@ -60,9 +60,9 @@ pub struct ListImported {
     pub profile: Option<String>,
     /// The lists that it is based on.
     pub based_on: Vec<String>,
-    /// How many Mods the whole list has, with those of the lists that it is based on.
+    /// How many mods the whole list has, with those of the lists that it is based on.
     pub mods: usize,
-    /// The Mods of the list below that the new one takes out, because the Profile does not have them.
+    /// The mods of the list below that the new one takes out, because the Profile does not have them.
     pub takes_out: Vec<String>,
     /// What the list does not say, because nothing where it came from says it. One sentence each.
     pub unknown: Vec<String>,
@@ -123,7 +123,7 @@ fn from_mo2(
         None => {
             let known = Game::ALL.map(|game| game.values().name).join(" and ");
             return Err(Failure::refused(format!(
-                "the Mod Organizer 2 instance is for `{}`, and a Mod list can only be for {known}",
+                "the Mod Organizer 2 instance is for `{}`, and a mod list can only be for {known}",
                 read.game_name
             )));
         }
@@ -146,9 +146,9 @@ fn from_mo2(
     };
     let mut list = export_profile(&files, &options).map_err(|error| refused(&error))?;
     list.description = Some(format!(
-        "From the Profile `{}` of Mod Organizer 2: {} Mods.",
+        "From the Profile `{}` of Mod Organizer 2: {}.",
         read.profile,
-        list.mods.len()
+        crate::instance::plural(list.mods.len(), "mod")
     ));
     // The list below can know more about a Mod than Mod Organizer 2 does.
     let folders = list.mods.iter().map(|entry| entry.name.clone());
@@ -235,11 +235,13 @@ fn unknown(
             _ => {}
         }
     }
-    let named = |names: &[String], says: &str| {
+    // What is said of one Mod, and what is said of several.
+    let named = |names: &[String], of_one: &str, of_several: &str| {
         (!names.is_empty()).then(|| {
+            let says = if names.len() == 1 { of_one } else { of_several };
             format!(
                 "{} {says}: {}",
-                crate::instance::plural(names.len(), "Mod"),
+                crate::instance::plural(names.len(), "mod"),
                 some_of(names)
             )
         })
@@ -253,23 +255,27 @@ fn unknown(
     }
     lines.extend(named(
         &no_page,
-        "with no page at Nexus Mods in Mod Organizer 2, so a person has to find them",
+        "has no page at Nexus Mods in Mod Organizer 2, so you have to find it yourself",
+        "have no page at Nexus Mods in Mod Organizer 2, so you have to find them yourself",
     ));
     lines.extend(named(
         &no_folder,
-        "on the list of the Profile and with no folder, so nothing says where they came from",
+        "is on the list of the Profile and has no folder, so nothing says where it came from",
+        "are on the list of the Profile and have no folder, so nothing says where they came from",
     ));
     lines.extend(named(
         &no_file,
-        "with a page and no exact file: the page can have several",
+        "has a page but no exact file: the page can have several files",
+        "have a page but no exact file: a page can have several files",
     ));
     lines.extend(named(
         &read.unmanaged,
-        "not managed by Mod Organizer 2, such as the add-ons of the game, and not in the list",
+        "is not managed by Mod Organizer 2, such as an add-on of the game, and is not in the list",
+        "are not managed by Mod Organizer 2, such as the add-ons of the game, and are not in the list",
     ));
     if read.overwrite {
         lines.push(
-            "the overwrite folder has files that belong to no Mod, and they are not in the list"
+            "the overwrite folder has files that belong to no mod, and they are not in the list"
                 .to_owned(),
         );
     }
@@ -338,14 +344,14 @@ impl ListImported {
             [] => String::new(),
             out => format!(
                 ". It takes out {}: {}",
-                crate::instance::plural(out.len(), "Mod"),
+                crate::instance::plural(out.len(), "mod"),
                 some_of(out)
             ),
         };
         format!(
             "{from} as the list `{}` with {}{on}{place}{out}",
             self.id,
-            crate::instance::plural(self.mods, "Mod")
+            crate::instance::plural(self.mods, "mod")
         )
     }
 
@@ -402,11 +408,11 @@ fn write(library: &Library, done: &ListImported) -> Result<(), Failure> {
 pub(super) fn import(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     let spec = JobSpec::of::<ImportListRequest, ListImported>(
         &["modlist", "import"],
-        "Bring in a Mod list from a file or from Mod Organizer 2.",
+        "Bring in a mod list from a file or from Mod Organizer 2.",
         "Reads a list that another person wrote with `raul modlist export`, or a Profile of Mod Organizer 2, and saves it \
          among the lists of this machine, so that the other `raul modlist` commands take its name. No Instance is made, no \
-         Mod is copied, and Mod Organizer 2 is only read. The answer names what the list could not find out, such as the \
-         Mods without a page. With --based-on the list holds only what the Profile has otherwise than that one. With \
+         mod is copied, and Mod Organizer 2 is only read. The answer names what the list could not find out, such as the \
+         mods without a page. With --based-on the list holds only what the Profile has otherwise than that one. With \
          --output it goes to a file. The command shows what it would do and asks first; --yes does not ask and --dry-run \
          only shows.",
         PAGE,

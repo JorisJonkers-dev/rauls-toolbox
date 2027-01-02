@@ -28,8 +28,8 @@ shows the plan and stops. Where nobody can answer, as in a script, the command r
 given.
 
 Before a command changes the lists of a Profile, Raul makes a backup by itself when the newest one is older than an hour
-or there is none. The plan says so in its first line, and the end names the id that puts the lists back. This is so for
-an install, a sort, `raul modlist install` and `fill` (an update of a Mod list too), and every change with `raul mods`,
+or there is none. The plan says so in its first line, and the end names the id that restores the lists. This is so for
+an install, a sort, `raul modlist install` and `fill` (an update of a mod list too), and every change with `raul mods`,
 `raul plugins`, `raul addons apply` and `raul profile set` or `apply`.
 
 ```sh
@@ -49,7 +49,7 @@ While that file is there and cannot be read, `prune` is refused (exit 2), names 
   asks nothing when the backup is pinned already.
 - The backup that Raul makes by itself is made after the yes and before anything is written. `--dry-run` makes none, and
   neither does a command that has nothing to change. When it cannot be made, the command stops and nothing is changed.
-  When the command fails or is stopped, the backup goes again if the lists are still the same, and stays if they are not.
+  When the command fails or is stopped, the backup is removed again if the lists are still the same, and stays if they are not.
   A plan that said nothing about a backup makes none, also when the last one became an hour old before the yes.
 - No backup is ever removed by itself, those that Raul made neither. `raul backup prune` does it.
 - An id is the UTC time of the backup, `20231114T221320Z`. Two backups in the same second get `-02`, `-03`.
@@ -59,13 +59,13 @@ While that file is there and cannot be read, `prune` is refused (exit 2), names 
   read whole or is nested deeper than 64: a backup never lacks files without saying so.
 - `restore` verifies the backup against its manifest first (exit 3 on a mismatch, nothing changed), takes a backup
   of the current state, writes each file through a temporary file and a rename, and removes tracked files the backup
-  did not have (only for backups of nvmod, not for those of MO2). A backup with the saves puts those back too, and a
-  save with another name stays. If the profile has a prepared mods it is built again.
-  A failing step puts the earlier state back; the journal `restore.journal.json` says `in-progress`, `complete`,
+  did not have (only for backups of nvmod, not for those of MO2). A backup with the saves restores those too, and a
+  save with another name stays. If the mods of the profile were prepared, they are prepared again.
+  A failing step restores the earlier state; the journal `restore.journal.json` says `in-progress`, `complete`,
   `rolled-back` or `failed`. It refuses while the game runs.
 - A restore that was cut off, by a crash or a power cut, leaves lists that are partly old and partly new. From then on
   every change of those lists, `rollback` and `profile apply` stop and say so (exit 2 or 4, nothing changed). They name the
-  backup from before the restore: `backup restore` with it puts the lists back, and with the first backup it finishes
+  backup from before the restore: `backup restore` with it restores the lists as they were, and with the first backup it finishes
   the restore. `prune` keeps both. To keep the lists as they are, delete `restore.journal.json` in the folder of the backups.
 - `prune` keeps the newest few, the newest of each recent day and every pinned backup. `--days 14` means the last 14
   days, today included, and of each of them the newest one: with `--keep 1`, the other backups of those days go for good. A pinned backup does not

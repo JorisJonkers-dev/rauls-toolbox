@@ -102,8 +102,10 @@ impl RulesStatus {
         let updated = match self.updated_days_ago {
             None => format!("{rules} were never updated on this machine"),
             Some(days) => format!(
-                "{rules} were updated {days} days ago: {} messages, {} new",
-                self.messages, self.new_messages
+                "{rules} were updated {} ago: {}, {} new",
+                crate::instance::plural(days, "day"),
+                crate::instance::plural(self.messages, "message"),
+                self.new_messages
             ),
         };
         let pinned = &self.pinned;

@@ -223,7 +223,7 @@ fn a_mod_the_profile_does_not_enable_is_a_refusal() {
     request.mod_name = Some("Zed".to_owned());
     let error = refused(&request);
     assert_eq!(error.kind, ErrorKind::Refused);
-    assert!(error.summary.contains("no enabled Mod `Zed`"), "{error}");
+    assert!(error.summary.contains("no enabled mod `Zed`"), "{error}");
 }
 
 #[test]

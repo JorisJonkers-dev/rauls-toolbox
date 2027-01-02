@@ -464,7 +464,7 @@ pub fn remove(root: &Path, version: &str) -> Result<Status, String> {
     match status(root)?.kept(version) {
         Some(Kept::Active | Kept::Previous) => {
             return Err(format!(
-                "engine {version} is in use or is the one Go back returns to, so it is kept"
+                "engine {version} is in use or is the one that a rollback returns to, so it is kept"
             ));
         }
         Some(Kept::NotInstalled) => return Err(format!("engine {version} is not installed")),
@@ -479,7 +479,7 @@ pub fn remove(root: &Path, version: &str) -> Result<Status, String> {
     status(root)
 }
 
-/// The engine that Go back returns to.
+/// The engine that a rollback returns to.
 ///
 /// # Errors
 /// When there is none, or its folder is gone.
@@ -487,7 +487,7 @@ pub fn earlier(root: &Path) -> Result<String, String> {
     let status = status(root)?;
     let previous = status
         .previous
-        .ok_or("there is no earlier engine to go back to")?;
+        .ok_or("there is no earlier engine to roll back to")?;
     if status.installed.contains(&previous) {
         Ok(previous)
     } else {

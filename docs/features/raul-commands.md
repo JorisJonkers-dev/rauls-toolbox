@@ -61,7 +61,7 @@ raul sort --dry-run                        # show how the Load order would be so
 raul verify --instance default             # confirm an Instance; exit 3 when it is not confirmed
 raul play --profile Made-Up --dry-run     # show how the game would be started
 raul play --stop                          # end the games that Raul started, from another terminal
-raul run "Mod Editor"                     # start a program on the merged Mods
+raul run "Mod Editor"                     # start a program on the merged mods
 raul config list                          # the game folders and the Instances
 raul version --json                       # {"raul", "development", "commit"}; `raul --version` prints one line
 raul-legacy run game --instance ~/inst    # play a Profile whose engine is nv-rs, on nv-rs

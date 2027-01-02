@@ -223,7 +223,7 @@
       ]
     },
     "PlanEvent": {
-      "description": "The files the Mod will hold, and how the FOMOD was answered: the last event of a session.",
+      "description": "The files the mod will hold, and how the FOMOD was answered: the last event of a session.",
       "type": "object",
       "properties": {
         "answers": {
@@ -237,7 +237,7 @@
           }
         },
         "files": {
-          "description": "Files of the Mod, relative paths with `/`, sorted.",
+          "description": "Files of the mod, relative paths with `/`, sorted.",
           "type": "array",
           "items": {
             "type": "string"

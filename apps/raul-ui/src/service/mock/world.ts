@@ -493,7 +493,7 @@ export function profileOf(at: Instance, of: Of): Profile | Refusal {
 /* why the plugins of a Profile cannot be read, and the job that changes it; null when they can */
 export function notStaged(at: Instance, { name: profile, unstaged }: Profile): Refusal | null {
   return unstaged
-    ? refused(`the Profile \`${profile}\` has no Staging tree, which the plugins are read from`, {
+    ? refused(`the Profile \`${profile}\` has no prepared mods, which the plugins are read from`, {
         job: 'profile_stage',
         request: { instance: at.name, profile },
       })

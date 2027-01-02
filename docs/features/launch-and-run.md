@@ -2,7 +2,7 @@
 
 Summary: start the game or a tool on a Profile with `raul play` and `raul run`, choose the engine of an Instance, and see how the program ended and which saves changed.
 
-`raul play` starts the game with the engine of the Instance, and `raul run` starts a program that works on the merged Mods,
+`raul play` starts the game with the engine of the Instance, and `raul run` starts a program that works on the merged mods,
 such as an editor. Both show what they will do and ask first, wait until the program has ended, and then say what came of it.
 
 ## Play
@@ -16,9 +16,9 @@ raul play --stop                       # end every game that `raul play` started
 raul play --stop --instance main       # end the game of this Instance
 ```
 
-Before the start: Raul refuses while Mod Organizer 2 runs or when it cannot tell, and when the Mod list or the Load order is
+Before the start: Raul refuses while Mod Organizer 2 runs or when it cannot tell, and when the mod list or the Load order is
 another one than in the plan it showed. It takes the lock of the Instance, brings the add-ons of the Profile up to date
-([Pinned tools](pinned-tools.md)), and builds the prepared mods when the engine needs one and it is missing or old. It copies the saves to a new backup unless the newest backup has each of them with the same
+([Pinned tools](pinned-tools.md)), and prepares the mods when the engine needs that and they are missing or old. It copies the saves to a new backup unless the newest backup has each of them with the same
 checksum, places the Profile in the Wine prefix of the Instance ([Profile placement](profile-launch.md)), and notes the
 checksum of every save. `--no-backup` leaves the copy out, never the checksums. No step writes into the folder of the game,
 and the Instance stays locked until the game has ended.
@@ -28,7 +28,7 @@ A Profile with Tale of Two Wastelands needs three settings in `Fallout.ini`: the
 plan names each line that changes, with its old and its new value. Raul sets a value only when it is missing or still the
 game's own. A value of your own stays, and a note says so. What Raul set is written down in `.nvmod/ttw-settings.json` of the
 Instance: a value that you change afterwards is yours from then on, also when you put the game's own back. When the Profile
-loses Tale of Two Wastelands, what Raul set rolls back to what was there before. Every other byte of the file stays, and a file
+loses Tale of Two Wastelands, what Raul set is changed back to what was there before. Every other byte of the file stays, and a file
 that is reached through a link is left alone. All of this is done before the game starts, and none of it holds the start
 back: when an add-on or a setting does not work, the game starts all the same and the end names it as a warning.
 
@@ -39,7 +39,7 @@ Afterwards, also when the game crashed, was stopped or could not be started: Rau
 and the plugin list into the Profile, compares the saves, and says how the game ended, for how long it ran, and which saves
 are new, changed or gone. A save that is gone, or that changed in a folder the Profile does not save to, is a warning. The
 command ends with exit code 1 when the game crashed or there is a warning, and with 2 when it was refused. Ctrl-C asks the
-game to stop, and a game that was stopped so ends with exit code 0. No save is restore by itself: `raul saves restore` does that.
+game to stop, and a game that was stopped so ends with exit code 0. No save is restored by itself: `raul saves restore` does that.
 
 `raul play --stop` does the same from another terminal, for the game of `--instance` or for every Instance of the settings. It
 names each game with the number of its process and asks first. Only a `raul play` on this machine that is still the same
@@ -51,15 +51,15 @@ What each engine does today:
 
 | Engine | `raul play` |
 | --- | --- |
-| `original` | Starts the game, through Proton on Linux, and through the script extender when the copy of the game has its loader and its library: xNVSE for New Vegas, FOSE for Fallout 3. A Fallout 3 that the Fallout Anniversary Patcher has patched loads FOSE by itself, so it is started without the loader, and the plan says so. It reads the `Data` folder of the game itself, so **the Mods of the Profile are not in the game yet**; the plan says so. At most 255 plugins. |
+| `original` | Starts the game, through Proton on Linux, and through the script extender when the copy of the game has its loader and its library: xNVSE for New Vegas, FOSE for Fallout 3. A Fallout 3 that the Fallout Anniversary Patcher has patched loads FOSE by itself, so it is started without the loader, and the plan says so. It reads the `Data` folder of the game itself, so **the mods of the Profile are not in the game yet**; the plan says so. At most 255 plugins. |
 | `nvengine` | Refuses. The engine checks that you own the game ([engine-check.md](engine-check.md#do-you-own-the-game)), and then starts no game yet. Raul passes on the reasons of the engine and says what works. |
 | `nv-rs` | Plays New Vegas alone: for an Instance of Fallout 3 it is refused, also as the choice of `raul engine use`. It refuses to play while its program does not speak the contract of Raul. `raul-legacy run` starts it until then, [below](#play-on-nv-rs-raul-legacy-run). |
 
-An engine that is a program of its own gets a launch plan: the folders of the Mods, the archives, the plugins, the INIs and
+An engine that is a program of its own gets a launch plan: the folders of the mods, the archives, the plugins, the INIs and
 the picks, each list in order of priority, and which game is played. The program in the copy of the game says whether that is
 New Vegas or Fallout 3, and an active `TaleOfTwoWastelands.esm` that it is both in one. Raul refuses to play a copy without
-either program with such an engine, and guesses nothing. The engine reads the Mods where they are, so no prepared mods is
-built for it. A plugin that is active and that no enabled Mod has is left out, and the plan names it. A Profile without saves
+either program with such an engine, and guesses nothing. The engine reads the mods where they are, so the mods are not
+prepared for it. A plugin that is active and that no enabled mod has is left out, and the plan names it. A Profile without saves
 of its own needs a Wine prefix; without one, `raul profile set local-saves on` is the way.
 
 A load order with more plugins than the engine takes is refused before anything starts.
@@ -71,8 +71,8 @@ raul run "Mod Editor"                  # a title from the list of the Instance
 raul run ~/tools/editor.exe -- -quick  # a path; arguments that start with a hyphen come after --
 ```
 
-The program finds the merged Mods in the prepared mods: `%DATA%` in the arguments of the list, and `NVMOD_DATA_DIR` in its
-environment. `--no-stage` leaves the tree as it is. A Windows program runs through Proton on Linux, and the Profile is placed
+The program finds the merged mods in the prepared mods: `%DATA%` in the arguments of the list, and `NVMOD_DATA_DIR` in its
+environment. `--no-stage` leaves the prepared mods as they are. A Windows program runs through Proton on Linux, and the Profile is placed
 in the prefix for it. It refuses for the same reasons as `raul play`. The lines that the program prints on its standard output are shown as they come. It gets no input from
 the terminal. When it has ended, `raul run` says its exit code and which saves changed, and ends with exit code 1 when the
 program did not end with 0. No backup of the saves is made for it. The game itself starts with `raul play`.
@@ -88,7 +88,7 @@ raul exec import ~/mo2                 # the programs of a Mod Organizer 2 insta
 ```
 
 The list belongs to the Instance and is in its file. A title is free text and ignores case; `game` and the names of the
-engines cannot be one. In the arguments `%DATA%` is the folder of the merged Mods, `%INSTANCE%` that of the Instance and
+engines cannot be one. In the arguments `%DATA%` is the folder of the merged mods, `%INSTANCE%` that of the Instance and
 `%PROFILE%` the name of the Profile, as Wine writes them for a Windows program. A program that is added must exist, and a path
 that is not whole starts from the folder you are in. An import takes the programs that are on a drive of this machine
 (under Wine drive `Z:`) and whose title is free, and names the others. It does not look whether each program is there.
@@ -119,17 +119,17 @@ Raul, and `engine status` names the place. `raul engine update` gets a version o
 ```sh
 raul engine use nv-rs                                               # the Instance plays on nv-rs
 raul-legacy run game --instance ~/fnv --viewer ~/engine/viewer --dry-run   # print the plan, change nothing
-raul-legacy run game --instance ~/fnv --viewer ~/engine/viewer --wait      # stage, start, wait, collect
+raul-legacy run game --instance ~/fnv --viewer ~/engine/viewer --wait      # prepare, start, wait, collect
 ```
 
 - It takes the folder of the Instance. `nv-rs` in the place of `game` starts nv-rs whatever engine the Instance has. The
   program is the one that `--viewer` or `NV_VIEWER` names; nothing is searched for. Arguments after `--` go to it, and
   `--json` prints the plan as JSON.
-- The run builds `run/<profile>/` with a link to the prepared mods as `Data`, a link to the base copy's executable, a profile
+- The run makes `run/<profile>/` with a link to the prepared mods as `Data`, a link to the base copy's executable, a profile
   file and `userdata/`. No game file is copied. Output goes to a log in `$XDG_STATE_HOME/nv-rs/logs` (else
   `~/.local/state/nv-rs/logs`). `NV_D3D9`, `NV_SOUND`, `RUST_LOG` and `RUST_BACKTRACE` get defaults unless set.
 - Order: plan, refuse while Mod Organizer 2 runs or when the system does not say whether it runs, take the lock of the
-  Instance, stage if the tree is missing or old (`--restage` always, `--no-stage` never), place the Profile in the run
+  Instance, prepare the mods if they are missing or old (`--restage` always, `--no-stage` never), place the Profile in the run
   folder (`--no-profile` skips), start.
 - Without `--wait` the lock passes to the program and stays until it ends; every command that changes the Instance is
   refused meanwhile, and names the holder. With `--wait` the exit code of the program is that of the command, and what the

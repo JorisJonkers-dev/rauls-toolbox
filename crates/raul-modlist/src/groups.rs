@@ -38,7 +38,7 @@ pub enum Step {
     },
     /// Move the Mod `name` to just above the separator named `separator`, so last in its group.
     Move {
-        /// The Mod.
+        /// The mod.
         name: String,
         /// The entry name of the separator.
         separator: String,

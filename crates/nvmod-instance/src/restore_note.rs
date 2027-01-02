@@ -51,7 +51,7 @@ pub fn unfinished(instance: &NvmodInstance, profile: &str) -> Result<Option<Rest
     match read {
         Ok(note) => Ok(Some(note).filter(|n| n.status == IN_PROGRESS || n.status == FAILED)),
         Err(why) => Err(format!(
-            "{}: {why}; a restore of profile `{profile}` may have been cut off. Restore a snapshot to be sure of its lists, or delete that file when they are as you want them",
+            "{}: {why}; a restore of profile `{profile}` may have been cut off. Restore a backup to be sure of its lists, or delete that file when they are as you want them",
             path.display()
         )),
     }
@@ -67,7 +67,7 @@ pub fn check_finished(instance: &NvmodInstance, profile: &str) -> Result<(), Str
         return Ok(());
     };
     Err(format!(
-        "the restore of snapshot `{from}` into profile `{profile}` did not finish, so its lists may be partly old and partly new. Restore `{pre}` to have them as they were before it, or `{from}` to finish it (`backup restore {pre}`); to keep them as they are now, delete {file}",
+        "the restore of backup `{from}` into profile `{profile}` did not finish, so its lists may be partly old and partly new. Restore `{pre}` to have them as they were before it, or `{from}` to finish it (`backup restore {pre}`); to keep them as they are now, delete {file}",
         from = note.restoring,
         pre = note.pre_restore,
         file = path(instance, profile).display()

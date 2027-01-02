@@ -42,12 +42,12 @@ The SDK is not published, so the path is that of a clone of this repository.
 `src/lib.rs`:
 
 ```rust
-use nvengine_modsdk::guest::{Engine, Mod, Value};
+use nvengine_modsdk::guest::{Engine, mod, Value};
 use nvengine_modsdk::rows::{mod_data_int, set_mod_data_int};
 
 struct Visits;
 
-impl Mod for Visits {
+impl mod for Visits {
     fn call_function(engine: &mut dyn Engine, _: u32, _: Vec<Value>) -> Value {
         let before = mod_data_int(engine, "visits", None).unwrap_or(0);
         let _ = set_mod_data_int(engine, "visits", before + 1, None);

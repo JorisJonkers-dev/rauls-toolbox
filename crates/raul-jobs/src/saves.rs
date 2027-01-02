@@ -466,7 +466,7 @@ fn backup(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
             )
             .map(|found| Planned {
                 changes: vec![format!(
-                    "copy the {} of the Profile `{}` in {} to a new backup",
+                    "copy {} of the Profile `{}` in {} to a new backup",
                     crate::instance::plural(found.saves.len(), "save"),
                     found.profile,
                     found.folder.display()
@@ -590,14 +590,17 @@ fn restore(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
                 |id| Planned {
                     changes: vec![
                         format!(
-                            "copy the saves of the backup `{id}` back into {} for the Profile `{}`",
+                            "copy the saves of the backup `{id}` into {} for the Profile `{}`",
                             now.folder.display(),
                             now.profile
                         ),
                         format!(
-                            "the {} there now {} copied to a new backup first",
-                            crate::instance::plural(now.saves.len(), "save"),
-                            if now.saves.len() == 1 { "is" } else { "are" }
+                            "{} copied to a new backup first",
+                            if now.saves.len() == 1 {
+                                "the save that is there now is".to_owned()
+                            } else {
+                                format!("the {} saves there now are", now.saves.len())
+                            }
                         ),
                     ],
                     data: RestoreFrom { id, now },
@@ -689,7 +692,7 @@ fn transfer(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
             )
             .map(|found| Planned {
                 changes: vec![format!(
-                    "copy the {} of the Profile `{}` to the Profile `{}`",
+                    "copy {} of the Profile `{}` to the Profile `{}`",
                     crate::instance::plural(found.saves.len(), "save"),
                     found.profile,
                     request.to
@@ -821,7 +824,7 @@ pub(crate) mod tests {
         let world = with_saves();
         let plan = world.plan(&["saves", "backup"], json!({}));
         assert!(
-            plan.changes[0].starts_with("copy the 2 saves of the Profile `Default` in ")
+            plan.changes[0].starts_with("copy 2 saves of the Profile `Default` in ")
                 && plan.changes[0].ends_with(" to a new backup"),
             "{:?}",
             plan.changes
@@ -835,7 +838,7 @@ pub(crate) mod tests {
         world.write("profiles/Default/saves/Save 1.fos", b"played on");
         let plan = world.plan(&["saves", "restore"], json!({"id": "latest"}));
         assert!(
-            plan.changes[0].starts_with(&format!("copy the saves of the backup `{id}` back into ")),
+            plan.changes[0].starts_with(&format!("copy the saves of the backup `{id}` into ")),
             "{:?}",
             plan.changes
         );
@@ -901,7 +904,7 @@ pub(crate) mod tests {
         let plan = world.plan(&["saves", "transfer"], request.clone());
         assert_eq!(
             plan.changes,
-            ["copy the 2 saves of the Profile `Default` to the Profile `Other`"]
+            ["copy 2 saves of the Profile `Default` to the Profile `Other`"]
         );
         let why = world.refused(&["saves", "transfer"], request);
         assert!(

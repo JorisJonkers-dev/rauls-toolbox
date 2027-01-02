@@ -108,7 +108,7 @@ fn the_lists_of_the_machine_are_shown_and_a_broken_one_says_why() {
     let lists = done.value["lists"].as_array().unwrap();
     assert!(lists.len() > 2 && lists[0]["bundled"] == true);
     assert!(
-        done.text.contains("made-up: Made up, 5 Mods"),
+        done.text.contains("made-up: Made up, 5 mods"),
         "{}",
         done.text
     );
@@ -127,7 +127,7 @@ fn a_list_is_shown_in_its_order_with_what_it_switches_off() {
     assert_eq!(done.value["mods"][1]["group"], "Looks");
     assert_eq!(
         done.text,
-        "Made up (made-up): 5 Mods, 1 of them switched off by the list\n\
+        "Made up (made-up): 5 mods, 1 of them switched off by the list\n\
          needs Fallout: New Vegas\n   1. Alpha\n   2. Roads 1.2\n   3. Signs\n\
          \x20  4. Fog (switched off: does not fit the roads)\n   5. Far view"
     );
@@ -171,11 +171,11 @@ fn a_plan_says_what_is_there_and_where_to_get_the_rest() {
     assert_eq!(done.value["mods"][1]["id"], "roads");
     assert_eq!(
         done.text,
-        "the Profile `Default` has 1 of the Mods of `made-up` and lacks 3; the list switches 1 off\n\
+        "the Profile `Default` has 1 of the mods of `made-up` and lacks 3; the list switches 1 off\n\
          \x20  2. Roads: https://www.nexusmods.com/newvegas/mods/7?tab=files&file_id=70, the file Roads-7-1-2.zip\n\
          \x20     take the main file\n\
          \x20  3. Signs: find it yourself; the list knows no page (on an old disc)\n\
-         \x20  5. Far view: lodwright makes it when the other Mods are in"
+         \x20  5. Far view: lodwright makes it when the other mods are in"
     );
 }
 
@@ -216,7 +216,7 @@ fn a_profile_becomes_a_list_that_can_be_read_back_and_the_instance_stays_as_it_i
 
     let request = json!({"output": file, "id": "mine", "name": "Mine"});
     let plan = world.plan(&export, request.clone());
-    assert!(plan.changes[0].contains("the list `mine` with 3 Mods"));
+    assert!(plan.changes[0].contains("the list `mine` with 3 mods"));
     assert!(!plan.changes[0].contains("in the place of"));
     let done = world.ok(&export, request.clone());
     assert!(done.text.contains("Beta, Gamma") || done.text.contains("Gamma, Beta"));
@@ -252,7 +252,7 @@ fn an_export_carries_the_picks_as_a_group_and_a_mod_and_never_a_file() {
     let done = world.ok(&export, json!({"output": file}));
     assert!(
         done.text
-            .contains("with 3 Mods and 1 pick of a group of files"),
+            .contains("with 3 mods and 1 pick of a group of files"),
         "{}",
         done.text
     );

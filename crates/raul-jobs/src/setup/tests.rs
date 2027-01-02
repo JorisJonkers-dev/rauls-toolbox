@@ -208,9 +208,9 @@ fn a_setup_shows_every_step_and_then_makes_an_instance_that_passes() {
             "make the Instance `main` in <root>/instances/main for the Steam copy of the game in <root>/game",
             "make the empty Profile `Mine`",
             "play it with the engine `nv-rs`",
-            "install the Mod `One` from <root>/One.zip: 1 file, with One.esp",
-            "install the Mod `Two` from <root>/Two.zip: 1 file, with Two.esp",
-            "prepare the mods of the Profile, with the add-ons of Raul that go with the Mods",
+            "install the mod `One` from <root>/One.zip: 1 file, with One.esp",
+            "install the mod `Two` from <root>/Two.zip: 1 file, with Two.esp",
+            "prepare the mods of the Profile, with the add-ons of Raul that go with the mods",
             "sort the Load order by the LOOT rules in <root>/rules.yaml",
             "check the Instance, also by the LOOT rules in <root>/rules.yaml",
         ]
@@ -258,7 +258,10 @@ fn a_run_that_stops_at_any_step_goes_on_with_the_next_and_repeats_none() {
         let plan = world.plan(SETUP, resume());
         assert_eq!(plan.changes.len(), 1 + 8 - steps, "{:?}", plan.changes);
         assert!(
-            plan.changes[0].contains(&format!("{steps} of 8 steps are done")),
+            plan.changes[0].contains(&format!(
+                "{steps} of 8 steps {}",
+                if steps == 1 { "is done" } else { "are done" }
+            )),
             "{}",
             plan.changes[0]
         );
@@ -314,10 +317,7 @@ fn an_import_shows_what_it_brings_over_and_keeps_the_order_unless_it_is_asked_to
     let request = an_import(&world);
     let shown = lines(&world, &world.plan(SETUP, request.clone()));
     assert!(shown[0].contains("`main`"), "{shown:#?}");
-    assert!(
-        shown[1].starts_with("bring over 2 Mod folders"),
-        "{shown:#?}"
-    );
+    assert!(shown[1].starts_with("import 2 mod folders"), "{shown:#?}");
     assert!(
         shown
             .iter()
@@ -445,7 +445,7 @@ fn an_install_that_a_crash_left_out_of_the_journal_is_named_with_its_undo() {
     assert_eq!(last, Some(json!("mod:One.zip")));
     fs::write(&file, journal.to_string()).unwrap();
     let why = world.no_plan(SETUP, resume());
-    assert!(why.contains("the Mod `One`"), "{why}");
+    assert!(why.contains("the mod `One`"), "{why}");
     assert!(
         why.contains("`raul instance undo --instance main`"),
         "{why}"
@@ -582,7 +582,7 @@ fn a_mod_of_the_import_and_an_archive_of_its_name_are_refused_together() {
     request["mod"] = json!([archive(&world, "Alpha")]);
     let why = world.no_plan(SETUP, request);
     assert!(
-        why.contains("Alpha.zip would become the Mod `Alpha`"),
+        why.contains("Alpha.zip would become the mod `Alpha`"),
         "{why}"
     );
 }

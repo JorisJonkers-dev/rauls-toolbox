@@ -137,17 +137,17 @@ pub fn scan(instance: &NvmodInstance, profile: &str) -> Result<Vec<Change>, Stri
     let manifest = read_manifest(instance, profile)
         .filter(|m| !m.records.is_empty() || m.files == 0)
         .ok_or_else(|| {
-            format!("profile `{profile}` has no Staging tree with a record of its files; run `raul profile stage`")
+            format!("profile `{profile}` has no prepared mods with a record of their files; run `raul profile stage`")
         })?;
     if crate::incremental::journal_path(instance, profile).is_file() {
         return Err(format!(
-            "the last staging run of profile `{profile}` did not finish; run `raul profile stage` first"
+            "the last preparation of the mods of profile `{profile}` did not finish; run `raul profile stage` first"
         ));
     }
     let data = instance.staging_dir(profile).join("data");
     if !data.is_dir() {
         return Err(format!(
-            "profile `{profile}` has no Staging tree; run `raul profile stage`"
+            "profile `{profile}` has no prepared mods; run `raul profile stage`"
         ));
     }
     let spellings = folder_spellings(&manifest.records);
@@ -423,7 +423,7 @@ mod tests {
         let s = staged();
         fs::remove_dir_all(s.instance.staging_dir("Default")).expect("remove the tree");
         let why = scan(&s.instance, "Default").expect_err("no tree");
-        assert!(why.contains("has no Staging tree;"), "{why}");
+        assert!(why.contains("has no prepared mods;"), "{why}");
     }
 
     #[test]

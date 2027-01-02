@@ -74,7 +74,7 @@
           "type": "string"
         },
         "present": {
-          "description": "A Mod or the base copy provides the file.",
+          "description": "A mod or the base copy provides the file.",
           "type": "boolean"
         }
       },
@@ -104,7 +104,7 @@
           ]
         },
         "installed": {
-          "description": "A Mod or the base copy provides the file.",
+          "description": "A mod or the base copy provides the file.",
           "type": "boolean"
         },
         "locked": {
@@ -140,7 +140,7 @@
           "minimum": 0
         },
         "provider": {
-          "description": "The Mod (or `Overwrite`, or `the base copy`) whose file wins.",
+          "description": "The mod (or `Overwrite`, or `the base copy`) whose file wins.",
           "type": [
             "string",
             "null"

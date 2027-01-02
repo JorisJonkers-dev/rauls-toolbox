@@ -120,7 +120,7 @@ fn a_mod_of_the_other_game_stops_a_setup_unless_tale_of_two_wastelands_comes_wit
     let lamps = PluginBuilder::new().requires("Fallout3.esm").build();
     request.mods = vec![zip(&dir, "Lamps.zip", &[("Lamps.esp", &lamps)])];
     let Err(Stopped::Refused(_, why)) = tried(&request, &[], &Before::default()) else {
-        panic!("a Mod of Fallout 3 is taken");
+        panic!("a mod of Fallout 3 is taken");
     };
     assert!(why.summary.contains("Fallout 3"), "{}", why.summary);
     request.ttw = Some(Ttw {
@@ -138,7 +138,7 @@ fn a_mod_of_the_other_game_stops_a_setup_unless_tale_of_two_wastelands_comes_wit
         &[("fose/plugins/a.dll", b"made up")],
     ));
     let Err(Stopped::Refused(Some(archive), _)) = tried(&request, &[], &Before::default()) else {
-        panic!("a Mod for FOSE is taken");
+        panic!("a mod for FOSE is taken");
     };
     assert_eq!(archive, request.mods[1]);
 }

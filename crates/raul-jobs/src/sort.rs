@@ -188,7 +188,7 @@ pub struct Sorted {
     pub lists_written: bool,
     /// How many plugins got a new file time.
     pub times_set: usize,
-    /// Whether the change is in the journal of the Instance, so that one undo takes it back.
+    /// Whether the change is in the journal of the Instance, so that one undo undoes it.
     pub undo: bool,
     /// What the rules say about the plugins. None when the order was kept.
     pub says: Option<RulesSay>,
@@ -353,7 +353,7 @@ const HELP: &str = "Sorts the plugins of a Profile by the rules of the masterlis
 names. It shows the moves first and writes nothing without a yes; --dry-run only shows them. The masterlist is the \
 one of the game of the Instance, New Vegas or Fallout 3, in the version that this Raul pins. It is downloaded when it is not on this machine yet; when that fails, an older one that is \
 here is used, and a line says so. The Profile must have prepared mods, because the plugins are read from there. After \
-a sort the file times of the plugins in the prepared mods follow the order. One undo takes the whole sort back.";
+a sort the file times of the plugins in the prepared mods follow the order. One undo undoes the whole sort.";
 
 fn sort(env: &Env, source: &Source) -> Result<Arc<dyn Job>, SpecError> {
     let spec = JobSpec::of::<SortIn, Sorted>(

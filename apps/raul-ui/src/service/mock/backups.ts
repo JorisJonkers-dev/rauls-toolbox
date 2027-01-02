@@ -66,7 +66,7 @@ function change<T>(world: World, of: Of, edit: (found: Found) => { changes: stri
 }
 function named({ backups }: Found, id: string): Backup | { failure: Failure } {
   return backups.find((one) => lineOf(one).id === id)
-    ?? refused(`the profile has no snapshot \`${id}\` (see \`raul backup list\`)`)
+    ?? refused(`the profile has no backup \`${id}\` (see \`raul backup list\`)`)
 }
 function pinning(world: World, request: Of & { id: string }, pinned: boolean): Change<{ id: string; pinned: boolean; profile: string }> | { failure: Failure } {
   return change(world, request, (found) => {
@@ -75,8 +75,8 @@ function pinning(world: World, request: Of & { id: string }, pinned: boolean): C
     return {
       changes: [
         pinned
-          ? `pin the snapshot \`${request.id}\` of the Profile \`${found.lists.name}\`, so that it is kept when old ones are removed`
-          : `take the pin off the snapshot \`${request.id}\` of the Profile \`${found.lists.name}\``,
+          ? `pin the backup \`${request.id}\` of the Profile \`${found.lists.name}\`, so that it is kept when old ones are removed`
+          : `take the pin off the backup \`${request.id}\` of the Profile \`${found.lists.name}\``,
       ],
       make: () => {
         one.pinned = pinned
@@ -108,7 +108,7 @@ export function backupReads(world: World): Scripts {
       const snapshots = found.backups.map(lineOf)
       return {
         value: { profile: found.lists.name, snapshots },
-        text: snapshots.map((one) => one.id).join('\n') || `the Profile \`${found.lists.name}\` has no snapshot yet`,
+        text: snapshots.map((one) => one.id).join('\n') || `the Profile \`${found.lists.name}\` has no backup yet`,
         exit: 0,
       }
     },
@@ -182,7 +182,7 @@ export function backupChanges(world: World): Changes {
       const withSaves = !!request.with_saves
       return {
         changes: [
-          `make a snapshot of the lists of the Profile \`${lists.name}\`${withSaves
+          `create a backup of the lists of the Profile \`${lists.name}\`${withSaves
             ? ', with its saves'
             : ''}`,
         ],
@@ -208,11 +208,11 @@ export function backupChanges(world: World): Changes {
       const at = timeFor(found.backups)
       return {
         changes: [
-          `put the lists of the Profile \`${lists.name}\` back as the snapshot \`${request.id}\` has them`,
+          `restore the lists of the Profile \`${lists.name}\` as the backup \`${request.id}\` has them`,
           ...(one.withSaves
-            ? ['put its saves back too: a save of the same name is replaced, and any other one stays']
+            ? ['restore its saves too: a save of the same name is replaced, and any other one stays']
             : []),
-          'the state of now is kept as a new snapshot first',
+          'the state of now is kept as a new backup first',
         ],
         make: () => {
           kept.lists.push({
@@ -239,8 +239,10 @@ export function backupChanges(world: World): Changes {
       const gone = kept.lists.filter((one) => !one.pinned && !one.mo2 && kept.lists.some((other) => day(other) === day(one) && other.at > one.at))
       const changes = gone.length
         ? [
-            `remove ${gone.length} snapshot(s) of the Profile \`${lists.name}\` for good: ${gone.map((one) => idOf(one.at)).join(', ')}`,
-            `${kept.lists.length - gone.length} snapshot(s) are kept`,
+            `remove ${plural(gone.length, 'backup')} of the Profile \`${lists.name}\` for good: ${gone.map((one) => idOf(one.at)).join(', ')}`,
+            `${plural(kept.lists.length - gone.length, 'backup')} ${kept.lists.length - gone.length === 1
+              ? 'is'
+              : 'are'} kept`,
           ]
         : []
       return {
@@ -261,7 +263,7 @@ export function backupChanges(world: World): Changes {
       const at = timeFor(kept.copies)
       const id = idOf(at)
       return {
-        changes: [`copy the ${kept.saves.length} save(s) of the Profile \`${lists.name}\` in ${folderOf(found)} to a new backup`],
+        changes: [`copy ${plural(kept.saves.length, 'save')} of the Profile \`${lists.name}\` in ${folderOf(found)} to a new backup`],
         make: () => {
           kept.copies.push({
             id,
@@ -286,8 +288,10 @@ export function backupChanges(world: World): Changes {
       if (!copy) return refused('there is no save backup yet')
       return {
         changes: [
-          `copy the saves of the backup \`${copy.id}\` back into ${folderOf(found)} for the Profile \`${lists.name}\``,
-          `the ${kept.saves.length} save(s) there now are copied to a new backup first`,
+          `restore the saves of the backup \`${copy.id}\` into ${folderOf(found)} for the Profile \`${lists.name}\``,
+          kept.saves.length === 1
+            ? 'the save that is there now is copied to a new backup first'
+            : `the ${kept.saves.length} saves there now are copied to a new backup first`,
         ],
         make: () => {
           const at = timeFor(kept.copies)

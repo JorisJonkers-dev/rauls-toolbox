@@ -37,7 +37,7 @@ fn what_is_missing_is_got_and_then_all_of_it_goes_in() {
     let starts = [
         "download 1 file from the addresses in the list",
         "then install what is there, in the order of the list",
-        "install 3 Mods into the Profile `Default`, in the order of the list: Signs, Paint, Fog",
+        "install 3 mods into the Profile `Default`, in the order of the list: Signs, Paint, Fog",
     ];
     for (line, start) in plan.changes.iter().zip(starts) {
         assert!(line.starts_with(start), "{plan:?}");

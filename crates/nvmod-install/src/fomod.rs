@@ -1094,8 +1094,9 @@ fn check_answer(
     let (min, max) = bounds(group.kind, group.plugins.len());
     if picks.len() < min || picks.len() > max {
         return Err(format!(
-            "`{id}` is {} and takes {min} to {max} option(s); the answer has {}",
+            "`{id}` is {} and takes {min} to {}; the answer has {}",
             group.kind.as_str(),
+            nvmod_core::plural(max, "option"),
             picks.len()
         ));
     }

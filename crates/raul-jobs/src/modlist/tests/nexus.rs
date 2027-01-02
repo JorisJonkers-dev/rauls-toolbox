@@ -81,7 +81,7 @@ fn a_collection_is_shown_and_saved_as_a_list_that_the_other_commands_take() {
     let shown = world.ok(&NEXUS, json!({"link": LINK}));
     assert_eq!(
         shown.text,
-        "Tiny, revision 3: 2 Mods, 2.0 KiB\n   1. Signs 1.0\n   2. Fog 1.0 (optional)"
+        "Tiny, revision 3: 2 mods, 2.0 KiB\n   1. Signs 1.0\n   2. Fog 1.0 (optional)"
     );
     assert!(
         world
@@ -99,7 +99,7 @@ fn a_collection_is_shown_and_saved_as_a_list_that_the_other_commands_take() {
     let list = world.ok(&["modlist", "show"], json!({"list": "tiny"}));
     assert!(
         list.text
-            .contains("Tiny (tiny): 2 Mods, 1 of them switched off"),
+            .contains("Tiny (tiny): 2 mods, 1 of them switched off"),
         "{}",
         list.text
     );

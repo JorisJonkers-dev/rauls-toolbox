@@ -87,10 +87,10 @@ fn moving(
 pub(super) fn delete(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     let spec = JobSpec::of::<ShelfRequest, ShelfMoved>(
         &["modlist", "delete"],
-        "Delete a Mod list that was saved on this machine.",
+        "Delete a mod list that was saved on this machine.",
         &format!(
-            "Deletes a list that `raul modlist nexus --save` saved. The Mods that were installed from it stay, and so do \
-             the archives. `raul modlist restore` brings the list back; of each name the one that was deleted last is \
+            "Deletes a list that `raul modlist nexus --save` saved. The mods that were installed from it stay, and so do \
+             the archives. `raul modlist restore` restores the list; of each name the one that was deleted last is \
              kept for that. A list that Raul carries itself is not deleted. {ASKS}"
         ),
         PAGE,
@@ -107,7 +107,8 @@ pub(super) fn delete(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
             let list = shelves.iter().find(|shelf| shelf.id == name);
             let size = match list.map(|shelf| &shelf.list) {
                 Some(Ok(stack)) => {
-                    format!(" (`{}`, {} Mods)", stack.list.name, stack.list.mods.len())
+                    let mods = crate::instance::plural(stack.list.mods.len(), "mod");
+                    format!(" (`{}`, {mods})", stack.list.name)
                 }
                 _ => String::new(),
             };
@@ -120,7 +121,7 @@ pub(super) fn delete(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
             let on_it = library.built_on(name);
             if !on_it.is_empty() {
                 changes.push(format!(
-                    "these lists are based on it and cannot be used until it is back: {}",
+                    "these lists are based on it and cannot be used until it is restored: {}",
                     on_it.join(", ")
                 ));
             }
@@ -129,7 +130,7 @@ pub(super) fn delete(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
         Library::delete,
         |done| {
             format!(
-                "deleted the list `{list}`\nto have it back: `raul modlist restore {list}`",
+                "deleted the list `{list}`\nto restore it: `raul modlist restore {list}`",
                 list = done.list
             )
         },
@@ -140,9 +141,9 @@ pub(super) fn delete(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
 pub(super) fn restore(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     let spec = JobSpec::of::<ShelfRequest, ShelfMoved>(
         &["modlist", "restore"],
-        "Bring a deleted Mod list back.",
+        "Restore a deleted mod list.",
         &format!(
-            "Puts a list back that `raul modlist delete` deleted. `raul modlist list` names those that can come back. It \
+            "Restores a list that `raul modlist delete` deleted. `raul modlist list` names those that can be restored. It \
              refuses when a list has the name again; both stay then. {ASKS}"
         ),
         PAGE,
@@ -154,8 +155,8 @@ pub(super) fn restore(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
         env,
         spec,
         Library::may_put_back,
-        |_, name, _| vec![format!("put the deleted list `{name}` back")],
+        |_, name, _| vec![format!("restore the deleted list `{name}`")],
         Library::put_back,
-        |done| format!("the list `{}` is back", done.list),
+        |done| format!("restored the list `{}`", done.list),
     ))
 }

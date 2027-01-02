@@ -122,7 +122,7 @@ fn discard_and_revert_restore_the_lists_and_name_the_backup_that_undoes_it() {
     let plan = world.plan(&DISCARD, json!({}));
     assert!(
         plan.changes[0].starts_with("restore the Profile `Default` to the version `Both`: ")
-            && plan.changes[0].contains("modlist.txt restored"),
+            && plan.changes[0].contains("modlist.txt changed back"),
         "{:?}",
         plan.changes
     );
@@ -153,7 +153,7 @@ fn discard_and_revert_restore_the_lists_and_name_the_backup_that_undoes_it() {
     world.ok(&["mods", "remove"], json!({"name": "Gamma"}));
     let plan = world.plan(&REVERT, json!({"name": "both"}));
     assert!(
-        plan.changes[1].ends_with("so they are missing: Gamma"),
+        plan.changes[1].ends_with("so it is missing: Gamma"),
         "{:?}",
         plan.changes
     );
@@ -264,7 +264,7 @@ fn the_stable_point_shows_the_changes_since_and_revert_undoes_them() {
     let plan = world.plan(&BACK, json!({}));
     assert_eq!(plan.changes.len(), 4, "{:?}", plan.changes);
     assert!(
-        plan.changes[1].starts_with("undo the last change of the Mod list"),
+        plan.changes[1].starts_with("undo the last change of the mod list"),
         "{:?}",
         plan.changes
     );

@@ -131,7 +131,7 @@ fn install_shows_its_plan_installs_and_undo_removes_the_mod_again() {
     assert_eq!(
         plan.changes,
         [
-            "install the Mod `Roads` in the Profile `Default`: 2 files",
+            "install the mod `Roads` in the Profile `Default`: 2 files",
             "files: Roads.esp, textures/road.txt",
             "activate, at the end of the Load order: Roads.esp",
         ]
@@ -140,7 +140,7 @@ fn install_shows_its_plan_installs_and_undo_removes_the_mod_again() {
         panic!("not applied");
     };
     assert!(
-        done.text.starts_with("done: install the Mod `Roads`"),
+        done.text.starts_with("done: install the mod `Roads`"),
         "{}",
         done.text
     );
@@ -157,7 +157,7 @@ fn install_shows_its_plan_installs_and_undo_removes_the_mod_again() {
     let plan = world.plan(&["instance", "undo"], json!({}));
     assert!(
         plan.changes[0].starts_with(
-            "undo the install of the Mod `Roads` in the Profile `Default`: the Mod is removed"
+            "undo the install of the mod `Roads` in the Profile `Default`: the mod is removed"
         ),
         "{:?}",
         plan.changes
@@ -206,7 +206,7 @@ fn a_mod_of_the_same_name_is_refused_until_the_player_says_what_to_do() {
 
     let plan = world.plan(install, json!({"archive": newer, "on_conflict": "rename"}));
     assert!(
-        plan.changes[0].contains("there is a Mod of the other name"),
+        plan.changes[0].contains("there is a mod of the other name"),
         "{:?}",
         plan.changes
     );
@@ -244,7 +244,7 @@ fn a_mod_of_the_other_game_is_refused_until_the_player_says_so_from_a_path_and_f
                 "Rugs.esp",
             ),
         ] {
-            let reason = format!("the Mod is of {other} and not of ");
+            let reason = format!("the mod is of {other} and not of ");
             let needs = format!("`{plugin}` needs `{main_file}`");
             let why = world.no_plan(job, json!({"archive": archive}));
             assert!(why.starts_with(&reason) && why.contains(&needs), "{why}");
@@ -268,7 +268,7 @@ fn a_mod_for_both_games_is_installed_with_a_line_that_says_what_it_needs() {
         .build();
     let archive = world.zip("archives/Lamps.zip", &[("Lamps.esp", &both)]);
     let done = world.ok(&["mods", "install"], json!({"archive": archive}));
-    let line = "note: a part of the Mod is of Fallout 3: `Lamps.esp` needs `Fallout3.esm`; the files of Fallout 3 \
+    let line = "note: a part of the mod is of Fallout 3: `Lamps.esp` needs `Fallout3.esm`; the files of Fallout 3 \
                 are there when Tale of Two Wastelands is in the Profile";
     assert!(done.text.contains(line), "{}", done.text);
 }
@@ -281,7 +281,7 @@ fn an_installer_that_asks_is_answered_step_by_step_or_nothing_is_installed() {
     assert_eq!(
         why.lines().take(3).collect::<Vec<_>>(),
         [
-            "the installer of this Mod asks something first, and nothing was changed:",
+            "the installer of this mod asks something first, and nothing was changed:",
             "  Look/Style (choose one): `Red`, `Blue`",
             "  Extras/Bits (choose 0 to 2): `Glow`, `Dull`",
         ]
@@ -299,7 +299,7 @@ fn an_installer_that_asks_is_answered_step_by_step_or_nothing_is_installed() {
     let last = ask(json!({"archive": paint, "choose": ["Look/Style=Red", "Extras/Bits=Glow"]}));
     assert!(
         last.text
-            .starts_with("no question is open: the Mod has 3 files"),
+            .starts_with("no question is open: the mod has 3 files"),
         "{}",
         last.text
     );
@@ -383,7 +383,7 @@ fn a_person_at_a_terminal_answers_one_by_one_and_can_repeat_it_from_the_file() {
     let answered = ask(&world, install, &request, &mut person).unwrap();
     let read = person.read.replace(&file.display().to_string(), "<file>");
     insta::assert_snapshot!(read, @r#"
-    The installer of this Mod asks something. Type the numbers of your choice, or nothing for what is ticked.
+    The installer of this mod asks something. Type the numbers of your choice, or nothing for what is ticked.
     Step 1: Look
     Group Style (SelectExactlyOne, choose 1 to 1)
       1. [ ] Red [Optional]
@@ -533,7 +533,7 @@ fn reinstall_keeps_the_answers_and_reconfigure_changes_them() {
     world.write("mods/Paint/style.txt", b"changed by hand");
     let done = world.ok(&["mods", "reinstall"], json!({"name": "Paint"}));
     assert!(
-        done.text.starts_with("done: reinstall the Mod `Paint`"),
+        done.text.starts_with("done: reinstall the mod `Paint`"),
         "{}",
         done.text
     );
@@ -604,7 +604,7 @@ fn a_download_is_listed_installed_hidden_and_forgotten() {
         json!({"archive": "Trees 1.zip", "name": "Trees"}),
     );
     assert!(
-        done.text.starts_with("done: install the Mod `Trees`"),
+        done.text.starts_with("done: install the mod `Trees`"),
         "{}",
         done.text
     );
@@ -639,7 +639,7 @@ fn a_download_is_listed_installed_hidden_and_forgotten() {
     world.ok(&["mods", "downloads", "unhide"], of_trees.clone());
 
     let forget = world.ok(&["mods", "downloads", "forget"], of_trees.clone());
-    assert!(forget.text.contains("no Mod changes"), "{}", forget.text);
+    assert!(forget.text.contains("no mod changes"), "{}", forget.text);
     assert!(!forget.text.contains(UNDO), "{}", forget.text);
     assert_eq!(world.mods()[0], "Trees");
     world.refused(&["mods", "downloads", "show"], of_trees);
@@ -668,7 +668,7 @@ fn undo_goes_back_one_change_at_a_time_and_ends_with_a_refusal() {
     assert!(
         world
             .undone()
-            .starts_with("undo the last change of the Mod list")
+            .starts_with("undo the last change of the mod list")
     );
     assert_eq!(world.text("profiles/Default/modlist.txt"), before);
     let why = world.refused(&["instance", "undo"], json!({}));
@@ -735,7 +735,7 @@ fn a_sweep_takes_the_files_of_a_program_to_overwrite_and_has_no_undo() {
     let list = world.ok(&["mods", "overwrite", "list"], json!({}));
     assert_eq!(list.text, "Overwrite has 1 file\n  logs/run.log (3 bytes)");
     // An undo passes over the sweep.
-    assert!(world.undone().contains("the install of the Mod `Roads`"));
+    assert!(world.undone().contains("the install of the mod `Roads`"));
     assert_eq!(world.overwrite(), ["logs/run.log"]);
 }
 
@@ -758,7 +758,7 @@ fn the_files_of_overwrite_go_to_a_new_mod_to_a_mod_that_is_there_or_to_the_trash
     );
     assert!(
         done.text
-            .starts_with("done: make the Mod `Logs` out of 2 files of Overwrite"),
+            .starts_with("done: make the mod `Logs` out of 2 files of Overwrite"),
         "{}",
         done.text
     );
@@ -772,7 +772,7 @@ fn the_files_of_overwrite_go_to_a_new_mod_to_a_mod_that_is_there_or_to_the_trash
     );
 
     let why = world.refused(&path("sync"), json!({}));
-    assert!(why.contains("--to"), "two Mods have shared.txt: {why}");
+    assert!(why.contains("--to"), "two mods have shared.txt: {why}");
     world.ok(&path("sync"), json!({"to": "Alpha"}));
     assert_eq!(world.text("mods/Alpha/textures/alpha.txt"), "changed");
     assert_eq!(world.overwrite(), ["loose.txt"]);

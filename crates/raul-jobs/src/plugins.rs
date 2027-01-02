@@ -247,7 +247,7 @@ fn change(
 
 const ASKS: &str = "The change writes the plugin lists of the Profile and sets the times of the plugin files to match \
 the Load order. The command shows what it would change and asks first; --yes does not ask and --dry-run only shows. \
-One undo takes the change back.";
+One undo undoes the change.";
 
 fn help(what: &str) -> String {
     format!("{what} {ASKS}")
@@ -258,7 +258,7 @@ fn list(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     let spec = JobSpec::of::<PluginsListRequest, ListReport>(
         &["plugins", "list"],
         "List the plugins of a Profile in the Load order.",
-        "Lists the plugins of a Profile in the order the game loads them, with the Mod each comes from, the plugins \
+        "Lists the plugins of a Profile in the order the game loads them, with the mod each comes from, the plugins \
          it needs that are missing, and the positions that are locked. `*` marks an active plugin. It reads only.",
         PAGE,
     )

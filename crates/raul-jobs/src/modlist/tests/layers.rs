@@ -40,11 +40,11 @@ fn a_list_on_another_one_is_shown_whole_with_the_list_that_each_mod_is_from() {
     let done = world.ok(SHOW, json!({"list": "mine"}));
     assert_eq!(
         done.text,
-        "Mine (mine): 5 Mods, 1 of them switched off by the list\n\
+        "Mine (mine): 5 mods, 1 of them switched off by the list\n\
          needs Fallout: New Vegas\n\
          the lists that it is made of, the lowest first:\n\
-         \x20 Made up (made-up): adds 5 Mods\n\
-         \x20 Mine (mine): adds 1 Mods, changes roads\n\
+         \x20 Made up (made-up): adds 5 mods\n\
+         \x20 Mine (mine): adds 1 mod, changes roads\n\
          \x20   without Signs: too many of them\n\
          \x20  1. Alpha (from `made-up`)\n   2. Lamps\n   3. Roads 2.0 (from `made-up`)\n\
          \x20  4. Fog (from `made-up`) (switched off: does not fit the roads)\n   5. Far view (from `made-up`)"
@@ -62,11 +62,11 @@ fn a_list_on_another_one_is_shown_whole_with_the_list_that_each_mod_is_from() {
     std::fs::rename(&elsewhere, &file).unwrap();
     let lists = world.said(&["modlist", "list"], json!({}));
     assert!(
-        lists.contains("mine: Mine, 5 Mods, based on made-up"),
+        lists.contains("mine: Mine, 5 mods, based on made-up"),
         "{lists}"
     );
     assert!(
-        lists.contains("beautiful: Beautiful, 332 Mods, based on vanilla-plus and beautiful-lite"),
+        lists.contains("beautiful: Beautiful, 332 mods, based on vanilla-plus and beautiful-lite"),
         "{lists}"
     );
     let plan = world.said(&["modlist", "plan"], json!({"list": "mine"}));
@@ -105,7 +105,7 @@ fn a_list_that_others_are_based_on_is_deleted_with_a_warning() {
     let delete = ["modlist", "delete"];
     let plan = world.plan(&delete, json!({"list": "made-up"}));
     assert!(
-        plan.changes[1].ends_with("until it is back: mine"),
+        plan.changes[1].ends_with("until it is restored: mine"),
         "{plan:?}"
     );
     world.ok(&delete, json!({"list": "made-up"}));
@@ -130,7 +130,7 @@ fn an_install_puts_the_mods_of_all_layers_in_and_says_where_each_is_from() {
     let plan = world.plan(&INSTALL, request.clone());
     let says = plan.changes.join("\n");
     assert!(
-        says.contains("install 3 Mods") && says.contains("bring 2 from `made-up`"),
+        says.contains("install 3 mods") && says.contains("add 2 from `made-up`"),
         "{says}"
     );
     let done = world.ok(&INSTALL, request);
@@ -162,7 +162,7 @@ fn a_profile_is_written_as_a_layer_on_the_list_that_it_came_from() {
     let request = json!({"output": file, "id": "layer", "based_on": "made-up"});
     let plan = world.plan(EXPORT, request.clone());
     assert!(
-        plan.changes[1].contains("takes out 2 Mods of `made-up`"),
+        plan.changes[1].contains("takes out 2 mods of `made-up`"),
         "{plan:?}"
     );
     let done = world.ok(EXPORT, request);

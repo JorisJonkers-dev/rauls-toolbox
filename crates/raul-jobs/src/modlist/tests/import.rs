@@ -60,17 +60,17 @@ fn a_profile_of_mod_organizer_comes_in_as_a_list_with_what_nobody_knows() {
     let plan = world.plan(IMPORT, request.clone());
     assert_eq!(
         plan.changes[0],
-        "save the Profile `Evening` of Mod Organizer 2 as the list `evening` with 5 Mods"
+        "save the Profile `Evening` of Mod Organizer 2 as the list `evening` with 5 mods"
     );
     let done = world.ok(IMPORT, request);
     assert_eq!(
         done.value["unknown"],
         json!([
-            "2 Mods with no page at Nexus Mods in Mod Organizer 2, so a person has to find them: My own, Signs",
-            "1 Mod on the list of the Profile and with no folder, so nothing says where they came from: Gone",
-            "1 Mod with a page and no exact file: the page can have several: Paint",
-            "1 Mod not managed by Mod Organizer 2, such as the add-ons of the game, and not in the list: DLC: Far",
-            "the overwrite folder has files that belong to no Mod, and they are not in the list",
+            "2 mods have no page at Nexus Mods in Mod Organizer 2, so you have to find them yourself: My own, Signs",
+            "1 mod is on the list of the Profile and has no folder, so nothing says where it came from: Gone",
+            "1 mod has a page but no exact file: the page can have several files: Paint",
+            "1 mod is not managed by Mod Organizer 2, such as an add-on of the game, and is not in the list: DLC: Far",
+            "the overwrite folder has files that belong to no mod, and they are not in the list",
             "the list has no Load order and not what you answered to the installers: Raul sorts the plugins, and asks the \
              installers again",
         ])
@@ -98,7 +98,7 @@ fn a_profile_of_mod_organizer_comes_in_as_a_list_with_what_nobody_knows() {
     // The same again says that it takes the place of the first.
     let plan = world.plan(IMPORT, json!({"from_mo2": folder}));
     assert!(
-        plan.changes[0].ends_with("5 Mods, in the place of the list that has this name"),
+        plan.changes[0].ends_with("5 mods, in the place of the list that has this name"),
         "{plan:?}"
     );
 }
@@ -132,7 +132,7 @@ fn a_profile_of_mod_organizer_can_come_in_on_top_of_a_list() {
     let done = world.ok(IMPORT, request);
     let no_page = done.value["unknown"][0].as_str().unwrap();
     assert!(
-        no_page.starts_with("1 Mod with no page") && no_page.ends_with(": My own"),
+        no_page.starts_with("1 mod has no page") && no_page.ends_with(": My own"),
         "{no_page}"
     );
 }

@@ -43,11 +43,11 @@ pub const INVALIDATION_BSA: &str = "Fallout - Invalidation.bsa";
 pub const BASIS: &str = "from public documentation, not verified in the game: of two archives the one loaded first wins, and one with \
      an .override file wins over those without";
 /// What a player can do about an archive that loses, repeated in the JSON.
-pub const ADVICE: &str = "The game's own archives load before those of a Mod, so by this rule they win over an archive of a Mod that has no \
-     .override file; this report does not compare them. To make a Mod's file win, put it in the Mod as a loose file and \
+pub const ADVICE: &str = "The game's own archives load before those of a mod, so by this rule they win over an archive of a mod that has no \
+     .override file; this report does not compare them. To make a mod's file win, put it in the mod as a loose file and \
      keep archive invalidation on. An empty file next to the archive with the archive's name and .override in place of \
      .bsa lets the archive win, except for a few models of the sky and the camera; the original game reads it only with a \
-     plugin of the script extender (JIP LN for New Vegas, Command Extender for Fallout 3). Against the archive of another Mod you can also move the Mod's plugin up in the Load order.";
+     plugin of the script extender (JIP LN for New Vegas, Command Extender for Fallout 3). Against the archive of another mod you can also move the mod's plugin up in the Load order.";
 /// The rule of a conflict that an archive wins only through its `.override` file.
 pub const OVERRIDE_FILE_RULE: &str = "override-file";
 
@@ -433,7 +433,12 @@ impl ArchiveReport {
         }
         let named: Vec<String> = files
             .into_iter()
-            .map(|((archive, name), files)| format!("{archive} of {name} ({files} file(s))"))
+            .map(|((archive, name), files)| {
+                format!(
+                    "{archive} of {name} ({})",
+                    nvmod_core::plural(files, "file")
+                )
+            })
             .collect();
         (!named.is_empty()).then(|| {
             format!(
@@ -718,7 +723,7 @@ fn listed_missing(instance: &NvmodInstance, layers: &[Layer], settings: &Setting
                 "archive.listed-missing",
                 Severity::Warning,
                 name.clone(),
-                "is named in SArchiveList but no Mod, Overwrite or the base copy provides it"
+                "is named in SArchiveList but no mod, Overwrite or the base copy provides it"
                     .to_owned(),
             )
         })
@@ -854,13 +859,14 @@ fn packed_lod_loses(
         .map(|(place, (files, winners))| {
             let winners: Vec<&str> = winners.into_iter().map(name).collect();
             let there = has_override_file(name(place), &override_files);
+            let are = if files == 1 { "is" } else { "are" };
             let help = help_for_packed_lod(instance.config.game, name(place), they_count, there);
             Finding::new(
                 "archive.packed-lod-loses",
                 Severity::Warning,
                 format!("{}: {}", layers[loaded[place].0.layer].name, name(place)),
                 format!(
-                    "{files} of its file(s) are also in {}, which wins over it: of two archives with the same file the one \
+                    "{files} of its files {are} also in {}, which wins over it: of two archives with the same file the one \
                      loaded first wins, unless an .override file that the game reads turns that round ([hypothesis]: from \
                      public documentation, not verified in the game). You may still see the original distant land. {help}, \
                      or turn packing off (output.pack) and generate the LOD again.",
@@ -1039,7 +1045,7 @@ mod tests {
                 assert_eq!(with.conflicts[0].rule, OVERRIDE_FILE_RULE);
                 let note = with.unread_override_files().unwrap();
                 assert!(note.contains(plugin), "{note}");
-                assert!(note.contains(": Alpha.bsa of Alpha (1 file(s))"), "{note}");
+                assert!(note.contains(": Alpha.bsa of Alpha (1 file)"), "{note}");
                 assert!(!note.contains("  "), "{note}");
 
                 // Of two with the file, the one that is loaded later wins. The game sees one folder, so the file counts
@@ -1077,7 +1083,7 @@ mod tests {
         std::fs::remove_dir_all(made.1.config.base.join("Data/nvse")).unwrap();
         assert!(unread(&made).is_some());
         put(&made.1.root, &format!("mods/Beta/{plugin}"), b"made up");
-        assert_eq!(unread(&made), None, "in a Mod");
+        assert_eq!(unread(&made), None, "in a mod");
     }
 
     #[test]
@@ -1216,7 +1222,7 @@ mod tests {
             "Generated LOD (Default): Lodwright LOD.bsa"
         );
         for word in [
-            "1 of its file(s)",
+            "1 of its files is also in",
             "Fallout - Meshes.bsa",
             "[hypothesis]",
             "JIP LN",
@@ -1250,7 +1256,7 @@ mod tests {
         instance.config.target = Target::Vanilla;
         // JIP LN in a Mod that is turned on reads the marker; without the marker it does not help.
         put(&root, "mods/JIP/nvse/plugins/jip_nvse.dll", b"made up");
-        assert_eq!(findings(&instance).len(), 1, "the Mod is off");
+        assert_eq!(findings(&instance).len(), 1, "the mod is off");
         let mods = b"+Generated LOD (Default)\r\n+JIP\r\n";
         put(&profile, "modlist.txt", mods);
         assert_eq!(findings(&instance), []);

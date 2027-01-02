@@ -358,7 +358,7 @@ impl RunChange {
                 };
                 if let Err(error) = back {
                     why = format!(
-                        "{why}, except that {} has its new lines already and could not be put back: {error}",
+                        "{why}, except that {} has its new lines already and could not be restored: {error}",
                         done.path.display()
                     );
                 }

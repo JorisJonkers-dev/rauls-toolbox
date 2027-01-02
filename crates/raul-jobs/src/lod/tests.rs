@@ -208,9 +208,9 @@ fn a_run_for_a_profile_shows_its_plan_and_keeps_the_lod_as_one_mod() {
     let shown = plan(&job, json!({}));
     insta::assert_snapshot!(plan_text(&shown), @r"
     lod generate would change:
-      build the LOD of every world with terrain from 1 plugins
+      build the LOD of every world with terrain from 1 plugin
       Left out of the LOD: Orphan.esp (needs Gone.esm, which is not installed)
-      add it as the Mod `Generated LOD (Default)`, above the other Mods
+      add it as the mod `Generated LOD (Default)`, above the other mods
     ");
     assert!(
         shown.changes.iter().any(|line| line.contains(" min with ")),
@@ -251,9 +251,9 @@ fn a_run_for_a_profile_shows_its_plan_and_keeps_the_lod_as_one_mod() {
     let again = plan(&job, json!({}));
     insta::assert_snapshot!(plan_text(&again), @r"
     lod generate would change:
-      build the LOD of every world with terrain from 1 plugins
+      build the LOD of every world with terrain from 1 plugin
       Left out of the LOD: Orphan.esp (needs Gone.esm, which is not installed)
-      put it in the place of the Mod `Generated LOD (Default)`
+      put it in the place of the mod `Generated LOD (Default)`
       the LOD looks up to date; when it is, nothing is written
     ");
     let again = done(job.apply(again, &mut NoProgress, &CancelToken::new()));
@@ -341,7 +341,7 @@ fn a_run_for_files_needs_no_instance_and_writes_only_the_folder_it_names() {
     let shown = plan(&job, request.clone());
     insta::assert_snapshot!(s.clean(&shown.text()), @r"
     lod generate would change:
-      build the LOD of Island from 1 plugins: 1 worlds with 4 blocks of terrain, about 1 MiB without the objects and trees
+      build the LOD of Island from 1 plugin: 1 world with 4 blocks of terrain, about 1 MiB without the objects and trees
       write it to <temp>/out
     ");
     assert!(!s.path("out").exists(), "a preview wrote the LOD");
@@ -589,13 +589,13 @@ fn what_a_run_would_do_is_shown_without_a_run() {
     let before = s.files();
     let request = s.printed(&["lod", "request"], json!({}));
     insta::assert_snapshot!(request.stdout, @r"
-    Profile `Default`: 1 plugins, every world with terrain
+    Profile `Default`: 1 plugin, every world with terrain
       data:   <temp>/one/staging/Default/data
       output: <temp>/one/.raul/lod/Default/out
     Left out of the LOD: Orphan.esp (needs Gone.esm, which is not installed)
     ");
     let one = s.printed(&["lod", "request"], json!({"world": ["Island"]}));
-    assert!(one.stdout.contains("1 plugins, Island\n"), "{}", one.stdout);
+    assert!(one.stdout.contains("1 plugin, Island\n"), "{}", one.stdout);
     let masters = s.printed(&["lod", "masters"], json!({}));
     insta::assert_snapshot!(masters.stdout, @r"
     Profile `Default`:
@@ -603,7 +603,7 @@ fn what_a_run_would_do_is_shown_without_a_run() {
     ");
     let mods = s.printed(&["lod", "mods"], json!({}));
     insta::assert_snapshot!(mods.stdout, @r"
-    Profile `Default` has no generated LOD; `raul lod generate` makes the Mod `Generated LOD (Default)`
+    Profile `Default` has no generated LOD; `raul lod generate` makes the mod `Generated LOD (Default)`
     ");
     let estimate = s.printed(&["lod", "estimate"], json!({}));
     assert!(
@@ -835,7 +835,7 @@ fn a_run_that_was_killed_and_an_old_lock_file_stop_nobody() {
     while goes() == true {
         std::thread::yield_now();
     }
-    assert!(before == s.files(), "the Mods are as they were");
+    assert!(before == s.files(), "the mods are as they were");
     assert_eq!(done(run(&s.generate(), json!({}))).value["changed"], true);
 }
 
@@ -1397,7 +1397,7 @@ fn a_limit_for_the_memory_and_land_that_is_left_out_reach_the_generator() {
       take land from FalloutNV.esm, Hill.esp and from no other plugin
       leave out the land that nobody sees; the size is given as if it stayed
       use at most 4096 MiB of memory; a run that needs more stops, and says how much
-      add it as the Mod `Generated LOD (Default)`, above the other Mods
+      add it as the mod `Generated LOD (Default)`, above the other mods
     ");
 
     let files = s.files_request(&json!({
@@ -1410,7 +1410,7 @@ fn a_limit_for_the_memory_and_land_that_is_left_out_reach_the_generator() {
     wanted(&shown.data["request"]);
     insta::assert_snapshot!(s.clean(&shown.text()), @r"
     lod generate would change:
-      build the LOD of every world with terrain from 2 plugins: 1 worlds with 4 blocks of terrain, about 1 MiB without the objects and trees
+      build the LOD of every world with terrain from 2 plugins: 1 world with 4 blocks of terrain, about 1 MiB without the objects and trees
       leave out the land of Hill.esp
       take land from FalloutNV.esm, Hill.esp and from no other plugin
       leave out the land that nobody sees; the size is given as if it stayed
@@ -1464,7 +1464,8 @@ fn the_plan_and_the_estimate_leave_the_land_out_as_a_run_does() {
     let s = with_hill(&world_plugin(&["FalloutNV.esm"], &far, false));
     let blocks = |more: Value| {
         let shown = plan(&s.generate(), s.files_request(&more));
-        let (_, rest) = shown.changes[0].split_once(" worlds with ").unwrap();
+        let (_, counted) = shown.changes[0].split_once(": ").unwrap();
+        let (_, rest) = counted.split_once(" with ").unwrap();
         rest.split(' ').next().unwrap().parse::<u64>().unwrap()
     };
     let (all, without) = (
@@ -1562,7 +1563,7 @@ fn a_profile_without_the_memory_is_refused_with_the_number_and_goes_with_it() {
     });
     let shown = s.told(&["lod", "generate"], &Outcome::Failed(why.clone()));
     assert_eq!(shown.code, ExitCode::Refused);
-    insta::assert_snapshot!(without_numbers(&shown.stderr), @"raul lod generate: refused: this run needs N MiB of memory, and the request allows N MiB: the most is held for the terrain blocks of Island; the LOD Mod in the Instance was not touched. Set the LOD setting `memory_cap_mib` to N, which is enough, and generate again (error memory_limit)");
+    insta::assert_snapshot!(without_numbers(&shown.stderr), @"raul lod generate: refused: this run needs N MiB of memory, and the request allows N MiB: the most is held for the terrain blocks of Island; the LOD mod in the Instance was not touched. Set the LOD setting `memory_cap_mib` to N, which is enough, and generate again (error memory_limit)");
     s.settings(&text);
     assert!(before == s.files(), "a refused run changed the Instance");
     // The command line and the window offer the change, and it is all that is missing.

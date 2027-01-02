@@ -147,9 +147,14 @@ fn remove(
 fn stopped(instance: &KnownInstance, why: &str) -> String {
     match start::journal(&instance.folder) {
         Ok(journal) if !journal.finished().is_empty() => format!(
-            "{why}\n{} of {} steps are done and kept in {}: {}\n{} goes on with the next one, and {} removes the Instance",
+            "{why}\n{} of {} {} done and kept in {}: {}\n{} goes on with the next one, and {} removes the Instance",
             journal.finished().len(),
-            journal.list().len(),
+            crate::instance::plural(journal.list().len(), "step"),
+            if journal.finished().len() == 1 {
+                "is"
+            } else {
+                "are"
+            },
             instance.folder.display(),
             journal.finished().join(", "),
             command(instance, "resume"),

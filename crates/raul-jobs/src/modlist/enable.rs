@@ -30,27 +30,27 @@ pub struct EnableRequest {
     pub instance: Option<String>,
     /// The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.
     pub profile: Option<String>,
-    /// Disable the Mods.
+    /// Disable the mods.
     pub off: bool,
 }
 
 names_list!(EnableRequest);
 names_instance!(EnableRequest);
 
-/// The Mods of a list that were enabled or disabled.
+/// The mods of a list that were enabled or disabled.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ListSwitched {
     /// The name of the list.
     pub list: String,
     /// The Profile.
     pub profile: String,
-    /// Whether the Mods are enabled now.
+    /// Whether the mods are enabled now.
     pub on: bool,
-    /// How many Mods of the list the Profile has.
+    /// How many mods of the list the Profile has.
     pub present: usize,
-    /// The Mods that were changed.
+    /// The mods that were changed.
     pub mods: Vec<String>,
-    /// The Mods that stay disabled, because the list has them off.
+    /// The mods that stay disabled, because the list has them off.
     pub kept_off: Vec<String>,
 }
 
@@ -138,12 +138,12 @@ fn text(done: &ListSwitched) -> String {
     let state = if done.on { "on" } else { "off" };
     let mut lines = vec![if done.present == 0 {
         format!(
-            "the Profile `{}` has no Mod of `{}`, so there is nothing to change",
+            "the Profile `{}` has no mod of `{}`, so there is nothing to change",
             done.profile, done.list
         )
     } else if done.mods.is_empty() {
         format!(
-            "nothing to change: the Mods of `{}` in the Profile `{}` are {state} already",
+            "nothing to change: the mods of `{}` in the Profile `{}` are {state} already",
             done.list, done.profile
         )
     } else {
@@ -176,9 +176,9 @@ fn text(done: &ListSwitched) -> String {
 pub(super) fn enable(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     let spec = with_list(JobSpec::of::<EnableRequest, ListSwitched>(
         &["modlist", "enable"],
-        "Enable or disable the Mods of a Mod list together.",
-        "Enables the Mods of a list that the Profile has, as one change; with --off it disables them. A Mod that the \
-         list itself has disabled stays off. The Mods keep their place and their groups. It shows which Mods it would \
+        "Enable or disable the mods of a mod list together.",
+        "Enables the mods of a list that the Profile has, as one change; with --off it disables them. A mod that the \
+         list itself has disabled stays off. The mods keep their place and their groups. It shows which mods it would \
          change and asks first; --yes does not ask and --dry-run only shows. `raul instance undo` undoes the change.",
         PAGE,
     ))
@@ -298,7 +298,7 @@ source = {{ type = "manual", file_name = "Delta.zip" }}
         assert_eq!(
             states(&world),
             ["-Alpha", "+Beta", "-Gamma"],
-            "one undo takes all of it back"
+            "one undo undoes all of it"
         );
     }
 
@@ -310,7 +310,7 @@ source = {{ type = "manual", file_name = "Delta.zip" }}
         assert_eq!(done.value["mods"], json!([]));
         assert_eq!(
             done.text,
-            "nothing to change: the Mods of `made-up` in the Profile `Default` are on already\n\
+            "nothing to change: the mods of `made-up` in the Profile `Default` are on already\n\
              1 mod stays off, because the list has it off; `raul mods enable` enables one: Gamma"
         );
         world.ok(&["profile", "create"], json!({"name": "Empty"}));
@@ -318,7 +318,7 @@ source = {{ type = "manual", file_name = "Delta.zip" }}
         request["profile"] = "Empty".into();
         let done = world.ok(&ENABLE, request);
         assert!(
-            done.text.contains("has no Mod of `made-up`"),
+            done.text.contains("has no mod of `made-up`"),
             "{}",
             done.text
         );

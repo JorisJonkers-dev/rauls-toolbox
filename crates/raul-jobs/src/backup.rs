@@ -249,8 +249,8 @@ fn create(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     let spec = JobSpec::of::<BackupCreateRequest, SnapshotMade>(
         &["backup", "create"],
         "Create a backup of the lists of a Profile.",
-        "Creates a backup of a Profile: its Mod list, its plugin lists and its settings files, and with --with-saves \
-         its saves. The Mods themselves are not copied. The command shows what it would do and asks first; --yes \
+        "Creates a backup of a Profile: its mod list, its plugin lists and its settings files, and with --with-saves \
+         its saves. The mods themselves are not copied. The command shows what it would do and asks first; --yes \
          does not ask and --dry-run only shows. `raul backup restore` restores a backup.",
         PAGE,
     )
@@ -423,7 +423,7 @@ fn restore(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     let spec = JobSpec::of::<SnapshotRequest, SnapshotRestored>(
         &["backup", "restore"],
         "Restore the lists of a Profile from a backup.",
-        "Puts the lists of a Profile back as a backup has them. The id is one that `raul backup list` shows, or \
+        "Restores the lists of a Profile to how a backup has them. The id is one that `raul backup list` shows, or \
          `latest`. The state before is kept as a new backup first, so restoring that one undoes the restore. The \
          command shows what it would do and asks first; --yes does not ask and --dry-run only shows. A backup \
          made since the plan makes the plan out of date.",

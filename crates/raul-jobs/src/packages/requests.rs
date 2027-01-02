@@ -79,18 +79,18 @@ pub(crate) fn answers(file: Option<&Path>, chosen: &[String]) -> Result<Answers,
     Ok(all)
 }
 
-/// What to do when the Instance has a Mod of that name.
+/// What to do when the Instance has a mod of that name.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum SameName {
     /// Refuse, and change nothing.
     #[default]
     Refuse,
-    /// Put the new Mod in the place of the old one, which goes to the trash. Its place in the Mod list stays.
+    /// Put the new mod in the place of the old one, which goes to the trash. Its place in the mod list stays.
     Replace,
     /// Lay the new files over the old ones.
     Merge,
-    /// Give the new Mod the next free name.
+    /// Give the new mod the next free name.
     Rename,
 }
 
@@ -167,9 +167,9 @@ macro_rules! reads_archive {
 reads_archive! {
     /// What `mods install` is asked.
     pub struct InstallRequest {
-        /// The archive of the Mod (zip, 7z, rar or tar), or a folder to install as it is.
+        /// The archive of the mod (zip, 7z, rar or tar), or a folder to install as it is.
         pub archive: PathBuf,
-        /// The name of the Mod. Without it, the name of the archive without its ending.
+        /// The name of the mod. Without it, the name of the archive without its ending.
         #[serde(default)]
         pub name: Option<String>,
         /// An answer to a question of the installer: "Step/Group=Option". Give it once for each answer.
@@ -178,16 +178,16 @@ reads_archive! {
         /// A JSON file with answers to the questions of the installer. An answer of --choose is used in the place of it.
         #[serde(default)]
         pub answers: Option<PathBuf>,
-        /// What to do when the Instance has a Mod of that name.
+        /// What to do when the Instance has a mod of that name.
         #[serde(default)]
         pub on_conflict: SameName,
-        /// Put the Mod just below this entry of the Mod list. Without a place it goes to the top, the highest priority.
+        /// Put the mod just below this entry of the mod list. Without a place it goes to the top, the highest priority.
         #[serde(default)]
         pub after: Option<String>,
-        /// Put the Mod at this position of the Mod list, counted from 1 at the top.
+        /// Put the mod at this position of the mod list, counted from 1 at the top.
         #[serde(default)]
         pub position: Option<u64>,
-        /// Install the Mod also when it is of the other game, Fallout 3 or New Vegas, and nothing in it is for the game of
+        /// Install the mod also when it is of the other game, Fallout 3 or New Vegas, and nothing in it is for the game of
         /// the Instance.
         #[serde(default)]
         pub other_game: bool,
@@ -202,7 +202,7 @@ reads_archive! {
         /// Another downloads folder than `downloads` of the Instance.
         #[serde(default)]
         pub downloads: Option<PathBuf>,
-        /// The name of the Mod. Without it, the name of the archive without its ending.
+        /// The name of the mod. Without it, the name of the archive without its ending.
         #[serde(default)]
         pub name: Option<String>,
         /// An answer to a question of the installer: "Step/Group=Option". Give it once for each answer.
@@ -211,16 +211,16 @@ reads_archive! {
         /// A JSON file with answers to the questions of the installer. An answer of --choose is used in the place of it.
         #[serde(default)]
         pub answers: Option<PathBuf>,
-        /// What to do when the Instance has a Mod of that name.
+        /// What to do when the Instance has a mod of that name.
         #[serde(default)]
         pub on_conflict: SameName,
-        /// Put the Mod just below this entry of the Mod list. Without a place it goes to the top, the highest priority.
+        /// Put the mod just below this entry of the mod list. Without a place it goes to the top, the highest priority.
         #[serde(default)]
         pub after: Option<String>,
-        /// Put the Mod at this position of the Mod list, counted from 1 at the top.
+        /// Put the mod at this position of the mod list, counted from 1 at the top.
         #[serde(default)]
         pub position: Option<u64>,
-        /// Install the Mod also when it is of the other game, Fallout 3 or New Vegas, and nothing in it is for the game of
+        /// Install the mod also when it is of the other game, Fallout 3 or New Vegas, and nothing in it is for the game of
         /// the Instance.
         #[serde(default)]
         pub other_game: bool,
@@ -230,9 +230,9 @@ reads_archive! {
 reads_archive! {
     /// What `mods reinstall` is asked.
     pub struct ReinstallRequest {
-        /// The Mod, by the name of its folder.
+        /// The mod, by the name of its folder.
         pub name: String,
-        /// The archive, when it is no longer where the Mod was installed from.
+        /// The archive, when it is no longer where the mod was installed from.
         #[serde(default)]
         pub archive: Option<PathBuf>,
     }
@@ -241,7 +241,7 @@ reads_archive! {
 reads_archive! {
     /// What `mods reconfigure` is asked.
     pub struct ReconfigureRequest {
-        /// The Mod, by the name of its folder.
+        /// The mod, by the name of its folder.
         pub name: String,
         /// A new answer to a question of the installer: "Step/Group=Option". Give it once for each answer. A question
         /// without a new answer keeps the old one.
@@ -250,7 +250,7 @@ reads_archive! {
         /// A JSON file with new answers. An answer of --choose is used in the place of it.
         #[serde(default)]
         pub answers: Option<PathBuf>,
-        /// The archive, when it is no longer where the Mod was installed from.
+        /// The archive, when it is no longer where the mod was installed from.
         #[serde(default)]
         pub archive: Option<PathBuf>,
     }
@@ -259,11 +259,11 @@ reads_archive! {
 reads_archive! {
     /// What `mods questions` is asked.
     pub struct QuestionsRequest {
-        /// The archive of the Mod, or a folder. With --installed it is only needed when the archive is no longer where the
-        /// Mod was installed from.
+        /// The archive of the mod, or a folder. With --installed it is only needed when the archive is no longer where the
+        /// mod was installed from.
         #[serde(default)]
         pub archive: Option<PathBuf>,
-        /// Ask about this Mod of the Instance again, with the answers it was installed with marked.
+        /// Ask about this mod of the Instance again, with the answers it was installed with marked.
         #[serde(default)]
         pub installed: Option<String>,
         /// An answer that is given already: "Step/Group=Option". Give it once for each answer.
@@ -291,7 +291,7 @@ pub(super) fn placement(
             Some(at) => Ok(Placement::Position(
                 usize::try_from(at).unwrap_or(usize::MAX),
             )),
-            None => Err(refused("the positions of the Mod list start at 1")),
+            None => Err(refused("the positions of the mod list start at 1")),
         },
         (Some(_), Some(_)) => Err(refused("give one place only: after or position")),
     }
@@ -305,7 +305,7 @@ pub struct DownloadsListRequest {
     pub instance: Option<String>,
     /// Another downloads folder than `downloads` of the Instance.
     pub downloads: Option<PathBuf>,
-    /// Only the archives that belong to no Mod, and the Mods that have no archive.
+    /// Only the archives that belong to no mod, and the mods that have no archive.
     pub unmatched: bool,
     /// Show the checksums of each archive too. The first time this reads every archive.
     pub hash: bool,
@@ -382,7 +382,7 @@ pub struct OverwriteCreateModRequest {
     /// The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.
     #[serde(default)]
     pub profile: Option<String>,
-    /// The name of the new Mod.
+    /// The name of the new mod.
     pub name: String,
     /// Which files to take, as patterns: `*` is any part of a name, `**` any folders. Without one, all of them.
     #[serde(default)]
@@ -401,7 +401,7 @@ pub struct OverwriteMoveRequest {
     pub profile: Option<String>,
     /// The file or folder inside Overwrite, written with `/`.
     pub file: String,
-    /// The Mod that gets it.
+    /// The mod that gets it.
     pub to: String,
 }
 
@@ -427,7 +427,7 @@ pub struct OverwriteSyncRequest {
     pub instance: Option<String>,
     /// The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.
     pub profile: Option<String>,
-    /// Only the files that this Mod has. Needed when several Mods have the same file.
+    /// Only the files that this mod has. Needed when several mods have the same file.
     pub to: Option<String>,
 }
 
@@ -439,9 +439,9 @@ pub struct SweepRequest {
     pub instance: Option<String>,
     /// The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.
     pub profile: Option<String>,
-    /// Give the files to this Mod and not to Overwrite.
+    /// Give the files to this mod and not to Overwrite.
     pub to: Option<String>,
-    /// A pattern of files that are copies in the prepared mods from now on, so that a program cannot write into a Mod.
+    /// A pattern of files that are copies in the prepared mods from now on, so that a program cannot write into a mod.
     pub protect: Option<String>,
 }
 

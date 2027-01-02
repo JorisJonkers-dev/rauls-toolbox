@@ -170,7 +170,7 @@ pub fn safe_relative(name: &str) -> Result<PathBuf, String> {
             }
             RelPathError::Absolute => format!("path `{name}` is absolute"),
             RelPathError::Colon => format!("path `{name}` holds a `:`"),
-            RelPathError::ParentStep => format!("path `{name}` escapes the Mod folder"),
+            RelPathError::ParentStep => format!("path `{name}` escapes the mod folder"),
             RelPathError::Character => {
                 format!("path `{name}` holds one of `<>\"|?*`, which Windows cannot hold in a name")
             }
@@ -463,7 +463,7 @@ impl Budget {
             .map_err(|e| format!("{}: {e}", dir.display()))?;
         if !resolved.starts_with(&self.root) {
             return Err(format!(
-                "`{}` would be written outside the Mod folder",
+                "`{}` would be written outside the mod folder",
                 dir.display()
             ));
         }

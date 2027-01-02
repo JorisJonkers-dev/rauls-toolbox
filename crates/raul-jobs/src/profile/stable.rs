@@ -38,7 +38,7 @@ pub struct StableShown {
     pub recorded_at: Option<u64>,
     /// The changes since, the newest first: what `profile stable revert` undoes.
     pub since: Vec<String>,
-    /// Whether the Mods and plugins of now are those of the stable point. None when that is not known.
+    /// Whether the mods and plugins of now are those of the stable point. None when that is not known.
     pub same_setup: Option<bool>,
     /// Why the Profile cannot be restored to it. None when it can.
     pub problem: Option<String>,
@@ -95,7 +95,7 @@ fn shown(folder: &Path, request: &StableRequest) -> Result<StableShown, JobError
 /// Why undoing the changes of the journal does not bring the stable setup back, when that is certain before.
 fn elsewhere(standing: &Standing) -> Option<String> {
     (standing.later.is_empty() && standing.same_setup == Some(false)).then(|| {
-        "the Mods or plugins are not those of the stable setup, and no change that can be undone came after it: a restored \
+        "the mods or plugins are not those of the stable setup, and no change that can be undone came after it: a restored \
          backup, a version or another program changed them. `raul backup list` and `raul profile versions list` show \
          what can be restored"
             .to_owned()
@@ -300,7 +300,7 @@ fn revert_shown(reverted: &Reverted) -> Shown {
         lines.extend(reverted.lines.iter().cloned());
         if reverted.done && reverted.same_setup == Some(false) {
             lines.push(
-                "the Mods or plugins are still not those of the stable setup: something beside the changes that can be undone \
+                "the mods or plugins are still not those of the stable setup: something beside the changes that can be undone \
                  changed them, such as a restored backup"
                     .to_owned(),
             );

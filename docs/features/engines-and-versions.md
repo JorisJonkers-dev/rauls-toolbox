@@ -2,10 +2,10 @@
 
 Summary: save and restore versions of a Profile and mark a stable point (`raul profile versions`, `raul profile stable`); get, change and remove versions of the engine nv-rs (`raul engine update`, `rollback`, `remove`, `channel`).
 
-Five small features that keep a setup recoverable. `raul profile versions` saves a Profile as a named version and puts one
-back. `raul profile stable` notes that a Profile runs well as it is, and rolls back to there. `raul engine` gets a newer version
-of the engine nv-rs, rolls back to the one before and removes old ones. `raul sort rules` fetches the sorting rules. `raul
-addons` makes small Mods of Raul's own for mods a Profile has.
+Five small features that keep a setup recoverable. `raul profile versions` saves a Profile as a named version and restores
+one. `raul profile stable` notes that a Profile runs well as it is, and rolls back to there. `raul engine` updates the engine
+nv-rs, rolls back to the version before and removes old ones. `raul sort rules` updates the sorting rules. `raul
+addons` makes small mods of Raul's own for mods a Profile has.
 
 ## State
 
@@ -58,30 +58,30 @@ active Profile. One that changes something shows what it would do and asks `Go o
 - These four are for a person and not for the tool server; `raul engine status` is for both, without `--check`.
 - Versions: a version is made only when you save it. It points at a pinned backup of the Profile's lists, INIs and
   `profile.json` (see [backups.md](backups.md)). `list` says which one the Profile is on and whether it changed since, by
-  comparing the SHA-256 of each tracked file. `discard` and `revert` restore a version.s files after a backup of the
-  present state, and build the prepared mods again when there is one. The plan names each file that is restore, removed or
-  restored, and the Mods of the version that the Instance no longer has; the outcome names the backup that
-  `raul backup restore` takes to bring the state before back. The Profile then still counts as on the version it went to, so
-  save it as a new version; `update` would put it in the place of that one. `discard` and `revert` hold the Instance lock and
-  refuse while the game runs. No version command is a change of the history, so `raul instance undo` does not take one back.
+  comparing the SHA-256 of each tracked file. `discard` and `revert` back up the present state first, then restore the files
+  of a version, and prepare the mods again when they were prepared. The plan names each file that is removed, changed back or
+  restored, and the mods of the version that the Instance no longer has; the outcome names the backup that
+  `raul backup restore` takes to restore the state before. The Profile then still counts as on the version that was restored, so
+  save it as a new version; `update` would replace that one. `discard` and `revert` hold the Instance lock and
+  refuse while the game runs. No version command is a change of the history, so `raul instance undo` does not undo one.
   The list is `<instance>/.raul/versions/<profile>.json`.
 - `update` moves the version to the present state, and what it was before is gone for good. When the version has the setup
-  that was marked as stable and the Mods or plugins differ now, `update` refuses (exit 2) unless `--replace-stable` is given;
+  that was marked as stable and the mods or plugins differ now, `update` refuses (exit 2) unless `--replace-stable` is given;
   the old backup then stays among the backups. `delete` refuses the version that the Profile is on.
-- Stable point: `record` notes the newest change in the history that is not undone, and which Mods and plugins are on.
+- Stable point: `record` notes the newest change in the history that is not undone, and which mods and plugins are on.
   `revert` undoes every change after it, newest first, with the same undo as `raul instance undo`. It refuses in plain words
   when there is no point, when the change it stands on was undone since or is no longer kept, or when a later change belongs
-  to another Profile. `show` lists the changes that going back undoes, or says why it cannot be done. The file is
+  to another Profile. `show` lists the changes that `revert` would undo, or says why it cannot. The file is
   `<instance>/.raul/stable-points.json`.
 - A restored backup, `discard` and `versions revert` are no changes of the history. When only such a thing changed the setup
   since the stable point, `stable revert` has nothing to undo; it says so and refuses, and names where to look instead.
 - LOOT rules: `update` updates the masterlist pinned by Raul, checks its checksum, counts its messages and records the
   count and how many are new; `status` reports the record. This is the masterlist that [setup-pipeline.md](setup-pipeline.md)
   and [load-order-sorting.md](load-order-sorting.md) need.
-- Add-ons: the list is data. A Profile whose Load order has an add-on's trigger plugin active gets the add-on's Mod, enabled,
-  just above the Mod that holds it, and its plugin right after the trigger. The Mod is made on your machine from numbers and
+- Add-ons: the list is data. A Profile whose Load order has an add-on's trigger plugin active gets the add-on's mod, enabled,
+  just above the mod that holds it, and its plugin right after the trigger. The mod is made on your machine from numbers and
   from your copy of the trigger plugin; it carries a marker and is made again only when the add-on's version or the
-  trigger plugin changed. A Profile without the trigger is not touched, and a Mod you turned off or removed stays so.
+  trigger plugin changed. A Profile without the trigger is not touched, and a mod you turned off or removed stays so.
   `raul setup` makes the add-ons at its end, and `raul play` brings them up to date before the game starts.
 - Exit codes follow the other commands: 2 refused, 4 failed, 5 usage error.
 

@@ -346,7 +346,7 @@ fn own_engine(
         crate::instance::plural(launch.plugins.len(), "plugin")
     )];
     start.extend(parts.missing_plugins.iter().map(|plugin| {
-        format!("note: `{plugin}` is active, but no enabled Mod has it, so it is left out")
+        format!("note: `{plugin}` is active, but no enabled mod has it, so it is left out")
     }));
     let lists = lists(instance, &parts.profile, progress, cancel);
     then(lists, |lists| {

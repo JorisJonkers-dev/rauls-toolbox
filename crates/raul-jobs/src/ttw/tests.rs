@@ -161,14 +161,14 @@ fn an_install_says_what_it_will_do_and_then_makes_one_mod_and_leaves_the_games_a
     for label in [
         "checking the game copies",
         "making the files",
-        "adding the Mod",
+        "adding the mod",
     ] {
         assert!(seen.iter().any(|event| event == label), "{label}: {seen:?}");
     }
     // A second one is refused: the Mod is there.
     let why = failure(plan(job.as_ref(), machine.request()));
     assert_eq!(why.kind, FailureKind::Refused);
-    assert!(why.summary.contains("already has a Mod"), "{}", why.summary);
+    assert!(why.summary.contains("already has a mod"), "{}", why.summary);
 }
 
 #[test]
@@ -502,7 +502,7 @@ fn a_folder_gets_the_files_as_they_are_and_no_instance_is_touched() {
         panic!("no plan");
     };
     assert!(
-        planned.text().contains("no Mod is made") && !planned.text().contains("New Vegas"),
+        planned.text().contains("no mod is made") && !planned.text().contains("New Vegas"),
         "{}",
         planned.text()
     );

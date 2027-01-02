@@ -218,7 +218,7 @@ fn built(path: &Path) -> (&'static str, Built) {
 /// The bytes of the plugin `name`, or why there are none.
 fn read_plugin(data: &Path, name: &str) -> Result<Vec<u8>, String> {
     let file = find_ci(&OsFs, data, name, Want::File, CaseFold::Ascii);
-    let file = file.ok_or("it is not in the Staging tree")?;
+    let file = file.ok_or("it is not in the prepared mods")?;
     let mut bytes = Vec::new();
     std::fs::File::open(file)
         .and_then(|file| file.take(MAX_PLUGIN_BYTES + 1).read_to_end(&mut bytes))
@@ -336,7 +336,7 @@ mod tests {
     fn calls_are_counted_for_each_command_of_an_extender_and_nothing_else_is_told() {
         let usage = usage(&folder(), "");
         assert_eq!((usage.plugins_read, usage.scripts), (2, 2));
-        let why = "it is not in the Staging tree".to_owned();
+        let why = "it is not in the prepared mods".to_owned();
         let plugin = "Gone.esp".to_owned();
         assert_eq!(usage.plugins_not_read, [NotRead { plugin, why }]);
         assert_eq!(usage.plugins_read_in_part, []);

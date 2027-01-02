@@ -240,7 +240,7 @@ fn refused(problems: &[Problem]) -> Vec<Finding> {
                 "stage.path-refused",
                 Severity::Warning,
                 source.clone(),
-                format!("{path}: {reason}; it is left out of the Staging tree"),
+                format!("{path}: {reason}; it is left out of the prepared mods"),
             )),
             _ => None,
         })
@@ -270,7 +270,7 @@ pub(crate) fn read_archives(owner: &str, dir: &Path, findings: &mut Vec<Finding>
                 Severity::Warning,
                 owner.to_owned(),
                 format!(
-                    "{}: {e}; loose files of other Mods at its paths stay in the Staging tree",
+                    "{}: {e}; loose files of other mods at its paths stay in the prepared mods",
                     archive.display()
                 ),
             )),
