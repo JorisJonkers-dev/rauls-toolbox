@@ -13,6 +13,10 @@ use crate::trip::Measured;
 pub const HALF: f64 = 2.0;
 pub const MOST: f64 = 3.0;
 pub const EVERY: f64 = 8.0;
+/// What a tick of the game may take, in milliseconds: the one in the middle, and 99 of 100. Above them the ticks get a
+/// thread of their own (#765).
+pub const TICK_HALF: f64 = 1.0;
+pub const TICK_MOST: f64 = 3.0;
 /// The longest time for which nothing may move on the loading screen, in milliseconds. Then it looks as if the program hangs.
 pub const STILL: f64 = 100.0;
 /// So many threads of the processor other programs may have in a run that counts.
@@ -430,6 +434,39 @@ pub fn is_loud(all: &[Measured]) -> Option<String> {
     (most > QUIET).then(|| format!("NOT QUIET: other programs had {most:.1} threads at {place}"))
 }
 
+/// The times of the ticks of a run, each the share that the ticks of one frame took of it. A frame with several ticks
+/// gives their middle, because the lab cannot see them one by one.
+fn tick_times(all: &[Measured]) -> Vec<f64> {
+    all.iter()
+        .flat_map(|place| &place.frames)
+        .filter_map(|frame| {
+            let ticks = frame.happened(Happens::Tick);
+            (ticks > 0).then(|| frame.part(Part::Ticks) / f64::from(ticks))
+        })
+        .collect()
+}
+
+/// Whether these tick times are within what they may take, and the numbers. None when there are none.
+fn ticks_judged(times: &mut [f64]) -> Option<(bool, String)> {
+    if times.is_empty() {
+        return None;
+    }
+    let half = middle(times);
+    let most = part_of(times, 0.99);
+    let is_good = half <= TICK_HALF && most <= TICK_MOST;
+    let word = if is_good { "OK" } else { "TOO SLOW" };
+    let text = format!(
+        "ticks {word}: half within {half:.2} ms ({TICK_HALF}), 99 of 100 within {most:.2} ({TICK_MOST})"
+    );
+    Some((is_good, text))
+}
+
+/// Whether the ticks of a run are within what they may take, and the numbers of the slowest kind. None when no frame had
+/// a tick.
+pub fn ticks_within(all: &[Measured]) -> Option<(bool, String)> {
+    ticks_judged(&mut tick_times(all))
+}
+
 /// What is said of a run in one line.
 pub struct Verdict {
     pub is_good: bool,
@@ -446,11 +483,14 @@ pub fn verdict(all: &[Measured]) -> Verdict {
         .iter()
         .filter_map(|place| Some((still(place)?, &place.name)));
     let stood = stood.max_by(|one, other| one.0.total_cmp(&other.0));
+    let ticks = ticks_within(all);
     let is_good = of_all.clone().all(|(_, took)| took.is_good())
-        && stood.is_none_or(|(still, _)| still <= STILL);
+        && stood.is_none_or(|(still, _)| still <= STILL)
+        && ticks.as_ref().is_none_or(|(good, _)| *good);
     let stood = stood.map_or(String::new(), |(still, name)| {
         format!("; the loading screen stood still for {still:.0} ms at {name} ({STILL})")
     });
+    let ticks = ticks.map_or(String::new(), |(_, text)| format!("; {text}"));
     let worst = of_all.max_by(|one, other| one.1.worst.total_cmp(&other.1.worst));
     let (Some((slow, half)), Some((bad, worst))) = (slowest, worst) else {
         return Verdict {
@@ -466,7 +506,7 @@ pub fn verdict(all: &[Measured]) -> Verdict {
     Verdict {
         is_good,
         text: format!(
-            "{word}: {:.0} frames in a second at {}, half within {:.2} ms ({HALF}), 99 of 100 within {:.2} ({MOST}), the worst {:.1} at {} ({EVERY}); {count} of {frames} over {EVERY} ms{waited}; {stutters} stutters{stood}",
+            "{word}: {:.0} frames in a second at {}, half within {:.2} ms ({HALF}), 99 of 100 within {:.2} ({MOST}), the worst {:.1} at {} ({EVERY}); {count} of {frames} over {EVERY} ms{waited}; {stutters} stutters{stood}{ticks}",
             half.per_second, slow.name, half.half, half.most, worst.worst, bad.name
         ),
     }
@@ -592,6 +632,41 @@ pub(crate) mod tests {
         all[1].others = Some(12.25);
         let text = "NOT QUIET: other programs had 12.2 threads at door";
         assert_eq!(is_loud(&all).as_deref(), Some(text));
+    }
+
+    #[test]
+    fn ticks_are_judged_on_both_sides_of_each_limit() {
+        // Nothing was measured.
+        assert_eq!(ticks_judged(&mut []), None);
+        // Half of them within 1 ms and 99 of 100 within 3 ms: good.
+        let mut fast = [0.5; 200];
+        let (good, text) = ticks_judged(&mut fast).unwrap();
+        assert!(good, "{text}");
+        assert!(
+            text.contains("ticks OK: half within 0.50 ms (1), 99 of 100 within 0.50 (3)"),
+            "{text}"
+        );
+        // The one in the middle over 1 ms: too slow, however fast 99 of 100 are.
+        let mut slow_middle = [0.5; 200];
+        slow_middle[100..].fill(1.5);
+        let (good, text) = ticks_judged(&mut slow_middle).unwrap();
+        assert!(!good, "{text}");
+        assert!(text.contains("ticks TOO SLOW"), "{text}");
+        assert!(text.contains("half within 1.50 ms (1)"), "{text}");
+        // 99 of 100 over 3 ms: too slow, however fast the one in the middle is.
+        let mut slow_most = [0.5; 200];
+        slow_most[198..].fill(4.0);
+        let (good, text) = ticks_judged(&mut slow_most).unwrap();
+        assert!(!good, "{text}");
+        assert!(text.contains("99 of 100 within 4.00 (3)"), "{text}");
+        // Exactly on the limit is within it.
+        let mut on_the_limit = [1.0; 200];
+        let (good, _) = ticks_judged(&mut on_the_limit).unwrap();
+        assert!(good);
+        let mut on_the_limit = [0.5; 200];
+        on_the_limit[198..].fill(3.0);
+        let (good, _) = ticks_judged(&mut on_the_limit).unwrap();
+        assert!(good);
     }
 
     #[test]

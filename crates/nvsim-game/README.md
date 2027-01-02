@@ -104,6 +104,16 @@ Everybody stands still from the tick in which it begins: the wish to walk or to 
 
 A conversation goes on for as long as the leader does not answer, and a player who leads and leaves ends it.
 
+### Who reads the changes of a store, and can miss one
+
+A store remembers its changes for 60 ticks. A reader that looks only at the changes of its own tick misses what changed while it stood still. These are all the readers in the game, and whether one of them can miss a change after a pause, a conversation or a load:
+
+- **`world.who-is-where`** (`src/ground.rs`, in `End`) looks at the end of every tick, also while the world rests. The stores it reads are written only by systems that rest, so nothing changes then and a look costs nothing. It cannot miss a change.
+- **`game.dies`** (`src/domains/physics.rs`, in `Moves`) stands still while the world rests. It reads `actors.values`, which a command writes in `Players`, and that goes on. Before it remembered the tick whose changes it last saw, a death during a rest was missed. It looks further back now, and `tests/living/falls.rs` has a death during a pause and during a rest longer than the 60 ticks that a store remembers.
+- **`items.refill`** ([`nvsim-items`](../nvsim-items/README.md), in `Refill`) goes on during a rest. It reads `time.cells`, which only `Near` writes, and `Near` rests. Nothing changes then, and it does nothing. It cannot miss a change.
+- **`light.near`** ([`nvsim-light`](../nvsim-light/README.md), in `End`) goes on during a rest. It reads the changes of its own tick in the stores of positions, spaces, turns and the like. When one of them has forgotten them, it works everything out anew. It cannot miss a change.
+- A **load** replaces the stores, and they forget every change before it. Every reader starts again then: `world.who-is-where` is made anew (`Index::of`), and the others get `full` and look at everything or work it out anew.
+
 ## Who plays, and what is near them
 
 Whoever runs the session sends `Join` and `Leave` of [`nvsim-actors`](../nvsim-actors/README.md), and nothing else. All other domains take from the characters who plays:
