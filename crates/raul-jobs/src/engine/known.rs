@@ -57,7 +57,9 @@ fn not_installed(engine: EngineName, looked: Option<&Path>) -> String {
         format!(" (a build of your own goes to {})", at.display())
     });
     match engine {
-        EngineName::NvEngine => format!("it is not installed: it has no release yet{place}"),
+        EngineName::NvEngine => {
+            format!("it is not installed; `raul engine install nvengine` gets it{place}")
+        }
         _ => "it is not installed".to_owned(),
     }
 }

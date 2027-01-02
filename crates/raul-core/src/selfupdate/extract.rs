@@ -449,6 +449,21 @@ mod tests {
     ];
 
     #[test]
+    fn a_backslash_in_the_name_of_a_zip_entry_is_refused() {
+        let t = TempDir::new("extract-backslash");
+        let archive = t.path().join("a.zip");
+        std::fs::write(
+            &archive,
+            ZipBuilder::new().file("raul-1\\raul.exe", b"x").bytes(),
+        )
+        .unwrap();
+        let dest = t.path().join("out");
+        let refused = extract_zip(&archive, &dest, 1, Limits::default());
+        assert!(matches!(refused, Err(Error::Unsafe(_))), "{refused:?}");
+        assert!(!dest.exists());
+    }
+
+    #[test]
     fn a_release_archive_unpacks_without_its_top_folder_and_checks_out() {
         let t = TempDir::new("extract-ok");
         let a = write(&t, "a.tar.gz", &release_tar("raul-2.0.0", FILES));

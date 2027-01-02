@@ -9,10 +9,11 @@ use raul_core::update::{
 use raul_testkit::{covers, ids};
 
 const RELEASES: &str = r#"[
-  {"tag_name": "v0.3.0-rc.1", "prerelease": true, "draft": false, "html_url": "https://example.invalid/rc"},
-  {"tag_name": "v0.2.0", "prerelease": false, "draft": false, "html_url": "https://example.invalid/0.2.0"},
-  {"tag_name": "v0.4.0", "prerelease": false, "draft": true, "html_url": "https://example.invalid/draft"},
-  {"tag_name": "v0.1.0", "prerelease": false, "draft": false, "html_url": "https://example.invalid/0.1.0"}
+  {"tag_name": "raul-v0.3.0-rc.1", "prerelease": true, "draft": false, "html_url": "https://example.invalid/rc"},
+  {"tag_name": "raul-v0.2.0", "prerelease": false, "draft": false, "html_url": "https://example.invalid/0.2.0"},
+  {"tag_name": "raul-v0.4.0", "prerelease": false, "draft": true, "html_url": "https://example.invalid/draft"},
+  {"tag_name": "nvengine-v9.0.0", "prerelease": false, "draft": false, "html_url": "https://example.invalid/eng"},
+  {"tag_name": "raul-v0.1.0", "prerelease": false, "draft": false, "html_url": "https://example.invalid/0.1.0"}
 ]"#;
 
 /// The newest release that is newer than `current`.
@@ -35,7 +36,8 @@ fn the_running_version_is_not_offered_again() {
 
 #[test]
 fn a_version_ten_is_newer_than_version_nine() {
-    let json = r#"[{"tag_name": "v0.10.0", "prerelease": false, "draft": false, "html_url": "u"}]"#;
+    let json =
+        r#"[{"tag_name": "raul-v0.10.0", "prerelease": false, "draft": false, "html_url": "u"}]"#;
     assert_eq!(
         newer_release("0.9.0", json).unwrap().unwrap().version,
         "0.10.0"
@@ -106,7 +108,8 @@ fn a_settings_file_that_does_not_parse_is_not_overwritten() {
 
 #[test]
 fn a_release_is_newer_than_its_own_pre_releases() {
-    let json = r#"[{"tag_name": "v0.2.0", "prerelease": false, "draft": false, "html_url": "u"}]"#;
+    let json =
+        r#"[{"tag_name": "raul-v0.2.0", "prerelease": false, "draft": false, "html_url": "u"}]"#;
     for running in ["0.1.0-dev.7", "0.2.0-dev.7", "0.2.0-rc.1", "0.2.0-rc.10"] {
         assert_eq!(
             newer_release(running, json).unwrap().unwrap().version,
@@ -129,8 +132,8 @@ fn a_build_from_the_source_tree_is_unstamped_and_a_release_is_never_unstamped() 
 #[test]
 fn a_tag_with_a_pre_release_part_is_never_offered_even_when_not_marked() {
     let json = r#"[
-      {"tag_name": "v0.3.0-rc.2", "prerelease": false, "draft": false, "html_url": "rc"},
-      {"tag_name": "v0.2.0", "prerelease": false, "draft": false, "html_url": "0.2.0"}
+      {"tag_name": "raul-v0.3.0-rc.2", "prerelease": false, "draft": false, "html_url": "rc"},
+      {"tag_name": "raul-v0.2.0", "prerelease": false, "draft": false, "html_url": "0.2.0"}
     ]"#;
     assert_eq!(
         newer_release("0.1.0", json).unwrap().unwrap().version,
@@ -141,8 +144,7 @@ fn a_tag_with_a_pre_release_part_is_never_offered_even_when_not_marked() {
 
 #[test]
 fn build_metadata_does_not_make_a_release_newer() {
-    let json =
-        r#"[{"tag_name": "v0.2.0+linux.9", "prerelease": false, "draft": false, "html_url": "u"}]"#;
+    let json = r#"[{"tag_name": "raul-v0.2.0+linux.9", "prerelease": false, "draft": false, "html_url": "u"}]"#;
     assert_eq!(newer_release("0.2.0", json).unwrap(), None);
     assert_eq!(newer_release("0.2.0+build.1", json).unwrap(), None);
     assert_eq!(
@@ -157,9 +159,9 @@ fn build_metadata_does_not_make_a_release_newer() {
 #[test]
 fn a_tag_that_is_not_semver_is_skipped() {
     let json = r#"[
-      {"tag_name": "v0.9", "prerelease": false, "draft": false, "html_url": "short"},
+      {"tag_name": "raul-v0.9", "prerelease": false, "draft": false, "html_url": "short"},
       {"tag_name": "nightly", "prerelease": false, "draft": false, "html_url": "name"},
-      {"tag_name": "v0.2.0", "prerelease": false, "draft": false, "html_url": "0.2.0"}
+      {"tag_name": "raul-v0.2.0", "prerelease": false, "draft": false, "html_url": "0.2.0"}
     ]"#;
     assert_eq!(
         newer_release("0.1.0", json).unwrap().unwrap().version,

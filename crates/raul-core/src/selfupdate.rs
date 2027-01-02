@@ -23,8 +23,6 @@ use selfcheck::Report;
 pub struct Running {
     /// The program.
     pub exe: PathBuf,
-    /// The `AppImage` it comes from.
-    pub appimage: Option<PathBuf>,
     /// The system it runs on.
     pub os: Os,
     /// Its version.
@@ -38,10 +36,8 @@ impl Running {
     /// gives the new place of the old program.
     #[must_use]
     pub fn this_program(version: &str) -> Self {
-        let variable = |name| std::env::var_os(name).map(PathBuf::from);
         let exe = std::env::current_exe().unwrap_or_default();
         Self {
-            appimage: own_appimage(&exe, variable("APPIMAGE"), variable("APPDIR")),
             exe,
             os: Os::current(),
             version: version.to_owned(),
@@ -59,7 +55,7 @@ impl Running {
     }
 
     fn place(&self) -> Layout {
-        layout::detect(&self.exe, self.appimage.as_deref(), self.os)
+        layout::detect(&self.exe, self.os)
     }
 
     /// The check of this copy by itself. `expect` is the version that the update was meant to bring.
@@ -73,45 +69,55 @@ impl Running {
             &layout.unit_folder(&self.exe).unwrap_or_default(),
             &self.version,
             expect,
-            matches!(layout, Layout::Folder { .. } | Layout::Bundle { .. }),
+            true,
         )
     }
 
     /// Settles an update that was installed before this start ([`install::settle_at_start`]), whatever build this is.
-    /// Without one it only looks whether a file is there, and writes nothing.
+    /// Without one it only looks whether a file is there, and writes nothing. Both programs do this when they start:
+    /// a power cut during the exchange can leave either one of them missing.
     ///
     /// # Errors
     /// As [`install::settle_at_start`].
     pub fn settle(&self) -> Result<Startup, swap::Error> {
-        let journal = Path::new(swap::WORK).join("journal.json");
-        // The update works in the folder of the program or of its AppImage, or in the one that holds the app bundle.
-        let mut near = self
-            .exe
-            .ancestors()
-            .skip(1)
-            .take(4)
-            .chain(self.appimage.as_deref().and_then(Path::parent));
-        if !near.any(|folder| folder.join(&journal).is_file()) {
-            return Ok(Startup::Nothing);
-        }
-        let layout = self.place();
-        let Some(root) = layout.root() else {
+        let Some(folder) = self.journal_folder() else {
             return Ok(Startup::Nothing);
         };
+        let layout = self.place();
+        let Some(root) = layout.root() else {
+            // The exchange may have stopped with the list of files moved away, and then the place cannot be told.
+            return self.recover();
+        };
+        debug_assert_eq!(root, folder);
         install::settle_at_start(root, &|| {
             let report = self.check_in(&layout, None);
             report.problems.into_iter().next().map_or(Ok(()), Err)
         })
     }
-}
 
-/// The `AppImage` that `exe` runs from. The variable `APPIMAGE` alone does not say it: a terminal that is an `AppImage`
-/// itself hands its own to every program in it, and an update would then replace the terminal. The program must be in
-/// the folder that this `AppImage` is mounted at.
-fn own_appimage(exe: &Path, image: Option<PathBuf>, mounted: Option<PathBuf>) -> Option<PathBuf> {
-    let mounted = mounted?;
-    let real = mounted.canonicalize().unwrap_or(mounted);
-    image.filter(|_| real.is_absolute() && exe.starts_with(real))
+    /// Only undoes an exchange that was interrupted. It is for the commands of `raul update`, which judge a finished one
+    /// themselves.
+    ///
+    /// # Errors
+    /// As [`swap::recover`].
+    pub fn recover(&self) -> Result<Startup, swap::Error> {
+        let Some(folder) = self.journal_folder() else {
+            return Ok(Startup::Nothing);
+        };
+        if swap::journal(&folder)?.is_some_and(|j| j.state == swap::State::Swapping) {
+            swap::recover(&folder)?;
+            Ok(Startup::Recovered)
+        } else {
+            Ok(Startup::Nothing)
+        }
+    }
+
+    /// The folder of the program, when an update left its journal there.
+    fn journal_folder(&self) -> Option<PathBuf> {
+        let journal = Path::new(swap::WORK).join("journal.json");
+        let folder = self.exe.parent()?;
+        folder.join(journal).is_file().then(|| folder.to_path_buf())
+    }
 }
 
 #[cfg(test)]
@@ -136,7 +142,6 @@ mod tests {
         swap::apply(temp.path(), &files, "1.0.0", "2.0.0").unwrap();
         let running = Running {
             exe: temp.path().join("raul"),
-            appimage: None,
             os: Os::Linux,
             version: "2.0.0".to_owned(),
             development: false,
@@ -160,43 +165,89 @@ mod tests {
         assert_eq!(std::fs::read(temp.path().join("raul")).unwrap(), b"raul 1");
     }
 
-    #[test]
-    fn an_appimage_and_an_app_bundle_are_settled_where_their_update_works() {
-        let temp = TempDir::new("running-single");
-        write_file(temp.path(), "raul.AppImage", b"raul 1");
-        write_file(&swap::staging_dir(temp.path()), "raul.AppImage", NEW);
-        let settle = |running: &Running, files: &[&str]| {
-            let files: Vec<String> = files.iter().map(|file| (*file).to_owned()).collect();
-            swap::apply(temp.path(), &files, "1.0.0", "2.0.0").unwrap();
-            running.settle()
+    /// Version 2.0.0 with both programs, installed over 1.0.0, and 3.0.0 staged. Gives the files of the unit.
+    fn two_programs() -> (TempDir, Vec<String>) {
+        let temp = TempDir::new("running-power-cut");
+        let list = |version: u8| {
+            let sum = |name: &str| raul_runner::sha256_hex(format!("{name} {version}").as_bytes());
+            format!("{}  raul\n{}  raul-desktop\n", sum("raul"), sum("desktop"))
         };
-        let mut running = Running {
-            exe: temp.path().join("mounted/usr/bin/raul"),
-            appimage: Some(temp.path().join("raul.AppImage")),
-            os: Os::Linux,
-            version: "2.0.0".to_owned(),
-            development: false,
-        };
-        assert_eq!(settle(&running, &["raul.AppImage"]), Ok(Startup::Confirmed));
-
-        let list = format!("Raul.app/{}", extract::INVENTORY);
-        let program = format!("Raul.app/{}", layout::BUNDLE_PROGRAM);
-        for (folder, bytes) in [
-            (temp.path().to_path_buf(), &b"raul 1"[..]),
-            (swap::staging_dir(temp.path()), NEW),
-        ] {
-            let sums = format!(
-                "{}  {}\n",
-                raul_runner::sha256_hex(bytes),
-                layout::BUNDLE_PROGRAM
+        let stage = |folder: &Path, version: u8| {
+            write_file(folder, "raul", format!("raul {version}").as_bytes());
+            write_file(
+                folder,
+                "raul-desktop",
+                format!("desktop {version}").as_bytes(),
             );
-            write_file(&folder, &program, bytes);
-            write_file(&folder, &list, sums.as_bytes());
+            write_file(folder, extract::INVENTORY, list(version).as_bytes());
+        };
+        let files: Vec<String> = [extract::INVENTORY, "raul", "raul-desktop"]
+            .map(str::to_owned)
+            .to_vec();
+        stage(temp.path(), 1);
+        stage(&swap::staging_dir(temp.path()), 2);
+        swap::apply(temp.path(), &files, "1.0.0", "2.0.0").unwrap();
+        swap::confirm(temp.path()).unwrap();
+        stage(&swap::staging_dir(temp.path()), 3);
+        (temp, files)
+    }
+
+    fn is_version(folder: &Path, version: u8) -> bool {
+        [("raul", "raul"), ("raul-desktop", "desktop")]
+            .iter()
+            .all(|(file, name)| {
+                std::fs::read_to_string(folder.join(file))
+                    .is_ok_and(|text| text == format!("{name} {version}"))
+            })
+            && folder.join(extract::INVENTORY).is_file()
+    }
+
+    #[test]
+    fn a_power_cut_at_any_step_is_ended_by_the_next_start_of_either_program() {
+        // Moving the kept version aside, noting that, and two renames for each of three files.
+        let steps = 8;
+        for program in ["raul", "raul-desktop"] {
+            for stop in 0..steps {
+                // The same again with the repair itself cut off after each of its own steps.
+                for repair in 0..=steps {
+                    let (temp, files) = two_programs();
+                    let cut = swap::apply_until(temp.path(), &files, &[], "2.0.0", "3.0.0", stop);
+                    assert!(cut.is_err(), "stop {stop}");
+                    // A program that a power cut took away does not start; the other one does.
+                    if !temp.path().join(program).is_file() {
+                        continue;
+                    }
+                    swap::recover_until(temp.path(), repair);
+                    if !temp.path().join(program).is_file() {
+                        continue;
+                    }
+                    let running = Running {
+                        exe: temp.path().join(program),
+                        os: Os::Linux,
+                        version: "2.0.0".to_owned(),
+                        development: false,
+                    };
+                    running.settle().unwrap();
+                    let at = format!("{program}, stop {stop}, repair {repair}");
+                    assert!(is_version(temp.path(), 2), "{at}");
+                    let kept = temp.path().join(swap::WORK).join("previous");
+                    assert!(is_version(&kept, 1), "the way back is kept: {at}");
+                    assert_eq!(running.settle(), Ok(Startup::Nothing), "{at}");
+                }
+            }
         }
-        running.exe = temp.path().join(&program);
-        running.appimage = None;
-        running.os = Os::Mac;
-        assert_eq!(settle(&running, &[&program, &list]), Ok(Startup::Confirmed));
+    }
+
+    #[test]
+    fn one_of_the_two_programs_is_there_after_a_power_cut_at_any_step() {
+        for stop in 0..8 {
+            let (temp, files) = two_programs();
+            let _ = swap::apply_until(temp.path(), &files, &[], "2.0.0", "3.0.0", stop);
+            let there = ["raul", "raul-desktop"]
+                .iter()
+                .any(|p| temp.path().join(p).is_file());
+            assert!(there, "stop {stop}");
+        }
     }
 
     #[test]
@@ -205,7 +256,6 @@ mod tests {
         write_file(temp.path(), extract::INVENTORY, b"");
         let running = Running {
             exe: temp.path().join("raul"),
-            appimage: Some(temp.path().join("raul.AppImage")),
             os: Os::Linux,
             version: "2.0.0".to_owned(),
             development: true,
@@ -213,19 +263,5 @@ mod tests {
         assert_eq!(running.settle(), Ok(Startup::Nothing));
         assert_eq!(std::fs::read_dir(temp.path()).unwrap().count(), 1);
         assert_eq!(running.layout(), Layout::NotHere(Reason::Development));
-    }
-
-    #[test]
-    fn the_appimage_of_another_program_is_not_this_install() {
-        let temp = TempDir::new("running-appimage");
-        write_file(temp.path(), "mount/usr/bin/raul", b"");
-        let mounted = temp.path().canonicalize().unwrap().join("mount");
-        let image = || Some(PathBuf::from("/apps/terminal.AppImage"));
-        let of = |exe: &Path, dir| own_appimage(exe, image(), dir);
-        let inside = mounted.join("usr/bin/raul");
-        assert_eq!(of(&inside, Some(mounted.clone())), image());
-        assert_eq!(of(&temp.path().join("raul"), Some(mounted)), None);
-        assert_eq!(of(&inside, None), None);
-        assert_eq!(of(&inside, Some(PathBuf::new())), None);
     }
 }

@@ -9,12 +9,13 @@ use std::sync::Arc;
 use nvbase_digest::Sha256;
 use nvbase_fetch::{FetchError, ScriptedFetcher, Step};
 use nvbase_jobs::{CancelToken, Failure, FailureKind, NoProgress, Outcome};
-use nvmod_testkit::ZipBuilder;
-use raul_core::engine::{self, Channel, Describe, PROGRAM, Pointer, Probe};
+use nvmod_testkit::{TarBuilder, ZipBuilder};
+use raul_core::engine::{self, Channel, Describe, Pointer, Probe, Product};
 use raul_core::instance_lock::stop::Holding;
 use raul_job::{Done, Job, Plan};
 use serde_json::{Value, json};
 
+use super::tests::{Always, MadeUp};
 use super::versions::Releases;
 use crate::instance::tests::World;
 use crate::seams::{Held, InstanceLocks};
@@ -63,19 +64,20 @@ impl Machine {
                 system: "linux",
                 tested: &["0.27.0"],
                 probe: Arc::new(Checks(Ok(()))),
+                product: Product::NvRs,
             },
         };
         for version in ["0.25.0", "0.26.0", "0.27.0"] {
             let folder = machine.store().join(version);
             std::fs::create_dir_all(&folder).unwrap();
-            std::fs::write(folder.join(PROGRAM), "made up").unwrap();
+            std::fs::write(folder.join(Product::NvRs.program()), "made up").unwrap();
         }
         machine.point(Channel::Rolling, Some("0.27.0"), Some("0.26.0"));
         machine
     }
 
     fn store(&self) -> PathBuf {
-        engine::store(&self.world.root().join("data"))
+        engine::store(&self.world.root().join("data"), Product::NvRs)
     }
 
     fn point(&self, channel: Channel, active: Option<&str>, previous: Option<&str>) {
@@ -119,6 +121,12 @@ impl Machine {
         )
     }
 
+    fn refused_as_invalid(&self, name: &str, request: Value) -> String {
+        let failure = self.go(name, request).unwrap_err();
+        assert_eq!(failure.kind, FailureKind::Invalid, "{failure}");
+        failure.summary
+    }
+
     /// Why the job is refused, with nothing changed.
     fn refused(&self, name: &str, request: Value) -> String {
         let before = self.state();
@@ -138,7 +146,9 @@ fn ended<T>(outcome: Outcome<T, Failure>) -> Result<T, Failure> {
 }
 
 fn archive() -> Vec<u8> {
-    ZipBuilder::new().file(PROGRAM, b"made up").bytes()
+    ZipBuilder::new()
+        .file(Product::NvRs.program(), b"made up")
+        .bytes()
 }
 
 /// The list of releases: a development build of 0.28.0, and 0.27.0 and 0.25.0 for players.
@@ -440,4 +450,90 @@ fn a_stopped_update_is_no_failure() {
     cancel.cancel();
     let outcome = machine.job(UPDATE).run(json!({}), &mut NoProgress, &cancel);
     assert_eq!(outcome, Outcome::Cancelled);
+}
+
+/// The CRC-32 of `data` (IEEE 802.3), as gzip stores it.
+fn crc32(data: &[u8]) -> u32 {
+    let mut crc = 0xFFFF_FFFF_u32;
+    for &b in data {
+        crc ^= u32::from(b);
+        for _ in 0..8 {
+            crc = if crc & 1 != 0 {
+                (crc >> 1) ^ 0xEDB8_8320
+            } else {
+                crc >> 1
+            };
+        }
+    }
+    !crc
+}
+
+/// Gzip `data` with stored (uncompressed) deflate blocks; no compression crate is needed.
+fn gz(data: &[u8]) -> Vec<u8> {
+    let mut out = vec![0x1f, 0x8b, 0x08, 0x00, 0, 0, 0, 0, 0, 0x03];
+    let mut chunks = data.chunks(65_535).peekable();
+    while let Some(chunk) = chunks.next() {
+        let last = chunks.peek().is_none();
+        out.push(u8::from(last));
+        let len = u16::try_from(chunk.len()).expect("chunks are at most 65535 bytes");
+        out.extend_from_slice(&len.to_le_bytes());
+        out.extend_from_slice(&(!len).to_le_bytes());
+        out.extend_from_slice(chunk);
+    }
+    out.extend_from_slice(&crc32(data).to_le_bytes());
+    let size = u32::try_from(data.len()).expect("test data is small");
+    out.extend_from_slice(&size.to_le_bytes());
+    out
+}
+
+/// The archive of a release of nvengine: one folder, with the program and its texts. On Linux the package is a
+/// `.tar.gz` (`.github/scripts/packaging-names.js`).
+fn nvengine_archive() -> Vec<u8> {
+    let tar = TarBuilder::new()
+        .dir("nvengine-1.2.3-linux-x86_64/")
+        .file("nvengine-1.2.3-linux-x86_64/nvengine", b"made up")
+        .file("nvengine-1.2.3-linux-x86_64/LICENSE.txt", b"licence")
+        .bytes();
+    gz(&tar)
+}
+
+#[test]
+fn engine_install_gets_nvengine_and_leaves_nv_rs_as_it_is() {
+    let name = "nvengine-1.2.3-linux-x86_64.tar.gz";
+    let tag = "nvengine-v1.2.3";
+    let repo = "JorisJonkers-dev/rauls-toolbox";
+    let list = || {
+        let asset = |name: &str| json!({"name": name, "browser_download_url": format!("https://github.com/{repo}/releases/download/{tag}/{name}")});
+        let all = json!([
+            {"tag_name": "raul-v9.0.0"},
+            {"tag_name": tag, "assets": [asset(name), asset("SHA256SUMS-linux")]},
+        ]);
+        Step::file(all.to_string())
+    };
+    let sums = Step::file(format!("{}  {name}\n", Sha256::of(&nvengine_archive())));
+    let mut machine = Machine::new([list(), list(), sums, Step::file(nvengine_archive())]);
+    let engine = Arc::new(MadeUp::new("nvengine"));
+    machine.world.env.engines = Some(Arc::new(Always(engine)));
+    let before = machine.state();
+    let why = machine.refused_as_invalid("install", json!({"engine": "nv-rs"}));
+    assert!(why.contains("only nvengine"), "{why}");
+    let plan = machine
+        .plan("install", json!({"engine": "nvengine"}))
+        .unwrap();
+    assert_eq!(
+        plan.changes,
+        ["download nvengine 1.2.3, check it against its checksum, and use it"]
+    );
+    let done = machine.apply("install", plan).unwrap();
+    assert_eq!(done.value["downloaded"], true);
+    let data = machine.world.root().join("data");
+    let program = engine::nvengine_program(&data);
+    assert_eq!(
+        program,
+        engine::store(&data, Product::NvEngine)
+            .join("1.2.3")
+            .join("nvengine")
+    );
+    assert!(program.is_file());
+    assert_eq!(machine.state(), before, "nv-rs is not touched");
 }

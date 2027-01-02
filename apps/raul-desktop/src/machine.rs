@@ -10,6 +10,24 @@ mod seams;
 
 pub use seams::programs_ended;
 
+/// Ends an update that was cut off, or confirms or takes back a new one, as `raul` does at its start. A power cut
+/// during the exchange can leave only the window to start.
+pub fn settle_update() {
+    use raul_core::selfupdate::Running;
+    use raul_core::selfupdate::install::Startup;
+
+    match Running::this_program(raul_core::build_info::VERSION).settle() {
+        Ok(Startup::Nothing | Startup::Confirmed) => {}
+        Ok(Startup::Recovered) => {
+            tracing::warn!("an update that was interrupted is undone; start Raul again");
+        }
+        Ok(Startup::RolledBack(why)) => {
+            tracing::warn!("the update did not work and is taken back; start Raul again. {why}");
+        }
+        Err(error) => tracing::warn!("an update could not be settled: {error}"),
+    }
+}
+
 /// What the settings say now, with the seams filled in.
 #[must_use]
 pub fn env() -> Env {

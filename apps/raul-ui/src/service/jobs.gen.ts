@@ -685,6 +685,27 @@ export interface EngineChannelOutcome {
   old: EngineChannelOutcomeEngineChannel
 }
 
+/** An engine, by the name a person types. */
+export type EngineInstallRequestEngineName = 'nvengine' | 'nv-rs' | 'original'
+
+/** What `engine install` is asked. */
+export interface EngineInstallRequest {
+  /** The engine to get: `nvengine`. nv-rs comes with `engine update`. */
+  engine: EngineInstallRequestEngineName
+  /** The version to get, such as 0.2.0. Without it, the newest release. */
+  to?: string | null
+}
+
+/** What `engine install` did. */
+export interface EngineInstallOutcome {
+  /** The version that was used before. */
+  before?: string | null
+  /** Whether it was downloaded. It was not when it was here already. */
+  downloaded: boolean
+  /** The version of nvengine that is used now. */
+  version: string
+}
+
 /** What `engine remove` is asked. */
 export interface EngineRemoveRequest {
   /** The version to remove, such as 0.27.0. */
@@ -751,7 +772,7 @@ export type EngineStatusOutcomeEngineName = 'nvengine' | 'nv-rs' | 'original'
 export interface EngineStatusOutcomeEngineOffer {
   /** What it is. */
   build: EngineStatusOutcomeEngineBuild
-  /** What is new in it, one line for each change. */
+  /** What is new in it, one line for each change, from the manifest of the nv-rs release. Only nv-rs is offered here; `engine install` of nvengine shows no notes yet. */
   notes: string[]
   /** Its version. */
   version: string
@@ -7727,7 +7748,7 @@ export interface UpdateCheckOutcome {
 export interface UpdateDownloadRequest {
   /** Get the release of --tag also when it is older than the version you have. */
   allow_older?: boolean
-  /** The release to get, such as v0.6.0. Without it, the newest one. */
+  /** The release to get, such as 0.6.0. Without it, the newest one. */
   tag?: string | null
 }
 
@@ -7995,6 +8016,7 @@ export interface JobTypes {
   config_unset: { request: ConfigUnsetRequest; outcome: ConfigUnsetOutcome }
   doctor: { request: DoctorRequest; outcome: DoctorOutcome }
   engine_channel: { request: EngineChannelRequest; outcome: EngineChannelOutcome }
+  engine_install: { request: EngineInstallRequest; outcome: EngineInstallOutcome }
   engine_remove: { request: EngineRemoveRequest; outcome: EngineRemoveOutcome }
   engine_rollback: { request: EngineRollbackRequest; outcome: EngineRollbackOutcome }
   engine_status: { request: EngineStatusRequest; outcome: EngineStatusOutcome }

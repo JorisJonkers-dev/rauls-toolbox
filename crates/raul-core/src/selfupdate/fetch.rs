@@ -96,6 +96,49 @@ fn fetched(
     Ok(into)
 }
 
+/// How many releases one page of a release list holds.
+pub const PER_PAGE: usize = 50;
+
+/// The most pages of a release list that are read: 500 releases.
+pub const MAX_PAGES: usize = 10;
+
+/// The release list at `url` (an address that ends in `?per_page=<PER_PAGE>`), read page by page until `found` says
+/// that a page holds what is looked for, the list ends, or [`MAX_PAGES`] pages are read. Gives every release read, as
+/// one list. The releases of all products share a list, so the newest page may hold none of the product asked for.
+///
+/// # Errors
+/// As [`text`], for every page. A later page that is no list is an error; a first one is given as it is.
+pub fn release_pages(
+    fetcher: &dyn Fetcher,
+    url: &str,
+    limit: u64,
+    found: &dyn Fn(&str) -> bool,
+) -> Result<String, Error> {
+    let mut all: Vec<serde_json::Value> = Vec::new();
+    for page in 1..=MAX_PAGES {
+        let address = if page == 1 {
+            url.to_owned()
+        } else {
+            format!("{url}&page={page}")
+        };
+        let body = text(fetcher, &address, limit)?;
+        let Ok(releases) = serde_json::from_str::<Vec<serde_json::Value>>(&body) else {
+            if page == 1 {
+                return Ok(body);
+            }
+            return Err(Error::Fetch(
+                "the release page gave an answer that could not be read".to_owned(),
+            ));
+        };
+        let last = releases.len() < PER_PAGE;
+        all.extend(releases);
+        if last || found(&body) {
+            break;
+        }
+    }
+    serde_json::to_string(&all).map_err(|e| Error::Fetch(e.to_string()))
+}
+
 /// The description of the release tagged `tag`, fetched into `work`.
 ///
 /// # Errors
@@ -154,8 +197,8 @@ mod tests {
     #[test]
     fn the_release_address_is_the_repositorys_tag_page() {
         assert_eq!(
-            release_url("v1.2.3"),
-            "https://api.github.com/repos/JorisJonkers-dev/rauls-trusty-toolbox/releases/tags/v1.2.3"
+            release_url("raul-v1.2.3"),
+            "https://api.github.com/repos/JorisJonkers-dev/rauls-toolbox/releases/tags/raul-v1.2.3"
         );
     }
 

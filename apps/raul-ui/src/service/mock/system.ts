@@ -150,7 +150,7 @@ export function systemReads(world: World): Scripts {
             {
               engine: 'nvengine',
               ready: false,
-              note: 'it is not installed: it has no release yet',
+              note: 'it is not installed; `raul engine install nvengine` gets it',
             },
           ] as const).map((one) => ({ ...one, chosen: one.engine === at.engine })),
           nv_rs: versionsOf(world, !!request.check),
@@ -273,7 +273,7 @@ export function systemChanges(world: World): Changes {
           : [
               `play the Instance \`${at.name}\` with \`${engine}\` instead of \`${before}\``,
               ...engine === 'nvengine'
-                ? ['`nvengine` is not ready: it is not installed: it has no release yet']
+                ? ['`nvengine` is not ready: it is not installed; `raul engine install nvengine` gets it']
                 : [],
             ],
         make: () => {

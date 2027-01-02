@@ -50,7 +50,7 @@ pub struct UpdateRequest {}
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub struct UpdateDownloadRequest {
-    /// The release to get, such as v0.6.0. Without it, the newest one.
+    /// The release to get, such as 0.6.0. Without it, the newest one.
     pub tag: Option<String>,
     /// Get the release of --tag also when it is older than the version you have.
     pub allow_older: bool,
@@ -91,6 +91,9 @@ pub struct UpdateChecked {
     pub compared: bool,
     /// Every release that is newer, the newest first.
     pub newer: Vec<NewRelease>,
+    /// Why this copy cannot update itself, when it cannot; used only for the text, not in the JSON answer.
+    #[serde(skip)]
+    pub reason: Option<String>,
 }
 
 /// A release that is newer than this program.
@@ -208,8 +211,12 @@ impl UpdateChecked {
         let Some(newest) = self.newer.first() else {
             return format!("raul {} is the newest release", self.current);
         };
+        let how = self.reason.as_deref().map_or_else(
+            || "Get it with `raul update download`".to_owned(),
+            |why| lower(why).trim_end_matches('.').to_owned(),
+        );
         let mut lines = vec![format!(
-            "raul {} is out; you have {}. Get it with `raul update download`",
+            "raul {} is out; you have {}. {how}",
             newest.version, self.current
         )];
         for release in &self.newer {
@@ -356,7 +363,7 @@ impl Install {
     fn updatable(&self) -> Result<Layout, Failure> {
         match self.running.layout() {
             Layout::NotHere(reason) => Err(failure(&flow::Error::NotHere(reason.plain()))),
-            layout => Ok(layout),
+            layout @ Layout::Folder { .. } => Ok(layout),
         }
     }
 
@@ -369,6 +376,10 @@ impl Install {
 
     fn look(&self, env: &Env) -> Result<UpdateChecked, Failure> {
         let compared = self.is_release();
+        let reason = match self.running.layout() {
+            Layout::NotHere(r) => Some(r.plain().to_owned()),
+            Layout::Folder { .. } => None,
+        };
         Ok(UpdateChecked {
             current: self.current(),
             compared,
@@ -377,6 +388,7 @@ impl Install {
             } else {
                 Vec::new()
             },
+            reason,
         })
     }
 
@@ -404,7 +416,7 @@ impl Install {
         let tag = match &request.tag {
             Some(asked) => {
                 let tag = update::tag_of(asked).ok_or_else(|| {
-                    Failure::invalid("--tag takes the version of a release, such as v0.6.0")
+                    Failure::invalid("--tag takes the version of a release, such as 0.6.0")
                 })?;
                 if !request.allow_older && !update::is_newer(&tag, current) {
                     return Err(Failure::refused(format!(
@@ -425,7 +437,7 @@ impl Install {
             None => self
                 .releases(env)?
                 .first()
-                .map(|newest| format!("v{}", newest.version)),
+                .map(|newest| update::tag_of(&newest.version).unwrap_or_default()),
         };
         let changes = tag.iter().map(|tag| {
             format!(

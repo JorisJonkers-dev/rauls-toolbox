@@ -2,8 +2,9 @@
 
 Summary: look for a newer Raul release, download and verify it, install it with a check and a way back (`raul update`).
 
-`raul update` replaces the running install with a newer release from the project's GitHub Releases. Nothing is
-fetched until a command asks for it, and nothing that identifies you is sent.
+`raul update` replaces the running install with a newer release from the project's GitHub Releases
+(`JorisJonkers-dev/rauls-toolbox`, tags `raul-v<version>`). Nothing is fetched until a command asks for it, and
+nothing that identifies you is sent.
 
 ## State
 
@@ -15,7 +16,7 @@ A local development build, made from a checkout, is never updated: its commands 
 ```sh
 raul update check                         # every newer release, with what is new in it; reads the release list only
 raul update status                        # can this install update itself? what is downloaded or kept?
-raul update download                      # the newest release, or --tag v0.6.0; --allow-older for an older version
+raul update download                      # the newest release, or --tag 0.6.0; --allow-older for an older version
 raul update install                       # install what was downloaded, check it, go back if it fails
 raul update rollback                      # back to the version before the last update
 raul update auto on                       # the window's check at start; off until turned on
@@ -27,27 +28,36 @@ only shows. Every command takes `--json`. The window has all of them but `self-c
 
 ## What happens
 
-- `check` reads the release list and downloads nothing. `download` is the only command that downloads: it checks the files
-  against the release's checksums and gets them ready. An older version is refused unless `--allow-older`.
-- `install` puts the downloaded version in place, runs `update self-check` on it to see that it starts and works, and goes back
-  at once if it does not. `rollback` goes back to the version before the last update.
-- How an install updates depends on where the program is: a folder holding the program and its checksum list (tarball
-  or portable zip), an AppImage file, or a macOS app bundle. An install made by Nix or a system package manager, a folder
-  you cannot write to, or an installer is not updated by Raul and says why. On macOS, updates are downloaded from the release
-  page for now.
+- `check` reads the release list and downloads nothing. Only releases whose tag is `raul-v<version>` count; releases of
+  the engine (`nvengine-v<version>`), drafts and pre-releases are skipped. Both products share the list, so it is read
+  page by page (50 releases each) until a page holds a release of Raul, at most 10 pages.
+- `download` is the only command that downloads: it checks the files against the release's checksums and gets them
+  ready. An older version is refused unless `--allow-older`.
+- The package for this system is `raul-<version>-linux-x86_64.tar.gz`, `raul-<version>-windows-x86_64.zip` or
+  `raul-<version>-macos-universal.tar.gz`. It holds one folder with both programs, `raul` and `raul-desktop`, and
+  `INSTALLED-FILES.sha256`, the list of its files; a package with only one of the programs, or without the list, is
+  refused. The checksums of the packages are in `SHA256SUMS-linux`, `SHA256SUMS-windows` or `SHA256SUMS-macos`.
+- `install` puts the downloaded version in place, runs `update self-check` on the new `raul` to see that it starts and
+  works, and goes back at once if it does not. From the window it also asks the new `raul-desktop` for its version, to
+  see that it starts. `rollback` goes back to the version before the last update.
+- A copy is updated by Raul when it is a folder you can write to that has `INSTALLED-FILES.sha256` beside the programs:
+  the unpacked tarball or zip, on Linux, Windows and macOS. A copy made by the Windows installer or by `install.sh` has
+  no such list, and neither has a macOS app bundle or an AppImage. Those, installs by Nix or a system package manager,
+  and folders you cannot write to are not updated by Raul: it says why, naming the release page.
+- A power cut during the exchange of the files is ended by the next start of `raul` or of the window, whichever of the
+  two is there: the version before the update is put back.
 - A refused update command exits 2 with the reason, before anything is fetched. A download that does not match its checksums
   exits 3, and an update that did not stay exits 4. A mistyped command is a usage error.
-- After an update, the first command confirms the new version before it does anything else, or puts the old one back
+- After an update, the first command or the first start of the window confirms the new version before it does anything else, or puts the old one back
   when files are missing or changed. It says nothing when all is well. When something is wrong it says so on standard
   error and in the [run log](run-logs.md), and the command goes on.
-- An `AppImage` is updated only by the program that runs from it. A terminal that is an `AppImage` itself is not touched.
 - `self-check [--expect <version>]` is the check a new version runs on itself; it fails for another version than expected.
 - `auto on` or `auto off` changes one line of the window's settings, and `status` shows it. The window's check at start is off
   until turned on.
 
 ## Limits and known faults
 
-- Only release builds update, and the release page these commands ask is still that of the old Toolbox.
+- Only release builds update.
 - Two commands at the same moment, right after an update, can make the second one take the new version for one that did
   not finish starting. It then puts the old version back; install the update again.
 - Downloads use `curl` (7.67 or newer), over HTTPS only; without `curl` a fetch fails. When the network fails it is tried
