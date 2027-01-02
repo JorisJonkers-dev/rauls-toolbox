@@ -534,9 +534,12 @@ compiled all of them again, although the cache was there and its log said "Resto
 | 22:29 UTC, the name fits | 88 | 9 | 2 min 49 s | #930 |
 | 23:02 UTC, the name does not fit | 561 | 482 | 21 min 42 s | #925 |
 
-So each job that saves a cache ends with `.github/scripts/cache-age.sh`, which gives all files of the build folders the present
-time. It is one time for all of them, because Cargo builds a package again when something it depends on is newer. A cache that
-nothing changed for a week still has this fault once, until the next night.
+So each job that saves a cache which other runs read ends with `.github/scripts/cache-age.sh`. It gives all files of the
+build folders the present time, one time for all of them, because Cargo builds a package again when something it depends on is
+newer.
+
+One case is left. A cache whose name still fits is not saved again. So when no manifest and no lock file changes on `main` for a
+week, the next change finds old files and compiles everything, until the night after it is merged.
 
 ### A cache that was never saved
 

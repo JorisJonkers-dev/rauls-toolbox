@@ -6,8 +6,7 @@
 # PATH and sets WGPU_DX12_COMPILER=Dxc for the next steps. Nothing is downloaded. Bevy takes the compiler from that
 # variable (WgpuSettings::default in bevy_render), and wgpu-hal then loads the bare name dxcompiler.dll, which Windows
 # looks for in the folders of PATH too. When the SDK has no such pair, the job goes on with the old compiler (FXC) and
-# says so in one line. When the files are there and cannot be loaded, there is no driver to draw with, and drawn.sh
-# fails the job.
+# says so in one line. When the files are there and cannot be loaded, the tests that draw find no device and fail.
 #
 # The SDK folder is $DXC_SDK, by default the one of the runners of GitHub.
 set -euo pipefail

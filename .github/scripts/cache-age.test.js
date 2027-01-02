@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Runs cache-age.sh on made-up build folders, and looks at the jobs that save a Cargo cache.
+// Runs cache-age.sh on made-up build folders.
 
 'use strict';
 
