@@ -123,7 +123,7 @@ it('a backup that is kept stays when old ones go, and the question says that the
   await browser.click('button', 'Create backup')
   await yes('Create')
   await browser.click('button', 'Delete old backups')
-  await browser.shows('remove 1 backup of the Profile Demo profile for good', DIALOG)
+  await browser.shows('delete 1 backup of the Profile Demo profile for good', DIALOG)
   await browser.shows('There is no undo for this', DIALOG)
   await yes('Delete')
   await browser.shows('Pinned', '.ui-row')

@@ -239,7 +239,7 @@ export function backupChanges(world: World): Changes {
       const gone = kept.lists.filter((one) => !one.pinned && !one.mo2 && kept.lists.some((other) => day(other) === day(one) && other.at > one.at))
       const changes = gone.length
         ? [
-            `remove ${plural(gone.length, 'backup')} of the Profile \`${lists.name}\` for good: ${gone.map((one) => idOf(one.at)).join(', ')}`,
+            `delete ${plural(gone.length, 'backup')} of the Profile \`${lists.name}\` for good: ${gone.map((one) => idOf(one.at)).join(', ')}`,
             `${plural(kept.lists.length - gone.length, 'backup')} ${kept.lists.length - gone.length === 1
               ? 'is'
               : 'are'} kept`,

@@ -73,7 +73,7 @@ const STANDINGS = [
     files: [],
     verdict: 'works-in-part',
     words: 'works in part',
-    says: 'its textures and models are used like those of the game, and the last mod wins. This is expected: nobody has tried it with this engine yet',
+    says: 'its textures and models are used like those of the game, and the last mod wins. The engine draws their colours, and not yet their gloss, glow and reflections. This is expected: nobody has tried it with this engine yet',
     expected: true,
     source: 'https://example.org/sharp-walls',
   },
