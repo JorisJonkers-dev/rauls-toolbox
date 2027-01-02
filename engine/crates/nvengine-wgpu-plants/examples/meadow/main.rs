@@ -26,6 +26,7 @@ use nvengine_settings::SettingValue;
 use nvengine_testkit::places::Size;
 use nvengine_testkit::places::hills::height;
 use nvengine_wgpu_plants::{Field, PlantsPlugins};
+use nvengine_wgpu_screen::PassTimesPlugin;
 use nvengine_wgpu_screen::ScreenPlugins;
 
 const SIZE: [u32; 2] = [1600, 900];
@@ -107,7 +108,7 @@ fn draw(folder: &Path, words: &[String]) -> Result<(), Box<dyn Error>> {
         pixels: 512,
     };
     let mut made_up = MadeUp::new(SIZE, size, |app| {
-        app.add_plugins((LooksPlugins, ScreenPlugins, PlantsPlugins));
+        app.add_plugins((LooksPlugins, ScreenPlugins, PlantsPlugins, PassTimesPlugin));
     });
     made_up.plant(true);
     let text = |word: &str| SettingValue::Text(word.to_owned());

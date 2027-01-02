@@ -412,7 +412,21 @@ pub fn behind_a_wall() {
     lake.post(0.5, 0.0, 2.0, RED);
     // The lowest place in the picture is 2.2 m ahead.
     lake.wall(1.5, BLUE);
-    // The card says some frames later what it has seen.
+    let device = lake.0.sub_app(RenderApp).world().resource::<RenderDevice>();
+    let has_a_clock = device
+        .features()
+        .contains(WgpuFeatures::TIMESTAMP_QUERY | WgpuFeatures::TIMESTAMP_QUERY_INSIDE_ENCODERS)
+        && !cfg!(target_os = "macos");
+    // Seen once from beside the wall, so that the card has written a time down where it has a clock: without one
+    // the comparison below would hold two missing times and say nothing.
+    let beside = |lake: &mut Lake| {
+        let from = Vec3::new(0.0, 2.0, -2.0);
+        (0..10).fold(Vec::new(), |_, _| lake.picture(from, down()))
+    };
+    beside(&mut lake);
+    // The card says some frames later what it has seen, so the time of the last visible frame can still
+    // arrive in the first frames behind the wall: the time is read between two hidden phases, as `timed`
+    // does, and only what comes after is compared.
     let after_some_frames = |lake: &mut Lake, from: f32| {
         let from = Vec3::new(0.0, 2.0, from);
         (0..10).fold(Vec::new(), |_, _| lake.picture(from, down()))
@@ -421,6 +435,12 @@ pub fn behind_a_wall() {
     assert!(picture.iter().all(|pixel| pixel[..3] == [0, 0, 255]));
     assert_eq!(cameras(&mut lake.0), 1, "behind the wall");
     let last = newest(&lake);
+    if has_a_clock {
+        assert!(
+            last.is_some(),
+            "the mirror image has no time, although the card has a clock"
+        );
+    }
     after_some_frames(&mut lake, 0.0);
     assert_eq!(newest(&lake), last, "it takes no time");
 

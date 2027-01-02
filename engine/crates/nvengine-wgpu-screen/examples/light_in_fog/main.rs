@@ -193,6 +193,8 @@ impl Bench {
     fn new(size: [u32; 2]) -> Self {
         let made_up = MadeUp::new(size, &Street, |app| {
             looks(app);
+            // The example measures, so it asks the card for the times of its passes; a program of a player does not.
+            app.add_plugins(nvengine_wgpu_screen::PassTimesPlugin);
             if !app.is_plugin_added::<VolumetricFogPlugin>() {
                 app.add_plugins(VolumetricFogPlugin);
             }

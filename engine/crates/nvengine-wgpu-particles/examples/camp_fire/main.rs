@@ -33,6 +33,7 @@ use nvengine_render::place::{LampState, Place, SourceId, WindState};
 use nvengine_render_wgpu::adapter;
 use nvengine_settings::SettingValue;
 use nvengine_wgpu_particles::{Drawn, ParticlesPlugins};
+use nvengine_wgpu_screen::PassTimesPlugin;
 
 const SIZE: [u32; 2] = [1600, 900];
 
@@ -119,7 +120,8 @@ fn draw(folder: &Path, words: &[String]) -> Result<(), Box<dyn Error>> {
     std::fs::create_dir_all(folder)?;
     let mut made_up = MadeUp::new(SIZE, &Camp, |app| {
         looks(app);
-        app.add_plugins(ParticlesPlugins);
+        // The example measures, so it asks the card for the times of its passes.
+        app.add_plugins((ParticlesPlugins, PassTimesPlugin));
         bench::time(app);
     });
     let text = |word: &str| SettingValue::Text(word.to_owned());

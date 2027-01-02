@@ -21,6 +21,7 @@ use nvengine_render::place::{
 };
 use nvengine_render::{CameraState, CellId, LightState};
 use nvengine_settings::{SettingValue, Settings};
+use nvengine_wgpu_screen::PassTimesPlugin;
 use nvengine_wgpu_screen::ScreenPlugins;
 use nvengine_wgpu_seam::alone::{self, SIDE};
 use nvengine_wgpu_water::WaterPlugins;
@@ -88,10 +89,11 @@ impl Lake {
         Self::beside(|_| ())
     }
 
-    /// The same with what measures the times of the graphics card.
+    /// The same with what measures the times of the graphics card. It asks the card for them: nothing is written down
+    /// unless a program does.
     pub fn measured() -> Self {
         Self::beside(|app| {
-            app.add_plugins((LooksPlugins, ScreenPlugins));
+            app.add_plugins((LooksPlugins, ScreenPlugins, PassTimesPlugin));
         })
     }
 

@@ -14,7 +14,8 @@ a world that code makes up.
 
 The two looks, the four steps of quality, the key that compares them and the clock for each effect are
 there, and every program of the engine that plays a game has them. The first screen of the launcher
-draws a picture but has no page of settings, so it has none of it: nobody can open one there. No
+draws its picture with them too, but nobody can choose there: it has no page of settings, and the key
+that compares the looks acts only while playing. No
 effect is, so today both looks
 show the same picture. That is why this page has no picture of the two side by side: it comes with the
 first effects.
@@ -39,8 +40,9 @@ too. They are counted anew with every change.
 
 ## How to use it
 
-Every program of the engine that plays a game has the two looks; a program without one has none of it,
-and so does the first screen of the launcher, which has no page of settings. Two
+Every program of the engine that plays a game has the two looks, and so does the first screen of the
+launcher, whose program draws a picture; a program without one has none of it. On the first screen
+nobody can choose: it has no page of settings, and the key acts only while playing. Two
 settings choose the picture:
 
 | Setting | Values | Default | A new value counts |

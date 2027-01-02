@@ -123,9 +123,6 @@ pub fn the_key_shows_the_other_look_and_changes_no_setting() {
     let mut hands = started(&saltwell(SMALL, Village::MORNING, home.path()), true);
     let mine = Picture::of(&mut hands.app);
     let where_i_am = *hands.app.world().resource::<CameraState>();
-    // How far the world alone moves the picture: it goes on in every frame, also without a key.
-    hands.waits(4);
-    let moved = how_far(&mine, &Picture::of(&mut hands.app));
 
     holds(&mut hands, KeyCode::F8);
     assert_eq!(
@@ -166,11 +163,25 @@ pub fn the_key_shows_the_other_look_and_changes_no_setting() {
         "the key changed no pixel after it was pressed again"
     );
     let returned = how_far(&back, &mine);
+    let settings = hands.app.world().resource::<Settings>();
+    assert_eq!(settings.get(LOOK), Look::Original.name());
+    assert!(!hands.app.world().resource::<LoadingScreen>().is_there());
+
+    // The world alone moves the picture while the keys are pressed: it goes on in every frame, also without
+    // a key, and after some frames it comes to rest. A second game, begun just the same but without any
+    // key, says how far the world moves it over the same number of frames at the same age of the world:
+    // what the keys leave over and above that is what they changed.
+    let without = TempDir::new("looks-key-without-any");
+    let mut still = started(&saltwell(SMALL, Village::MORNING, without.path()), true);
+    let first = Picture::of(&mut still.app);
+    still.waits(2);
+    let _ = Picture::of(&mut still.app);
+    still.waits_for_files();
+    still.waits(2);
+    let last = Picture::of(&mut still.app);
+    let moved = how_far(&first, &last);
     assert!(
         returned <= moved * 2.0,
         "the picture after the second key is {returned} numbers from the first one, but the world moves it only {moved}"
     );
-    let settings = hands.app.world().resource::<Settings>();
-    assert_eq!(settings.get(LOOK), Look::Original.name());
-    assert!(!hands.app.world().resource::<LoadingScreen>().is_there());
 }
