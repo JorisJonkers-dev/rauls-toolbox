@@ -200,8 +200,7 @@ impl Hull {
             if dot(one, other) < SHARP {
                 let along = less(ends[1], ends[0]);
                 let [one, other] = [cross(along, one), cross(other, along)];
-                // Both cross products are as long as the edge, so the sum needs no shortening.
-                let out = [0, 1, 2].map(|axis| one[axis] + other[axis]);
+                let out = [0, 1, 2].map(|axis| one[axis] / long(one) + other[axis] / long(other));
                 sides.push(up_to(out.map(|part| part / long(out)), true));
             }
         }

@@ -444,43 +444,28 @@ pub(crate) fn paper(task: &Task) -> Surface {
 mod tests {
     use super::*;
 
+    /// How often an ink comes back in one turn around a place, so far from it: once for each petal.
+    fn petals(ink: usize, middle: [f32; 2], far: f32) -> usize {
+        const STEPS: usize = 160;
+        let is_printed = |n: usize| {
+            // Half a step further, so that no place is on the line between two petals.
+            let angle = (n as f32 + 0.5) / STEPS as f32 * std::f32::consts::TAU;
+            let inks = print(middle[0] + far * angle.cos(), middle[1] + far * angle.sin());
+            assert!(
+                inks.iter().all(|ink| (0.0..=1.0).contains(ink)),
+                "{inks:?} at {angle}"
+            );
+            inks[ink] > 0.5
+        };
+        (0..STEPS)
+            .filter(|&n| is_printed(n) && !is_printed((n + STEPS - 1) % STEPS))
+            .count()
+    }
+
     #[test]
     fn a_flower_has_eight_petals_and_the_inks_stay_between_nought_and_one() {
-        // Around the large red flower at (0.5, 0), the red ink comes and goes with the angle:
-        // eight petals, so eight maxima and eight minima in one turn.
-        let far = 0.09;
-        let mut reds = Vec::new();
-        for n in 0..32 {
-            let angle = n as f32 / 32.0 * std::f32::consts::TAU;
-            let u = 0.5 + far * angle.cos();
-            let v = far * angle.sin();
-            let [green, red] = print(u, v);
-            assert!(
-                (0.0..=1.0).contains(&green) && (0.0..=1.0).contains(&red),
-                "ink out of range at angle {angle}: {green}, {red}"
-            );
-            reds.push(red);
-        }
-        let min = reds.iter().copied().fold(f32::INFINITY, f32::min);
-        let max = reds.iter().copied().fold(f32::NEG_INFINITY, f32::max);
-        assert!(
-            max - min > 0.1,
-            "the flower is round, not eight petals: min {min}, max {max}"
-        );
-        // The same at the green flower at (0, 0.25): the green ink varies with the angle.
-        let far = 0.02;
-        let mut greens = Vec::new();
-        for n in 0..32 {
-            let angle = n as f32 / 32.0 * std::f32::consts::TAU;
-            let u = far * angle.cos();
-            let v = 0.25 + far * angle.sin();
-            greens.push(print(u, v)[0]);
-        }
-        let min = greens.iter().copied().fold(f32::INFINITY, f32::min);
-        let max = greens.iter().copied().fold(f32::NEG_INFINITY, f32::max);
-        assert!(
-            max - min > 0.05,
-            "the green flower is round: min {min}, max {max}"
-        );
+        // The large red flower and the small green one, each at two thirds of its size.
+        assert_eq!(petals(1, [0.5, 0.0], 0.09), 8);
+        assert_eq!(petals(0, [0.0, 0.25], 0.02), 8);
     }
 }
