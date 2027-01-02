@@ -226,11 +226,59 @@ it('what a stranger writes in a title or in notes is text', async () => {
   assert.doesNotMatch(page, /<b>This is text/)
 })
 
-it('the newest release of a product is open, with its files', async () => {
+it('the newest release for each system is shown, with its files, and says the packages are not signed', async () => {
   const page = await draw(DownloadPage, example)
-  assert.equal(page.match(/<details[^>]* open/g)?.length, 1)
-  assert.match(page, /raul-linux\.tar\.gz<\/a> <span class="s-quiet">12\.3 MB/)
-  assert.match(page, /This release has no file to download\./)
+  /* each system has its own section with the newest release that has files for it */
+  assert.match(page, /<h2>Raul<\/h2>/)
+  assert.match(page, /<h3>Linux<\/h3>/)
+  assert.match(page, /<h3>Windows<\/h3>/)
+  assert.match(page, /<h3>macOS<\/h3>/)
+  /* a product without a file has no section */
+  assert.doesNotMatch(page, /<h2>Engine<\/h2>/)
+  /* the files carry the names packaging-names.js makes */
+  assert.match(page, /raul-0\.2\.0-rc\.1-linux-x86_64\.tar\.gz<\/a> <span class="s-quiet">12\.3 MB/)
+  assert.match(page, /raul-0\.2\.0-rc\.1-windows-x86_64\.zip<\/a>/)
+  assert.match(page, /raul-0\.2\.0-rc\.1-windows-x86_64\.exe<\/a>/)
+  assert.match(page, /raul-0\.2\.0-rc\.1-macos-universal\.tar\.gz<\/a>/)
+  /* the checksum list of a system is shown beside its files, with how to check a download */
+  assert.match(page, /SHA256SUMS-linux<\/a>/)
+  assert.match(page, /sha256sum --check --ignore-missing SHA256SUMS-linux/)
+  /* the page says the packages are not signed yet */
+  assert.match(page, /not signed yet/)
+  /* the older release is folded away */
+  assert.match(page, /Older releases/)
+  assert.match(page, /Raul 0\.1\.0/)
+})
+
+it('both products are shown, Raul first, also when the engine has the newer release', async () => {
+  const release = (product: string, tag: string, date: string, names: string[]): SiteData['releases'][number] => ({
+    tag,
+    title: tag,
+    product,
+    prerelease: false,
+    date,
+    notes: [],
+    files: names.map((name) => ({ name, bytes: 1, url: `https://example.test/${name}` })),
+  })
+  const page = await draw(DownloadPage, {
+    ...nothing,
+    releases: [
+      release('engine', 'nvengine-v0.3.0', '2026-03-01', ['nvengine-0.3.0-linux-x86_64.tar.gz', 'SHA256SUMS-linux']),
+      release('raul', 'raul-v0.2.0', '2026-02-01', ['raul-0.2.0-linux-x86_64.tar.gz', 'SHA256SUMS-linux']),
+      release('raul', 'raul-v0.1.0', '2026-01-01', ['raul-0.1.0-linux-x86_64.tar.gz']),
+    ],
+  })
+  const at = (words: string): number => {
+    const place = page.indexOf(words)
+    assert.ok(place > 0, words)
+    return place
+  }
+  assert.ok(at('<h2>Raul</h2>') < at('raul-0.2.0-linux-x86_64.tar.gz</a>'))
+  assert.ok(at('raul-0.2.0-linux-x86_64.tar.gz</a>') < at('<h2>Engine</h2>'))
+  assert.ok(at('<h2>Engine</h2>') < at('nvengine-0.3.0-linux-x86_64.tar.gz</a>'))
+  assert.equal(page.match(/Check a download against/g)?.length, 2)
+  /* only what is older than the newest of its own product is folded away */
+  assert.ok(at('Older releases') < at('raul-0.1.0-linux-x86_64.tar.gz</a>'))
 })
 
 it('the first page leads on, with and without data', async () => {

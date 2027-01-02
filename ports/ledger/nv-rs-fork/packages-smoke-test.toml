@@ -1,0 +1,11 @@
+id = "packages-smoke-test"
+source = "nv-rs-fork"
+upstream_path = ["scripts/fork/package/smoke-test.ps1", "packaging/linux/smoke-test.sh"]
+upstream_commit = "380a206382306eca7842423957e9df61a5cc4a7e"
+home = ".github/packaging/linux/smoke-test.sh"
+kind = "adapted"
+scan = "clear"
+license = "GPL-3.0-or-later"
+notices = ["LICENSE"]
+reason = "The idea of the smoke test: run the built program as a person gets it and check what it says, before anything is uploaded; here the checksum is checked, the archive is unpacked into an empty folder, the program in it says its version (raul and nvengine need no game data for that), and on Linux install.sh is run into a prefix and the installed program is run too"
+reviewed_by = "JorisJonkers-dev"

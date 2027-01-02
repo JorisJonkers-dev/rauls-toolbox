@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Ported-From: nv-rs-fork/packages-linux-files
+[Desktop Entry]
+Type=Application
+Version=1.5
+Name=Raul's Toolbox
+GenericName=Mod manager and launcher
+Comment=Manage and launch Fallout: New Vegas and Fallout 3
+Exec=raul-desktop
+Terminal=false
+Categories=Game;Utility;
+Keywords=Fallout;New Vegas;Fallout 3;mods;
+StartupWMClass=raul-desktop

@@ -1,0 +1,431 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Ported-From: nv-rs-fork/packages-workflow-structure
+# Ported-From: nv-rs-fork/packages-smoke-test
+# Ported-From: nv-rs-fork/packages-sha256sums
+# Ported-From: nv-rs-fork/packages-windows-installer
+# Ported-From: nv-rs-fork/packages-linux-files
+# Ported-From: nv-rs-fork/packages-macos-files
+#
+# One package per product, for Linux, Windows and macOS. `raul` holds both programs
+# (command line and window `raul-desktop`); `nvengine` the engine. The window is built
+# with plain cargo, as .github/actions/window does (no Tauri bundler).
+# Started by release.yml or by hand for a trial (tag empty: a trial of all).
+# Build jobs only read; a published build calls no cache action. Publish jobs attest and
+# upload, each with its own concurrency group. Packages are not signed yet.
+# The attestation is made in the publish jobs and not where the files are compiled: a build job
+# runs the build scripts of every dependency, which must not get a token that can attest. It says
+# that this run of this workflow, started on main, published these bytes. It does not say which
+# job compiled them, and the commit it names is that of main when the run started; the build and
+# publish jobs check out the commit of the tag.
+name: Packages
+on:
+  workflow_dispatch:
+    inputs:
+      product:
+        description: "The product to build. all builds both."
+        type: choice
+        options: [all, raul, nvengine]
+        default: all
+      tag:
+        description: "The release-please tag, for example raul-v0.1.0. Empty: a trial."
+        type: string
+        default: ""
+      publish:
+        description: "Upload to the GitHub release of the tag. False: artifacts for three days."
+        type: boolean
+        default: false
+
+permissions: {}
+# The two environment lines of .github/actions/setup; a published build sets only these.
+env:
+  CARGO_INCREMENTAL: 0
+  CARGO_TERM_COLOR: always
+jobs:
+  guard:
+    name: Guard the tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      products-json: ${{ steps.check.outputs.products-json }}
+      macos-targets-json: ${{ steps.check.outputs.macos-targets-json }}
+      tag: ${{ steps.check.outputs.tag }}
+      publish: ${{ steps.check.outputs.publish }}
+      trial: ${{ steps.check.outputs.trial }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: check
+        env:
+          INPUT_PRODUCT: ${{ inputs.product }}
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_PUBLISH: ${{ inputs.publish }}
+        run: .github/scripts/packaging-guard-release.sh
+
+  build-linux:
+    name: ${{ matrix.product }} (linux)
+    needs: guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        product: ${{ fromJSON(needs.guard.outputs.products-json) }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      PRODUCT: ${{ matrix.product }}
+      TAG: ${{ needs.guard.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ needs.guard.outputs.tag && format('refs/tags/{0}', needs.guard.outputs.tag) || github.ref }}
+      - if: matrix.product == 'raul'
+        name: The web view of Linux
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy --no-install-recommends libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev
+      - if: needs.guard.outputs.publish != 'true'
+        uses: ./.github/actions/setup
+        with:
+          cache-key: packages-${{ matrix.product }}
+          cache-save: "false"
+      - if: matrix.product == 'raul'
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          working_directory: apps/raul-ui
+          install_args: node pnpm
+          cache: ${{ needs.guard.outputs.publish != 'true' }}
+          cache_save: false
+      - name: The version
+        id: version
+        run: .github/scripts/packaging-version.sh "$PRODUCT" "$TAG"
+      - name: Build the programs
+        run: .github/packaging/build-program.sh "$PRODUCT" host "$RUNNER_TEMP/bin"
+      - name: Pack
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: .github/scripts/packaging-pack.sh "$PRODUCT" "$VERSION" linux x86_64 tar.gz "$RUNNER_TEMP/bin" "$RUNNER_TEMP/packages"
+      - name: Smoke test
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: .github/scripts/packaging-smoke.sh "$PRODUCT" "$VERSION" linux x86_64 "$RUNNER_TEMP/packages"
+      - name: Check the list as the publish job will
+        run: .github/scripts/packaging-check-upload.sh linux "$RUNNER_TEMP/packages"
+      - name: Keep the packages
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages-${{ matrix.product }}-linux
+          overwrite: true
+          path: |
+            ${{ runner.temp }}/packages/*.tar.gz
+            ${{ runner.temp }}/packages/SHA256SUMS-linux
+          retention-days: ${{ needs.guard.outputs.publish == 'true' && 30 || 3 }}
+          if-no-files-found: error
+
+  build-macos-targets:
+    name: ${{ matrix.product }} (macos, ${{ matrix.target }})
+    needs: guard
+    runs-on: macos-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.guard.outputs.macos-targets-json) }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      PRODUCT: ${{ matrix.product }}
+      TARGET: ${{ matrix.target }}
+      TAG: ${{ needs.guard.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ needs.guard.outputs.tag && format('refs/tags/{0}', needs.guard.outputs.tag) || github.ref }}
+      - if: needs.guard.outputs.publish != 'true'
+        uses: ./.github/actions/setup
+        with:
+          cache-key: packages-${{ matrix.product }}
+          cache-save: "false"
+      - if: matrix.product == 'raul'
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          working_directory: apps/raul-ui
+          install_args: node pnpm
+          cache: ${{ needs.guard.outputs.publish != 'true' }}
+          cache_save: false
+      # Also marks a tagged build as a release build, before anything is compiled.
+      - name: The version
+        run: .github/scripts/packaging-version.sh "$PRODUCT" "$TAG"
+      - name: Build the programs for this processor
+        run: |
+          rustup target add "$TARGET"
+          .github/packaging/build-program.sh "$PRODUCT" "$TARGET" "$RUNNER_TEMP/bin"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: macos-half-${{ matrix.product }}-${{ matrix.target }}
+          overwrite: true
+          path: ${{ runner.temp }}/bin/
+          retention-days: 3
+          if-no-files-found: error
+
+  build-macos:
+    name: ${{ matrix.product }} (macos)
+    needs: [guard, build-macos-targets]
+    runs-on: macos-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        product: ${{ fromJSON(needs.guard.outputs.products-json) }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      PRODUCT: ${{ matrix.product }}
+      TAG: ${{ needs.guard.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ needs.guard.outputs.tag && format('refs/tags/{0}', needs.guard.outputs.tag) || github.ref }}
+      - if: needs.guard.outputs.publish != 'true'
+        uses: ./.github/actions/setup
+        with:
+          cache-key: packages-${{ matrix.product }}
+          cache-save: "false"
+      - name: The version
+        id: version
+        run: .github/scripts/packaging-version.sh "$PRODUCT" "$TAG"
+      - name: Download the halves
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: macos-half-${{ matrix.product }}-*
+          path: ${{ runner.temp }}/halves
+      - name: Join with lipo
+        run: .github/scripts/packaging-lipo.sh "$PRODUCT" "$RUNNER_TEMP/halves" "$RUNNER_TEMP/bin"
+      - name: Pack
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: .github/scripts/packaging-pack.sh "$PRODUCT" "$VERSION" macos universal tar.gz "$RUNNER_TEMP/bin" "$RUNNER_TEMP/packages"
+      - name: Smoke test
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: .github/scripts/packaging-smoke.sh "$PRODUCT" "$VERSION" macos universal "$RUNNER_TEMP/packages"
+      - name: Check the list as the publish job will
+        run: .github/scripts/packaging-check-upload.sh macos "$RUNNER_TEMP/packages"
+      - name: Keep the packages
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages-${{ matrix.product }}-macos
+          overwrite: true
+          path: |
+            ${{ runner.temp }}/packages/*.tar.gz
+            ${{ runner.temp }}/packages/SHA256SUMS-macos
+          retention-days: ${{ needs.guard.outputs.publish == 'true' && 30 || 3 }}
+          if-no-files-found: error
+
+  build-windows:
+    name: ${{ matrix.product }} (windows)
+    needs: guard
+    runs-on: windows-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        product: ${{ fromJSON(needs.guard.outputs.products-json) }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      PRODUCT: ${{ matrix.product }}
+      TAG: ${{ needs.guard.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ needs.guard.outputs.tag && format('refs/tags/{0}', needs.guard.outputs.tag) || github.ref }}
+      - if: needs.guard.outputs.publish != 'true'
+        uses: ./.github/actions/setup
+        with:
+          cache-key: packages-${{ matrix.product }}
+          cache-save: "false"
+      - if: matrix.product == 'raul'
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          working_directory: apps/raul-ui
+          install_args: node pnpm
+          cache: ${{ needs.guard.outputs.publish != 'true' }}
+          cache_save: false
+      - name: The version
+        id: version
+        run: .github/scripts/packaging-version.sh "$PRODUCT" "$TAG"
+      - name: Build the programs
+        run: .github/packaging/build-program.sh "$PRODUCT" host "$RUNNER_TEMP/bin"
+      - name: Pack the zip
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: .github/scripts/packaging-pack.sh "$PRODUCT" "$VERSION" windows x86_64 zip "$RUNNER_TEMP/bin" "$RUNNER_TEMP/packages"
+      - name: Build the installer
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          $base = "$env:PRODUCT-$env:VERSION-windows-x86_64"
+          & "$env:GITHUB_WORKSPACE\.github\packaging\windows\build-installer.ps1" `
+            -Product $env:PRODUCT -Version $env:VERSION `
+            -Stage "$env:RUNNER_TEMP\packages\$base" -Out "$env:RUNNER_TEMP\packages"
+      - name: Smoke test
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          & "$env:GITHUB_WORKSPACE\.github\packaging\windows\install-test.ps1" `
+            -Product $env:PRODUCT -Version $env:VERSION -Packages "$env:RUNNER_TEMP\packages"
+      - name: Check the list as the publish job will
+        run: .github/scripts/packaging-check-upload.sh windows "$RUNNER_TEMP/packages"
+      - name: Keep the packages
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages-${{ matrix.product }}-windows
+          overwrite: true
+          path: |
+            ${{ runner.temp }}/packages/*.zip
+            ${{ runner.temp }}/packages/*.exe
+            ${{ runner.temp }}/packages/SHA256SUMS-windows
+          retention-days: ${{ needs.guard.outputs.publish == 'true' && 30 || 3 }}
+          if-no-files-found: error
+
+  publish-linux:
+    name: Publish Linux
+    needs: [guard, build-linux]
+    if: ${{ needs.guard.outputs.publish == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: release-upload-${{ needs.guard.outputs.tag }}-linux
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      TAG: ${{ needs.guard.outputs.tag }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ needs.guard.outputs.tag && format('refs/tags/{0}', needs.guard.outputs.tag) || github.ref }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: packages-*-linux
+          path: dist
+          merge-multiple: true
+      - name: Verify the checksums
+        run: .github/scripts/packaging-publish-verify.sh linux dist
+      - uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
+        with:
+          subject-path: dist/*
+      - name: Upload to the release
+        run: .github/scripts/packaging-upload.sh "$TAG" linux dist
+
+  publish-macos:
+    name: Publish macOS
+    needs: [guard, build-macos]
+    if: ${{ needs.guard.outputs.publish == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: release-upload-${{ needs.guard.outputs.tag }}-macos
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      TAG: ${{ needs.guard.outputs.tag }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ needs.guard.outputs.tag && format('refs/tags/{0}', needs.guard.outputs.tag) || github.ref }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: packages-*-macos
+          path: dist
+          merge-multiple: true
+      - name: Verify the checksums
+        run: .github/scripts/packaging-publish-verify.sh macos dist
+      - uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
+        with:
+          subject-path: dist/*
+      - name: Upload to the release
+        run: .github/scripts/packaging-upload.sh "$TAG" macos dist
+
+  publish-windows:
+    name: Publish Windows
+    needs: [guard, build-windows]
+    if: ${{ needs.guard.outputs.publish == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: release-upload-${{ needs.guard.outputs.tag }}-windows
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      TAG: ${{ needs.guard.outputs.tag }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ needs.guard.outputs.tag && format('refs/tags/{0}', needs.guard.outputs.tag) || github.ref }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: packages-*-windows
+          path: dist
+          merge-multiple: true
+      - name: Verify the checksums
+        run: .github/scripts/packaging-publish-verify.sh windows dist
+      - uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
+        with:
+          subject-path: dist/*
+      - name: Upload to the release
+        run: .github/scripts/packaging-upload.sh "$TAG" windows dist
+
+  # Start pages.yml on main after the publish jobs: the download page reads the public
+  # releases, and release.yml starts it before these files are there. Also when one failed.
+  pages:
+    needs: [guard, publish-linux, publish-macos, publish-windows]
+    if: ${{ always() && needs.guard.outputs.publish == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {actions: write}
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      REPO: ${{ github.repository }}
+    steps:
+      - run: gh workflow run pages.yml --ref main --repo "$REPO"
