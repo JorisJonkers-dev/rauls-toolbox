@@ -122,6 +122,8 @@ impl From<PhysicsEvent> for Event {
 pub struct Fixed {
     pub things: BTreeMap<u32, Vec<Thing>>,
     pub shut: BTreeSet<u32>,
+    /// The references that are switched off, by their numbers in the plugin.
+    pub off: BTreeSet<u32>,
     pub chairs: Vec<Chair>,
     /// How far an animation goes to the east and to the north, and by how much it turns, by its file.
     pub ways: BTreeMap<String, ([f32; 2], u16)>,
@@ -224,6 +226,10 @@ impl Around<Event> for Answers {
         let form = change.forms().get::<ReferenceForm>(reference)?;
         let (space, at) = (form.space?, form.position.xyz());
         Some(Spot { space, at })
+    }
+
+    fn is_on(&self, _: &Change<'_, Event>, reference: FormId) -> bool {
+        !self.0.off.iter().any(|off| id(0, *off) == reference)
     }
 
     fn holds(

@@ -50,6 +50,10 @@ pub trait Around<E>: Send + Sync {
     /// Where a reference is now, when it is in the world.
     fn spot(&self, change: &Change<'_, E>, reference: FormId) -> Option<Spot>;
 
+    /// Whether a reference is switched on. One that is switched off stands where it stood and is not drawn: claim C28 of
+    /// `specs/script/showoff-misc.md`. That nobody sits on it is claim C32 of `specs/actors/tasks-of-a-person.md`.
+    fn is_on(&self, change: &Change<'_, E>, reference: FormId) -> bool;
+
     /// Whether these conditions hold for a person, who is their subject: `nvsim_conditions::judge` with whoever answers the
     /// functions.
     ///

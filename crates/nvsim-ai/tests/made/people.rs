@@ -15,8 +15,11 @@ pub struct TaskSpec {
     pub place: Option<(i32, u32, i32)>,
 }
 
+pub const EAT: u8 = 3;
+pub const SLEEP: u8 = 4;
 pub const WANDER: u8 = 5;
 pub const TRAVEL: u8 = 6;
+pub const USE_ITEM_AT: u8 = 8;
 pub const PATROL: u8 = 13;
 
 impl Default for TaskSpec {

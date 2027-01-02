@@ -14,9 +14,11 @@ use crate::made::game::{
     BEHIND, Chair, Fixed, Game, HALL, KIND_OF_MARK, Order, RING, SITTING, SLEEPING, place, town,
 };
 use crate::made::people::{
-    PATROL, TRAVEL, TaskSpec, WANDER, condition, furniture, idle, linked, person,
+    EAT, PATROL, SLEEP, TRAVEL, TaskSpec, USE_ITEM_AT, WANDER, condition, furniture, idle, linked,
+    person,
 };
 use crate::numbers::{ARRIVED, CHOICE};
+use crate::task::{LeftOut, WhyNot};
 
 const ANN: u32 = 0x70;
 const BEN: u32 = 0x71;
@@ -389,4 +391,390 @@ fn on_a_patrol_somebody_sits_at_the_chair_where_he_waits() {
         game.seat(ANN).is_some()
     });
     assert!(sat, "he never sits at the chair where he waits");
+}
+
+const CID: u32 = 0x72;
+
+/// The tasks of the first person in [`village`] count from here, and those of each next person from sixteen above,
+/// so that no two records have one number.
+const FIRST_TASK: u32 = 0x90;
+
+/// A chair with three marks: one to each side and one behind it.
+fn wide() -> Chair {
+    Chair {
+        marks: vec![
+            (LEFT, [460.0, 200.0], 0x4000),
+            (RIGHT, [564.0, 200.0], 0xc000),
+            (LEFT, [512.0, 280.0], 0x4000),
+        ],
+        ..chair()
+    }
+}
+
+/// A game in which everybody has his own tasks and his own record. The tasks of the first person count from
+/// [`FIRST_TASK`], those of each next person from sixteen above, and his record is [`BASE`] plus his place in the
+/// list.
+fn village(people: &[(u32, Spot, &[TaskSpec])], fixed: Fixed, marks: u32) -> Game {
+    let mut records = poses();
+    let mut bodies = Vec::new();
+    for (number, (who, at, specs)) in people.iter().enumerate() {
+        let number = u32::try_from(number).unwrap();
+        let base = BASE + number;
+        let first = FIRST_TASK + 0x10 * number;
+        let list: Vec<u32> = (first..).take(specs.len()).collect();
+        for (spec, id) in specs.iter().zip(&list) {
+            records.push(spec.record(*id));
+        }
+        records.push(person(base, &list));
+        bodies.push((*who, base, *at));
+    }
+    records.push(furniture(SEAT, marks));
+    town(&bodies, &records, fixed)
+}
+
+/// The event that this task was chosen for somebody, with what was left out before it.
+fn chose(person: u32, task: u32, left_out: Vec<LeftOut>) -> AiEvent {
+    let event = chosen::Event {
+        person: id(0, person),
+        task: Some(id(0, task)),
+        left_out,
+    };
+    event.into()
+}
+
+/// The event that somebody gave up this task.
+fn gave_up_at(person: u32, task: u32, why: Why) -> AiEvent {
+    gave_up::Event {
+        person: id(0, person),
+        task: id(0, task),
+        why,
+    }
+    .into()
+}
+
+#[test]
+fn one_of_each_of_the_three_kinds_is_on_a_mark_after_the_first_tick() {
+    // One chair with three marks, and one person for each kind. Everybody is new, so everybody begins on the nearest
+    // free mark at once, and one mark is for one person.
+    let at = |x, y| place(HALL, x, y);
+    let people = [
+        (
+            ANN,
+            at(100.0, 100.0),
+            &[TaskSpec::new(EAT, (0, CHAIR, 0))][..],
+        ),
+        (
+            BEN,
+            at(900.0, 100.0),
+            &[TaskSpec::new(SLEEP, (0, CHAIR, 0))][..],
+        ),
+        (
+            CID,
+            at(100.0, 900.0),
+            &[TaskSpec::new(USE_ITEM_AT, (0, CHAIR, 0))][..],
+        ),
+    ];
+    let mut game = village(&people, fixed(wide()), 0x4000_0007);
+    let expected = [
+        chose(ANN, FIRST_TASK, Vec::new()),
+        sat_down(ANN, seat(0, LEFT)),
+        chose(BEN, FIRST_TASK + 0x10, Vec::new()),
+        sat_down(BEN, seat(1, RIGHT)),
+        chose(CID, FIRST_TASK + 0x20, Vec::new()),
+        sat_down(CID, seat(2, LEFT)),
+    ];
+    assert_eq!(game.tick(), expected);
+    assert_eq!(game.seat(ANN), Some(seat(0, LEFT)));
+    assert_eq!(game.seat(BEN), Some(seat(1, RIGHT)));
+    assert_eq!(game.seat(CID), Some(seat(2, LEFT)));
+}
+
+#[test]
+fn through_a_whole_day_each_of_the_three_kinds_keeps_its_hours() {
+    // ANN sleeps from 22 to 6, BEN eats at 12, and CID uses a thing at 9 and 10. Behind each task stands a wander
+    // where he is, so that somebody whose task is over gets up, the mark is free, and the next task begins.
+    let rest = TaskSpec::new(WANDER, (2, 0, 0));
+    let at = |x, y| place(HALL, x, y);
+    let people = [
+        (
+            ANN,
+            at(100.0, 100.0),
+            &[TaskSpec::new(SLEEP, (0, CHAIR, 0)).from(22, 8), rest][..],
+        ),
+        (
+            BEN,
+            at(900.0, 100.0),
+            &[TaskSpec::new(EAT, (0, CHAIR, 0)).from(12, 1), rest][..],
+        ),
+        (
+            CID,
+            at(100.0, 900.0),
+            &[TaskSpec::new(USE_ITEM_AT, (0, CHAIR, 0)).from(9, 2), rest][..],
+        ),
+    ];
+    let mut game = village(&people, fixed(wide()), 0x4000_0007);
+    // At midnight ANN is new and his hour is one of his, so he is on the mark at once. The others stand.
+    game.tick();
+    assert_eq!(game.seat(ANN), Some(seat(0, LEFT)));
+    assert_eq!((game.seat(BEN), game.seat(CID)), (None, None));
+    // At nine CID's task begins and ANN's hours are over.
+    game.tell(Order::Hour(9.0));
+    for _ in 0..CHOICE + 60 {
+        game.tick();
+    }
+    assert_eq!(game.seat(ANN), None, "he sits after his hours");
+    let sat = (0..2000).any(|_| {
+        game.tick();
+        game.seat(CID).is_some()
+    });
+    assert!(sat, "he never sits down at nine");
+    assert_eq!(game.seat(CID), Some(seat(2, LEFT)));
+    assert_eq!(game.seat(BEN), None);
+    // At twelve BEN eats, and CID's two hours are over.
+    game.tell(Order::Hour(12.0));
+    for _ in 0..CHOICE + 60 {
+        game.tick();
+    }
+    assert_eq!(game.seat(CID), None, "he sits after his hours");
+    let sat = (0..2000).any(|_| {
+        game.tick();
+        game.seat(BEN).is_some()
+    });
+    assert!(sat, "he never sits down at twelve");
+    assert_eq!(game.seat(BEN), Some(seat(1, RIGHT)));
+    // At thirteen BEN's hour is over, and nobody sits.
+    game.tell(Order::Hour(13.0));
+    for _ in 0..CHOICE + 60 {
+        game.tick();
+    }
+    assert_eq!(
+        (game.seat(ANN), game.seat(BEN), game.seat(CID)),
+        (None, None, None)
+    );
+    // At 22 ANN sleeps again, and at 6 the next morning his hours are over.
+    game.tell(Order::Hour(22.0));
+    let sat = (0..CHOICE + 60).any(|_| {
+        game.tick();
+        game.seat(ANN).is_some()
+    });
+    assert!(sat, "he never sits down at 22");
+    assert_eq!(game.seat(ANN), Some(seat(0, LEFT)));
+    game.tell(Order::Hour(6.0));
+    for _ in 0..CHOICE + 60 {
+        game.tick();
+    }
+    assert_eq!(game.seat(ANN), None, "he sits after his hours");
+}
+
+#[test]
+fn two_who_sleep_on_one_bed_and_the_second_takes_it_when_the_first_gets_up() {
+    // One mark, and bit 31 says that it is a bed. ANN sleeps at midnight for one hour, BEN at any time.
+    let bed = Chair {
+        marks: vec![(LEFT, [460.0, 200.0], 0x4000)],
+        ..chair()
+    };
+    let at = |x, y| place(HALL, x, y);
+    let people = [
+        (
+            ANN,
+            at(100.0, 100.0),
+            &[TaskSpec::new(SLEEP, (0, CHAIR, 0)).from(0, 1)][..],
+        ),
+        (
+            BEN,
+            at(900.0, 100.0),
+            &[TaskSpec::new(SLEEP, (0, CHAIR, 0))][..],
+        ),
+    ];
+    let mut game = village(&people, fixed(bed), 0x8000_0001);
+    // ANN is on the bed at once, and BEN gives up: the one mark is taken. The files have no pose for a bed, so he
+    // lies at the mark itself.
+    let lies = Seat {
+        lies: true,
+        pose: None,
+        ..seat(0, LEFT)
+    };
+    let why = Why::NoMark(id(0, CHAIR), WhyNoMark::Taken);
+    let expected = [
+        chose(ANN, FIRST_TASK, Vec::new()),
+        sat_down::Event {
+            person: id(0, ANN),
+            seat: lies,
+            left_out: Vec::new(),
+        }
+        .into(),
+        chose(BEN, FIRST_TASK + 0x10, Vec::new()),
+        gave_up_at(BEN, FIRST_TASK + 0x10, why),
+    ];
+    assert_eq!(game.tick(), expected);
+    assert_eq!(game.seat(ANN), Some(lies));
+    assert_eq!(game.seat(BEN), None);
+    // When his hour is over ANN gets up, and BEN walks to the bed and lies down on it.
+    game.tell(Order::Hour(1.0));
+    for _ in 0..CHOICE + 60 {
+        game.tick();
+    }
+    assert_eq!(game.seat(ANN), None, "he lies after his hour");
+    let sat = (0..2000).any(|_| {
+        game.tick();
+        game.seat(BEN).is_some()
+    });
+    assert!(sat, "he never lies down on the bed");
+    assert_eq!(game.seat(BEN), Some(lies));
+}
+
+#[test]
+fn whoever_is_on_a_mark_of_his_piece_is_there_after_a_load() {
+    let at = |x, y| place(HALL, x, y);
+    let people = [
+        (
+            ANN,
+            at(100.0, 100.0),
+            &[TaskSpec::new(EAT, (0, CHAIR, 0))][..],
+        ),
+        (
+            BEN,
+            at(900.0, 100.0),
+            &[TaskSpec::new(SLEEP, (0, CHAIR, 0))][..],
+        ),
+        (
+            CID,
+            at(100.0, 900.0),
+            &[TaskSpec::new(USE_ITEM_AT, (0, CHAIR, 0))][..],
+        ),
+    ];
+    let mut game = village(&people, fixed(wide()), 0x4000_0007);
+    for _ in 0..3 {
+        game.tick();
+    }
+    let mut loaded = game.saved_and_loaded();
+    assert_eq!(loaded.seat(ANN), game.seat(ANN));
+    assert_eq!(loaded.seat(BEN), game.seat(BEN));
+    assert_eq!(loaded.seat(CID), game.seat(CID));
+    for _ in 0..70 {
+        assert_eq!(game.tick(), loaded.tick());
+        assert_eq!(game.hash(), loaded.hash());
+    }
+}
+
+#[test]
+fn a_radius_of_two_hundred_does_not_keep_him_from_the_mark() {
+    // The radius makes no area around the piece for these kinds: claim C32 of `specs/actors/tasks-of-a-person.md`.
+    // ANN sits, is put far away, and walks back to the mark all the same.
+    let at = place(HALL, 100.0, 100.0);
+    let people = [(ANN, at, &[TaskSpec::new(SLEEP, (0, CHAIR, 200))][..])];
+    let mut game = village(&people, fixed(chair()), 0x4000_0003);
+    game.tick();
+    assert!(game.seat(ANN).is_some());
+    game.tell(Order::Put(ANN, place(HALL, 900.0, 900.0)));
+    // He looks round every five seconds, gets up, and walks back.
+    while game.seat(ANN).is_some() {
+        game.tick();
+        assert!(game.now() <= CHOICE + 2, "he sits in the air");
+    }
+    let sat = (0..2000).any(|_| {
+        game.tick();
+        game.seat(ANN).is_some()
+    });
+    assert!(sat, "he never comes back to the mark");
+    assert_eq!(game.seat(ANN), Some(seat(1, RIGHT)));
+}
+
+#[test]
+fn what_is_not_a_piece_is_left_out_with_its_reason() {
+    // Behind each task stands a wander where he is, and that one is taken.
+    let rest = TaskSpec::new(WANDER, (2, 0, 0));
+    let at = place(HALL, 100.0, 100.0);
+    let cases = [
+        // A Sleep whose place is where he stands.
+        (TaskSpec::new(SLEEP, (2, 0, 0)), WhyNot::NoFurniture),
+        // A Sleep that names a marker, which is no piece of furniture.
+        (TaskSpec::new(SLEEP, (0, RING[0], 0)), WhyNot::NoFurniture),
+        // A Sleep that looks for a bed by itself, and an Eat that looks for a seat and food: nobody knows the rule
+        // by which one is chosen, so the person stays where he is: claims C33 and the request `actor-task-wander`.
+        (TaskSpec::new(SLEEP, (4, 0, 200)), WhyNot::Place(4)),
+        (TaskSpec::new(EAT, (5, 0, 200)), WhyNot::Place(5)),
+    ];
+    for (task, why) in cases {
+        let people = [(ANN, at, &[task, rest][..])];
+        let mut game = village(&people, fixed(chair()), 0x4000_0003);
+        let left = LeftOut {
+            task: id(0, FIRST_TASK),
+            why,
+        };
+        assert_eq!(
+            game.tick(),
+            [chose(ANN, FIRST_TASK + 1, vec![left])],
+            "{why:?}"
+        );
+        assert_eq!(game.seat(ANN), None, "{why:?}");
+    }
+}
+
+#[test]
+fn a_sleep_whose_place_is_the_linked_reference_goes_to_the_piece() {
+    // The linked reference of ANN is the chair, and his task names no reference at all.
+    let mut ann = linked(placed(ANN, BASE, [0.0; 3]), CHAIR);
+    ann.sig = *b"ACHR";
+    let sleep = TaskSpec::new(SLEEP, (6, 0, 0)).record(FIRST_TASK);
+    let records: Vec<_> = [
+        sleep,
+        ann,
+        person(BASE, &[FIRST_TASK]),
+        furniture(SEAT, 0x4000_0003),
+    ]
+    .into_iter()
+    .chain(poses())
+    .collect();
+    let at = place(HALL, 100.0, 100.0);
+    let mut game = town(&[(ANN, BASE, at)], &records, fixed(chair()));
+    assert_eq!(
+        game.tick(),
+        [
+            chose(ANN, FIRST_TASK, Vec::new()),
+            sat_down(ANN, seat(0, LEFT))
+        ]
+    );
+    assert_eq!(game.seat(ANN), Some(seat(0, LEFT)));
+}
+
+#[test]
+fn a_piece_without_a_mark_is_told_for_these_kinds() {
+    let at = place(HALL, 100.0, 100.0);
+    let bare = Chair {
+        marks: Vec::new(),
+        ..chair()
+    };
+    for (piece, marks) in [(bare, 0x4000_0003), (chair(), 0x4000_0000)] {
+        let people = [(ANN, at, &[TaskSpec::new(SLEEP, (0, CHAIR, 0))][..])];
+        let mut game = village(&people, fixed(piece), marks);
+        let why = Why::NoMark(id(0, CHAIR), WhyNoMark::None);
+        assert_eq!(
+            game.tick(),
+            [
+                chose(ANN, FIRST_TASK, Vec::new()),
+                gave_up_at(ANN, FIRST_TASK, why),
+            ]
+        );
+        assert_eq!(game.seat(ANN), None);
+    }
+}
+
+#[test]
+fn a_piece_that_is_switched_off_is_left_out_with_that_reason() {
+    let rest = TaskSpec::new(WANDER, (2, 0, 0));
+    let at = place(HALL, 100.0, 100.0);
+    let people = [(ANN, at, &[TaskSpec::new(SLEEP, (0, CHAIR, 0)), rest][..])];
+    let with_off = Fixed {
+        off: [CHAIR].into(),
+        ..fixed(chair())
+    };
+    let mut game = village(&people, with_off, 0x4000_0003);
+    let left = LeftOut {
+        task: id(0, FIRST_TASK),
+        why: WhyNot::Nowhere,
+    };
+    assert_eq!(game.tick(), [chose(ANN, FIRST_TASK + 1, vec![left])]);
+    assert_eq!(game.seat(ANN), None);
+    assert!(stands_at(&game, ANN, at));
 }

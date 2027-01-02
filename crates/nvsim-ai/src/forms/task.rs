@@ -23,7 +23,8 @@ pub fn register(kinds: &mut FormKinds) {
 /// `nvdata-records`.
 ///
 /// Read and not used yet are the marks of a task (C15 to C18), its targets (C12), its second place, and the mark for a
-/// patrol that repeats (C26).
+/// patrol that repeats (C26). A task to eat, to sleep or to use something is done only at a piece of furniture, as
+/// claims C32 and C33 of the spec say; the decision is in `decide`.
 impl Form for Task {
     const KIND: FormKind = FormKind::new(*b"PACK");
 
@@ -34,8 +35,11 @@ impl Form for Task {
         let schedule = record.value(SCHEDULE)?;
         Ok(Self {
             kind: match kind {
+                3 => Kind::Eat,
+                4 => Kind::Sleep,
                 5 => Kind::Wander,
                 6 => Kind::Travel,
+                8 => Kind::UseItemAt,
                 13 => Kind::Patrol,
                 other => Kind::Other(u8::try_from(other).unwrap_or(u8::MAX)),
             },
@@ -139,10 +143,17 @@ mod tests {
             let (table, _) = table(&[spec.record(0x20)]);
             table.get::<Task>(id(0, 0x20)).unwrap().clone()
         };
-        let kinds = [5, 6, 13, 12, 0].map(|kind| task(kind, None).kind);
-        let expected = [Kind::Wander, Kind::Travel, Kind::Patrol];
-        assert_eq!(kinds[..3], expected);
-        assert_eq!(kinds[3..], [Kind::Other(12), Kind::Other(0)]);
+        let kinds = [3, 4, 5, 6, 8, 13, 12, 0].map(|kind| task(kind, None).kind);
+        let expected = [
+            Kind::Eat,
+            Kind::Sleep,
+            Kind::Wander,
+            Kind::Travel,
+            Kind::UseItemAt,
+            Kind::Patrol,
+        ];
+        assert_eq!(kinds[..6], expected);
+        assert_eq!(kinds[6..], [Kind::Other(12), Kind::Other(0)]);
         let near = |kind| task(6, Some((kind, 0x77, 0))).place.near;
         assert_eq!(
             [0, 1, 2, 3, 6].map(near),

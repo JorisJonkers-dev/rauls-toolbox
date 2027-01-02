@@ -24,10 +24,18 @@ pub struct Task {
 /// What a person does in a task: `[documented]`, claim C14 of `specs/actors/tasks-of-a-person.md`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
+    /// Eats at a place. A first version does it only at a piece of furniture: claims C32 and C33 of
+    /// `specs/actors/tasks-of-a-person.md`.
+    Eat,
+    /// Sleeps at a place. A first version does it only at a piece of furniture: the same claims.
+    Sleep,
     /// Walks about in a place, and stands in one that has no width.
     Wander,
     /// Goes to a place.
     Travel,
+    /// Uses something at a place. A first version does it only at a piece of furniture, and nothing is
+    /// held or used there yet: the same claims.
+    UseItemAt,
     /// Goes from marker to marker.
     Patrol,
     /// Nobody can do this yet. It is the number of the record.
@@ -88,7 +96,11 @@ pub enum WhyNot {
     Kind(u8),
     /// Nobody can find a place of this kind yet.
     Place(i64),
-    /// The reference that is its place is not there: its plugin is gone, or the person has no linked reference.
+    /// A task to eat, to sleep or to use something is taken only when its place is a piece of furniture,
+    /// and this one is not: claim C33 of `specs/actors/tasks-of-a-person.md`.
+    NoFurniture,
+    /// The reference that is its place is not there: its plugin is gone, the person has no linked reference,
+    /// or it is switched off.
     Nowhere,
     /// Nobody can say whether its conditions hold.
     Doubt(Doubt),
@@ -100,13 +112,14 @@ pub enum WhyNot {
 /// none holds, the person stands (claim C5, the same request).
 ///
 /// A task that nobody can do yet is left out by its name, and the next one is asked. A person then does something that comes
-/// later in his list, which is better than nothing and can be told apart from it.
+/// later in his list, which is better than nothing and can be told apart from it. `has_place` says why a task whose turn it
+/// was is not taken, when its place is nowhere or no piece of furniture.
 pub fn choose<'t>(
     list: &[FormId],
     task: impl Fn(FormId) -> Option<&'t Task>,
     clock: &Clock,
     mut holds: impl FnMut(&[Condition]) -> Result<bool, Doubt>,
-    has_place: impl Fn(&Task) -> bool,
+    has_place: impl Fn(&Task) -> Result<(), WhyNot>,
 ) -> Choice {
     let mut left_out = Vec::new();
     for &id in list {
@@ -119,10 +132,15 @@ pub fn choose<'t>(
                 Ok(true) => match (task.kind, task.place.near) {
                     (Kind::Other(kind), _) => WhyNot::Kind(kind),
                     (_, Near::Other(place)) => WhyNot::Place(place),
-                    _ if !has_place(task) => WhyNot::Nowhere,
                     _ => {
-                        let task = Some(id);
-                        return Choice { task, left_out };
+                        if let Err(why) = has_place(task) {
+                            why
+                        } else {
+                            return Choice {
+                                task: Some(id),
+                                left_out,
+                            };
+                        }
                     }
                 },
             },
@@ -172,12 +190,19 @@ mod tests {
             .chain(list.keys().copied())
             .collect();
         let holds = |_: &[Condition]| answers.next().expect("asked too often");
+        let has_place = |task: &Task| {
+            if matches!(task.place.near, Near::Reference(gone) if gone == id(0, 0x99)) {
+                Err(WhyNot::Nowhere)
+            } else {
+                Ok(())
+            }
+        };
         let choice = choose(
             &ids,
             |id| list.get(&id),
             &Clock::default(),
             holds,
-            |task| !matches!(task.place.near, Near::Reference(gone) if gone == id(0, 0x99)),
+            has_place,
         );
         assert_eq!(answers.next(), None, "asked too seldom");
         choice
@@ -232,5 +257,31 @@ mod tests {
         let tasks = [(2, task(Kind::Wander, Near::Here, 0))];
         assert_eq!(chosen(&tasks, &[Ok(false)]).task, None);
         assert_eq!(chosen(&[], &[]).task, None);
+    }
+
+    #[test]
+    fn a_task_whose_place_is_no_piece_of_furniture_is_left_out_with_that_reason() {
+        // A Sleep whose place is where he stands: has_place says why, and the next task is asked.
+        let tasks = [
+            (2, task(Kind::Sleep, Near::Here, 0)),
+            (3, task(Kind::Travel, Near::Here, 0)),
+        ];
+        let list = list(&tasks);
+        let mut answers = [Ok(true), Ok(true)].into_iter();
+        let holds = |_: &[Condition]| answers.next().expect("asked too often");
+        let has_place = |task: &Task| match task.kind {
+            Kind::Sleep => Err(WhyNot::NoFurniture),
+            _ => Ok(()),
+        };
+        let ids: Vec<_> = list.keys().copied().collect();
+        let choice = choose(
+            &ids,
+            |id| list.get(&id),
+            &Clock::default(),
+            holds,
+            has_place,
+        );
+        assert_eq!(choice.task, Some(id(0, 3)));
+        assert_eq!(choice.left_out, [left_out(2, WhyNot::NoFurniture)]);
     }
 }

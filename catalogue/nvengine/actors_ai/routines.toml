@@ -22,8 +22,9 @@ evidence = ["crates/nvsim-ai/src/schedule.rs#fn a_night_goes_on_after_midnight_a
 [[item]]
 id = "use_the_place"
 title = "Let characters use the chairs, beds and corners around them"
-status = "missing"
-notes = "First version. [documented] GECK wiki 'Bethsoft Tutorial NPC population' (a page on Fallout 3). [documented] GECK wiki 'Settings'."
+status = "partial"
+notes = "First version. [documented] GECK wiki 'Bethsoft Tutorial NPC population' (a page on Fallout 3). [documented] GECK wiki 'Settings'. [hypothesis] specs/actors/tasks-of-a-person.md C32, C33; the GECK wiki pages on the Use Item At package did not open, so these claims are hypotheses, with a request in specs/observations/actor-task-sleep-eat.md. Built: a task of the kind Use Item At whose place is a piece of furniture, named or linked, puts the person on a free mark of it, turned as the mark says and in the pose the tree of the plugins gives, at once when the cell loads, whatever the radius; one person to each mark; when the task ends he gets up and the mark is free; a piece that is switched off and a place that is no piece of furniture are left out, each with its reason. Not built: no item is held or used at the piece. No game uses it yet."
+evidence = ["crates/nvsim-ai/src/decide/furniture/tests.rs#fn one_of_each_of_the_three_kinds_is_on_a_mark_after_the_first_tick", "crates/nvsim-ai/src/decide/furniture/tests.rs#fn what_is_not_a_piece_is_left_out_with_its_reason", "crates/nvsim-ai/src/decide/furniture/tests.rs#fn a_piece_that_is_switched_off_is_left_out_with_that_reason", "crates/nvsim-game/src/on_places/tests.rs#fn each_of_the_three_kinds_is_on_the_mark_when_the_cell_loads", "crates/nvsim-game/src/on_places/tests.rs#fn a_task_whose_condition_no_longer_holds_lets_her_get_up"]
 
 [[item]]
 id = "patrol"
@@ -48,8 +49,9 @@ notes = "First version. [documented] crates/nvdata-records/layouts/fnv/pack.json
 [[item]]
 id = "eat_and_sleep"
 title = "Eat and sleep at set hours"
-status = "missing"
-notes = "First version. [documented] crates/nvdata-records/layouts/fnv/pack.json PKDT, PKED; specs/original-faults/engine-bugs-open.md C11."
+status = "partial"
+notes = "First version. [documented] crates/nvdata-records/layouts/fnv/pack.json PKDT, PKED; specs/original-faults/engine-bugs-open.md C11. [hypothesis] specs/actors/tasks-of-a-person.md C32, C33; the GECK wiki pages on the Sleep and Eat packages did not open, so these claims are hypotheses, with requests in specs/observations/actor-task-sleep-eat.md and specs/observations/actor-task-wander.md. Built: an Eat or a Sleep at set hours whose place is a piece of furniture, named or linked, puts the person on a free mark of it at once when the cell loads, whatever the radius, and keeps its hours through a whole day; when the task ends, by its hours or by a condition, he gets up, the mark is free and the next task begins; two people and one bed: the second gives up and takes the bed when the first gets up; the same after a save and a load. Not built: a Sleep that looks for a bed by itself and an Eat that looks for a seat and food are left out, because the rule by which one is chosen is unknown; no food is eaten and nobody is seen eating or sleeping. No game uses it yet."
+evidence = ["crates/nvsim-ai/src/decide/furniture/tests.rs#fn through_a_whole_day_each_of_the_three_kinds_keeps_its_hours", "crates/nvsim-ai/src/decide/furniture/tests.rs#fn two_who_sleep_on_one_bed_and_the_second_takes_it_when_the_first_gets_up", "crates/nvsim-ai/src/decide/furniture/tests.rs#fn whoever_is_on_a_mark_of_his_piece_is_there_after_a_load", "crates/nvsim-ai/src/decide/furniture/tests.rs#fn a_radius_of_two_hundred_does_not_keep_him_from_the_mark", "crates/nvsim-game/src/on_places/tests.rs#fn each_of_the_three_kinds_is_on_the_mark_after_a_save_and_a_load"]
 
 [[item]]
 id = "furniture"

@@ -12,12 +12,14 @@ use nvdata_testkit::plugin_file::{GroupSpec, PluginFile, RecordSpec};
 use nvsim_actors::commands::join;
 use nvsim_actors::rows::person::PersonRow;
 use nvsim_actors::{ActorCommand, CharacterId};
+use nvsim_ai::stores::tasks::TASKS;
 use nvsim_ai::{Act, SeatRow};
 use nvsim_core::{PeerId, Precision, Tick};
 use nvsim_testkit::looks::{GarmentSpec, garment};
 use nvsim_testkit::records::healthy;
 use nvsim_testkit::{CellSpec, Plugins, id, inner_cells};
-use nvsim_world::Space;
+use nvsim_world::commands::enable;
+use nvsim_world::{Space, WorldCommand};
 
 use super::*;
 use crate::Simulation;
@@ -179,8 +181,9 @@ fn idle(local: u32, previous: u32, path: &str, conditions: &[Vec<u8>]) -> Record
     conditions.iter().fold(record, with)
 }
 
-/// The room. The chair is twice as large as its model and turned by a quarter, and the pose has these conditions as well.
-fn game(more: &[Vec<u8>]) -> Simulation {
+/// The room. The chair is twice as large as its model and turned by a quarter, and the pose has these conditions as
+/// well. The task is of this kind, names the chair with this radius, and has these conditions besides.
+fn game_inner(kind: u8, radius: u32, more: &[Vec<u8>], task_more: &[Vec<u8>]) -> Simulation {
     let floor = [RecordSpec::new(b"RACE", RACE).sub(b"DATA", &[0; 36])];
     let seat = RecordSpec::new(b"FURN", SEAT)
         .sub(b"MODL", b"made\\chair.nif\0")
@@ -193,11 +196,14 @@ fn game(more: &[Vec<u8>]) -> Simulation {
         .sub(b"RNAM", &RACE.to_le_bytes())
         .sub(b"CNTO", &[SHIRT, 1].map(u32::to_le_bytes).concat())
         .sub(b"PKID", &TASK.to_le_bytes());
-    let place = [0_u32, CHAIR, 0].map(u32::to_le_bytes).concat();
-    let task = RecordSpec::new(b"PACK", TASK)
-        .sub(b"PKDT", &[0, 0, 0, 0, 6, 0, 0, 0, 0, 0, 0, 0])
+    let place = [0_u32, CHAIR, radius].map(u32::to_le_bytes).concat();
+    let mut task = RecordSpec::new(b"PACK", TASK)
+        .sub(b"PKDT", &[0, 0, 0, 0, kind, 0, 0, 0, 0, 0, 0, 0])
         .sub(b"PSDT", &[255, 255, 0, 255, 0, 0, 0, 0])
         .sub(b"PLDT", &place);
+    for condition in task_more {
+        task = task.sub(b"CTDA", condition);
+    }
     let rests = [&[condition(159, 0, 1.0)], more].concat();
     let poses = [
         idle(
@@ -231,6 +237,45 @@ fn game(more: &[Vec<u8>]) -> Simulation {
     }
     let plugin = plugin.group(inner_cells(vec![CellSpec::new(room(), things)]));
     simulation(&Plugins::from_files(&[("Base.esm", plugin)])).with_models(read)
+}
+
+/// The room with a journey to the chair, as the first tests have it.
+fn game(more: &[Vec<u8>]) -> Simulation {
+    game_inner(6, 0, more, &[])
+}
+
+/// The room with a task of this kind at the chair with this radius.
+fn game_with(kind: u8, radius: u32, more: &[Vec<u8>]) -> Simulation {
+    game_inner(kind, radius, more, &[])
+}
+
+/// The same after a player has come into the room.
+fn played_inner(kind: u8, radius: u32, more: &[Vec<u8>], task_more: &[Vec<u8>]) -> Simulation {
+    let mut game = game_inner(kind, radius, more, task_more);
+    comes_near(&mut game);
+    game.sim_mut().run(3, |_| {});
+    game
+}
+
+/// The same after a player has come into the room.
+fn played_with(kind: u8, radius: u32, more: &[Vec<u8>]) -> Simulation {
+    played_inner(kind, radius, more, &[])
+}
+
+/// The seat that the tests expect on the chair.
+fn on_the_chair() -> SeatRow {
+    let seat = Seat {
+        furniture: id(0, CHAIR),
+        mark: 0,
+        kind: 14,
+        lies: false,
+        act: Act::Stays,
+        pose: Some(id(0, RESTS)),
+    };
+    SeatRow {
+        seat,
+        file: Some(RESTS_FILE.into()),
+    }
 }
 
 /// The same after a player has come into the room.
@@ -448,5 +493,131 @@ fn the_look_of_a_stand_is_its_share_of_a_whole_turn() {
     assert_eq!(
         stand(spot([1.0, 2.0, 3.0]), 0),
         Stand::turned([1.0, 2.0, 3.0], [0.0, 0.0, 0.0])
+    );
+}
+
+#[test]
+fn each_of_the_three_kinds_is_on_the_mark_when_the_cell_loads() {
+    // Eat, Sleep and Use Item At go to the piece as a journey does, and the radius makes no area around it for
+    // them: claim C32 of `specs/actors/tasks-of-a-person.md`.
+    for (kind, radius) in [(3, 0), (4, 0), (8, 0), (4, 200)] {
+        let game = played_with(kind, radius, &[]);
+        assert_eq!(
+            seats(&game),
+            [(id(0, ANN), on_the_chair())],
+            "{kind} {radius}"
+        );
+        // The same place as with a journey: 60 to the west of the chair, and the way 50 ahead and 10 to the right.
+        let wanted = [500.0 - 60.0 + 50.0, 200.0 - 10.0, 8.0 + 8.0];
+        near(row(&game).position.xyz(), wanted);
+    }
+}
+
+#[test]
+fn each_of_the_three_kinds_is_on_the_mark_after_a_save_and_a_load() {
+    for (kind, radius) in [(3, 0), (4, 0), (8, 0), (4, 200)] {
+        let mut game = played_with(kind, radius, &[]);
+        let save = game.save().unwrap();
+        let mut loaded = game_with(kind, radius, &[]);
+        loaded.load(save).unwrap();
+        assert_eq!(seats(&loaded), seats(&game), "{kind} {radius}");
+        for _ in 0..70 {
+            game.sim_mut().run(1, |_| {});
+            loaded.sim_mut().run(1, |_| {});
+            let hash = |game: &Simulation| game.sim().world().hash(Precision::Exact);
+            assert_eq!(hash(&game), hash(&loaded), "{kind} {radius}");
+        }
+        assert_eq!(seats(&loaded), [(id(0, ANN), on_the_chair())]);
+    }
+}
+
+#[test]
+fn a_piece_that_is_switched_off_is_not_used() {
+    let off = |game: &mut Simulation, seq: u64, on: bool| {
+        let command = enable::Command {
+            reference: id(0, CHAIR),
+            on,
+        };
+        lab::send(game, seq, WorldCommand::from(command).into());
+    };
+    // Off before the cell loads: she stands where she was put, and the task is not taken.
+    let mut game = game_with(4, 0, &[]);
+    comes_near(&mut game);
+    off(&mut game, 2, false);
+    game.sim_mut().run(400, |_| {});
+    assert!(seats(&game).is_empty(), "she sits on a piece that is off");
+    near(row(&game).position.xyz(), [100.0, 100.0, 0.0]);
+    // Off while she sits: at the next look the task is dropped, she gets up, and the mark is free. She stands at the
+    // mark itself; in this room, which has no ground under it, she falls from there, so only the first tick counts.
+    let mut game = played_with(4, 0, &[]);
+    assert_eq!(seats(&game).len(), 1);
+    off(&mut game, 2, false);
+    let up = (0..400).any(|_| {
+        game.sim_mut().run(1, |_| {});
+        seats(&game).is_empty()
+    });
+    assert!(up, "she sits on a piece that is off");
+    let doing = game.sim().world().stores().get(TASKS).get(id(0, ANN));
+    assert_eq!(
+        doing.map(|doing| doing.task),
+        Some(None),
+        "the task goes on"
+    );
+    let there = row(&game).position.xyz();
+    assert!(
+        (there[0] - 440.0).abs() < 0.05
+            && (there[1] - 200.0).abs() < 0.05
+            && (there[2] - 16.0).abs() < 2.0,
+        "{there:?}"
+    );
+}
+
+#[test]
+fn a_piece_that_is_moved_while_she_sits_lets_her_get_up() {
+    // She is on the mark, and the chair is moved across the room. At the next look she gets up, and the mark is
+    // free. The marks follow the piece, claims C2 to C4 of `specs/nif/furniture.md`; in this room, which has no
+    // ground, there is no way to the new place, and she stays where she was.
+    let mut game = played_with(4, 0, &[]);
+    assert_eq!(seats(&game).len(), 1);
+    lab::send(&mut game, 2, lab::moved(id(0, CHAIR), [200.0, 700.0, 8.0]));
+    let up = (0..400).any(|_| {
+        game.sim_mut().run(1, |_| {});
+        seats(&game).is_empty()
+    });
+    assert!(up, "she sits in the air after the chair was moved");
+    let there = row(&game).position.xyz();
+    assert!(
+        (there[0] - 490.0).abs() < 20.0 && (there[1] - 190.0).abs() < 20.0,
+        "{there:?}"
+    );
+}
+
+#[test]
+fn a_piece_that_is_moved_before_the_cell_loads_is_found_there() {
+    let mut game = game_with(4, 0, &[]);
+    comes_near(&mut game);
+    lab::send(&mut game, 2, lab::moved(id(0, CHAIR), [200.0, 700.0, 8.0]));
+    game.sim_mut().run(3, |_| {});
+    assert_eq!(seats(&game), [(id(0, ANN), on_the_chair())]);
+    let wanted = [200.0 - 60.0 + 50.0, 700.0 - 10.0, 8.0 + 8.0];
+    near(row(&game).position.xyz(), wanted);
+}
+
+#[test]
+fn a_task_whose_condition_no_longer_holds_lets_her_get_up() {
+    // The task holds only while she does not sit: GetSitting == 0. She sits at once when the cell loads; at the next
+    // look the condition no longer holds, so the task is dropped, she gets up, and the mark is free.
+    let mut game = played_inner(4, 0, &[], &[condition(159, 0, 0.0)]);
+    assert_eq!(seats(&game).len(), 1, "she does not sit at once");
+    let up = (0..400).any(|_| {
+        game.sim_mut().run(1, |_| {});
+        seats(&game).is_empty()
+    });
+    assert!(up, "she sits on although her condition no longer holds");
+    let doing = game.sim().world().stores().get(TASKS).get(id(0, ANN));
+    assert_eq!(
+        doing.map(|doing| doing.task),
+        Some(None),
+        "the task goes on"
     );
 }
