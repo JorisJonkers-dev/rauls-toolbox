@@ -58,6 +58,12 @@ jobs:
           cache-key: ${{ matrix.workspace }}
       - if: matrix.workspace == 'engine'
         uses: ./.github/actions/graphics
+      # As in the merge queue: the DXC of the Windows SDK for the tests that draw, in one place
+      # (.github/scripts/dxc.sh), and one line when the SDK has none.
+      - name: The DXC of the Windows SDK for the tests
+        if: matrix.os == 'windows-latest' && matrix.workspace == 'engine'
+        working-directory: ${{ env.DIR }}
+        run: bash "$GITHUB_WORKSPACE/.github/scripts/dxc.sh"
       # With the development lab in `raul`. Every other test run is of the player's build.
       - name: Tests
         working-directory: ${{ env.DIR }}
@@ -76,6 +82,9 @@ jobs:
           name: junit-${{ matrix.workspace }}-${{ matrix.os }}
           path: ${{ env.DIR }}/target/nextest/ci/junit.xml
           if-no-files-found: ignore
+      # Or the cache is worth nothing a week after its packages were built (docs/ci.md).
+      - name: The files of the cache are as old as the cache
+        run: bash .github/scripts/cache-age.sh
 
   fuzz:
     name: Fuzz the parsers
@@ -148,6 +157,9 @@ jobs:
           compiler-cache: "true"
       - name: Every target builds, and every committed seed runs through its target without a panic
         run: cargo xtask fuzz replay
+      # Or the cache is worth nothing a week after its packages were built (docs/ci.md).
+      - name: The files of the cache are as old as the cache
+        run: bash .github/scripts/cache-age.sh
 
   # As with the fuzz targets: the same job as on a pull request, here to fill the cache it reads.
   front-end:
@@ -158,6 +170,9 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/front-end
+      # Or the cache is worth nothing a week after its packages were built (docs/ci.md).
+      - name: The files of the cache are as old as the cache
+        run: bash .github/scripts/cache-age.sh
 
   # The same job as in the merge queue, here to fill the cache it reads.
   window:
@@ -174,6 +189,10 @@ jobs:
       - uses: ./.github/actions/window
         with:
           program: "true"
+      # Or the cache is worth nothing a week after its packages were built (docs/ci.md).
+      - name: The files of the cache are as old as the cache
+        shell: bash
+        run: bash .github/scripts/cache-age.sh
 
   # As with the window.
   python:
@@ -188,6 +207,10 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/python
+      # Or the cache is worth nothing a week after its packages were built (docs/ci.md).
+      - name: The files of the cache are as old as the cache
+        shell: bash
+        run: bash .github/scripts/cache-age.sh
 
   mutants:
     name: Mutation twins of the crates changed in the last day

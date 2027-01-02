@@ -128,3 +128,7 @@ jobs:
           program: "true"
       - if: matrix.workspace == 'python'
         uses: ./.github/actions/python
+      # Or the cache is worth nothing a week after its packages were built (docs/ci.md).
+      - name: The files of the cache are as old as the cache
+        shell: bash
+        run: bash .github/scripts/cache-age.sh
