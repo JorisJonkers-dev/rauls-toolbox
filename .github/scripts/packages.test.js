@@ -110,18 +110,20 @@ test('the crates that draw the most land in different parts', () => {
   }
 });
 
-test('the three parts of the engine of this repository weigh about the same, and each has a test that draws', () => {
+test('no part of the engine of this repository is much above its share, and each has a test that draws', () => {
   const engine = realEngine();
   if (!engine) {
     return;
   }
-  const parts = divide(engine.packages, 3).map((part) => ({
+  const parts = divide(engine.packages, 5).map((part) => ({
     names: part,
     weight: part.reduce((sum, name) => sum + weight(engine.packages.find((pkg) => pkg.name === name)), 0),
   }));
-  const least = Math.min(...parts.map((part) => part.weight));
+  // A crate is never split, so the part of the heaviest one may weigh as much as that crate alone.
+  const heaviest = Math.max(...engine.packages.map(weight));
+  const share = parts.reduce((sum, part) => sum + part.weight, 0) / parts.length;
   const most = Math.max(...parts.map((part) => part.weight));
-  assert.ok((most - least) / most < 1 / 3, `the parts weigh ${JSON.stringify(parts)}`);
+  assert.ok(most <= Math.max(heaviest, share * 1.2), `the parts weigh ${JSON.stringify(parts)}`);
   // A name from the table of the tests that draw in every part, as `drawn.sh part` asks for.
   for (const part of parts) {
     assert.ok(part.names.some((name) => DRAWN.has(name)), `the part of ${part.names} draws nothing`);

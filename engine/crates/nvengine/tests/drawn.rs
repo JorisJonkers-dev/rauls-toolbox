@@ -30,7 +30,10 @@ use {
 
 type Test = (&'static str, fn());
 
-const DRAWN: Test = ("the_reason_is_in_the_picture_in_both_looks", all_steps);
+const DRAWN: Test = (
+    "drawn::the_reason_is_in_the_picture_in_both_looks",
+    all_steps,
+);
 const LEFT_OUT: Test = ("all_left_out_because_there_is_no_graphics_driver", say_why);
 
 fn say_why() {
