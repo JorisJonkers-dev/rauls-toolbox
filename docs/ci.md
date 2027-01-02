@@ -234,11 +234,12 @@ job:
 
 #944 keeps the caches good for longer than a week, and #948 lets every part of the engine ask for the same features, so
 that no part builds Bevy again; #948 also gives macOS a second part. The longest job of a pull request was 27:25 in #944
-and 17:04 in #948. The Linux engine job was the longest one of a pull request and the one that differed most: 16 min in
+and 17:04 in #948. The Linux engine job was the longest one of a pull request and the one that differed most: 17 min in
 #948, 31 min in #950 and 38 min in #949. Of the 31 minutes of #950 the build took 3 and the tests 27 1/2, because the
 tests that draw take turns and the processor draws for them: `nvengine-render-wgpu` 8 min, `nvengine-wgpu-preview` 5,
 `nvengine-wgpu-water` and `nvengine-app` 4 each. So this job has three parts in a pull request and two in the merge
-queue, dealt out by the same weights as on Windows.
+queue, dealt out by the same weights as on Windows. With three parts the longest took 14 min 8 s in #951, and the others
+8 min and 7 min 27 s.
 
 The aim of the plan, two minutes for the unit tests of a pull request, is not reached for a change that touches the
 engine: the tests that draw are what is left. A change that touches no crate is done in a few minutes (the fast path of
