@@ -647,9 +647,10 @@ mod tests {
 
     /// Every effect that the build found: no two folders may draw a pass of the same name, because a time is known by the
     /// name alone. One effect can switch another one off, as a smaller picture does with the shade in corners, so they are
-    /// never all on together: each is switched on by itself, and the names of all are compared. Two effects of one folder
-    /// can share a pass when they are never on at the same time, so those are only asked for what is on together. This is
-    /// the one place that refuses it, so that a fault in the code of a folder is found before the game of a player shows it.
+    /// never all on together: each is switched on by itself, in every kind that it has, and the names of all are compared.
+    /// Two effects of one folder can share a pass when they are never on at the same time, so these are switched on in
+    /// pairs, and only what is on together may not share one. This is the one place that refuses it, so that a fault in the
+    /// code of a folder is found before the game of a player shows it.
     #[test]
     fn no_two_folders_draw_a_pass_of_the_same_name() {
         // The folders bring plugins of their own, such as bloom, which need what the engine brings.
@@ -666,30 +667,42 @@ mod tests {
             world.resource::<Folders>(),
             *world.resource::<CameraNeeds>(),
         );
+        // The settings with each value of its switch under which an effect draws something, and everything else as it was.
+        let on = |effect: &Effect, before: &Settings| -> Vec<Settings> {
+            let def = begin.defs().get(effect.switch);
+            let def = def.unwrap_or_else(|| panic!("no setting `{}`", effect.switch));
+            let all = values_to_try(def).into_iter().filter_map(|value| {
+                let mut settings = before.clone();
+                settings.set(effect.switch, value).ok()?;
+                (effect.passes)(&settings).map(|_| settings)
+            });
+            all.collect()
+        };
         // The pass and the folder that draws it.
         let mut owner: BTreeMap<&str, &str> = BTreeMap::new();
         for (folder, effects) in &folders.0 {
-            for Watched { effect, .. } in effects {
-                let def = begin.defs().get(effect.switch);
-                let def = def.unwrap_or_else(|| panic!("no setting `{}`", effect.switch));
-                // The first value of its switch under which it draws something, with everything else as it is.
-                let on = values_to_try(def).into_iter().find_map(|value| {
-                    let mut settings = begin.clone();
-                    settings.set(effect.switch, value).ok()?;
-                    Some(((effect.passes)(&settings)?, settings))
-                });
-                let (drawn, settings) =
-                    on.unwrap_or_else(|| panic!("`{}` never draws", effect.switch));
-                for pass in drawn.iter().chain(asks.of(effect.switch).for_needs) {
-                    let other = owner.insert(pass, folder).unwrap_or(folder);
-                    assert_eq!(other, *folder, "both draw a pass `{pass}`");
+            for (number, Watched { effect, .. }) in effects.iter().enumerate() {
+                let kinds = on(effect, begin);
+                assert!(!kinds.is_empty(), "`{}` never draws", effect.switch);
+                for settings in kinds {
+                    let drawn = (effect.passes)(&settings).expect("it draws with these");
+                    for pass in drawn.iter().chain(asks.of(effect.switch).for_needs) {
+                        let other = owner.insert(pass, folder).unwrap_or(folder);
+                        assert_eq!(other, *folder, "both draw a pass `{pass}`");
+                    }
+                    let others = effects[number + 1..].iter();
+                    let pairs = others.flat_map(|other| on(&other.effect, &settings));
+                    for settings in pairs.chain([settings.clone()]) {
+                        let besides = folders.besides(&settings, asks, None, asked);
+                        let refused = folders.the_same_name_twice(&settings, asks, None, &besides);
+                        assert!(refused.is_none(), "{refused:?}");
+                    }
                 }
-                let besides = folders.besides(&settings, asks, None, asked);
-                let refused = folders.the_same_name_twice(&settings, asks, None, &besides);
-                assert!(refused.is_none(), "{refused:?}");
             }
         }
-        assert!(owner.contains_key("ssao"), "{owner:?}");
+        for pass in ["ssao", "smaa", "fxaa"] {
+            assert!(owner.contains_key(pass), "no `{pass}` in {owner:?}");
+        }
     }
 
     /// Every value that a setting can take, the least work first, so that a test finds one under which an effect draws.
