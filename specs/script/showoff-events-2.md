@@ -97,7 +97,7 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 
 ### C5
 
-- claim: `ShowOff:OnProjectileCreate` (plugin version 1.50) fires when a projectile comes into being, as happens when an actor shoots. Registrations do not survive a load. The handler is called on the new projectile and gets two arguments: the actor that produced it, then the base form of the weapon that produced it. A projectile placed through PlaceAtMe also triggers the event; then the actor argument is absent, and so is the weapon argument when the projectile's base form defines no default weapon.
+- claim: `ShowOff:OnProjectileCreate` (plugin version 1.50) fires when a projectile comes into being, as happens when an actor shoots. Registrations do not survive a load. The handler is called on the new projectile and gets two arguments: the actor that produced it, then the base form of the weapon that produced it. A handler is also called for a projectile that PlaceAtMe creates; then the source actor argument is empty, and the source weapon argument is empty too unless the base form defines a default weapon.
 - tag: documented
 - source: https://geckwiki.com/index.php?title=ShowOff:OnProjectileCreate&oldid=38938
 - method: read; page saved 2026-11-21
@@ -109,7 +109,7 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 
 ### C6
 
-- claim: `ShowOff:OnProjectileDestroy` (plugin version 1.50) fires while a projectile is being removed. Registrations do not survive a load. The handler is called on the projectile and gets two arguments: the actor that produced it, then the base form of the weapon that produced it.
+- claim: `ShowOff:OnProjectileDestroy` (plugin version 1.50) fires just before a projectile is destroyed. Registrations do not survive a load. The handler is called on the projectile and gets two arguments: the actor that produced it, then the base form of the weapon that produced it.
 - tag: documented
 - source: https://geckwiki.com/index.php?title=ShowOff:OnProjectileDestroy&oldid=32396
 - method: read; page saved 2026-11-21
@@ -235,7 +235,7 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 
 ### C16
 
-- claim: `ShowOff:OnPOVChange` (plugin version 1.80) fires when the player's camera switches between first and third person. One integer argument arrives, which the page says seems to be the perspective being switched to, passing 1 when the view is first person and 0 when it is third person. The page warns that the event can fire unpredictably when certain menu modes or scene types are entered or left — it can go off twice as the camera zooms, such as when the player speaks to an NPC — and that `GetPlayerCamFOV` then returns unexpected values.
+- claim: `ShowOff:OnPOVChange` (plugin version 1.80) fires when the player's camera switches between first and third person. One integer argument arrives, which the page says seems to be the perspective being switched to, passing 1 when the view is first person and 0 when it is third person. The page warns that the event can fire unpredictably when certain menu modes or scene types are entered or left — it can go off twice as the camera zooms, such as when the player speaks to an NPC while in third person — and that `GetPlayerCamFOV` then returns unexpected values.
 - tag: documented
 - source: https://geckwiki.com/index.php?title=ShowOff:OnPOVChange&oldid=39096
 - method: read; page saved 2026-11-21
@@ -247,7 +247,7 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 
 ### C17
 
-- claim: `ShowOff:OnShowCornerMessage` (plugin version 1.50) fires when a corner message becomes visible on screen. Four arguments arrive: the message text as a string, the sound path as a string, the icon path as a string, and the display time as a float. The text may still contain unexpanded keywords.
+- claim: `ShowOff:OnShowCornerMessage` (plugin version 1.50) fires when a corner message becomes visible on screen. Four arguments arrive: the message text as a string, the sound path as a string, the icon path as a string, and the display time as a float. The text may still contain unexpanded keywords. The wiki files this event among the functions that are deprecated.
 - tag: documented
 - source: https://geckwiki.com/index.php?title=ShowOff:OnShowCornerMessage&oldid=40711
 - method: read; page saved 2026-11-21
@@ -259,7 +259,7 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 
 ### C18
 
-- claim: `ShowOff:OnQueueCornerMessage` (plugin version 1.50) fires when a corner message is placed in the queue, which can be well before it becomes visible. Queues the game itself would discard as redundant, such as the same message twice in a row, do not trigger it. Four arguments arrive, the same as for `ShowOff:OnShowCornerMessage`: text, sound path, icon path, display time. The page carries a deprecation notice at its head: the event should no longer be used, the page is kept for historical documentation only, and a more robust replacement lives in ITR NVSE (`ITR:OnCornerMessage`).
+- claim: `ShowOff:OnQueueCornerMessage` (plugin version 1.50) fires when a corner message is placed in the queue, which can be well before it becomes visible. Queues the game itself would discard as redundant, such as the same message twice in a row, do not trigger it. Four arguments arrive, the same as for `ShowOff:OnShowCornerMessage`: text, sound path, icon path, display time. The page tells scripts to use another plugin's event instead and names it: `ITR:OnCornerMessage` of ITR NVSE.
 - tag: documented
 - source: https://geckwiki.com/index.php?title=ShowOff:OnQueueCornerMessage&oldid=40710
 - method: read; page saved 2026-11-21
@@ -288,5 +288,5 @@ archive ([docs/source-archive.md](../../docs/source-archive.md)). Nothing is quo
 - The arguments and behaviour of `ShowOff:OnPreProjectileCreate`, `ShowOff:OnChallengeProgress`, `ShowOff:OnMenuCreate` and `ShowOff:OnPlayerJump`: their pages are marked incomplete and state nothing.
 - Whether `ShowOff:OnExplosionHit` and `ShowOff:OnExplosionHitAnyRef` both fire for one explosion hit on an actor, and in which order.
 - The misc stat codes that `ShowOff:OnPCMiscStatChange` passes beyond the one code the page's example names; the page links a list that is not saved.
-- Whether the flushing at load that the projectile and weapon-fire pages describe applies to handlers registered with `SetEventHandler` as well as with `SetEventHandlerAlt`.
+- Whether the flushing at a load applies to every ShowOff event or only to the ones whose pages say so; the projectile and weapon-fire pages say the event is flushed at each load and that a handler must then be registered again.
 - The opcodes of these events. The reference pages state none.

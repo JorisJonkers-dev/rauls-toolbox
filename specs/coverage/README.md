@@ -290,7 +290,7 @@ Settled by documentation on 2026-12-24: [esm/form-ids.md](../esm/form-ids.md) Q2
 
 Settled by observation and no longer open: [records/cell-world-land-oblivion.md](../records/cell-world-land-oblivion.md) Q1 ("The land page calls the form ids ..."), by claim C19 and [plugin-form-id-byte-order](../observations/plugin-form-id-byte-order.md).
 
-Open questions in all spec files: 700 bullets. Per group: first systems of the simulation 98, plugin container and records and compressed data 46, archives 9, textures 4, skins and animations 9, LOD settings 3, script language 22, rows of script functions 6, ShowOff xNVSE 33, base game functions 5.
+Open questions in all spec files: 700 bullets. Of these, by group as far as they were counted by group: first systems of the simulation 98, plugin container and records and compressed data 46, archives 9, textures 4, skins and animations 9, LOD settings 3, script language 22, rows of script functions 6, ShowOff xNVSE 33, base game functions 5.
 
 ## The register recount
 
