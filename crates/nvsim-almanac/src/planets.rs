@@ -216,3 +216,30 @@ pub(crate) fn saturns_pole() -> Vector {
     let (s, c) = sin_cos(40.589_f64.to_radians());
     [flat * c, flat * s, up]
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mars_changes_its_polynomial_at_fifty_degrees() {
+        // Mallama and Hilton give Mars one polynomial below 50 degrees between the sun and the Earth as Mars sees
+        // them, and another from 50 degrees on.
+        let (sun, earth) = (1.5, 1.2);
+        let over_distance = 5.0 * log10(sun * earth);
+        for angle in [0.0, 25.0, 49.5] {
+            assert_eq!(
+                Planet::Mars.magnitude(sun, earth, angle, 0.0),
+                polynomial(angle, &[-1.601, 2.267e-2, -1.302e-4]) + over_distance,
+                "{angle}"
+            );
+        }
+        for angle in [50.0, 80.0, 120.0] {
+            assert_eq!(
+                Planet::Mars.magnitude(sun, earth, angle, 0.0),
+                polynomial(angle, &[-0.367, -2.573e-2, 3.445e-4]) + over_distance,
+                "{angle}"
+            );
+        }
+    }
+}

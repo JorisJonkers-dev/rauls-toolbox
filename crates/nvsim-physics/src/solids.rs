@@ -374,7 +374,8 @@ impl Solid {
             is_sound.then_some(Form::Block { middle, half })?
         };
         let at = thing.at;
-        let is_sound = turn.is_finite() && Vector::from_array(at).is_finite();
+        // The turn is finite: its length was a normal number.
+        let is_sound = Vector::from_array(at).is_finite();
         is_sound.then_some(Self {
             id: thing.id,
             at,
@@ -660,6 +661,14 @@ mod tests {
         assert_eq!(contents(Some(&one)), contents(Some(&ball(5.0))));
         assert_ne!(contents(Some(&one)), contents(Some(&ball(6.0))));
         assert_ne!(contents(Some(&one)), contents(None));
+    }
+
+    /// A box whose low corner is further out than its high one is inside out, and holds nobody.
+    #[test]
+    fn a_box_that_is_inside_out_holds_nobody() {
+        let inside_out = block(1, [10.0, 0.0, 0.0], [0.0, 10.0, 10.0]);
+        let solids = solids([0, 0], None, &[inside_out]);
+        assert!(near(&solids, [5.0, 5.0, 5.0], 100.0).is_empty());
     }
 
     #[test]

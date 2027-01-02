@@ -120,6 +120,19 @@ fn a_deleted_list_is_not_put_over_one_that_has_its_name_again() {
 }
 
 #[test]
+fn a_file_that_is_not_a_toml_list_is_ignored() {
+    let temp = tempfile::tempdir().unwrap();
+    let folder = temp.path().join("lists");
+    std::fs::create_dir(&folder).unwrap();
+    std::fs::write(folder.join("notes.txt"), "not a list").unwrap();
+    std::fs::write(folder.join("made-up.toml"), list("made-up").to_text()).unwrap();
+    let library = Library::new(Some(folder));
+    let lists = library.lists();
+    let names: Vec<&str> = lists.iter().map(|s| s.id.as_str()).collect();
+    assert_eq!(names[BUNDLED_IDS.len()..], ["made-up"]);
+}
+
+#[test]
 fn only_a_saved_list_is_deleted_and_no_name_is_a_path() {
     let temp = tempfile::tempdir().unwrap();
     std::fs::write(temp.path().join("other.toml"), list("other").to_text()).unwrap();

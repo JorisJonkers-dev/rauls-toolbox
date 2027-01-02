@@ -617,3 +617,12 @@ fn a_damaged_file_never_stops_the_program_and_gives_only_what_can_be_drawn() {
         assert!(Model::read(&whole[..at]).is_err());
     }
 }
+
+/// A shape that is made in code has no property of its own yet: every link is -1, which the reader takes for none.
+#[test]
+fn a_shape_has_no_property_of_its_own() {
+    let shape = write::shape_of(write::av(0, false, &Transform::default()), 1, -1);
+    assert_eq!(shape.active_material, -1);
+    assert_eq!(shape.shader_property, -1);
+    assert_eq!(shape.alpha_property, -1);
+}

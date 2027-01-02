@@ -811,3 +811,19 @@ fn a_model_without_particles_is_read_as_before() {
     let again = read.to_file().unwrap().write().unwrap();
     assert_eq!(digest(&again), 14_580_474_925_372_846_226);
 }
+
+/// A part that is seen from behind gets a stencil that draws both sides and is not on; one that is not gets none.
+#[test]
+fn a_part_seen_from_behind_gets_a_stencil_for_both_sides() {
+    let part = ModelPart {
+        double_sided: true,
+        ..ModelPart::default()
+    };
+    let stencil = Surface::plain(&part)
+        .stencil
+        .expect("a stencil for both sides");
+    assert_eq!(stencil.flags, 3 << 10);
+    assert_eq!(stencil.sides(), Sides::Both);
+    assert!(!stencil.is_on());
+    assert_eq!(Surface::plain(&ModelPart::default()).stencil, None);
+}

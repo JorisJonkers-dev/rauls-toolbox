@@ -362,4 +362,15 @@ mod tests {
             "findings: 1 error, 0 warnings, 1 info\n  [error] S1: first (a.b)\n  [info] S2: second (c.d)\n"
         ));
     }
+
+    #[test]
+    fn adding_findings_extends_the_report_and_updates_the_summary() {
+        let mut r = report(vec![], vec![]);
+        assert_eq!(r.findings.len(), 0);
+        assert_eq!(r.summary.errors, 0);
+        r.add(vec![finding(Severity::Warning), finding(Severity::Error)]);
+        assert_eq!(r.findings.len(), 2);
+        assert_eq!(r.summary.warnings, 1);
+        assert_eq!(r.summary.errors, 1);
+    }
 }

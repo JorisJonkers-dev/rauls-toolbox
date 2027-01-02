@@ -340,4 +340,10 @@ mod tests {
             assert_eq!(Ownership::from_json(&wrong), Err(NotRead), "{wrong}");
         }
     }
+
+    #[cfg(all(feature = "test-record", debug_assertions))]
+    #[test]
+    fn the_record_for_tests_counts_for_all() {
+        assert!(Ownership::for_tests().counts_for_all);
+    }
 }

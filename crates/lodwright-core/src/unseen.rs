@@ -572,7 +572,8 @@ impl Unseen {
 #[allow(clippy::cast_precision_loss)] // samples and tiles of a small world
 mod tests {
     use super::{
-        Sight, Span, TILE_UNITS, TILES_PER_CELL, Tiles, Top, Unseen, area, real, spans_of, tiles_of,
+        Axis, Bundle, Sight, Span, TILE_UNITS, TILES_PER_CELL, Tiles, Top, Unseen, area, real,
+        spans_of, tiles_of,
     };
     use crate::land::{CellHeights, decode_vhgt};
     use crate::raster::{BlockGrid, HeightRaster};
@@ -968,5 +969,30 @@ mod tests {
         let less = nothing.cut(&mesh, cell, 4).unwrap();
         assert_eq!(border(&less), border(&mesh));
         assert_eq!(less.triangle_count(), border(&mesh).len());
+    }
+
+    #[test]
+    fn raise_takes_the_lowest_of_only_the_tiles_a_line_can_reach() {
+        let width: i32 = 20;
+        let count = usize::try_from(width * width).unwrap();
+        let index = |x: i32, y: i32| usize::try_from(y * width + x).unwrap();
+        let mut lows = vec![0.0_f32; count];
+        // A pit at side 3 of the ring, beyond where this bundle's lines come in.
+        lows[index(8, 8)] = -1000.0;
+        let tiles = Tiles {
+            origin: (0, 0),
+            width,
+            height: width,
+            lows,
+            tops: BTreeMap::new(),
+            eyes: vec![f32::NEG_INFINITY; count],
+            water: vec![false; count],
+            highest_eye: f32::NEG_INFINITY,
+        };
+        // Sector 4 goes east with `from` 0.0 and `to` 0.25; at ring 3 its lines
+        // come into the ring at sides 0 and 1 only, where the land is at 0.
+        let mut bundle = Bundle::new(Axis::East, 4);
+        tiles.raise(&mut bundle, (5, 5), 3, 0.0);
+        assert_eq!(bundle.horizon, 0.0);
     }
 }

@@ -109,4 +109,14 @@ mod tests {
         let assembled = world(&Worldspace::from_cells(1, "W", flat));
         assert!((20 * samples..=20 * flat_cell() * 2).contains(&assembled));
     }
+
+    #[test]
+    fn plugin_counts_the_cell_coordinate_lists_on_top_of_the_land() {
+        let mut made = SyntheticWorld::new(0xA00, "W");
+        made = made.cell(0, 0, Heights::flat(8.0));
+        let p = crate::plugin::read(&world_plugin(&[], &made, false)).unwrap();
+        // Besides the land itself, the plugin holds the coordinate lists of the
+        // cell, so the whole is strictly more than the land alone.
+        assert!(plugin(&p) > land(&p));
+    }
 }

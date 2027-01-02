@@ -370,10 +370,18 @@ pub(crate) fn of_trees(
 
 #[cfg(test)]
 mod tests {
-    use super::{Needs, encoding, land_tiles_needs, picture_size, pixels, unseen_needs};
+    use super::{
+        Found, Needs, encoding, geometry, land_tiles_needs, of_objects, picture_size, pixels,
+        terrain_needs, unseen_needs,
+    };
+    use crate::lodmodel::Part;
     use lodwright_core::land::CellHeights;
+    use lodwright_core::terrain::TerrainSettings;
     use lodwright_core::texture::TextureResolver;
+    use lodwright_core::unseen::Span;
     use lodwright_core::worldspace::Worldspace;
+    use std::collections::{BTreeMap, BTreeSet, HashMap};
+    use std::mem::size_of;
 
     #[test]
     fn the_search_for_unseen_land_needs_room_for_every_tile_and_two_cells_round_the_land() {
@@ -381,9 +389,80 @@ mod tests {
             let flat = cells.iter().map(|at| (*at, CellHeights::flat(0.0)));
             unseen_needs(&Worldspace::from_cells(1, "Flat", flat))
         };
-        // 14 by 6 cells of 16 tiles: a height, an eye and a mark, and in four levels a height and an answer
-        assert!(world(&[(0, 0), (9, 1)]) >= 14 * 6 * 16 * (9 + 4 * 5));
+        // Cells (0,0) to (9,1): across x is 10 + 32 = 42, across y is 2 + 32 = 34.
+        // Each of the 42 * 34 * 16 tiles holds 9 + 4 * 5 values and a Span.
+        let span = size_of::<Span>() as u64;
+        assert_eq!(world(&[(0, 0), (9, 1)]), 42 * 34 * 16 * (9 + 4 * 5 + span));
         assert_eq!(world(&[]), 0);
+    }
+
+    #[test]
+    fn terrain_needs_hold_the_worker_base_beside_the_samples_and_the_mesh() {
+        let world = Worldspace::from_cells(1, "W", [((0, 0), CellHeights::flat(0.0))]);
+        let needs = terrain_needs(&world, &TerrainSettings::default());
+        // A single flat cell: the per-thread need is a few megabytes at most, and
+        // the worker base (6 MiB) is part of it, not subtracted from it.
+        assert!(needs.per_thread() >= super::WORKER_BASE);
+        assert!(needs.per_thread() < 1024 * 1024 * 1024);
+    }
+
+    #[test]
+    fn geometry_sums_the_vertices_and_triangles_of_the_parts() {
+        let part = |vertices: usize, triangles: usize| Part {
+            vertices: vec![[0.0; 3]; vertices],
+            offset: [0.0; 3],
+            normals: None,
+            tangents: None,
+            uv: Vec::new(),
+            triangles: vec![[0; 3]; triangles],
+            diffuse: None,
+            normal_map: None,
+            glow_map: None,
+            alpha: false,
+            unlit: false,
+        };
+        let parts = [part(3, 1), part(5, 2)];
+        assert_eq!(geometry(&parts), (8, 3));
+        assert_eq!(geometry(&[]), (0, 0));
+    }
+
+    /// One file, and no other.
+    struct One(String, Vec<u8>);
+
+    impl crate::Assets for One {
+        fn read(&self, path: &str) -> Option<Vec<u8>> {
+            (path == self.0).then(|| self.1.clone())
+        }
+    }
+
+    #[test]
+    fn of_objects_reads_each_texture_file_twice_and_adds_the_pages_to_the_held_bytes() {
+        let picture = lodwright_testkit::dds::Pixels::Bc1Transparent;
+        let file = lodwright_testkit::dds::build_file(64, 64, 1, &picture);
+        let size = file.len() as u64;
+        let keys = BTreeSet::from(["a".to_owned()]);
+        let file_of = |key: &str| (key == "a").then(|| "textures/a.dds".to_owned());
+        let found = Found {
+            models: BTreeMap::new(),
+            instances: &[],
+            keys: &keys,
+            own_images: &BTreeMap::new(),
+            cut_from: 0,
+            file_of: &file_of,
+            normal_of: &HashMap::new(),
+            glow_of: &HashMap::new(),
+            largest: (64, 64),
+            anchor: (0, 0),
+        };
+        let assets = One("textures/a.dds".to_owned(), file);
+        let needs = of_objects(&found, &assets);
+        // The one key has its file read twice (the packed copy beside it).
+        assert_eq!(needs.per_thread(), 2 * size);
+        // The pages are added to what is held, not multiplied by it: the held
+        // bytes of a 64 by 64 picture are 16 KiB, and a page adds a similar
+        // amount, so the total stays well under a megabyte.
+        let at = needs.at(1);
+        assert!(at > 16 * 1024 && at < 1024 * 1024, "{at}");
     }
 
     #[test]
@@ -419,15 +498,6 @@ mod tests {
             "textures/landscape/sand_n.dds",
         ] {
             assert!(least(file) > none + pixels(2048, 2048), "{file}");
-        }
-    }
-
-    /// One file, and no other.
-    struct One(String, Vec<u8>);
-
-    impl crate::Assets for One {
-        fn read(&self, path: &str) -> Option<Vec<u8>> {
-            (path == self.0).then(|| self.1.clone())
         }
     }
 

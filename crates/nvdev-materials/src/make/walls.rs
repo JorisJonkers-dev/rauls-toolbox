@@ -439,3 +439,43 @@ pub(crate) fn paper(task: &Task) -> Surface {
         finish: Finish::default(),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// How often an ink comes back in one turn around a place, so far from it: once for each petal.
+    fn petals(ink: usize, middle: [f32; 2], far: f32) -> usize {
+        const STEPS: usize = 160;
+        let is_printed = |n: usize| {
+            // Half a step further, so that no place is on the line between two petals.
+            let angle = (n as f32 + 0.5) / STEPS as f32 * std::f32::consts::TAU;
+            let inks = print(middle[0] + far * angle.cos(), middle[1] + far * angle.sin());
+            assert!(
+                inks.iter().all(|ink| (0.0..=1.0).contains(ink)),
+                "{inks:?} at {angle}"
+            );
+            inks[ink] > 0.5
+        };
+        (0..STEPS)
+            .filter(|&n| is_printed(n) && !is_printed((n + STEPS - 1) % STEPS))
+            .count()
+    }
+
+    #[test]
+    fn a_flower_has_eight_petals_and_the_inks_stay_between_nought_and_one() {
+        // The large red flower and the small green one, each at two thirds of its size.
+        assert_eq!(petals(1, [0.5, 0.0], 0.09), 8);
+        assert_eq!(petals(0, [0.0, 0.25], 0.02), 8);
+    }
+
+    #[test]
+    fn a_stem_has_six_leaves_beside_it() {
+        for n in 0..6_u8 {
+            let v = (f32::from(n) + 0.5) / 6.0;
+            let side = if n % 2 == 0 { 0.05 } else { -0.05 };
+            let [green, _] = print(0.5 + 0.30 * wave(v) + side, v);
+            assert!(green > 0.9, "leaf {n}: {green}");
+        }
+    }
+}

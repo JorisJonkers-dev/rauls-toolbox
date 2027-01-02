@@ -884,6 +884,30 @@ fn a_log_gets_nothing_that_a_file_or_a_script_says() {
 }
 
 #[test]
+fn a_log_counts_only_the_traits_that_are_left() {
+    let mut tree = tree(&menu().put(Part::called("rect", "one")));
+    let one = tree.find("Menu/one").expect("the rect");
+    tree.set(one, "width", 10.0.into());
+    tree.set(one, "height", 20.0.into());
+    assert_eq!(
+        format!("{tree:?}"),
+        format!(
+            "TileTree(4 tiles, 4 traits, 8 parts, 0 templates of 0 parts, {} names, 0 traits touched)",
+            tree.names.len()
+        )
+    );
+    // The traits of the rect are free now, and the log counts only the traits that are left.
+    assert!(tree.remove(one));
+    assert_eq!(
+        format!("{tree:?}"),
+        format!(
+            "TileTree(3 tiles, 2 traits, 5 parts, 0 templates of 0 parts, {} names, 0 traits touched)",
+            tree.names.len()
+        )
+    );
+}
+
+#[test]
 fn all_that_a_template_made_goes_with_its_row() {
     let mut tree = tree(
         &menu().put(
