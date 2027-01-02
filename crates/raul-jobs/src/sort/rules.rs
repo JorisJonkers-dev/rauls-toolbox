@@ -112,7 +112,7 @@ impl RulesStatus {
         let version = if self.is_current() {
             format!("they are the version that this Raul pins, {pinned}")
         } else {
-            format!("this Raul pins version {pinned}: `raul sort rules update` gets it")
+            format!("this Raul pins version {pinned}: `raul sort rules update` downloads it")
         };
         let mut text = format!("{updated}\n{version}");
         if !self.bash_tags.is_empty() {

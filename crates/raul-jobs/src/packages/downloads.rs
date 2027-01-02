@@ -161,7 +161,7 @@ fn show_text(archive: &Download) -> String {
         format!("  size: {}", super::size(archive.size)),
     ];
     for (what, value) in [
-        ("Mod", &archive.installed_as),
+        ("mod", &archive.installed_as),
         ("name", &archive.name),
         ("version", &archive.version),
         ("newest version", &archive.newest_version),

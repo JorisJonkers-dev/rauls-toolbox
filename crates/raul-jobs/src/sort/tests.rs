@@ -680,7 +680,7 @@ fn the_rules_are_fetched_once_and_the_status_tells_how_old_they_are() {
     let status = s.job(&["sort", "rules", "status"], &source);
     insta::assert_snapshot!(done(run(&status, json!({}))).text, @r"
     the rules were never updated on this machine
-    this Raul pins version v1: `raul sort rules update` gets it
+    this Raul pins version v1: `raul sort rules update` downloads it
     ");
     let update = s.job(&["sort", "rules", "update"], &source);
     let shown = plan(&update, json!({}));

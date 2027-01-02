@@ -150,7 +150,7 @@ export function systemReads(world: World): Scripts {
             {
               engine: 'nvengine',
               ready: false,
-              note: 'it is not installed; `raul engine install nvengine` gets it',
+              note: 'it is not installed; `raul engine install nvengine` downloads it',
             },
           ] as const).map((one) => ({ ...one, chosen: one.engine === at.engine })),
           nv_rs: versionsOf(world, !!request.check),
@@ -216,7 +216,7 @@ export function systemReads(world: World): Scripts {
           address: 'https://example.org/raul/report',
           steps: [
             'write down what you did, what happened and what you expected',
-            'run `raul report bundle` for a file with the versions, the lists of an Instance and the last logs; with --hide-names it has no names of Mods',
+            'run `raul report bundle` for a file with the versions, the lists of an Instance and the last logs; with --hide-names it has no names of mods',
             'look through that file, and leave out what you do not want to share',
             'open the address below in a browser and fill in the form; add the file there if you want to',
           ],
@@ -233,7 +233,7 @@ export function systemReads(world: World): Scripts {
 const ITEMS: ReportBundleOutcomeBundleItem[] = [
   { name: 'versions.json', bytes: 112, what: 'the version of Raul, the system and the processor' },
   { name: 'config.json', bytes: 491, what: 'the settings of Raul and the folders of the Instances' },
-  { name: 'mods.json', bytes: 902, what: 'the Mods of the Profile' },
+  { name: 'mods.json', bytes: 902, what: 'the mods of the Profile' },
   { name: 'plugins.json', bytes: 540, what: 'the plugins in Load order' },
   { name: 'doctor.json', bytes: 2513, what: 'what the Doctor found' },
   { name: 'logs/demo-run-2.ndjson', bytes: 398, what: 'a run log, the end of a long one' },
@@ -273,7 +273,7 @@ export function systemChanges(world: World): Changes {
           : [
               `play the Instance \`${at.name}\` with \`${engine}\` instead of \`${before}\``,
               ...engine === 'nvengine'
-                ? ['`nvengine` is not ready: it is not installed; `raul engine install nvengine` gets it']
+                ? ['`nvengine` is not ready: it is not installed; `raul engine install nvengine` downloads it']
                 : [],
             ],
         make: () => {
@@ -384,7 +384,7 @@ export function systemChanges(world: World): Changes {
           `write ${file} with`,
           ...ITEMS.map((one) => `${one.name}  ${one.bytes} bytes  ${one.what}`),
           ...request.hide_names
-            ? ['a word stands in for the name of every Mod and plugin']
+            ? ['a word stands in for the name of every mod and plugin']
             : [],
         ],
         make: () => {

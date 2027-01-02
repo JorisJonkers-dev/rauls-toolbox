@@ -689,11 +689,6 @@ mod tests {
         quote + 1
     }
 
-    /// No text for people uses a word of the ticket or a wrong plural, in this crate and in those whose texts it
-    /// passes on. The scan reads every string literal of their `src/`, so it sees the plans, the questions, the
-    /// results, the warnings and the errors, which no test sees unless it runs that path; the help and the titles are
-    /// checked above, at runtime. Two kinds of literal are left out: one small word (code, which the ticket keeps) and
-    /// a command name inside a text (the ticket keeps the names).
     /// The text of each `concat!` of `source`: its string arguments joined as the macro
     /// joins them, with the line the call starts on. A text that is split across the
     /// arguments of a `concat!` is one text for people, so the scan reads it as one.
@@ -749,6 +744,11 @@ mod tests {
         out
     }
 
+    /// No text for people uses a word of the ticket or a wrong plural, in this crate and in those whose texts it
+    /// passes on. The scan reads every string literal of their `src/`, so it sees the plans, the questions, the
+    /// results, the warnings and the errors, which no test sees unless it runs that path; the help and the titles are
+    /// checked above, at runtime. Two kinds of literal are left out: one small word (code, which the ticket keeps) and
+    /// a command name inside a text (the ticket keeps the names).
     #[test]
     fn no_text_in_the_sources_uses_an_old_word_or_a_wrong_plural() {
         let mut failures = Vec::new();

@@ -202,7 +202,7 @@ function find(world: World, { list, file }: Asked): MadeList | Refusal {
           name: 'A list from a file',
           description: 'A made-up list that stands for the file.',
         }
-      : refused(`${file}: the Mod list could not be read`)
+      : refused(`${file}: the mod list could not be read`)
   }
   const all = [
     ...LISTS,
@@ -255,7 +255,7 @@ function open(world: World, at: Instance, request: Asked, own = false): Open | R
   if (list.ttw && !list.mods.filter(isMade).every((mod) => has(lists, mod))) {
     return refused(`the list \`${list.id}\` needs Tale of Two Wastelands, and the Instance does not have it. Nothing was changed; \`raul ttw install\` makes it from your own copies of the games`)
   }
-  if (request.only && !list.mods.some((mod) => mod.id === request.only)) return refused(`the list has no Mod \`${request.only}\``)
+  if (request.only && !list.mods.some((mod) => mod.id === request.only)) return refused(`the list has no mod \`${request.only}\``)
   return {
     at,
     lists,
@@ -525,7 +525,7 @@ export function listReads(world: World): Scripts {
           counts,
           mods,
         },
-        text: `the Profile \`${lists.name}\` has ${counts.present} of the Mods of \`${list.id}\` and lacks ${counts.missing}`,
+        text: `the Profile \`${lists.name}\` has ${counts.present} of the mods of \`${list.id}\` and lacks ${counts.missing}`,
         exit: counts.missing ? 1 : 0,
       }
     },
@@ -570,7 +570,7 @@ export function listChanges(world: World): Changes {
   return {
     modlist_delete({ list: id }) {
       if (LISTS.some((one) => one.id === id)) return refused(`Raul carries the list \`${id}\` itself, so it is not deleted`)
-      if (!world.collections.includes(id)) return refused(`no Mod list is called \`${id}\``)
+      if (!world.collections.includes(id)) return refused(`no mod list is called \`${id}\``)
       return {
         changes: [
           `delete the saved list \`${id}\``,
@@ -592,10 +592,10 @@ export function listChanges(world: World): Changes {
       }
     },
     modlist_restore({ list: id }) {
-      if (!world.deleted.includes(id)) return refused(`no Mod list is called \`${id}\``)
+      if (!world.deleted.includes(id)) return refused(`no mod list is called \`${id}\``)
       if (world.collections.includes(id)) return refused(`there is a list called \`${id}\` again, so the deleted one is not restored`)
       return {
-        changes: [`put the deleted list \`${id}\` back`],
+        changes: [`restore the deleted list \`${id}\``],
         make: () => {
           world.deleted = without(world.deleted, id)
           world.collections.push(id)
@@ -652,7 +652,7 @@ export function listChanges(world: World): Changes {
       const mod = request.mod
         ? list.mods.find((one) => one.id === request.mod)
         : undefined
-      if (request.mod && !mod) return refused(`the list has no Mod \`${request.mod}\``)
+      if (request.mod && !mod) return refused(`the list has no mod \`${request.mod}\``)
       if (mod?.asks && !archiveOf(at, mod)) {
         return refused(`the archive of \`${mod.name}\` is not in ${at.folder}/downloads, so its questions cannot be read. \`raul modlist fetch ${list.id}\` says where it comes from`)
       }

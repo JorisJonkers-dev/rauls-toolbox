@@ -710,8 +710,8 @@ fn not_installed(error: &UpdateError) -> Failure {
 fn install(env: &Env, releases: &Releases) -> Result<Arc<dyn Job>, SpecError> {
     let spec = JobSpec::of::<EngineInstallRequest, EngineInstalled>(
         &["engine", "install"],
-        "Get the engine nvengine.",
-        "Gets the newest release of nvengine, or the one that --to names, checks it against the checksum of its release, \
+        "Download the engine nvengine.",
+        "Downloads the newest release of nvengine, or the one that --to names, checks it against the checksum of its release, \
          asks it for its version and keeps it for `raul engine use nvengine`. nvengine cannot start a game yet. nv-rs, \
          which comes with `raul engine update`, is not changed. The command asks first; --yes does not ask, and \
          --dry-run only shows. Exit code 2 when there is no release for this system, 3 when the download is damaged.",
@@ -732,7 +732,7 @@ fn install(env: &Env, releases: &Releases) -> Result<Arc<dyn Job>, SpecError> {
             let (env, releases) = &planning;
             if request.engine != EngineName::NvEngine {
                 return Err(Failure::invalid(
-                    "only nvengine is installed this way; `raul engine update` gets nv-rs",
+                    "only nvengine is installed this way; `raul engine update` downloads nv-rs",
                 ));
             }
             if releases.development {

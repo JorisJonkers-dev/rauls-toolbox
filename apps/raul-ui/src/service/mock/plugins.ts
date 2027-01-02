@@ -212,7 +212,7 @@ export function pluginChanges(world: World): Changes {
         one.on = true
       }
       return turned.length
-        ? [`make active in the Profile \`${lists.name}\`: ${turned.join(', ')}`]
+        ? [`enable in the Profile \`${lists.name}\`: ${turned.join(', ')}`]
         : []
     }),
     plugins_disable: onProfile(world, (lists, request) => {
@@ -224,7 +224,7 @@ export function pluginChanges(world: World): Changes {
         one.on = false
       }
       return turned.length
-        ? [`make inactive in the Profile \`${lists.name}\`: ${turned.join(', ')}`]
+        ? [`disable in the Profile \`${lists.name}\`: ${turned.join(', ')}`]
         : []
     }),
     plugins_move: onProfile(world, (lists, request, at) => {
