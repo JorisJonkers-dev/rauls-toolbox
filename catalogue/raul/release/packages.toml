@@ -9,37 +9,37 @@ ported_from = "rauls-trusty-toolbox"
 [[item]]
 id = "workflow"
 title = "A workflow builds the packages of a release on Linux, Windows and macOS"
-status = "built"
+status = "implemented"
 notes = ".github/workflows/packages.yml, started by release.yml with gh workflow run or by hand for a trial; a guard refuses a tag that is not a release-please tag on main; build jobs only read, separate publish jobs attest and upload"
 
 [[item]]
 id = "one_package_per_product"
 title = "One package for each product: raul holds the command line and the window, nvengine the engine"
-status = "built"
+status = "implemented"
 notes = ".github/scripts/packaging-names.js and packaging-contents.js; the window is built with plain cargo, as .github/actions/window does (no Tauri bundler)"
 
 [[item]]
 id = "tarball_and_zip"
 title = "Download Raul as a tarball (Linux, macOS) and a zip (Windows), with licences and checksums"
-status = "built"
+status = "implemented"
 notes = ".github/scripts/packaging-pack.js; the smoke test unpacks the archive into an empty folder and runs the programs; no game content (.github/scripts/packaging-guard.js)"
 
 [[item]]
 id = "linux_install"
 title = "A Linux tarball with install.sh, and a desktop entry for the window"
-status = "built"
+status = "implemented"
 notes = ".github/packaging/linux/; install.sh puts the programs under a prefix; the smoke test runs install.sh into a prefix and runs the installed programs"
 
 [[item]]
 id = "windows_installer"
 title = "An Inno Setup installer on Windows beside the zip"
-status = "built"
+status = "implemented"
 notes = ".github/packaging/windows/raul.iss and build-installer.ps1; per user, no administrator rights; refuses Program Files, Documents and AppData; the smoke test installs silently, runs the installed program, and uninstalls"
 
 [[item]]
 id = "macos_universal"
 title = "One universal binary on macOS (Apple silicon and Intel)"
-status = "built"
+status = "implemented"
 notes = "two builds (aarch64-apple-darwin, x86_64-apple-darwin) joined with lipo; lipo -archs checks that both processors are in"
 
 [[item]]
