@@ -8,16 +8,21 @@ light, and with finer surfaces. You choose between two looks, and every single e
 
 ## State
 
-Planned, and a small part is built. The engine cannot play a game yet, so there is nothing here that
-you can switch on. What it draws today is shown by [a first picture](engine-first-picture.md), with
-a world that code makes up.
+Partly built. The engine plays a game and draws both looks, from the first screen of the program on. An
+original game cannot be played yet, so the made-up village of [the first walk](engine-first-walk.md) shows it.
 
 The two looks, the four steps of quality, the key that compares them and the clock for each effect are
-there, and every program of the engine that plays a game has them, from its first screen on. The
-settings that the first screen opens are the same as those in the pause; the key that compares the looks
-acts only while you play. Today the two looks differ in the eye and the air alone: the enhanced look has
-bloom, an eye that adapts, the tones of a film, night skies without bands and weaker beams of the sun. The
-larger effects are still to come, and a picture of the two side by side comes with them.
+there. Every program that plays a game has them when it draws a picture, from its first screen on; a program
+without a picture has none of it. The settings that the first screen opens are the same as those in the pause; the key
+that compares the looks acts only while you play. In words, the enhanced look has more today: textures that stay
+sharp where you see them at a slant, edges that are smoothed and a picture that is sharpened; sides that the light
+only grazes as light as in the real world, soft and weak small shadows under a grey sky, the light of a lamp that
+ends on walls, and fires and lamps that keep their colour; rays around a low sun and moon, beams of light in dust
+and fog, weaker beams at windows and lamps, a glare that goes out with the last sliver of the sun, and rain and snow that fall; shine on things and
+on the ground, and ground that rain wets; more grass, seen farther, with light through the leaves; water that
+mirrors the land and the buildings, and from the medium step of quality on the people too; smoke that gets thinner where it touches a wall or the ground. For the eye it
+has bloom, an eye that adapts, the tones of a film, and night skies and fog without bands. The larger effects are
+still to come, and a picture of the two side by side comes with them.
 
 [The progress page for the picture](https://jorisjonkers-dev.github.io/rauls-toolbox/progress/engine/rendering/)
 has a bar for each group below and a line for each feature, and
@@ -26,21 +31,21 @@ too. They are counted anew with every change.
 
 | Group | Today | Comes |
 | --- | --- | --- |
-| Sharpness | The ground stays sharp at a slant | The same for every texture, in steps from 1 to 16; smooth edges in several kinds; sharpening; a smaller inner picture that is scaled up, on every graphics card |
-| Light | The sun by day and the moon at night, with shadows of land, things and people, under [the real sky](engine-sky.md) and by day in the light of the weather; with the enhanced look round things are shaded as in the real world, and the light of a lamp ends on walls; the light and the fog of each room; every lamp with its colour, its reach and its flicker | Shadows of people from more lamps than those that the files mark; shade in corners and where things touch; signs that light the street, also from far away; a dim light from the stars |
-| Air | The air of the real sky | The fog and the clouds of the weather; god rays; light that is seen in dust; fog that lies in valleys; clouds that throw shadows |
-| Surfaces | The colours of land, things and people with their bumps, their shine and their glow; glass, beams of light and painted shadows as the files have them; windows that are bright by day and dark at night | Reflections, moving textures, stains and signs on walls, wet roads, and finer skin, hair and eyes |
-| Water | nothing | The surface with its waves and colours, the sky in it; later things in the reflection and a soft shore |
-| Plants | nothing | Grass and trees, moving in the wind; later light through leaves |
-| Effects | nothing | Fire, smoke, sparks and marks of shots; later smoke that takes the light of the place |
+| Sharpness | With the enhanced look textures stay sharp at a slant, in several steps; smooth edges in several kinds; sharpening. A smaller inner picture that is scaled up works in every look, when you choose it and the graphics card can do it, and keeps the menus sharp | The picture drawn larger than the screen and scaled down |
+| Light | The sun by day and the moon at night, with shadows of land, buildings, rocks and people, under [the real sky](engine-sky.md) and by day in the light of the weather; the light and the fog of each room; every lamp with its colour, its reach and its flicker. With the enhanced look round things are shaded as in the real world, small shadows are soft under a grey sky, the light of a lamp ends on walls, and fires and lamps keep their colour | Shadows from more lamps than those that the files mark; shade in corners and where things touch; signs that light the street, also from far away; a dim light from the stars |
+| Air | The air of the real sky, fog that thickens with the distance, and clouds that move as the weather says. With the enhanced look rays stand around a low sun and moon, beams of light are seen in dust and fog, the beams at windows and lamps are weaker, the glare goes out with the last sliver of the sun, and rain and snow fall | Fog that lies in valleys; clouds that throw shadows |
+| Surfaces | The colours of land, things and people with their bumps, their shine and their glow; glass, beams of light and painted shadows as the files have them; windows that are bright by day and dark at night. With the enhanced look things and the ground shine where their textures have gloss, and rain makes the ground dark and shiny | Textures that move and change over time; reflections of what is around on polished floors and metal; stains and signs on walls; each face different from the next; heat that bends what is behind it |
+| Water | The level water of a place, near by and far away, [from the files of the game](engine-water-of-the-files.md), with its waves and its colours from light at the shore to dark in the deep; it is clear at the shore; under water the view is short and has the colour of the water; from the medium step of quality on, water bends what lies in it, but not with a smaller inner picture. The sky is mirrored in it, with the enhanced look also the land and the buildings, and from the medium step on the people too | The last step of a shore without a hard line; pools that an author placed as objects; rings where bodies move and rain falls |
+| Plants | [Grass grows where the files of the game say it](engine-plants.md) and gets thinner with the distance; trees are flat pictures that stand in; gusts of wind run through grass and trees. With the enhanced look more grass is seen and farther, and from the medium step of quality on the light of the sun comes through grass and leaves | Trees from their own files, and blades and leaves with a shape |
+| Effects | Fire, smoke, steam, sparks and dust where a model of the files has them, with the light and the fog of the place, and small effects at the places that a model marks. The made-up village has none yet. With the enhanced look smoke and mist get thinner where they touch a wall or the ground | Marks of shots and what a hit throws up; smoke that takes the light and the shadow of the place |
 | The eye | The colours of each place as the game has them: the warm Mojave, the grey green Capital Wasteland, each room with its own, and with the weather and the hour as they change; the eye that adapts; bloom; night skies and fog without bands; your own brightness, warmth, saturation and contrast | What a drug, a blow or a scene does to the picture for a time; depth of field, blur of motion and grain, each with a switch |
 | Far land | [Land, buildings and trees to the horizon](engine-far-land.md), from the files of the game or those that Raul makes | Lit windows at night, and shadows of far hills |
 | Ray tracing | nothing | Later, and never needed for a good picture |
 
 ## How to use it
 
-Every program of the engine that draws a picture has the two looks, and a program without a picture has
-none of it. You choose on the page of settings, which the first screen and the pause open; the key acts
+Every program that plays a game has the two looks when it draws a picture, and a program without a
+picture has none of it. You choose on the page of settings, which the first screen and the pause open; the key acts
 only while you play. Two settings choose the picture:
 
 | Setting | Values | Default | A new value counts |
@@ -49,15 +54,18 @@ only while you play. Two settings choose the picture:
 | `graphics.preset`: how fine it is drawn, and so what it costs | `low`, `medium`, `high`, `ultra` | `high` | at once |
 | `input.bind.graphics.toggle-style`: the key that shows the other look | keys and buttons | F8 | at once |
 
-They are on the page of settings of the engine ([engine-settings.md](engine-settings.md)), and beside each option of the picture
-is [a preview of what it does](graphics-previews.md).
+They are on the page of settings of the engine ([engine-settings.md](engine-settings.md)).
+[A preview of what each option does](graphics-previews.md) is built, but no program that plays a game shows it yet.
 
 - **Compare the two looks with one key while you play.** It changes no setting, so the next start shows
   the look that you chose.
 - **A change of a single effect stays** when you change the look or the quality. An effect that you switch
   on by hand is there with the original look too.
-- **The quality** changes one thing today: how many cells of the land are shown on each side of you
-  (`world.cells-around`): 2, 3, 4 or 6. With `high` that is as far as without this setting.
+- **The quality** changes more than one thing today: how many cells of the land are shown on each side of
+  you (`world.cells-around`): 2, 3, 4 or 6; how far grass is seen and how much of it grows; how fine water is
+  drawn and how much fire and smoke there is; and with the enhanced look how sharp textures are at a slant,
+  which kind of smooth edges is used, how fine the beams of light in dust and fog are, what the water mirrors
+  and whether the light comes through leaves. With `high` the cells of the land are as far as without this setting.
 
 With the source code and a graphics card you can draw both looks of a made-up village into two files. No
 game is needed:
@@ -111,10 +119,10 @@ is in the logs of a [bug report](bug-report.md) too.
 
 ## Limits and known faults
 
-- Nothing of this page can be tried with a game today: the made-up village of the engine's own example is
-  what shows it, and a game needs its files.
-- The upscalers of the makers of graphics cards are not planned for now. The one of the engine works
-  on every card.
+- An original game cannot be played with it yet: the made-up village of the engine's own example is
+  what shows this page, and an original game needs its files.
+- The upscalers of the makers of graphics cards are not planned for now. The one of the engine is
+  there for every card that can do it; on another one the picture keeps its full size.
 - A screen with HDR is not used yet.
 - Only on Linux, and only with some drivers, the engine knows how much of the graphics card the processor sees.
 - Ray tracing has no date.
