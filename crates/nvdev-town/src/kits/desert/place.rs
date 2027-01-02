@@ -70,6 +70,8 @@ impl Here {
 
 /// How one kind is spread.
 struct Rule {
+    /// The seed of its dice, so that taking a rule out changes nothing of the others.
+    seed: u32,
     /// What it is, more often what is named more often.
     kinds: &'static [(&'static str, State)],
     /// One place is tried in each square of so many metres.
@@ -87,6 +89,7 @@ struct Rule {
 const RULES: &[Rule] = &[
     // The rocks come first: what grows there stands between them.
     Rule {
+        seed: 500,
         kinds: &[("heap_1", Kept), ("heap_2", Kept)],
         apart: 13.0,
         from: [16.0, 330.0],
@@ -96,6 +99,7 @@ const RULES: &[Rule] = &[
         suits: |here| smooth(here.desert.rock, 0.42, 0.75),
     },
     Rule {
+        seed: 501,
         kinds: &[
             ("boulder_1", Kept),
             ("boulder_2", Kept),
@@ -110,6 +114,7 @@ const RULES: &[Rule] = &[
         suits: |here| 0.7 * smooth(here.desert.rock, 0.12, 0.5),
     },
     Rule {
+        seed: 502,
         kinds: &[("ledge", Kept), ("ledge", Worn)],
         apart: 29.0,
         from: [16.0, 230.0],
@@ -122,20 +127,9 @@ const RULES: &[Rule] = &[
             0.9 * out * level * here.firm() * (1.0 - smooth(here.desert.rock, 0.1, 0.3))
         },
     },
-    Rule {
-        kinds: &[("stones_1", Kept), ("stones_1", Worn)],
-        apart: 7.0,
-        from: [12.0, 150.0],
-        room: 0.0,
-        scale: [0.8, 1.6],
-        lies: true,
-        suits: |here| {
-            let bars = 1.0 - smooth(here.desert.wash, -0.5, 2.5);
-            (0.65 * smooth(here.desert.rock, 0.04, 0.35)).max(0.16 * bars)
-        },
-    },
     // The large plants keep a distance to each other.
     Rule {
+        seed: 504,
         kinds: &[
             ("joshua_1", Kept),
             ("joshua_2", Kept),
@@ -154,6 +148,7 @@ const RULES: &[Rule] = &[
         },
     },
     Rule {
+        seed: 505,
         kinds: &[("log", Ruined)],
         apart: 55.0,
         from: [10.0, 130.0],
@@ -163,6 +158,7 @@ const RULES: &[Rule] = &[
         suits: |here| 0.6 * smooth(here.patch(85.0, 311), 0.48, 0.66) * here.firm(),
     },
     Rule {
+        seed: 506,
         kinds: &[
             ("yucca_1", Kept),
             ("yucca_2", Kept),
@@ -180,6 +176,7 @@ const RULES: &[Rule] = &[
         },
     },
     Rule {
+        seed: 507,
         kinds: &[
             ("creosote_3", Kept),
             ("creosote_2", Kept),
@@ -198,6 +195,7 @@ const RULES: &[Rule] = &[
     },
     // Cactuses: on stony ground, and each kind in gardens of its own.
     Rule {
+        seed: 508,
         kinds: &[
             ("cholla_1", Kept),
             ("cholla_2", Kept),
@@ -216,6 +214,7 @@ const RULES: &[Rule] = &[
         },
     },
     Rule {
+        seed: 509,
         kinds: &[
             ("barrel_1", Kept),
             ("barrel_2", Kept),
@@ -234,6 +233,7 @@ const RULES: &[Rule] = &[
         },
     },
     Rule {
+        seed: 510,
         kinds: &[
             ("pear_1", Kept),
             ("pear_2", Kept),
@@ -255,6 +255,7 @@ const RULES: &[Rule] = &[
         },
     },
     Rule {
+        seed: 511,
         kinds: &[
             ("burrobush_1", Kept),
             ("burrobush_2", Kept),
@@ -328,8 +329,8 @@ pub(super) fn everything(map: &Map, town: &mut Town) {
         town.put_free(&name, [x, 0.0, z], [0.0; 3], 1.0, Space::Open);
     }
     let mut taken = Taken(Vec::new());
-    for (rule, seed) in RULES.iter().zip(500_u32..) {
-        let mut dice = Dice::new(seed);
+    for rule in RULES {
+        let mut dice = Dice::new(rule.seed);
         let [[west, east], [north, south]] = LAND;
         let mut z = north;
         while z < south {

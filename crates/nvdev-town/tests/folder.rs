@@ -56,6 +56,7 @@ fn pieces() -> Vec<Piece> {
     let plant = Plant {
         sown: false,
         gives: 0.1,
+        on_gravel: false,
     };
     [
         ("wall", Kind::Static, Material::PaintedBoards),
@@ -275,7 +276,7 @@ fn the_same_seed_gives_the_same_bytes_on_every_system() {
     }
     assert_eq!(
         Sha256::of(&all).to_string(),
-        "203752ac61b7b34d110355665a7a51c96122469e04647b3946e2e7d334412821"
+        "df220f6eb4122290a04faf8c5f9ded6c169712de3e78490205371aaf85f1d140"
     );
 }
 

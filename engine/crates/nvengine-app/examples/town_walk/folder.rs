@@ -49,14 +49,20 @@ impl Town {
         let archives = archives.iter().map(|name| folder.join(name));
         let launch = game::plan(vec![folder.clone()], archives.collect(), plugins, home);
 
-        // Where a game begins is known when the plugins are read, which the plan does.
+        // Where a game begins is known when the plugins are read, which the plan does. A day in the views is handed
+        // over here, where the program starts the game; without one the game keeps the day of its table.
+        let day = match &views {
+            Some(views) => views.begins.first_day()?,
+            None => None,
+        };
         let nowhere = Enters {
             base: form(PLAYER)?,
             space: Space::World(form(PLAYER)?),
             at: [0.0; 3],
             around: 0,
         };
-        let mut play = Play::of_plan(&launch, nowhere).map_err(|error| error.to_string())?;
+        let mut play =
+            Play::of_plan_on(&launch, nowhere, day).map_err(|error| error.to_string())?;
         play.starts = goes_anywhere(play.starts);
         if let Some(views) = &views {
             let begins = &views.begins;

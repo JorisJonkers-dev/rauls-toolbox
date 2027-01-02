@@ -7,7 +7,8 @@
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
 use super::yard::{LINES, SEATS, SWING, line_height};
-use crate::kit::{Frame, Holds, Lot, MODULE, Map, Name, Space, Spot, State, Town};
+use crate::kit::{Frame, Holds, Lot, MODULE, Map, Name, Space, Spot, State, Town, sine_and_cosine};
+use crate::kits::houses::plans::porch_of;
 use crate::map::noise::noise;
 use crate::tools::{Dice, real};
 use crate::write::Put;
@@ -119,6 +120,17 @@ impl<'a> Place<'a> {
         let name = Name::new("things", piece, state);
         let at = self.on.on(Frame::at(x, y, z).yaw(yaw));
         self.town.put(&name, at, self.space);
+    }
+
+    /// The way to the west in this place, where the wind of the weather comes from.
+    fn west(&self) -> [f32; 2] {
+        let [sine, cosine] = sine_and_cosine(self.on.yaw);
+        [-cosine, -sine]
+    }
+
+    /// The turn of a thing here that looks to the west, where the wind comes from.
+    fn wind(&self) -> f32 {
+        FRAC_PI_2 - self.on.yaw
     }
 
     /// Puts things into their places, and lets nothing else lie there.
@@ -349,8 +361,9 @@ fn wrecks(map: &Map, town: &mut Town) {
             ("mark_oil", Worn)
         };
         place.put(below.0, below.1, [0.1, -0.9], 0.4);
-        // Sand gathers on the side away from the wind, and weeds grow where nobody drives.
-        place.put("drift_round", Worn, [1.0, 0.4], RIGHT);
+        // Sand gathers around what stands in the wind, with a tail behind it to the east, and weeds
+        // grow where nobody drives.
+        place.put("drift_round", Worn, [0.0, 0.0], place.wind() - FRAC_PI_2);
         place.along(GROWS, 3, [[-1.05, -1.8], [-1.05, 1.9]]);
         place.along(GROWS, 2, [[1.05, 1.6], [1.05, -1.7]]);
         if state != Worn {
@@ -421,20 +434,42 @@ fn around_the_house(place: &mut Place, lot: &Lot, plan: char) {
         0.0,
     );
     place.all(things_of(lot.number));
-    // Sand lies against the walls in the west and in the north.
-    for (from, yaw) in [
-        ([-half, back - 0.6], LEFT),
-        ([half, FRONT + 1.2], RIGHT),
-        ([half, back], BACK),
-        ([-half, back - 4.4], LEFT),
-    ] {
+    // Sand lies against the wall the wind comes to. The wind is from the west, so it is the back
+    // wall of a house that looks east, and the front wall of one that looks west.
+    let [wx, wz] = place.west();
+    let psi = place.wind();
+    let [sine, cosine] = sine_and_cosine(psi);
+    // The way the sand runs along the wall, the middle of that wall, and half its length.
+    let along = [cosine, -sine];
+    // The wind comes to the front wall, where a porch may stand before it.
+    let to_the_front = wx.abs() <= wz.abs() && wz < 0.0;
+    let (middle, span) = if wx.abs() > wz.abs() {
+        ([wx.signum() * half, FRONT.midpoint(back)], 0.5 * (back - FRONT))
+    } else {
+        ([0.0, if to_the_front { FRONT } else { back }], half)
+    };
+    // The porch of the plan, where it stands before the front wall in this frame. The sand lies against its outer
+    // edge where it stands, and against the wall where it does not.
+    let (porch_from, porch_to, porch_deep) = porch_of(plan);
+    let porch = [
+        -half + f32::from(porch_from) * MODULE,
+        -half + f32::from(porch_to) * MODULE,
+    ];
+    for d in [0.3, 3.3] {
         let state = match lot.state {
             Kept => None,
             Worn => place.dice.is(0.6).then_some(Worn),
             Broken | Ruined => place.dice.is(0.85).then_some(Broken),
         };
         if let Some(state) = state.filter(|_| lot.number != 12) {
-            place.put("drift_2", state, from, yaw);
+            let mut from = [
+                middle[0] + along[0] * (d - span),
+                middle[1] + along[1] * (d - span),
+            ];
+            if to_the_front && from[0] > porch[0] && from[0] < porch[1] {
+                from[1] -= porch_deep;
+            }
+            place.put("drift_2", state, from, psi);
         }
     }
     let more = usize::from(lot.state >= Broken);
@@ -451,6 +486,13 @@ fn around_the_house(place: &mut Place, lot: &Lot, plan: char) {
     place.strew(GROWS, 12 + 2 * more, yard, 0.35);
     place.strew(LIES, 6 + 2 * more, yard, 0.3);
     place.strew(GATHERS, 2, yard, 0.7);
+}
+
+/// What lies around one house whose lot looks this way, for a test that puts a house in each direction.
+#[cfg(test)]
+pub(super) fn around_a_house(map: &Map, town: &mut Town, on: Frame, lot: &Lot, plan: char) {
+    let mut place = Place::new(map, town, on, Space::Open, 200 + u32::from(lot.number));
+    around_the_house(&mut place, lot, plan);
 }
 
 /// What was washed when the people left. It still hangs there.
@@ -503,12 +545,24 @@ fn fences(place: &mut Place, lot: &Lot) {
     let count = if lot.state >= Broken { 7 } else { 10 };
     place.fence(piece, lot.state, [-HALF, DEEP], LEFT, count);
     place.along(GROWS, 4, [[0.1 - HALF, 7.0], [0.1 - HALF, DEEP]]);
-    // The wind leaves sand at a fence too.
-    for z in [11.0, 17.5, 24.0] {
-        if lot.state > Kept && place.dice.is(0.6) {
-            let at = [0.5 - HALF, z + place.dice.about(1.5)];
-            let yaw = LEFT + place.dice.about(0.1);
-            place.put("drift_round", Worn, at, yaw);
+    // The wind leaves sand at a fence too, on the side it comes from. Every yard looks east or
+    // west, so the fence that crosses the wind is the back one, or the pickets along the walk.
+    let [_, wz] = place.west();
+    let psi = place.wind();
+    let [sine, cosine] = sine_and_cosine(psi);
+    let along = [cosine, -sine];
+    let (z, has) = if wz > 0.0 {
+        (DEEP, lot.number != 12)
+    } else {
+        (0.25, matches!(lot.number, 4 | 6 | 7 | 8 | 10))
+    };
+    if has {
+        for d in [0.8, 3.8] {
+            if lot.state > Kept && place.dice.is(0.6) {
+                let s = d + place.dice.about(0.5);
+                let at = [along[0] * (s - HALF), z + along[1] * (s - HALF)];
+                place.put("drift_2", Worn, at, psi);
+            }
         }
     }
     if matches!(lot.number, 4 | 5 | 12 | 13) {
@@ -684,9 +738,9 @@ fn station(place: &mut Place) {
     ] {
         place.put(piece, state, at, yaw);
     }
-    // Sand against the back of the building and its sides.
-    for (from, yaw, state) in [([8.62, 26.04], BACK, Broken), ([3.8, 26.04], BACK, Worn), ([-1.2, 26.04], BACK, Broken), ([-6.0, 25.4], LEFT, Broken), ([8.63, 18.6], RIGHT, Worn)] {
-        place.put("drift_2", state, from, yaw);
+    // Sand against the wall the wind comes to: the end of the building that faces the west.
+    for (z, state) in [(17.8, Worn), (20.8, Broken)] {
+        place.put("drift_2", state, [8.63, z], place.wind());
     }
     place.along(GROWS, 7, [[9.0, 26.2], [-6.0, 26.2]]);
     place.along(GROWS, 4, [[-6.2, 25.0], [-6.2, 18.0]]);
@@ -716,9 +770,8 @@ fn diner(place: &mut Place) {
     ] {
         place.put(piece, state, at, yaw);
     }
-    for (from, yaw, state) in [([right - 0.9, back + 0.02], BACK, Worn), ([-3.6, back + 0.02], BACK, Broken), ([left - 0.02, back - 1.0], LEFT, Broken)] {
-        place.put("drift_2", state, from, yaw);
-    }
+    // Sand against the wall the wind comes to.
+    place.put("drift_2", Worn, [right, 8.8], place.wind());
     place.along(GROWS, 6, [[right, back + 0.15], [left, back + 0.15]]);
     let yard = [-15.0, 17.0, 1.0, 38.0];
     place.strew(BUSHES, 8, [-15.0, 17.0, 18.0, 38.0], 1.0);

@@ -431,8 +431,8 @@ impl Wall {
             .push(tone([red, green + 0.02 * curtain, blue + 0.05 * curtain]));
     }
 
-    /// Adds what fell from a part of the wall: a few blocks as large as a car, which rolled farthest, more of the size of a
-    /// chest, and many small ones that lie beside those that stopped them.
+    /// Adds what fell from a part of the wall: a few blocks as large as a car, which rolled farthest, and more of the
+    /// size of a chest. The small stones grow by themselves, as grass does.
     fn rubble(
         &self,
         map: &Map,
@@ -443,11 +443,7 @@ impl Wall {
     ) {
         let mut dice = Dice::new(seed);
         // So many of each size, and half of the size of the smallest and the largest of them.
-        let kinds = [
-            (9_u8, [0.8, 1.9], 4),
-            (80, [0.22, 0.7], 2),
-            (250, [0.07, 0.22], 1),
-        ];
+        let kinds = [(9_u8, [0.8, 1.9], 4), (80, [0.22, 0.7], 2)];
         // Most of it came down in a few places, where the wall broke last.
         let falls: Vec<f32> = (0..4).map(|_| dice.between(from + 4.0, to - 4.0)).collect();
         let mut lies: Vec<([f32; 2], f32)> = Vec::new();
@@ -463,20 +459,7 @@ impl Wall {
                 }
                 let here = self.stand(along);
                 let away = 2.2 + dice.part() * (10.0 + 18.0 * (size / 1.2).min(1.0));
-                let mut at = [0, 1].map(|n| here.at[n] + here.out[2 * n] * away);
-                if cells == 1 && !lies.is_empty() && dice.is(0.5) {
-                    #[allow(
-                        clippy::cast_possible_truncation,
-                        clippy::cast_sign_loss,
-                        clippy::cast_precision_loss,
-                        reason = "a number of a stone"
-                    )]
-                    let beside = (dice.part() * lies.len().min(50) as f32) as usize % lies.len();
-                    let (middle, wide) = lies[beside];
-                    let [sine, cosine] = sine_and_cosine(dice.between(0.0, TAU));
-                    let away = 0.7 * wide + 1.6 * dice.part();
-                    at = [middle[0] + cosine * away, middle[1] + sine * away];
-                }
+                let at = [0, 1].map(|n| here.at[n] + here.out[2 * n] * away);
                 let half = [
                     size * dice.between(0.95, 1.5),
                     size * dice.between(0.55, 0.95),

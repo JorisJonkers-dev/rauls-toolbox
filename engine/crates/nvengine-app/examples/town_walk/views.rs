@@ -10,6 +10,7 @@ use std::path::Path;
 
 use bevy::math::Vec3;
 use nvdata_resolve::FormId;
+use nvsim_time::FirstDay;
 use nvsim_world::Space;
 use serde::Deserialize;
 
@@ -47,7 +48,7 @@ pub struct Views {
     pub people: Vec<Person>,
 }
 
-/// Where a new game begins.
+/// When and where a new game begins.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Begins {
@@ -57,6 +58,10 @@ pub struct Begins {
     /// Where the feet are.
     pub at: [f32; 3],
     pub looks_at: [f32; 3],
+    /// The day on which the game begins: year, month (from 1) and day of the month. Without it, the day of the game
+    /// that the folder is played as.
+    #[serde(default)]
+    pub day: Option<[u16; 3]>,
 }
 
 /// A worldspace or a room, by its record.
@@ -127,6 +132,20 @@ impl Where {
             Self::World(world) => Space::World(form(world)?),
             Self::Room(cell) => Space::Inside(form(cell)?),
         })
+    }
+}
+
+impl Begins {
+    /// The day on which the game begins, when the file names one. Without it the game keeps the day of its table.
+    pub fn first_day(&self) -> Result<Option<FirstDay>, String> {
+        let Some([year, month, day]) = self.day else {
+            return Ok(None);
+        };
+        let month = u8::try_from(month).map_err(|_| format!("the month {month} is above 255"))?;
+        let day = u8::try_from(day).map_err(|_| format!("the day {day} is above 255"))?;
+        let first = FirstDay::new(year, month, day)
+            .ok_or_else(|| format!("there is no {year}-{month}-{day}"))?;
+        Ok(Some(first))
     }
 }
 

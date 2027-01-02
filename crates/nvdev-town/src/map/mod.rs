@@ -330,11 +330,11 @@ mod tests {
     }
 
     #[test]
-    fn there_are_nineteen_views_with_names_of_their_own() {
+    fn there_are_twenty_views_with_names_of_their_own() {
         let map = Map::tamarisk();
         let mut names: Vec<_> = map.views().iter().map(|view| view.name).collect();
         names.sort_unstable();
         names.dedup();
-        assert_eq!(names.len(), 19);
+        assert_eq!(names.len(), 20);
     }
 }

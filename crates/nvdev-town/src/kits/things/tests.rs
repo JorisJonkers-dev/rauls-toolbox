@@ -4,10 +4,12 @@
 //! no more than it may.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::f32::consts::{FRAC_PI_2, PI};
 
 use super::kit;
-use super::place::{house, is_loose, turned_by};
-use crate::kit::{Holds, Kind, Map, Name, Piece, Space, State, Town, With, turned};
+use super::place::{FRONT, around_a_house, house, is_loose, turned_by};
+use crate::kit::{Frame, Holds, Kind, Lot, MODULE, Map, Name, Piece, Space, State, Town, With, turned};
+use crate::kits::houses::plans::porch_of;
 use crate::tools::{Point, dot, plus, real};
 use crate::write::{Put, Turn};
 
@@ -277,5 +279,70 @@ fn a_car_has_every_state_but_the_first() {
             [false, true, true, true],
             "{body}"
         );
+    }
+}
+
+/// Sand lies against the outer edge of what the wind comes to, the porch included. The wind is from the west, so it
+/// comes to the side wall of a house that looks north or south, to the back wall of one that looks east, and to the
+/// front of one that looks west: against the outer edge of the porch where it stands before the front wall, and
+/// against the wall where it does not.
+#[test]
+fn sand_lies_against_the_outer_edge_of_what_the_wind_comes_to() {
+    let map = Map::tamarisk();
+    let plan = 'A';
+    let [half, back] = house(plan);
+    let (porch_from, porch_to, porch_deep) = porch_of(plan);
+    let porch = [
+        -half + f32::from(porch_from) * MODULE,
+        -half + f32::from(porch_to) * MODULE,
+    ];
+    // A house that looks to each of the four directions.
+    for (yaw, word) in [
+        (0.0, "north"),
+        (FRAC_PI_2, "west"),
+        (PI, "south"),
+        (-FRAC_PI_2, "east"),
+    ] {
+        let mut town = Town::new(map.clone());
+        let on = Frame::at(0.0, 0.0, 0.0).yaw(yaw);
+        let lot = Lot {
+            number: 17,
+            holds: Holds::House { plan, open: false },
+            corner: [0.0, 0.0],
+            size: [0.0, 0.0],
+            front: on,
+            state: State::Broken,
+        };
+        around_a_house(&map, &mut town, on, &lot, plan);
+        let mut drifts = 0;
+        let mut at_the_porch = 0;
+        for put in town.puts().iter().filter(|put| put.piece.piece == "drift_2") {
+            drifts += 1;
+            // Where it lies in the frame of the lot.
+            let [x, _, z] = turned([put.at[0], put.at[1], put.at[2]], -yaw);
+            let close = |one: f32, other: f32| (one - other).abs() < 1e-4;
+            let before_the_porch = x > porch[0] && x < porch[1];
+            let on_the_edge = match word {
+                "north" => close(x, -half) && z > FRONT && z < back,
+                "south" => close(x, half) && z > FRONT && z < back,
+                "east" => close(z, back) && x > -half && x < half,
+                _ => {
+                    // The front: the outer edge of the porch where it stands, the wall where it does not.
+                    let edge = if before_the_porch {
+                        FRONT - porch_deep
+                    } else {
+                        FRONT
+                    };
+                    at_the_porch += i32::from(before_the_porch);
+                    close(z, edge) && x > -half && x < half
+                }
+            };
+            assert!(on_the_edge, "{word}: a drift at {x:.3}, {z:.3}");
+        }
+        assert!(drifts > 0, "{word}: no drift against the house");
+        // Plan A has a porch over part of its front only, so one drift lies against it and one against the wall.
+        if word == "west" {
+            assert_eq!([drifts, at_the_porch], [2, 1], "{word}: drifts and those at the porch");
+        }
     }
 }

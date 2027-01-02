@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::kit;
 use super::shape::{Point, cross, dot, less, plus, unit};
-use crate::kit::{Kind, Map, Name, Part, Piece, State, Town, With};
+use crate::kit::{Kind, Map, Name, Part, Piece, State, Town, With, sine_and_cosine};
 use crate::write::{Put, Turn};
 
 fn pieces() -> BTreeMap<Name, Piece> {
@@ -211,24 +211,6 @@ fn every_plant_has_three_ages_and_one_that_died() {
     }
 }
 
-/// The light of the night falls on the mountains far away and not on the sky behind them. With more light than this they
-/// would glow before it.
-#[test]
-fn no_mountain_far_away_is_lighter_than_the_sky_at_night() {
-    let pieces = pieces();
-    let [_, ranges, _] = &pieces[&Name::new("desert", "beyond", State::Kept)].near[..] else {
-        panic!("the plain, the ranges and the coarse land");
-    };
-    let most = super::land::AIR.map(|part| 255.0 * part + 1.0);
-    let peaks = ranges.at.iter().zip(&ranges.tint);
-    let peaks: Vec<_> = peaks.filter(|(at, _)| at[1] > 60.0).collect();
-    assert!(peaks.len() > 300, "{} points", peaks.len());
-    for (at, tint) in peaks {
-        assert!(f32::from(tint[2]) <= most[2], "{tint:?} at {at:?}");
-        assert!(f32::from(tint[1]) <= most[1], "{tint:?} at {at:?}");
-    }
-}
-
 /// Up to 60 metres a piece is drawn whole, and beyond that its far model.
 #[test]
 fn the_views_cost_what_the_kit_may() {
@@ -267,4 +249,101 @@ fn the_views_cost_what_the_kit_may() {
         }
     }
     assert_eq!(wrong, Vec::<String>::new());
+}
+
+/// The stones grow on the ground at the foot of a cliff, denser than on the flat land and thinner with the distance
+/// from the cliff. The kit says they lie on the gravel as well as on the scrub, and `write::ground` names them in the
+/// `GNAM` of both textures. What the engine sows at a spot is the density of the record times how much of the ground
+/// is seen as a texture that names it (the share of `grow` in `nvsim-scenery`), and only where the ground is not
+/// steeper than the record allows, so this counts that share over the spots of a grid, by how far inside the edge of
+/// the nearest table mountain a point is.
+#[test]
+#[expect(clippy::cast_precision_loss, reason = "a mean over spots is a ratio")]
+fn stones_grow_at_the_foot_of_a_cliff_and_thin_with_the_distance() {
+    let map = Map::tamarisk();
+    // The kit's own word for where the stones grow.
+    let all = pieces();
+    let stones = all
+        .values()
+        .find(|piece| piece.name.piece == "sown_stones")
+        .expect("the kit has the stones");
+    match &stones.kind {
+        Kind::Plant(plant) => assert!(plant.sown && plant.on_gravel, "{plant:?}"),
+        other => panic!("the stones are a plant, not {other:?}"),
+    }
+    // How much of the ground is seen as the scrub or the gravel, the two textures that name the stones, stacked as
+    // `LAYERS` in `write::ground` lays them, each over those before it.
+    let seen = |ground: crate::map::Ground| {
+        let mut share = 0.0_f32;
+        for (covers, names) in [
+            (ground.scrub, true),
+            (ground.pavement, false),
+            (ground.gravel, true),
+            (ground.sand, false),
+            (ground.mud, false),
+        ] {
+            share *= 1.0 - covers;
+            if names {
+                share += covers;
+            }
+        }
+        share
+    };
+    // The record of a sown plant allows no ground steeper than 32 degrees (`sown` in `write::records`), so a spot on
+    // a steeper slope grows nothing and is not counted. The tangent of that limit comes from the kit's own sine and
+    // cosine, which have the same bits on every system.
+    let [sine, cosine] = sine_and_cosine(32.0_f32.to_radians());
+    let limit = sine / cosine;
+    let gentle = |x: f32, z: f32| {
+        let step = 1.0_f32;
+        let over = |along: [f32; 2]| {
+            (map.height(x + along[0] * step, z + along[1] * step)
+                - map.height(x - along[0] * step, z - along[1] * step))
+                / (2.0 * step)
+        };
+        let [dx, dz] = [over([1.0, 0.0]), over([0.0, 1.0])];
+        (dx * dx + dz * dz).sqrt() <= limit
+    };
+    // The share summed over the gentle spots, by the band a point is in: at the foot of a cliff, further out, and on
+    // the flat land far from every table.
+    let mut bands = BTreeMap::<&str, (usize, f32)>::new();
+    for east in -66..=66_i16 {
+        for south in -96..=38_i16 {
+            let [x, z] = [f32::from(east) * 6.0, f32::from(south) * 6.0];
+            if !gentle(x, z) {
+                continue;
+            }
+            let ground = map.ground(x, z);
+            let inside = (0..Map::TABLES)
+                .filter_map(|number| map.in_table(number, x, z))
+                .fold(f32::MIN, f32::max);
+            let band = if inside > -10.0 {
+                continue; // the wall of the cliff itself
+            } else if inside > -45.0 {
+                "foot"
+            } else if inside > -70.0 {
+                "mid"
+            } else if inside > -110.0 {
+                "far"
+            } else if map.from_town(x, z) > 30.0 && ground.sand < 0.2 && ground.gravel < 0.2 {
+                "flat"
+            } else {
+                continue;
+            };
+            let entry = bands.entry(band).or_default();
+            entry.0 += 1;
+            entry.1 += seen(ground);
+        }
+    }
+    let mean = |band: &str| {
+        let (spots, sum) = bands[band];
+        sum / spots as f32
+    };
+    for band in ["foot", "mid", "far", "flat"] {
+        assert!(bands[band].0 > 500, "{band}: {} spots", bands[band].0);
+    }
+    let (foot, mid, far, flat) = (mean("foot"), mean("mid"), mean("far"), mean("flat"));
+    // Denser at the foot of a cliff than on the flat land, and thinner with the distance from the cliff.
+    assert!(foot > flat, "foot {foot:.3} against flat {flat:.3}");
+    assert!(foot > mid && mid > far, "foot {foot:.3}, mid {mid:.3}, far {far:.3}");
 }

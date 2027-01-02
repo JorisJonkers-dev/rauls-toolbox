@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 //! The sky of a made-up game of each kind. Its plugins have the names of the real ones, by which a game is known, and
-//! nothing in them but the hour at which it begins.
+//! nothing in them but the hour at which it begins. One test has a plugin of a made-up name, and whoever starts it
+//! hands over the day on which its world begins.
 
 use std::time::Duration;
 
@@ -17,7 +18,7 @@ use nvsim_game::{Setup, Simulation};
 use nvsim_testkit::script::a_global;
 use nvsim_testkit::{Plugins, id, schema};
 use nvsim_time::FirstDay;
-use nvsim_time::commands::pass;
+use nvsim_time::commands::{pass, set_hour, set_scale};
 
 use super::*;
 use crate::{PLACE, PLACES, SkyPlugins, SkyTime};
@@ -33,6 +34,18 @@ fn plugins_of(played: &Played) -> Vec<&'static str> {
     main_files.chain(played.known_by).chain([MOD]).collect()
 }
 
+/// The parts with which a simulation starts from these plugins.
+fn setup(plugins: &Plugins) -> Setup<'_> {
+    Setup {
+        order: plugins.order().clone(),
+        records: plugins.records(),
+        schema: schema(),
+        mods: Vec::new(),
+        grants: Grants::new().with_everything(CommandSource::Lab),
+        systems: Vec::new(),
+    }
+}
+
 /// A new game of this kind.
 fn game(played: &Played) -> RunningGame {
     let hour = [a_global(0x30, b'f', HOUR).sub(b"EDID", b"GameHour\0")];
@@ -42,17 +55,20 @@ fn game(played: &Played) -> RunningGame {
         .map(|(number, &name)| (name, &[][..], if number == 0 { &hour[..] } else { &[] }))
         .collect();
     let plugins = Plugins::new(&all);
-    let setup = Setup {
-        order: plugins.order().clone(),
-        records: plugins.records(),
-        schema: schema(),
-        mods: Vec::new(),
-        grants: Grants::new().with_everything(CommandSource::Lab),
-        systems: Vec::new(),
-    };
     let day = played.first_day;
     let first_day = FirstDay::new(day.year, day.month, day.day).unwrap();
-    let started = Simulation::start_on(first_day, setup, |plugin| plugins.open(plugin));
+    let started = Simulation::start_on(first_day, setup(&plugins), |plugin| plugins.open(plugin));
+    RunningGame::new(started.unwrap().0)
+}
+
+/// A world of one made-up plugin, on a day that whoever starts it hands over: 4 May 2281, whose midnight has a full
+/// moon over Las Vegas, the place of the first game of the table. Its globals name only the hour.
+fn made_up() -> RunningGame {
+    let hour = [a_global(0x30, b'f', HOUR).sub(b"EDID", b"GameHour\0")];
+    let all = [("MadeUp.esm", &[][..], &hour[..])];
+    let plugins = Plugins::new(&all);
+    let first_day = FirstDay::new(2281, 5, 4).unwrap();
+    let started = Simulation::start_on(first_day, setup(&plugins), |plugin| plugins.open(plugin));
     RunningGame::new(started.unwrap().0)
 }
 
@@ -246,4 +262,33 @@ fn without_a_game_or_in_a_year_that_the_almanac_does_not_know_the_sky_is_the_pla
     app.update();
     assert!(app.world().resource::<Sky>().0.is_none());
     assert_eq!(*app.world().resource::<GameSky>(), GameSky::default());
+}
+
+#[test]
+fn a_world_that_begins_on_the_day_of_a_full_moon_has_one_in_its_sky_at_midnight() {
+    let mut app = app(made_up(), None);
+    // Whoever starts the world hands over the day, so the clock of the game shows it from the first frame on.
+    let sky = *app.world().resource::<GameSky>();
+    let begun = sky.time.map(|time| (time.year(), time.month(), time.day()));
+    assert_eq!(begun, Some((2281, 5, 4)));
+    // Midnight of that day, with the clock standing still.
+    let mut running = app.world_mut().resource_mut::<RunningGame>();
+    let still = nvsim_time::TimeCommand::from(set_scale::Command { scale: 0.0 });
+    running.send(CommandSource::Lab, still).unwrap();
+    let midnight = nvsim_time::TimeCommand::from(set_hour::Command { hour: 0.0 });
+    running.send(CommandSource::Lab, midnight).unwrap();
+    app.insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(
+        34,
+    )));
+    app.update();
+    app.update();
+    let sky = *app.world().resource::<GameSky>();
+    let time = sky.time.unwrap();
+    assert_eq!((time.year(), time.month(), time.day()), (2281, 5, 4));
+    assert_eq!(time.seconds(), 0.0);
+    // The almanac has a full moon above the horizon at that midnight, and the sky that is drawn is its sky.
+    let real = nvsim_almanac::Sky::at(time, sky.place);
+    assert_eq!(real.moon.phase, nvsim_almanac::Phase::Full);
+    assert!(nvsim_almanac::altitude(real.moon.body.direction) > 0.0);
+    assert_eq!(seen_from(&app, time), Place::LAS_VEGAS);
 }

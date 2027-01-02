@@ -106,6 +106,7 @@ fn kind(name: &str) -> Kind {
         _ if name.starts_with("tree_") => Kind::Plant(Plant {
             sown: false,
             gives: 0.05,
+            on_gravel: false,
         }),
         _ if ["bush_", "weed_", "grass_", "tumbleweed"]
             .iter()
@@ -114,6 +115,7 @@ fn kind(name: &str) -> Kind {
             Kind::Plant(Plant {
                 sown: false,
                 gives: 0.12,
+                on_gravel: false,
             })
         }
         _ => Kind::Static,

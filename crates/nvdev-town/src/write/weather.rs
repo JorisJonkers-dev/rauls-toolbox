@@ -53,12 +53,14 @@ const DUSK: Look = Look {
 const NIGHT: Look = Look {
     above: [8, 12, 24],
     below: [14, 20, 36],
-    horizon: [26, 32, 48],
-    fog: [18, 22, 34],
+    // Under a full moon the sky at the horizon is the brightest part of the night, and the haze in front of the far
+    // mountains stays well below it, so that no mountain glows before the sky.
+    horizon: [36, 44, 64],
+    fog: [10, 14, 24],
     // The engine lights the night from this alone, and one has to see where one goes.
     around: [48, 60, 84],
     sunlight: [52, 64, 92],
-    clouds: [28, 34, 50],
+    clouds: [40, 48, 70],
 };
 
 /// A part of the way from one colour to another.
@@ -107,11 +109,13 @@ struct Kind {
 
 const fn kind(weather: Weather) -> Kind {
     match weather {
+        // The clear weather lets its fog end at several kilometres, so that the far mountains of the desert stay visible
+        // in haze by day; a dusty weather keeps the short one.
         Weather::Clear => Kind {
             cover: [200, 200, 192],
             part: 0.0,
             sun: 1.0,
-            fog: [40.0, 1500.0, 0.8],
+            fog: [40.0, 6000.0, 0.8],
             wind: 24,
             class: 1,
         },
@@ -253,7 +257,7 @@ pub(super) fn climate(id: u32, weathers: [u32; 5]) -> RecordSpec {
         .sub(b"EDID", b"TownClimate\0")
         .sub(b"WLST", &all.collect::<Vec<_>>())
         // The morning is from ten past four to twenty to six and the evening from ten to six to twenty past seven, around the
-        // sun of 10 May, in steps of ten minutes.
+        // sun of 4 May, in steps of ten minutes.
         .sub(b"TNAM", &[25, 34, 107, 116, 20, 3])
 }
 
@@ -288,5 +292,160 @@ mod tests {
             f32::from_le_bytes(fog[4..8].try_into().unwrap())
         };
         assert!(day_ends(Weather::Dust) < 0.2 * day_ends(Weather::Clear));
+    }
+
+    /// The far mountains in the fog of the clear weather, worked out from the numbers of the record and of the pieces
+    /// of the desert, without a picture. At morning, noon, evening and 22 o'clock every peak of the far ranges has the
+    /// fog before it and is not hidden by it, and the peaks are darker than the sky at the horizon behind them and
+    /// than the near cliffs: no far mountain glows before the sky.
+    ///
+    /// Each thing's own numbers are its colour here: the sky's from the record, and the mountains' and the cliffs' from
+    /// their tints, as the tests of the kits treat a tint. The fog mixes the numbers of a colour and of its own by the
+    /// share before the thing, as `fog.wesl` of the engine does; the share is its curve over the distance from the middle
+    /// of the town. The day numbers of the fog count from sunrise to sunset and the night numbers at 22 o'clock, as
+    /// the engine blends the two by the height of the sun. The cliffs are taken with the model that is drawn at their
+    /// distance. What this cannot say is what the light does to each colour: that is a picture, drawn on a machine
+    /// with a graphics driver.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one check of the numbers of the fog against the pieces"
+    )]
+    #[test]
+    fn the_far_mountains_are_darker_than_the_sky_at_the_horizon() {
+        use crate::kit::With;
+        use crate::tools::real;
+        use crate::write::{Put, Town, Turn};
+
+        let record = record(1, Weather::Clear);
+        let sub = |sig: &[u8; 4]| {
+            record
+                .subs
+                .iter()
+                .find(|sub| sub.sig == *sig)
+                .expect("a weather has it")
+                .data
+                .clone()
+        };
+        // The fog: where it begins and where it hides everything, by day and by night, in metres, and how it grows.
+        let fnam = sub(b"FNAM");
+        let number =
+            |n: usize| f32::from_le_bytes(fnam[n * 4..n * 4 + 4].try_into().expect("four bytes"));
+        let metre = |n: f32| n / UNITS;
+        // The colours: ten rows of six times. The horizon is the ninth row. Morning is the sunrise, the first time;
+        // noon the fifth, evening the sunset, the third, and 22 the night, the fourth.
+        let nam0 = sub(b"NAM0");
+        let colour = |row: usize, time: usize| -> [f32; 3] {
+            let at = (row * 6 + time) * 4;
+            [nam0[at], nam0[at + 1], nam0[at + 2]].map(f32::from)
+        };
+        let brightness = |c: [f32; 3]| (c[0] + c[1] + c[2]) / 3.0;
+        let mixed = |one: [f32; 3], other: [f32; 3], share: f32| -> [f32; 3] {
+            [0, 1, 2].map(|n| one[n] + (other[n] - one[n]) * share)
+        };
+        let share = |away: f32, near: f32, far: f32, power: f32| {
+            ((away - near) / (far - near).max(1e-6))
+                .clamp(0.0, 1.0)
+                .powf(power)
+        };
+        let mean = |all: &[f32]| all.iter().sum::<f32>() / real(all.len());
+
+        let kit = crate::kits::desert::kit();
+        let map = crate::map::Map::tamarisk();
+        let mut town = Town::new(map.clone());
+        kit.place(&map, &mut town);
+        let pieces = kit.pieces(&With::plain());
+        // The eye is in the middle of the town, at the height of a standing person.
+        let eye = [0.0_f32, 1.7, 0.0];
+        let world = |put: &Put, at: [f32; 3]| -> [f32; 3] {
+            let turned = Turn::new(put.turn).of(at.map(|n| n * put.scale));
+            [0, 1, 2].map(|n| put.at[n] + turned[n])
+        };
+        let away = |at: [f32; 3]| {
+            let d = [0, 1, 2].map(|n| at[n] - eye[n]);
+            (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt()
+        };
+
+        // The far ranges are the second part of the beyond piece: the plain, the ranges and the coarse land.
+        let beyond = pieces
+            .iter()
+            .find(|piece| piece.name.piece == "beyond")
+            .expect("the desert has a beyond piece");
+        let [_, ranges, _] = &beyond.near[..] else {
+            panic!("the plain, the ranges and the coarse land");
+        };
+        let put = town
+            .puts()
+            .iter()
+            .find(|put| put.piece.piece == "beyond")
+            .expect("the beyond is put in the desert");
+        // The near cliffs, with the model that is drawn at their distance: up to 60 metres the near one, beyond it the far.
+        let cliffs: Vec<(&Put, &crate::kit::Part)> = town
+            .puts()
+            .iter()
+            .filter(|put| put.piece.piece.starts_with("cliff_"))
+            .flat_map(|put| {
+                let piece = pieces
+                    .iter()
+                    .find(|piece| piece.name == put.piece)
+                    .expect("a cliff is a piece of the desert");
+                let parts: &[crate::kit::Part] =
+                    if away(world(put, [0.0; 3])) >= 60.0 && !piece.far.is_empty() {
+                        &piece.far
+                    } else {
+                        &piece.near
+                    };
+                parts.iter().map(move |part| (put, part))
+            })
+            .collect();
+        assert!(!cliffs.is_empty(), "the desert has cliffs");
+
+        // The day takes the first two numbers of the fog and its power, the night the next two and the last.
+        for (word, time, near, far, power) in [
+            ("morning", 0, metre(number(0)), metre(number(1)), number(4)),
+            ("noon", 4, metre(number(0)), metre(number(1)), number(4)),
+            ("evening", 2, metre(number(0)), metre(number(1)), number(4)),
+            ("22", 3, metre(number(2)), metre(number(3)), number(5)),
+        ] {
+            let fog = colour(1, time);
+            let horizon = brightness(colour(8, time));
+            let mut peaks = Vec::new();
+            let mut shares = Vec::new();
+            for (at, tint) in ranges.at.iter().zip(&ranges.tint) {
+                if at[1] <= 60.0 {
+                    continue;
+                }
+                let d = away(world(put, *at));
+                let before = share(d, near, far, power);
+                let own = [tint[0], tint[1], tint[2]].map(f32::from);
+                peaks.push(brightness(mixed(own, fog, before)));
+                shares.push(before);
+            }
+            assert!(peaks.len() > 300, "{word}: {} peaks", peaks.len());
+            // The fog lies over every peak, and does not hide it: with an end of 1500 metres the noon share was 1.
+            for before in &shares {
+                assert!(
+                    *before > 0.0 && *before < 1.0,
+                    "{word}: a share of {before} before a peak"
+                );
+            }
+            let drawn: Vec<f32> = cliffs
+                .iter()
+                .flat_map(|(put, part)| {
+                    part.at.iter().zip(&part.tint).map(move |(at, tint)| {
+                        let d = away(world(put, *at));
+                        let own = [tint[0], tint[1], tint[2]].map(f32::from);
+                        brightness(mixed(own, fog, share(d, near, far, power)))
+                    })
+                })
+                .collect();
+            let mountains = mean(&peaks);
+            let near_cliffs = mean(&drawn);
+            // Darker than the sky at the horizon behind them and than the near cliffs, with a margin that a change
+            // of the fog would eat.
+            assert!(
+                mountains < horizon - 10.0 && mountains < near_cliffs - 10.0,
+                "{word}: horizon {horizon:.1}, mountains {mountains:.1}, cliffs {near_cliffs:.1}"
+            );
+        }
     }
 }

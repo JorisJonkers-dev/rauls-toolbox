@@ -5,7 +5,7 @@
 
 use serde_json::{Map as Object, Value, json};
 
-use super::records::{Made, PLAYER, WORLD, person, room, weather};
+use super::records::{BEGIN_DAY, Made, PLAYER, WORLD, person, room, weather};
 use super::town::Town;
 use super::weather::{ALL, word};
 use crate::kit::{Does, Kind, Person};
@@ -70,6 +70,7 @@ pub(super) fn file(town: &Town, pieces: &[Made], files: &[String]) -> (String, V
             "space": { "world": WORLD },
             "at": place(on_ground([x, 0.0, z])),
             "looks_at": place(on_ground(first.looks_at)),
+            "day": BEGIN_DAY,
         },
         "weathers": weathers,
         "views": views,

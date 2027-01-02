@@ -390,7 +390,7 @@ pub(super) fn made(kits: &[&dyn Kit], with: &With) -> Made {
     let mut ids: BTreeMap<u32, &str> = BTreeMap::new();
     let mut names = BTreeSet::new();
     let mut editor_ids = EditorIds::default();
-    for record in first(&[], &mut Pictures::default()) {
+    for record in first(&[], &[], &mut Pictures::default()) {
         if let Some(id) = own_id(&record) {
             found.extend(editor_ids.take(&id, "the town itself"));
         }
@@ -560,7 +560,7 @@ mod tests {
         town.asked = all.iter().map(|(_, kit)| kit.name()).collect();
         let mut found = Vec::new();
         let mut editor_ids = EditorIds::default();
-        for record in first(&[], &mut Pictures::default()) {
+        for record in first(&[], &[], &mut Pictures::default()) {
             if let Some(id) = own_id(&record) {
                 found.extend(editor_ids.take(&id, "the town itself"));
             }

@@ -38,6 +38,8 @@ pub struct PluginFiles {
     /// What the records say for the player. It is read with the first game that starts.
     said: Arc<OnceLock<Arc<Records>>>,
     played: &'static Played,
+    /// The day on which the first game begins, when somebody gave one. Without it, the day of the game that is played.
+    first_day: Option<FirstDay>,
     /// What the last game read, for the next one. Every copy of this shares it.
     kept: Arc<Mutex<Option<Kept>>>,
 }
@@ -136,6 +138,7 @@ impl PluginFiles {
             models: Arc::new(ModelFiles::of(folders, archives)),
             said: Arc::default(),
             played,
+            first_day: None,
             kept: Arc::default(),
         })
     }
@@ -149,6 +152,19 @@ impl PluginFiles {
     #[must_use]
     pub const fn played(&self) -> &'static Played {
         self.played
+    }
+
+    /// The day on which the first game begins, instead of the day of the game that is played. For a world of its own,
+    /// whose day no table says: whoever starts it hands the day over here, where the program starts it.
+    ///
+    /// It belongs before the first [`start`](Self::start), because what a game read stays in memory for the next one,
+    /// day included. A real game keeps the day of its table.
+    #[must_use]
+    pub fn begins_on(mut self, first_day: FirstDay) -> Self {
+        self.first_day = Some(first_day);
+        // What a last game read holds the day on which it began, so none of it is taken again.
+        self.kept = Arc::default();
+        self
     }
 
     /// The layouts by which the records are read: those of the game that runs, for every plugin.
@@ -174,11 +190,13 @@ impl PluginFiles {
     /// the one that runs has.
     fn table(&self) -> GameTable {
         let Day { year, month, day } = self.played.first_day;
-        let first_day = FirstDay::new(year, month, day);
+        let first_day = self.first_day.unwrap_or_else(|| {
+            FirstDay::new(year, month, day).expect("a test has started every game of the table")
+        });
         let own = self.played.runs().own();
         let settings = own.settings.iter();
         GameTable {
-            first_day: first_day.expect("a test has started every game of the table"),
+            first_day,
             value_names: ValueNames::new(own.values.count, own.values.own),
             settings: settings
                 .filter_map(|setting| Some((setting.name, setting.number?)))
@@ -742,6 +760,27 @@ mod tests {
         }
         let days = PLAYED.each_ref().map(|played| played.first_day.year);
         assert_eq!(days, [2281, 2277, 2277]);
+    }
+
+    #[test]
+    fn a_world_that_is_handed_a_day_begins_on_it_and_keeps_it() {
+        let root = TempDir::new("engine-plugins-handed-day");
+        write_file(root.path(), "game/Base.esm", &plugin(&[], &[]));
+        let plan = plan_for(&root, &["Base.esm"], &[Game::NewVegas]);
+        // Without a handed day the game begins on the day of its table.
+        let plugins = PluginFiles::find(&plan).unwrap();
+        let (simulation, _) = plugins.start(Vec::new(), Grants::new()).unwrap();
+        let date = clock_in(simulation.sim().world().stores()).date();
+        assert_eq!((date.year, date.month + 1, date.day), (2281, 10, 13));
+        // Handed a day, the same plugins begin on it, and a second game keeps what the first read.
+        let handed = FirstDay::new(2281, 5, 4).unwrap();
+        let plugins = PluginFiles::find(&plan).unwrap().begins_on(handed);
+        let (simulation, _) = plugins.start(Vec::new(), Grants::new()).unwrap();
+        let date = clock_in(simulation.sim().world().stores()).date();
+        assert_eq!((date.year, date.month + 1, date.day), (2281, 5, 4));
+        let (again, _) = plugins.start(Vec::new(), Grants::new()).unwrap();
+        let date = clock_in(again.sim().world().stores()).date();
+        assert_eq!((date.year, date.month + 1, date.day), (2281, 5, 4));
     }
 
     #[test]

@@ -5,7 +5,7 @@
 
 use std::f32::consts::TAU;
 
-use super::shape::{Dice, Point, Seen, cross, less, lit, mix, number, plus, tidy, tone, unit};
+use super::shape::{Dice, Point, Seen, cross, less, lit, number, plus, tidy, tone, unit};
 use crate::kit::{Map, Material, Part, Solid, State, Surface, sine_and_cosine};
 use crate::map::STEP;
 use crate::map::noise::{hills, noise, smooth};
@@ -112,8 +112,8 @@ fn strips(map: &Map, [middle_x, middle_z]: [f32; 2], apart: f32, across: &[f32])
 /// Where the land ends: in the west, the east, the north and the south.
 const ENDS: [f32; 4] = [-409.6, 409.6, -585.14, 234.05];
 
-/// What is so far away that much air lies before it. Its tint makes it any colour from rock to air. Its picture is
-/// once on each metre: from there only its mean colour is left, and nobody sees how it goes on and on.
+/// What is so far away that the fog of the weather lies over it. Its picture is once on each metre: from there only its mean
+/// colour is left, and nobody sees how it goes on and on.
 const fn distant() -> Surface {
     Surface {
         wear: 0.1,
@@ -122,15 +122,13 @@ const fn distant() -> Surface {
     .colour([232, 236, 244])
 }
 
-/// The colour of rock and of dry ground on [`distant`], and that of the air before them. The air is only so light that the
-/// mountains are not lighter than the sky behind them at night, because the light of the night falls on them and not on the
-/// sky. By day they are blue before a paler sky.
+/// The colour of rock and of dry ground on [`distant`]. The air before them is not painted into their picture: the fog of
+/// the weather lies over them, and it is another colour by day and by night.
 const ROCK: [f32; 3] = [0.31, 0.255, 0.225];
 const EARTH: [f32; 3] = [0.74, 0.60, 0.46];
-pub(super) const AIR: [f32; 3] = [0.29, 0.355, 0.44];
 
-/// The plain beyond the land with the mountains at its end. Nobody walks there. The farther it is, the more air lies
-/// before it.
+/// The plain beyond the land with the mountains at its end. Nobody walks there. The farther it is, the more of the fog of
+/// the weather lies before it.
 pub(super) fn beyond(map: &Map, [middle_x, middle_z]: [f32; 2]) -> Seen {
     /// How far each row is from the end of the land. The first ones have the earth of the land, and the very first is deep
     /// below it, so that no gap is there when the land is not loaded.
@@ -178,7 +176,6 @@ pub(super) fn beyond(map: &Map, [middle_x, middle_z]: [f32; 2]) -> Seen {
         }
     }
     for out in FAR {
-        let air = 0.86 * smooth(out, 150.0, 3000.0);
         for column in 0..=COLUMNS {
             let [x, z] = on(column, out);
             let own = spots([x, z]);
@@ -186,7 +183,7 @@ pub(super) fn beyond(map: &Map, [middle_x, middle_z]: [f32; 2]) -> Seen {
                 .at
                 .push([x - middle_x, high([x, z], out), z - middle_z]);
             ranges.uv.push([x, z]);
-            ranges.tint.push(tone(hazy(lit(EARTH, own), air)));
+            ranges.tint.push(tone(lit(EARTH, own)));
         }
     }
     squares(&mut plain, 0, [wide, NEAR.len()], |_, _| true);
@@ -196,12 +193,8 @@ pub(super) fn beyond(map: &Map, [middle_x, middle_z]: [f32; 2]) -> Seen {
     face_up(&mut ranges);
     let flat = ranges.triangles.len();
 
-    // Three ranges, each with more air before it, and so with more blue.
-    for (far, high, seed, air) in [
-        (1900.0, 150.0, 411, 0.42),
-        (2700.0, 290.0, 412, 0.68),
-        (3500.0, 430.0, 413, 0.86),
-    ] {
+    // Three ranges, the farther one higher, with the fog of the weather before each.
+    for (far, high, seed) in [(1900.0, 150.0, 411), (2700.0, 290.0, 412), (3500.0, 430.0, 413)] {
         const POINTS: u16 = 320;
         let first = ranges.at.len();
         for row in 0..4_u8 {
@@ -222,10 +215,9 @@ pub(super) fn beyond(map: &Map, [middle_x, middle_z]: [f32; 2]) -> Seen {
                     middle[1] + sine * away - middle_z,
                 ]);
                 ranges.uv.push([turn * TAU * far, up * high]);
-                // A gully is darker than the spur beside it, and at the foot of a range the most dust is in the air.
+                // A gully is darker than the spur beside it.
                 let light = 0.86 + 0.55 * spur + 0.10 * up;
-                let air = air + 0.12 * (1.0 - up);
-                ranges.tint.push(tone(hazy(lit(ROCK, light), air)));
+                ranges.tint.push(tone(lit(ROCK, light)));
             }
         }
         // Where a range is not there nothing is drawn.
@@ -308,11 +300,6 @@ fn around(map: &Map, [x, z]: [f32; 2]) -> [f32; 3] {
     let places = (0..25_u8).map(|n| [n % 5, n / 5].map(|n| 2.4 * (f32::from(n) - 2.0)));
     let tints = places.map(|[east, south]| map.ground(x + east, z + south).tint);
     tints.fold([0.0; 3], |sum, tint| plus(sum, tint, 0.04))
-}
-
-/// A colour with so much of the air before it.
-fn hazy(colour: [f32; 3], air: f32) -> [f32; 3] {
-    mix(colour, AIR, air)
 }
 
 /// Where each point faces: the mean of its triangles.

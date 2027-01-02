@@ -24,12 +24,17 @@ const CLIMATE: u32 = 0x110;
 const WEATHERS: u32 = 0x111;
 /// The first of the four numbers of the clock.
 const CLOCK: u32 = 0x11a;
-/// When a game in the town begins: at noon on 10 May. The months count from 0.
+/// The day on which a game in the town begins: 4 May 2281, whose midnight has a full moon. The month counts from 1,
+/// as everybody writes it. The program that starts the town hands this day over where it starts it, in the file of
+/// the views; no rule of the engine reads it out of the plugin.
+pub(super) const BEGIN_DAY: [u16; 3] = [2281, 5, 4];
+/// The globals of the clock before the first tick: noon on that day. They say the same day as `BEGIN_DAY`, so that
+/// nothing reads another one before the clock has written them; the months of the globals count from 0.
 const BEGINS: [(&str, u8, f32); 4] = [
     ("GameHour", b'f', 12.0),
-    ("GameDay", b's', 10.0),
-    ("GameMonth", b's', 4.0),
-    ("GameYear", b's', 2281.0),
+    ("GameDay", b's', BEGIN_DAY[2] as f32),
+    ("GameMonth", b's', (BEGIN_DAY[1] - 1) as f32),
+    ("GameYear", b's', BEGIN_DAY[0] as f32),
 ];
 /// The water of the sinkhole.
 const WATER: u32 = 0x119;
@@ -69,9 +74,9 @@ pub(super) fn weather(of: crate::map::Weather) -> u32 {
 
 /// What the town has before any kit brings something: the textures of its ground, the player, the weathers, the water and the
 /// clock.
-/// `sown` has the ids of the plants that grow by themselves.
-pub(super) fn first(sown: &[u32], pictures: &mut Pictures) -> Vec<RecordSpec> {
-    let mut top = textures(sown, pictures);
+/// `sown` has the ids of the plants that grow by themselves, and `gravel` of those that grow on the gravel as well.
+pub(super) fn first(sown: &[u32], gravel: &[u32], pictures: &mut Pictures) -> Vec<RecordSpec> {
+    let mut top = textures(sown, gravel, pictures);
     top.extend([
         healthy(
             RecordSpec::new(b"NPC_", PLAYER).sub(b"EDID", b"TownVisitor\0"),
@@ -93,7 +98,9 @@ pub(super) fn plugin(pieces: &[Made], town: &Town, pictures: &mut Pictures) -> V
     let by_name: BTreeMap<_, _> = pieces.iter().map(|one| (&one.1.name, one)).collect();
     let sown = pieces.iter().filter(|(_, piece)| is_sown(&piece.kind));
     let sown: Vec<u32> = sown.map(|(id, _)| *id).collect();
-    let mut top = first(&sown, pictures);
+    let gravel = pieces.iter().filter(|(_, piece)| on_gravel(&piece.kind));
+    let gravel: Vec<u32> = gravel.map(|(id, _)| *id).collect();
+    let mut top = first(&sown, &gravel, pictures);
     top.extend(pieces.iter().filter_map(|(id, piece)| object(*id, piece)));
     top.extend(town.records().iter().cloned());
     let own = |name: &str| who(town, name);
@@ -279,6 +286,11 @@ pub(super) const fn recorded(kind: &Kind) -> bool {
 /// Whether it grows by itself where the ground is right for it. Nobody puts one anywhere.
 pub(super) const fn is_sown(kind: &Kind) -> bool {
     matches!(kind, Kind::Plant(plant) if plant.sown)
+}
+
+/// Whether a sown plant grows on the gravel below the cliffs as well as on the scrub.
+pub(super) const fn on_gravel(kind: &Kind) -> bool {
+    matches!(kind, Kind::Plant(plant) if plant.sown && plant.on_gravel)
 }
 
 /// The smallest box around what is seen of a piece, in the axes of the town.

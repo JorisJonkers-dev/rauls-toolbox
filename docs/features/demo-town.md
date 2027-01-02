@@ -74,7 +74,7 @@ and the words for each program is `apps/raul-ui/src/site/pictures.ts`. Look at e
 - **What is wrong is named before anything is written**: two kits with the same numbers, two things with one editor id, a thing in
   the town that nobody makes, a shape with a hole in its numbers. Then no file is written.
 - A view whose room nobody has built yet is left out, and the program says which one.
-- A game in the town begins at noon on 10 May.
+- A game in the town begins at noon on 4 May, whose midnight has a full moon.
 
 ### The houses
 
@@ -112,7 +112,7 @@ A tube or a lamp that burns also gives light, and one on a broken piece is dark.
 
 Four bodies of cars lie on flat tyres, on their axles or burnt out, thirteen in all. Fences, mailboxes, washing, swings, drums and
 sheds stand in the yards, and what a family left is a list for each lot. The three houses that can be entered have furniture. Between
-them lie rubble, drifts of sand, paper, tins and dry plants, more of them where a lot is ruined.
+them lie rubble, drifts of sand against the side the wind comes from, paper, tins and dry plants, more of them where a lot is ruined.
 
 ### The desert
 
@@ -181,8 +181,8 @@ it, and no list names it. The words that it is written in are in `crates/nvdev-t
 ## Limits and known faults
 
 - A house costs more than the plan of the town gives it: from 38,000 to 54,000 triangles and not 18,000. The engine does not
-  draw far models yet, so it draws all that is loaded as if one stood before it, also what is behind a house. Thirteen of the nineteen
-  views have more than the 1,000,000 triangles of the plan, and ten more than its 2,000 things. The most are 3.51 million and 9,827.
+  draw far models yet, so it draws all that is loaded as if one stood before it, also what is behind a house. No number of
+  what a view then draws is kept here: counting it needs a graphics driver.
 - From farther away than about 240 metres the city is not drawn at all.
 - The rooms do not know the hour: the light in them, and the day behind the panes, are the same at night.
 - A lamp cannot say that it burns only in the dark: those that burn at night burn by day too.
@@ -198,8 +198,6 @@ it, and no list names it. The words that it is written in are in `crates/nvdev-t
 - The desert has more to draw than the plan foresees, because the plan has no row for it: up to 170,000 triangles and 360 things in a
   view. The things of one view and those of another differ much, as its Joshua trees are seen from far away.
 - The small bushes and the grass that grow by themselves are drawn only by an engine that reads the records of grass.
-- No moon shines on the town at night. Its light is the one that the weathers give the night, so one sees the way and few colours. An
-  engine that does not read that light from the weather draws open ground much darker.
 - The town is no quest and no story. Nobody in it speaks.
 
 ## Where it lives

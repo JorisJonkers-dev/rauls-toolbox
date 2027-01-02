@@ -227,9 +227,10 @@ fn spots(second: f32) -> Vec<(Spot, Frame)> {
 /// A name, the eye, what it looks at, the hour, the weather, and what is to be seen.
 type Seen = (&'static str, [f32; 3], [f32; 3], f32, Weather, &'static str);
 
-/// The hours follow what the engine shows on 10 May, when a game in the town begins: the first light at about half past five,
-/// long shadows at four in the afternoon, a red sky at half past five, and stars at six.
-const VIEWS: [Seen; 19] = [
+/// The hours follow what the engine shows on 4 May, when a game in the town begins: the first light at about half past five,
+/// long shadows at four in the afternoon, a red sky at half past five, and stars at six. The last view asks for midnight,
+/// and its sky has a full moon over the desert.
+const VIEWS: [Seen; 20] = [
     (
         "junction",
         [-46.0, 1.7, 7.0],
@@ -381,6 +382,14 @@ const VIEWS: [Seen; 19] = [
         14.0,
         Weather::Clear,
         "a chandelier, columns, two lifts",
+    ),
+    (
+        "desert-midnight",
+        [13.0, 1.7, -270.0],
+        [-20.3, 86.2, -91.8],
+        0.0,
+        Weather::Clear,
+        "the full moon over the desert, and the lamps of the town far off",
     ),
 ];
 

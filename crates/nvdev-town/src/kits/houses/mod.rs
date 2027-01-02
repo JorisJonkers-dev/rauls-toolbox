@@ -14,7 +14,7 @@
 mod inside;
 mod masonry;
 mod openings;
-mod plans;
+pub(super) mod plans;
 mod porch;
 mod roof;
 mod rooms;

@@ -40,8 +40,8 @@ const LAYERS: [Layer; 5] = [
 ];
 
 /// The records of the textures, each with the set of its two pictures after it. `sown` has the ids of what grows on
-/// [`SCRUB`].
-pub(super) fn textures(sown: &[u32], pictures: &mut Pictures) -> Vec<RecordSpec> {
+/// [`SCRUB`], and `gravel` of what grows on [`GRAVEL`] as well, for the stones below the cliffs.
+pub(super) fn textures(sown: &[u32], gravel: &[u32], pictures: &mut Pictures) -> Vec<RecordSpec> {
     let of = |kind: Material, wear: f32| Surface {
         wear,
         ..Surface::new(kind, crate::kit::State::Worn)
@@ -65,6 +65,10 @@ pub(super) fn textures(sown: &[u32], pictures: &mut Pictures) -> Vec<RecordSpec>
         let [mut texture, set] = land_texture(id, colour.trim_end_matches('\0'));
         if id == SCRUB {
             let grasses = sown.iter().map(|grass| grass.to_le_bytes());
+            texture = grasses.fold(texture, |texture, grass| texture.sub(b"GNAM", &grass));
+        }
+        if id == GRAVEL {
+            let grasses = gravel.iter().map(|grass| grass.to_le_bytes());
             texture = grasses.fold(texture, |texture, grass| texture.sub(b"GNAM", &grass));
         }
         [
@@ -146,4 +150,35 @@ pub(super) fn land(id: u32, map: &Map, [cell_east, cell_north]: [i16; 2]) -> Rec
         }
     }
     record
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The ids that a texture names in its `GNAM`, in the order they were given.
+    fn named(records: &[RecordSpec], id: u32) -> Vec<u32> {
+        let record = records
+            .iter()
+            .find(|record| record.sig == *b"LTEX" && record.form_id == id)
+            .expect("every texture has its record");
+        record
+            .subs
+            .iter()
+            .filter(|sub| sub.sig == *b"GNAM")
+            .map(|sub| u32::from_le_bytes(sub.data[..4].try_into().expect("an id is 4 bytes")))
+            .collect()
+    }
+
+    #[test]
+    fn what_grows_on_a_texture_is_named_by_it() {
+        let mut pictures = Pictures::default();
+        let records = textures(&[0x501, 0x502], &[0x502], &mut pictures);
+        // The scrub names every sown plant, and the gravel names the stones as well; the others name nothing.
+        assert_eq!(named(&records, SCRUB), [0x501, 0x502]);
+        assert_eq!(named(&records, GRAVEL), [0x502]);
+        for id in [EARTH, SAND, PAVEMENT, MUD] {
+            assert!(named(&records, id).is_empty(), "{id:x}");
+        }
+    }
 }

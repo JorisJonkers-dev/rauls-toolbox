@@ -48,21 +48,25 @@ const PLANTS: [(&str, Grower, f32); 8] = [
     ("burrobush", bushes::burrobush, 0.05),
 ];
 
-const OTHERS: [(&str, Maker, &[State]); 9] = [
-    ("boulder_1", rock::boulder, &[Kept, Worn]),
-    ("boulder_2", rock::boulder, &[Kept, Worn]),
-    ("heap_1", rock::heap, &[Kept]),
-    ("heap_2", rock::heap, &[Kept]),
-    ("stones_1", rock::stones, &[Kept, Worn]),
-    ("ledge", rock::ledge, &[Kept, Worn]),
-    ("log", trees::log, &[Ruined]),
-    ("tumbleweeds", bushes::tumbleweeds, &[Worn]),
-    ("drift", land::drift, &[Worn]),
+/// The other things, each with the seed of its dice, so that taking one out changes nothing of the others.
+const OTHERS: [(&str, u32, Maker, &[State]); 8] = [
+    ("boulder_1", 0x400, rock::boulder, &[Kept, Worn]),
+    ("boulder_2", 0x410, rock::boulder, &[Kept, Worn]),
+    ("heap_1", 0x420, rock::heap, &[Kept]),
+    ("heap_2", 0x430, rock::heap, &[Kept]),
+    ("ledge", 0x450, rock::ledge, &[Kept, Worn]),
+    ("log", 0x460, trees::log, &[Ruined]),
+    ("tumbleweeds", 0x470, bushes::tumbleweeds, &[Worn]),
+    ("drift", 0x480, land::drift, &[Worn]),
 ];
 
-/// How a plant moves in the wind.
-const fn grows(sown: bool, gives: f32) -> Kind {
-    Kind::Plant(Plant { sown, gives })
+/// How a plant moves in the wind, and on what ground it grows by itself.
+const fn grows(sown: bool, gives: f32, on_gravel: bool) -> Kind {
+    Kind::Plant(Plant {
+        sown,
+        gives,
+        on_gravel,
+    })
 }
 
 fn piece(name: &str, state: State, kind: Kind, seen: Seen) -> Piece {
@@ -91,12 +95,12 @@ impl Kit for Desert {
                 let seed = 0x100 + number * 16 + u32::from(age) + 8 * u32::from(state == Ruined);
                 let seen = grower(age, state, &mut Dice::new(seed));
                 let name = format!("{name}_{age}");
-                all.push(piece(&name, state, grows(false, gives), seen));
+                all.push(piece(&name, state, grows(false, gives, false), seen));
             }
         }
-        for ((name, maker, states), number) in OTHERS.into_iter().zip(0_u32..) {
+        for (name, seed, maker, states) in OTHERS {
             for (state, n) in states.iter().zip(0_u32..) {
-                let seen = maker(*state, &mut Dice::new(0x400 + number * 16 + n));
+                let seen = maker(*state, &mut Dice::new(seed + n));
                 all.push(piece(name, *state, Kind::Static, seen));
             }
         }
@@ -118,20 +122,24 @@ impl Kit for Desert {
         ));
         // What grows by itself.
         let dice = &mut Dice::new(0x700);
-        for (name, gives, seen) in [
+        for (name, gives, on_gravel, seen) in [
             (
                 "sown_creosote",
                 0.12,
+                false,
                 bushes::sown_bush(1.25, 0.8, [0.66, 0.78, 0.42], dice),
             ),
             (
                 "sown_burrobush",
                 0.05,
+                false,
                 bushes::sown_bush(0.34, 0.34, [0.94, 1.0, 0.98], dice),
             ),
-            ("sown_grass", 0.10, bushes::sown_grass(dice)),
+            ("sown_grass", 0.10, false, bushes::sown_grass(dice)),
+            // Stones do not move in the wind, and they lie on the rubble below the cliffs as well.
+            ("sown_stones", 0.0, true, rock::sown_stones(dice)),
         ] {
-            all.push(piece(name, Kept, grows(true, gives), seen));
+            all.push(piece(name, Kept, grows(true, gives, on_gravel), seen));
         }
         all
     }

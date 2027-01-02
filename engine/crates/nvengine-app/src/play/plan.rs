@@ -9,6 +9,7 @@ use nvengine_actors::FilesOfPeople;
 use nvengine_assets::Layers;
 use nvengine_loop::{PluginFiles, PluginFilesError, PluginProblem};
 use nvplay_contract::plan::LaunchPlan;
+use nvsim_time::FirstDay;
 
 use super::{Enters, Play, Starts};
 use crate::Names;
@@ -26,7 +27,25 @@ impl Play {
     ///
     /// Returns [`PluginFilesError`] like [`PluginFiles::find`].
     pub fn of_plan(plan: &LaunchPlan, enters: Enters) -> Result<Self, PluginFilesError> {
+        Self::of_plan_on(plan, enters, None)
+    }
+
+    /// Like [`Play::of_plan`], but the first game begins on `first_day` when one is given, instead of the day of the
+    /// game that is played. For a world of its own, whose day no table says; a real game keeps the day of its table.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PluginFilesError`] like [`PluginFiles::find`].
+    pub fn of_plan_on(
+        plan: &LaunchPlan,
+        enters: Enters,
+        first_day: Option<FirstDay>,
+    ) -> Result<Self, PluginFilesError> {
         let plugins = PluginFiles::find(plan)?;
+        let plugins = match first_day {
+            Some(day) => plugins.begins_on(day),
+            None => plugins,
+        };
         let played = plugins.played();
         Ok(Self {
             game: played.runs(),

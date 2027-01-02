@@ -30,13 +30,22 @@ fn saved() -> SaveFile {
 
 /// A game of this one plugin that begins on this day.
 fn beginning(year: u16, month: u8, day: u8) -> Simulation {
+    beginning_with_globals(year, month, day, [0.0; 3])
+}
+
+/// The same, with the globals of the date saying these numbers for the day, the month and the year. The day of the
+/// game is the one that is handed over, and not what the globals say.
+fn beginning_with_globals(year: u16, month: u8, day: u8, said: [f32; 3]) -> Simulation {
     let records: Vec<RecordSpec> = (FIRST..)
         .zip(TimeGlobal::ALL)
         .map(|(local, shows)| {
             let number = match shows {
                 TimeGlobal::Hour => 8.0,
                 TimeGlobal::Scale => 30.0,
-                _ => 0.0,
+                TimeGlobal::Day => said[0],
+                TimeGlobal::Month => said[1],
+                TimeGlobal::Year => said[2],
+                TimeGlobal::DaysPassed => 0.0,
             };
             let name = format!("{}\0", shows.name());
             a_global(local, b'f', number).sub(b"EDID", name.as_bytes())
@@ -103,4 +112,28 @@ fn a_save_from_before_goes_on_from_the_day_of_the_game_that_loads_it() {
     assert_eq!(clock_in(other.sim().world().stores()).date(), date);
     other.sim_mut().run(1, |_| ());
     assert_eq!(shown(&other), [5.0, 10.0, 2277.0]);
+}
+
+#[test]
+fn the_globals_of_the_date_do_not_move_the_day_of_the_game() {
+    // The globals of the plugin say 10 May 2281, and the game is handed 13 October 2281. The handed day stands.
+    let mut game = beginning_with_globals(2281, 10, 13, [10.0, 4.0, 2281.0]);
+    let october = Date {
+        year: 2281,
+        month: 9,
+        day: 13,
+    };
+    assert_eq!(clock_in(game.sim().world().stores()).date(), october);
+    // After a tick the globals show the clock, and not the day that they said in the plugin.
+    game.sim_mut().run(1, |_| ());
+    assert_eq!(shown(&game), [13.0, 9.0, 2281.0]);
+    // A save from before goes on from the day of the game that loads it, whatever its globals say.
+    let mut old = beginning_with_globals(2277, 8, 17, [10.0, 4.0, 2281.0]);
+    old.load(saved()).unwrap();
+    let november = Date {
+        year: 2277,
+        month: 10,
+        day: 5,
+    };
+    assert_eq!(clock_in(old.sim().world().stores()).date(), november);
 }

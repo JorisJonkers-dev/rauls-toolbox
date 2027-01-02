@@ -275,6 +275,8 @@ pub struct Plant {
     pub sown: bool,
     /// How far its upper end goes in a wind of 10 metres a second.
     pub gives: f32,
+    /// Whether it grows on the gravel below the cliffs as well as on the scrub, when it is sown.
+    pub on_gravel: bool,
 }
 
 /// Some triangles with one surface.

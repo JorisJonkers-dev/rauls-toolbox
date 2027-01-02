@@ -70,6 +70,17 @@ impl House {
 /// How far the front of a house stands behind that of its lot.
 const BACK: f32 = 5.0 * MODULE;
 
+/// The porch of a plan: the modules of the front it covers, from the corner where X is smallest, and how deep it
+/// stands before the wall. Every plan has a porch.
+pub fn porch_of(plan: char) -> (u8, u8, f32) {
+    let (from, to) = match plan {
+        'A' => (2, 6),
+        'B' => (0, 7),
+        _ => (2, 4),
+    };
+    (from, to, porch::DEEP)
+}
+
 /// What fills one or two modules of a wall, in the direction of X on the front.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) enum Bay {
@@ -444,19 +455,20 @@ fn house(lot: &Lot, plan: char, open: bool) -> House {
             13 => side == 1 && (n == 4 || n == 6),
             _ => false,
         });
+        let (porch_from, porch_to, _) = porch_of(plan);
         match plan {
             'A' => {
-                builder.porch(2, 6, 2.0, &[2.0, 3.0, 4.5, 6.0]);
+                builder.porch(porch_from, porch_to, 2.0, &[2.0, 3.0, 4.5, 6.0]);
                 builder.doors(2.0, 3.0, open);
                 builder.rest();
             }
             'B' => {
-                builder.porch(0, 7, 3.0, &[0.0, 1.5, 3.0, 4.0, 5.5, 7.0]);
+                builder.porch(porch_from, porch_to, 3.0, &[0.0, 1.5, 3.0, 4.0, 5.5, 7.0]);
                 builder.doors(3.0, 1.0, open);
                 builder.rest();
             }
             _ => {
-                builder.porch(2, 4, 2.5, &[2.0, 2.5, 3.5, 4.0]);
+                builder.porch(porch_from, porch_to, 2.5, &[2.0, 2.5, 3.5, 4.0]);
                 builder.doors(2.0, 3.0, open);
                 builder.rest();
             }

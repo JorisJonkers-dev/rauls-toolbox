@@ -185,13 +185,26 @@ pub(super) fn heap(_state: State, dice: &mut Dice) -> Seen {
     all
 }
 
-/// Stones that lie about alone, few of them large.
-pub(super) fn stones(_state: State, dice: &mut Dice) -> Seen {
+/// Small stones that grow by themselves, as grass does: a few of them in a patch of about a square metre, which the
+/// engine sows on the scrub and on the gravel below the cliffs. They are cut coarsely, so that the piece stays small.
+pub(super) fn sown_stones(dice: &mut Dice) -> Seen {
     let mut all = Seen::default();
     let mut stones = Vec::new();
-    for ring in 0..4_u8 {
-        let from = 0.75 * f32::from(ring);
-        around(&mut stones, 5 + 3 * ring, from, from + 0.9, dice);
+    for n in 0..4_u8 {
+        let [sine, cosine] = sine_and_cosine(f32::from(n) * 2.4 + dice.about(0.5));
+        let away = 0.10 + 0.22 * dice.part();
+        let size = dice.between(0.07, 0.16);
+        let half = [
+            size * dice.between(0.9, 1.4),
+            size * dice.between(0.6, 0.9),
+            size * dice.between(0.7, 1.1),
+        ];
+        stones.push(Lies {
+            half,
+            middle: [cosine * away, half[1] * 0.4, sine * away],
+            turn: [dice.about(0.4), dice.about(3.0), dice.about(0.4)],
+            cells: 2,
+        });
     }
     pile(&mut all, &stones, granite(), 3, dice);
     all
