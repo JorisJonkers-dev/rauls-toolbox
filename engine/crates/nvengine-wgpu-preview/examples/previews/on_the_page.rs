@@ -39,7 +39,7 @@ use nvengine_wgpu_far::FarPlugins;
 use nvengine_wgpu_particles::ParticlesPlugins;
 use nvengine_wgpu_plants::PlantsPlugins;
 use nvengine_wgpu_preview::views::view;
-use nvengine_wgpu_preview::{MeasuredFor, PreviewPlugins};
+use nvengine_wgpu_preview::{MeasuredFor, PreviewPlugins, SWING_FRAMES, Swing};
 use nvengine_wgpu_screen::ScreenPlugins;
 use nvengine_wgpu_seam::SceneCamera;
 use nvengine_wgpu_water::WaterPlugins;
@@ -292,6 +292,29 @@ impl OnThePage {
             std::thread::sleep(Duration::from_millis(1));
         }
         panic!("the preview never came");
+    }
+
+    /// Holds the swing of the camera at a moment, for a view that turns. The middle of the swing is where the camera moves
+    /// fastest.
+    #[allow(dead_code, reason = "only the tests of the page hold the swing")]
+    pub fn holds_the_swing_at(&mut self, at: u32) {
+        self.app.world_mut().resource_mut::<Swing>().held = Some(at);
+    }
+
+    /// Lets the camera of a view that turns swing on its own again.
+    #[allow(dead_code, reason = "only the tests of the page hold the swing")]
+    pub fn lets_the_swing_run(&mut self) {
+        self.app.world_mut().resource_mut::<Swing>().held = None;
+    }
+
+    /// Steps the swing once around, holding the camera at each moment, so that the last picture is drawn while the camera
+    /// moves fastest into the middle again, from the same direction as the picture from before.
+    #[allow(dead_code, reason = "only the tests of the page swing the camera")]
+    pub fn swings_the_camera_once(&mut self) {
+        for at in 1..=SWING_FRAMES {
+            self.holds_the_swing_at(at);
+            self.frame();
+        }
     }
 
     /// Waits for the pictures of the page itself. Nobody says when those are there.

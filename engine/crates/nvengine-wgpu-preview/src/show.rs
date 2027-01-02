@@ -53,7 +53,7 @@ use nvsim_world::Space;
 
 use crate::cost::{Shaders, memory, of_the_world};
 use crate::landing::{self, Landing, fire};
-use crate::views::{Air, At, Tint, View, Weather, view};
+use crate::views::{Air, At, LESS_MOTION, Tint, View, Weather, view};
 
 /// For so many frames in a row every shader has to be there before a picture counts as whole.
 const CALM: usize = 4;
@@ -72,6 +72,32 @@ impl Default for MeasuredFor {
     }
 }
 
+/// The swing of the camera while a view that turns is shown. On its own the camera turns slowly to and fro; a test holds it
+/// at a moment with [`Swing::held`].
+#[derive(Resource, Debug, Clone, Copy, Default)]
+// state: presentation
+pub struct Swing {
+    /// The moment of the swing that the camera stands at, in frames from the middle of it. Nothing: it turns on from frame
+    /// to frame.
+    pub held: Option<u32>,
+}
+
+/// How far the camera swings to each side, in radians, while a view that turns is shown.
+const SWING_ASIDE: f32 = 0.10;
+/// How many frames a whole swing to and fro takes. A test steps the camera through them one by one.
+pub const SWING_FRAMES: u32 = 24;
+
+/// The angle of the swing at a moment, in radians: slowly to and fro, a whole swing over [`SWING_FRAMES`] frames. In the
+/// middle of the swing the camera moves fastest.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "a moment of the swing is some tens of frames"
+)]
+fn swung(at: u32) -> f32 {
+    let step = 2.0 * PI / SWING_FRAMES as f32;
+    SWING_ASIDE * (at as f32 * step).sin()
+}
+
 /// The system that turns the camera. It comes before everything that asks from where the scene is seen.
 #[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct PreviewSystems;
@@ -79,6 +105,7 @@ pub struct PreviewSystems;
 pub fn add(app: &mut App) {
     app.init_resource::<OptionPreview>()
         .init_resource::<MeasuredFor>()
+        .init_resource::<Swing>()
         .init_resource::<Pictures>()
         .init_resource::<UiScale>()
         .add_systems(
@@ -134,6 +161,8 @@ struct Open {
     /// Which of the two is drawn.
     draws: Draws,
     since: Instant,
+    /// The moment of the swing, counted in frames from the beginning of the picture, while the view turns.
+    turned: u32,
     /// [`Settings::revision`] of what the new picture was measured with.
     revision: u64,
 }
@@ -268,6 +297,7 @@ impl Turning<'_, '_> {
                 Draws::Nothing
             },
             since: Instant::now(),
+            turned: 0,
             revision: 0,
         });
         self.shaders.begin();
@@ -361,6 +391,7 @@ impl Turning<'_, '_> {
         open.shown = Some(wanted);
         open.draws = Draws::Before;
         open.since = Instant::now();
+        open.turned = 0;
         self.shaders.begin();
     }
 
@@ -389,6 +420,7 @@ impl Turning<'_, '_> {
                 self.draw_on(entity, &second);
                 open.draws = Draws::After(false);
                 open.since = Instant::now();
+                open.turned = 0;
                 self.shaders.begin();
             }
             Draws::After(false) if is_whole => {
@@ -483,7 +515,12 @@ struct Built {
 }
 
 /// Puts up the made-up place while the settings are open and no game runs, and takes it away again.
-fn stage(mut set: Set<'_, '_>, mut open: Option<ResMut<'_, Open>>, mut built: Local<'_, Built>) {
+fn stage(
+    mut set: Set<'_, '_>,
+    mut open: Option<ResMut<'_, Open>>,
+    mut built: Local<'_, Built>,
+    swing: Res<'_, Swing>,
+) {
     if let Some(open) = &mut open {
         let view = open.shown.as_ref().and_then(|shown| view(&shown.option));
         let wanted = view
@@ -505,7 +542,23 @@ fn stage(mut set: Set<'_, '_>, mut open: Option<ResMut<'_, Open>>, mut built: Lo
         }
         return;
     };
-    let eye = set.look(view, part);
+    let mut eye = set.look(view, part);
+    // While a view that turns is shown, the camera turns slowly to and fro, so that the blur of motion has movement to
+    // smear. Each picture begins its own swing at the same moment, so both are seen from the same direction at the same
+    // moment. A test holds the swing at a moment; while the page asks for less motion, the camera stands still.
+    if view.turns
+        && set.settings.value(LESS_MOTION) != Some(&SettingValue::Bool(true))
+        && let Some(open) = &mut open
+    {
+        let at = swing.held.unwrap_or(open.turned);
+        if swing.held.is_none() {
+            open.turned = open.turned.wrapping_add(1);
+        }
+        eye.rotation = Quat::from_rotation_y(swung(at)) * eye.rotation;
+        if *set.camera != eye {
+            *set.camera = eye;
+        }
+    }
     let Built {
         landing,
         seen,

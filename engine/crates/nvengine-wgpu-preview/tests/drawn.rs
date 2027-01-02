@@ -110,11 +110,24 @@ fn changes(part: usize) {
     for option in options {
         let [low, high] = page.ends(&option);
         page.makes_ready(&option);
+        // A view that turns is held at the middle of its swing, where the camera moves fastest, while both pictures are
+        // drawn, so that both are seen from the same direction.
+        let turns = views::view(&option).is_some_and(|view| view.turns);
+        if turns {
+            page.holds_the_swing_at(0);
+        }
         page.choose(&option, low);
         page.go_to(&option);
         page.tries(&option, high);
         page.settle();
+        if turns {
+            // Once around the swing: the last picture is drawn while the camera moves fastest into the middle again.
+            page.swings_the_camera_once();
+        }
         let [before, after] = page.both();
+        if turns {
+            page.lets_the_swing_run();
+        }
         assert!(
             is_drawn(&before) && is_drawn(&after),
             "{option} shows nothing"

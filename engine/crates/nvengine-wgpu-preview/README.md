@@ -37,6 +37,7 @@ A new option of the picture needs a line in `VIEWS` in `src/views.rs`. Without o
 | `compares` | The two values of the test and of the sheet, when the lowest and the highest value of the option say little |
 | `weather` | An option that counts in the light of a weather of the game only, a clear one, one with thick clouds, or one with rain. The made-up place has no weather, so its light is taken for one. The lamps in the barn burn too, and one sees them through its gate |
 | `is_faint` | What changes a pixel by one step of a screen only, so the test takes that for a difference |
+| `turns` | The camera turns slowly to and fro while the view is shown, so that what moves is seen smeared. Both pictures begin their swing at the same moment, so they are seen from the same direction at the same moment. While the page asks for less motion, the camera stands still and the page says so |
 
 `tests/drawn.rs` then looks at whether enough of the picture with the lowest value differs from the one with the highest. This writes both into files, and the page around them:
 

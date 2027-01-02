@@ -22,7 +22,7 @@ pub mod views;
 
 use bevy::app::{App, Plugin, PluginGroup, PluginGroupBuilder};
 
-pub use show::{MeasuredFor, PreviewSystems};
+pub use show::{MeasuredFor, PreviewSystems, SWING_FRAMES, Swing};
 
 /// Draws the preview while the settings are open.
 #[derive(Debug, Clone, Copy, Default)]

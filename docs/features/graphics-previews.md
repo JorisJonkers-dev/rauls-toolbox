@@ -30,6 +30,9 @@ game with it ([engine-settings.md](engine-settings.md)).
 - **In the main menu** you see a small place that the engine brings along: a ferry landing at a lake of which a pond is left. Each option has
   its own view of it: the far road for anisotropic filtering, a lamp with its wires for anti-aliasing, the sun behind a roof for god
   rays, a street at night for the light distance.
+- **One option turns the camera.** For **Motion blur** the camera turns slowly to and fro while the preview is shown, so that you see
+  what moves smeared. Both pictures are drawn from the same direction at the same moment of the swing. While **Reduce motion** is on,
+  the camera stands still and the page says so.
 - **What is too fine for a small picture is enlarged.** Then "Zoom 3x" stands on it. You see a part of the picture of the game, and
   each of its pixels is three times as large. On the whole screen you see all of it, as it is.
 - **You try several options, then apply all of them.** "Before" always differs from "After" only in the option that you are on.
