@@ -282,6 +282,31 @@ mod tests {
     }
 
     #[test]
+    fn every_type_is_read_where_it_is_written() {
+        let types = [
+            TreeType {
+                index: 5,
+                width: 100.0,
+                height: 200.0,
+                uv: [0.0, 0.25, 0.5, 1.0],
+            },
+            TreeType {
+                index: 6,
+                width: 9.0,
+                height: 18.0,
+                uv: [1.0, 0.75, 0.5, 0.25],
+            },
+            TreeType {
+                index: 7,
+                width: 3.5,
+                height: 7.0,
+                uv: [0.1, 0.2, 0.3, 0.4],
+            },
+        ];
+        assert_eq!(parse_types(&write_types(&types)).unwrap(), types);
+    }
+
+    #[test]
     fn a_list_is_written_with_the_bytes_that_were_read() {
         let bytes = list();
         // What is left of a longer list: the end of one tree and a whole one.

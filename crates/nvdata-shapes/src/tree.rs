@@ -1004,6 +1004,67 @@ mod tests {
     }
 
     #[test]
+    fn a_branch_starts_at_the_depth_of_its_stem() {
+        let whole = made::bare_tree(512);
+        let made = tree(&whole.picture(), None, [4.0, 6.0]).unwrap();
+        let mut groups: std::collections::BTreeMap<(u32, u32), Vec<&Corner>> =
+            std::collections::BTreeMap::new();
+        for corner in &made.wood.corners {
+            groups
+                .entry((corner.own.to_bits(), corner.from_root.to_bits()))
+                .or_default()
+                .push(corner);
+        }
+        let mut rings: std::collections::BTreeMap<u32, Vec<(f32, [f32; 3])>> =
+            std::collections::BTreeMap::new();
+        for ((own, far), corners) in groups {
+            if corners.len() != 6 {
+                continue;
+            }
+            let middle = [0, 1, 2].map(|axis| {
+                let sum: f64 = corners
+                    .iter()
+                    .map(|corner| f64::from(corner.place[axis]))
+                    .sum();
+                short(sum / number(corners.len()))
+            });
+            rings
+                .entry(own)
+                .or_default()
+                .push((f32::from_bits(far), middle));
+        }
+        let trunk = rings
+            .iter()
+            .find(|(_, rings)| rings.iter().any(|(far, _)| *far == 0.0))
+            .map(|(own, _)| *own)
+            .unwrap();
+        let stem = &rings[&trunk];
+        for (own, branches) in &rings {
+            if *own == trunk {
+                continue;
+            }
+            let root = branches
+                .iter()
+                .min_by(|one, other| one.0.total_cmp(&other.0))
+                .unwrap();
+            let near = stem
+                .iter()
+                .min_by(|one, other| {
+                    (one.1[1] - root.1[1])
+                        .abs()
+                        .total_cmp(&(other.1[1] - root.1[1]).abs())
+                })
+                .unwrap();
+            assert!(
+                (root.1[2] - near.1[2]).abs() < 0.02,
+                "branch {own}: root {:?}, stem {:?}",
+                root.1,
+                near.1
+            );
+        }
+    }
+
+    #[test]
     fn the_same_pictures_give_the_same_tree_on_every_machine() {
         let (_, _, made) = leafy();
         assert_eq!(print(&made.wood), 6_051_236_242_289_604_901);

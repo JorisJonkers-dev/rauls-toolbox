@@ -149,4 +149,16 @@ mod tests {
         ];
         assert_eq!(bits, expected, "{bits:#x?}");
     }
+
+    #[test]
+    fn a_turn_between_two_that_are_almost_the_same_goes_the_straight_way() {
+        let from = from_angles([0.1, 0.2, 0.3]);
+        // Two that are the same have no way between them, so the straight way is taken.
+        assert_eq!(between(&from, from, 0.3), unit(from));
+        // Two that are almost the same take the straight way too, not the way round the circle.
+        let to = near(from_angles([0.1, 0.2, 0.3 + 1e-12]), &from);
+        let across: Turn = std::array::from_fn(|k| to[k] - from[k]);
+        let expected = unit(std::array::from_fn(|k| from[k] + across[k] * 0.3));
+        assert_eq!(between(&from, to, 0.3), expected);
+    }
 }

@@ -294,3 +294,64 @@ pub(crate) fn checked(task: &Task) -> Surface {
         finish: Finish::default(),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::grid::Tile;
+    use crate::number::rgb;
+
+    fn task(wide: usize, high: usize, metres: [f32; 2]) -> Task {
+        Task {
+            tile: Tile { wide, high, metres },
+            wear: 0.5,
+            colour: rgb(200, 200, 200),
+            seed: 1,
+        }
+    }
+
+    #[test]
+    fn a_tile_has_an_inside_that_reaches_from_side_to_side() {
+        let size = 4.0 * INCH;
+        let joint = 0.002;
+        // Four tiles across and four down.
+        let task = task(64, 64, [4.0 * size, 4.0 * size]);
+        let tiles = squares(&task, size, joint);
+        let half = 0.5 * (size - joint);
+        let mut min_x = f32::INFINITY;
+        let mut max_x = f32::NEG_INFINITY;
+        let mut min_y = f32::INFINITY;
+        let mut max_y = f32::NEG_INFINITY;
+        let mut min_inside = f32::INFINITY;
+        let mut max_inside = f32::NEG_INFINITY;
+        for &(id, number, inside, place) in &tiles.values {
+            let _ = (id, number);
+            min_x = min_x.min(place[0]);
+            max_x = max_x.max(place[0]);
+            min_y = min_y.min(place[1]);
+            max_y = max_y.max(place[1]);
+            min_inside = min_inside.min(inside);
+            max_inside = max_inside.max(inside);
+        }
+        // The place within a tile reaches nearly to its sides, both ways.
+        assert!(
+            min_x < -0.8 * half,
+            "min_x {min_x} does not reach the left side"
+        );
+        assert!(
+            max_x > 0.8 * half,
+            "max_x {max_x} does not reach the right side"
+        );
+        assert!(min_y < -0.8 * half, "min_y {min_y} does not reach the top");
+        assert!(
+            max_y > 0.8 * half,
+            "max_y {max_y} does not reach the bottom"
+        );
+        // At the sides the inside is negative, in the middle it is positive.
+        assert!(min_inside < 0.0, "no edge: min inside {min_inside}");
+        assert!(
+            max_inside > 0.5 * half,
+            "no middle: max inside {max_inside}"
+        );
+    }
+}

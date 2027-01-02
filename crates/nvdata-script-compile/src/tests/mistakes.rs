@@ -355,6 +355,14 @@ fn a_script_of_the_extended_language_has_one_problem() {
 }
 
 #[test]
+fn a_sign_behind_a_call_is_extended_only_as_a_point_that_touches_it() {
+    // Only a point that touches the call makes the line one of the extended language. Any other word behind a finished
+    // call is simply one word too many, whether it touches the call or stands apart from it.
+    one("Ring .", ", `.`: expected the end of the line");
+    one("Ring)", ", `)`: expected the end of the line");
+}
+
+#[test]
 fn a_documented_function_without_a_row_is_no_misspelling() {
     let names = Names::from_files(
         "family = [{ id = \"made_up\", title = \"Made up\", wiki = [] }]",

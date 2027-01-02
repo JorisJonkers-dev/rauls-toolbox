@@ -1366,4 +1366,20 @@ mod tests {
         assert_eq!(dc.default_land_height(), Some(-3000.0));
         assert_eq!(index.worlds().count(), 20);
     }
+
+    #[test]
+    fn recorded_cells_are_every_cell_with_a_cell_or_land_record() {
+        let world = Worldspace::from_cells(
+            1,
+            "W",
+            [
+                ((3, 4), CellHeights::flat(1.0)),
+                ((5, 6), CellHeights::flat(2.0)),
+            ],
+        );
+        let cells: Vec<_> = world.recorded_cells().collect();
+        assert_eq!(cells, [(3, 4), (5, 6)]);
+        let empty = Worldspace::from_cells(1, "E", []);
+        assert_eq!(empty.recorded_cells().count(), 0);
+    }
 }

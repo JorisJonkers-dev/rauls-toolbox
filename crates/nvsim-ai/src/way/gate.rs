@@ -181,4 +181,15 @@ mod tests {
             "it goes along"
         );
     }
+
+    #[test]
+    fn a_line_is_beside_a_gate_only_where_it_runs_along_its_side() {
+        let gate = gate(100.0, 1);
+        // The east side runs from [100, 0] to [100, 100]. A line along it is beside it, and one that passes half a unit
+        // away is not, however long it is.
+        let along = |x| gate.is_beside([x, 0.0, 0.0], [x, 100.0, 0.0]);
+        assert!(along(100.0));
+        assert!(!along(100.5), "half a unit east of the side");
+        assert!(!along(99.5), "half a unit west of the side");
+    }
 }

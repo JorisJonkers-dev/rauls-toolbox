@@ -238,6 +238,44 @@ mod tests {
     }
 
     #[test]
+    fn a_draw_outside_a_triangle_is_mirrored_back_into_it() {
+        let drawn = Drawn::squares(&["."], SIDE, [0.0; 3]);
+        let grounds = grounds(&[(1, 9, &drawn)], &[]);
+        let area = Area::Cell(id(0, 9));
+        let all = grounds
+            .in_cell(id(0, 9))
+            .map(|mesh| grounds.pieces()[mesh as usize].mesh.triangles().len())
+            .sum::<usize>();
+        // Find a seed whose first draw falls outside its triangle, so that it has to be mirrored back into it.
+        for seed in 0..100u64 {
+            let mut luck = Luck::new([seed, 0, 0]);
+            let mut raw = Luck::new([seed, 0, 0]);
+            let triangle = u16::try_from(raw.below(u32::try_from(all).unwrap())).unwrap();
+            let [a, b, c] = grounds.corners(0, triangle).unwrap();
+            let along = raw.share();
+            let up = raw.share();
+            if along + up <= 1.0 {
+                continue;
+            }
+            let at = [0, 1, 2]
+                .map(|axis| a[axis] + (b[axis] - a[axis]) * along + (c[axis] - a[axis]) * up);
+            // The mirror is as far on the other side of the middle of the side from `b` to `c`.
+            let mirrored = [0, 1, 2].map(|axis| b[axis] + c[axis] - at[axis]);
+            let drawn = area
+                .draw(&grounds, &mut luck)
+                .expect("the mirrored point is on the ground");
+            assert_eq!(drawn.space, crate::testing::room(9));
+            let actual = point(drawn.at);
+            assert!(
+                length(actual, mirrored) < 1e-3,
+                "seed {seed}: {actual:?} instead of {mirrored:?} (drawn at {at:?})"
+            );
+            return;
+        }
+        panic!("no seed draws outside its triangle");
+    }
+
+    #[test]
     fn where_no_ground_is_nothing_is_drawn() {
         let mut deleted = Drawn::squares(&["."], SIDE, [0.0; 3]);
         for triangle in &mut deleted.triangles {

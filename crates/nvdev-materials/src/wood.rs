@@ -123,3 +123,62 @@ impl Wood {
             - 0.0022 * self.split
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::grid::{Spot, Tile};
+
+    #[test]
+    fn wood_is_never_no_number_and_stays_in_its_ranges() {
+        let tile = Tile {
+            wide: 16,
+            high: 16,
+            metres: [0.4, 0.4],
+        };
+        let [across, down] = tile.pixel();
+        for pixel in 0..16 * 16 {
+            let spot = Spot {
+                pixel,
+                x: ((pixel % 16) as f32 + 0.5) * across,
+                y: ((pixel / 16) as f32 + 0.5) * down,
+                tile: tile.metres,
+            };
+            for across in [-0.08, -0.04, 0.0, 0.04, 0.08] {
+                for board in 0..64 {
+                    let cut = Cut {
+                        spot,
+                        across,
+                        width: 0.1,
+                        board,
+                        knots: 1.0,
+                        pixel: tile.fine(),
+                    };
+                    for dry in [0.0, 0.5, 1.0] {
+                        let wood = cut.wood(dry);
+                        assert!(
+                            wood.ring.is_finite() && (0.0..=1.0).contains(&wood.ring),
+                            "ring {} at pixel {pixel} across {across} board {board} dry {dry}",
+                            wood.ring
+                        );
+                        assert!(
+                            wood.fibre.is_finite() && wood.fibre.abs() <= 2.0,
+                            "fibre {} at pixel {pixel} across {across} board {board} dry {dry}",
+                            wood.fibre
+                        );
+                        assert!(
+                            wood.split.is_finite() && (0.0..=1.0).contains(&wood.split),
+                            "split {} at pixel {pixel} across {across} board {board} dry {dry}",
+                            wood.split
+                        );
+                        assert!(
+                            wood.knot.is_finite() && (0.0..=1.0).contains(&wood.knot),
+                            "knot {} at pixel {pixel} across {across} board {board} dry {dry}",
+                            wood.knot
+                        );
+                    }
+                }
+            }
+        }
+    }
+}

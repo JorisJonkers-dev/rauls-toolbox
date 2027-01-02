@@ -200,7 +200,8 @@ impl Hull {
             if dot(one, other) < SHARP {
                 let along = less(ends[1], ends[0]);
                 let [one, other] = [cross(along, one), cross(other, along)];
-                let out = [0, 1, 2].map(|axis| one[axis] / long(one) + other[axis] / long(other));
+                // Both cross products are as long as the edge, so the sum needs no shortening.
+                let out = [0, 1, 2].map(|axis| one[axis] + other[axis]);
                 sides.push(up_to(out.map(|part| part / long(out)), true));
             }
         }
@@ -436,6 +437,55 @@ mod tests {
         // In which order they are does not matter.
         points.reverse();
         assert_eq!(Hull::of(&points, 1.0).unwrap(), hull);
+    }
+
+    /// Where two sides meet in a sharp edge, at less than 60 degrees, a plane goes across the edge: the edge of a blade
+    /// would hardly say where it is. See [`SHARP`].
+    #[test]
+    fn a_sharp_edge_gets_a_plane_across_it() {
+        // A wedge: an edge along Y at the zero, and a face of it from there to (10, 1) and to (10, -1) in X and Z.
+        let wedge = [
+            [0.0, -5.0, 0.0],
+            [0.0, 5.0, 0.0],
+            [10.0, -5.0, 1.0],
+            [10.0, 5.0, 1.0],
+            [10.0, -5.0, -1.0],
+            [10.0, 5.0, -1.0],
+        ]
+        .map(Vector::from_array);
+        let hull = Hull::of(&wedge, 0.0).unwrap();
+        let across = hull
+            .sides
+            .iter()
+            .find(|side| side.out.x < -0.99 && side.far.abs() < 0.01);
+        assert!(across.is_some(), "{:?}", hull.sides);
+        // The plane across the edge is a seam, not a place to stand on.
+        assert!(across.is_some_and(|side| side.is_narrow));
+    }
+
+    /// The rim of a plate is as thin as a hair where its two sides meet the ones around it, so it is no place to stand on;
+    /// its two faces are. See [`NARROW`] and `Piece::is_wide`.
+    #[test]
+    fn only_the_faces_of_a_plate_are_wide_enough_to_stand_on() {
+        let plate = [
+            [-10.0, -10.0, 0.0],
+            [10.0, -10.0, 0.0],
+            [10.0, 10.0, 0.0],
+            [-10.0, 10.0, 0.0],
+        ]
+        .map(Vector::from_array);
+        let hull = Hull::of(&plate, 0.0).unwrap();
+        let faces = hull.sides.iter().filter(|side| !side.is_narrow).count();
+        assert_eq!(faces, 2, "{:?}", hull.sides);
+        assert!(hull.sides.len() > faces, "{:?}", hull.sides);
+        assert!(
+            hull.sides
+                .iter()
+                .filter(|side| !side.is_narrow)
+                .all(|side| side.out.z.abs() > 0.99),
+            "{:?}",
+            hull.sides
+        );
     }
 
     #[test]

@@ -875,6 +875,157 @@ mod tests {
     }
 
     #[test]
+    fn a_loose_card_takes_the_depth_of_the_nearest_blade() {
+        let blade = |x| Blade {
+            first: 0,
+            line: vec![[x, 0.0], [x + 1.0, 0.0]],
+            cells: Vec::new(),
+            on: None,
+            width: 1.0,
+        };
+        let lean = |depth| Lean {
+            root: depth,
+            end: depth,
+            straight: 0.5,
+            turn: [0.0; 2],
+            fold: 0.0,
+            own: 0.0,
+        };
+        let blades = [blade(0.0), blade(10.0)];
+        let depth = Depth {
+            leans: vec![lean(2.0), lean(8.0)],
+            seed: 0,
+        };
+        assert_eq!(depth.near(&blades, [1.0, 0.0]), 2.0);
+        assert_eq!(depth.near(&blades, [9.0, 0.0]), 8.0);
+    }
+
+    #[test]
+    fn a_loose_card_is_turned_and_tipped_in_proportion_to_its_size() {
+        let sheet = made::flowers(256, 5, 2);
+        let mask = Mask::of(&sheet.picture(), SIZE, FINEST).unwrap();
+        let card = |wide: f64, high: f64| Loose {
+            from: [20.0, 40.0],
+            to: [20.0 + wide, 40.0 + high],
+        };
+        // The depth of each of the four corners, in cells, so that only the size of the card changes.
+        let fronts = |card: Loose| {
+            let mut maker = Maker {
+                mask: &mask,
+                shape: Shape::default(),
+                lowest: 0.0,
+            };
+            maker.loose(card, 30.0, Chance::new(7, 1000));
+            let mut depths = [0.0; 4];
+            for (at, corner) in maker.shape.corners.iter().enumerate() {
+                depths[at] = f64::from(corner.place[2]) / mask.unit;
+            }
+            depths
+        };
+        let close = |one: f64, other: f64| (one - other).abs() < 1e-3;
+        let one = fronts(card(6.0, 4.0));
+        // The corners lean around the front of the nearest blade, two by two.
+        assert!(close(one[0] + one[3], one[1] + one[2]), "{one:?}");
+        assert!(close(one[0] + one[3], 60.0), "{one:?}");
+        // The turn grows with the width of the card, and the tip with its height.
+        let wide = fronts(card(12.0, 4.0));
+        let high = fronts(card(6.0, 8.0));
+        assert!(
+            close(wide[1] - wide[0], 2.0 * (one[1] - one[0])),
+            "{one:?} {wide:?}"
+        );
+        assert!(
+            close(high[2] - high[0], 2.0 * (one[2] - one[0])),
+            "{one:?} {high:?}"
+        );
+    }
+
+    #[test]
+    fn only_a_piece_shorter_than_a_quarter_of_the_plant_is_loose() {
+        // One blade reaches the ground and two pieces float above it. The plant is 161 rows high, so
+        // a quarter of it is 40.25 rows: the piece of 41 rows is a blade, the one of 40 rows is loose.
+        let sheet = Sheet::from(256, 256, |x, y| {
+            let blade = (20..24).contains(&x) && (40..201).contains(&y);
+            let tall = (100..108).contains(&x) && (100..141).contains(&y);
+            let short = (140..148).contains(&x) && (145..185).contains(&y);
+            blade || tall || short
+        });
+        let mask = Mask::of(&sheet.picture(), SIZE, FINEST).unwrap();
+        let [lowest, highest] = rows(&mask);
+        assert_eq!(lowest - highest + 1, 161);
+        let pieces = mask.pieces(true);
+        let floating = |column| {
+            pieces
+                .all
+                .iter()
+                .find(|piece| piece.from[0] == column)
+                .unwrap()
+        };
+        let tall_piece = floating(100);
+        let short_piece = floating(140);
+        assert_eq!(tall_piece.to[1] - tall_piece.from[1] + 1, 41);
+        assert_eq!(short_piece.to[1] - short_piece.from[1] + 1, 40);
+        assert!(tall_piece.to[1] < ground(&mask));
+        assert!(short_piece.to[1] < ground(&mask));
+        let made = tuft(&sheet.picture(), SIZE).unwrap();
+        assert_eq!(made.blades, 2);
+    }
+
+    #[test]
+    fn a_step_goes_to_the_blade_whose_error_falls_most() {
+        let sheet = made::flowers(256, 5, 2);
+        let mask = Mask::of(&sheet.picture(), SIZE, FINEST).unwrap();
+        let web = Web::of(&mask, &mask.pieces(true));
+        let wanted = Wanted {
+            height: 300.0,
+            most: MOST_FOUND,
+            is_grass: true,
+        };
+        let mut blades = bundle(
+            &mask,
+            find(&mask, &web, |_| true, wanted).blades,
+            MOST_BLADES,
+        );
+        let measured = measure(&mask, &web, &mut blades);
+        let forms = measured
+            .iter()
+            .map(|_| Form {
+                steps: FEWEST_STEPS,
+                is_folded: false,
+                is_pointed: true,
+            })
+            .collect();
+        let gains: Vec<_> = measured
+            .iter()
+            .enumerate()
+            .map(|(at, blade)| {
+                (
+                    at,
+                    blade.error(FEWEST_STEPS) - blade.error(FEWEST_STEPS + 1),
+                )
+            })
+            .collect();
+        let expected = gains
+            .iter()
+            .filter(|gain| gain.1 > 0.05)
+            .max_by(|one, other| one.1.total_cmp(&other.1).then(other.0.cmp(&one.0)))
+            .map(|gain| gain.0);
+        assert!(expected.is_some());
+        // A pointed form needs two or three triangles for one more step, so this budget makes one choice.
+        let mut budget = Budget {
+            blades: &measured,
+            forms,
+            left: 3,
+        };
+        budget.add_steps(0.0);
+        let actual = budget
+            .forms
+            .iter()
+            .position(|form| form.steps != FEWEST_STEPS);
+        assert_eq!(actual, expected, "gains={gains:?}");
+    }
+
+    #[test]
     fn the_same_picture_gives_the_same_shape_on_every_machine() {
         let sheet = made::thick_tuft(256, 16, 11);
         let made = tuft(&sheet.picture(), SIZE).unwrap();

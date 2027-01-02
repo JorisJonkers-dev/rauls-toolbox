@@ -468,6 +468,16 @@ mod tests {
     }
 
     #[test]
+    fn a_raw_string_with_hashes_is_one_string_and_not_code_around_it() {
+        // The whole of `r#"..."#` is a string literal: the `r`, the hashes and the
+        // quotes are all blanked out, and a brace inside it counts for nothing.
+        let text = "#[cfg(test)]\nmod t {\n    const A: &str = r#\"}\"#;\n}\nfn c() {}\n";
+        assert_eq!(kept(text), [5]);
+        let code: String = code_only("let x = r#\"foo\"#;").into_iter().collect();
+        assert_eq!(code, "let x =         ;");
+    }
+
+    #[test]
     fn a_function_and_an_import_for_tests_are_test_code() {
         let text = "#[cfg(test)]\nuse std::{fs, io};\nfn a() {}\n#[cfg(test)]\npub const fn b(x: [u8; 3]) -> u8 {\n    x[0]\n}\n#[cfg(test)]\nconst C: S = S { x: 1 };\nfn d() {}\n";
         assert_eq!(kept(text), [3, 10]);
@@ -493,9 +503,13 @@ mod tests {
         for text in [
             "#[cfg(test)]",
             "#[cfg(test)]\nmod t {",
+            "#[cfg(test)]\nuse std::fs",
+            "#[cfg(test)]\nmod t",
             "#[",
             "#![",
             "'",
+            "'\\ab",
+            "'\\",
             "r#\"",
             "/*",
             "#[]",

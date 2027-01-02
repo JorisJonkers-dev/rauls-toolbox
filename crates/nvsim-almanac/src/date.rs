@@ -440,4 +440,48 @@ mod tests {
         }
         assert!((delta_t(2281.8) - 662.6).abs() < 0.5);
     }
+
+    #[test]
+    fn a_year_on_a_border_takes_the_row_that_begins_there() {
+        // Every row of the table begins at its border year, so the border year itself takes the new row and not the
+        // one before it. The expected values are the rows themselves, after the same polynomial.
+        let row =
+            |year: f64, start: f64, coefficients: &[f64]| polynomial(year - start, coefficients);
+        assert_eq!(
+            delta_t(1920.0),
+            row(1920.0, 1920.0, &[21.20, 0.844_93, -0.076_1, 0.002_093_6])
+        );
+        assert_eq!(
+            delta_t(1941.0),
+            row(1941.0, 1950.0, &[29.07, 0.407, -1.0 / 233.0, 1.0 / 2547.0])
+        );
+        assert_eq!(
+            delta_t(1961.0),
+            row(1961.0, 1975.0, &[45.45, 1.067, -1.0 / 260.0, -1.0 / 718.0])
+        );
+        assert_eq!(
+            delta_t(1986.0),
+            row(
+                1986.0,
+                2000.0,
+                &[
+                    63.86,
+                    0.3345,
+                    -0.060_374,
+                    0.001_727_5,
+                    0.000_651_814,
+                    0.000_023_735_99
+                ],
+            )
+        );
+        assert_eq!(
+            delta_t(2005.0),
+            row(2005.0, 2000.0, &[62.92, 0.322_17, 0.005_589])
+        );
+        let centuries = (2050.0 - 1820.0) / 100.0;
+        assert_eq!(
+            delta_t(2050.0),
+            -20.0 + 32.0 * centuries * centuries - 0.5628 * (2150.0 - 2050.0)
+        );
+    }
 }

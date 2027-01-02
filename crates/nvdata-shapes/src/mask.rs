@@ -358,6 +358,14 @@ mod tests {
     }
 
     #[test]
+    fn an_empty_piece_at_the_edge_stays_open() {
+        let sheet = Sheet::from(200, 200, |x, y| x != 199 || y != 100);
+        let mask = mask(&sheet, [1.0, 1.0]).unwrap();
+        assert!(mask.is_filled(198, 100));
+        assert!(!mask.is_filled(199, 100));
+    }
+
+    #[test]
     fn pieces_hang_together_at_a_corner_and_holes_do_not() {
         let sheet = Sheet::from(200, 200, |x, y| (x < 100) == (y < 100));
         let mask = mask(&sheet, [1.0, 1.0]).unwrap();

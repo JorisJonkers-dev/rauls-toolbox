@@ -273,4 +273,41 @@ mod tests {
             }
         }
     }
+
+    #[test]
+    fn the_waves_stand_up_where_they_should() {
+        // The ridge is `wave((x + bent) / PITCH + 0.25)`: at x = 0 the wave is at its top,
+        // at x = PITCH / 2 at its bottom. The height must follow that.
+        let height = make::surface(&Order::new(Kind::CorrugatedMetal).size(64)).height;
+        let tile = height.tile;
+        let pitch = 8.0 / 3.0 * crate::kind::INCH;
+        let across = tile.metres[0] / tile.wide as f32;
+        let mut top = (0.0, 0_usize);
+        let mut bottom = (0.0, 0_usize);
+        for column in 0..tile.wide {
+            let x = (column as f32 + 0.5) * across;
+            let phase = (x / pitch + 0.25).rem_euclid(1.0);
+            // The mean height of the column over all rows.
+            let mean = (0..tile.high)
+                .map(|row| height.values[row * tile.wide + column])
+                .sum::<f32>()
+                / tile.high as f32;
+            // Near phase 0.25 the wave is at its top; near 0.75 at its bottom.
+            let near_top = (phase - 0.25).abs() < 0.1 || (phase - 0.25).abs() > 0.9;
+            let near_bottom = (phase - 0.75).abs() < 0.1;
+            if near_top {
+                top.0 += mean;
+                top.1 += 1;
+            } else if near_bottom {
+                bottom.0 += mean;
+                bottom.1 += 1;
+            }
+        }
+        let top = top.0 / top.1 as f32;
+        let bottom = bottom.0 / bottom.1 as f32;
+        assert!(
+            top > bottom + 0.002,
+            "the waves are the wrong way up: top {top}, bottom {bottom}"
+        );
+    }
 }

@@ -139,4 +139,25 @@ mod tests {
             }
         }
     }
+
+    #[test]
+    fn a_box_with_round_corners_is_inside_at_its_middle_and_outside_beside_it() {
+        let half = [1.0, 0.5];
+        let round = 0.1;
+        // The middle is as far inside as the nearer side allows.
+        assert!((inside_box([0.0, 0.0], half, round) - 0.5).abs() < 1e-6);
+        // Beside the box it is negative, and as negative as how far beside it is.
+        assert!((inside_box([1.5, 0.0], half, round) + 0.5).abs() < 1e-6);
+        assert!((inside_box([0.0, 1.0], half, round) + 0.5).abs() < 1e-6);
+        // On a side, away from the corners, it is the distance to that side.
+        assert!((inside_box([0.9, 0.0], half, round) - 0.1).abs() < 1e-6);
+        assert!((inside_box([0.0, 0.4], half, round) - 0.1).abs() < 1e-6);
+        // In a corner the round cuts the corner off: less inside than on the sides.
+        let corner = inside_box([0.95, 0.45], half, round);
+        assert!(corner > 0.0 && corner < 0.05, "{corner}");
+        // The same place from the other side gives the same number.
+        assert!((inside_box([-0.95, -0.45], half, round) - corner).abs() < 1e-6);
+        // A place outside on both axes is outside by the rounded corner.
+        assert!(inside_box([2.0, 2.0], half, round) < 0.0);
+    }
 }

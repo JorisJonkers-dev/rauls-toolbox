@@ -766,4 +766,14 @@ mod tests {
             "{why}"
         );
     }
+
+    #[test]
+    fn a_snapshot_is_as_now_until_a_tracked_file_changes() {
+        let s = scratch();
+        let m = made(&s, T0, false);
+        assert!(is_as_now(&s.instance, &m), "nothing has changed");
+        // The same name and the same size, but other bytes: the hash differs.
+        s.put("plugins.txt", b"Far.esq\r\n");
+        assert!(!is_as_now(&s.instance, &m), "plugins.txt has changed");
+    }
 }

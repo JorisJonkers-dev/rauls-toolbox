@@ -87,3 +87,22 @@ impl HashState for Held {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_zero_with_a_sign_is_stored_without_one() {
+        // Zero has no sign: -0.0 and 0.0 compare equal, so they must also hash equal, and both are stored as 0.0.
+        for zero in [0.0, -0.0] {
+            let held = Held::number(zero).expect("zero is finite");
+            assert_eq!(held, Held::Number(0.0));
+            assert_eq!(
+                held.as_number().expect("a number").to_bits(),
+                0.0f64.to_bits(),
+                "{zero:?}"
+            );
+        }
+    }
+}
