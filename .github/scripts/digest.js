@@ -13,8 +13,9 @@
 const DAY = 24 * 60 * 60 * 1000;
 const TITLE = 'Daily digest';
 const CATEGORY = 'Announcements';
-// The account of the workflow's own token, which opens the Discussion when there is none.
-const BOT = 'github-actions[bot]';
+// The account of the workflow's own token, which opens the Discussion when there is none. This is
+// how the GraphQL API names it, with the type `Bot`; the REST API says `github-actions[bot]`.
+const BOT = 'github-actions';
 // The author associations that may hold the digest Discussion: the same set claims.js trusts
 // for /claim. The category "Announcements" already lets only maintainers open a Discussion
 // there; this check is the second layer, for a Discussion moved into the category or a
@@ -40,7 +41,7 @@ const DISCUSSIONS = `query($owner: String!, $repo: String!, $categoryId: ID!, $a
   repository(owner: $owner, name: $repo) {
     discussions(first: 100, after: $after, categoryId: $categoryId,
                 orderBy: { field: CREATED_AT, direction: DESC }) {
-      nodes { id number title author { login } authorAssociation }
+      nodes { id number title author { __typename login } authorAssociation }
       pageInfo { hasNextPage endCursor }
     }
   }
@@ -68,7 +69,8 @@ function noMention(text) {
 
 /** Whether the digest may take this Discussion: the author is the workflow's own account or has write access. */
 function mayTake(discussion) {
-  return discussion.author?.login === BOT || TRUSTED.includes(discussion.authorAssociation);
+  const { author, authorAssociation } = discussion;
+  return (author?.__typename === 'Bot' && author.login === BOT) || TRUSTED.includes(authorAssociation);
 }
 
 /** Every Discussion of the category, all pages read, newest first. */
@@ -172,6 +174,8 @@ module.exports = async ({ github, context, core }) => {
   });
   const newest = new Map();
   for (const run of runs.workflow_runs) {
+    // A pull request from the `main` of a fork has the same branch name.
+    if (run.head_repository?.full_name !== `${owner}/${repo}`) continue;
     if (!newest.has(run.name)) newest.set(run.name, run);
   }
   const red = [...newest.values()]
