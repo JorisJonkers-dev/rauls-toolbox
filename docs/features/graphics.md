@@ -13,12 +13,11 @@ you can switch on. What it draws today is shown by [a first picture](engine-firs
 a world that code makes up.
 
 The two looks, the four steps of quality, the key that compares them and the clock for each effect are
-there, and every program of the engine that plays a game has them. The first screen of the launcher
-draws its picture with them too, but nobody can choose there: it has no page of settings, and the key
-that compares the looks acts only while playing. No
-effect is, so today both looks
-show the same picture. That is why this page has no picture of the two side by side: it comes with the
-first effects.
+there, and every program of the engine that plays a game has them, from its first screen on. The
+settings that the first screen opens are the same as those in the pause; the key that compares the looks
+acts only while you play. Today the two looks differ in the eye and the air alone: the enhanced look has
+bloom, an eye that adapts, the tones of a film, night skies without bands and weaker beams of the sun. The
+larger effects are still to come, and a picture of the two side by side comes with them.
 
 [The progress page for the picture](https://jorisjonkers-dev.github.io/rauls-toolbox/progress/engine/rendering/)
 has a bar for each group below and a line for each feature, and
@@ -40,10 +39,9 @@ too. They are counted anew with every change.
 
 ## How to use it
 
-Every program of the engine that plays a game has the two looks, and so does the first screen of the
-launcher, whose program draws a picture; a program without one has none of it. On the first screen
-nobody can choose: it has no page of settings, and the key acts only while playing. Two
-settings choose the picture:
+Every program of the engine that draws a picture has the two looks, and a program without a picture has
+none of it. You choose on the page of settings, which the first screen and the pause open; the key acts
+only while you play. Two settings choose the picture:
 
 | Setting | Values | Default | A new value counts |
 | --- | --- | --- | --- |
