@@ -4,7 +4,7 @@
 
 pub use nvsim_physics::{PhysicsCommand as Command, PhysicsEvent as Event};
 
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::Arc;
 
 use nvdata_resolve::FormId;
 use nvsim_actors::stores::players::PLAYERS;
@@ -163,20 +163,15 @@ fn rests_where_it_was_put(
 /// Nobody knows yet what a death in the game does besides, so this looks at what changed and not at a death. A player does not
 /// fall: that needs a picture for them first.
 ///
-/// The system stands still while the world rests, because `Moves` does. Values can change then all the same: a command writes
-/// them in `Players`, which goes on. So it remembers the tick whose changes it last saw and looks further back than one tick,
-/// and nobody who died during a rest is left standing when it ends. A store that has forgotten that tick says `full`, and then
-/// everybody is looked at.
-struct Dies {
-    /// The changes up to this tick were seen. None before the first run, which looks at its own tick only.
-    seen: Mutex<Option<Tick>>,
-}
-
-impl Dies {
-    fn seen(&self) -> MutexGuard<'_, Option<Tick>> {
-        self.seen.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-}
+/// The system looks in every tick, also while the world rests, like `world.who-is-where` does, and it remembers nothing
+/// outside the state. It asks after the changes of the last two ticks: what is written after it ran in a tick is marked with
+/// that tick and is seen in the next one. A store that has forgotten them says `full` and visits everybody as added, so
+/// everybody is looked at; after a load that is everybody, because the stores forget all before the tick of the save.
+///
+/// The neighbours stand still while the world rests: `physics.move` and `physics.fall` are in `Moves`, which rests. So a body
+/// that dies in a rest is only marked then, and begins to fall when the world goes on. The mark is in `FALLEN`, which is
+/// state: a save holds it, and a machine that joins receives it.
+struct Dies;
 
 impl SimSystem<Any> for Dies {
     fn id(&self) -> SystemId {
@@ -190,8 +185,8 @@ impl SimSystem<Any> for Dies {
     }
 
     fn run(&self, change: &mut Change<'_, Any>) {
-        let now = change.tick();
-        let since = self.seen().unwrap_or(Tick(now.0.saturating_sub(1)));
+        // The last two ticks, so that what was written after this system ran is seen in the next tick.
+        let since = Tick(change.tick().0.saturating_sub(2));
         let new = change.read(VALUES).changed_since(since);
         let is_dead = |id: &FormId| {
             let people = People::during(change);
@@ -212,8 +207,6 @@ impl SimSystem<Any> for Dies {
             // The push of a hit comes from whoever hits. There is nothing to refuse in none.
             let _ = fall(change, id, Hit::default());
         }
-        // More can still change in this tick, so the next run sees all of it again.
-        *self.seen() = Some(Tick(now.0.saturating_sub(1)));
     }
 }
 
@@ -225,11 +218,9 @@ pub fn register(parts: &mut Parts) {
         let (rules, cache) = (*given.ground.rules(), Arc::clone(given.ground.cache()));
         Some(Box::new(Move::new(world, rules, cache)))
     }));
-    parts.systems_from.push((Phase::Moves, |_| {
-        Some(Box::new(Dies {
-            seen: Mutex::new(None),
-        }))
-    }));
+    parts
+        .systems_from
+        .push((Phase::End, |_| Some(Box::new(Dies))));
     parts.systems_from.push((Phase::Moves, |given| {
         let world = World(Arc::clone(given.ground));
         let (rules, cache) = (*given.ground.rules(), Arc::clone(given.ground.cache()));

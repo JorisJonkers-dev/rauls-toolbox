@@ -28,12 +28,12 @@ const WAITED: f64 = 0.5;
 /// So many stutters of a place have a line of their own.
 const WORST: usize = 5;
 
-/// The one in the middle.
+/// The one in the middle: the smallest time that half of all does not pass.
 pub fn middle(times: &mut [f64]) -> f64 {
     part_of(times, 0.5)
 }
 
-/// The time that this share of all does not pass.
+/// The smallest time that at least this share of all does not pass.
 fn part_of(times: &mut [f64], share: f64) -> f64 {
     if times.is_empty() {
         return 0.0;
@@ -45,8 +45,8 @@ fn part_of(times: &mut [f64], share: f64) -> f64 {
         clippy::cast_precision_loss,
         reason = "a run has some ten thousand frames"
     )]
-    let place = (times.len() as f64 * share) as usize;
-    times[place.min(times.len() - 1)]
+    let rank = (times.len() as f64 * share).ceil() as usize;
+    times[rank.saturating_sub(1).min(times.len() - 1)]
 }
 
 /// How long the frames of a place were.
@@ -434,11 +434,12 @@ pub fn is_loud(all: &[Measured]) -> Option<String> {
     (most > QUIET).then(|| format!("NOT QUIET: other programs had {most:.1} threads at {place}"))
 }
 
-/// The times of the ticks of a run, each the share that the ticks of one frame took of it. A frame with several ticks
+/// The times of the ticks of a place, each the share that the ticks of one frame took of it. A frame with several ticks
 /// gives their middle, because the lab cannot see them one by one.
-fn tick_times(all: &[Measured]) -> Vec<f64> {
-    all.iter()
-        .flat_map(|place| &place.frames)
+fn tick_times(place: &Measured) -> Vec<f64> {
+    place
+        .frames
+        .iter()
         .filter_map(|frame| {
             let ticks = frame.happened(Happens::Tick);
             (ticks > 0).then(|| frame.part(Part::Ticks) / f64::from(ticks))
@@ -446,25 +447,48 @@ fn tick_times(all: &[Measured]) -> Vec<f64> {
         .collect()
 }
 
-/// Whether these tick times are within what they may take, and the numbers. None when there are none.
-fn ticks_judged(times: &mut [f64]) -> Option<(bool, String)> {
+/// Whether these tick times are within what they may take, and the numbers: the one in the middle, and 99 of 100. None
+/// when there are none.
+fn ticks_judged(times: &mut [f64]) -> Option<(bool, f64, f64)> {
     if times.is_empty() {
         return None;
     }
     let half = middle(times);
     let most = part_of(times, 0.99);
-    let is_good = half <= TICK_HALF && most <= TICK_MOST;
-    let word = if is_good { "OK" } else { "TOO SLOW" };
-    let text = format!(
-        "ticks {word}: half within {half:.2} ms ({TICK_HALF}), 99 of 100 within {most:.2} ({TICK_MOST})"
-    );
-    Some((is_good, text))
+    Some((half <= TICK_HALF && most <= TICK_MOST, half, most))
 }
 
-/// Whether the ticks of a run are within what they may take, and the numbers of the slowest kind. None when no frame had
-/// a tick.
+/// Whether the ticks of each place are within what they may take, as the frames of a place are judged for themselves,
+/// and the numbers of the worst place with its name. None when no place had a tick.
+fn ticks_of<'a>(places: impl IntoIterator<Item = (&'a str, Vec<f64>)>) -> Option<(bool, String)> {
+    let mut worst: Option<(&str, bool, f64, f64)> = None;
+    for (name, mut times) in places {
+        let Some((good, half, most)) = ticks_judged(&mut times) else {
+            continue;
+        };
+        // A place that is too slow is worse than one that is not; then the most, then the half.
+        let is_worse = worst.is_none_or(|(_, w_good, w_half, w_most)| {
+            (!good, most, half) > (!w_good, w_most, w_half)
+        });
+        if is_worse {
+            worst = Some((name, good, half, most));
+        }
+    }
+    let (name, good, half, most) = worst?;
+    let word = if good { "OK" } else { "TOO SLOW" };
+    let text = format!(
+        "ticks {word} at {name}: half within {half:.2} ms ({TICK_HALF}), 99 of 100 within {most:.2} ({TICK_MOST})"
+    );
+    Some((good, text))
+}
+
+/// Whether the ticks of a run are within what they may take, judged for each place as its frames are, and the numbers
+/// of the worst place with its name. None when no frame had a tick.
 pub fn ticks_within(all: &[Measured]) -> Option<(bool, String)> {
-    ticks_judged(&mut tick_times(all))
+    ticks_of(
+        all.iter()
+            .map(|place| (place.name.as_str(), tick_times(place))),
+    )
 }
 
 /// What is said of a run in one line.
@@ -486,11 +510,15 @@ pub fn verdict(all: &[Measured]) -> Verdict {
     let ticks = ticks_within(all);
     let is_good = of_all.clone().all(|(_, took)| took.is_good())
         && stood.is_none_or(|(still, _)| still <= STILL)
-        && ticks.as_ref().is_none_or(|(good, _)| *good);
+        && ticks.as_ref().is_some_and(|(good, _)| *good);
     let stood = stood.map_or(String::new(), |(still, name)| {
         format!("; the loading screen stood still for {still:.0} ms at {name} ({STILL})")
     });
-    let ticks = ticks.map_or(String::new(), |(_, text)| format!("; {text}"));
+    // A run without a tick says so and does not pass: nothing says whether its ticks were within what they may take.
+    let ticks = ticks.map_or_else(
+        || "; no tick was measured".to_owned(),
+        |(_, text)| format!("; {text}"),
+    );
     let worst = of_all.max_by(|one, other| one.1.worst.total_cmp(&other.1.worst));
     let (Some((slow, half)), Some((bad, worst))) = (slowest, worst) else {
         return Verdict {
@@ -552,10 +580,22 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_run_is_good_when_every_place_is_within_the_aim() {
+    fn a_run_without_a_tick_says_so_and_does_not_pass() {
+        // The frames are within the aim, but no frame had a tick, so the run says so and does not pass.
         let fast = place("hill", &[1.5; 200]);
         let good = verdict(std::slice::from_ref(&fast));
-        assert!(good.is_good && good.text.starts_with("OK: 667 frames in a second at hill"));
+        assert!(!good.is_good);
+        assert!(
+            good.text
+                .starts_with("TOO SLOW: 667 frames in a second at hill"),
+            "{}",
+            good.text
+        );
+        assert!(
+            good.text.ends_with("; no tick was measured"),
+            "{}",
+            good.text
+        );
 
         // One frame of 200 that is too long is enough.
         let mut took = [1.5; 200];
@@ -601,8 +641,9 @@ pub(crate) mod tests {
         assert!(lines[0].starts_with("lake: 3 over 8 ms (2 of them waited"));
         assert!(lines[1].contains("took 30.0 ms") && lines[1].ends_with("one of the pool 4.2"));
         let parts = of_parts(&[lake]);
+        // 99 of 100 within is the smallest time that at least 99 of 100 do not pass: 1.25, not 2.0.
         assert!(
-            parts.contains("| *waited for a processor* | 0.25, 2.00 |"),
+            parts.contains("| *waited for a processor* | 0.25, 1.25 |"),
             "{parts}"
         );
     }
@@ -618,7 +659,9 @@ pub(crate) mod tests {
         door.hidden = place("door", &[30.0, 90.0]).frames;
         let (is_good, said) = text(&[door.clone()]);
         let stood = "0 stutters; the loading screen stood still for 90 ms at door (100)";
-        assert!(is_good && said.ends_with(stood), "{said}");
+        // The stand is within the aim, but no frame had a tick, so the run says so and does not pass.
+        assert!(!is_good && said.contains(stood), "{said}");
+        assert!(said.ends_with("; no tick was measured"), "{said}");
         door.hidden = place("door", &[30.0, 2100.0]).frames;
         assert!(!text(&[place("hill", &[1.5; 200]), door]).0);
     }
@@ -634,39 +677,48 @@ pub(crate) mod tests {
         assert_eq!(is_loud(&all).as_deref(), Some(text));
     }
 
+    #[expect(
+        clippy::float_cmp,
+        reason = "the times are planted as small exact numbers, and the rule names exactly the one that has to come out"
+    )]
     #[test]
-    fn ticks_are_judged_on_both_sides_of_each_limit() {
-        // Nothing was measured.
+    fn ticks_are_judged_for_each_place_on_both_sides_of_each_limit() {
+        // No place had a tick: nothing is judged.
+        assert_eq!(ticks_of(Vec::<(&str, Vec<f64>)>::new()), None);
         assert_eq!(ticks_judged(&mut []), None);
-        // Half of them within 1 ms and 99 of 100 within 3 ms: good.
-        let mut fast = [0.5; 200];
-        let (good, text) = ticks_judged(&mut fast).unwrap();
+        // Half of them within 1 ms and 99 of 100 within 3 ms: good, and the place is named.
+        let (good, text) = ticks_of([("hill", vec![0.5; 200])]).unwrap();
         assert!(good, "{text}");
-        assert!(
-            text.contains("ticks OK: half within 0.50 ms (1), 99 of 100 within 0.50 (3)"),
-            "{text}"
+        assert_eq!(
+            text,
+            "ticks OK at hill: half within 0.50 ms (1), 99 of 100 within 0.50 (3)"
         );
+        // One slow place among fast ones does not pass, and the last line names it.
+        let (good, text) = ticks_of([("hill", vec![0.5; 397]), ("door", vec![4.0; 3])]).unwrap();
+        assert!(!good, "{text}");
+        assert!(text.starts_with("ticks TOO SLOW at door:"), "{text}");
         // The one in the middle over 1 ms: too slow, however fast 99 of 100 are.
-        let mut slow_middle = [0.5; 200];
-        slow_middle[100..].fill(1.5);
-        let (good, text) = ticks_judged(&mut slow_middle).unwrap();
-        assert!(!good, "{text}");
-        assert!(text.contains("ticks TOO SLOW"), "{text}");
-        assert!(text.contains("half within 1.50 ms (1)"), "{text}");
-        // 99 of 100 over 3 ms: too slow, however fast the one in the middle is.
-        let mut slow_most = [0.5; 200];
-        slow_most[198..].fill(4.0);
-        let (good, text) = ticks_judged(&mut slow_most).unwrap();
-        assert!(!good, "{text}");
-        assert!(text.contains("99 of 100 within 4.00 (3)"), "{text}");
+        let mut slow_middle = vec![0.5; 200];
+        slow_middle[99..].fill(1.5);
+        let (good, half, _) = ticks_judged(&mut slow_middle).unwrap();
+        assert!(!good && half == 1.5, "{half}");
+        // Two slow of 200 are exactly 99 of 100 within: they do not fail.
+        let mut two_slow = vec![0.5; 200];
+        two_slow[198..].fill(4.0);
+        let (good, _, most) = ticks_judged(&mut two_slow).unwrap();
+        assert!(good && most == 0.5, "{most}");
+        // Three slow of 200 are not 99 of 100 within: too slow, however fast the one in the middle is.
+        let mut three_slow = vec![0.5; 200];
+        three_slow[197..].fill(4.0);
+        let (good, _, most) = ticks_judged(&mut three_slow).unwrap();
+        assert!(!good && most == 4.0, "{most}");
         // Exactly on the limit is within it.
-        let mut on_the_limit = [1.0; 200];
-        let (good, _) = ticks_judged(&mut on_the_limit).unwrap();
+        let (good, _, _) = ticks_judged(&mut [1.0; 200]).unwrap();
         assert!(good);
-        let mut on_the_limit = [0.5; 200];
-        on_the_limit[198..].fill(3.0);
-        let (good, _) = ticks_judged(&mut on_the_limit).unwrap();
-        assert!(good);
+        let mut on_the_limit = vec![0.5; 200];
+        on_the_limit[197..].fill(3.0);
+        let (good, _, most) = ticks_judged(&mut on_the_limit).unwrap();
+        assert!(good && most == 3.0, "{most}");
     }
 
     #[test]
