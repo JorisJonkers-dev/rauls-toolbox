@@ -97,7 +97,7 @@ pub fn register(app: &mut App) -> Vec<Effect> {
     vec![
         Effect {
             switch: GOD_RAYS.name(),
-            passes: |settings| (strength(settings) > 0.0).then_some(&[rays::PASS]),
+            passes: |settings| needs_depths(settings).then_some(&[rays::PASS]),
             needs: CameraNeeds {
                 depths: true,
                 ..CameraNeeds::default()
@@ -118,6 +118,17 @@ fn strength(settings: &Settings) -> f32 {
     } else {
         0.0
     }
+}
+
+/// Whether an effect of this folder that is on needs the depths of the camera. An app without this folder has none of
+/// its settings declared, and then nothing here is on.
+#[must_use]
+fn needs_depths(settings: &Settings) -> bool {
+    let asked = matches!(
+        settings.value(GOD_RAYS.name()),
+        Some(SettingValue::Integer(number)) if *number > 0
+    );
+    asked && has_real_sky(settings)
 }
 
 /// The number of the player for them, from 0 to 100.

@@ -45,12 +45,13 @@ use nvengine_wgpu_seam::{CameraNeeds, SceneCamera};
 
 use crate::Effect;
 
-/// How long each side of the world is, in percent of the window.
-const RENDER_SCALE: SettingKey<i64> = SettingKey::new("graphics.render-scale");
+/// How long each side of the world is, in percent of the window. Shared with the folders that read it.
+pub const RENDER_SCALE: SettingKey<i64> = SettingKey::new("graphics.render-scale");
 
 /// The name under which the pass is timed.
 const PASS: &str = "render_scale";
 
+/// Adds the setting and the systems.
 pub fn add(app: &mut App) -> Effect {
     let about = "Draws the world with fewer pixels and scales it up, so that a slow graphics card shows more pictures in a \
                  second. Menus stay sharp.";
@@ -73,7 +74,9 @@ pub fn add(app: &mut App) -> Effect {
                 Core3d,
                 scale_up
                     .after(Core3dSystems::MainPass)
-                    .before(Core3dSystems::EarlyPostProcess),
+                    .before(Core3dSystems::EarlyPostProcess)
+                    // The place among the passes that write the picture is named in `crate::order`.
+                    .in_set(crate::order::Slot::Scale),
             );
     }
     Effect {

@@ -10,7 +10,25 @@ Several packages can be built side by side without a file that two of them chang
 | --- | --- |
 | `sharp` | Anisotropic filtering, anti-aliasing, sharpening and the render scale |
 | `image_space` | The colours of a place as the game says them, and the setting `graphics.colour-filter`. It is no addition, so it is on in both looks. With `graphics.lights-keep-colour`, which is one, fire and lamps keep their own colour, and so does their light on what it falls on |
+| `eye` | Bloom, the eye that adapts, tones that keep colour, dithering, and the player's own brightness, contrast, saturation and colour temperature |
 | `air` | God rays around the sun and the moon, and light in dust and fog. The strength of the first, `graphics.god-rays`, says in the enhanced look also how much is seen of the beams at windows and lamps, which are things of the game: 60 is four tenths of what the files say |
+| `lens` | Blur of motion, film grain, chromatic aberration, vignette and lens flares. Every setting starts off and is an addition, so no look puts any of them on. Flares are drawn before the tone curve, in light; grain, fringes and corners after it |
+
+## The order of the screen
+
+The folders join the frame in this order, from the world to the window. One place names the whole order: `src/order.rs` holds the list `ORDER` and the slots `Slot`, and `order::add` chains the slots in the schedule of the frame. A unit test in `src/order.rs` reads the order back from the built schedule and fails when a folder joins at another place.
+
+1. `sharp` draws the world smaller than the window (`render_scale`), before everything else that works on the picture, and scales it up to the window before the passes below.
+2. `air` draws god rays and light in fog, which need the depths of the world.
+3. Bevy draws the blur of motion, which Bevy puts before the glow.
+4. `eye` draws the glow (Bevy's bloom).
+5. `lens` draws the flares, after the glow and before the tone curve, in light.
+6. `image_space` gives the picture the colours of the place, after the flares and before the tone curve.
+7. Bevy draws the tone curve.
+8. `eye` draws the tones of a film, after the tone curve.
+9. `lens` draws grain, fringes and corners, after the film and before what smooths edges.
+10. Bevy smooths edges (fxaa or smaa, never both on one camera) and sharpens (cas).
+11. `eye` draws the last step against bands (dither), after what smooths edges.
 
 | Item | Is |
 | --- | --- |
@@ -57,6 +75,14 @@ What is shared stays out of it:
 ## What an effect costs
 
 The graphics card writes down the time at the beginning and at the end of a pass, and Bevy hands it over some frames later. This crate takes the average of the last 120 times for each pass that is drawn now, and `Costs` of [nvengine-looks](../nvengine-looks) has it by the folder and by the setting. The page of settings can show it with `Costs::beside`. After a change, such as another step of quality, the average has the new value after 120 frames at the latest: a time from before the change does not count, because a pass that stays the same may be drawn another way now.
+
+### Texture reads of the lens at 1920x1080
+
+| Pass | Reads of colour | Reads of depth | When |
+| --- | --- | --- | --- |
+| Flares | 1 + 4 (along the line through the middle) | none | Only with flares on |
+| Grain, fringes, corners | 1 + 2 (fringes) | none | Only with one of the three on |
+| Blur of motion (Bevy) | 1 + 2 * samples | 1 + 2 * samples, and as many of the movement | Only with motion blur on |
 
 No two effects draw a pass of the same name while both are on, because a time is known by the name alone. The program refuses it and names both, which is a fault in the code of a folder.
 

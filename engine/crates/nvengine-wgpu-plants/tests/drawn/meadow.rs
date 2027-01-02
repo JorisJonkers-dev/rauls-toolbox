@@ -36,9 +36,12 @@ use nvengine_wgpu_seam::alone::{self, SIDE};
 /// The light around, as a white thing shows it in the picture.
 pub const AROUND: f32 = 0.8;
 
-/// The models: a white card that is one metre high and half a metre wide, and one whose upper half has holes.
+/// The models: a white card that is one metre high and half a metre wide, one whose upper half has holes, and one whose
+/// file gives normals that point up, as a file of grass usually does to light it softly.
 pub const CARD: &str = "Meshes\\Made\\card.NIF";
 pub const HOLES: &str = "meshes\\made\\holes.nif";
+/// The same card whose file says that its normals point up.
+pub const CARD_UP: &str = "Meshes\\Made\\card_up.NIF";
 /// The picture of the trees: red on the left, green on the right, and at its lower edge nothing.
 pub const TREES: &str = "textures/made/trees.dds";
 /// The picture of a crown in red that goes up to the right by one point for each two.
@@ -69,7 +72,7 @@ pub fn tuft(place: Vec3) -> TuftState {
     }
 }
 
-fn card(picture: &str) -> Vec<u8> {
+fn card(picture: &str, normal: [f32; 3]) -> Vec<u8> {
     let half = 0.25 * 70.0;
     let part = ModelPart {
         // In a file, z is up and y is to the back.
@@ -79,7 +82,7 @@ fn card(picture: &str) -> Vec<u8> {
             [half, 0.0, 70.0],
             [-half, 0.0, 70.0],
         ],
-        normals: Some(vec![[0.0, -1.0, 0.0]; 4]),
+        normals: Some(vec![normal; 4]),
         uv: Some(vec![[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]]),
         triangles: vec![[0, 1, 2], [0, 2, 3]],
         textures: vec![format!("textures\\made\\{picture}.dds")],
@@ -102,8 +105,9 @@ fn files(folder: &TempDir) -> AssetSource {
         })
     };
     let folder = ModFolder::new(folder.path().join("Data"))
-        .file("meshes/made/card.nif", &card("white"))
-        .file("meshes/made/holes.nif", &card("holes"))
+        .file("meshes/made/card.nif", &card("white", [0.0, -1.0, 0.0]))
+        .file("meshes/made/holes.nif", &card("holes", [0.0, -1.0, 0.0]))
+        .file("meshes/made/card_up.nif", &card("white", [0.0, 0.0, 1.0]))
         .file("textures/made/white.dds", &picture(|_, _| 0xffff_ffff))
         .file(
             "textures/made/holes.dds",
@@ -147,9 +151,21 @@ fn files(folder: &TempDir) -> AssetSource {
 impl Meadow {
     /// Nothing grows yet, and there is no wind.
     pub fn new() -> Self {
+        Self::build(|_| ())
+    }
+
+    /// The same with the effects of the screen, so that a test can switch one of them on.
+    pub fn with_screen() -> Self {
+        Self::build(|app| {
+            app.add_plugins(nvengine_wgpu_screen::ScreenPlugins);
+        })
+    }
+
+    fn build(after: impl FnOnce(&mut App)) -> Self {
         let folder = TempDir::new("meadow");
         let mut app = alone::app();
         app.add_plugins(PlantsPlugins);
+        after(&mut app);
         app.insert_resource(GameFiles(Arc::new(files(&folder))));
         app.finish();
         app.cleanup();

@@ -23,6 +23,7 @@ use bevy::ecs::system::{Commands, Query, Res, ResMut};
 use bevy::ecs::world::{FromWorld, World};
 use bevy::math::{Mat4, UVec2, Vec2, Vec3, Vec4};
 use bevy::post_process::bloom::bloom;
+use bevy::post_process::motion_blur::motion_blur;
 use bevy::render::diagnostic::RecordDiagnostics;
 use bevy::render::extract_component::{ExtractComponent, ExtractComponentPlugin};
 use bevy::render::render_asset::RenderAssets;
@@ -293,8 +294,12 @@ pub fn add(app: &mut App) {
         .add_systems(
             Core3d,
             draw.in_set(Core3dSystems::PostProcess)
+                // The rays are the light of the scene, so they come before the blur of motion, which smears them.
                 .before(bloom)
-                .before(tonemapping),
+                .before(motion_blur)
+                .before(tonemapping)
+                // The place among the passes that write the picture is named in `crate::order`.
+                .in_set(crate::order::Slot::Air),
         );
 }
 

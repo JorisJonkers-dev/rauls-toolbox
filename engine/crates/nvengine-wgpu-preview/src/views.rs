@@ -89,6 +89,8 @@ pub struct View {
     pub weather: Option<Weather>,
     /// The colours of the place, for an option that changes something of them.
     pub tint: Option<Tint>,
+    /// While this view is shown, the camera turns slowly to and fro, so that what moves is seen smeared.
+    pub turns: bool,
 }
 
 /// A weather like those of a game.
@@ -117,6 +119,7 @@ impl View {
             is_faint: false,
             weather: None,
             tint: None,
+            turns: false,
         }
     }
 
@@ -171,9 +174,19 @@ impl View {
         self
     }
 
+    /// The camera turns slowly to and fro while this view is shown.
+    const fn turns(mut self) -> Self {
+        self.turns = true;
+        self
+    }
+
     /// The other option that keeps this one from doing anything now, with the value that it has to have.
     #[must_use]
     pub fn lacks(&self, settings: &Settings) -> Option<(String, SettingValue)> {
+        // A view that turns stands still while the page asks for less motion, and says what has to be off.
+        if self.turns && settings.value(LESS_MOTION) == Some(&SettingValue::Bool(true)) {
+            return Some((LESS_MOTION.to_owned(), SettingValue::Bool(false)));
+        }
         let needs = self.needs?;
         let now = settings.value(needs.option)?;
         (*now != needs.value()).then(|| (needs.option.to_owned(), needs.value()))
@@ -185,6 +198,9 @@ const fn place(x: f32, y: f32, z: f32) -> At {
 }
 
 const REAL_SKY: &str = "sky.real";
+/// The switch of the page that asks for less motion, `LESS_MOTION` of `nvengine-ui-bevy`. A view that turns stands still
+/// while it is on, and says so.
+pub(crate) const LESS_MOTION: &str = "ui.less-motion";
 /// Along the road, with the houses on both sides.
 const ROAD: ([f32; 2], At) = ([1.6, 3.0], place(-1.6, 1.9, -22.0));
 /// From the rise at the south end over the whole road, with the hills far away.
@@ -213,6 +229,16 @@ pub const VIEWS: &[View] = &[
     View::of("far.land", HILL.0, HILL.1, AFTERNOON),
     View::of("far.things", HILL.0, HILL.1, AFTERNOON),
     View::of("far.trees", HILL.0, HILL.1, AFTERNOON),
+    // In front of the south window of the house, in its shadow in the afternoon, where all the light is the light around: one sees
+    // the window with its frame and its shutters and the wall beside it down to the stone base, and with the shade on the wall
+    // darkens where the frame and the shutters stand before it and where it meets the base.
+    View::of(
+        "graphics.ambient-occlusion",
+        [-7.0, -13.9],
+        place(-8.5, 1.6, -14.3),
+        AFTERNOON,
+    )
+    .angle(45.0),
     // Far down the road, where one step on the screen is some metres of it.
     View::of(
         "graphics.anisotropic-filtering",
@@ -227,6 +253,13 @@ pub const VIEWS: &[View] = &[
     View::of("graphics.bloom-strength", LAMP.0, LAMP.1, NIGHT)
         .needs_word("graphics.bloom", "enhanced"),
     View::of("graphics.brightness", HOUSE.0, HOUSE.1, MORNING),
+    // The barn and the house stand dark against the bright sky at the edges of the picture, where the colours split.
+    View::of(
+        "graphics.chromatic-aberration",
+        INTO_THE_SUN.0,
+        INTO_THE_SUN.1,
+        EVENING,
+    ),
     View::of("graphics.colour-filter", HOUSE.0, HOUSE.1, MORNING).tinted(Tint::HotLand),
     View::of("graphics.colour-temperature", HOUSE.0, HOUSE.1, MORNING),
     View::of("graphics.contrast", HOUSE.0, HOUSE.1, MORNING),
@@ -238,6 +271,17 @@ pub const VIEWS: &[View] = &[
         [8, 12, 19, 10],
     )
     .faint(),
+    // The pale wall of the house under a sky of thick clouds, enlarged, so that the grain is seen pixel by pixel on a flat
+    // colour, where it shows most.
+    View::of(
+        "graphics.film-grain",
+        [-6.0, -13.8],
+        place(-8.5, 0.85, -13.8),
+        MORNING,
+    )
+    .enlarged()
+    .in_a(Weather::Grey)
+    .needs(REAL_SKY),
     // Low over the grass into the sun, which shines through the blades and the leaves.
     View::of(
         "graphics.foliage-quality",
@@ -276,6 +320,14 @@ pub const VIEWS: &[View] = &[
         NIGHT,
     )
     .in_a(Weather::Clear),
+    // Into the low sun, which is brighter than white and throws its flares across the picture.
+    View::of(
+        "graphics.lens-flares",
+        INTO_THE_SUN.0,
+        INTO_THE_SUN.1,
+        EVENING,
+    )
+    .needs(REAL_SKY),
     // With 0 all lamps give light, and with the highest value all of this place do. The row of lamps is on the line between the two
     // pictures and below its handle, so half of each pool of light is in each.
     View::of(
@@ -294,6 +346,8 @@ pub const VIEWS: &[View] = &[
         NIGHT,
     )
     .tinted(Tint::ColdNight),
+    // Along the road, with the posts and their wires against the sky. The camera turns to and fro, and what moves is smeared.
+    View::of("graphics.motion-blur", ROAD.0, ROAD.1, AFTERNOON).turns(),
     // Outside and in a room: the side of the barn, which the sun only grazes about noon, and through its open gate the lamps on the
     // floor and on the walls. The line between the two pictures goes through the gate.
     View::of(
@@ -369,6 +423,8 @@ pub const VIEWS: &[View] = &[
         place(-9.0, 2.2, -17.0),
         NIGHT,
     ),
+    // Over the plain to the mountains, with the bright sky and the bright sand in the corners of the picture.
+    View::of("graphics.vignette", HILL.0, HILL.1, AFTERNOON),
     View::of(
         "graphics.volumetric-lighting",
         [-10.8, 16.4],
@@ -549,6 +605,27 @@ mod tests {
         let needed = (REAL_SKY.to_owned(), SettingValue::Bool(true));
         assert_eq!(rays.lacks(&settings), Some(needed));
         assert_eq!(view(REAL_SKY).unwrap().lacks(&settings), None);
+    }
+
+    #[test]
+    fn a_view_that_turns_stands_still_while_the_page_asks_for_less_motion() {
+        let mut settings = Settings::default();
+        let blur = view("graphics.motion-blur").unwrap();
+        // Without the switch declared, nothing is asked.
+        assert_eq!(blur.lacks(&settings), None);
+        let def = SettingDef::switch(
+            SettingKey::new(LESS_MOTION),
+            "Reduce motion",
+            "Less moves.",
+            false,
+        );
+        settings.declare(def).unwrap();
+        assert_eq!(blur.lacks(&settings), None);
+        settings.set(LESS_MOTION, SettingValue::Bool(true)).unwrap();
+        let needed = (LESS_MOTION.to_owned(), SettingValue::Bool(false));
+        assert_eq!(blur.lacks(&settings), Some(needed));
+        // A view that does not turn says nothing.
+        assert_eq!(view("graphics.style").unwrap().lacks(&settings), None);
     }
 
     #[test]

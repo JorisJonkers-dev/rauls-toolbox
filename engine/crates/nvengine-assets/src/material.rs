@@ -15,6 +15,7 @@ use bevy::asset::Handle;
 use bevy::image::Image;
 use bevy::math::Affine3A;
 use nvdata_nif::model::ModelPart;
+use nvdata_nif::motion::{Movement, Repeat, Value};
 pub use nvdata_nif::surface::{
     Changes, Compare, Factor, MaterialColour, ShaderFlag, ShaderFlags, Sides, Stencil,
     SurfaceMotion, TextureChange, Timing, Turns, VertexRole,
@@ -340,5 +341,165 @@ impl Material {
     #[must_use]
     pub fn texture(&self, role: TextureRole) -> Option<&MaterialTexture> {
         self.textures.iter().find(|texture| texture.role == role)
+    }
+}
+
+/// Whether a motion moves a texture in a way that a backend can draw: it runs by the time of the
+/// game, and it gives one number for the one channel that its file names (claims C41 to C43 of
+/// `specs/nif/surfaces.md`). One that a sequence of the file moves has no time of its own, and one
+/// whose curve gives something else than a number is named in the report and not drawn.
+#[must_use]
+pub fn moves_a_texture(motion: &SurfaceMotion) -> bool {
+    matches!(motion.changes, Changes::Texture { .. })
+        && motion.timing.is_active()
+        && !motion.timing.is_of_a_sequence()
+        && matches!(motion.movement, Some(Movement::Number(_)))
+}
+
+/// Where a place in the texture goes after all that moves it, as two rows of three numbers: the
+/// first number of a row multiplies the first place in the texture, the second multiplies the second
+/// one, and the third is added. The motions are composed in the order of the file, and one that
+/// turns or scales has its fixed point in the middle of the texture (claim C43 of
+/// `specs/nif/surfaces.md`, a `[hypothesis]`; the angle of a turn is taken as radians).
+///
+/// The time is taken in 64 bits, and whole rounds of a motion go before it becomes 32 bits, because
+/// seconds of 32 bits would jump by steps after days of play, as `clock` of `nvengine-particles`
+/// says of its controllers. A motion without both a start and a stop has no round, so its seconds
+/// become 32 bits whole: past 2^24 seconds, about 194 days of play, they jump by steps of a second
+/// or more. That limit is stated here rather than built around, because a curve keeps the value of
+/// its last key past its end (claim C25 of `specs/nif/skins-and-animations.md`), so the steps change
+/// what is drawn only while the time is still among the keys of the curve.
+#[must_use]
+pub fn moved_by(motions: &[SurfaceMotion], seconds: f64) -> [[f32; 3]; 2] {
+    let mut out = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]];
+    for motion in motions.iter().filter(|motion| moves_a_texture(motion)) {
+        let Changes::Texture { change, .. } = motion.changes else {
+            continue;
+        };
+        let round = round(motion.timing).filter(|_| motion.timing.repeat() != Repeat::Stay);
+        let seconds = narrow(round.map_or(seconds, |round| seconds % round));
+        let Some(Value::Number(value)) = motion.at(seconds) else {
+            continue;
+        };
+        // Nothing says what the channel is, so it stays as it is: no move and no turn, a scale of 1.
+        let still = matches!(
+            change,
+            TextureChange::ScaleAcross | TextureChange::ScaleDown
+        );
+        let value = value.unwrap_or(if still { 1.0 } else { 0.0 });
+        out = apply(out, change, value);
+    }
+    out
+}
+
+/// How many seconds a motion takes until it begins again. Nothing for one that never ends. One that
+/// stays at its end is left out by the caller, where the time is clamped and no round goes first.
+fn round(timing: Timing) -> Option<f64> {
+    let length = f64::from(timing.stop?) - f64::from(timing.start?);
+    let there_and_back = if timing.repeat() == Repeat::BackAndForth {
+        2.0
+    } else {
+        1.0
+    };
+    let round = length * there_and_back / f64::from(timing.frequency.abs());
+    (round.is_finite() && round > 0.0).then_some(round)
+}
+
+/// A 64-bit number as one of 32 bits.
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the last bits are rounded, and that is meant"
+)]
+fn narrow(wide: f64) -> f32 {
+    wide as f32
+}
+
+/// Composes one channel of a texture motion onto what moves the texture so far. Each row of the
+/// result is `[a, b, c]`, meaning that a place `(u, v)` goes to `(a * u + b * v + c, …)`.
+fn apply(out: [[f32; 3]; 2], change: TextureChange, value: f32) -> [[f32; 3]; 2] {
+    let (mut across, mut down) = ([1.0, 0.0], [0.0, 1.0]);
+    let mut added = [0.0; 2];
+    match change {
+        TextureChange::MoveAcross => added[0] = value,
+        TextureChange::MoveDown => added[1] = value,
+        TextureChange::Turn => {
+            let (sin, cos) = value.sin_cos();
+            across = [cos, -sin];
+            down = [sin, cos];
+        }
+        TextureChange::ScaleAcross => across[0] = value,
+        TextureChange::ScaleDown => down[1] = value,
+    }
+    if !matches!(change, TextureChange::MoveAcross | TextureChange::MoveDown) {
+        // A turn and a scale have their fixed point in the middle of the texture.
+        added[0] = 0.5 - across[0].midpoint(across[1]);
+        added[1] = 0.5 - down[0].midpoint(down[1]);
+    }
+    let [[m00, m01, m02], [m10, m11, m12]] = out;
+    let [a00, a01] = across;
+    let [a10, a11] = down;
+    [
+        [
+            a00 * m00 + a01 * m10,
+            a00 * m01 + a01 * m11,
+            a00 * m02 + a01 * m12 + added[0],
+        ],
+        [
+            a10 * m00 + a11 * m10,
+            a10 * m01 + a11 * m11,
+            a10 * m02 + a11 * m12 + added[1],
+        ],
+    ]
+}
+
+#[cfg(test)]
+mod tests {
+    use nvdata_nif::motion::{Channel, Curve, Key};
+
+    use super::*;
+
+    /// A motion that moves the texture across, once in four seconds, and then begins again.
+    fn across() -> SurfaceMotion {
+        SurfaceMotion {
+            changes: Changes::Texture {
+                of_shader: true,
+                slot: 0,
+                change: TextureChange::MoveAcross,
+            },
+            timing: Timing {
+                start: Some(0.0),
+                stop: Some(4.0),
+                ..Timing::default()
+            },
+            movement: Some(Movement::Number(Channel {
+                rest: Some([0.0]),
+                curve: Some(Curve::Linear(vec![
+                    Key {
+                        time: 0.0,
+                        value: [0.0],
+                    },
+                    Key {
+                        time: 4.0,
+                        value: [1.0],
+                    },
+                ])),
+            })),
+            pictures: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn a_motion_after_200_days_is_where_its_round_says() {
+        // Two hundred days and a second. A second of 32 bits is two steps wide there, so without
+        // whole rounds going first the motion would be seen at the start of its round, not a
+        // quarter through it.
+        let days = 200.0 * 24.0 * 60.0 * 60.0;
+        let [row, _] = moved_by(&[across()], days + 1.0);
+        assert_eq!(row, [1.0, 0.0, 0.25]);
+        let [row, _] = moved_by(&[across()], days + 2.0);
+        assert_eq!(row, [1.0, 0.0, 0.5]);
+        // Before the days the same numbers come out as they did.
+        let [row, _] = moved_by(&[across()], 1.0);
+        assert_eq!(row, [1.0, 0.0, 0.25]);
     }
 }

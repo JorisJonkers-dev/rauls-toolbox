@@ -47,8 +47,9 @@ notes = "Original: [documented] NVIDIA tweak guide, Depth of Field; the blur als
 [[item]]
 id = "motion_blur"
 title = "Blurs the picture along its movement during an effect"
-status = "missing"
-notes = "Original: [documented] GECK Wiki, GetImageSpaceModTrait. Bevy: has it [documented] Bevy 0.14 notes. Needs: rendering.screen.timed_effects."
+status = "partial"
+notes = "Original: [documented] GECK Wiki, GetImageSpaceModTrait. Bevy: has it [documented] Bevy 0.20.1 documentation, motion_blur. Built: Bevy's blur of motion, put on the camera by `nvengine-wgpu-screen/src/lens/` with the setting `graphics.motion-blur`: off, as the place says (from `ScreenState.blur`), or always with a number of ours. It is left out in the frame in which the camera is carried to another place. Missing: no program with which one plays has the looks yet. Needs: rendering.screen.timed_effects."
+evidence = ["engine/crates/nvengine-wgpu-screen/src/lens/tests.rs#fn original_motion_blur_takes_the_number_of_the_place", "engine/crates/nvengine-wgpu-screen/src/lens/tests.rs#fn a_carrying_leaves_the_blur_out", "engine/crates/nvengine-wgpu-screen/src/lens/drawn.rs#fn motion"]
 
 [[item]]
 id = "modern_tones"

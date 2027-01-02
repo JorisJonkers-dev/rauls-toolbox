@@ -4,9 +4,9 @@
 //! world is drawn with.
 
 mod anisotropic_filtering;
-mod anti_aliasing;
+pub mod anti_aliasing;
 mod cut_outs;
-mod render_scale;
+pub mod render_scale;
 mod sharpening;
 
 use bevy::app::App;

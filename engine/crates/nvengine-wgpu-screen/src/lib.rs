@@ -16,6 +16,7 @@
 
 mod camera;
 mod measure;
+pub mod order;
 
 use bevy::app::{App, Last, Plugin, PluginGroup, PluginGroupBuilder, Update};
 use bevy::diagnostic::DiagnosticsPlugin;
@@ -25,7 +26,7 @@ use nvengine_looks::Costs;
 use nvengine_loop::Stage;
 use nvengine_wgpu_seam::{CameraNeeds, PartSystems};
 
-pub use measure::{Effect, add_folder};
+pub use measure::{Ask, Asks, Effect, add_ask, add_folder};
 
 include!(concat!(env!("OUT_DIR"), "/folders.rs"));
 
@@ -39,6 +40,7 @@ impl Plugin for ScreenPlugin {
         if !app.is_plugin_added::<DiagnosticsPlugin>() {
             app.add_plugins(DiagnosticsPlugin);
         }
+        order::add(app);
         app.init_resource::<Costs>()
             .init_resource::<measure::Folders>()
             .init_resource::<CameraNeeds>()

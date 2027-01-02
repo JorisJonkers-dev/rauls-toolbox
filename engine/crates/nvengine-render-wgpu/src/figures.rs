@@ -57,7 +57,7 @@ use nvengine_world::Portion;
 
 use crate::backend::{Inbox, WgpuBackend};
 use crate::draw::LATER;
-use crate::surface::{self, FromOutside, Own, SurfaceKey, SurfaceMaterial};
+use crate::surface::{self, FromOutside, MovesTexture, Own, SurfaceKey, SurfaceMaterial};
 
 use self::own::{Face, Faces, Files, Loaders, Work};
 
@@ -148,6 +148,8 @@ struct FittedPart {
     throws_a_shadow: bool,
     /// Nothing says a light for somebody, so what asks for one gets its own.
     from_outside: Option<FromOutside>,
+    /// Its texture moves with the time of the game.
+    moves: Option<MovesTexture>,
     kind: Kind,
 }
 
@@ -583,6 +585,9 @@ impl Worn {
             let place = (Transform::IDENTITY, ChildOf(figure));
             let around = (Aabb::default(), NoAutoAabb);
             let mut entity = commands.spawn((looks, skin, around, place));
+            if let Some(moves) = &part.moves {
+                entity.insert(moves.clone());
+            }
             if !part.throws_a_shadow {
                 entity.insert(NotShadowCaster);
             }
@@ -694,6 +699,7 @@ impl Workshop<'_> {
                 bones: fit.bones,
                 throws_a_shadow: surface::throws_a_shadow(part),
                 from_outside: FromOutside::of(part),
+                moves: MovesTexture::of(part),
             });
         }
         let rest = skeleton.places(&skeleton.rest());
