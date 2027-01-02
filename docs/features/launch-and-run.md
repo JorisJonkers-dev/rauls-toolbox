@@ -27,7 +27,7 @@ A Profile with Tale of Two Wastelands needs three settings in `Fallout.ini`: the
 `bBackgroundLoadLipFiles` and `sIntroMovie` `[documented]` (the step "Custom INI" of the Tale of Two Wastelands guide). The
 plan names each line that changes, with its old and its new value. Raul sets a value only when it is missing or still the
 game's own. A value of your own stays, and a note says so. What Raul set is written down in `.nvmod/ttw-settings.json` of the
-Instance: a value that you change afterwards is yours from then on, also when you put the game's own back. When the Profile
+Instance: a value that you change afterwards is yours from then on, also when you restore the game's own value. When the Profile
 loses Tale of Two Wastelands, what Raul set is changed back to what was there before. Every other byte of the file stays, and a file
 that is reached through a link is left alone. All of this is done before the game starts, and none of it holds the start
 back: when an add-on or a setting does not work, the game starts all the same and the end names it as a warning.

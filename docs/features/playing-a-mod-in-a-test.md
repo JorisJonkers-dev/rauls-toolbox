@@ -25,7 +25,7 @@ nvengine-playground = { path = "../rauls-toolbox/engine/crates/nvengine-playgrou
 This mod makes the light of a lamp wider by half each time somebody uses the lamp, three times at most. It is written as [Writing a code mod](code-mods.md) says:
 
 ```rust
-impl mod for Lamp {
+impl Mod for Lamp {
     fn on_events(engine: &mut dyn Engine, news: News) {
         let activated = engine.event_number("activated");
         for event in news.events {

@@ -336,7 +336,7 @@ export function pluginChanges(world: World): Changes {
       changes: world.rules
         ? []
         : ['download the masterlist 0.1-demo and keep it'],
-      steps: ['Fetching the masterlist'],
+      steps: ['Downloading the masterlist'],
       make: () => {
         world.rules = true
         return {

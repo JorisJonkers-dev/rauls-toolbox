@@ -153,7 +153,7 @@ export function toolChanges(world: World): Changes {
         changes: one.state === 'verified'
           ? []
           : [`download ${one.name} ${one.version} from https://example.org/${one.name}`],
-        steps: ['Fetching it', 'Comparing it with its checksum'],
+        steps: ['Downloading it', 'Comparing it with its checksum'],
         make: () => {
           world.fetched.push(one.name)
           return {

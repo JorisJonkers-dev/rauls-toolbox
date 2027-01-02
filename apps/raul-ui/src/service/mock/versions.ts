@@ -152,8 +152,8 @@ export function versionReads(world: World): Scripts {
           problem: null,
         },
         text: point
-          ? `the Profile \`${lists.name}\` was recorded as stable; ${plural(since(found).length, 'change')} since`
-          : `the Profile \`${lists.name}\` has no stable point yet; when it runs well, \`raul profile stable record\` records it`,
+          ? `the Profile \`${lists.name}\` was marked as stable; ${plural(since(found).length, 'change')} since`
+          : `the Profile \`${lists.name}\` has no stable point yet; when it runs well, \`raul profile stable record\` marks it`,
         exit: 0,
       }
     },
@@ -190,7 +190,7 @@ export function versionChanges(world: World): Changes {
       const changed = differences(current.holds, lists)
       const stable = !!point && setupOf(current.holds) === point.setup
       if (stable && setupOf(lists) !== point.setup && !request.replace_stable) {
-        return refused('the version has the setup that was recorded as stable, and an update would replace it. Nothing was changed; '
+        return refused('the version has the setup that was marked as stable, and an update would replace it. Nothing was changed; '
           + '`raul profile versions save <name>` keeps both, and --replace-stable updates it all the same')
       }
       return {
@@ -247,13 +247,13 @@ export function versionChanges(world: World): Changes {
     })),
     profile_stable_revert: (request) => change(world, request, (found) => {
       const { at, lists, point } = found
-      if (!point) return refused(`the Profile \`${lists.name}\` has no stable point yet; when it runs well, \`raul profile stable record\` records it`)
+      if (!point) return refused(`the Profile \`${lists.name}\` has no stable point yet; when it runs well, \`raul profile stable record\` marks it`)
       const undone = since(found)
       const before = at.history[point.changes]?.before
-      if (!before) return refused('nothing changed since the Profile was recorded as stable')
+      if (!before) return refused('nothing changed since the Profile was marked as stable')
       return {
         changes: [
-          `restore the Profile \`${lists.name}\` to where it was recorded as stable: ${plural(undone.length, 'change')}`,
+          `restore the Profile \`${lists.name}\` to where it was marked as stable: ${plural(undone.length, 'change')}`,
           ...undone.map((line) => `undo: ${line}`),
           'an undone change can only be made again by hand',
         ],

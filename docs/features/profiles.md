@@ -65,8 +65,8 @@ has.
   " < > |`, no control character, no leading or trailing blank, no trailing dot, no Windows device name. A name the Instance
   already has is refused, by `raul profile create` before the question.
 - `copy` copies the lists and INIs; `--with-saves` adds `saves/`. It never copies mods. A link or special file in a
-  Profile folder refuses the copy. `rename` moves the folder and rewrites the name in `profile.json`; a prepared mods it
-  had is built again. `delete` moves the folder to `.nvmod/trash/<id>/profiles/<name>`. All three are journaled and undone
+  Profile folder refuses the copy. `rename` moves the folder and rewrites the name in
+  `profile.json`; the prepared mods it had are prepared again. `delete` moves the folder to `.nvmod/trash/<id>/profiles/<name>`. All three are journaled and undone
   by `raul instance undo` ([Undo and the trash](undo-and-trash.md)); a deleted Profile is kept 14 days. `raul` says so after
   the change.
 - `rename` and `delete` refuse the selected Profile ("select another profile first") and a Profile whose files are placed

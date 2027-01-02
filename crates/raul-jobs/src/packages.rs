@@ -10,6 +10,7 @@ use raul_job::SpecError;
 
 use crate::env::Env;
 use crate::family::Family;
+use crate::instance::plural;
 
 mod downloads;
 pub(crate) mod install;
@@ -39,7 +40,7 @@ pub(crate) fn size(bytes: u64) -> String {
             return format!("{}.{} {name}", bytes / unit, bytes % unit * 10 / unit);
         }
     }
-    format!("{bytes} bytes")
+    plural(bytes, "byte")
 }
 
 /// The jobs and the groups of this family.

@@ -21,7 +21,7 @@ use serde_json::Value;
 
 use crate::env::Env;
 use crate::family::Family;
-use crate::instance::{WITH_PATHS, clean, json};
+use crate::instance::{WITH_PATHS, clean, json, plural};
 use crate::nvmod::{carry, not_staged};
 
 const PAGE: &str = "nvdata-inspector";
@@ -240,8 +240,10 @@ fn catalog_text(shown: &CatalogShown) -> String {
         .collect();
     lines.extend(shown.nv_rs.iter().map(|e| {
         format!(
-            "the installed nv-rs has {} of the {} commands of {}",
-            e.implemented, e.total, e.name
+            "the installed nv-rs has {} of the {} of {}",
+            e.implemented,
+            plural(e.total, "command"),
+            e.name
         )
     }));
     let unknown = shown.nv_rs_unknown.iter();
@@ -327,8 +329,10 @@ fn catalog(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
 fn usage_text(done: &NvseUsage) -> String {
     let usage = &done.usage;
     let mut lines = vec![format!(
-        "{} plugins of the Profile `{}` read, with {} compiled scripts",
-        usage.plugins_read, done.profile, usage.scripts
+        "{} of the Profile `{}` read, with {}",
+        plural(usage.plugins_read, "plugin"),
+        done.profile,
+        plural(usage.scripts, "compiled script")
     )];
     for not_read in &usage.plugins_not_read {
         lines.push(format!("not read: {}: {}", not_read.plugin, not_read.why));

@@ -49,7 +49,7 @@ only shows. Every command takes `--json`. The window has all of them but `self-c
 
 - Only release builds update, and the release page these commands ask is still that of the old Toolbox.
 - Two commands at the same moment, right after an update, can make the second one take the new version for one that did
-  not finish starting. It then restores the old version; run the install again.
+  not finish starting. It then restores the old version; install the update again.
 - Downloads use `curl` (7.67 or newer), over HTTPS only; without `curl` a download fails. When the network fails it is tried
   again three times, and a file that was cut off goes on where it ended.
 - An update takes a lock file in the install's work folder. A lock left by a process that is known to be gone (the shared

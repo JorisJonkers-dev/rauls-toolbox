@@ -3,7 +3,7 @@
 Summary: save and restore versions of a Profile and mark a stable point (`raul profile versions`, `raul profile stable`); get, change and remove versions of the engine nv-rs (`raul engine update`, `rollback`, `remove`, `channel`).
 
 Five small features that keep a setup recoverable. `raul profile versions` saves a Profile as a named version and restores
-one. `raul profile stable` notes that a Profile runs well as it is, and rolls back to there. `raul engine` updates the engine
+one. `raul profile stable` marks that a Profile runs well as it is, and restores it to that point. `raul engine` updates the engine
 nv-rs, rolls back to the version before and removes old ones. `raul sort rules` updates the sorting rules. `raul
 addons` makes small mods of Raul's own for mods a Profile has.
 
@@ -22,7 +22,7 @@ so for now you say yourself when a Profile runs well.
 raul profile versions save "before the big update"
 raul profile versions list                          # which one the Profile is on, and what changed since
 raul profile versions update                        # the version it is on becomes what the Profile is now
-raul profile versions discard                       # drops what changed since that version
+raul profile versions discard                       # discards what changed since that version
 raul profile versions revert "before the big update"
 raul profile versions delete "before the big update"
 

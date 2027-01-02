@@ -3,7 +3,7 @@
 //! Which Mod wins for a group of files: `raul picks`.
 //!
 //! Each job is a job of `nvmod-api` with the name of an Instance in the place of its folder; the rules are there. A pick is
-//! in the record of the Profile and not in the journal, so the text of a change says how to take it back.
+//! in the record of the Profile and not in the journal, so the text of a change says how to undo it.
 
 use std::path::Path;
 use std::sync::Arc;
@@ -409,7 +409,7 @@ fn groups(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     ))
 }
 
-/// What a change of the picks says. `how` is the change itself, `back` how to take it back.
+/// What a change of the picks says. `how` is the change itself, `back` how to undo it.
 fn change_shown(done: &ChangeOutput, how: String, back: String) -> Shown {
     let mut lines = Vec::new();
     if done.changed {
@@ -468,7 +468,7 @@ fn set_shown(asked: &Asked<SetRequest>) -> Shown {
             "pick `{name}` for the group `{group}` in the Profile `{}`, as {place} pick",
             asked.done.profile
         ),
-        format!("`raul picks clear {group} \"{name}\"` takes the pick away again"),
+        format!("`raul picks clear {group} \"{name}\"` removes the pick again"),
     )
 }
 
@@ -479,7 +479,7 @@ fn set(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
         &format!(
             "Makes one mod win a group of files in this Profile, such as roads or rocks, whatever its priority. Files that it \
              does not have go to the next pick, and then to the mod with the highest priority. `raul picks groups` shows the \
-             groups and what each mod has in them. {ASKS} `raul picks clear` takes a pick away again."
+             groups and what each mod has in them. {ASKS} `raul picks clear` removes a pick again."
         ),
         PAGE,
     )
@@ -508,15 +508,15 @@ fn clear_shown(asked: &Asked<ClearRequest>) -> Shown {
     let (group, done) = (&asked.request.group, &asked.done);
     let how = match &asked.request.name {
         Some(name) => format!(
-            "take the pick of `{name}` for the group `{group}` away in the Profile `{}`",
+            "remove the pick of `{name}` for the group `{group}` in the Profile `{}`",
             done.profile
         ),
         None if done.removed == 1 => format!(
-            "take the only pick of the group `{group}` away in the Profile `{}`",
+            "remove the only pick of the group `{group}` in the Profile `{}`",
             done.profile
         ),
         None => format!(
-            "take all {} of the group `{group}` away in the Profile `{}`",
+            "remove all {} of the group `{group}` in the Profile `{}`",
             crate::instance::plural(done.removed, "pick"),
             done.profile
         ),
@@ -531,9 +531,9 @@ fn clear_shown(asked: &Asked<ClearRequest>) -> Shown {
 fn clear_picks(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     let spec = JobSpec::of::<ClearRequest, Changed>(
         &["picks", "clear"],
-        "Take the picks of a group away.",
+        "Remove the picks of a group.",
         &format!(
-            "Takes the pick of one mod for a group away, or every pick of the group when no mod is named. The group then \
+            "Removes the pick of one mod for a group, or every pick of the group when no mod is named. The group then \
              follows the picks that are left, and the priority of the mods. No file of a mod changes. {ASKS}"
         ),
         PAGE,
@@ -707,7 +707,7 @@ mod tests {
         let done = world.ok(&["picks", "clear"], json!({"group": "roads"}));
         assert!(
             done.text
-                .starts_with("done: take all 2 picks of the group `roads` away")
+                .starts_with("done: remove all 2 picks of the group `roads`")
         );
         assert_eq!(
             world

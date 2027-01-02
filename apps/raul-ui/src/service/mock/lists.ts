@@ -724,7 +724,7 @@ export function listChanges(world: World): Changes {
       return {
         lines: fetchLines(value),
         value,
-        text: `${plural(value.got.length, 'archive')} came, ${value.by_hand.length} you get yourself`,
+        text: `${plural(value.got.length, 'archive')} came, ${plural(value.by_hand.length, 'file')} for you to get`,
         exit: value.by_hand.length ? 1 : 0,
       }
     }, {

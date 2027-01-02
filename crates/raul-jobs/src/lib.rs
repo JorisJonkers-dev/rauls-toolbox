@@ -267,7 +267,8 @@ mod tests {
     }
 
     /// The words that the ticket replaced, as they stand in a text. Each is built from parts, so that no literal of this
-    /// file trips the scan of `no_text_in_the_sources_uses_an_old_word_or_a_wrong_plural`.
+    /// file trips the scan of `no_text_in_the_sources_uses_an_old_word_or_a_wrong_plural`. A phrase that right English
+    /// uses too is not here: "has to go back to the middle" is allowed, and only "go back to the version" is an old word.
     const OLD_WORDS: &[&str] = &[
         concat!("snap", "shot"),
         concat!("make ", "active"),
@@ -296,7 +297,6 @@ mod tests {
         concat!("staging ", "tree"),
         concat!("staging ", "run"),
         concat!("staged ", "data"),
-        concat!("to go ", "back to"),
         concat!("go back to ", "the version"),
         concat!("goes back to ", "the version"),
         concat!("get a ", "newer"),
@@ -343,6 +343,17 @@ mod tests {
         assert_eq!(old_word("the backup is pinned"), None);
         assert_eq!(old_word("the stick goes to the middle again"), None);
         assert_eq!(old_word("put it here. Then go on, and look back"), None);
+        assert_eq!(old_word("has to go back to the middle"), None);
+    }
+
+    #[test]
+    fn a_text_that_a_concat_builds_is_read_as_one() {
+        let source = r#"format!(concat!("the ", "snapshot is gone"))"#;
+        assert_eq!(
+            concat_texts(source),
+            [(1, "the snapshot is gone".to_owned())]
+        );
+        assert_eq!(concat_texts("concat!(\"\", \"\")"), []);
     }
 
     /// A text that names a command may use its name, even when it holds an old word.
@@ -425,6 +436,9 @@ mod tests {
 
     /// Whether `literal` is one small word, which names code and not a thing for people: a
     /// field of `--json`, a command word, a status code, a path. The ticket keeps those.
+    /// A text for people of one lowercase word cannot be told from such a name by its
+    /// shape alone, so the scan passes those by: it sees every other text, also one that
+    /// a `concat!` builds from parts.
     fn is_code_word(literal: &str) -> bool {
         !literal.is_empty()
             && literal.chars().all(|c| {
@@ -678,6 +692,61 @@ mod tests {
     /// results, the warnings and the errors, which no test sees unless it runs that path; the help and the titles are
     /// checked above, at runtime. Two kinds of literal are left out: one small word (code, which the ticket keeps) and
     /// a command name inside a text (the ticket keeps the names).
+    /// The text of each `concat!` of `source`: its string arguments joined as the macro
+    /// joins them, with the line the call starts on. A text that is split across the
+    /// arguments of a `concat!` is one text for people, so the scan reads it as one.
+    fn concat_texts(source: &str) -> Vec<(usize, String)> {
+        let bytes = source.as_bytes();
+        let n = bytes.len();
+        let mut out = Vec::new();
+        let mut at = 0;
+        while let Some(found) = source[at..].find("concat!") {
+            let start = at + found;
+            at = start + "concat!".len();
+            let mut line = 1 + source[..start].matches('\n').count();
+            let mut k = at;
+            while k < n && bytes[k].is_ascii_whitespace() {
+                if bytes[k] == b'\n' {
+                    line += 1;
+                }
+                k += 1;
+            }
+            if k >= n || bytes[k] != b'(' {
+                continue;
+            }
+            let (mut depth, mut parts) = (1usize, Vec::new());
+            let mut i = k + 1;
+            while i < n && depth > 0 {
+                match bytes[i] {
+                    b'(' => {
+                        depth += 1;
+                        i += 1;
+                    }
+                    b')' => {
+                        depth -= 1;
+                        i += 1;
+                    }
+                    b'"' => {
+                        let mut literals = Vec::new();
+                        i = plain_string(bytes, i, &mut line, &mut literals);
+                        if let Some((_, text)) = literals.pop() {
+                            parts.push(text);
+                        }
+                    }
+                    b'\n' => {
+                        line += 1;
+                        i += 1;
+                    }
+                    _ => i += 1,
+                }
+            }
+            if parts.iter().any(|part| !part.is_empty()) {
+                out.push((line, parts.concat()));
+            }
+        }
+        out
+    }
+
     #[test]
     fn no_text_in_the_sources_uses_an_old_word_or_a_wrong_plural() {
         let mut failures = Vec::new();
@@ -690,12 +759,16 @@ mod tests {
                     continue;
                 }
                 let source = std::fs::read_to_string(&path).unwrap();
-                let read = if own {
+                let read = if own && name == "lib.rs" {
+                    // This file's test module is the scan itself, and it names the old words.
+                    without_test_module(&source)
+                } else if own {
                     source.as_str()
                 } else {
                     without_test_module(&source)
                 };
-                for (line, literal) in string_literals(read) {
+                let literals = string_literals(read).into_iter().chain(concat_texts(read));
+                for (line, literal) in literals {
                     if is_code_word(&literal) {
                         continue;
                     }

@@ -1547,7 +1547,7 @@
     {
       "changes": true,
       "faces": ["cli","window","mcp"],
-      "help": "Takes the pick of one mod for a group away, or every pick of the group when no mod is named. The group then follows the picks that are left, and the priority of the mods. No file of a mod changes. The command shows what it would change and asks first; --yes does not ask and --dry-run only shows.",
+      "help": "Removes the pick of one mod for a group, or every pick of the group when no mod is named. The group then follows the picks that are left, and the priority of the mods. No file of a mod changes. The command shows what it would change and asks first; --yes does not ask and --dry-run only shows.",
       "name": "picks_clear",
       "outcome_schema": {"$schema":"https://json-schema.org/draft/2020-12/schema","description":"What a job that changes an Instance did.","properties":{"changes":{"description":"What was changed, one line each. Empty when there was nothing to change.","items":{"type":"string"},"type":"array"},"profile":{"description":"The Profile that was changed, when the change was to one.","type":["string","null"]},"report":{"description":"The whole report of the change, as the rules of the mod manager return it."},"undo":{"description":"Whether the change is in the journal of the Instance, so that one undo undoes it.","type":"boolean"}},"required":["changes","undo","report"],"title":"Changed","type":"object"},
       "page": "asset-groups-and-picks",
@@ -1555,7 +1555,7 @@
       "path": ["picks","clear"],
       "report": false,
       "request_schema": {"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"description":"What `picks clear` is asked.","properties":{"group":{"description":"The group of files, by its id, such as `roads`.","type":"string"},"instance":{"default":null,"description":"The name of the Instance. Without it, the current Instance.","type":["string","null"]},"name":{"default":null,"description":"Only the pick of this mod. Without it, every pick of the group.","type":["string","null"]},"profile":{"default":null,"description":"The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.","type":["string","null"]}},"required":["group"],"title":"ClearRequest","type":"object"},
-      "summary": "Take the picks of a group away.",
+      "summary": "Remove the picks of a group.",
       "tool_set": "player"
     },
     {
@@ -1603,7 +1603,7 @@
     {
       "changes": true,
       "faces": ["cli","window","mcp"],
-      "help": "Makes one mod win a group of files in this Profile, such as roads or rocks, whatever its priority. Files that it does not have go to the next pick, and then to the mod with the highest priority. `raul picks groups` shows the groups and what each mod has in them. The command shows what it would change and asks first; --yes does not ask and --dry-run only shows. `raul picks clear` takes a pick away again.",
+      "help": "Makes one mod win a group of files in this Profile, such as roads or rocks, whatever its priority. Files that it does not have go to the next pick, and then to the mod with the highest priority. `raul picks groups` shows the groups and what each mod has in them. The command shows what it would change and asks first; --yes does not ask and --dry-run only shows. `raul picks clear` removes a pick again.",
       "name": "picks_set",
       "outcome_schema": {"$schema":"https://json-schema.org/draft/2020-12/schema","description":"What a job that changes an Instance did.","properties":{"changes":{"description":"What was changed, one line each. Empty when there was nothing to change.","items":{"type":"string"},"type":"array"},"profile":{"description":"The Profile that was changed, when the change was to one.","type":["string","null"]},"report":{"description":"The whole report of the change, as the rules of the mod manager return it."},"undo":{"description":"Whether the change is in the journal of the Instance, so that one undo undoes it.","type":"boolean"}},"required":["changes","undo","report"],"title":"Changed","type":"object"},
       "page": "asset-groups-and-picks",

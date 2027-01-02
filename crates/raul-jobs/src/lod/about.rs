@@ -17,6 +17,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{LodIn, PAGE, mib, opened, opened_staged, read};
 use crate::env::Env;
+use crate::instance::plural;
 
 /// What `lod request` and `lod estimate` are asked.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -81,10 +82,10 @@ pub struct LodExpected {
 /// The size and the time in words.
 pub(super) fn estimate_text(estimate: &LodEstimate) -> String {
     format!(
-        "about {} MiB and {} min with {} workers",
+        "about {} MiB and {} min with {}",
         mib(estimate.output_bytes),
         estimate.minutes(),
-        estimate.threads
+        plural(estimate.threads, "worker")
     )
 }
 
