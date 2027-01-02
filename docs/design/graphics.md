@@ -246,8 +246,8 @@ as values with a type and a range (D40, package E10 of existing-mods.md).
 | The player's own brightness, warmth, saturation and contrast | `output.own_colours` | — | no | G3 | 0.05 ms | `graphics.brightness`, `graphics.colour-temperature`, `graphics.saturation`, `graphics.contrast`: −100 to 100 | 0 | values |
 | Colour of a place, timed effects | `screen.colour_grading`, `timed_effects` | image spaces and modifiers | the colours of a place and of a weather, not the effects | V4 | in the frame | `graphics.colour-filter`: 0 to 100, how much of the tint | all | records |
 | Depth of field | `screen.depth_of_field` | in a modifier | no | G9 | 0.4 ms | `graphics.depth-of-field`: off, as the game says, always | as the game says | a strength |
-| Blur of motion | `screen.motion_blur` | in a modifier | no | G9 | 0.3 ms | `graphics.motion-blur`: off, as the game says, always | as the game says | a strength |
-| Grain, flares, fringes, dark corners | `lens.film_grain`, `lens.lens_effects` | — | no | G9 | 0.1 ms | `graphics.film-grain`, `graphics.lens-effects`: 0 to 100 each | 0 | strengths |
+| Blur of motion | `screen.motion_blur` | in a modifier | no | G9 | 0.3 ms | `graphics.motion-blur`: off, as the game says, always | off | a strength |
+| Grain, flares, fringes, dark corners | `lens.film_grain`, `lens.lens_effects` | — | no | G9 | 0.1 ms | `graphics.film-grain`, `graphics.chromatic-aberration`, `graphics.vignette`, `graphics.lens-flares`: 0 to 100 each, all off | 0 | strengths |
 | Two looks, presets, a switch for each | `settings.two_looks`, `presets`, `effect_switches` | presets from low to ultra | no | G1 | 0 | `graphics.style`, `graphics.preset` | | a look as data (`look_by_place`, later) |
 | One key for before and after | `settings.look_key` | — | no | G1 | 0 | a key; it changes no setting | works | nothing |
 | What each effect costs | `settings.effect_cost` | — | no | G1 | 0 | beside each switch | works | nothing |

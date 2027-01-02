@@ -5,8 +5,8 @@
 use bevy::ecs::resource::Resource;
 
 use super::{
-    Changes, Compare, Cut, DepthUse, Material, Mixture, ShaderFlags, Shading, Sides, TextureRole,
-    VertexRole,
+    Compare, Cut, DepthUse, Material, Mixture, ShaderFlags, Shading, Sides, TextureRole,
+    VertexRole, moves_a_texture,
 };
 
 macro_rules! features {
@@ -70,6 +70,7 @@ features! {
     Wireframe: "the edges of triangles",
     Flat: "one brightness for each triangle",
     Facing: "something that turns with the camera",
+    FacingUnknown: "a way of turning with the camera that is not known",
     MovingTexture: "a texture that moves",
     ChangingValue: "a value that changes with the time",
     OtherShader: "a flag or a number of the shader that nothing uses",
@@ -250,11 +251,16 @@ impl Material {
         }
         ask(Feature::Wireframe, self.wireframe);
         ask(Feature::Flat, self.flat);
-        ask(Feature::Facing, self.facing.is_some());
+        if let Some(facing) = self.facing {
+            // A way of turning that is known is drawn. One that is not is named and counted.
+            ask(Feature::Facing, facing.turns.is_some());
+            ask(Feature::FacingUnknown, facing.turns.is_none());
+        }
         for motion in &self.motions {
-            let texture = matches!(motion.changes, Changes::Texture { .. });
-            ask(Feature::MovingTexture, texture);
-            ask(Feature::ChangingValue, !texture);
+            // A texture moved by the time of the game is drawn. Every other change with the time,
+            // also one of a texture that this engine cannot drive, is named and counted.
+            ask(Feature::MovingTexture, moves_a_texture(motion));
+            ask(Feature::ChangingValue, !moves_a_texture(motion));
         }
         ask(Feature::OtherShader, unknown);
         all

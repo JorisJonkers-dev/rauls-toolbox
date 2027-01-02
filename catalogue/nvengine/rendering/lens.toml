@@ -8,11 +8,13 @@ notes = "What each row is for, its package, its cost and its test: docs/design/g
 [[item]]
 id = "film_grain"
 title = "Lays a fine grain over the picture"
-status = "missing"
-notes = "Bevy: none in 0.20.1. Ours: one line in the last pass of the screen. Needs: rendering.screen.colour_grading."
+status = "partial"
+notes = "Bevy: none in 0.20.1. Ours: one line in the pass `lens` of `nvengine-wgpu-screen/src/lens/`, with fringes and corners together. The grain is another one in every frame over at least 64 frames, and its strength is worked in the colours that are seen, so black stays black and the mean of a dark, a middle and a light grey stays the same. The setting `graphics.film-grain` goes from 0 to 100 and starts at 0. Needs: rendering.screen.colour_grading."
+evidence = ["engine/crates/nvengine-wgpu-screen/src/lens/tests.rs#fn the_four_strengths_are_one_component", "engine/crates/nvengine-wgpu-screen/src/lens/drawn.rs#fn grain"]
 
 [[item]]
 id = "lens_effects"
 title = "Shows flares, coloured fringes and darker corners of a lens"
-status = "missing"
-notes = "Bevy: coloured fringes, darker corners and the bend of a lens [documented] Bevy 0.20.1 documentation, effect_stack; no flares. Ours: flares from the bright spots that bloom finds. Needs: rendering.screen.bloom."
+status = "partial"
+notes = "Bevy: coloured fringes, darker corners and the bend of a lens [documented] Bevy 0.20.1 documentation, effect_stack; no flares. Ours: the pass `lens` draws fringes and corners after the tone curve, and the pass `lens_flares` draws flares before it, in light. The flares find their own bright spots in the picture: Bevy does not hand out the small bright picture that bloom makes (its `BloomTexture` has private fields and a private `view()` in bevy_post_process-0.20.1/src/bloom/mod.rs), so the shader reads the finished picture at four points of a line through the middle. The settings `graphics.chromatic-aberration`, `graphics.vignette` and `graphics.lens-flares` go from 0 to 100 each and start at 0."
+evidence = ["engine/crates/nvengine-wgpu-screen/src/lens/tests.rs#fn the_four_strengths_are_one_component", "engine/crates/nvengine-wgpu-screen/src/lens/drawn.rs#fn fringes", "engine/crates/nvengine-wgpu-screen/src/lens/drawn.rs#fn flares"]

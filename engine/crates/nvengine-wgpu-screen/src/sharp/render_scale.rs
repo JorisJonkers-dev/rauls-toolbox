@@ -73,7 +73,9 @@ pub fn add(app: &mut App) -> Effect {
                 Core3d,
                 scale_up
                     .after(Core3dSystems::MainPass)
-                    .before(Core3dSystems::EarlyPostProcess),
+                    .before(Core3dSystems::EarlyPostProcess)
+                    // The place among the passes that write the picture is named in `crate::order`.
+                    .in_set(crate::order::Slot::Scale),
             );
     }
     Effect {

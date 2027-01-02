@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# The features of the lens that a test shows (docs/testing.md).
+test	covers
+engine/crates/nvengine-wgpu-screen/src/lens/tests.rs::off_puts_nothing_on_the_camera	rendering.screen.motion_blur rendering.lens.film_grain rendering.lens.lens_effects
+engine/crates/nvengine-wgpu-screen/src/lens/tests.rs::smaller_world_leaves_the_blur_out	rendering.screen.motion_blur
+engine/crates/nvengine-wgpu-screen/src/lens/tests.rs::enhanced_motion_blur_uses_a_number_of_ours	rendering.screen.motion_blur
+engine/crates/nvengine-wgpu-screen/src/lens/tests.rs::original_motion_blur_takes_the_number_of_the_place	rendering.screen.motion_blur
+engine/crates/nvengine-wgpu-screen/src/lens/tests.rs::a_carrying_leaves_the_blur_out	rendering.screen.motion_blur
+engine/crates/nvengine-wgpu-screen/src/lens/tests.rs::the_four_strengths_are_one_component	rendering.lens.film_grain rendering.lens.lens_effects
+engine/crates/nvengine-wgpu-screen/src/lens/tests.rs::the_place_is_read_only_as_the_game_says	rendering.screen.motion_blur
+engine/crates/nvengine-wgpu-screen/src/lens/tests.rs::no_look_puts_a_setting_on	rendering.settings.additions_off

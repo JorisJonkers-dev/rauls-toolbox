@@ -258,6 +258,10 @@ fn people_steps() {
 }
 
 /// How the light falls and what the surfaces are: lamps, shapes, textures and mixtures.
+#[allow(
+    clippy::too_many_lines,
+    reason = "it is a list of what there is, without any rule"
+)]
 fn surface_steps() {
     all_in_one(&[
         (
@@ -320,6 +324,38 @@ fn surface_steps() {
         (
             "a mark lies on what is under it without flicker",
             surfaces::decals,
+        ),
+        (
+            "a texture moves with the time of the game as its file says",
+            surfaces::moving_textures,
+        ),
+        (
+            "a thing mirrors its surroundings as its file says",
+            surfaces::mirrors,
+        ),
+        (
+            "a mirror that fades gives back so much as the light of the room is of white",
+            surfaces::mirrors_fade_with_the_light_of_the_room,
+        ),
+        (
+            "a mirror reads its surroundings at the level that is asked for",
+            surfaces::mirrors_read_the_level_that_is_asked,
+        ),
+        (
+            "a mirror reads one level across an edge of the cube",
+            surfaces::mirrors_read_one_level_across_an_edge_of_the_cube,
+        ),
+        (
+            "a thing turns to the eye as its file says",
+            surfaces::turning,
+        ),
+        (
+            "a texture that comes into sight is current in its first frame",
+            surfaces::moving_textures_in_the_first_frame_they_are_seen,
+        ),
+        (
+            "a thing is turned where only its shadow is seen",
+            surfaces::a_turning_part_where_only_its_shadow_is_seen,
         ),
         ("textures come in portions", pages::portions),
         (

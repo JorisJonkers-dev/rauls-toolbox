@@ -43,13 +43,19 @@ pub fn add(app: &mut App) {
         return;
     };
     // Between Bevy's exposure and what is drawn over the finished picture, such as the menus.
+    // The places among the passes that write the picture are named in `crate::order`.
     let film = film
         .after(tonemapping)
         // What smooths edges needs the colours that are seen.
         .before(fxaa)
         .before(smaa)
-        .before(cas);
-    let dither = dither.after(fxaa).after(smaa).after(cas);
+        .before(cas)
+        .in_set(crate::order::Slot::Film);
+    let dither = dither
+        .after(fxaa)
+        .after(smaa)
+        .after(cas)
+        .in_set(crate::order::Slot::Dither);
     let both = (film, dither).chain();
     app.add_systems(Core3d, both.in_set(Core3dSystems::PostProcess));
 }

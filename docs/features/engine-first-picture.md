@@ -151,9 +151,9 @@ This draws it into memory and compares where each thing is with where it has to 
   and lamps](../../specs/light/rooms-and-lamps.md). The requests `lamp-falloff`, `lamp-flicker`, `lamp-in-its-model` and
   `room-shadows` ask for them, and one for the fog is planned.
 - The glow of a lamp, which its record can have beside its light, is not drawn.
-- The things rest, and only the people move. Particles and animation inside a model are left out. Of the textures of a thing
-  those for the surroundings and for the height are not drawn. The log names once each kind of what the models have and the
-  picture does not show.
+- The things rest, and only the people move. Particles and animation inside a model are left out, but for textures that move
+  and parts that turn to the eye. Of the textures of a thing the one for the height is not drawn. The log names once each kind
+  of what the models have and the picture does not show.
 - The people are made up, with a head without a face. What a person of the game has beside that is listed in [the backend that
   draws](../../engine/crates/nvengine-render-wgpu/README.md#what-a-body-of-the-game-has-and-this-leaves-out).
 - The order in which the game applies the three angles of a placed object is still an open question, so a thing that is turned

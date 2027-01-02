@@ -48,16 +48,30 @@ import bevy_pbr::render::rgb9e5::rgb9e5_to_vec3_;
 import nvengine_wgpu_seam::beams::before_the_eye;
 
 /// What is known of the textures of a material: 1 when the directions have a gloss, and the layer of each on its page.
+/// For the surroundings the layer is only a sign that the card has them.
 struct Found {
     has_gloss: u32,
     colours: u32,
     directions: u32,
     glow: u32,
     shade: u32,
+    surroundings: u32,
+    mirror_mask: u32,
 }
 
 /// The layer of a texture that is not there.
 const NONE: u32 = 0xffffffffu;
+
+/// What moves the texture of a material and how strongly it mirrors its surroundings, on the card.
+/// A place (u, v) in the texture goes to (across.x * u + across.y * v + across.z, down.x * u + down.y * v + down.z),
+/// and mirror.x is the strength of the surroundings, with mirror.y whether they fade in the dark,
+/// and mirror.z the light that is seen as white, in the unit of the light around.
+/// A material with neither shares one buffer that says the place as it is and no mirror.
+struct Own {
+    across: vec4<f32>,
+    down: vec4<f32>,
+    mirror: vec4<f32>,
+}
 
 @if(BINDLESS) {
 /// Where the values of a material are in the list.
@@ -71,11 +85,17 @@ struct Numbers {
     glow: u32,
     roofs: u32,
     walls: u32,
+    own: u32,
+    surroundings: u32,
+    surroundings_sampler: u32,
+    mirror_mask: u32,
+    mirror_mask_sampler: u32,
 }
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var<storage> numbers: array<Numbers>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(101) var<storage> values: binding_array<ViewValues>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(102) var<storage> all_found: array<Found>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(103) var<storage> all_roofs: binding_array<Roofs>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(105) var<storage> all_own: binding_array<Own>;
 }
 @else {
 @group(constants::MATERIAL_BIND_GROUP) @binding(50) var<storage> values: ViewValues;
@@ -86,6 +106,11 @@ struct Numbers {
 @group(constants::MATERIAL_BIND_GROUP) @binding(55) var directions: texture_2d_array<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(56) var glow: texture_2d_array<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(57) var<storage> roofs: Roofs;
+@group(constants::MATERIAL_BIND_GROUP) @binding(59) var<storage> own_buffer: Own;
+@group(constants::MATERIAL_BIND_GROUP) @binding(60) var surroundings: texture_2d_array<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(61) var surroundings_sampler: sampler;
+@group(constants::MATERIAL_BIND_GROUP) @binding(62) var mirror_mask: texture_2d_array<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(63) var mirror_mask_sampler: sampler;
 }
 
 @if(BINDLESS)
@@ -101,6 +126,158 @@ fn found_of(in: VertexOutput) -> Found {
     return found;
 }
 
+/// What moves the texture of this material and how strongly it mirrors its surroundings.
+fn own_of(in: VertexOutput) -> Own {
+    @if(BINDLESS)
+    return all_own[numbers[material_of(in)].own];
+    @else
+    return own_buffer;
+}
+
+@if(VERTEX_UVS_A)
+/// Where in the texture a pixel samples, after what moves it. The motions are composed on the
+/// processor by `moved_by` of `nvengine-assets`, after claims C41 to C43 of `specs/nif/surfaces.md`.
+fn moved_uv(in: VertexOutput) -> vec2<f32> {
+    @if(MOVING) {
+        let own = own_of(in);
+        let uv = in.uv;
+        return vec2(
+            own.across.x * uv.x + own.across.y * uv.y + own.across.z,
+            own.down.x * uv.x + own.down.y * uv.y + own.down.z,
+        );
+    }
+    @else {
+        return in.uv;
+    }
+}
+
+@if(MIRRORED)
+/// How much of the surroundings a mirror gives in this light: all of it, unless its file says that it
+/// fades in the dark, and then so much as the light from all sides is of the light that is seen as
+/// white, up to full at that white (a `[hypothesis]`). The white is `LampState::WHITE` of
+/// `nvengine-render`, in the same unit as the light around, so that a room lit to white gives all of
+/// the surroundings and a dark one none.
+fn faded(own: Own, now: ViewValues) -> f32 {
+    if own.mirror.y == 0.0 {
+        return 1.0;
+    }
+    let bright = dot(now.around.rgb, vec3(0.2126, 0.7152, 0.0722));
+    return saturate(bright / own.mirror.z);
+}
+
+@if(MIRRORED)
+/// How one row of the place in a side changes from pixel to pixel: the quotient rule on
+/// `part / whole`. `change_part` and `change_whole` are how those parts of the way change from pixel
+/// to pixel, with the signs that the side gives them already in them.
+fn quotient(part: f32, change_part: f32, whole: f32, change_whole: f32) -> f32 {
+    return (change_part * whole - part * change_whole) / (whole * whole);
+}
+
+@if(MIRRORED)
+/// What the surroundings add to a pixel: their picture in the way that the surface reflects the eye,
+/// times how strongly the file says and how strongly the spot mirrors. The sides of the picture follow
+/// each other as +X, -X, +Y, -Y, +Z, -Z in the axes of the game, where Z is up (claim C23 of
+/// `specs/nif/surfaces.md`); the way inside a side is the usual one of a cube, a `[hypothesis]`. The
+/// mask says how strongly each spot mirrors, and without one the spot mirrors fully; that the gloss
+/// does it where a set has no mask (claim C24, a `[hypothesis]`) is not built. The red of the mask is
+/// taken for its strength, also a `[hypothesis]`. The side is read at the level that follows from how
+/// fast the way moves from pixel to pixel, worked out from the way by the quotient rule, so that a
+/// mirror seen far off or over bumps does not sparkle and the level does not jump where two pixels
+/// side by side take different sides; that the dullness of the surface blurs it too is not built.
+fn mirrored(in: VertexOutput, way: vec3<f32>, now: ViewValues) -> vec3<f32> {
+    // The way that the eye is reflected, in the axes of the game, and how it changes from pixel to
+    // pixel. The change is taken here, before any branch, so that every pixel of a block of 2x2 takes
+    // it the same way: the place below jumps where two pixels side by side take different sides, and
+    // a level worked out from that jump would read the coarsest size along the edges of the cube.
+    let to_eye = normalize(view.world_position - in.world_position.xyz);
+    let reflected = reflect(-to_eye, way);
+    let game = vec3(reflected.x, -reflected.z, reflected.y);
+    let changed_x = dpdx(game);
+    let changed_y = dpdy(game);
+    let own = own_of(in);
+    let found = found_of(in);
+    if own.mirror.x <= 0.0 || found.surroundings == NONE {
+        return vec3(0.0);
+    }
+    // The side that the way points at, and the place in it, with how the place changes from pixel to
+    // pixel. Each of across, down and whole is one part of the way with a sign, so the quotient rule
+    // gives the change of the place from the change of the way, without the jump at the sides.
+    let largest = abs(game);
+    let whole = max(largest.x, max(largest.y, largest.z));
+    var side = 0u;
+    var across = 0.0;
+    var down = 0.0;
+    var step_x = vec2(0.0);
+    var step_y = vec2(0.0);
+    if largest.x >= largest.y && largest.x >= largest.z {
+        side = select(1u, 0u, game.x > 0.0);
+        across = select(game.z, -game.z, game.x > 0.0);
+        down = -game.y;
+        let sign = select(-1.0, 1.0, game.x > 0.0);
+        let across_sign = select(1.0, -1.0, game.x > 0.0);
+        step_x = vec2(
+            quotient(across, across_sign * changed_x.z, whole, sign * changed_x.x),
+            quotient(down, -changed_x.y, whole, sign * changed_x.x)
+        ) * 0.5;
+        step_y = vec2(
+            quotient(across, across_sign * changed_y.z, whole, sign * changed_y.x),
+            quotient(down, -changed_y.y, whole, sign * changed_y.x)
+        ) * 0.5;
+    } else if largest.y >= largest.z {
+        side = select(3u, 2u, game.y > 0.0);
+        across = game.x;
+        down = select(-game.z, game.z, game.y > 0.0);
+        let sign = select(-1.0, 1.0, game.y > 0.0);
+        let down_sign = select(-1.0, 1.0, game.y > 0.0);
+        step_x = vec2(
+            quotient(across, changed_x.x, whole, sign * changed_x.y),
+            quotient(down, down_sign * changed_x.z, whole, sign * changed_x.y)
+        ) * 0.5;
+        step_y = vec2(
+            quotient(across, changed_y.x, whole, sign * changed_y.y),
+            quotient(down, down_sign * changed_y.z, whole, sign * changed_y.y)
+        ) * 0.5;
+    } else {
+        side = select(5u, 4u, game.z > 0.0);
+        across = select(-game.x, game.x, game.z > 0.0);
+        down = -game.y;
+        let sign = select(-1.0, 1.0, game.z > 0.0);
+        let across_sign = select(-1.0, 1.0, game.z > 0.0);
+        step_x = vec2(
+            quotient(across, across_sign * changed_x.x, whole, sign * changed_x.z),
+            quotient(down, -changed_x.y, whole, sign * changed_x.z)
+        ) * 0.5;
+        step_y = vec2(
+            quotient(across, across_sign * changed_y.x, whole, sign * changed_y.z),
+            quotient(down, -changed_y.y, whole, sign * changed_y.z)
+        ) * 0.5;
+    }
+    let place = vec2(across, down) / whole * 0.5 + vec2(0.5);
+    // The bias of the camera shifts the level by exactly as much as scaling both changes does.
+    let bias = exp2(view.mip_bias);
+    @if(BINDLESS) {
+        let one = numbers[material_of(in)];
+        let page = bindless_textures_2d_array[one.surroundings];
+        let how = bindless_samplers_filtering[one.surroundings_sampler];
+        let colour = textureSampleGrad(page, how, place, side, step_x * bias, step_y * bias).rgb;
+        var mask = 1.0;
+        if found.mirror_mask != NONE {
+            let mask_page = bindless_textures_2d_array[one.mirror_mask];
+            let mask_how = bindless_samplers_filtering[one.mirror_mask_sampler];
+            mask = textureSampleBias(mask_page, mask_how, moved_uv(in), found.mirror_mask, view.mip_bias).r;
+        }
+        return colour * own.mirror.x * mask * faded(own, now);
+    }
+    @else {
+        let colour = textureSampleGrad(surroundings, surroundings_sampler, place, side, step_x * bias, step_y * bias).rgb;
+        var mask = 1.0;
+        if found.mirror_mask != NONE {
+            mask = textureSampleBias(mirror_mask, mirror_mask_sampler, moved_uv(in), found.mirror_mask, view.mip_bias).r;
+        }
+        return colour * own.mirror.x * mask * faded(own, now);
+    }
+}
+
 @if(VERTEX_UVS_A)
 /// The colours and the alpha of the texture. They are 1 without one.
 fn read_colours(in: VertexOutput) -> vec4<f32> {
@@ -111,10 +288,10 @@ fn read_colours(in: VertexOutput) -> vec4<f32> {
     @if(BINDLESS) {
         let page = bindless_textures_2d_array[numbers[material_of(in)].colours];
         let how = bindless_samplers_filtering[material_indices[material_of(in)].base_color_sampler];
-        return textureSampleBias(page, how, in.uv, layer, view.mip_bias);
+        return textureSampleBias(page, how, moved_uv(in), layer, view.mip_bias);
     }
     @else
-    return textureSampleBias(colours, base_color_sampler, in.uv, layer, view.mip_bias);
+    return textureSampleBias(colours, base_color_sampler, moved_uv(in), layer, view.mip_bias);
 }
 
 @if(VERTEX_UVS_A && !PREPASS_PIPELINE)
@@ -127,10 +304,10 @@ fn read_glow(in: VertexOutput) -> vec3<f32> {
     @if(BINDLESS) {
         let page = bindless_textures_2d_array[numbers[material_of(in)].glow];
         let how = bindless_samplers_filtering[material_indices[material_of(in)].emissive_sampler];
-        return textureSampleBias(page, how, in.uv, layer, view.mip_bias).rgb;
+        return textureSampleBias(page, how, moved_uv(in), layer, view.mip_bias).rgb;
     }
     @else
-    return textureSampleBias(glow, emissive_sampler, in.uv, layer, view.mip_bias).rgb;
+    return textureSampleBias(glow, emissive_sampler, moved_uv(in), layer, view.mip_bias).rgb;
 }
 
 @if(SHADED) {
@@ -144,9 +321,9 @@ fn shaded(colour: vec3f, in: VertexOutput) -> vec3f {
     @if(BINDLESS)
     let one = numbers[material_of(in)];
     @if(BINDLESS)
-    let more = textureSample(bindless_textures_2d_array[one.shade], bindless_samplers_filtering[one.shade_sampler], in.uv, layer).rgb;
+    let more = textureSample(bindless_textures_2d_array[one.shade], bindless_samplers_filtering[one.shade_sampler], moved_uv(in), layer).rgb;
     @else
-    let more = textureSample(shade, shade_sampler, in.uv, layer).rgb;
+    let more = textureSample(shade, shade_sampler, moved_uv(in), layer).rgb;
     let stored = to_number(colour) * (1.0 + more * REACH);
     return to_light(clamp(stored, vec3(0.0), vec3(1.0)));
 }
@@ -166,10 +343,10 @@ fn read_directions(in: VertexOutput) -> vec4<f32> {
     @if(BINDLESS) {
         let page = bindless_textures_2d_array[numbers[material_of(in)].directions];
         let how = bindless_samplers_filtering[material_indices[material_of(in)].normal_map_sampler];
-        return textureSampleBias(page, how, in.uv, layer, view.mip_bias);
+        return textureSampleBias(page, how, moved_uv(in), layer, view.mip_bias);
     }
     @else
-    return textureSampleBias(directions, normal_map_sampler, in.uv, layer, view.mip_bias);
+    return textureSampleBias(directions, normal_map_sampler, moved_uv(in), layer, view.mip_bias);
 }
 
 @if(BUMPS)
@@ -179,7 +356,7 @@ fn turned(stored: vec4<f32>, in: VertexOutput) -> vec3<f32> {
     @if(VERTEX_TANGENTS)
     let along = along_corners(out, in.world_tangent);
     @else
-    let along = along_pixels(out, in.world_position.xyz, in.uv);
+    let along = along_pixels(out, in.world_position.xyz, moved_uv(in));
     return in_world(way_of(stored.rgb), along, out);
 }
 
@@ -446,6 +623,8 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         of_lamps = mark_of_lamps(pixel, view.world_position, now);
         own = surface.material.emissive.rgb * mix(1.0, view.exposure, surface.material.emissive.a);
     }
+    @if(MIRRORED)
+    seen += mirrored(in, surface.N, now);
     // What is behind has its fog already. So a part that is added to it or multiplied with it brings none.
     @if(ADDS)
     seen = added_behind_fog(seen, place, view.world_position, now);

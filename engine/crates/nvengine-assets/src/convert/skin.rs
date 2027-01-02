@@ -302,8 +302,8 @@ mod tests {
     use bevy::math::Vec3;
     use bevy::mesh::{Mesh, VertexAttributeValues};
     use nvdata_nif::figure::Partition;
-    use nvdata_nif::model::Tangents;
-    use nvdata_nif::surface::{self, Surface};
+    use nvdata_nif::model::{Tangents, Why};
+    use nvdata_nif::surface::{self, Billboard, BillboardKind, Surface};
     use nvengine_world::axes::to_bevy;
 
     use super::*;
@@ -311,6 +311,7 @@ mod tests {
     use crate::convert::EngineAsset as _;
     use crate::figure::made::{self, arm};
     use crate::figure::{Bone, Place, Skeleton};
+    use crate::{Feature, Material};
 
     fn skinned(figure: &Figure) -> SkinnedModel {
         let ctx = ConvertCtx::new(());
@@ -401,6 +402,40 @@ mod tests {
         assert_eq!(weights(&draft.mesh), [FIRST, elbow, both]);
         assert!(draft.mesh.skinned_mesh_bounds().is_some());
         assert_eq!(model.bones[0].len(), 2);
+    }
+
+    #[test]
+    fn a_part_below_a_node_that_turns_rests_and_the_node_is_counted() {
+        // A file with a node that turns with the camera above a part, written as a model and read as
+        // a figure, as a model with a skeleton is read: the node is left out and counted, and the
+        // part below it rests. No turning reaches its material, so nothing counts it as drawn.
+        let part = ModelPart {
+            billboard: Some(Billboard {
+                kind: BillboardKind::Node(0),
+                place: Transform::default(),
+                part: Transform::default(),
+            }),
+            ..made::triangle()
+        };
+        let model = nvdata_nif::model::Model {
+            parts: vec![part],
+            left_out: Vec::new(),
+        };
+        let bytes = model.to_file().unwrap().write().unwrap();
+        let file = NifFile::read_ignoring_trailing_bytes(&bytes).unwrap();
+        let figure = Figure::of(&file).unwrap();
+        assert!(
+            figure.left_out.iter().any(|one| one.why == Why::Movement),
+            "{:?}",
+            figure.left_out
+        );
+        let [part] = &figure.parts[..] else {
+            panic!("one part")
+        };
+        assert!(part.part.billboard.is_none());
+        let material = Material::of(&part.part);
+        assert!(material.facing.is_none());
+        assert!(!material.features().has(Feature::Facing));
     }
 
     #[test]

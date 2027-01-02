@@ -47,7 +47,11 @@ pub fn add(app: &mut App) {
     };
     // Bevy keeps the name of the system to itself that measures the brightness for the eye. It is added before this one and so it
     // comes first, and then the eye measures the picture without the colours. A test in `drawn.rs` looks at that.
-    let pass = draw.after(bloom).before(tonemapping);
+    // The place among the passes that write the picture is named in `crate::order`.
+    let pass = draw
+        .after(bloom)
+        .before(tonemapping)
+        .in_set(crate::order::Slot::ImageSpace);
     app.add_systems(Core3d, pass.in_set(Core3dSystems::PostProcess));
 }
 

@@ -8,32 +8,43 @@
 )]
 
 use std::collections::{HashMap, VecDeque};
+use std::f32::consts::FRAC_PI_2;
 use std::sync::Arc;
 use std::time::Duration;
 
-use bevy::app::{App, Startup, Update};
-use bevy::asset::{AssetEvent, AssetId, Assets, Handle};
-use bevy::camera::visibility::{NoCpuCulling, Visibility};
+use bevy::app::{App, PostUpdate, Startup, Update};
+use bevy::asset::{AssetEvent, AssetEventSystems, AssetId, Assets, Handle};
+use bevy::camera::primitives::{Aabb, CUBE_MAP_FACES, CubeMapFace, Frustum, Sphere};
+use bevy::camera::visibility::{
+    NoAutoAabb, NoCpuCulling, NoFrustumCulling, Visibility, VisibilitySystems,
+};
 use bevy::camera::{Camera, Camera3d, ClearColorConfig, PerspectiveProjection, Projection};
 use bevy::color::{Color, ColorToComponents, LinearRgba};
 use bevy::core_pipeline::tonemapping::{DebandDither, Tonemapping};
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::message::MessageReader;
-use bevy::ecs::query::{Has, With};
+use bevy::ecs::query::{Has, With, Without};
 use bevy::ecs::resource::Resource;
 use bevy::ecs::schedule::IntoScheduleConfigs;
-use bevy::ecs::system::{Commands, Query, Res, ResMut};
-use bevy::light::NotShadowCaster;
-use bevy::math::Vec3;
-use bevy::mesh::{Mesh, Mesh3d};
+use bevy::ecs::system::{Commands, Query, Res, ResMut, SystemParam};
+use bevy::light::{
+    Cascades, DirectionalLight, NotShadowCaster, PointLight, SimulationLightSystems, SpotLight,
+    spot_light_clip_from_view, spot_light_world_from_view,
+};
+use bevy::math::{Affine3A, Mat4, Quat, Vec3, Vec3A, proj};
+use bevy::mesh::skinning::SkinnedMesh;
+use bevy::mesh::{Mesh, Mesh3d, VertexAttributeValues};
 use bevy::pbr::MeshMaterial3d;
 use bevy::render::RenderApp;
 use bevy::render::batching::gpu_preprocessing::GpuPreprocessingSupport;
 use bevy::render::renderer::RenderAdapterInfo;
 use bevy::render::view::Msaa;
+use bevy::shape::ViewFrustum;
+use bevy::transform::TransformSystems;
 use bevy::transform::components::{GlobalTransform, Transform};
-use nvengine_assets::{AssetLoader, Model};
+use nvengine_assets::material::Turns;
+use nvengine_assets::{AssetLoader, Model, Part};
 use nvengine_loop::Stage;
 use nvengine_render::place::FogState;
 use nvengine_render::{InstanceId, MeshState, StillToCome};
@@ -42,7 +53,7 @@ use nvengine_world::{Portion, Taking};
 use wgpu::Backend;
 
 use crate::backend::{Inbox, News, WgpuBackend};
-use crate::surface::{FromOutside, SurfaceMaterial};
+use crate::surface::{FromOutside, MovesTexture, SurfaceMaterial};
 use crate::{light, surface};
 
 /// What is seen where nothing is drawn, under a plain sky.
@@ -71,6 +82,8 @@ struct Drawn {
     placed: Vec<Entity>,
     /// The graphics card finds out by itself what is in the picture, so the processor does not look at each part for that.
     card_looks: bool,
+    /// Where the eye of the player is in this frame, from the camera of the frame. Nothing before the first frame.
+    eye: Option<Vec3>,
     /// The light that the place gives to a thing whose model asks for it.
     glows: HashMap<InstanceId, Vec3>,
 }
@@ -151,6 +164,8 @@ impl DrawnModel {
                 material: materials.add(material),
                 throws_a_shadow: surface::throws_a_shadow(part),
                 from_outside: FromOutside::of(part),
+                moves: MovesTexture::of(part),
+                faces: Faces::of(part),
             });
             portion.costs(MATERIAL);
             if portion.is_over() {
@@ -169,6 +184,10 @@ struct DrawnPart {
     /// It is mixed with what is behind it, so it is drawn after everything else, the farthest first.
     is_mixed: bool,
     from_outside: Option<FromOutside>,
+    /// Its texture moves with the time of the game.
+    moves: Option<MovesTexture>,
+    /// It turns with the camera.
+    faces: Option<Faces>,
 }
 
 struct Thing {
@@ -213,6 +232,254 @@ struct Waits;
 // state: presentation
 struct Moves([Transform; 2]);
 
+/// A part that turns with the camera. [`face_the_eye`] keeps it turned towards the eye while a view
+/// sees it, and what did not change is not written anew. On a card that culls by itself the
+/// processor cannot know what is out of the picture, so those parts are turned all the same.
+#[derive(Component, Debug, Clone)]
+// state: presentation
+struct Faces {
+    /// About what it turns.
+    turns: Turns,
+    /// The place of what turns in the space of the model, before it turns.
+    place: Affine3A,
+}
+
+impl Faces {
+    /// The component for a part, when its file turns it with the camera in a way that is known. A way
+    /// that is not known leaves the part as its file has it, and is counted as not drawn.
+    fn of(part: &Part) -> Option<Self> {
+        let facing = part.material.facing?;
+        Some(Self {
+            turns: facing.turns?,
+            place: facing.place,
+        })
+    }
+
+    /// Where the part stands in this frame, turned towards the eye. The front of what turns is its
+    /// positive Z axis when it turns in all directions, and its negative Y axis when it turns about
+    /// one, in the axes of the file, where Z is up; in the axes here that is +Y and +Z (claim C46 of
+    /// `specs/nif/surfaces.md`, a `[hypothesis]`). It turns about its own origin. One that turns about
+    /// an axis turns only as far round that axis as the eye asks: about the axis that is up of the
+    /// world (claims C44 and C45), or about its own Z axis, which is +Y here before the thing is
+    /// turned. When the way to the eye lies along the axis, there is no turn to give.
+    fn turn(&self, stands: &Transform, seen: Vec3) -> Option<GlobalTransform> {
+        let (_, rotation, origin) = self.place.to_scale_rotation_translation();
+        let origin = stands.transform_point(origin);
+        let rotation = stands.rotation * rotation;
+        let front = match self.turns {
+            Turns::AllWays => Vec3::Y,
+            Turns::AboutUp | Turns::AboutItsZ => Vec3::Z,
+        };
+        let front = rotation * front;
+        let to_eye = seen - origin;
+        let to_eye = to_eye.try_normalize()?;
+        let turned = match self.turns {
+            // In all directions: the shortest way that takes the front to the eye.
+            Turns::AllWays => Quat::from_rotation_arc(front.normalize(), to_eye),
+            Turns::AboutUp | Turns::AboutItsZ => {
+                let axis = match self.turns {
+                    Turns::AboutUp => Vec3::Y,
+                    Turns::AboutItsZ => rotation * Vec3::Y,
+                    Turns::AllWays => unreachable!("the ways were matched above"),
+                };
+                let axis = axis.normalize();
+                // Only the part of the way round the axis counts.
+                let flat = |way: Vec3| (way - axis * way.dot(axis)).try_normalize();
+                let (Some(front), Some(to_eye)) = (flat(front), flat(to_eye)) else {
+                    return None;
+                };
+                let angle = axis.dot(front.cross(to_eye)).atan2(front.dot(to_eye));
+                Quat::from_axis_angle(axis, angle)
+            }
+        };
+        // About the origin of what turns: out to it, turn, and back.
+        let turns = Transform {
+            translation: origin - turned * origin,
+            rotation: turned,
+            scale: Vec3::ONE,
+        };
+        Some(GlobalTransform::from(turns.mul_transform(*stands)))
+    }
+}
+
+/// A box that covers a part that turns in every turn about the origin of what turns: a cube about
+/// that origin, as wide as the farthest corner of the part lies from it. Whether the part is seen is
+/// checked before the turn of the frame is worked out, and with this box what was checked still
+/// covers the part after it, so one that comes into sight is in its first picture. Bevy works out a
+/// tight box of its own for a mesh, which a turn can leave; this one is put on instead.
+fn box_for_turning(mesh: &Mesh, faces: &Faces) -> Option<Aabb> {
+    let Some(VertexAttributeValues::Float32x3(positions)) =
+        mesh.attribute(Mesh::ATTRIBUTE_POSITION)
+    else {
+        return None;
+    };
+    if positions.is_empty() {
+        return None;
+    }
+    let origin = faces.place.translation;
+    let mut farthest = 0.0_f32;
+    for position in positions {
+        let corner = Vec3A::from_array(*position);
+        farthest = farthest.max((corner - origin).length());
+    }
+    let half = Vec3::splat(farthest);
+    let centre = Vec3::from(origin);
+    Some(Aabb::from_min_max(centre - half, centre + half))
+}
+
+/// What sees a part, asked before Bevy has checked it. Bevy checks what a camera sees only after
+/// the events of the assets are sent ([`AssetEventSystems`]), and what a light sees after that
+/// again, so a system that must write a buffer before those events are sent cannot wait for
+/// `ViewVisibility`: it asks here, by the box of the part itself.
+///
+/// The asking is the same as Bevy's, only wider, so that a part is never left out that is drawn:
+/// every camera that is on (the second one of the water among them), and every light that throws a
+/// shadow, whose frustum the box crosses. What Bevy leaves out besides (layers, ranges, a hidden
+/// parent, a light that is itself out of sight) only makes this ask too often, which costs a write
+/// and draws nothing wrong.
+#[derive(SystemParam)]
+pub(crate) struct Views<'w, 's> {
+    cameras: Query<'w, 's, (&'static Camera, &'static Frustum)>,
+    suns: Query<'w, 's, (&'static DirectionalLight, &'static Cascades)>,
+    // A light is never a part, so these read the place of a light without conflicting with the
+    // write to the place of a part in `face_the_eye`.
+    lamps: Query<'w, 's, (&'static PointLight, &'static GlobalTransform), Without<PartOf>>,
+    spots: Query<'w, 's, (&'static SpotLight, &'static GlobalTransform), Without<PartOf>>,
+}
+
+/// The frusta that the lights throw their shadows through in this frame.
+pub(crate) struct ShadowFrusta {
+    /// The sun's, as Bevy builds them from the cascades of this frame.
+    suns: Vec<Frustum>,
+    /// Each lamp's reach and the frusta it throws its light through.
+    lamps: Vec<(Sphere, Vec<Frustum>)>,
+}
+
+impl Views<'_, '_> {
+    /// The frusta that the lights throw their shadows through, as Bevy builds them. Bevy itself
+    /// builds them only after it has checked what the cameras see, which is too late for a system
+    /// that runs before the events of the assets are sent, so they are worked out here from what is
+    /// already there: the cascades of the sun (Bevy builds those early enough), and the place and
+    /// the numbers of each lamp, by the same rule as `update_point_light_frusta` and
+    /// `update_spot_light_frusta` of Bevy.
+    pub(crate) fn shadow_frusta(&self) -> ShadowFrusta {
+        let mut suns = Vec::new();
+        for (sun, cascades) in &self.suns {
+            if !sun.shadow_maps_enabled {
+                continue;
+            }
+            for cascades in cascades.cascades.values() {
+                suns.extend(cascades.iter().map(|cascade| {
+                    Frustum(ViewFrustum::from_clip_from_world(&cascade.clip_from_world))
+                }));
+            }
+        }
+        let mut lamps = Vec::new();
+        for (lamp, place) in &self.lamps {
+            if !lamp.shadow_maps_enabled {
+                continue;
+            }
+            // Six sides about the lamp, each as far as its light reaches, as Bevy builds them.
+            let clip_from_view =
+                proj::perspective_infinite_reverse(FRAC_PI_2, 1.0, lamp.shadow_map_near_z);
+            let translation = Transform::from_translation(place.translation());
+            let backward = place.back();
+            let frusta = CUBE_MAP_FACES
+                .iter()
+                .map(|CubeMapFace { target, up }| {
+                    let rotation = Transform::IDENTITY.looking_at(*target, *up);
+                    let world_from_view = translation * rotation;
+                    let clip_from_world =
+                        clip_from_view * world_from_view.compute_affine().inverse();
+                    Frustum(ViewFrustum::from_clip_from_world_custom_far(
+                        &clip_from_world,
+                        &place.translation(),
+                        &backward,
+                        lamp.range,
+                    ))
+                })
+                .collect();
+            lamps.push((
+                Sphere {
+                    center: Vec3A::from(place.translation()),
+                    radius: lamp.range,
+                },
+                frusta,
+            ));
+        }
+        for (spot, place) in &self.spots {
+            if !spot.shadow_maps_enabled {
+                continue;
+            }
+            let world_from_view = spot_light_world_from_view(place);
+            let clip_from_view =
+                spot_light_clip_from_view(spot.outer_angle, spot.shadow_map_near_z);
+            let clip_from_world = clip_from_view * Mat4::from(world_from_view.inverse());
+            let frustum = Frustum(ViewFrustum::from_clip_from_world_custom_far(
+                &clip_from_world,
+                &place.translation(),
+                &place.back(),
+                spot.range,
+            ));
+            lamps.push((
+                Sphere {
+                    center: Vec3A::from(place.translation()),
+                    radius: spot.range,
+                },
+                vec![frustum],
+            ));
+        }
+        ShadowFrusta { suns, lamps }
+    }
+
+    /// Whether any view sees a part with this box at this place. A part that the processor is told
+    /// not to cull is asked as seen, because the card culls it and the processor cannot know; one
+    /// without a box is asked as seen, as Bevy leaves it in; one in a skin is asked as seen, because
+    /// its box is worked out from its bones only after the events of the assets are sent.
+    pub(crate) fn sees(
+        &self,
+        shadow: &ShadowFrusta,
+        place: &GlobalTransform,
+        bounds: Option<&Aabb>,
+        no_cpu_culling: bool,
+        no_frustum_culling: bool,
+        skinned: bool,
+    ) -> bool {
+        if no_cpu_culling || no_frustum_culling || skinned {
+            return true;
+        }
+        let Some(bounds) = bounds else {
+            return true;
+        };
+        let world_from_local = place.affine();
+        // A camera tests the near side and not the far one, as Bevy does.
+        for (camera, frustum) in &self.cameras {
+            if camera.is_active && frustum.intersects_obb(bounds, &world_from_local, true, false) {
+                return true;
+            }
+        }
+        // A shadow caster before the near side still throws, so the sun tests the far side and not
+        // the near one; a lamp tests both, as Bevy does, behind the reach of its light.
+        for frustum in &shadow.suns {
+            if frustum.intersects_obb(bounds, &world_from_local, false, true) {
+                return true;
+            }
+        }
+        for (reach, frusta) in &shadow.lamps {
+            if !reach.intersects_obb(bounds, &world_from_local) {
+                continue;
+            }
+            if frusta
+                .iter()
+                .any(|frustum| frustum.intersects_obb(bounds, &world_from_local, true, true))
+            {
+                return true;
+            }
+        }
+        false
+    }
+}
+
 /// Adds the systems that keep the entities up to date with this backend.
 pub fn add(app: &mut App, backend: &WgpuBackend) {
     app.insert_resource(Drawn {
@@ -223,6 +490,7 @@ pub fn add(app: &mut App, backend: &WgpuBackend) {
         models: HashMap::new(),
         placed: Vec::new(),
         card_looks: false,
+        eye: None,
         glows: HashMap::new(),
     })
     .init_resource::<Portion>()
@@ -232,6 +500,14 @@ pub fn add(app: &mut App, backend: &WgpuBackend) {
         (take, shine, dress, glide, look)
             .chain()
             .after(Stage::Present),
+    )
+    .add_systems(
+        PostUpdate,
+        face_the_eye
+            .after(TransformSystems::Propagate)
+            .after(VisibilitySystems::UpdateFrusta)
+            .after(SimulationLightSystems::UpdateDirectionalLightCascades)
+            .before(AssetEventSystems),
     );
 }
 
@@ -385,6 +661,7 @@ fn dress(
     mut drawn: ResMut<'_, Drawn>,
     waiting: Query<'_, '_, (Entity, &Shows, &Stands), With<Waits>>,
     models: Res<'_, Assets<Model>>,
+    meshes: Res<'_, Assets<Mesh>>,
     mut materials: ResMut<'_, Assets<SurfaceMaterial>>,
     values: Res<'_, ViewBuffer>,
     mut events: MessageReader<'_, '_, AssetEvent<Model>>,
@@ -423,6 +700,17 @@ fn dress(
             let mut drawn = commands.spawn((PartOf(entity), looks, place, Visibility::default()));
             // Bevy gives one to everything with a mesh.
             drawn.remove::<Transform>();
+            if let Some(moves) = &part.moves {
+                drawn.insert(moves.clone());
+            }
+            if let Some(faces) = &part.faces {
+                drawn.insert(faces.clone());
+                if let Some(mesh) = meshes.get(&part.mesh)
+                    && let Some(bounds) = box_for_turning(mesh, faces)
+                {
+                    drawn.insert((bounds, NoAutoAabb));
+                }
+            }
             if let Some(one) = part.from_outside {
                 drawn.insert(one.in_light(glows.get(id).copied()));
             }
@@ -504,12 +792,16 @@ fn glide(
 }
 
 /// Puts the camera where the frame is seen from. It sees as far as the place goes, and what is behind everything is its fog.
+/// Where the eye of the player is, is kept for [`face_the_eye`], so that it turns towards the camera of the player and not
+/// towards one of the others that may look at the same place.
 fn look(
-    drawn: Res<'_, Drawn>,
+    mut drawn: ResMut<'_, Drawn>,
     mut eyes: Query<'_, '_, (&mut Transform, &mut Projection, &mut Camera), With<SceneCamera>>,
 ) {
     let news = |news: &mut News| (news.camera.take(), news.view.fog, news.view.is_a_room);
-    let (Some(camera), fog, in_a_room) = drawn.inbox.with(news) else {
+    let (camera, fog, in_a_room) = drawn.inbox.with(news);
+    drawn.eye = camera.map(|camera| camera.place);
+    let Some(camera) = camera else {
         return;
     };
     let behind = match fog {
@@ -529,16 +821,85 @@ fn look(
     }
 }
 
+/// Turns the parts that turn with the camera towards the eye of the player, about the origin of what
+/// turns. The turn is worked out in the world, so a thing that is itself turned or grown is covered.
+/// It runs before the events of the assets are sent and asks [`Views`] by the box of the part, so a
+/// part that no camera and no light that throws a shadow sees costs nothing, and one that comes into
+/// sight is turned in the very frame in which it is first drawn. What a second camera or a shadow
+/// sees is turned too, because the asking counts every camera that is on and every light that throws
+/// a shadow; the turn itself is towards the eye of the player alone, so a second camera sees the part
+/// as the player sees it, while a mirror gives each camera its own picture, worked out from that
+/// camera's eye in `surface.wesl`. The box of a part that turns ([`box_for_turning`]) covers it in
+/// every turn about its origin, so what was asked still covers the part after the turn: one that
+/// comes into sight is in its first picture, and one that goes out of it may be drawn one frame
+/// longer, which the card clips. What did not change is not written anew.
+#[allow(
+    clippy::type_complexity,
+    reason = "a system asks one query for its parts, and what each part is asked with is named where it is used"
+)]
+fn face_the_eye(
+    drawn: Res<'_, Drawn>,
+    views: Views,
+    things: Query<'_, '_, &Stands>,
+    mut parts: Query<
+        '_,
+        '_,
+        (
+            &mut GlobalTransform,
+            &PartOf,
+            &Faces,
+            Option<&Aabb>,
+            Has<NoCpuCulling>,
+            Has<NoFrustumCulling>,
+            Has<SkinnedMesh>,
+        ),
+    >,
+) {
+    let Some(eye) = drawn.eye else {
+        return;
+    };
+    let shadow = views.shadow_frusta();
+    for (mut place, PartOf(thing), faces, bounds, no_cpu_culling, no_frustum_culling, skinned) in
+        &mut parts
+    {
+        if !views.sees(
+            &shadow,
+            &place,
+            bounds,
+            no_cpu_culling,
+            no_frustum_culling,
+            skinned,
+        ) {
+            continue;
+        }
+        let Ok(Stands(stands)) = things.get(*thing) else {
+            continue;
+        };
+        let Some(turned) = faces.turn(stands, eye) else {
+            continue;
+        };
+        if *place != turned {
+            *place = turned;
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use bevy::asset::AssetApp;
+    use bevy::asset::{AssetApp, RenderAssetUsages};
+    use bevy::camera::CameraProjectionPlugin;
+    use bevy::camera::primitives::{Aabb, Frustum};
+    use bevy::camera::visibility::VisibilityPlugin;
     use bevy::ecs::change_detection::{DetectChanges, Tick};
     use bevy::ecs::system::SystemState;
     use bevy::ecs::world::Ref;
-    use bevy::math::Quat;
+    use bevy::light::cascade::Cascade;
+    use bevy::math::{Mat4, Quat, Vec3A};
+    use bevy::mesh::PrimitiveTopology;
+    use bevy::transform::TransformPlugin;
     use nvdata_resolve::FormId;
     use nvengine_assets::{AssetPlugins, Loads};
-    use nvengine_render::{RenderBackend, SceneFrame};
+    use nvengine_render::{CameraState, RenderBackend, SceneFrame};
 
     use super::*;
 
@@ -888,5 +1249,257 @@ mod tests {
         let mut things = app.world_mut().query::<&Shows>();
         assert_eq!(things.iter(app.world()).count(), 0);
         assert!(app.world().resource::<Drawn>().things.is_empty());
+    }
+
+    /// An app in which Bevy works out what is seen, on the processor: no card is asked to look, so
+    /// the frusta of the cameras cull what is behind them.
+    fn seeing(cameras: usize) -> (App, WgpuBackend) {
+        let mut app = App::new();
+        let backend = WgpuBackend::default();
+        app.add_plugins(AssetPlugins)
+            .add_plugins(TransformPlugin)
+            .add_plugins(VisibilityPlugin)
+            .add_plugins(CameraProjectionPlugin)
+            .init_asset::<SurfaceMaterial>()
+            .insert_resource(ViewBuffer(Handle::default()));
+        add(&mut app, &backend);
+        for _ in 0..cameras {
+            app.world_mut().spawn((
+                SceneCamera,
+                Camera::default(),
+                Projection::Perspective(PerspectiveProjection::default()),
+                Frustum::default(),
+                Transform::default(),
+            ));
+        }
+        (app, backend)
+    }
+
+    /// One frame seen from `eye`, looking along -Z.
+    fn look_from(app: &mut App, backend: &mut WgpuBackend, eye: Vec3) {
+        let frame = SceneFrame {
+            camera: CameraState {
+                place: eye,
+                rotation: Quat::IDENTITY,
+                field_of_view: 1.0,
+            },
+            ..SceneFrame::default()
+        };
+        backend.submit(&frame);
+        app.update();
+    }
+
+    /// A part that turns in all directions, at `at`, below a thing that stands at the origin.
+    fn turning_part(app: &mut App, thing: Entity, at: Vec3) -> Entity {
+        app.world_mut()
+            .spawn((
+                PartOf(thing),
+                Faces {
+                    turns: Turns::AllWays,
+                    place: Affine3A::IDENTITY,
+                },
+                GlobalTransform::from(Transform::from_translation(at)),
+                Aabb::from_min_max(Vec3::splat(-0.5), Vec3::splat(0.5)),
+                Visibility::default(),
+            ))
+            .id()
+    }
+
+    /// How many parts that turn had their place written since `since`.
+    fn turned_since(app: &mut App, since: Tick) -> usize {
+        let world = app.world_mut();
+        let now = world.change_tick();
+        let mut parts = world.query_filtered::<Ref<'_, GlobalTransform>, With<Faces>>();
+        parts
+            .iter(world)
+            .filter(|place| place.last_changed().is_newer_than(since, now))
+            .count()
+    }
+
+    /// The front of a part, which turning points at the eye: its positive Y.
+    fn front_of(app: &App, part: Entity) -> Vec3 {
+        let place = app.world().get::<GlobalTransform>(part).unwrap();
+        place
+            .affine()
+            .transform_vector3a(Vec3A::Y)
+            .normalize()
+            .into()
+    }
+
+    #[test]
+    fn what_no_view_sees_is_not_turned_and_what_comes_into_sight_is_right_at_once() {
+        let (mut app, mut backend) = seeing(1);
+        let thing = app.world_mut().spawn(Stands(Transform::default())).id();
+        let in_front = turning_part(&mut app, thing, Vec3::ZERO);
+        #[allow(
+            clippy::cast_precision_loss,
+            reason = "two hundred parts stand a hundredth apart"
+        )]
+        let behind: Vec<_> = (0..200)
+            .map(|one| turning_part(&mut app, thing, Vec3::new(one as f32 * 0.01, 0.0, 30.0)))
+            .collect();
+        // Seen from (0, 0, 10) along -Z, the one in front is in the picture and the rest are behind
+        // the camera. Two frames, so that the first turn is done.
+        look_from(&mut app, &mut backend, Vec3::new(0.0, 0.0, 10.0));
+        look_from(&mut app, &mut backend, Vec3::new(0.0, 0.0, 10.0));
+        assert!(
+            front_of(&app, in_front).abs_diff_eq(Vec3::Z, 1e-5),
+            "the one in front"
+        );
+        for part in &behind {
+            assert!(
+                front_of(&app, *part).abs_diff_eq(Vec3::Y, 1e-5),
+                "one behind the camera was turned"
+            );
+        }
+        // The camera moves: only the part in the picture is turned anew.
+        let since = app.world_mut().increment_change_tick();
+        look_from(&mut app, &mut backend, Vec3::new(1.0, 0.0, 10.0));
+        assert_eq!(
+            turned_since(&mut app, since),
+            1,
+            "those behind were written"
+        );
+        // The camera turns round to the two hundred: in the very frame in which they come into
+        // sight, every one of them is turned towards it, and not a frame later.
+        let since = app.world_mut().increment_change_tick();
+        look_from(&mut app, &mut backend, Vec3::new(0.0, 0.0, 60.0));
+        assert_eq!(turned_since(&mut app, since), 201, "not all came at once");
+        for part in behind.iter().chain([&in_front]) {
+            let at = app.world().get::<GlobalTransform>(*part).unwrap();
+            let eye = Vec3::new(0.0, 0.0, 60.0) - at.translation();
+            assert!(
+                front_of(&app, *part).abs_diff_eq(eye.normalize(), 1e-4),
+                "one that came into sight is not turned towards the eye"
+            );
+        }
+    }
+
+    #[test]
+    fn two_cameras_see_the_same_turn_towards_the_eye_of_the_player() {
+        let (mut app, mut backend) = seeing(2);
+        let thing = app.world_mut().spawn(Stands(Transform::default())).id();
+        let part = turning_part(&mut app, thing, Vec3::ZERO);
+        look_from(&mut app, &mut backend, Vec3::new(0.0, 0.0, 10.0));
+        look_from(&mut app, &mut backend, Vec3::new(0.0, 0.0, 10.0));
+        assert!(
+            front_of(&app, part).abs_diff_eq(Vec3::Z, 1e-5),
+            "with two cameras nothing turned: {front:?}",
+            front = front_of(&app, part)
+        );
+    }
+
+    #[test]
+    fn what_only_a_shadow_sees_is_turned_and_what_neither_sees_is_left_alone() {
+        let (mut app, mut backend) = seeing(1);
+        // A sun that throws its shadow through a box about the origin: ten metres either way in x
+        // and y, and up to thirty metres in z. Bevy reads the planes of a frustum out of the rows
+        // of the matrix that maps the world into clip space (bevy_shape view_frustum.rs:92), and
+        // this matrix maps the world into that box.
+        let clip_from_world = Mat4::from_scale(Vec3::new(0.1, 0.1, -0.05))
+            * Mat4::from_translation(Vec3::new(0.0, 0.0, -30.0));
+        let world = app.world_mut();
+        let mut cameras = world.query_filtered::<Entity, With<SceneCamera>>();
+        let camera = cameras.single(world).unwrap();
+        let mut cascades = Cascades::default();
+        cascades.cascades.insert(
+            camera,
+            vec![Cascade {
+                clip_from_world,
+                ..Cascade::default()
+            }],
+        );
+        world.spawn((
+            DirectionalLight {
+                shadow_maps_enabled: true,
+                ..DirectionalLight::default()
+            },
+            cascades,
+        ));
+        let thing = world.spawn(Stands(Transform::default())).id();
+        let in_picture = turning_part(&mut app, thing, Vec3::ZERO);
+        // Behind the camera, but inside the box of the sun: only its shadow is seen.
+        let in_shadow = turning_part(&mut app, thing, Vec3::new(0.0, 0.0, 20.0));
+        // Behind the camera and beyond the box of the sun: neither sees it.
+        let unseen = turning_part(&mut app, thing, Vec3::new(0.0, 0.0, 50.0));
+        // Two frames, so that the first turn is done.
+        look_from(&mut app, &mut backend, Vec3::new(0.0, 0.0, 10.0));
+        look_from(&mut app, &mut backend, Vec3::new(0.0, 0.0, 10.0));
+        // All that is seen turns its front, which is +Y, to the eye, which stands at +Z of the
+        // origin that what turns turns about.
+        for part in [in_picture, in_shadow] {
+            assert!(
+                front_of(&app, part).abs_diff_eq(Vec3::Z, 1e-5),
+                "a part that is seen was not turned: {front:?}",
+                front = front_of(&app, part)
+            );
+        }
+        assert!(
+            front_of(&app, unseen).abs_diff_eq(Vec3::Y, 1e-5),
+            "a part that neither a camera nor a shadow sees was turned"
+        );
+        // The eye moves: only what is seen is written anew, and what no view sees costs nothing.
+        let since = app.world_mut().increment_change_tick();
+        look_from(&mut app, &mut backend, Vec3::new(1.0, 0.0, 10.0));
+        assert_eq!(
+            turned_since(&mut app, since),
+            2,
+            "what is not seen was written, or what is seen was not"
+        );
+    }
+
+    #[test]
+    fn the_box_of_a_part_that_turns_covers_it_in_every_turn() {
+        // A part that hangs below the origin of what turns, out of its middle: a metre wide, two
+        // metres down.
+        let positions = [
+            [-0.5, -2.5, -0.5],
+            [0.5, -2.5, -0.5],
+            [0.5, -1.5, -0.5],
+            [-0.5, -1.5, -0.5],
+            [-0.5, -2.5, 0.5],
+            [0.5, -2.5, 0.5],
+            [0.5, -1.5, 0.5],
+            [-0.5, -1.5, 0.5],
+        ];
+        let mesh = Mesh::new(
+            PrimitiveTopology::TriangleList,
+            RenderAssetUsages::default(),
+        )
+        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, positions.to_vec());
+        let faces = Faces {
+            turns: Turns::AllWays,
+            place: Affine3A::IDENTITY,
+        };
+        let bounds = box_for_turning(&mesh, &faces).unwrap();
+        // The box is a cube about the origin of what turns, and not a tight one about the part.
+        assert_eq!(bounds.center, Vec3A::ZERO);
+        let farthest = 6.75_f32.sqrt();
+        assert!(
+            bounds
+                .half_extents
+                .abs_diff_eq(Vec3A::splat(farthest), 1e-5),
+            "{bounds:?}"
+        );
+        // Every corner under every turn about the origin is still in the box, so what was checked
+        // before the turn still covers the part after it.
+        let inside = |point: Vec3A| {
+            (point - bounds.center)
+                .abs()
+                .cmple(bounds.half_extents + Vec3A::splat(1e-5))
+                .all()
+        };
+        #[allow(clippy::cast_precision_loss, reason = "36 turns of ten degrees each")]
+        for step in 0..36 {
+            let angle = step as f32 * 10.0_f32.to_radians();
+            let turn = Quat::from_rotation_y(angle) * Quat::from_rotation_x(angle * 0.5);
+            for position in positions {
+                let turned = turn * Vec3A::from_array(position);
+                assert!(
+                    inside(turned),
+                    "{position:?} turned by {angle} leaves the box: {turned:?}"
+                );
+            }
+        }
     }
 }

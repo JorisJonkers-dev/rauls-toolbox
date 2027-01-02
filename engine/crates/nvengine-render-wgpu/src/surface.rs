@@ -11,19 +11,29 @@
 mod mixing;
 mod outside;
 
+use std::collections::HashMap;
+
 use bevy::app::{App, PostUpdate};
-use bevy::asset::{Asset, AssetEvent, AssetEventSystems, Assets, Handle, uuid_handle};
-use bevy::camera::visibility::VisibilitySystems;
+use bevy::asset::{
+    Asset, AssetEvent, AssetEventSystems, AssetId, Assets, Handle, RenderAssetUsages, uuid_handle,
+};
+use bevy::camera::primitives::Aabb;
+use bevy::camera::visibility::{NoCpuCulling, NoFrustumCulling, VisibilitySystems};
 use bevy::color::{Alpha, Color, LinearRgba};
+use bevy::ecs::change_detection::DetectChanges;
+use bevy::ecs::component::Component;
 use bevy::ecs::message::MessageReader;
+use bevy::ecs::query::Has;
 use bevy::ecs::schedule::IntoScheduleConfigs;
-use bevy::ecs::system::{Local, Res, ResMut};
+use bevy::ecs::system::{Local, Query, Res, ResMut};
 use bevy::image::Image;
+use bevy::light::SimulationLightSystems;
 use bevy::material::AlphaMode;
+use bevy::mesh::skinning::SkinnedMesh;
 use bevy::mesh::{Mesh, MeshVertexBufferLayoutRef};
 use bevy::pbr::{
     ExtendedMaterial, MaterialExtension, MaterialExtensionKey, MaterialExtensionPipeline,
-    StandardMaterial,
+    MeshMaterial3d, StandardMaterial,
 };
 use bevy::reflect::TypePath;
 use bevy::render::render_asset::RenderAssets;
@@ -34,12 +44,18 @@ use bevy::render::render_resource::{
 use bevy::render::storage::ShaderBuffer;
 use bevy::render::texture::GpuImage;
 use bevy::shader::{Shader, ShaderDefVal, ShaderRef};
-use nvengine_assets::material::{Gloss, TextureRole};
+use bevy::transform::TransformSystems;
+use bevy::transform::components::GlobalTransform;
+use nvengine_assets::material::{Gloss, SurfaceMotion, TextureRole, moved_by, moves_a_texture};
 use nvengine_assets::{AlphaUse, DrawnFeatures, Feature, Part};
 use nvengine_looks::{Line, add_line};
+use nvengine_render::place::LampState;
 use nvengine_settings::{SettingDef, SettingKey, Settings, declare};
-use nvengine_wgpu_seam::{Beams, ROOFS, ReadyMaterialPlugin, ViewBuffer, WALLS, mixture, normals};
+use nvengine_wgpu_seam::{
+    Beams, ROOFS, ReadyMaterialPlugin, ViewBuffer, ViewValues, WALLS, mixture, normals,
+};
 
+use crate::draw::Views;
 use crate::pages::{Here, OnPages, Picture, bind_on_pages};
 use mixing::Mixing;
 pub use mixing::{is_mixed, is_seen, throws_a_shadow};
@@ -50,7 +66,7 @@ pub const SPECULAR: SettingKey<bool> = SettingKey::new("graphics.specular");
 
 /// What of a material is drawn beyond a plain picture.
 // `every_asset` of `nvengine-systest` counts with the same list.
-const DRAWN: [Feature; 10] = [
+const DRAWN: [Feature; 13] = [
     Feature::Directions,
     Feature::Gloss,
     Feature::Glow,
@@ -60,9 +76,32 @@ const DRAWN: [Feature; 10] = [
     Feature::CutAndMixture,
     Feature::ViewFade,
     Feature::Decal,
+    Feature::MovingTexture,
+    Feature::Mirror,
+    Feature::Facing,
     // The mesh has them so.
     Feature::VertexNoAlpha,
 ];
+
+/// The numbers of a material that nothing moves and that mirrors nothing: the place in the texture
+/// as it is, and no light of the surroundings. Every material with neither shares this one buffer,
+/// so nothing of it is ever written anew.
+const STILL: Handle<ShaderBuffer> = uuid_handle!("7a0d9c3e-54c1-4c0f-9d0b-3f6f2f1d6091");
+
+/// The rows of [`STILL`] and of the buffer of a material that moves or mirrors: two rows of the
+/// place in the texture, and the strength of the surroundings with whether they fade in the dark.
+fn rows(moved: [[f32; 3]; 2], mirror: [f32; 4]) -> Vec<[f32; 4]> {
+    let [across, down] = moved;
+    vec![
+        [across[0], across[1], across[2], 0.0],
+        [down[0], down[1], down[2], 0.0],
+        mirror,
+    ]
+}
+
+fn buffer(moved: [[f32; 3]; 2], mirror: [f32; 4]) -> ShaderBuffer {
+    ShaderBuffer::new(rows(moved, mirror), RenderAssetUsages::RENDER_WORLD)
+}
 
 /// Bevy's own material, lit by `surface.wesl`.
 pub type SurfaceMaterial = ExtendedMaterial<StandardMaterial, InPlace>;
@@ -99,13 +138,26 @@ pub struct InPlace {
     from_outside: bool,
     /// It lies on something else at the same place and is pulled towards the eye, so that it does not flicker.
     decal: bool,
+    /// What moves its texture and what it mirrors, on the card: [`STILL`] for a material with
+    /// neither, and a buffer of its own for one that has either, which [`move_textures`] keeps up
+    /// to date.
+    own: Handle<ShaderBuffer>,
+    /// The picture of the surroundings, with six sides, when the part mirrors them.
+    surroundings: Option<Handle<Image>>,
+    /// How strongly each spot mirrors, when its file has a mask for it.
+    mirror_mask: Option<Handle<Image>>,
+    /// What moves the texture, as the file says it. Empty for a material whose texture does not move.
+    motions: Vec<SurfaceMotion>,
+    /// The strength of the surroundings, whether they fade in the dark, the light that is seen as
+    /// white in the unit of the light around ([`LampState::WHITE`]), and one number free.
+    mirror: [f32; 4],
 }
 
 /// What the graphics card gets of an [`InPlace`]. How the textures of the file are read stands in the bindings of the base.
 #[derive(AsBindGroup)]
 #[cfg_attr(
     not(target_vendor = "apple"),
-    bindless(index_table(range(50..59), binding(100)))
+    bindless(index_table(range(50..64), binding(100)))
 )]
 #[data(53, Found, binding_array(102))]
 pub struct Bound {
@@ -138,11 +190,26 @@ pub struct Bound {
     )]
     #[cfg_attr(target_vendor = "apple", storage(58, read_only))]
     walls: Handle<ShaderBuffer>,
+    /// What moves the texture and what the material mirrors: [`STILL`] or a buffer of its own.
+    #[cfg_attr(
+        not(target_vendor = "apple"),
+        storage(59, read_only, binding_array(105))
+    )]
+    #[cfg_attr(target_vendor = "apple", storage(59, read_only))]
+    own: Handle<ShaderBuffer>,
+    /// The picture of the surroundings, as six layers of one texture.
+    #[texture(60, dimension = "2d_array")]
+    #[sampler(61)]
+    surroundings: Option<Handle<Image>>,
+    /// How strongly each spot mirrors.
+    #[texture(62, dimension = "2d_array")]
+    #[sampler(63)]
+    mirror_mask: Option<Handle<Image>>,
     found: Found,
 }
 
 /// What is known of the textures only when the graphics card has them: the layer of each on its page, and whether the
-/// directions have a gloss, which is 1 then.
+/// directions have a gloss, which is 1 then. For the surroundings the layer is only a sign that the card has them.
 #[derive(ShaderType, Debug, Clone, Copy, PartialEq, Eq)]
 struct Found {
     has_gloss: u32,
@@ -150,6 +217,8 @@ struct Found {
     directions: u32,
     glow: u32,
     shade: u32,
+    surroundings: u32,
+    mirror_mask: u32,
 }
 
 impl From<&Bound> for Found {
@@ -170,12 +239,17 @@ impl OnPages for InPlace {
             glow: self.glow.clone(),
             roofs: self.roofs.clone(),
             walls: self.walls.clone(),
+            own: self.own.clone(),
+            surroundings: self.surroundings.clone(),
+            mirror_mask: self.mirror_mask.clone(),
             found: Found {
                 has_gloss: has_gloss(self.directions.as_ref(), here.images).into(),
                 colours: here.layer(self.colours.as_ref()),
                 directions: here.layer(self.directions.as_ref()),
                 glow: here.layer(self.glow.as_ref()),
                 shade: here.layer(self.shade.as_ref()),
+                surroundings: here.layer(self.surroundings.as_ref()),
+                mirror_mask: here.layer(self.mirror_mask.as_ref()),
             },
         }
     }
@@ -188,6 +262,8 @@ impl OnPages for InPlace {
             (54, 2, &self.colours),
             (55, 10, &self.directions),
             (56, 4, &self.glow),
+            (60, 61, &self.surroundings),
+            (62, 63, &self.mirror_mask),
         ]
         .into_iter()
         .map(|(texture, sampler, image)| Picture {
@@ -229,6 +305,8 @@ pub struct SurfaceKey {
     has_bumps: bool,
     from_outside: bool,
     is_decal: bool,
+    moves: bool,
+    mirrors: bool,
     mixing: Mixing,
 }
 
@@ -240,6 +318,9 @@ impl SurfaceKey {
             has_bumps: image(part, TextureRole::Direction).is_some(),
             from_outside: part.material.glow.from_outside,
             is_decal: part.material.decal.is_some(),
+            moves: part.material.motions.iter().any(moves_a_texture),
+            mirrors: part.material.mirror.is_some()
+                && image(part, TextureRole::Surroundings).is_some(),
             mixing: Mixing::of(part),
         }
     }
@@ -252,6 +333,8 @@ impl From<&InPlace> for SurfaceKey {
             has_bumps: material.directions.is_some(),
             from_outside: material.from_outside,
             is_decal: material.decal,
+            moves: !material.motions.is_empty(),
+            mirrors: material.surroundings.is_some(),
             mixing: material.mixing,
         }
     }
@@ -301,6 +384,10 @@ impl MaterialExtension for InPlace {
             if key.mixing.is_mixed {
                 fragment.shader_defs.push(word("MIXED"));
             }
+            if key.moves && has_places {
+                // The holes and the directions move with the texture.
+                fragment.shader_defs.push(word("MOVING"));
+            }
             if key.has_bumps && has_places {
                 fragment.shader_defs.push(word("BUMPS"));
                 normals::draw_with(descriptor, &SHADER);
@@ -321,7 +408,12 @@ impl MaterialExtension for InPlace {
             fragment.shader_defs.retain(|one| *one != tangents);
             descriptor.vertex.shader_defs.retain(|one| *one != tangents);
         }
-        for (is_on, name) in [(key.is_shaded, "SHADED"), (key.has_bumps, "BUMPS")] {
+        for (is_on, name) in [
+            (key.is_shaded, "SHADED"),
+            (key.has_bumps, "BUMPS"),
+            (key.moves, "MOVING"),
+            (key.mirrors, "MIRRORED"),
+        ] {
             if is_on && has_places {
                 fragment.shader_defs.push(word(name));
             }
@@ -350,9 +442,21 @@ pub fn add(app: &mut App) {
             PostUpdate,
             (
                 polish.after(AssetEventSystems),
+                own_buffers.before(AssetEventSystems),
+                move_textures
+                    .after(own_buffers)
+                    .after(TransformSystems::Propagate)
+                    .after(VisibilitySystems::UpdateFrusta)
+                    .after(SimulationLightSystems::UpdateDirectionalLightCascades)
+                    .before(AssetEventSystems),
                 outside::show.before(VisibilitySystems::VisibilityPropagate),
             ),
         );
+    // The buffer that every material without a motion and without a mirror shares.
+    app.world_mut()
+        .resource_mut::<Assets<ShaderBuffer>>()
+        .insert(&STILL, buffer([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]], [0.0; 4]))
+        .expect("a buffer with a name can always be put in");
     declare(app, [def()]);
     add_line(app, Line::of(SPECULAR).beautiful([true; 4]));
 }
@@ -419,6 +523,152 @@ fn shine(material: &mut SurfaceMaterial, shines: bool) {
     });
 }
 
+/// A part whose texture moves with the time of the game. [`move_textures`] keeps the buffer of its
+/// material up to date while a view sees the part. On a card that culls by itself the processor
+/// cannot know what is out of the picture, so those parts are written all the same.
+#[derive(Component, Debug, Clone)]
+// state: presentation
+pub(crate) struct MovesTexture {
+    /// What moves, as the file says it.
+    pub motions: Vec<SurfaceMotion>,
+}
+
+impl MovesTexture {
+    /// The component for a part, when its texture moves by the time of the game.
+    pub(crate) fn of(part: &Part) -> Option<Self> {
+        let motions: Vec<_> = part
+            .material
+            .motions
+            .iter()
+            .filter(|motion| moves_a_texture(motion))
+            .cloned()
+            .collect();
+        (!motions.is_empty()).then_some(Self { motions })
+    }
+}
+
+/// Gives a material that moves or mirrors a buffer of its own, with the numbers of this frame in
+/// it. Until then it shares [`STILL`], which says that nothing moves and nothing mirrors. It runs
+/// before the events of the assets are sent, so that a new buffer reaches the card in the same frame
+/// in which its material does, and it looks for what needs a buffer only in a frame in which a
+/// material has come or changed. The materials are looked at before one is marked, so that a
+/// material that needs no buffer of its own is not marked as changed: what is marked is prepared
+/// anew for the card.
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "Bevy hands a system its parameters by value"
+)]
+#[allow(
+    clippy::float_cmp,
+    reason = "an all-zero row is the sentinel for a file that asks for no mirror, so the comparison is exact on purpose"
+)]
+fn own_buffers(
+    mut materials: ResMut<'_, Assets<SurfaceMaterial>>,
+    mut buffers: ResMut<'_, Assets<ShaderBuffer>>,
+    time: Res<'_, ViewValues>,
+) {
+    if !materials.is_changed() {
+        return;
+    }
+    let fresh: Vec<AssetId<SurfaceMaterial>> = materials
+        .iter()
+        .filter(|(_, material)| {
+            material.extension.own == STILL
+                && (!material.extension.motions.is_empty() || material.extension.mirror != [0.0; 4])
+        })
+        .map(|(id, _)| id)
+        .collect();
+    let seconds = time.time.as_secs_f64();
+    for id in fresh {
+        let Some(mut material) = materials.get_mut(id) else {
+            continue;
+        };
+        let extension = &mut material.extension;
+        let moved = moved_by(&extension.motions, seconds);
+        extension.own = buffers.add(buffer(moved, extension.mirror));
+    }
+}
+
+/// Keeps the textures that move with the time of the game up to date, for the parts that are seen.
+/// It runs before the events of the assets are sent, as `view::send` of `nvengine-wgpu-seam` does for
+/// the values that every material shares: what is written after them is drawn a frame late. It asks
+/// [`Views`] by the box of the part, because Bevy checks `ViewVisibility` only after those events are
+/// sent; a part that no camera and no light that throws a shadow sees costs nothing (one with a skin
+/// counts as seen everywhere, as its box does not follow its pose), and one that
+/// comes into sight is sent its numbers in the very frame in which it is first drawn, so the card
+/// gets them in that frame. What did not change is not written to the card anew. The time is that of
+/// the game, so a texture stands still while the game rests. On a card that culls by itself the
+/// processor cannot know what is out of the picture, so those parts are written all the same, and
+/// the card leaves them out of the picture.
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "Bevy hands a system its parameters by value"
+)]
+#[allow(
+    clippy::type_complexity,
+    reason = "a system asks one query for its parts, and what each part is asked with is named where it is used"
+)]
+fn move_textures(
+    time: Res<'_, ViewValues>,
+    materials: Res<'_, Assets<SurfaceMaterial>>,
+    mut buffers: ResMut<'_, Assets<ShaderBuffer>>,
+    views: Views,
+    parts: Query<
+        '_,
+        '_,
+        (
+            &MeshMaterial3d<SurfaceMaterial>,
+            &GlobalTransform,
+            Option<&Aabb>,
+            Has<NoCpuCulling>,
+            Has<NoFrustumCulling>,
+            Has<SkinnedMesh>,
+            &MovesTexture,
+        ),
+    >,
+    mut sent: Local<'_, HashMap<AssetId<SurfaceMaterial>, [[f32; 4]; 2]>>,
+) {
+    let seconds = time.time.as_secs_f64();
+    let shadow = views.shadow_frusta();
+    for (material, place, bounds, no_cpu_culling, no_frustum_culling, skinned, moves) in &parts {
+        if !views.sees(
+            &shadow,
+            place,
+            bounds,
+            no_cpu_culling,
+            no_frustum_culling,
+            skinned,
+        ) {
+            continue;
+        }
+        let id = material.0.id();
+        let Some(material) = materials.get(&material.0) else {
+            continue;
+        };
+        let extension = &material.extension;
+        // A new material shares STILL until own_buffers has given it a buffer of its own, which
+        // already holds the numbers of its first frame.
+        if extension.own == STILL {
+            continue;
+        }
+        let moved = moved_by(&moves.motions, seconds);
+        let [across, down] = moved;
+        let rows = [
+            [across[0], across[1], across[2], 0.0],
+            [down[0], down[1], down[2], 0.0],
+        ];
+        if sent.get(&id) == Some(&rows) {
+            continue;
+        }
+        buffers
+            .insert(&extension.own, buffer(moved, extension.mirror))
+            .expect("a buffer with a name can always be put in");
+        sent.insert(id, rows);
+    }
+    // A material that is gone no longer holds the last numbers that were sent for it.
+    sent.retain(|id, _| materials.get(*id).is_some());
+}
+
 /// A surface without gloss.
 pub fn plain() -> StandardMaterial {
     StandardMaterial {
@@ -445,6 +695,11 @@ pub fn in_place(base: StandardMaterial, values: &ViewBuffer) -> SurfaceMaterial 
             walls: WALLS,
             from_outside: false,
             decal: false,
+            own: STILL,
+            surroundings: None,
+            mirror_mask: None,
+            motions: Vec::new(),
+            mirror: [0.0; 4],
         },
     }
 }
@@ -547,5 +802,254 @@ pub fn of_part(part: &Part, values: &ViewBuffer) -> SurfaceMaterial {
     surface.extension.mixing = Mixing::of(part);
     surface.extension.from_outside = part.material.glow.from_outside;
     surface.extension.decal = part.material.decal.is_some();
+    surface.extension.motions = part
+        .material
+        .motions
+        .iter()
+        .filter(|motion| moves_a_texture(motion))
+        .cloned()
+        .collect();
+    // The surroundings are looked up only where the file asks for a mirror, and the mask with them.
+    let mirror = part
+        .material
+        .mirror
+        .filter(|_| image(part, TextureRole::Surroundings).is_some());
+    if let Some(mirror) = mirror {
+        surface.extension.surroundings = image(part, TextureRole::Surroundings).cloned();
+        surface.extension.mirror_mask = image(part, TextureRole::MirrorMask).cloned();
+        surface.extension.mirror = [
+            mirror.strength,
+            f32::from(mirror.fades_in_the_dark),
+            LampState::WHITE,
+            0.0,
+        ];
+    }
     surface
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use bevy::asset::AssetApp;
+    use bevy::camera::primitives::{Aabb, Frustum};
+    use bevy::camera::visibility::{Visibility, VisibilityPlugin};
+    use bevy::camera::{Camera, CameraProjectionPlugin, PerspectiveProjection, Projection};
+    use bevy::ecs::message::{MessageCursor, Messages};
+    use bevy::math::Vec3;
+    use bevy::render::storage::ShaderBufferData;
+    use bevy::transform::TransformPlugin;
+    use bevy::transform::components::{GlobalTransform, Transform};
+    use nvdata_nif::motion::{Channel, Curve, Key, Movement};
+    use nvengine_assets::AssetPlugins;
+    use nvengine_assets::material::{Changes, TextureChange, Timing};
+
+    use super::*;
+
+    /// A motion that moves the texture across, once in four seconds, and then begins again.
+    fn across() -> SurfaceMotion {
+        SurfaceMotion {
+            changes: Changes::Texture {
+                of_shader: true,
+                slot: 0,
+                change: TextureChange::MoveAcross,
+            },
+            timing: Timing {
+                start: Some(0.0),
+                stop: Some(4.0),
+                ..Timing::default()
+            },
+            movement: Some(Movement::Number(Channel {
+                rest: Some([0.0]),
+                curve: Some(Curve::Linear(vec![
+                    Key {
+                        time: 0.0,
+                        value: [0.0],
+                    },
+                    Key {
+                        time: 4.0,
+                        value: [1.0],
+                    },
+                ])),
+            })),
+            pictures: Vec::new(),
+        }
+    }
+
+    /// The systems without a graphics card: what they write is read from the assets.
+    fn writing() -> App {
+        let mut app = App::new();
+        app.add_plugins(AssetPlugins)
+            .init_asset::<SurfaceMaterial>()
+            .init_asset::<ShaderBuffer>()
+            .insert_resource(ViewValues::default())
+            .insert_resource(ViewBuffer(Handle::default()));
+        app.add_systems(PostUpdate, own_buffers.before(AssetEventSystems));
+        app
+    }
+
+    /// How many materials were marked as changed since the cursor was last read.
+    fn marked(
+        app: &App,
+        cursor: &mut MessageCursor<AssetEvent<SurfaceMaterial>>,
+    ) -> Vec<AssetId<SurfaceMaterial>> {
+        let messages = app
+            .world()
+            .resource::<Messages<AssetEvent<SurfaceMaterial>>>();
+        cursor
+            .read(messages)
+            .filter_map(|event| match event {
+                AssetEvent::Modified { id } => Some(*id),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_material_that_needs_no_buffer_of_its_own_is_not_marked_as_changed() {
+        let mut app = writing();
+        let values = ViewBuffer(Handle::default());
+        let (plain_ones, moving) = {
+            let mut materials = app.world_mut().resource_mut::<Assets<SurfaceMaterial>>();
+            let plain_ones: Vec<_> = (0..100)
+                .map(|_| materials.add(in_place(plain(), &values)))
+                .collect();
+            let mut material = in_place(plain(), &values);
+            material.extension.motions = vec![across()];
+            let moving = materials.add(material);
+            (plain_ones, moving)
+        };
+        let mut cursor = MessageCursor::default();
+        // One frame: the buffer is given, and what was marked is sent out in that same frame.
+        app.update();
+        assert_eq!(
+            marked(&app, &mut cursor),
+            [moving.id()],
+            "a material that needs no buffer of its own was marked as changed"
+        );
+        let materials = app.world().resource::<Assets<SurfaceMaterial>>();
+        for handle in &plain_ones {
+            assert_eq!(materials.get(handle).unwrap().extension.own, STILL);
+        }
+        assert_ne!(materials.get(&moving).unwrap().extension.own, STILL);
+    }
+
+    /// How many buffers were written anew since the cursor was last read.
+    fn written(app: &App, cursor: &mut MessageCursor<AssetEvent<ShaderBuffer>>) -> usize {
+        let messages = app.world().resource::<Messages<AssetEvent<ShaderBuffer>>>();
+        cursor
+            .read(messages)
+            .filter(|event| matches!(event, AssetEvent::Modified { .. }))
+            .count()
+    }
+
+    /// The numbers a buffer holds, as rows of four.
+    fn rows_of(buffers: &Assets<ShaderBuffer>, own: &Handle<ShaderBuffer>) -> Vec<f32> {
+        let ShaderBufferData::Initialized { data, .. } = &buffers.get(own).unwrap().data else {
+            panic!("the buffer of a moving material has no numbers");
+        };
+        data.as_chunks::<4>()
+            .0
+            .iter()
+            .map(|bytes| f32::from_le_bytes(*bytes))
+            .collect()
+    }
+
+    #[test]
+    fn what_no_view_sees_costs_no_write_and_what_comes_into_sight_is_sent_at_once() {
+        let mut app = writing();
+        app.add_plugins(TransformPlugin)
+            .add_plugins(VisibilityPlugin)
+            .add_plugins(CameraProjectionPlugin);
+        app.add_systems(
+            PostUpdate,
+            move_textures
+                .after(own_buffers)
+                .after(TransformSystems::Propagate)
+                .after(VisibilitySystems::UpdateFrusta)
+                .after(SimulationLightSystems::UpdateDirectionalLightCascades)
+                .before(AssetEventSystems),
+        );
+        // The eye of the player, looking along -Z from (0, 0, 10).
+        let eye = |at: Vec3| {
+            (
+                Camera::default(),
+                Projection::Perspective(PerspectiveProjection::default()),
+                Frustum::default(),
+                Transform::from_translation(at),
+            )
+        };
+        app.world_mut().spawn(eye(Vec3::new(0.0, 0.0, 10.0)));
+        // Two hundred parts behind the camera, each with a material whose texture moves.
+        let values = ViewBuffer(Handle::default());
+        let mut handles = Vec::new();
+        for one in 0..200 {
+            let mut material = in_place(plain(), &values);
+            material.extension.motions = vec![across()];
+            let handle = app
+                .world_mut()
+                .resource_mut::<Assets<SurfaceMaterial>>()
+                .add(material);
+            handles.push(handle.clone());
+            #[allow(
+                clippy::cast_precision_loss,
+                reason = "two hundred parts stand a hundredth apart"
+            )]
+            app.world_mut().spawn((
+                MeshMaterial3d(handle),
+                MovesTexture {
+                    motions: vec![across()],
+                },
+                GlobalTransform::from(Transform::from_translation(Vec3::new(
+                    one as f32 * 0.01,
+                    0.0,
+                    30.0,
+                ))),
+                Aabb::from_min_max(Vec3::splat(-0.5), Vec3::splat(0.5)),
+                Visibility::default(),
+            ));
+        }
+        let mut cursor = MessageCursor::default();
+        // The first frame gives every material its buffer. The time goes on while no view sees
+        // the parts, and their numbers change underneath: nothing is written.
+        app.update();
+        app.world_mut().resource_mut::<ViewValues>().time = Duration::from_secs(1);
+        app.update();
+        app.update();
+        assert_eq!(
+            written(&app, &mut cursor),
+            0,
+            "a part out of sight was written"
+        );
+        // A second camera comes, from which the parts are in the picture. In the very frame in
+        // which they are first seen, every one is sent its numbers, and the events of the writes
+        // are sent out in that same frame.
+        app.world_mut().spawn(eye(Vec3::new(0.0, 0.0, 60.0)));
+        app.update();
+        assert_eq!(
+            written(&app, &mut cursor),
+            200,
+            "not all were written in the frame in which they came into sight"
+        );
+        let materials = app.world().resource::<Assets<SurfaceMaterial>>();
+        let buffers = app.world().resource::<Assets<ShaderBuffer>>();
+        let [across, down] = moved_by(&[across()], 1.0);
+        for handle in &handles {
+            let own = &materials.get(handle).unwrap().extension.own;
+            let rows = rows_of(buffers, own);
+            assert_eq!(
+                &rows[0..3],
+                &across,
+                "not sent in the frame it is first seen"
+            );
+            assert_eq!(&rows[4..7], &down);
+        }
+        // The time stands still: what did not change is not written anew.
+        app.update();
+        assert_eq!(
+            written(&app, &mut cursor),
+            0,
+            "what did not change was written anew"
+        );
+    }
 }
