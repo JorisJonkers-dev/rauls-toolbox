@@ -182,7 +182,7 @@ jobs:
       - name: Read the claim of the linked Task
         id: claim
         if: steps.task.outputs.number != ''
-        uses: actions/github-script@v8
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8.0.0
         env:
           TASK: ${{ steps.task.outputs.number }}
         with:

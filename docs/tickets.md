@@ -179,6 +179,6 @@ Remove a line when a run or an issue shows it.
   from the status comment; the `pre-push` check reads the claim with `gh api` as the same user.
 - The limits hold: a second claim by the same agent id is refused; a fourth by one person.
 - A hand-off note cannot change the claim state and notifies nobody ([#39](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/39)).
-- The digest posts once per day to the Discussion ([#44](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/44)).
+- The digest posts once per day to the Discussion, which the workflow finds or opens itself ([#44](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/44)).
 - The Project, its fields and its views exist as [.github/project.md](../.github/project.md)
   describes ([#45](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/45)).
