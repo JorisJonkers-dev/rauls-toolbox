@@ -23,7 +23,7 @@ id = "never_twice"
 title = "Never shows an object together with its distant copy"
 status = "partial"
 notes = "Original: trees vanish for a moment as the player comes closer [documented] Nexus wiki, LOD Generation. Built: far land ends where near ground is drawn, and far things and trees go with their cell. Missing: a far copy that waits for a near model that is still being read. Needs: distant_lod.objects.merged_objects, distant_lod.objects.flat_trees, world_streaming.loading.cells_around_the_player."
-evidence = ["engine/crates/nvengine-app/tests/drawn/far.rs#fn to_the_horizon", "engine/crates/nvengine-wgpu-far/tests/drawn/things.rs#fn by_their_cells"]
+evidence = ["engine/crates/nvengine-app/tests/drawn/far.rs#fn no_hole_or_land_twice_in_any_frame", "engine/crates/nvengine-wgpu-far/tests/drawn/things.rs#fn by_their_cells"]
 
 [[item]]
 id = "steady_horizon"
@@ -37,7 +37,7 @@ id = "far_sliders"
 title = "Lets the player set how far land, objects and trees are drawn"
 status = "implemented"
 notes = "Original: a change needs a restart [documented] NVIDIA tweak guide, Distant LOD. Ours: works while playing. Built: `far.land`, `far.things` and `far.trees`, each with a preview. Needs: distant_lod.distance.level_by_distance, rendering.settings.draw_distances."
-evidence = ["engine/crates/nvengine-app/tests/drawn/far.rs#fn to_the_horizon", "engine/crates/nvengine-wgpu-preview/tests/drawn.rs#fn changes"]
+evidence = ["engine/crates/nvengine-app/tests/drawn/far.rs#fn the_mountain_behind_the_last_near_cell", "engine/crates/nvengine-wgpu-preview/tests/drawn.rs#fn changes"]
 
 [[item]]
 id = "simpler_models_nearby"

@@ -41,7 +41,14 @@ type Test = (&'static str, fn());
 
 const DRAWN: &[Test] = &[
     ("the_made_up_world_is_in_the_picture", all_steps),
-    ("the_far_land_goes_on_to_the_horizon", far::to_the_horizon),
+    (
+        "the_mountain_stands_behind_the_last_near_cell_unless_coarser_land_is_wanted",
+        far::the_mountain_behind_the_last_near_cell,
+    ),
+    (
+        "in_no_frame_of_the_walk_is_there_a_hole_or_land_twice",
+        far::no_hole_or_land_twice_in_any_frame,
+    ),
     (
         "a_fire_lights_the_floor_from_where_its_model_says",
         lamp::over_its_foot,
