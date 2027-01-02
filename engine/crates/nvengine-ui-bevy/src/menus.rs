@@ -91,6 +91,7 @@ impl Plugin for MenusPlugin {
             .init_resource::<LoadingScreen>()
             .init_resource::<wrist::Wrist>()
             .add_message::<wrist::WithThing>()
+            .add_message::<wrist::WithQuest>()
             // What draws has it too. Without that the menus work all the same.
             .init_resource::<UiScale>()
             .add_message::<Answered>()

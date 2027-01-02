@@ -13,6 +13,7 @@ use nvsim_core::{Change, Forms, Refusal, Start, Store, StoreKey};
 use crate::events::{objective, quest, stage};
 use crate::forms::quest::{Quest, quest as quest_form};
 use crate::stores::players::if_here;
+use crate::stores::scripts::running_changed;
 use crate::stores::waiting::{Due, WAITING, Waiting, waiting, with_waiting};
 use crate::{Mark, ObjectiveMark, Progress, QuestEvent};
 
@@ -122,6 +123,9 @@ pub fn mark_quest<E: From<QuestEvent>>(
     if now.marks.has(mark) != on {
         now.set(mark, on);
         change.write(QUESTS).insert(quest, now);
+        if mark == Mark::Running {
+            running_changed(change, quest, on);
+        }
         say(change, quest::Event { quest, mark, on });
     }
     Ok(())
@@ -175,6 +179,7 @@ pub fn set_stage<E: From<QuestEvent>>(
     now.reached.insert(stage);
     change.write(QUESTS).insert(quest, now);
     if starts {
+        running_changed(change, quest, true);
         let (mark, on) = (Mark::Running, true);
         say(change, quest::Event { quest, mark, on });
     }
@@ -241,6 +246,9 @@ pub fn mark_objective<E: From<QuestEvent>>(
     change.write(QUESTS).insert(quest, now);
     for mark in sets {
         let on = true;
+        if mark == Mark::Running {
+            running_changed(change, quest, true);
+        }
         say(change, quest::Event { quest, mark, on });
     }
     let event = objective::Event {
@@ -258,7 +266,7 @@ fn need<E>(change: &Change<'_, E>, quest: FormId) -> Result<Progress, Refusal> {
     now.ok_or_else(|| no_quest(quest))
 }
 
-fn no_quest(quest: FormId) -> Refusal {
+pub(crate) fn no_quest(quest: FormId) -> Refusal {
     impossible(format!("there is no quest {quest}"))
 }
 

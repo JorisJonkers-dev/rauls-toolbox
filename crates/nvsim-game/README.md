@@ -170,7 +170,7 @@ Nobody acts for another. `Use` and `Steer` name no body: `in_reach` in `nvsim-ac
 
 `src/domains/script.rs` joins the scripts of [`nvsim-script`](../nvsim-script/README.md) and the other domains. It says which object a thing or a person stands for and who plays, and it lets a script move and switch what is in the world and change the things and the quests with the functions of the commands.
 
-`src/domains/quests.rs` runs the script of a stage and of a line when the quest or the conversation comes to it, with the same functions. Such a script means everyone who is here when it gives something to the player, and the one who acted when it takes something (P9).
+`src/domains/quests.rs` runs the script of a stage and of a line when the quest or the conversation comes to it, and the script of the quest itself once in its delay while the quest runs, with the same functions. Such a script means everyone who is here when it gives something to the player, and the one who acted when it takes something (P9).
 
 The block `GameMode` of a script runs only while its reference is near a player, in the cells that `src/domains/world.rs` tells. `src/ground.rs` keeps for every cell which of the references in it have such a script, in the same list as the people and the solid things. So a tick asks for the cells near the players and not for the scripts of the whole game, of which a large one has more than 10,000.
 
@@ -185,7 +185,7 @@ The claims are those of `specs/script/language-script-types-and-blocks.md`:
 | A thing, a person or a creature in a cell near a player | In every tick, also when it is switched off | Once in a frame while it is loaded: `[documented]`, claim C9. Switched off too: `[documented]`, claim C12. That "loaded" means the cells near a player is a `[hypothesis]` |
 | The same far from every player | Not at all | `[documented]`, claim C9. That a persistent reference makes no exception is a `[hypothesis]`, and so is that one which is switched off makes none. The request is `observation:script-disabled-reference-unloaded-cell` |
 | Something that a person or a container has | Not yet | It counts as loaded when its holder is: `[documented]`, claim C9. Here an inventory holds numbers of things and no reference with variables of its own |
-| A quest | Not yet | While the quest runs, once in its delay: `[documented]`, claims C16 and C17. They name no place, so it does not depend on where the players are |
+| A quest | While it runs, once in its delay | `[documented]`, claims C16 and C17. They name no place, so it does not depend on where the players are, and it does not run while the world rests. When the first run falls and how the delay goes on after a stop or a rest is a `[hypothesis]`: `observation:quest-script-delay` |
 
 A script far away counts nothing, moves and switches nothing, and starts no quest until a player is near. Other scripts can still read and set its variables, and the script of a quest stage can still change its reference.
 

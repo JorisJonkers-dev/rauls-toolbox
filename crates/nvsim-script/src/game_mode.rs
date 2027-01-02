@@ -8,6 +8,7 @@ use std::sync::Arc;
 use nvdata_resolve::FormId;
 use nvsim_core::{Access, Change, Forms, SimSystem, SystemId};
 
+use crate::forms::holder;
 use crate::forms::script::{Script, ScriptForm};
 use crate::in_play::{InPlay, Own};
 use crate::stores::next::{begin_at, next};
@@ -18,6 +19,9 @@ use crate::{Around, FunctionTable, Players, script_of};
 /// How many steps the scripts of one tick may take together before the rest of them waits for the next tick. The last
 /// one that began ends all the same, so a tick can take the steps of one script more. The README has what that costs.
 pub const STEPS_OF_A_TICK: u32 = 100_000;
+
+/// The name of the system [`GameMode`], for whoever states an order after it without naming the type of its world.
+pub const GAME_MODE_ID: SystemId = SystemId("script.game_mode");
 
 /// Runs the block `GameMode` of the script of every placed reference that is loaded, once in every tick.
 ///
@@ -57,6 +61,36 @@ pub fn runs_in_a_tick<A: Around>(forms: Forms<'_>, reference: FormId) -> bool {
     Scripted::of::<A>(forms, reference).is_some()
 }
 
+/// The script of a quest that runs while the quest runs: the one its record names itself, when it is there and has the
+/// block `GameMode` or cannot be read, which is said when it is its turn. A quest stands for no object, so the script of
+/// an object counts not. `[documented]`: claims C8 and C16 of `specs/script/language-script-types-and-blocks.md`.
+#[must_use]
+pub fn quest_script(forms: Forms<'_>, quest: FormId) -> Option<FormId> {
+    if forms.kind(quest)?.signature() != *b"QUST" {
+        return None;
+    }
+    Scripted::of_quest(forms, quest).map(|it| it.script)
+}
+
+/// Runs the block `GameMode` of the script of a quest, once, and returns how many steps it took.
+///
+/// It runs on nobody, and `players` says whom it means by "the player". Its variables stay in the state under the quest,
+/// so they are there at the next run and can be read from elsewhere while the quest is stopped: claim C18 of
+/// `specs/script/language-script-types-and-blocks.md`. The limits are [`Limits::DEFAULT`], as with a script of
+/// [`GameMode`], and a stop is noted like theirs. A quest without such a script takes nothing.
+pub fn run_quest<A: Around>(
+    change: &mut Change<'_, A::Event>,
+    functions: &FunctionTable,
+    quest: FormId,
+    players: &Players,
+) -> u32 {
+    let Some(it) = Scripted::of_quest(change.forms(), quest) else {
+        return 0;
+    };
+    // The script of a quest runs on nobody.
+    it.run_kept::<A>(change, functions, None, Limits::DEFAULT, players)
+}
+
 /// A reference and its script.
 struct Scripted {
     reference: FormId,
@@ -68,6 +102,16 @@ impl Scripted {
     /// The reference with its script, when that has a block for this or cannot be read.
     fn of<A: Around>(forms: Forms<'_>, reference: FormId) -> Option<Self> {
         let script = script_of::<A>(forms, reference)?;
+        Self::of_script(forms, reference, script)
+    }
+
+    /// The quest with the script that its record names itself, when that has a block for this or cannot be read.
+    fn of_quest(forms: Forms<'_>, quest: FormId) -> Option<Self> {
+        let script = holder::script(forms, quest)?;
+        Self::of_script(forms, quest, script)
+    }
+
+    fn of_script(forms: Forms<'_>, reference: FormId, script: FormId) -> Option<Self> {
         let form = Arc::clone(forms.get::<ScriptForm>(script)?.script());
         let runs = form
             .plan
@@ -79,11 +123,54 @@ impl Scripted {
             form,
         })
     }
+
+    /// Runs the block once and returns how much it took: its steps, and one for beginning. The variables stay in the
+    /// state under `reference` and `script`, so they are there at the next run. `on` is whom a function is called on when
+    /// the script names none.
+    fn run_kept<A: Around>(
+        &self,
+        change: &mut Change<'_, A::Event>,
+        functions: &FunctionTable,
+        on: Option<FormId>,
+        limits: Limits,
+        players: &Players,
+    ) -> u32 {
+        let mut change = change.for_script(self.reference);
+        let origin = change.origin().clone();
+        let (steps, stop) = match &self.form.plan {
+            Ok(plan) => {
+                let mut host = InPlay::<A> {
+                    change: RefCell::new(change),
+                    origin,
+                    functions,
+                    players,
+                    on,
+                    form: &self.form,
+                    own: Own::Kept {
+                        reference: self.reference,
+                        script: self.script,
+                    },
+                };
+                let references = &self.form.references;
+                let ran = run(plan, references, rules::GAME_MODE, limits, &mut host);
+                change = host.change.into_inner();
+                (ran.steps, ran.stop)
+            }
+            Err(none) => {
+                let why = Why::NoProgram(*none);
+                (0, Some(Stop { place: 0, why }))
+            }
+        };
+        if let Some(stop) = stop {
+            note(&mut change, self.script, stop);
+        }
+        steps + 1
+    }
 }
 
 impl<A: Around> GameMode<A> {
     /// The name of the system.
-    pub const ID: SystemId = SystemId("script.game_mode");
+    pub const ID: SystemId = GAME_MODE_ID;
 
     /// The system for the scripts among these forms, which are those of the plugins. Every reference counts as loaded, which
     /// is right for a world of one place and nothing far away. There is no system when there is no script, because then
@@ -143,39 +230,16 @@ impl<A: Around> GameMode<A> {
         if !A::is_placed(change, of) {
             return 0;
         }
-        let Some(it) = &Scripted::of::<A>(change.forms(), of) else {
+        let Some(it) = Scripted::of::<A>(change.forms(), of) else {
             return 0;
         };
-        let mut change = change.for_script(it.reference);
-        let origin = change.origin().clone();
-        let (steps, stop) = match &it.form.plan {
-            Ok(plan) => {
-                let mut host = InPlay::<A> {
-                    change: RefCell::new(change),
-                    origin,
-                    functions: &self.functions,
-                    players,
-                    on: Some(it.reference),
-                    form: &it.form,
-                    own: Own::Kept {
-                        reference: it.reference,
-                        script: it.script,
-                    },
-                };
-                let references = &it.form.references;
-                let ran = run(plan, references, rules::GAME_MODE, self.limits, &mut host);
-                change = host.change.into_inner();
-                (ran.steps, ran.stop)
-            }
-            Err(none) => {
-                let why = Why::NoProgram(*none);
-                (0, Some(Stop { place: 0, why }))
-            }
-        };
-        if let Some(stop) = stop {
-            note(&mut change, it.script, stop);
-        }
-        steps + 1
+        it.run_kept::<A>(
+            change,
+            &self.functions,
+            Some(it.reference),
+            self.limits,
+            players,
+        )
     }
 }
 
@@ -214,8 +278,9 @@ mod tests {
     use crate::capabilities::SoundPlayed;
     use crate::stores::variables::VARIABLES;
     use crate::testing::{Game, Places, change};
-    use crate::vm::Held;
+    use crate::vm::{Held, NoProgram};
     use crate::{ScriptEvent, Value};
+    use nvdata_testkit::plugin_file::RecordSpec;
     use nvsim_core::Stores;
     use nvsim_testkit::script::{Arg, Line, On, Part, Script, Var, count, num, scripted, set};
     use nvsim_testkit::{id, placed};
@@ -438,5 +503,101 @@ built = true
         let game = Game::new(&[("Base.esm", &[], &[placed(0x10, 7, [0.0; 3])])]);
         let system = GameMode::<Places>::new(crate::built_in(), Forms::new(&game.table));
         assert!(system.is_none());
+    }
+
+    const QUEST: u32 = 0x40;
+
+    /// A quest that names the script `made` itself, with the record of the script, compiled or not.
+    fn quest_with(made: &Script, compiled: bool) -> Game {
+        let record = if compiled {
+            made.record(0x20)
+        } else {
+            made.record_with(0x20, None)
+        };
+        let quest = RecordSpec::new(b"QUST", QUEST).sub(b"SCRI", &0x20_u32.to_le_bytes());
+        Game::new(&[("Base.esm", &[], &[record, quest])])
+    }
+
+    #[test]
+    fn a_quest_runs_its_own_script_and_keeps_its_variables() {
+        let script = Script::new().int("n").block(rules::GAME_MODE, [count("n")]);
+        let game = quest_with(&script, true);
+        let mut stores = game.stores();
+        let forms = Forms::new(&game.table);
+        let quest = id(0, QUEST);
+        assert_eq!(quest_script(forms, quest), Some(id(0, 0x20)));
+        // The script itself is no quest.
+        assert_eq!(quest_script(forms, id(0, 0x20)), None);
+        let players = Players::of_a_quest(None, Vec::new());
+        let table = crate::built_in();
+        for expected in [1.0, 2.0, 3.0] {
+            let (steps, said) = change(&mut stores, |change| {
+                run_quest::<Places>(change, &table, quest, &players)
+            });
+            assert!(steps > 0 && said.is_empty(), "{steps} {said:?}");
+            let all = stores.get(VARIABLES).get(quest).unwrap();
+            assert_eq!(all.get(1), Held::Number(expected), "kept between two runs");
+        }
+    }
+
+    #[test]
+    fn a_quest_without_a_runnable_script_has_none() {
+        let script = Script::new().int("n").block(rules::GAME_MODE, [count("n")]);
+        let result = Script::new().int("n").result([count("n")]);
+        let quest = |local: u32, script: u32| {
+            RecordSpec::new(b"QUST", local).sub(b"SCRI", &script.to_le_bytes())
+        };
+        let records = [
+            script.record(0x20),
+            result.record(0x21),
+            RecordSpec::new(b"QUST", 0x40),
+            quest(0x41, 0x20),
+            quest(0x42, 0x21),
+            quest(0x43, 0x99),
+        ];
+        let game = Game::new(&[("Base.esm", &[], &records)]);
+        let forms = Forms::new(&game.table);
+        let found = [0x40, 0x41, 0x42, 0x43].map(|local| quest_script(forms, id(0, local)));
+        assert_eq!(found, [None, Some(id(0, 0x20)), None, None]);
+    }
+
+    #[test]
+    fn a_quest_script_that_cannot_be_read_is_noted_once() {
+        let script = Script::new().int("n").block(rules::GAME_MODE, [count("n")]);
+        let game = quest_with(&script, false);
+        let mut stores = game.stores();
+        let quest = id(0, QUEST);
+        let forms = Forms::new(&game.table);
+        assert_eq!(quest_script(forms, quest), Some(id(0, 0x20)));
+        let players = Players::default();
+        let table = crate::built_in();
+        let run = |stores: &mut Stores| {
+            change(stores, |change| {
+                run_quest::<Places>(change, &table, quest, &players)
+            })
+            .1
+        };
+        let first = run(&mut stores);
+        let ScriptEvent::Stopped(stopped) = &first[0] else {
+            panic!("{first:?}")
+        };
+        assert_eq!(stopped.stop.why, Why::NoProgram(NoProgram::NotCompiled));
+        assert_eq!(stopped.times, 1);
+        assert_eq!(first.len(), 1);
+        // A script without a program is said once and not again.
+        assert_eq!(run(&mut stores), []);
+        assert_eq!(run(&mut stores), []);
+    }
+
+    #[test]
+    fn a_quest_without_a_script_takes_nothing() {
+        let records = [RecordSpec::new(b"QUST", QUEST)];
+        let game = Game::new(&[("Base.esm", &[], &records)]);
+        let mut stores = game.stores();
+        let quest = id(0, QUEST);
+        let (steps, said) = change(&mut stores, |change| {
+            run_quest::<Places>(change, &crate::built_in(), quest, &Players::default())
+        });
+        assert_eq!((steps, said.len()), (0, 0));
     }
 }

@@ -12,9 +12,9 @@ Every documented function, also without a row, is in [EVERY-FUNCTION.md](EVERY-F
 | jip-ln | 72 | 47 | 0 | 72 |
 | johnnyguitar | 24 | 18 | 0 | 24 |
 | showoff | 4 | 1 | 0 | 4 |
-| vanilla | 270 | 16 | 270 | 21 |
+| vanilla | 270 | 17 | 270 | 21 |
 | xnvse | 132 | 0 | 0 | 131 |
-| **All** | 503 | 83 | 270 | 253 |
+| **All** | 503 | 84 | 270 | 253 |
 
 ## `climate_control` (climate-control, 1 rows)
 
@@ -448,7 +448,7 @@ Every documented function, also without a row, is in [EVERY-FUNCTION.md](EVERY-F
 | Function | Parameters | Returns | What it does | Needs | Effect | Body | Source |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `GetPCMiscStat` | `miscStat: text` | int | Returns one of the statistics the game counts for the player, chosen by its name. | actors | reads | no | [page](https://geckwiki.com/index.php?title=GetPCMiscStat) |
-| `SetQuestDelay` | `quest: form`, `questDelay: float` | nothing | Sets how many seconds pass between two runs of the script of a quest; 0 stands for the default. The change is kept in the save. | quests | writes | no | [page](https://geckwiki.com/index.php?title=SetQuestDelay) |
+| `SetQuestDelay` | `quest: form`, `questDelay: float` | nothing | Sets how many seconds pass between two runs of the script of a quest; 0 stands for the default. The change is kept in the save. | quests | writes | yes | [page](https://geckwiki.com/index.php?title=SetQuestDelay) |
 | `GetWeaponAnimType` | none | int | Called on an actor. Returns the number of the animation type of the weapon the actor holds. | actors | reads | no | [page](https://geckwiki.com/index.php?title=GetWeaponAnimType) |
 | `PlayMusic` | `musicName: form` | nothing | Plays a music type. | sound | writes | no | [page](https://geckwiki.com/index.php?title=PlayMusic) |
 | `MenuMode` | `[MenuType: int]` | int | Returns 1 while a menu is open, or with a menu code while that menu is open. | ui | reads | no | [page](https://geckwiki.com/index.php?title=MenuMode_(Function)) |

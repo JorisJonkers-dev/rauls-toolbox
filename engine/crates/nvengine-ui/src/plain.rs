@@ -73,7 +73,7 @@ impl PlainText {
         let part = &shown.tree.parts()[at];
         let mark = if shown.focus == Some(at) { "> " } else { "  " };
         let own = line(shown, part, at);
-        let own = if part.is_used() {
+        let own = if shown.tree.is_used(at) {
             format!("{mark}{own}")
         } else {
             own

@@ -86,6 +86,21 @@ pub trait Around: Send + Sync + 'static {
     ///
     /// Returns why it did not run, or stopped. What it did before stays done.
     fn run(&self, change: &mut Change<'_, Self::Event>, script: &Script) -> Result<(), String>;
+
+    /// How many ticks a second of the player's clock has. The delay of the script of a quest counts in them, and the
+    /// rate belongs to the save, so a system asks the state and not the machine. A game that does not say has the rate
+    /// with which every game starts.
+    #[must_use]
+    fn ticks_per_second(&self, _: &Change<'_, Self::Event>) -> u32 {
+        nvsim_core::TickClock::default().per_second().get()
+    }
+
+    /// Runs the block `GameMode` of the script of a quest, once, and returns how many steps it took. `players` says whom
+    /// the script means by "the player": the rule of the scripts of stages, for whom nobody acted. A game without
+    /// scripts does nothing and takes no steps.
+    fn run_quest_script(&self, _: &mut Change<'_, Self::Event>, _: FormId, _: &Players) -> u32 {
+        0
+    }
 }
 
 /// The answers of the game as it is now, for [`judge`].

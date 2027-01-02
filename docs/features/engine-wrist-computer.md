@@ -1,6 +1,6 @@
 # The wrist computer
 
-Summary: look at what you carry, how you are and where you are, drop things and light your way, in the wrist computer of your game or of a mod that changes it.
+Summary: look at what you carry, how you are and where you are, follow one of your quests, drop things and light your way, in the wrist computer of your game or of a mod that changes it.
 
 A key opens the wrist computer while you play, and the world waits. The engine reads its three menu files out of your game, with their
 frames, their marks and their letters, and draws them in front of the world. In a world without such files you see pages of our own with
@@ -14,7 +14,7 @@ Partly built. It has all pages of the original, and those for which the simulati
 | --- | --- | --- |
 | **Stats** | your name, health, action points, the state of the limbs, radiation, attributes, skills | effects, perks, general |
 | **Items** | the five lists, how many, weight, value, the picture of a thing, what you carry and what you can carry, your money | using, wearing and repairing |
-| **Data** | the world map with you on it, the place and the time | local map, quests, notes, radio, places on the map |
+| **Data** | the world map with you on it, the place and the time, the quests on your list with the objectives of the one whose row you are on, and the one you follow | local map, notes, radio, places on the map |
 
 Nothing is made up: a page without content says so. Your level and your experience, which the original has at the upper end of
 **Stats**, are missing, because nothing in this engine has a level yet.
@@ -34,6 +34,7 @@ Tried with Tale of Two Wastelands. No mod for the wrist computer was tried yet.
 | Another page | Page Up and Page Down | the shoulder buttons |
 | Along the pages of the body, in **Status** | the arrows | the directions |
 | Another section | the words at the lower end | the same |
+| Follow a quest | choose its row on the page **Quests** | the same |
 | Drop a thing (`input.bind.menu.drop`) | Q, or the right mouse button | the left trigger |
 
 All of it works with the mouse alone, with the keys alone and with a controller alone. The settings
@@ -47,6 +48,11 @@ All of it works with the mouse alone, with the keys alone and with a controller 
 - **What stands beside a list** is about the row that you are on. A text that is too long for its place gets smaller letters, so there
   is nothing to scroll.
 - **A thing that you drop** lies at your feet, and is gone from the list.
+- **The page of the quests** lists the quests on your list, the running ones first, and the done and failed ones dark in our own
+  pages. Beside the list stand the objectives of the quest whose row you are on, the open ones at the top and the done ones at the
+  bottom. One quest is followed: choose its row, by a click or a key, and it is kept in the save, for each player on his own. A save
+  from before is still read.
+- **A new objective** of a quest gives a message on the display, and so does a quest that is completed.
 - **The world map** is the picture that the file of the land names, and the mark is where you are. A land without a map of its own shows
   that of the land that its record names, and in a house you see the last one.
 - **The light** is the lamp that the files of the game have for the device. It is where you look from, and only you see it.
@@ -56,13 +62,19 @@ All of it works with the mouse alone, with the keys alone and with a controller 
 
 ## What it costs
 
-Closed, nothing: no box of it is there, and nobody asks what you carry. The light costs what one lamp without a shadow costs.
+Closed, nothing: no box of it is there, and nobody asks what you carry. While it is open, a page is made anew only when something it
+shows changes. The light costs what one lamp without a shadow costs.
 
 ## Limits and known faults
 
 - What nobody can use yet says so when you try.
 - The money is counted, but caps are no row of the list, as in the original.
 - Others who play with you do not see your light.
+- How the followed quest is marked and the done and failed ones are darkened in the file of your game is not known yet: that is a
+  hypothesis, with the request `menu-quest-marks`. In our own pages the followed one has a mark beside its name, the done and
+  failed ones are quiet, and so are the objectives that are done; in the file of the game nothing reads that yet. The order of the
+  quests within the running ones and within the done ones is a hypothesis too, with the request `quest-list-order`.
+- The mark of the followed quest on the compass, and the jump to the map at its target, are not built yet.
 
 ## Where it lives
 

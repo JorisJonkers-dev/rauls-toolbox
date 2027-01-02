@@ -155,7 +155,14 @@ impl On<'_, '_> {
     /// The names of the pages, and the rows of each. A page that has pages of its own has their names above their rows.
     fn pages(&mut self) {
         let theme = self.menu.theme;
-        let (wide, _) = self.rows();
+        let (mut wide, mut room) = self.rows();
+        // When a page lists the objectives of a quest beside its quests, the two share the room, also where it is
+        // little: claim C28 of `specs/menus/wrist-computer.md`.
+        if self.part("list objectives").is_some() {
+            let total = self.page.wide - self.page.side - self.left;
+            wide = 0.52 * total;
+            room = Some(total - wide - 60.0);
+        }
         let top = self.top();
         let first = top + NAME + 14.0;
         let parts = self.menu.tree.parts();
@@ -181,7 +188,14 @@ impl On<'_, '_> {
                     let first = first + (NAME + 14.0) * (depth - 1.0).max(0.0);
                     // It ends where a line ends, so none is cut there.
                     let high = modern::ROW * ((self.end() - first) / modern::ROW).floor();
-                    let rect = Page::at(self.left, first, wide, high);
+                    // The objectives stand beside the list of the quests, where what is said about the row with the
+                    // focus would stand: claim C28.
+                    let (left, wide) = if part.id.as_str() == "list objectives" {
+                        (self.left + wide + 60.0, room.unwrap_or(wide))
+                    } else {
+                        (self.left, wide)
+                    };
+                    let rect = Page::at(left, first, wide, high);
                     let letters = Letters {
                         lines: 0,
                         ..modern::letters(theme, 24.0)
@@ -192,6 +206,30 @@ impl On<'_, '_> {
                         gap: Some(0.0),
                     };
                     self.all.dress.insert(part.id.clone(), close);
+                    // One that is done or has failed is dark: claim C28. How dark a row looks is ours, as the mark
+                    // itself is: `[hypothesis]`, with the request `menu-quest-marks`.
+                    if part.id.as_str() == "list quests" {
+                        for row in self.inside("list quests") {
+                            let is_dark = row
+                                .facts
+                                .iter()
+                                .any(|[what, is]| what == "bright" && is == "no");
+                            if is_dark {
+                                let letters = Some(quiet(theme, 24.0));
+                                self.all.dress.insert(row.id, Dress { letters, gap: None });
+                            }
+                        }
+                    }
+                    // An objective that is done is dark as well: claim C28. In the file of the game nothing reads
+                    // that yet, so it is only in our own face.
+                    if part.id.as_str() == "list objectives" {
+                        for row in self.inside("list objectives") {
+                            if matches!(row.kind, Kind::Goal { done: true, .. }) {
+                                let letters = Some(quiet(theme, 24.0));
+                                self.all.dress.insert(row.id, Dress { letters, gap: None });
+                            }
+                        }
+                    }
                 }
                 _ => {}
             }
@@ -200,6 +238,10 @@ impl On<'_, '_> {
 
     /// What there is to say about the row with the focus.
     fn beside(&mut self) {
+        // When the objectives of the quest with the focus stand at the right, this has no room there: claim C28.
+        if self.part("list objectives").is_some() {
+            return;
+        }
         let theme = self.menu.theme;
         let (rows, room) = self.rows();
         let Some(room) = room else {

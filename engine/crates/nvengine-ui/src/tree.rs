@@ -162,7 +162,8 @@ pub struct Part {
 }
 
 impl Part {
-    /// Whether it can have the focus. A text cannot, and neither can what is off.
+    /// Whether it can have the focus. A text cannot, and neither can what is off. Whether a goal can is
+    /// asked of the tree, which knows what it stands in: [`UiTree::is_used`].
     #[must_use]
     pub const fn is_used(&self) -> bool {
         !self.off
@@ -383,6 +384,22 @@ impl UiTree {
             Kind::Tabs { shown, .. } => outer.children.get(shown) == Some(&inner),
             _ => true,
         }
+    }
+
+    /// Whether the part at `at` can have the focus. A goal can when it stands in a list: a list scrolls, so
+    /// the directions alone reach every goal and move the list, and what has the focus is seen. In anything
+    /// else a goal cannot: what is not in a list does not scroll, so a goal that has no room would have the
+    /// focus without being seen.
+    #[must_use]
+    pub fn is_used(&self, at: usize) -> bool {
+        let part = &self.parts[at];
+        if let Kind::Goal { .. } = part.kind {
+            let in_a_list = part
+                .parent
+                .is_some_and(|parent| matches!(self.parts[parent].kind, Kind::List { .. }));
+            return !part.off && in_a_list;
+        }
+        part.is_used()
     }
 }
 

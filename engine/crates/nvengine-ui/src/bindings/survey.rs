@@ -238,6 +238,16 @@ fn somebody(texts: &Texts) -> Known {
         condition: Some(100),
         picture: None,
     };
+    let quest = wrist::Quest {
+        key: "1".to_owned(),
+        name: name(),
+        is_bright: true,
+        is_followed: true,
+        objectives: vec![wrist::Objective {
+            text: name(),
+            is_done: false,
+        }],
+    };
     Known {
         name: Some(name()),
         place: Some(name()),
@@ -262,6 +272,7 @@ fn somebody(texts: &Texts) -> Known {
         attributes: vec![figure("1")],
         skills: vec![figure("2")],
         things: vec![thing],
+        quests: vec![quest],
         map: None,
     }
 }

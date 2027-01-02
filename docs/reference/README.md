@@ -18,11 +18,11 @@ Every documented function of the game and of the script extenders, with its name
 | [Actors, their values, perks, factions, AI](actors.md), [page 2](actors-2.md) | 598 | 117 | 0 |
 | [References, cells, worldspaces, movement](world.md) | 324 | 71 | 11 |
 | [Weapons, armour, ammunition, projectiles](combat.md) | 308 | 16 | 0 |
-| [Effects, quests, dialogue](quests.md) | 144 | 38 | 8 |
+| [Effects, quests, dialogue](quests.md) | 144 | 38 | 9 |
 | [Sound, music, radio](sound.md) | 76 | 4 | 0 |
 | [Weather, light, water, textures, grass](scenery.md) | 177 | 62 | 57 |
 | [Not sorted on the wiki](unsorted.md) | 347 | 17 | 2 |
-| **All** | 3169 | 503 | 83 |
+| **All** | 3169 | 503 | 84 |
 
 "Described" counts the functions that have a row: we know what they take and what they return. "Work" counts those of them that have code behind them. The others give the error `NoBody` when a script or a mod calls them.
 
@@ -38,7 +38,7 @@ Today a mod is written in Rust, and [code mods](../features/code-mods.md) says w
 | Parameters | The name and the kind of each value ([kinds of values](../../crates/nvdata-script/README.md#kinds-of-values)). When a language writes the name in another way, that stands behind it. For a form it says which kind of form, if the page does |
 | Returns | The kind of the result. A code mod gets it at once from a function that reads. From one that writes it gets a ticket, and the result comes with a later tick |
 | Permission | What a code mod asks for in its manifest to call the function, and the player agrees to. A script of a plugin needs none |
-| Works | Whether there is code behind the function, and since which version of the table. This is version 1. For a compiled script of a plugin that is not enough: it calls a function by a number, and does not reach [a row without that number](../../crates/nvdata-script/README.md#a-row-without-an-opcode) |
+| Works | Whether there is code behind the function, and since which version of the table. This is version 2. For a compiled script of a plugin that is not enough: it calls a function by a number, and does not reach [a row without that number](../../crates/nvdata-script/README.md#a-row-without-an-opcode) |
 | From | The game or the extenders that have the function, and the public page that our description comes from |
 
 ## The names

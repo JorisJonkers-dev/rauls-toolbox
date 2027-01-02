@@ -154,6 +154,13 @@ pub struct WithThing {
     pub does: Does,
 }
 
+/// The player wants to follow the quest with this key.
+#[derive(Message, Debug, Clone, PartialEq, Eq)]
+pub struct WithQuest {
+    /// The key that whoever fills [`Known::quests`] gave it.
+    pub key: String,
+}
+
 /// What a player does with a thing in the list.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Does {
@@ -217,6 +224,7 @@ pub fn follow(
     game: Option<Res<'_, RunningGame>>,
     mut wrist: ResMut<'_, Wrist>,
     mut wants: MessageWriter<'_, WithThing>,
+    mut follows: MessageWriter<'_, WithQuest>,
 ) {
     if wrist.open.is_none() {
         answers.clear();
@@ -231,6 +239,9 @@ pub fn follow(
             Some(Wish::Use(key)) => {
                 let does = Does::Use;
                 wants.write(WithThing { key, does });
+            }
+            Some(Wish::Follow(key)) => {
+                follows.write(WithQuest { key });
             }
             None => {}
         }

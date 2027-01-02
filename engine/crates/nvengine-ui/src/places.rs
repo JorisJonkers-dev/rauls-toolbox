@@ -273,7 +273,7 @@ impl Places {
 /// The parts that can have the focus now, in the order of reading.
 pub fn usable(tree: &UiTree) -> impl Iterator<Item = usize> {
     let parts = tree.parts().iter().enumerate();
-    parts.filter_map(|(at, part)| (part.is_used() && tree.is_shown(at)).then_some(at))
+    parts.filter_map(|(at, _)| (tree.is_used(at) && tree.is_shown(at)).then_some(at))
 }
 
 /// How far one rectangle is from another that lies to the right of it, or nothing when it does not. A

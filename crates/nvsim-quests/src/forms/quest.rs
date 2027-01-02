@@ -43,6 +43,9 @@ pub struct Quest {
     pub marks: Marks,
     /// From 0 to 255: whose lines are said first.
     pub priority: u8,
+    /// The delay of its script in seconds. 0 means the default: claim C17 of
+    /// `specs/script/language-script-types-and-blocks.md`.
+    pub delay: f32,
     /// What has to hold for a line of the quest to be said: claim C28 of `specs/dialogue/conditions-and-topics.md`.
     pub conditions: Vec<Condition>,
     /// Its stages by number.
@@ -102,22 +105,12 @@ impl Form for Quest {
     /// The subrecords of a stage, an entry, an objective and a target follow the one that begins it. That is how the
     /// public description of the record lists them.
     fn from_record(record: &FormRecord<'_>) -> Result<Self, FormError> {
-        let data = record.value(DATA)?;
-        let marks = data.as_ref().map_or(0, |data| flags(data.field("flags")));
-        let own = [
-            (STARTS, Mark::Running),
-            (STARTS, Mark::StartsAtReset),
-            (REPEATS_TOPICS, Mark::RepeatsTopics),
-            (REPEATS_STAGES, Mark::RepeatsStages),
-        ];
-        let own = own.into_iter().filter(|(bit, _)| marks & bit != 0);
-        let priority = data
-            .as_ref()
-            .map_or(0, |data| flags(data.field("priority")));
+        let (marks, priority, delay) = head(record)?;
         let mut quest = Self {
             name: Text::of(record, NAME)?,
-            marks: own.map(|(_, mark)| mark).collect(),
-            priority: u8::try_from(priority).unwrap_or(u8::MAX),
+            marks,
+            priority,
+            delay,
             ..Self::default()
         };
         let mut part = Part::Head;
@@ -237,10 +230,41 @@ fn number<T: TryFrom<i64>>(name: [u8; 4], value: &Value) -> Result<T, FormError>
     number.ok_or_else(|| wrong(name, "holds a number that is too large"))
 }
 
+/// The marks, the priority and the delay of the script that the subrecord DATA gives. A delay of 0 means the
+/// default: claim C17 of `specs/script/language-script-types-and-blocks.md`.
+fn head(record: &FormRecord<'_>) -> Result<(Marks, u8, f32), FormError> {
+    let data = record.value(DATA)?;
+    let marks = data.as_ref().map_or(0, |data| flags(data.field("flags")));
+    let own = [
+        (STARTS, Mark::Running),
+        (STARTS, Mark::StartsAtReset),
+        (REPEATS_TOPICS, Mark::RepeatsTopics),
+        (REPEATS_STAGES, Mark::RepeatsStages),
+    ];
+    let own = own.into_iter().filter(|(bit, _)| marks & bit != 0);
+    let priority = data
+        .as_ref()
+        .map_or(0, |data| flags(data.field("priority")));
+    let delay = data
+        .as_ref()
+        .map_or(0.0, |data| seconds(data.field("quest_delay")));
+    let marks = own.map(|(_, mark)| mark).collect();
+    let priority = u8::try_from(priority).unwrap_or(u8::MAX);
+    Ok((marks, priority, delay))
+}
+
 fn flags(value: Option<&Value>) -> u64 {
     match value {
         Some(Value::Flags { value, .. } | Value::Unsigned(value)) => *value,
         _ => 0,
+    }
+}
+
+/// A number of seconds in a record. One that is not there or not a number is 0, which means the default.
+fn seconds(value: Option<&Value>) -> f32 {
+    match value {
+        Some(Value::Float32(number)) => *number,
+        _ => 0.0,
     }
 }
 
@@ -281,7 +305,8 @@ mod tests {
     fn a_record_gives_its_stages_entries_objectives_and_targets() {
         let record = bare(*b"QUST", QUEST)
             .sub(b"FULL", b"made up\0")
-            .sub(b"DATA", &[1 | 8, 60, 0, 0, 0, 0, 0, 0])
+            // The delay of 2.5 seconds follows the flags, the priority and two unused bytes.
+            .sub(b"DATA", &[1 | 8, 60, 0, 0, 0, 0, 0x20, 0x40])
             .sub(b"CTDA", &says(true))
             .sub(b"INDX", &10_i16.to_le_bytes())
             .sub(b"QSDT", &[0]);
@@ -305,6 +330,7 @@ mod tests {
         let marks = [Mark::Running, Mark::StartsAtReset, Mark::RepeatsStages];
         assert_eq!(quest.marks, marks.into_iter().collect());
         assert_eq!((quest.priority, quest.conditions.len()), (60, 1));
+        assert_eq!(quest.delay, 2.5);
         let [first, second] = &quest.stages[&10][..] else {
             panic!("two entries");
         };

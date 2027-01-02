@@ -10,9 +10,11 @@ use nvdata_resolve::FormId;
 use nvsim_conditions::{Question, Reach, Unanswered};
 use nvsim_core::Change;
 use nvsim_quests::stores::progress::{QUESTS, progress};
-use nvsim_quests::{Around, Mark, ObjectiveMark, Progress, Quests, QuestsSection, Script};
+use nvsim_quests::{
+    Around, Mark, ObjectiveMark, Progress, QuestScripts, Quests, QuestsSection, Script,
+};
 use nvsim_script::stores::globals::GLOBALS;
-use nvsim_script::{FunctionTable, run_once};
+use nvsim_script::{FunctionTable, Players, run_once, run_quest};
 
 use super::script::References;
 use crate::Parts;
@@ -63,6 +65,19 @@ impl Around for ByGame {
         let ran = run_once::<References>(change, &self.functions, owner, script.on, &players);
         ran.map_err(|stop| stop.to_string())
     }
+
+    fn ticks_per_second(&self, change: &Change<'_, crate::Event>) -> u32 {
+        nvsim_time::stores::rate::rate(change).per_second().get()
+    }
+
+    fn run_quest_script(
+        &self,
+        change: &mut Change<'_, crate::Event>,
+        quest: FormId,
+        players: &Players,
+    ) -> u32 {
+        run_quest::<References>(change, &self.functions, quest, players)
+    }
 }
 
 /// How far the quest is that a condition names first. One that no plugin has did not begin.
@@ -103,6 +118,12 @@ pub fn register(parts: &mut Parts) {
     parts.stores.push(nvsim_quests::stores::register);
     let quests = |given: Given<'_>| Some(Box::new(Quests(ByGame::of(given))) as Box<_>);
     parts.systems_from.push((Phase::Quests, quests));
+    // The scripts of the quests run in the phase of the scripts of the world, after them. There is no system when no
+    // quest names a script, and then the scripts of the world are there, because a quest script is a script.
+    let scripts = |given: Given<'_>| {
+        QuestScripts::of(ByGame::of(given), given.forms).map(|system| Box::new(system) as Box<_>)
+    };
+    parts.systems_from.push((Phase::Scripts, scripts));
     parts.answer([
         ("GetQuestRunning", 56, |change, question| {
             Ok(yes(named(change, question).is_running()))

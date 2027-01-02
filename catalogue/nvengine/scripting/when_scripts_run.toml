@@ -14,8 +14,8 @@ notes = "First version. [documented] specs/script/language-script-types-and-bloc
 [[item]]
 id = "quest_delay"
 title = "Run the script of a quest every few seconds"
-status = "missing"
-notes = "First version. [documented] specs/script/language-script-types-and-blocks.md C16, C17."
+status = "partial"
+notes = "First version. [documented] specs/script/language-script-types-and-blocks.md C16, C17. Built: the GameMode block of a quest whose record names a script runs once in its delay while the quest runs, in the phase of the scripts, whether anybody is near or not, and not while the world rests. The delay lies in the record of the quest, and play can change it with SetQuestDelay, whose row is built; GetQuestDelay has no row. Missing: the exact timing of the first run and after a stop or a rest, what a negative delay does, and the order of the scripts of several quests in one tick, which are a [hypothesis]: the request observation:quest-script-delay."
 
 [[item]]
 id = "on_events"

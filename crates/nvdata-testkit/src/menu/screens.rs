@@ -627,10 +627,20 @@ fn word_and_number(name: &str, x: i32, y: i32) -> Part {
 
 /// A window for a list.
 fn shelf(name: &str, hand: Hand) -> Part {
+    shelf_on(name, if hand == Hand::Right { 560 } else { 40 })
+}
+
+/// A window for a list, on the side that this hand does not take: where the objectives of a quest stand beside the list
+/// of the quests (claim C28 of `specs/menus/wrist-computer.md`).
+fn shelf_beside(name: &str, hand: Hand) -> Part {
+    shelf_on(name, if hand == Hand::Right { 40 } else { 560 })
+}
+
+fn shelf_on(name: &str, x: i32) -> Part {
     Part::called("rect", name)
         .with("locus", "&true;")
         .with("clipwindow", "&true;")
-        .with("x", if hand == Hand::Right { 560 } else { 40 })
+        .with("x", x)
         .with("y", 120)
         .with("width", 400)
         .with("height", 480)
@@ -936,6 +946,7 @@ fn wrist_data(hand: Hand) -> MadeUpMenu {
         text_of_a_row("here", 3).with("x", 460).with("y", 540),
         text_of_a_row("place", 3).with("x", 300).with("y", 20),
         shelf("lines", hand),
+        shelf_beside("lines beside", hand),
     ];
     let mut binding = slate_binding("menus/made up/made_up_world.xml");
     binding += NAMES_BESIDE;
@@ -959,7 +970,32 @@ needed = false
 sets = { text = "string", pulls = { across = "/slate/window/map/_right", down = "/slate/window/map/_down", middle = [400, 200], whole = [1024, 1024] } }
 
 [[list]]
-part = "list *"
+part = "list local-map"
+into = "slate/lines"
+rows.any = { template = "row", sets = { text = "label/string" } }
+
+[[list]]
+part = "list world-map"
+into = "slate/lines"
+rows.any = { template = "row", sets = { text = "label/string" } }
+
+[[list]]
+part = "list quests"
+into = "slate/lines"
+rows.any = { template = "row", sets = { text = "label/string" } }
+
+[[list]]
+part = "list objectives"
+into = "slate/lines beside"
+rows.any = { template = "row", sets = { text = "label/string" } }
+
+[[list]]
+part = "list notes"
+into = "slate/lines"
+rows.any = { template = "row", sets = { text = "label/string" } }
+
+[[list]]
+part = "list radio"
 into = "slate/lines"
 rows.any = { template = "row", sets = { text = "label/string" } }
 

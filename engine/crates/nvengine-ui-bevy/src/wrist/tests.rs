@@ -14,7 +14,7 @@ use nvengine_loop::LoopPlugins;
 use nvengine_settings::SettingsPlugins;
 use nvengine_testkit::MadeUpWorld;
 use nvengine_testkit::places::Hills;
-use nvengine_ui::screens::wrist::{List, Thing};
+use nvengine_ui::screens::wrist::{List, Objective, Quest, Thing};
 use nvengine_ui::{Direction, Places, PlainText, PlayerId, Shown, Theme, UiRenderer};
 
 use super::*;
@@ -134,6 +134,12 @@ impl Player {
     fn wants(&mut self) -> Vec<(String, Does)> {
         self.hears();
         std::mem::take(&mut self.wanted)
+    }
+
+    /// Takes the quests it wants now: a message is only there for two frames.
+    fn hears_quests(&mut self) -> Vec<String> {
+        let mut wants = self.app.world_mut().resource_mut::<Messages<WithQuest>>();
+        wants.drain().map(|want| want.key).collect()
     }
 }
 
@@ -285,4 +291,51 @@ fn it_opens_neither_without_a_game_nor_over_another_menu_and_closes_with_the_gam
         ("", false)
     );
     assert_eq!(player.key(KeyCode::Tab), "");
+}
+
+/// Somebody with one made-up quest on his list.
+fn with_a_quest() -> Known {
+    let quest = Quest {
+        key: "1".to_owned(),
+        name: "Find the bell".to_owned(),
+        is_bright: true,
+        is_followed: false,
+        objectives: vec![Objective {
+            text: "Ring the bell".to_owned(),
+            is_done: false,
+        }],
+    };
+    Known {
+        quests: vec![quest],
+        ..Known::default()
+    }
+}
+
+#[test]
+fn a_quest_is_followed_by_a_click_and_the_mark_goes_with_the_knowledge() {
+    let mut player = Player::new();
+    player.key(KeyCode::Tab);
+    player.uses("section data");
+    player.wrist().known = with_a_quest();
+    player.app.update();
+    // To the page of the quests.
+    for _ in 0..2 {
+        player.app.world_mut().resource_mut::<Menus>().0.turn(true);
+        player.app.update();
+    }
+    // Onto the row of the quest: the objectives of it come with the focus.
+    player.goes_to("quest 1");
+    let seen = player.sees();
+    assert!(seen.contains("Find the bell"), "{seen}");
+    assert!(seen.contains("Ring the bell"), "{seen}");
+    // A click on the row is the wish to follow the quest.
+    player.app.world_mut().resource_mut::<Menus>().0.activate();
+    player.app.update();
+    player.app.update();
+    assert_eq!(player.hears_quests(), ["1".to_owned()]);
+    // When the knowledge says it is followed, the mark goes with it.
+    player.wrist().known.quests[0].is_followed = true;
+    player.app.update();
+    let seen = player.sees();
+    assert!(seen.contains("[Find the bell] *"), "{seen}");
 }

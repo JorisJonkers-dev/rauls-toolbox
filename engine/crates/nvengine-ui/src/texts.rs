@@ -601,6 +601,12 @@ pub fn short(name: &str) -> String {
     format!("{}\u{2026}", start.trim_end())
 }
 
+/// A text that is read on, not a name within a line: the words with one space between them, and nothing cut off.
+/// What is long breaks into lines where it is shown.
+pub fn whole(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

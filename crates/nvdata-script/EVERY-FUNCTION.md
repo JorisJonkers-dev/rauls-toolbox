@@ -12,7 +12,7 @@ A function with several origins counts for each of them, and once under **All**.
 
 | Origin | Id | Functions | With a row | With a body | Page wanted |
 | --- | --- | ---: | ---: | ---: | ---: |
-| The game | `vanilla` | 399 | 270 | 16 | 393 |
+| The game | `vanilla` | 399 | 270 | 17 | 393 |
 | JIP LN NVSE | `jip-ln` | 1050 | 72 | 47 | 0 |
 | xNVSE | `xnvse` | 602 | 132 | 0 | 0 |
 | JohnnyGuitar NVSE | `johnnyguitar` | 359 | 24 | 18 | 0 |
@@ -36,7 +36,7 @@ A function with several origins counts for each of them, and once under **All**.
 | Climate Control NVSE | `climate-control` | 1 | 1 | 1 | 0 |
 | PostalOut NVSE | `postalout` | 1 | 0 | 0 | 0 |
 | lStewieAl's Tweaks | `tweaks` | 1 | 0 | 0 | 0 |
-| **All** | | 3169 | 503 | 83 | 393 |
+| **All** | | 3169 | 503 | 84 | 393 |
 
 | Order | Family | Functions | With a row | With a body | Page wanted |
 | ---: | --- | ---: | ---: | ---: | ---: |
@@ -50,7 +50,7 @@ A function with several origins counts for each of them, and once under **All**.
 | 8 | Actors, their values, perks, factions, AI | 598 | 117 | 0 | 190 |
 | 9 | References, cells, worldspaces, movement | 324 | 71 | 11 | 61 |
 | 10 | Weapons, armour, ammunition, projectiles | 308 | 16 | 0 | 12 |
-| 11 | Effects, quests, dialogue | 144 | 38 | 8 | 40 |
+| 11 | Effects, quests, dialogue | 144 | 38 | 9 | 40 |
 | 12 | Sound, music, radio | 76 | 4 | 0 | 3 |
 | 13 | Weather, light, water, textures, grass | 177 | 62 | 57 | 15 |
 | 14 | Not sorted on the wiki | 347 | 17 | 2 | 0 |
@@ -2648,7 +2648,7 @@ A function with several origins counts for each of them, and once under **All**.
 | `SetObjectiveDisplayed`, page wanted, [named here](https://geckwiki.com/index.php?title=Quest_and_Dialogue_Tutorial) | vanilla | body |
 | [`SetObjectiveNthTarget`](https://geckwiki.com/index.php?title=SetObjectiveNthTarget) | jip-ln | no row |
 | [`SetObjectiveText`](https://geckwiki.com/index.php?title=SetObjectiveText) | jip-ln | no row |
-| [`SetQuestDelay`](https://geckwiki.com/index.php?title=SetQuestDelay) | vanilla | row |
+| [`SetQuestDelay`](https://geckwiki.com/index.php?title=SetQuestDelay) | vanilla | body |
 | [`SetQuestFlag`](https://geckwiki.com/index.php?title=SetQuestFlag) | jip-ln | no row |
 | [`SetQuestItem`](https://geckwiki.com/index.php?title=SetQuestItem) | xnvse, fose | row |
 | `SetQuestObject`, page wanted, [named here](https://geckwiki.com/index.php?title=SetQuestItem) | vanilla | row |

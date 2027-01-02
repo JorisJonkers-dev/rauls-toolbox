@@ -68,6 +68,7 @@ pub fn somebody() -> Known {
                 ..thing("10 0", List::Aid, "Clean\nwater")
             },
         ],
+        quests: Vec::new(),
         map: Some(Map {
             picture: "interface\\made up\\sky.dds".to_owned(),
             at: [0.25, 0.5],
@@ -227,7 +228,10 @@ Old bell tower  10/19/2281, 08:05
 Old bell tower
   [Stats]    [Items]  Data";
     assert_eq!(world, expected);
-    for page in ["page local-map", "page quests", "page notes", "page radio"] {
+    // The page of the quests is there, but empty; the others are not built yet.
+    let quests = on(Section::Data, "page quests", &known);
+    assert!(quests.contains(ENGLISH.wrist.nothing), "{quests}");
+    for page in ["page local-map", "page notes", "page radio"] {
         let all = on(Section::Data, page, &known);
         assert!(all.contains(ENGLISH.not_built), "{page}: {all}");
     }
@@ -368,4 +372,271 @@ fn the_keys_for_pages_go_through_each_section_in_order_and_back() {
 fn a_weight_has_a_part_only_when_it_has_one() {
     let weights = [0.0, 0.05, 0.5, 12.0, 12.25, 250.0].map(in_one_place);
     assert_eq!(weights, ["0", "0.1", "0.5", "12", "12.2", "250"]);
+}
+
+/// A quest with a made-up name and made-up objectives.
+fn quest(
+    key: &str,
+    name: &str,
+    is_bright: bool,
+    is_followed: bool,
+    objectives: &[(&str, bool)],
+) -> Quest {
+    Quest {
+        key: key.to_owned(),
+        name: name.to_owned(),
+        is_bright,
+        is_followed,
+        objectives: objectives
+            .iter()
+            .map(|(text, is_done)| Objective {
+                text: (*text).to_owned(),
+                is_done: *is_done,
+            })
+            .collect(),
+    }
+}
+
+/// Somebody with these quests on his list.
+fn with_quests(quests: Vec<Quest>) -> Known {
+    Known {
+        quests,
+        ..somebody()
+    }
+}
+
+/// The section with this page and this row with the focus.
+fn on_focused(section: Section, page: &str, focus: &str, known: &Known) -> String {
+    let page = NodeId::from(page);
+    let focus = NodeId::from(focus);
+    let wrist = Wrist {
+        page: Some(&page),
+        focus: Some(&focus),
+        ..shown(section, known)
+    };
+    as_text(&menu(&ENGLISH, &wrist))
+}
+
+#[test]
+fn the_page_of_the_quests_with_no_quest_one_and_thirty() {
+    // No quest: the page says so in one line.
+    let known = somebody();
+    let all = on(Section::Data, "page quests", &known);
+    assert!(all.contains(ENGLISH.wrist.nothing), "{all}");
+
+    // One quest, with its objectives.
+    let known = with_quests(vec![quest(
+        "1",
+        "Find the bell",
+        true,
+        false,
+        &[("Ring the bell", false), ("Leave the tower", true)],
+    )]);
+    let all = on_focused(Section::Data, "page quests", "quest 1", &known);
+    assert!(all.contains("[Find the bell]"), "{all}");
+    assert!(all.contains("[ ] Ring the bell"), "{all}");
+    assert!(all.contains("[x] Leave the tower"), "{all}");
+
+    // Thirty quests: every one of them is a row.
+    let quests = (0..30)
+        .map(|at| quest(&at.to_string(), &format!("Quest {at}"), true, false, &[]))
+        .collect();
+    let known = with_quests(quests);
+    let all = on(Section::Data, "page quests", &known);
+    for at in 0..30 {
+        assert!(all.contains(&format!("[Quest {at}]")), "{all}");
+    }
+}
+
+#[test]
+fn the_running_quests_come_first_and_the_one_that_is_followed_is_marked() {
+    let known = with_quests(vec![
+        quest("1", "Done quest", false, false, &[]),
+        quest("2", "Running quest", true, false, &[]),
+        quest("3", "Failed quest", false, true, &[]),
+    ]);
+    let all = on(Section::Data, "page quests", &known);
+    // The running ones first, then the ones that are done or have failed, in their own order: claim C28.
+    let running = all.find("Running quest").unwrap();
+    let done = all.find("Done quest").unwrap();
+    let failed = all.find("Failed quest").unwrap();
+    assert!(running < done && done < failed, "{all}");
+    // A small box marks the one that is followed: claim C28. Ours is a note.
+    assert!(all.contains("[Failed quest] *"), "{all}");
+    assert!(!all.contains("[Running quest] *"), "{all}");
+}
+
+#[test]
+fn the_objectives_of_the_quest_with_the_focus_are_the_open_ones_first() {
+    let known = with_quests(vec![quest(
+        "1",
+        "Find the bell",
+        true,
+        false,
+        &[
+            ("Done first", true),
+            ("Open second", false),
+            ("Done third", true),
+            ("Open fourth", false),
+        ],
+    )]);
+    let all = on_focused(Section::Data, "page quests", "quest 1", &known);
+    // The open ones at the top, the done ones at the bottom, each in their own order: claim C28.
+    let first = all.find("Open second").unwrap();
+    let second = all.find("Open fourth").unwrap();
+    let third = all.find("Done first").unwrap();
+    let fourth = all.find("Done third").unwrap();
+    assert!(first < second && second < third && third < fourth, "{all}");
+    assert!(all.contains("[ ] Open second"), "{all}");
+    assert!(all.contains("[x] Done first"), "{all}");
+
+    // Another quest with the focus shows its own objectives.
+    let known = with_quests(vec![
+        quest(
+            "1",
+            "Find the bell",
+            true,
+            false,
+            &[("Ring the bell", false)],
+        ),
+        quest(
+            "2",
+            "Leave the tower",
+            true,
+            false,
+            &[("Open the door", false)],
+        ),
+    ]);
+    let all = on_focused(Section::Data, "page quests", "quest 2", &known);
+    assert!(all.contains("Open the door"), "{all}");
+    assert!(!all.contains("Ring the bell"), "{all}");
+}
+
+#[test]
+fn a_walk_over_the_page_with_the_directions_alone_reaches_every_quest() {
+    let quests = (0..30)
+        .map(|at| quest(&at.to_string(), &format!("Quest {at}"), true, false, &[]))
+        .collect();
+    let known = with_quests(quests);
+    // Few lines to a list, so that it scrolls.
+    let mut screen = Screen::with_lists_of(5);
+    screen.show(menu(&ENGLISH, &shown(Section::Data, &known)));
+    let mut steps = 0;
+    while screen.focus() != "page quests" {
+        screen.go(&[Right]);
+        steps += 1;
+        assert!(steps < 8, "{}", screen.sees());
+    }
+    let mut reached = Vec::new();
+    for _ in 0..30 {
+        screen.go(&[Down]);
+        let focus = screen.focus().to_owned();
+        assert!(focus.starts_with("quest "), "{focus}");
+        reached.push(focus);
+    }
+    reached.sort();
+    reached.dedup();
+    assert_eq!(reached.len(), 30, "{reached:?}");
+}
+
+#[test]
+fn a_long_objective_is_read_whole_and_stands_about_its_row() {
+    // Longer than the 40 letters to which a name within a line is cut.
+    let long = "Ring the bell of the old tower and leave it ringing behind you when you go down into the dark";
+    let known = with_quests(vec![quest(
+        "1",
+        "Find the bell",
+        true,
+        false,
+        &[(long, false)],
+    )]);
+    // The whole text stands in the list, not one cut short.
+    let all = on_focused(Section::Data, "page quests", "quest 1", &known);
+    assert!(all.contains(long), "{all}");
+    // With the directions alone the row is reached, and the same text stands about it.
+    let page = NodeId::from("page quests");
+    let focus = NodeId::from("quest 1");
+    let wrist = Wrist {
+        page: Some(&page),
+        focus: Some(&focus),
+        ..shown(Section::Data, &known)
+    };
+    let mut screen = Screen::with_lists_of(12);
+    screen.show(menu(&ENGLISH, &wrist));
+    let mut steps = 0;
+    while screen.focus() != "page quests" {
+        screen.go(&[Right]);
+        steps += 1;
+        assert!(steps < 8, "{}", screen.sees());
+    }
+    assert_eq!(screen.go(&[Down]), "quest 1");
+    assert!(!screen.sees().ends_with(long), "{}", screen.sees());
+    assert_eq!(screen.go(&[Down]), "goal 0");
+    assert!(screen.sees().ends_with(long), "{}", screen.sees());
+}
+
+#[test]
+fn a_walk_over_the_objectives_with_the_directions_alone_reaches_every_one() {
+    // More objectives than the list shows, so that it scrolls.
+    let objectives: Vec<_> = (0..12)
+        .map(|at| (format!("Objective {at}"), false))
+        .collect();
+    let objectives: Vec<(&str, bool)> = objectives
+        .iter()
+        .map(|(text, done)| (text.as_str(), *done))
+        .collect();
+    let known = with_quests(vec![quest("1", "Find the bell", true, false, &objectives)]);
+    let page = NodeId::from("page quests");
+    let focus = NodeId::from("quest 1");
+    let wrist = Wrist {
+        page: Some(&page),
+        focus: Some(&focus),
+        ..shown(Section::Data, &known)
+    };
+    let mut screen = Screen::with_lists_of(5);
+    screen.show(menu(&ENGLISH, &wrist));
+    let mut steps = 0;
+    while screen.focus() != "page quests" {
+        screen.go(&[Right]);
+        steps += 1;
+        assert!(steps < 8, "{}", screen.sees());
+    }
+    assert_eq!(screen.go(&[Down]), "quest 1");
+    let mut reached = Vec::new();
+    for _ in 0..40 {
+        screen.go(&[Down]);
+        let focus = screen.focus().to_owned();
+        if !focus.starts_with("goal ") {
+            break;
+        }
+        // Nobody uses a part without seeing it.
+        assert!(screen.sees().contains("> "), "{focus} is out of view");
+        if !reached.contains(&focus) {
+            reached.push(focus);
+        }
+        if reached.len() == 12 {
+            break;
+        }
+    }
+    reached.sort();
+    assert_eq!(reached.len(), 12, "{reached:?}");
+}
+
+#[test]
+fn pressing_a_quest_is_the_wish_to_follow_it() {
+    let known = with_quests(vec![quest("7", "Find the bell", true, false, &[])]);
+    let mut screen = Screen::with_lists_of(12);
+    screen.show(menu(&ENGLISH, &shown(Section::Data, &known)));
+    let mut steps = 0;
+    while screen.focus() != "page quests" {
+        screen.go(&[Right]);
+        steps += 1;
+        assert!(steps < 8, "{}", screen.sees());
+    }
+    screen.go(&[Down]);
+    assert_eq!(screen.focus(), "quest 7");
+    let wish = screen.press().iter().find_map(Wish::of);
+    assert_eq!(wish, Some(Wish::Follow("7".to_owned())));
+    assert_eq!(quest_of(&screen.focus().into()), Some("7"));
+    assert_eq!(quest_of(&"page quests".into()), None);
 }
