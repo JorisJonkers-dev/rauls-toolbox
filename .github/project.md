@@ -103,12 +103,10 @@ In the Project's workflows, switch on "Auto-add to project" for this repository.
 gh repo edit "$REPO" --enable-discussions
 ```
 
-Create one Discussion titled "Daily digest" in the Announcements category, in the web page.
-Then tell the workflow its number:
-
-```sh
-gh variable set DIGEST_DISCUSSION_NUMBER --repo "$REPO" --body "<number>"
-```
+That is all: the digest workflow finds the Discussion titled "Daily digest" in the category
+"Announcements" itself, and opens it when there is none. GitHub creates that category when
+Discussions are switched on, and only maintainers can open a Discussion in it. If the category
+was deleted, create it again with the format "Announcement".
 
 ## 6. Coordination issues
 

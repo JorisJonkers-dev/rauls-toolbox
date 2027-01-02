@@ -106,12 +106,13 @@ jobs:
       matrix:
         # Windows needs the most time to build and run the root tests, so they have three parts there. The engine draws in
         # software on macOS and Windows, one test after the other: 22 minutes of tests in all on macOS and 29 on Windows in
-        # the run of #944. So it has two parts on macOS and five on Windows, where one crate alone takes eight minutes.
+        # the run of #944. So it has two parts on Linux and macOS, and five on Windows, where one crate alone takes eight minutes.
         # packages.js weighs the crates that draw by their time.
         include:
           - { os: ubuntu-latest, slice: { workspace: root, part: 1, parts: 2 } }
           - { os: ubuntu-latest, slice: { workspace: root, part: 2, parts: 2 } }
-          - { os: ubuntu-latest, slice: { workspace: engine, part: 1, parts: 1 } }
+          - { os: ubuntu-latest, slice: { workspace: engine, part: 1, parts: 2 } }
+          - { os: ubuntu-latest, slice: { workspace: engine, part: 2, parts: 2 } }
           - { os: macos-latest, slice: { workspace: root, part: 1, parts: 2 } }
           - { os: macos-latest, slice: { workspace: root, part: 2, parts: 2 } }
           - { os: macos-latest, slice: { workspace: engine, part: 1, parts: 2 } }

@@ -5,9 +5,8 @@
 # calls none of those, so that exception is gone.
 #
 # Two exceptions stay until the workflows that need them are pinned (docs/ci.md, "Not carried
-# yet"): claims.yml, digest.yml, imports.yml and one step of pr.yml still name `actions/checkout@v5`,
-# `actions/github-script@v8` and `jdx/mise-action@v3` by a major tag. Pin them to a commit, as the
-# other workflows are, and delete these two lines.
+# yet"): imports.yml still names `actions/checkout@v5` and `jdx/mise-action@v3` by a major tag. Pin
+# them to a commit, as the other workflows are, and delete these two lines.
 rules:
   unpinned-uses:
     config:

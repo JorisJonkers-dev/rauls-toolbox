@@ -150,9 +150,9 @@ Measured again on 25 December 2026, with the jobs as #351 divided them:
 The slowest of the three queue runs waited: its last macOS job started after 9 min 34 s, because two other groups held
 the macOS runners. One group takes three of them.
 
-The merge queue waits for the root tests on Windows. In three runs on 25 December (#398, #401, #403) their first part
-took 16 min 19 s, 20 min 34 s and 20 min 6 s, and no job of another system more than 13 min 25 s. So Windows has three
-parts since #409.
+On 25 December the merge queue waited for the root tests on Windows: in three runs that day (#398, #401, #403) their
+first part took 16 min 19 s, 20 min 34 s and 20 min 6 s, and no job of another system more than 13 min 25 s. So Windows
+has three parts since #409.
 
 The window (#438), code mods (#442) and the renderer (#449) made it slower again that day. Six runs that started between
 14:52 and 15:50 UTC, before the changes of #463 (51802701328, 51806687072, 51806970640, 51809355287, 51809699788,
@@ -218,6 +218,32 @@ A run then asked for four macOS machines, two of them for the root tests. One ma
 estimate from the times above, the last macOS job of a single group ends after 6 minutes with four machines and after 10
 with three. With five groups at once it is 20 minutes against 22. Since 2 January 2027 it asks for five: the engine, which
 draws now, took 28 minutes on one ([every part asks for the same features](#every-part-asks-for-the-same-features)).
+
+Measured again on 2 January 2027, with `gh run view` on three runs of the merge queue; each number is the time of the
+job:
+
+| | #945 (run begun 05:37 UTC) | #944 (05:49) | #948 (07:22) |
+| --- | --- | --- | --- |
+| The whole run | 51 min 47 s | 30 min 56 s | 17 min 0 s |
+| Windows, engine, longest of five parts | 51:34 | 29:25 | 10:52 |
+| Windows, root, longest of three parts | 14:32 | 22:34 | 15:45 |
+| macOS, engine | 29:14 (one part) | 28:15 (one part) | 16:50 (longest of two) |
+| macOS, root, longest of two parts | 19:42 | 19:46 | 14:04 |
+| Linux, engine | 19:02 | 16:32 | 15:44 |
+| Linux, root, longest of two parts | 14:06 | 9:52 | 10:52 |
+
+#944 keeps the caches good for longer than a week, and #948 lets every part of the engine ask for the same features, so
+that no part builds Bevy again; #948 also gives macOS a second part. The longest job of a pull request was 27:25 in #944
+and 17:04 in #948. The Linux engine job was the longest one of a pull request and the one that differed most: 17 min in
+#948, 31 min in #950 and 38 min in #949. Of the 31 minutes of #950 the build took 3 and the tests 27 1/2, because the
+tests that draw take turns and the processor draws for them: `nvengine-render-wgpu` 8 min, `nvengine-wgpu-preview` 5,
+`nvengine-wgpu-water` and `nvengine-app` 4 each. So this job has three parts in a pull request and two in the merge
+queue, dealt out by the same weights as on Windows. With three parts the longest took 14 min 8 s in #951, and the others
+8 min and 7 min 27 s.
+
+The aim of the plan, two minutes for the unit tests of a pull request, is not reached for a change that touches the
+engine: the tests that draw are what is left. A change that touches no crate is done in a few minutes (the fast path of
+#76).
 
 Three things followed from the first measurement:
 
@@ -624,7 +650,7 @@ files lands.
 | --- | --- |
 | Test levels T3 and T4 in `nightly.yml` | Registered self-hosted runners; the two jobs are comments |
 | The clone check in the Guard job | The fingerprint artifact (phase 11) |
-| `digest.yml` and `imports.yml` | Their variables, and for the digest its Discussion ([#44](https://github.com/JorisJonkers-dev/rauls-toolbox/issues/44)); every run so far was skipped |
+| `imports.yml` | Its variable (`IMPORTS_ENABLED`); every run so far was skipped |
 | The programs of a release: `packages.yml`, which `release.yml` starts | The file itself ([releases](features/releases.md)) and the owner's test of a local build; the legal review is done ([ADR 0063](adr/0063-the-legal-review-is-done.md)) |
 
 ## Not carried yet
@@ -640,7 +666,7 @@ before it can run.
 | Resource-limit run (`prlimit --as=536870912`, `task limits` of loot-rs) | Ran the resource-limit test binaries one at a time under a 512 MiB address-space limit, so that a regression fails instead of swapping | A Linux-only nightly job that builds the test binaries with `--no-run`, finds them with `--message-format=json` and runs each under `prlimit --as=536870912 -- <binary> --test-threads=1`. The binaries are `crates/loot-cli/tests/limits.rs`, `crates/loot-core/tests/limits_sort.rs` and `crates/loot-api/tests/limits_exe.rs`; each is in a different package, so the job names them by `--test` and package. `docs/components/loot/RESOURCE-LIMITS.md` describes the limits. |
 | Fork branch sync (`upstream-sync.yml` of ttwright-rs) | Fast-forwarded an `upstream` branch to the SulfurNitride installer and opened a tracking issue | `contents: write` and `issues: write`, and a branch that this repository does not have. `cargo xtask upstream fetch` and the daily upstream digest (`digest.yml`) cover the reading side. |
 | Timed fuzz run of `scripts/loot/fuzz-run.sh`, and the oracle (`oracle-trigger.yml`) | A fixed-time run of each fuzz target with the committed seeds; the differential test against libloot on a private runner | The nightly run already fuzzes each target for 60 seconds. The oracle needs a registered private runner and libloot from crates.io (`docs/components/loot/runbooks/private-oracle-runner.md`). |
-| Pinned first-party actions | `digest.yml`, `imports.yml` and one step of `pr.yml` name `actions/checkout@v5`, `actions/github-script@v8` and `jdx/mise-action@v3` by a major tag | A commit pin for each, as every other workflow has; then the two exceptions in `.github/zizmor.yml` go. `zizmor` has since run (see the act section above): it reports the two dangerous triggers. |
+| Pinned first-party actions | `digest.yml` named `actions/checkout@v5` and `actions/github-script@v8`, and one step of `pr.yml` named `actions/github-script@v8`, by a major tag; all three are pinned to a commit now, at the pins every other workflow uses. `imports.yml` still names `actions/checkout@v5` and `jdx/mise-action@v3` by a major tag | A commit pin for the two of `imports.yml`. The repository pins `actions/checkout` at v7.0.1 and `jdx/mise-action` at v5.6.0, and no pin of the same major (v5, v3) exists here to take, so pinning them means moving `imports.yml` to those majors: a change of its own. The two exceptions in `.github/zizmor.yml` stay until then. `zizmor` has since run (see the act section above): it reports the two dangerous triggers. |
 
 ## To prove on GitHub
 
