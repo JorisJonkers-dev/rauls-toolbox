@@ -29,14 +29,15 @@ function namedPackages(filter) {
 
 // Crates whose tests draw, with their time on Windows as a weight. The unit is that of the program counts of the other
 // crates: one test program of an ordinary crate is about 5 s with its build, so the weight is the seconds divided by 5,
-// rounded. From a run of the merge queue on 30 December 2026.
+// rounded. From a run of the merge queue on 2 January 2027.
 const DRAWN = new Map([
-  ['nvengine-wgpu-water', 180],
-  ['nvengine-wgpu-preview', 165],
-  ['nvengine-app', 125],
-  ['nvengine-render-wgpu', 125],
+  ['nvengine-wgpu-water', 260],
+  ['nvengine-wgpu-preview', 170],
+  ['nvengine-render-wgpu', 140],
+  ['nvengine-app', 105],
   ['nvengine-wgpu-screen', 100],
   ['nvengine-ui-bevy', 60],
+  ['nvengine-wgpu-plants', 20],
 ]);
 
 /** How long the tests of a package take, in units of one test program of an ordinary crate with its build. */

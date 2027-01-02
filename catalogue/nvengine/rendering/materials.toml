@@ -16,8 +16,8 @@ evidence = ["engine/crates/nvengine-render-wgpu/tests/picture.rs#fn each_thing",
 id = "transparency"
 title = "Draws cut-out and see-through surfaces such as fences, leaves and glass"
 status = "partial"
-notes = "Original: a texture set can ask for blending or for cutting out [documented] GECK Wiki, GetTextureSetFlag. Built: cut-out surfaces, seen as a fence with holes; glass, light that is added, painted shadows, and surfaces that are cut and mixed, each by the numbers of its file; an alpha of the whole part and one that changes with the angle (specs/nif/surfaces.md). Missing: the order that a file asks for, decals, and a comparison with the original. Needs: rendering.materials.colour_and_shape_maps."
-evidence = ["engine/crates/nvengine-render-wgpu/tests/picture.rs#fn each_thing", "engine/crates/nvengine-assets/src/convert/nif.rs#fn alpha_is_cut_where_it_is_tested_and_mixed_where_it_is_not", "engine/crates/nvengine-render-wgpu/tests/picture/surfaces.rs#pub fn mixing"]
+notes = "Original: a texture set can ask for blending or for cutting out [documented] GECK Wiki, GetTextureSetFlag. Built: cut-out surfaces, seen as a fence with holes; glass, light that is added, painted shadows, and surfaces that are cut and mixed, each by the numbers of its file; an alpha of the whole part and one that changes with the angle (specs/nif/surfaces.md). Missing: the order that a file asks for, and a comparison with the original. Decals have their own row, rendering.decals.marks_in_models. Needs: rendering.materials.colour_and_shape_maps."
+evidence = ["engine/crates/nvengine-render-wgpu/tests/picture.rs#fn each_thing", "engine/crates/nvengine-assets/src/convert/nif.rs#fn alpha_is_cut_where_it_is_tested_and_mixed_where_it_is_not", "engine/crates/nvengine-render-wgpu/tests/picture/surfaces.rs#pub fn mixing", "engine/crates/nvengine-render-wgpu/tests/picture/surfaces.rs#pub fn decals"]
 
 [[item]]
 id = "vertex_colours"

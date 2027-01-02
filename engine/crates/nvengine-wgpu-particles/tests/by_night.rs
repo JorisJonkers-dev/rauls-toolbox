@@ -48,7 +48,7 @@ use nvengine_world::axes::to_plugin;
 use nvsim_world::Space;
 
 fn main() -> ExitCode {
-    let name = "by_night::fire_and_lamps_keep_their_colour_and_nothing_else_does";
+    let name = "drawn::fire_and_lamps_keep_their_colour_by_night_and_nothing_else_does";
     alone::main(name, by_night)
 }
 

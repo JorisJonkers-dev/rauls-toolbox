@@ -33,7 +33,12 @@ const HIGH: Vec3 = Vec3::new(0.0, 300.0, 0.0);
 
 /// All checks share one engine, because most of the time goes to its shaders.
 pub fn drawn() {
-    let mut air = Air(MadeUp::new(SIZE, &Street, looks));
+    // This test reads the times of the passes, so it asks for them as a tool does.
+    let with_times = |app: &mut bevy::app::App| {
+        looks(app);
+        app.add_plugins(nvengine_wgpu_screen::PassTimesPlugin);
+    };
+    let mut air = Air(MadeUp::new(SIZE, &Street, with_times));
     air.0.at(15, 0);
     let stands = *air.0.app.world().resource::<CameraState>();
     air.look(HIGH, Quat::IDENTITY);

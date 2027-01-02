@@ -4841,6 +4841,7 @@ dependencies = [
  "nvengine-app",
  "nvengine-assets",
  "nvengine-input",
+ "nvengine-looks",
  "nvengine-loop",
  "nvengine-render-wgpu",
  "nvengine-settings",
@@ -5004,6 +5005,7 @@ dependencies = [
  "nvengine-wgpu-seam",
  "nvengine-world",
  "nvsim-core",
+ "tracing",
 ]
 
 [[package]]

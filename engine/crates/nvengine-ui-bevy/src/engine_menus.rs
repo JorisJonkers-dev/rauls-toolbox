@@ -19,6 +19,7 @@ use bevy::ecs::message::{MessageReader, MessageWriter};
 use bevy::ecs::resource::Resource;
 use bevy::ecs::system::{Local, Res, ResMut};
 use bevy::time::{Real, Time};
+use nvengine_looks::Costs;
 use nvengine_loop::RunningGame;
 use nvengine_settings::Settings;
 use nvengine_ui::looks::UNSAID;
@@ -207,6 +208,7 @@ pub struct Page {
 /// Follows what the player did in the menus of the engine, and shows there what is other than before.
 #[expect(
     clippy::too_many_arguments,
+    clippy::too_many_lines,
     reason = "what the menus of the engine show comes from many sides"
 )]
 pub fn follow(
@@ -215,6 +217,7 @@ pub fn follow(
     mut settings: ResMut<'_, Settings>,
     (playing, mut preview): (Res<'_, Playing>, ResMut<'_, OptionPreview>),
     game: Option<Res<'_, RunningGame>>,
+    costs: Option<Res<'_, Costs>>,
     time: Option<Res<'_, Time<Real>>>,
     mut page: Local<'_, Option<Page>>,
     mut question: Local<'_, Option<Question>>,
@@ -287,7 +290,15 @@ pub fn follow(
     follow_question(&mut menus, &playing, &mut question, now, is_changed);
     let game_runs = game.is_some();
     let menu = |settings: &Settings, refused: Option<&Refused>| {
-        settings_page::menu(settings, texts, playing.game, refused, game_runs, &preview)
+        settings_page::menu(
+            settings,
+            texts,
+            playing.game,
+            refused,
+            game_runs,
+            costs.as_deref(),
+            &preview,
+        )
     };
     if opens_settings {
         settings.drop_tried();

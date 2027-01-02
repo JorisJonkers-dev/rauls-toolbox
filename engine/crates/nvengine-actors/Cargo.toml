@@ -27,6 +27,10 @@ nvsim-physics = { path = "../../../crates/nvsim-physics" }
 nvsim-world = { path = "../../../crates/nvsim-world" }
 tracing.workspace = true
 
+[features]
+# The helpers that name the steps that make people and things, for the tests of other crates.
+testkit = []
+
 [dev-dependencies]
 nvdata-land = { path = "../../../crates/nvdata-land", features = ["writer"] }
 nvdata-nif = { path = "../../../crates/nvdata-nif" }

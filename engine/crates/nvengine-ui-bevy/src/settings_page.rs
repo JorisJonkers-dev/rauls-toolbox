@@ -5,6 +5,7 @@
 
 use std::time::Duration;
 
+use nvengine_looks::Costs;
 use nvengine_settings::{
     NotSet, Owner, SettingDef, SettingKind, SettingValue, Settings, TakesEffect,
 };
@@ -51,7 +52,8 @@ pub struct Refused {
 const LETTERS: u16 = 900;
 
 /// The menu with all settings, and with the options of the game that is played. Below the setting that did not take a value it
-/// says why. One of a saved game can be changed when a game runs.
+/// says why. One of a saved game can be changed when a game runs. Beside the switch of each effect is the time that it costs on
+/// the graphics card, or `not measured`, when the program has [`Costs`].
 #[must_use]
 pub fn menu(
     settings: &Settings,
@@ -59,11 +61,12 @@ pub fn menu(
     game: Game,
     refused: Option<&Refused>,
     game_runs: bool,
+    costs: Option<&Costs>,
     preview: &OptionPreview,
 ) -> UiModel {
     let all = settings.defs().iter().map(|def| Setting {
         name: def.name().to_owned(),
-        parts: setting(settings, texts, def, refused, game_runs, preview),
+        parts: setting(settings, texts, def, refused, game_runs, costs, preview),
     });
     let is_shown = preview.is_drawn && preview.option.is_some();
     let beside = is_shown.then(|| Preview {
@@ -109,6 +112,7 @@ fn setting(
     def: &SettingDef,
     refused: Option<&Refused>,
     game_runs: bool,
+    costs: Option<&Costs>,
     preview: &OptionPreview,
 ) -> Vec<Branch> {
     let name = def.name();
@@ -191,7 +195,12 @@ fn setting(
     let memory = memory.iter().map(|is| [texts.gpu_memory, is]);
     let needs = needs.iter().map(|is| [texts.requires, is]);
     let facts: Vec<_> = facts.chain(needs).chain(cost).chain(memory).collect();
-    let part = part.does(UiAction::new(SET).with(NAME, name)).known(&facts);
+    let mut part = part.does(UiAction::new(SET).with(NAME, name)).known(&facts);
+    // What the effect costs that this switch turns on, when the program measured it, stands beside it.
+    if let Some(cost) = costs.and_then(|costs| costs.beside(name)) {
+        let of_the_effect = cost.to_string();
+        part = part.known(&[[texts.effect_time, of_the_effect.as_str()]]);
+    }
     let part = if *value == def.setting.default {
         part
     } else {

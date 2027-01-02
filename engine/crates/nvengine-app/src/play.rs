@@ -24,6 +24,7 @@ use nvdata_resolve::FormId;
 use nvengine_actors::{ActorPlugins, FilesOfPeople};
 use nvengine_assets::{AssetPlugins, AssetSource, GameFiles, Layers};
 use nvengine_audio::AudioPlugins;
+use nvengine_looks::LooksPlugins;
 use nvengine_loop::{PluginFiles, Saves};
 use nvengine_render::{DefaultGround, LandDirections, LandTexture};
 use nvengine_render_wgpu::{RoomForCommands, TakesShot, Target, WgpuPlugins};
@@ -37,6 +38,7 @@ use nvengine_ui_bevy::{
 use nvengine_wgpu_far::FarPlugins;
 use nvengine_wgpu_particles::ParticlesPlugins;
 use nvengine_wgpu_plants::PlantsPlugins;
+use nvengine_wgpu_screen::ScreenPlugins;
 use nvengine_wgpu_water::WaterPlugins;
 use nvsim_core::Grants;
 use nvsim_game::Simulation;
@@ -154,7 +156,23 @@ impl PluginGroup for GamePlugins {
 /// with one. Where the pictures go is the `target`; without one nothing is drawn, and everything else is the same.
 ///
 /// It is the one function that wires a game: a made-up world and an original game go through it in the same way.
+///
+/// Wherever a picture is drawn, the two looks are there ([`LooksPlugins`]) with what they put on it
+/// ([`ScreenPlugins`](nvengine_wgpu_screen::ScreenPlugins)): the player chooses the look and the step of quality in the
+/// settings, and every effect has its switch and the time that it costs. Nothing of it is made or measured until a look
+/// needs it. A run without a picture has none of it.
 pub fn play(play: Play, target: Option<Target>) -> App {
+    wire(play, target, true)
+}
+
+/// The program like [`play`], without the two looks and what they put on the picture. It is for the check that the original
+/// look is the same picture as it was before they were there.
+pub fn play_without_the_looks(play: Play, target: Option<Target>) -> App {
+    wire(play, target, false)
+}
+
+/// Wires the program.
+fn wire(play: Play, target: Option<Target>, looks: bool) -> App {
     let mut app = App::new();
     if matches!(target, Some(Target::Window(_))) {
         app.add_plugins((AccessibilityPlugin, WinitPlugin::default()));
@@ -172,6 +190,11 @@ pub fn play(play: Play, target: Option<Target>) -> App {
             PlantsPlugins,
             WaterPlugins,
         ));
+        if looks {
+            // The two looks come after the backend, which marks the camera and brings the seam, and before anything reads
+            // the settings: what was chosen for this start counts for them too.
+            app.add_plugins((LooksPlugins, ScreenPlugins));
+        }
     }
     if is_drawn {
         let is_there = |room: Res<'_, RoomForCommands>| room.is_there();

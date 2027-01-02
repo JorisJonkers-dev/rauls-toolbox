@@ -25,7 +25,7 @@ use bevy::math::{Quat, Vec3};
 use bevy::transform::components::Transform;
 use nvdata_nif::model::{Alpha, AlphaTest, Model, ModelPart, Tangents};
 use nvdata_nif::surface::{
-    AlphaRule, Edges, Fade, Material, Shader, ShaderFlag, ShaderKind, Surface,
+    AlphaRule, Edges, Fade, Lighting, Material, Shader, ShaderFlag, ShaderKind, Surface,
 };
 use nvdata_testkit::dds::{Layout, masked_file};
 use nvdata_testkit::plugin_file::{GroupSpec, PluginFile, RecordSpec};
@@ -39,7 +39,8 @@ use nvsim_world::Space;
 
 use super::Shown;
 use super::light::{
-    falls_to, hang, in_the_dark, in_the_fog, is_lit, light_at, of_number, place, shows, sunny,
+    falls_to, hang, in_the_dark, in_the_fog, is_lit, light_at, of_number, place, shows, square,
+    sunny,
 };
 use super::shapes::{LAMP, gives_back, lean};
 use super::world::thing;
@@ -49,6 +50,7 @@ const SLOT: u32 = 6;
 const ROOM: u32 = 1;
 const LEANING: u32 = 0x10;
 const MATERIALS: u32 = 0x11;
+const DECALS: u32 = 0x12;
 
 /// How far it is from one tile to the next in metres, and half of the side of one.
 const STEP: f32 = 1.0;
@@ -88,6 +90,15 @@ const SHEET: Vec3 = Vec3::ZERO;
 const TURNED: Vec3 = Vec3::new(40.0, 0.0, 0.0);
 /// Where the tiles are whose material differs.
 const DIFFERENT: Vec3 = Vec3::new(-40.0, 0.0, 0.0);
+/// Where the marks are that lie on other things at the same place.
+const MARKS: Vec3 = Vec3::new(-40.0, 0.0, 40.0);
+/// Where the wall stands, on which a mark lies that must throw no shadow. It faces the south.
+const WALL: Vec3 = Vec3::new(6.0, 1.0, 0.0);
+/// How the mark on the wall lies: upright, facing south like the wall.
+const STANDING: Lies = Lies {
+    ways: [Vec3::Y, Vec3::X, Vec3::Z],
+    has_ways: false,
+};
 
 /// The middle of a tile, from where the sheet is.
 fn middle(row: usize, column: usize) -> Vec3 {
@@ -377,16 +388,84 @@ impl Mixed {
     }
 }
 
+/// A tile without light at this place, with this colour on its corners and these flags of its shader. A mark goes over the
+/// other diagonal than the tile under it, with the same side up, so that the two do not have the same depth in one pixel.
+fn mark(lies: Lies, at: Vec3, colour: [f32; 4], flags: &[ShaderFlag], is_decal: bool) -> ModelPart {
+    let mut part = lies.tile(at, &[""]);
+    let shader = Shader::default();
+    let flags = flags.iter().fold(shader.flags, |all, flag| all.with(*flag));
+    let shader = Shader {
+        flags,
+        kind: ShaderKind::NoLighting(Edges(3), ALIKE),
+        ..shader
+    };
+    if is_decal {
+        part.triangles = vec![[0, 3, 1], [1, 3, 2]];
+    }
+    ModelPart {
+        surface: Some(Surface {
+            shader: Some(shader),
+            ..Surface::default()
+        }),
+        unlit: true,
+        colours: Some(vec![colour; 4]),
+        ..part
+    }
+}
+
+/// A mark that takes light and shadows, as the marks of the game do: a decal over a tile of the wall.
+fn lit_mark(lies: Lies, at: Vec3, colour: [f32; 4]) -> ModelPart {
+    let mut part = mark(lies, at, colour, &[ShaderFlag::DECAL], true);
+    part.unlit = false;
+    if let Some(surface) = &mut part.surface
+        && let Some(shader) = &mut surface.shader
+    {
+        shader.kind = ShaderKind::Lighting(Lighting::default());
+    }
+    part
+}
+
+/// The colours of the marks and of the tiles under them, as a file stores them.
+const MARK_COLOUR: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
+const UNDER_COLOUR: [f32; 4] = [0.0, 0.0, 1.0, 1.0];
+
+/// Where the pairs of a tile and a mark over it are, from the place of their model.
+fn mark_at(column: usize) -> Vec3 {
+    #[allow(clippy::cast_precision_loss, reason = "there are a few of them")]
+    let column = column as f32;
+    Vec3::new(column, 0.0, 0.0) * STEP * 2.0
+}
+
+/// The tiles under the marks, the marks themselves — one with the flag of a decal, and one with the flag of a dynamic
+/// decal — and a wall in the light of a lamp, with a mark on it.
+fn marks() -> Vec<ModelPart> {
+    let pairs: [&[ShaderFlag]; 2] = [&[ShaderFlag::DECAL], &[ShaderFlag::DYNAMIC_DECAL]];
+    let on_the_ground = pairs.into_iter().enumerate().flat_map(|(column, flags)| {
+        let at = mark_at(column);
+        [
+            mark(ROWS[0], at, UNDER_COLOUR, &[], false),
+            mark(ROWS[0], at, MARK_COLOUR, flags, true),
+        ]
+    });
+    let wall = square(Vec3::Z, WALL, 2.0, [1.0, 1.0, 1.0]);
+    // A decal stands a little off its host where the host leans, as this one does: its shape would
+    // fall beside it on the wall.
+    let on_the_wall = lit_mark(STANDING, WALL + Vec3::new(0.0, 0.0, 0.2), MARK_COLOUR);
+    on_the_ground.chain([wall, on_the_wall]).collect()
+}
+
 /// The plugin with the room.
 pub fn plugin() -> PluginFile {
     let models = [
         object(LEANING).sub(b"MODL", b"made\\leaning.nif\0"),
         object(MATERIALS).sub(b"MODL", b"made\\materials.nif\0"),
+        object(DECALS).sub(b"MODL", b"made\\decals.nif\0"),
     ];
     let things = vec![
         thing(0x100, LEANING, SHEET, [0.0; 3], 1.0),
         thing(0x101, LEANING, TURNED, [0.0, 0.0, 180.0], 1.0),
         thing(0x102, MATERIALS, DIFFERENT, [0.0; 3], 1.0),
+        thing(0x103, DECALS, MARKS, [0.0; 3], 1.0),
     ];
     let room = RecordSpec::new(b"CELL", ROOM).sub(b"DATA", &[1]);
     PluginFile::new()
@@ -461,6 +540,7 @@ pub fn files() -> Vec<(String, Vec<u8>)> {
     vec![
         model("leaning", leaning.chain(smooth).chain(grey).collect()),
         model("materials", different.chain(mixed).collect()),
+        model("decals", marks()),
         texture("red", 0xffff_0000),
         texture("grey", 0xff80_8080),
         texture("clear", 0x80ff_8000),
@@ -848,5 +928,87 @@ pub fn mixing(shown: &mut Shown) {
         change_eye(shown, |eye| {
             eye.insert(Hdr);
         });
+    });
+}
+
+/// A mark lies on what is under it at the same place and is seen there without flicker, by the flag of its file: claim C48 of
+/// `specs/nif/surfaces.md`, a `[hypothesis]`. The mark is red and the tile under it is blue, so the colour says which of the
+/// two won in a pixel. The two go over different diagonals, and the points are beside those, where their depths differ; from
+/// the side, where the difference grows, a mark without its bias would lose some of them.
+///
+/// A mark throws no shadow, also not its own shape. The bias that pulls it towards the eye pulls it towards the lamp in
+/// the map of the shadows, so a mark that threw one would lie as its own shadow over the wall it lies on. A lamp east of
+/// the wall lights it and draws what is around it, and the mark stands a little off the wall as one does on a slope, so
+/// that shape falls on the wall beside the mark.
+pub fn decals(shown: &mut Shown) {
+    let target = MARKS + Vec3::new(1.0, 0.0, 0.0);
+    let spots = [
+        Vec3::new(0.2, 0.0, 0.0),
+        Vec3::new(-0.2, 0.0, 0.0),
+        Vec3::new(0.0, 0.0, 0.2),
+        Vec3::new(0.0, 0.0, -0.2),
+    ];
+    for offset in [Vec3::new(0.0, 2.0, 6.0), Vec3::new(0.0, 6.0, 2.0)] {
+        let camera = CameraState {
+            place: target + offset,
+            rotation: Transform::default()
+                .looking_to(-offset.normalize(), Vec3::Y)
+                .rotation,
+            field_of_view: 0.7,
+        };
+        in_the_dark(shown, room(), camera, |shown| {
+            let picture = shown.picture();
+            for column in 0..2 {
+                for spot in spots {
+                    let at = MARKS + mark_at(column) + spot;
+                    let seen = light_at(&picture, &camera, at);
+                    assert!(
+                        seen.x > 0.3 && seen.x > 3.0 * seen.z,
+                        "{column} at {spot} from {offset}: {seen}"
+                    );
+                }
+            }
+        });
+    }
+    let lamp = LampState {
+        place: MARKS + WALL + Vec3::new(3.0, 1.0, 1.5),
+        colour: Vec3::splat(0.8),
+        radius: 12.0,
+        exponent: 1.0,
+        shadow: true,
+        spot: None,
+        walls: None,
+    };
+    let away = Vec3::new(0.0, 0.0, 5.0);
+    let camera = CameraState {
+        place: MARKS + WALL + away,
+        rotation: Transform::default()
+            .looking_to(-away.normalize(), Vec3::Y)
+            .rotation,
+        field_of_view: 0.7,
+    };
+    in_the_dark(shown, room(), camera, |shown| {
+        hang(shown, [lamp.clone()]);
+        let picture = shown.picture();
+        // The wall beside the mark is as bright as the lamp alone makes it, on the west where the
+        // shape of the mark would fall and on the east where it would not: the mark lies on it
+        // without a shadow of its own.
+        let beside = [-0.9, -0.8, -0.7, -0.6, -0.55, -0.5, 1.0];
+        for side in beside {
+            for up in [-0.35, 0.0, 0.35] {
+                let at = MARKS + WALL + Vec3::new(side, up, 0.0);
+                let seen = light_at(&picture, &camera, at);
+                shows(seen, falls_to(&lamp, at, Vec3::Z));
+            }
+        }
+        // The mark itself is as bright as the lamp alone makes it too. The bias that pulls it
+        // towards the eye pulls it towards the lamp in the map of the shadows, so a mark that
+        // threw one would darken its own place.
+        let red = Vec3::new(1.0, 0.0, 0.0);
+        for side in [-0.25, 0.0, 0.25] {
+            let at = MARKS + WALL + Vec3::new(side, 0.0, 0.2);
+            let seen = light_at(&picture, &camera, at);
+            shows(seen, falls_to(&lamp, at, Vec3::Z) * red);
+        }
     });
 }

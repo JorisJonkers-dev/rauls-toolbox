@@ -21,6 +21,7 @@ nvdata-font = { path = "../../../crates/nvdata-font" }
 nvengine-assets = { path = "../nvengine-assets" }
 nvengine-input = { path = "../nvengine-input" }
 nvengine-loop = { path = "../nvengine-loop" }
+nvengine-looks = { path = "../nvengine-looks" }
 nvengine-settings = { path = "../nvengine-settings" }
 nvengine-ui = { path = "../nvengine-ui" }
 tracing.workspace = true

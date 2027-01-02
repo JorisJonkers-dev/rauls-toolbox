@@ -23,6 +23,7 @@ use nvengine_render::CameraState;
 use nvengine_render_wgpu::adapter;
 use nvengine_settings::SettingValue;
 use nvengine_testkit::places::Size;
+use nvengine_wgpu_screen::PassTimesPlugin;
 use nvengine_wgpu_screen::ScreenPlugins;
 use nvengine_wgpu_water::WaterPlugins;
 
@@ -112,7 +113,7 @@ fn draw(folder: &Path, words: &[String]) -> Result<(), Box<dyn Error>> {
         pixels: 512,
     };
     let mut made_up = MadeUp::new(SIZE, size, |app| {
-        app.add_plugins((LooksPlugins, ScreenPlugins, WaterPlugins));
+        app.add_plugins((LooksPlugins, ScreenPlugins, WaterPlugins, PassTimesPlugin));
     });
     made_up.fill(true);
     let text = |word: &str| SettingValue::Text(word.to_owned());

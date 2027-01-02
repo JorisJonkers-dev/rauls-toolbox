@@ -58,7 +58,7 @@ fn model(part: ModelPart) -> Vec<u8> {
     model.to_file().unwrap().write().unwrap()
 }
 
-/// A triangle that one bone moves. It lies on another thing, by its mark, and that is not drawn yet.
+/// A triangle that one bone moves. It has a look of depth, and that is not drawn yet.
 fn figure() -> Vec<u8> {
     let node = |parent| Node {
         name: SECRET.to_owned(),
@@ -72,7 +72,7 @@ fn figure() -> Vec<u8> {
     };
     let usual = Shader::default();
     let shader = Shader {
-        flags: usual.flags.with(ShaderFlag::DECAL),
+        flags: usual.flags.with(ShaderFlag::PARALLAX),
         ..usual
     };
     let skinned = FigurePart {
@@ -346,8 +346,8 @@ fn the_numbers_are_those_of_the_files_that_were_put_in() {
         "no file of the game has it",
     );
     assert_eq!(unused("directions by a texture", not_yet, "nif"), [0, 0]);
-    let decal = "something that lies on another thing";
-    assert_eq!(unused(decal, not_yet, "nif"), [2, 2]);
+    let depth = "a look of depth";
+    assert_eq!(unused(depth, not_yet, "nif"), [2, 2]);
     assert_eq!(
         unused("an animation after the first one", not_yet, "kf"),
         [1, 1]
