@@ -214,9 +214,10 @@ A run needs 27 minutes of macOS machines in place of 53, and 38 of Windows in pl
 another 7 and 10: its cache and that of the front end were missing by [a fault of ours](#a-cache-that-was-never-saved). What
 is left is the wait for macOS, and only [more machines](#what-only-the-owner-can-change) or fewer runs shorten it.
 
-A run still asks for four macOS machines, two of them for the root tests. One machine for those would not help. By an
+A run then asked for four macOS machines, two of them for the root tests. One machine for those would not help. By an
 estimate from the times above, the last macOS job of a single group ends after 6 minutes with four machines and after 10
-with three. With five groups at once it is 20 minutes against 22.
+with three. With five groups at once it is 20 minutes against 22. Since 2 January 2027 it asks for five: the engine, which
+draws now, took 28 minutes on one ([every part asks for the same features](#every-part-asks-for-the-same-features)).
 
 Three things followed from the first measurement:
 
@@ -489,11 +490,28 @@ Measured on one Linux machine, in seconds of processor time, with the packages o
   compiler or a race, because the checks for overflow and `debug_assert!` are the same in both builds and `unsafe` is
   forbidden. Two crates may use it: `ttwright-media` stays optimised, and `raul-testkit` only sets variables before a test
   program starts. In the queue Linux still tests the optimised build, and the nightly run does on every system.
-- **Eight more crates stay optimised**, such as `loot-core` and `lodwright-gen`. They calculate much, and without
-  optimisation the longest test took 90 seconds instead of 21. A new crate of that kind belongs in the list in `packages.js`.
+- **Ten more crates stay optimised**, such as `loot-core` and `lodwright-gen`. They calculate much, and without
+  optimisation the longest test took 90 seconds instead of 21. The tests of the made-up town took 433 s on Linux without
+  optimisation and 156 s with `nvdev-town` and `nvdev-materials` optimised. A new crate of that kind belongs in the list
+  in `packages.js`.
 - **The caches stay the same.** The settings name our crates one by one. The engine and the window take theirs from
   `crates/`, and Cargo counts those as dependencies, which it would optimise fully. The packages of others keep their
   settings, and after each measurement above Cargo had compiled none of them again.
+
+### Every part asks for the same features
+
+The Cargo cache holds what the whole workspace asks of the packages of others. A part that names only some of our crates
+asks for less, and Cargo builds what the cache does not hold again. In the [run of #944](https://github.com/JorisJonkers-dev/rauls-toolbox/actions/runs/53256319472)
+four of the five engine parts on Windows built about 152 packages of others again, 15 to 21 minutes each, where the fifth
+built one, in 1 min 49 s. Without `nvengine-codemod-wasm` seven small packages (`syn`, `hashbrown`, `smallvec`, `bumpalo`,
+`toml_datetime`, `windows-sys`, `bevy`) lose a feature, and everything above them is built again, with all of Bevy. So
+every part that is not the whole workspace names that crate as well, and nextest leaves its tests out with
+`-E !package(=nvengine-codemod-wasm)`: they run only in the part that holds it. Cargo's own setting,
+`resolver.feature-unification`, would do the same, but 1.100.1 has it only behind `-Z`, and the pinned toolchain is
+stable. When a part builds packages of others again, compare the plans: `cargo +nightly build --tests
+--unit-graph --locked -Z unstable-options` with the `-p` of the part, and the same command with `--workspace`, and look which
+packages of others have other features. `--tests` belongs to it, because the jobs build tests. `--unit-graph` needs the nightly
+channel.
 
 ### When dependencies change
 
