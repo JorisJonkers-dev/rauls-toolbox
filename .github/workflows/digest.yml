@@ -3,8 +3,6 @@
 # The daily digest: one comment per day on one Discussion. See docs/tickets.md.
 # The script finds the Discussion itself: the one titled "Daily digest" in the category
 # "Announcements", and opens it when there is none. No variable is needed.
-#
-# Unproven while the repository is local.
 name: digest
 
 on:
