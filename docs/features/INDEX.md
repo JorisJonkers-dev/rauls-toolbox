@@ -28,6 +28,7 @@ One line per page, sorted by title.
 - [Grass and trees in the engine](engine-plants.md): grass grows where the files of the game say it, gusts of wind run through it, and trees sway.
 - [HUD and menu mods, several at once](hud-and-menu-mods.md): play with several mods that change the display or the menus at the same time, without joining their files by hand, and read in the run log what of each mod is not there and why.
 - [Import from Mod Organizer 2](mo2-import.md): build a new Instance from one Mod Organizer 2 profile, and bring over its custom executables, without writing to the MO2 instance.
+- [Install Raul](install.md): download a package of a release for your system, unpack it, and run the program. The packages are not signed yet.
 - [Installer packages](installer-packages.md): install an MPI package with `raul ttw install`, in a safe order, with a check before the first write and a marker for an unfinished install.
 - [Installing a Mod from an archive](mod-install.md): install a Mod from a zip, 7z, rar or tar archive (or a folder) into a Profile, with FOMOD installers, and undo it.
 - [Installing Tale of Two Wastelands](ttw-install.md): install an MPI package such as Tale of Two Wastelands from the player's own game copies with `raul ttw`.

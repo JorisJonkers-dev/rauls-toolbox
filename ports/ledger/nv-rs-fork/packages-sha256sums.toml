@@ -1,0 +1,11 @@
+id = "packages-sha256sums"
+source = "nv-rs-fork"
+upstream_path = [".github/workflows/fork-release-build.yml", ".github/workflows/fork-package-windows.yml"]
+upstream_commit = "380a206382306eca7842423957e9df61a5cc4a7e"
+home = ".github/scripts/packaging-names.js"
+kind = "adapted"
+scan = "clear"
+license = "GPL-3.0-or-later"
+notices = ["LICENSE"]
+reason = "The SHA256SUMS file beside the packages, with the lower-case hex digest and two spaces before the name, as the fork writes it; here the name carries the product and the system (SHA256SUMS-<product>-<system>), made in the one place that makes the names, so no two jobs write the same file, and shasum -a 256 on macOS where sha256sum is not on every runner"
+reviewed_by = "JorisJonkers-dev"

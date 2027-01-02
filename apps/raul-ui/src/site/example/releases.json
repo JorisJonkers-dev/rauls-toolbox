@@ -9,15 +9,30 @@
     "notes": "Mods can be installed and undone.\n\n## New\n\n- Install a mod from a **zip file**.\n- Undo it with `raul instance undo`.\n\n<b>This is text.</b>\n",
     "files": [
       {
-        "name": "raul-linux.tar.gz",
+        "name": "raul-0.2.0-rc.1-linux-x86_64.tar.gz",
         "bytes": 12345678,
-        "url": "https://github.com/JorisJonkers-dev/rauls-toolbox/releases/download/raul-v0.2.0-rc.1/raul-linux.tar.gz",
+        "url": "https://github.com/JorisJonkers-dev/rauls-toolbox/releases/download/raul-v0.2.0-rc.1/raul-0.2.0-rc.1-linux-x86_64.tar.gz",
         "digest": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
       },
       {
-        "name": "raul-windows.zip",
+        "name": "raul-0.2.0-rc.1-windows-x86_64.zip",
         "bytes": 9876543,
-        "url": "https://github.com/JorisJonkers-dev/rauls-toolbox/releases/download/raul-v0.2.0-rc.1/raul-windows.zip"
+        "url": "https://github.com/JorisJonkers-dev/rauls-toolbox/releases/download/raul-v0.2.0-rc.1/raul-0.2.0-rc.1-windows-x86_64.zip"
+      },
+      {
+        "name": "raul-0.2.0-rc.1-windows-x86_64.exe",
+        "bytes": 23456789,
+        "url": "https://github.com/JorisJonkers-dev/rauls-toolbox/releases/download/raul-v0.2.0-rc.1/raul-0.2.0-rc.1-windows-x86_64.exe"
+      },
+      {
+        "name": "raul-0.2.0-rc.1-macos-universal.tar.gz",
+        "bytes": 34567890,
+        "url": "https://github.com/JorisJonkers-dev/rauls-toolbox/releases/download/raul-v0.2.0-rc.1/raul-0.2.0-rc.1-macos-universal.tar.gz"
+      },
+      {
+        "name": "SHA256SUMS-linux",
+        "bytes": 256,
+        "url": "https://github.com/JorisJonkers-dev/rauls-toolbox/releases/download/raul-v0.2.0-rc.1/SHA256SUMS-linux"
       }
     ]
   },

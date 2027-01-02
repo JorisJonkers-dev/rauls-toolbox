@@ -302,6 +302,10 @@ fn has_screen() -> bool {
 }
 
 fn main() -> ExitCode {
+    let args: Vec<std::ffi::OsString> = std::env::args_os().collect();
+    if let Some(code) = raul_desktop::args::early_exit(&args) {
+        return code;
+    }
     if !has_screen() {
         eprintln!("raul-desktop: there is no screen here. In a terminal, `raul` does the same");
         return ExitCode::from(FAILED);

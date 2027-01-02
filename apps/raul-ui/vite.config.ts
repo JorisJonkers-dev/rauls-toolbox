@@ -4,10 +4,13 @@
 // (dist/judge/judge.html) and the component gallery (dist/gallery/gallery.html). Every script and style is inlined, so each
 // file opens from disk without a server. The fourth is the site, a folder for a web server (dist/site/, or dist/site-example/
 // with made-up data). Only the real site reads files outside this folder: those that SITE_DATA names. The fifth is for the
-// window of Raul (dist/desktop/), which ../raul-desktop builds into the program.
+// window of Raul (dist/desktop/), which ../raul-desktop builds into the program; beside it (dist/desktop-packages.json)
+// it writes the npm packages whose code is in it.
 import type { Plugin } from 'vite'
+import { fileURLToPath } from 'node:url'
 import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vite'
+import { bundledPackages } from './scripts/bundled.ts'
 import { site } from './scripts/site.ts'
 
 /* puts the built JS and CSS inside the HTML page, so each artifact is one file */
@@ -60,7 +63,7 @@ export default defineConfig(({ command, mode }) => {
       isSite
         ? site(mode)
         : isDesktop
-          ? []
+          ? bundledPackages(fileURLToPath(new URL('dist/desktop-packages.json', import.meta.url)))
           : singleFile(),
     ],
     build: {

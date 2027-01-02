@@ -1,0 +1,11 @@
+id = "packages-linux-files"
+source = "nv-rs-fork"
+upstream_path = ["packaging/linux/install.sh", "packaging/linux/nv-rs.desktop", "packaging/linux/README.txt"]
+upstream_commit = "380a206382306eca7842423957e9df61a5cc4a7e"
+home = ".github/packaging/linux/install.sh"
+kind = "adapted"
+scan = "clear"
+license = "GPL-3.0-or-later"
+notices = ["LICENSE"]
+reason = "The Linux files of a package: install.sh, which puts the programs of an unpacked tree under a prefix (bin, share/applications, share/doc) and touches nothing outside it; a desktop entry for the window; and a read-me that says what the package is, that it carries no game data, and that the packages are not signed yet"
+reviewed_by = "JorisJonkers-dev"
