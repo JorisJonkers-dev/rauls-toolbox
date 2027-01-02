@@ -124,6 +124,41 @@ fn number(value: &Value) -> Option<f32> {
 /// Adds the kinds of this file. The build calls it.
 pub fn register(kinds: &mut FormKinds) {
     kinds.add::<Person>();
+    kinds.add::<Configuration>();
+}
+
+/// The mark of a creature that cannot open doors: bit 22 of the flags of its configuration, `[documented]` as claim C8
+/// of `specs/world/doors-in-place.md` (and claim C29 of `specs/world/ground-for-paths.md`).
+const CANNOT_OPEN_DOORS: u64 = 0x40_0000;
+
+/// The configuration of the record of a creature (`CREA`), as far as this asks of it: whether it has the mark that says
+/// that it cannot open doors. It is a form of its own, so that a damaged record leaves out the mark alone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Configuration(bool);
+
+impl Form for Configuration {
+    const KIND: FormKind = FormKind::new(*b"CREA");
+
+    fn from_record(record: &FormRecord<'_>) -> Result<Self, FormError> {
+        let cannot = match record.value(ACBS)? {
+            Some(value) => match value.field("flags") {
+                Some(Value::Flags { value, .. }) => value & CANNOT_OPEN_DOORS != 0,
+                _ => false,
+            },
+            None => false,
+        };
+        Ok(Self(cannot))
+    }
+}
+
+/// Whether the record of who somebody is says that they open doors. A creature with the mark 0x400000 cannot
+/// (`[documented]`, claim C8 of `specs/world/doors-in-place.md`); everybody else can, also a creature whose record is
+/// damaged or not there, for want of a page that says the other thing of such a one.
+#[must_use]
+pub fn opens_doors(forms: Forms<'_>, base: FormId) -> bool {
+    !forms
+        .get::<Configuration>(base)
+        .is_some_and(|Configuration(cannot)| *cannot)
 }
 
 /// Whether the record of a person has a field for this value.
@@ -178,6 +213,22 @@ mod tests {
         let forms = world.stores.forms();
         let person = forms.get::<Person>(id(local)).unwrap();
         person.recorded(forms, value)
+    }
+
+    #[test]
+    fn a_creature_with_the_mark_that_it_cannot_open_doors_says_so() {
+        // The configuration of a creature: the flags, then the fields that follow them.
+        let figure = |local: u32, mark: u32| {
+            let mut bytes = mark.to_le_bytes().to_vec();
+            bytes.extend([0; 20]);
+            RecordSpec::new(b"CREA", local).sub(&ACBS, &bytes)
+        };
+        let world = World::of(&[figure(0x10, 0x40_0000), figure(0x11, 0)]);
+        let forms = world.stores.forms();
+        assert!(!opens_doors(forms, id(0x10)));
+        assert!(opens_doors(forms, id(0x11)));
+        // What nobody knows opens doors.
+        assert!(opens_doors(forms, id(0x12)));
     }
 
     /// C1, C2 and C13: seven attributes and the skills have a byte each, and health has a field.

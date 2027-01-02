@@ -58,6 +58,7 @@ pub fn model(path: &str) -> io::Result<Vec<u8>> {
             solid(&[west, east, above], (west.0, east.1))
         }
         "meshes\\fence.nif" => one(RAIL),
+        "meshes\\wide.nif" => one(([-128.0, -3.0, 0.0], [128.0, 3.0, 130.0])),
         "meshes\\floor.nif" => one(([-2000.0, -2000.0, -20.0], [2000.0, 2000.0, 0.0])),
         "meshes\\door.nif" => one(([-40.0, -3.0, 0.0], [40.0, 3.0, 130.0])),
         "meshes\\characters\\_male\\skeleton.nif" => {

@@ -8,8 +8,8 @@ notes = "Facts, sources and tests: docs/research/engine-map-actors-and-gameplay-
 [[item]]
 id = "discover"
 title = "Discover a place by coming near"
-status = "missing"
-notes = "First version. [documented] official manual page 5. [documented] specs/tweaks/settings-hud-1.md C5, C9."
+status = "partial"
+notes = "First version. The simulation knows the marks of the plugins by name, kind and place, finds a place by coming near, keeps found and visited in a save, shares them between the players and says of a found place with an event; no page shows it yet. How near one must come is [hypothesis]: specs/world/places.md C4 to C9, request specs/observations/place-discovery-distance.md. [documented] official manual page 5. [documented] specs/tweaks/settings-hud-1.md C5, C9."
 
 [[item]]
 id = "fast_travel"

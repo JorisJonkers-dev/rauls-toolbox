@@ -18,7 +18,9 @@
 //!    made in play, and what the players attend.
 //!
 //! What acts in the world acts near a player only. The system [`Attend`] finds the cells near the players in every tick, and
-//! [`ATTENDED`](stores::attended::ATTENDED) holds them.
+//! [`ATTENDED`](stores::attended::ATTENDED) holds them. The system [`Discover`] finds the places whose map marks come near a
+//! player, and [`FOUND`](stores::places::FOUND) and [`VISITED`](stores::places::VISITED) hold them. A mark that is switched
+//! off is not found, and one whose record says it is visible from the start is found when the game starts, without an event.
 //!
 //! Cells and their land come from the plugins and never change: a [`CellForm`](forms::cell::CellForm) and a
 //! [`LandForm`](forms::land::LandForm), and a [`CellRow`](rows::cell::CellRow) for readers outside. So does their
@@ -30,6 +32,7 @@
 
 mod attend;
 mod cell_place;
+mod discover;
 mod family;
 mod ground;
 #[cfg(test)]
@@ -51,6 +54,7 @@ use nvsim_core::{Level, Permission};
 pub use attend::{Around, Attend, Body};
 pub use cell_place::CellPlace;
 pub use commands::WorldCommand;
+pub use discover::Discover;
 pub use events::WorldEvent;
 pub use family::{Family, rings};
 pub use ground::{Ground, Layer, Quarter};

@@ -115,6 +115,28 @@ fn starts_disabled(forms: Forms<'_>, reference: FormId) -> bool {
     find(forms, reference).is_some_and(|form| form.is_disabled)
 }
 
+/// Whether a reference is switched off when the game starts. One with an enable parent follows it: what the record of
+/// the one that decides for it says, and what its own record says does not count, which is a `[hypothesis]`.
+///
+/// The families are given, so that they are built once for a start and not for every reference that is asked.
+#[must_use]
+pub(crate) fn is_start_disabled(forms: Forms<'_>, families: &Families, reference: FormId) -> bool {
+    let own = starts_disabled(forms, reference);
+    if let Some(Family::Member) = families.of.get(&reference) {
+        for (head, family) in &families.of {
+            let Family::Head(members) = family else {
+                continue;
+            };
+            for (member, is_opposite) in members {
+                if *member == reference {
+                    return starts_disabled(forms, *head) != *is_opposite;
+                }
+            }
+        }
+    }
+    own
+}
+
 /// Whether each is on when `reference` is switched: that one, and then those for which it decides. Nothing when another one
 /// decides for it.
 fn together(family: Option<&Family>, reference: FormId, on: bool) -> Option<Vec<(FormId, bool)>> {

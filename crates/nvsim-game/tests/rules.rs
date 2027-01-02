@@ -333,5 +333,5 @@ fn every_setting_that_is_used_is_named_once() {
     let all = names.len();
     names.sort();
     names.dedup();
-    assert_eq!((names.len(), all), (9, 9));
+    assert_eq!((names.len(), all), (12, 12));
 }

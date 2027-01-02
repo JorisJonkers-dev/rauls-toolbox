@@ -91,6 +91,9 @@ pub struct OwnValues {
 ///   the same is a `[hypothesis]`, which the request `actor-value-derived-formulas` decides.
 /// - That page gives no number without a point, and neither does any other that was read. So the four that are added have
 ///   none, and the same request asks for them.
+/// - No page that was read gives a number for `iXPBase`, `iXPBumpBase` or `iMaxCharacterLevel`; the page "Experience
+///   Settings" refuses automated readers and the owner is asked to save it (specs/coverage/fallout3.md). The request
+///   `level-experience-curve` asks for them.
 const OF_NEW_VEGAS: &[GameSetting] = &[
     setting("iHoursToRespawnCell", Some(72.0)),
     setting("fAVDActionPointsBase", None),
@@ -101,6 +104,9 @@ const OF_NEW_VEGAS: &[GameSetting] = &[
     setting("fAVDCritLuckMult", Some(1.0)),
     setting("fAVDMeleeDamageStrengthOffset", None),
     setting("fAVDMeleeDamageStrengthMult", Some(0.5)),
+    setting("iXPBase", None),
+    setting("iXPBumpBase", None),
+    setting("iMaxCharacterLevel", None),
 ];
 
 /// The settings of Fallout 3. Which of them its files hold, and with which number, is asked by the request
@@ -115,6 +121,8 @@ const OF_NEW_VEGAS: &[GameSetting] = &[
 ///   these numbers is a `[hypothesis]` of the same request.
 /// - No page gives the other three that are added. Claim C18 works out 150 for the load from what can be carried at most,
 ///   and is too weak to stand here.
+/// - No page that was read gives a number for `iXPBase`, `iXPBumpBase` or `iMaxCharacterLevel` in this game; the requests
+///   `fallout3-setting-records` and `level-experience-curve` ask for them.
 const OF_FALLOUT3: &[GameSetting] = &[
     setting("iHoursToRespawnCell", Some(72.0)),
     setting("fAVDActionPointsBase", Some(65.0)),
@@ -125,6 +133,9 @@ const OF_FALLOUT3: &[GameSetting] = &[
     setting("fAVDCritLuckMult", Some(1.0)),
     setting("fAVDMeleeDamageStrengthOffset", None),
     setting("fAVDMeleeDamageStrengthMult", Some(0.5)),
+    setting("iXPBase", None),
+    setting("iXPBumpBase", None),
+    setting("iMaxCharacterLevel", None),
 ];
 
 /// The values of each game, in the order of [`Game::ALL`].

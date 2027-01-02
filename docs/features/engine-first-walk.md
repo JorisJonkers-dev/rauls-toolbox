@@ -84,6 +84,17 @@ You can find the clapper first and bring it later. In the evening two people at 
 
 - You go through walls, tables and people, and only the ground holds you. The models of the village have solid shapes, and #568 lets
   them count.
+- A door that only closes a wall opens and closes now (#616): a player opens and closes it with **E** — shutting it asks for no
+  key, also when it is locked — and a person opens it when he walks at it, unless his record is that of a creature with the mark
+  that it cannot open doors. It does not close on anybody who lives and is switched on: who is dead or switched off does not hold
+  it. A locked one is an obstacle for whoever looks for a way: the search goes round it, and where there is no way round the
+  walker gives up instead of pushing at it for ever. Nothing draws it open or closed yet. What the engine has to read for that
+  is the store `world.doors` (`nvsim_world::stores::doors::DOORS`), or the event `opened`
+  (`nvsim_world::events::opened`) that says when one changes, and only then.
+- The quests of a plugin go into the game when it begins or is loaded, and one that starts with the game runs from the start (#793):
+  the quest of Saltwell runs from the first tick, and a save keeps how far it is. The wrist computer does not list quests yet.
+  What a list has to read is the store `quests.progress` (`nvsim_quests::stores::progress::QUESTS`), or the rows `QuestRow`
+  (`nvsim_quests::rows::quest`) that project it.
 - The people of the village stand. They do not walk, and doors that lead into another room come with #568 too.
 - A thing behind a wall can be meant when it is near enough.
 - There is no journal and no list of what you carry.

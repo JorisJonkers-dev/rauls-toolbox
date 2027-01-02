@@ -8,20 +8,21 @@ notes = "Facts, sources and tests: docs/research/engine-map-actors-and-gameplay-
 [[item]]
 id = "stages"
 title = "Move a quest forward by stages"
-status = "partial"
-notes = "First version. [documented] GECK wiki 'Quest and Dialogue Tutorial' (a page on Fallout 3); crates/nvdata-records/layouts/fnv/qust.json INDX, QSDT, DATA. Built: a quest reaches its stages, and each does what its entries say. Missing: a game that has quests."
+status = "implemented"
+notes = "First version. [documented] GECK wiki 'Quest and Dialogue Tutorial' (a page on Fallout 3); crates/nvdata-records/layouts/fnv/qust.json INDX, QSDT, DATA. Built: a game has the quests of its plugins, a quest starts with the game or with a stage, and the script of the entry of a stage runs. What that script can do is what the script functions that are built can do."
+evidence = ["crates/nvsim-game/tests/quests_from_plugins.rs#fn a_quest_that_starts_with_the_game_runs_and_another_waits_for_a_stage", "crates/nvsim-game/tests/quests_from_plugins.rs#fn a_later_plugin_changes_a_quest_and_one_that_is_deleted_is_gone", "crates/nvsim-game/tests/quests_from_plugins.rs#fn two_players_a_stage_counts_for_both"]
 
 [[item]]
 id = "objectives"
 title = "Show objectives and point to their targets"
 status = "partial"
-notes = "First version. [documented] GECK wiki 'Quest and Dialogue Tutorial' (a page on Fallout 3); crates/nvdata-records/layouts/fnv/qust.json QOBJ, QSTA. Built: objectives are shown and completed, and name their targets. Missing: markers on a screen, and a game that has quests."
+notes = "First version. [documented] GECK wiki 'Quest and Dialogue Tutorial' (a page on Fallout 3); crates/nvdata-records/layouts/fnv/qust.json QOBJ, QSTA. Built: objectives are shown and completed, and name their targets. Missing: markers on a screen."
 
 [[item]]
 id = "start_and_stop"
 title = "Start and stop quests"
 status = "partial"
-notes = "First version. [documented] GECK wiki 'Quest scripts'; GECK wiki 'Quest and Dialogue Tutorial' (a page on Fallout 3). [hypothesis] Finishing a quest does not stop its script. Built: the script functions that start and stop a quest. Missing: an opcode by which the script of a plugin reaches them, and a game that has quests."
+notes = "First version. [documented] GECK wiki 'Quest scripts'; GECK wiki 'Quest and Dialogue Tutorial' (a page on Fallout 3). [hypothesis] Finishing a quest does not stop its script. Built: the script functions that start and stop a quest. Missing: an opcode by which the script of a plugin reaches them."
 
 [[item]]
 id = "quest_values"
@@ -33,7 +34,7 @@ notes = "First version. [documented] GECK wiki 'Quest scripts'; specs/script/lan
 id = "conditions"
 title = "Ask conditions before a quest, line or task counts"
 status = "partial"
-notes = "First version. [documented] specs/original-faults/engine-bugs-open.md C7. Built: the conditions of quest stages, targets and lines are judged. Missing: the answers to most functions that they ask, and a game that has quests."
+notes = "First version. [documented] specs/original-faults/engine-bugs-open.md C7. Built: the conditions of quest stages, targets and lines are judged. Missing: the answers to most functions that they ask."
 
 [[item]]
 id = "followed_quest"
@@ -45,7 +46,7 @@ notes = "First version. [documented] specs/tweaks/settings-dialogue-quests.md C4
 id = "rewards"
 title = "Give experience, money and items for a quest"
 status = "partial"
-notes = "First version. [documented] specs/tweaks/settings-hud-1.md C5. Built: the script function that gives things gives the reward of a quest to every player who is here. Missing: experience, an opcode by which the script of a plugin reaches the function, and a game that has quests."
+notes = "First version. [documented] specs/tweaks/settings-hud-1.md C5. Built: the script function that gives things gives the reward of a quest to every player who is here. Missing: experience, an opcode by which the script of a plugin reaches the function."
 
 [[item]]
 id = "endings"

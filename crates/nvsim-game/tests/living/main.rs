@@ -12,6 +12,7 @@ mod ahead;
 mod doors;
 mod falls;
 mod first_death;
+mod in_place;
 mod needed;
 mod people;
 mod scripts;

@@ -10,12 +10,17 @@
 //! Health, attributes and skills are [`ActorValue`]s. [`People`] says at which number one stands, and
 //! [`change_value`](stores::values::change_value) changes one.
 //!
+//! The level of a character and its experience are a [`Progress`], kept by its body in
+//! [`LEVELS`](stores::levels::LEVELS). [`give_experience`](stores::levels::give_experience) gives experience, and
+//! [`take_level`](stores::levels::take_level) takes the level that the experience is enough for.
+//!
 //! What the picture gets of a person is a [`PersonRow`], and what a screen gets of the values of its player a
 //! [`ValuesRow`].
 
 #![forbid(unsafe_code)]
 
 mod character;
+mod levels;
 mod look;
 mod player;
 mod reach;
@@ -35,6 +40,7 @@ use nvsim_core::{Access, Level, Permission, SimSystem};
 pub use character::{Character, CharacterId, CharacterState};
 pub use commands::ActorCommand;
 pub use events::ActorEvent;
+pub use levels::{LevelRules, Progress};
 pub use look::{Look, NotALook};
 pub use player::{FIRST, player_of};
 pub use reach::{NOTICES, REACH, Used, in_reach};

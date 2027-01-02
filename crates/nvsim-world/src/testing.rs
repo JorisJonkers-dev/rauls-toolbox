@@ -18,7 +18,7 @@ pub use nvsim_testkit::{cell, id, land_texture, object, placed};
 use crate::stores::disabled::enable_reference;
 use crate::stores::positions::{move_reference, place_reference, turn_reference};
 use crate::stores::spaces::send_reference;
-use crate::{Around, Attend, Body, Space, Stand, WorldCommand, WorldEvent};
+use crate::{Around, Attend, Body, Discover, Space, Stand, WorldCommand, WorldEvent};
 
 /// The forms of generated plugins.
 pub struct Game {
@@ -111,6 +111,33 @@ pub fn leading(record: RecordSpec, to: u32, out: impl Into<Stand>) -> RecordSpec
     record.sub(b"XTEL", &[&to.to_le_bytes()[..], &place, &[0; 4]].concat())
 }
 
+/// The record of a map mark: a reference whose record has the subrecord that makes it one.
+pub fn marked(record: RecordSpec) -> RecordSpec {
+    record.sub(b"XMRK", &[])
+}
+
+/// A map mark with this name.
+pub fn named(record: RecordSpec, name: &str) -> RecordSpec {
+    let mut bytes = name.as_bytes().to_vec();
+    bytes.push(0);
+    record.sub(b"FULL", &bytes)
+}
+
+/// A map mark of this kind, as the number that decides its picture.
+pub fn of_kind(record: RecordSpec, kind: u8) -> RecordSpec {
+    record.sub(b"TNAM", &[kind, 0])
+}
+
+/// A map mark whose place has this radius.
+pub fn with_radius(record: RecordSpec, radius: f32) -> RecordSpec {
+    record.sub(b"XRDS", &radius.to_le_bytes())
+}
+
+/// A map mark with these flags: bit 0 visible, bit 1 can travel to, bit 2 hidden for show all.
+pub fn with_flags(record: RecordSpec, flags: u8) -> RecordSpec {
+    record.sub(b"FNAM", &[flags])
+}
+
 /// The players of a test, by hand.
 #[derive(Clone, Default)]
 pub struct Hands(pub Arc<Mutex<Vec<Body>>>);
@@ -137,8 +164,10 @@ impl Gate<WorldCommand> for Open {
 /// The loop that makes the ticks of a game with these players.
 pub fn looped(game: &Game, players: Hands) -> SimLoop<WorldCommand, WorldEvent> {
     let stores = game.stores();
-    let system: Box<dyn SimSystem<WorldEvent>> = Box::new(Attend::new(players, stores.forms()));
-    let schedule = Schedule::new([system]).unwrap();
+    let attend: Box<dyn SimSystem<WorldEvent>> =
+        Box::new(Attend::new(players.clone(), stores.forms()));
+    let discover: Box<dyn SimSystem<WorldEvent>> = Box::new(Discover::new(players, stores.forms()));
+    let schedule = Schedule::new([attend, discover]).unwrap();
     let apply = |command: &WorldCommand, change: &mut Change<'_, WorldEvent>| command.apply(change);
     let world = SimWorld::new(stores, schedule, apply, Open, 4).unwrap();
     SimLoop::new(world, TickClock::default(), Vec::new())

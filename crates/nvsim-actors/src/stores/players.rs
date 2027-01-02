@@ -206,6 +206,9 @@ mod tests {
             ActorEvent::Joined(joined) => format!("{} in {}", joined.player.0, joined.body),
             ActorEvent::Left(left) => format!("{} out {}", left.player.0, left.body),
             ActorEvent::OutOfHealth(gone) => format!("{} has no health", gone.person),
+            ActorEvent::LevelReached(reached) => {
+                format!("{} reached {} levels", reached.person, reached.levels)
+            }
         };
         game.said().into_iter().map(named).collect()
     }

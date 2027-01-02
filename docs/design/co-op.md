@@ -256,9 +256,13 @@ is `PlayedGame` (today), and one digest of it is what the host compares.
 | Shared | Per player |
 | --- | --- |
 | World, time, weather, containers, doors | Inventory, equipment, level, skills, perks |
-| Quests, their stages and choices | Position, health and effects |
-| Companions, their orders by the one who recruited them | Map marks, hotkeys, display mods |
+| Quests, their stages and choices, the places that were found and visited | Position, health and effects |
+| Companions, their orders by the one who recruited them | Hotkeys, display mods, the marks a player puts on the map himself |
 | Who likes or hates the group | Statistics |
+
+- **Map marks are shared.** A place that one player finds is found for all, and a place that one player has
+  visited is visited for all, as with the stages of a quest. This is the choice taken here, open to change: no page
+  that was read says whether the marks of the map belong to one player or to all.
 
 - **The acting player** is the one whose action led to a script: who spoke, picked up, shot, or set
   the trap. The simulation finds them by following the causes of the event back to a command. What
