@@ -12,13 +12,20 @@ use wgpu::{Instance, InstanceDescriptor, RequestAdapterOptions};
 ///
 /// Bevy reads `WGPU_ADAPTER_NAME` and `WGPU_FORCE_FALLBACK_ADAPTER` from the environment and asks
 /// for an adapter with the power preference of the settings (`initialize_renderer` in
-/// `renderer/mod.rs` of `bevy_render`). This does the same, so that the card whose features are
-/// looked at is the card that draws. What is not looked at is the window: Bevy asks for an adapter
-/// that can show the surface of the window, and a laptop with two cards could pick another one
-/// there than here. What is left then is written in [`settings`].
+/// `renderer/mod.rs` of `bevy_render`). When no card has that name, it takes the one that it would
+/// take without a name. This does the same, so that the card whose features are looked at is the
+/// card that draws. What is not looked at is the window: Bevy asks for an adapter that can show the
+/// surface of the window, and a laptop with two cards could pick another one there than here. What
+/// is left then is written in [`settings`].
 #[doc(hidden)]
 #[must_use]
 pub fn request_adapter(settings: &WgpuSettings) -> Option<wgpu::Adapter> {
+    let name = std::env::var("WGPU_ADAPTER_NAME").ok();
+    adapter_by_name(settings, name.or_else(|| settings.adapter_name.clone()))
+}
+
+/// The first adapter with this in its name, and the usual one when there is no name or nothing has it.
+fn adapter_by_name(settings: &WgpuSettings, name: Option<String>) -> Option<wgpu::Adapter> {
     let instance = Instance::new(InstanceDescriptor {
         backends: settings.backends?,
         ..InstanceDescriptor::new_without_display_handle()
@@ -32,14 +39,14 @@ pub fn request_adapter(settings: &WgpuSettings) -> Option<wgpu::Adapter> {
         force_fallback_adapter,
         ..RequestAdapterOptions::default()
     };
-    if let Ok(name) = std::env::var("WGPU_ADAPTER_NAME") {
+    let named = name.and_then(|name| {
         let name = name.to_lowercase();
         let adapters = block_on(instance.enumerate_adapters(settings.backends?));
-        return adapters
+        adapters
             .into_iter()
-            .find(|adapter| adapter.get_info().name.to_lowercase().contains(&name));
-    }
-    block_on(instance.request_adapter(&options)).ok()
+            .find(|adapter| adapter.get_info().name.to_lowercase().contains(&name))
+    });
+    named.or_else(|| block_on(instance.request_adapter(&options)).ok())
 }
 
 /// The name of a graphics card or of a driver that draws without one, and of the interface that it
@@ -71,7 +78,7 @@ pub fn adapter() -> Option<String> {
 /// A card with lists of textures and no lists of buffers, as Direct3D 12 at its third tier has,
 /// says yes to the half of Bevy, which has only textures, and no to the extension, which has
 /// buffers too. wgpu refuses a bind group that mixes a list with a single buffer
-/// (`binding.rs` in `wgpu-types`: no uniform buffer when any binding is an array), so the lists of
+/// (`ContainsBothBindingArrayAndUniformBuffer` in `binding_model.rs` of `wgpu-core`), so the lists of
 /// textures are left out as well, and every material is drawn by itself.
 ///
 /// The limits are looked at too: without storage buffers no half can put buffers into lists. How
@@ -120,10 +127,9 @@ pub fn with_disabled_features(
 /// answer is kept for the life of the program: asking for an instance and a card costs time, and
 /// the card does not change.
 ///
-/// The name of the card is not put into the settings. With a name Bevy takes only a card of that
-/// name that can show the window and ends the program when there is none (`find_adapter_by_name`
-/// in `renderer/mod.rs` of `bevy_render`); without one it falls back to another card that can. On
-/// Windows the same card is also there twice under one name, with Vulkan and with Direct3D 12.
+/// The name of the card is not put into the settings: that would take the choice from Bevy, which
+/// also looks whether a card can show the window, and on Windows the same card is there twice under
+/// one name, with Vulkan and with Direct3D 12.
 /// What is left: with a window Bevy may take another card than the one that was asked here. Then
 /// either a good card draws without lists, or it is as it was before this change.
 #[must_use]
@@ -152,6 +158,16 @@ mod tests {
             max_binding_array_sampler_elements_per_shader_stage: 2048,
             ..WgpuLimits::default()
         }
+    }
+
+    #[test]
+    fn a_name_that_no_card_has_gives_the_usual_card() {
+        // As Bevy does it. Else the engine says that there is no driver, where Bevy would draw.
+        let settings = WgpuSettings::default();
+        let name = |adapter: wgpu::Adapter| adapter.get_info().name;
+        let usual = adapter_by_name(&settings, None).map(name);
+        let unknown = adapter_by_name(&settings, Some("no card has this name".to_owned()));
+        assert_eq!(unknown.map(name), usual);
     }
 
     #[test]
