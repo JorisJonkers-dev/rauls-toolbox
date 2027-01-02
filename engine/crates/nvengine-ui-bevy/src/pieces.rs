@@ -576,7 +576,9 @@ impl<'a> Build<'a> {
         self.room = around;
     }
 
-    /// This box is what somebody hears who asks where the part is.
+    /// This box is what somebody hears who asks where the part is. A menu that is below another gets no spots: nobody
+    /// asks about its parts while another menu is open. When a menu above it opens or closes, the spots of its lines
+    /// come and go; they are matched in spite of that, so that their boxes stay and only the asking is dressed again.
     fn told(&mut self, piece: usize, at: usize) {
         let id = &self.shown.tree.parts()[at].id;
         if let Some(piece) = self.pieces.get_mut(piece).filter(|_| !self.is_below) {

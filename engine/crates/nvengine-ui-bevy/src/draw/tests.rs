@@ -483,13 +483,19 @@ fn a_menu_that_opens_again_has_its_boxes_already() {
             .collect::<BTreeSet<_>>(),
         BTreeSet::from(["First", "Another"])
     );
-    // One with other boxes takes its place, and nothing of the first one is left.
+    // One with other boxes takes its place, and nothing of the first one is left: the veil and the ground of the menu stay,
+    // and every other box of it is gone.
     asks(&mut laid, UiRequest::Close("menu".into()));
     let other = UiModel::new("other", column("all", [text("one", Look::Plain, "One")]));
-    asks(&mut laid, UiRequest::Open(PLAYER, other));
+    asks(&mut laid, UiRequest::Open(PLAYER, other.clone()));
     let (after, seen) = laid.boxes();
     assert_eq!(seen, after.len());
-    assert!(after.is_disjoint(&before));
+    changes::is_dressed_as_built_from_nothing(&laid, &built_from_nothing(&other), "the other menu");
+    assert!(
+        before
+            .difference(&after)
+            .all(|entity| laid.app.world_mut().get_entity(*entity).is_err())
+    );
 }
 
 #[test]
@@ -559,7 +565,27 @@ fn only_what_is_other_than_before_is_touched() {
     assert_eq!(laid.boxes().1, 0);
 }
 
+/// The pieces that are there.
+fn there_of(laid: &Laid) -> Vec<Piece> {
+    let drawing = laid.app.world().resource::<Drawing>();
+    drawing
+        .there
+        .iter()
+        .map(|(_, piece)| piece.clone())
+        .collect()
+}
+
+/// The pieces of this menu in an app of its own, built from nothing.
+fn built_from_nothing(menu: &UiModel) -> Laid {
+    let mut laid = Laid::empty([1280, 720]);
+    let open = UiRequest::Open(PLAYER, menu.clone());
+    laid.menus().handle(&Owner::Engine, open).unwrap();
+    laid.settle();
+    laid
+}
+
 mod arranged;
+mod changes;
 mod display;
 mod from_files;
 mod saves;

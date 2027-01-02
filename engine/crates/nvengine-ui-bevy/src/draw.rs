@@ -215,7 +215,16 @@ fn bring_up_to_date(
     bring(&mut commands, &mut drawing.there, wanted, &fonts, ON_TOP);
 }
 
+/// Stands for the screen itself, which holds the pieces that are in no box.
+const SCREEN: usize = usize::MAX;
+
 /// Makes these entities the boxes that are wanted. The first box holds all others, and stands at this height above the world.
+///
+/// The menu that is wanted is told apart from the one on screen as a tree of boxes, not as a flat list: the children of every
+/// box that stays are matched with the wanted ones by what they are, first from the front, then from the back, and what is
+/// left in the middle goes or is made. So a line that is added in the middle of a list makes only its own boxes, and a line
+/// that is pushed along by one that comes or goes keeps its boxes, and is dressed again only when it has no spot of its own;
+/// two that trade places, as in a list that is sorted again, are made anew. A menu that opens again needs no letters measured and nothing laid out.
 pub fn bring(
     commands: &mut Commands<'_, '_>,
     there: &mut Vec<(Entity, Piece)>,
@@ -223,40 +232,218 @@ pub fn bring(
     fonts: &Fonts,
     height: i32,
 ) {
-    let shape = |piece: &Piece| {
-        let has = [
-            piece.words.is_some(),
-            piece.written.is_some(),
-            piece.shows.is_some(),
-            piece.spins.is_some(),
-            piece.turns.is_some(),
-        ];
-        (piece.within, has)
-    };
-    let before = there.iter().map(|(_, piece)| shape(piece));
-    if before.eq(wanted.iter().map(shape)) {
-        for ((entity, old), new) in there.iter_mut().zip(wanted) {
-            if *old != new {
-                dress(&mut commands.entity(*entity), &new, Some(&*old), fonts);
-                *old = new;
-            }
+    let olds = there.iter().map(|(_, piece)| piece).collect::<Vec<_>>();
+    let old_within = there
+        .iter()
+        .map(|(_, piece)| piece.within)
+        .collect::<Vec<_>>();
+    let new_within = wanted.iter().map(|piece| piece.within).collect::<Vec<_>>();
+    let old_children = children_of(&old_within);
+    let new_children = children_of(&new_within);
+    // Every wanted piece is matched with the old one that is the same thing, if there is one.
+    let mate = matched_with(&olds, &old_children, &wanted, &new_children);
+    // What is left in the middle goes. A piece comes after the one that it is in, so the last one goes first: its
+    // children are gone already, and no piece that stays is in one of them.
+    let mut stays = vec![false; olds.len()];
+    for was in mate.iter().flatten() {
+        stays[*was] = true;
+    }
+    for (at, (entity, _)) in there.iter().enumerate().rev() {
+        if !stays[at] {
+            commands.entity(*entity).despawn();
         }
-        return;
     }
-    if let Some((first, _)) = there.first() {
-        commands.entity(*first).despawn();
+    // What is left in the middle is made. A piece comes after the one that it is in, so a holder is always there before
+    // the pieces that it holds.
+    let mut entities = vec![Entity::PLACEHOLDER; wanted.len()];
+    for (at, was) in mate.iter().enumerate() {
+        if let Some(was) = was {
+            entities[at] = there[*was].0;
+        }
     }
-    there.clear();
-    there.reserve(wanted.len());
-    for piece in wanted {
-        let mut entity = commands.spawn_empty();
+    for (at, piece) in wanted.iter().enumerate() {
+        if mate[at].is_some() {
+            continue;
+        }
+        let mut fresh = commands.spawn_empty();
         match piece.within {
-            Some(outer) => entity.insert(ChildOf(there[outer].0)),
-            None => entity.insert(GlobalZIndex(height)),
+            Some(outer) => fresh.insert(ChildOf(entities[outer])),
+            None => fresh.insert(GlobalZIndex(height)),
         };
-        dress(&mut entity, &piece, None, fonts);
-        there.push((entity.id(), piece));
+        dress(&mut fresh, piece, None, fonts);
+        entities[at] = fresh.id();
     }
+    // A piece that stays is dressed again only when it is other than before.
+    for (at, piece) in wanted.iter().enumerate() {
+        let Some(was) = mate[at] else {
+            continue;
+        };
+        if !as_before(olds[was], piece) {
+            dress(
+                &mut commands.entity(entities[at]),
+                piece,
+                Some(olds[was]),
+                fonts,
+            );
+        }
+    }
+    // The children of a box stand in the order that the pieces say.
+    put_in_order(
+        commands,
+        there,
+        &entities,
+        &mate,
+        &old_children,
+        &new_children,
+        &stays,
+    );
+    *there = wanted
+        .into_iter()
+        .zip(entities)
+        .map(|(piece, entity)| (entity, piece))
+        .collect();
+}
+
+/// Of what kind a piece is: which of the things that need their own boxes it has.
+fn has(piece: &Piece) -> [bool; 5] {
+    [
+        piece.words.is_some(),
+        piece.written.is_some(),
+        piece.shows.is_some(),
+        piece.spins.is_some(),
+        piece.turns.is_some(),
+    ]
+}
+
+/// Whether two pieces are the same thing: what they are of the menu, and of what kind. A piece that stays keeps its
+/// whole kind, so one of another kind is made anew, with the boxes that its kind needs. When either of them asks nothing
+/// it matches in spite of its spot: the lines of a menu that is below another lose their spots and get them back when a
+/// menu above opens or closes, and they are the same lines all the same.
+fn same(old: &Piece, new: &Piece) -> bool {
+    let asks = old.spot.is_none() || new.spot.is_none();
+    (asks || old.spot == new.spot) && has(old) == has(new)
+}
+
+/// Whether a piece is as before, wherever its holder stands in the list: everything but the box that holds it. No copy is
+/// made, because this asks every piece that stays.
+fn as_before(old: &Piece, new: &Piece) -> bool {
+    old.node == new.node
+        && old.ground == new.ground
+        && old.border == new.border
+        && old.fade == new.fade
+        && old.soft == new.soft
+        && old.shows == new.shows
+        && old.spins == new.spins
+        && old.turns == new.turns
+        && old.words == new.words
+        && old.written == new.written
+        && old.down.to_bits() == new.down.to_bits()
+        && old.spot == new.spot
+}
+
+/// Every wanted piece is matched with the old one that is the same thing, if there is one: the children of every box
+/// are matched first from the front, then from the back, and what is left in the middle goes or is made. The pieces
+/// that are in no box are matched too, as the children of the screen itself.
+fn matched_with(
+    olds: &[&Piece],
+    old_children: &[Vec<usize>],
+    wanted: &[Piece],
+    new_children: &[Vec<usize>],
+) -> Vec<Option<usize>> {
+    let mut mate = vec![None; wanted.len()];
+    let mut holders = vec![(SCREEN, SCREEN)];
+    while let Some((was, is)) = holders.pop() {
+        let old_kids = if was == SCREEN {
+            (0..olds.len())
+                .filter(|at| olds[*at].within.is_none())
+                .collect::<Vec<_>>()
+        } else {
+            old_children[was].clone()
+        };
+        let new_kids = if is == SCREEN {
+            (0..wanted.len())
+                .filter(|at| wanted[*at].within.is_none())
+                .collect::<Vec<_>>()
+        } else {
+            new_children[is].clone()
+        };
+        // First from the front, then from the back; what is left in the middle goes or is made.
+        let mut front = 0;
+        while front < old_kids.len()
+            && front < new_kids.len()
+            && same(olds[old_kids[front]], &wanted[new_kids[front]])
+        {
+            mate[new_kids[front]] = Some(old_kids[front]);
+            holders.push((old_kids[front], new_kids[front]));
+            front += 1;
+        }
+        let mut back = 0;
+        while front + back < old_kids.len()
+            && front + back < new_kids.len()
+            && same(
+                olds[old_kids[old_kids.len() - 1 - back]],
+                &wanted[new_kids[new_kids.len() - 1 - back]],
+            )
+        {
+            let (was, is) = (
+                old_kids[old_kids.len() - 1 - back],
+                new_kids[new_kids.len() - 1 - back],
+            );
+            mate[is] = Some(was);
+            holders.push((was, is));
+            back += 1;
+        }
+    }
+    mate
+}
+
+/// The children of a box stand in the order that the pieces say. After [`bring`] let the ones that stayed stay and made
+/// the others at the end, they stand as they stayed, and then the ones that were made; only where that is not the order
+/// that is wanted are they put right.
+fn put_in_order(
+    commands: &mut Commands<'_, '_>,
+    there: &[(Entity, Piece)],
+    entities: &[Entity],
+    mate: &[Option<usize>],
+    old_children: &[Vec<usize>],
+    new_children: &[Vec<usize>],
+    stays: &[bool],
+) {
+    for (at, kids) in new_children.iter().enumerate() {
+        if kids.is_empty() {
+            continue;
+        }
+        let mut now = Vec::with_capacity(kids.len());
+        if let Some(was) = mate[at] {
+            now.extend(
+                old_children[was]
+                    .iter()
+                    .filter(|kid| stays[**kid])
+                    .map(|kid| there[*kid].0),
+            );
+        }
+        now.extend(
+            kids.iter()
+                .filter(|kid| mate[**kid].is_none())
+                .map(|kid| entities[*kid]),
+        );
+        let in_order = kids.iter().map(|kid| entities[*kid]).collect::<Vec<_>>();
+        if now != in_order {
+            commands.entity(entities[at]).replace_children(&in_order);
+        }
+    }
+}
+
+/// The children of every piece, in the order that they come. A piece is held by the one that `within` names and always comes
+/// after it, so the list can be walked once.
+fn children_of(within: &[Option<usize>]) -> Vec<Vec<usize>> {
+    let mut children = vec![Vec::new(); within.len()];
+    for (at, outer) in within.iter().enumerate() {
+        if let Some(outer) = outer {
+            children[*outer].push(at);
+        }
+    }
+    children
 }
 
 /// Lets the boxes of a menu go that is closed for a while. They cost time in every frame, and then the player plays. When the game
