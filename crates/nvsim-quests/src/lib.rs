@@ -9,11 +9,15 @@
 //! What a stage starts is not done by whoever sets it. It waits in [`stores::waiting`], and the system [`Quests`] takes
 //! the entries of the stage one after the other: it asks their conditions, says so in an event, and has their scripts
 //! run. The game around it, which knows the functions of the conditions and runs scripts, answers through [`Around`].
+//!
+//! The script of the quest itself runs while the quest runs, once in its delay: the system [`QuestScripts`] has it run
+//! in the phase of the scripts of the world, and [`stores::scripts`] keeps when the runs fall.
 
 #![forbid(unsafe_code)]
 
 mod around;
 mod bridge;
+mod game_mode;
 mod progress;
 mod results;
 mod section;
@@ -27,6 +31,7 @@ pub use around::{Around, Script, asks, holds_for};
 pub use bridge::ScriptQuests;
 pub use commands::QuestCommand;
 pub use events::QuestEvent;
+pub use game_mode::QuestScripts;
 pub use progress::{Mark, Marks, Objective, ObjectiveMark, Progress};
 pub use results::{ID, Quests, run_results};
 pub use section::QuestsSection;
@@ -35,6 +40,11 @@ pub use text::Text;
 
 /// The permission to change a quest, `quests.write`.
 pub const WRITE: Permission = Permission::new("quests", Level::Write);
+
+/// The permission to choose the quest that one follows, `follow.write`. It is narrower than [`WRITE`], so that a player
+/// follows a quest without the right to change one: the command takes his character from the sender and not from what
+/// it names, so he changes only his own.
+pub const FOLLOW: Permission = Permission::new("follow", Level::Write);
 
 /// The permission to say who plays, `quests.run`. Only whoever runs the session has it.
 pub const RUN: Permission = Permission::new("quests", Level::Run);

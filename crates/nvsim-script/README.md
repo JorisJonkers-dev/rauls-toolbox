@@ -139,5 +139,5 @@ The interpreter, the stores, the save, the table and the bridges are real. The b
 - **Some rules in `vm::rules` are a `[hypothesis]`.** Each names the request in [specs/observations](../../specs/observations) that settles it.
 - **`GetDistance` between two inner cells** gives the largest number of 32 bits. The page of its twin says that, and the request `script-quest-functions` asks for the function itself.
 - **`Enable` and `Disable` switch at once.** What they are told about fading goes nowhere yet, because the picture has no fading.
-- Quest scripts and effect scripts do not run, and neither does any other block type.
+- Effect scripts do not run, and neither does any other block type. The script of a quest runs in [`nvsim-game`](../nvsim-game/README.md), once in its delay while the quest runs.
 - The script extender's loops, arrays, strings and expressions are not here. A script that has them stops there.

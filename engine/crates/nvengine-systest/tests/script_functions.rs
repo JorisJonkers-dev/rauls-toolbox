@@ -53,9 +53,9 @@ fn no_row_counts_as_built_without_a_body_in_the_engine() {
             documented_only += 1;
         }
     }
-    // Two of them are the synthetic examples, 16 are functions of the game about quests and the weather, 16 are functions
+    // Two of them are the synthetic examples, 17 are functions of the game about quests and the weather, 16 are functions
     // of extenders about light, and 51 about the weather. The other rows of the extenders are rows only.
-    assert_eq!(built, 85);
+    assert_eq!(built, 86);
     assert!(documented_only >= 150, "{documented_only}");
 }
 

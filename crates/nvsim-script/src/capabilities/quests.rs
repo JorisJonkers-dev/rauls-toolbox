@@ -43,6 +43,10 @@ pub trait Quests {
 
     /// Completes an objective, or takes that back.
     fn complete(&mut self, quest: FormId, objective: i64, on: bool) -> Result<(), CallError>;
+
+    /// Sets the delay of the script of a quest in seconds, as `SetQuestDelay` does. The number is kept as it is
+    /// given, also 0 and a negative one.
+    fn set_delay(&mut self, quest: FormId, seconds: f32) -> Result<(), CallError>;
 }
 
 /// Knows no stage and no objective, and refuses nothing.
@@ -77,10 +81,14 @@ impl Quests for NullQuests {
     fn complete(&mut self, _: FormId, _: i64, _: bool) -> Result<(), CallError> {
         Ok(())
     }
+
+    fn set_delay(&mut self, _: FormId, _: f32) -> Result<(), CallError> {
+        Ok(())
+    }
 }
 
 /// Keeps what it was told, gives it back when it is asked, and refuses nothing.
-#[derive(Debug, Default, Clone, PartialEq, Eq)]
+#[derive(Debug, Default, Clone, PartialEq)]
 pub struct RecordingQuests {
     /// The stages in the order in which they were set, each with the player whose action led to it.
     pub stages: Vec<(FormId, i64, Option<FormId>)>,
@@ -90,6 +98,8 @@ pub struct RecordingQuests {
     pub shown: BTreeMap<(FormId, i64), bool>,
     /// The objectives that were completed, and those for which that was taken back.
     pub completed: BTreeMap<(FormId, i64), bool>,
+    /// The delays that were set for the scripts of quests, by quest.
+    pub delays: BTreeMap<FormId, f32>,
 }
 
 impl Quests for RecordingQuests {
@@ -128,6 +138,11 @@ impl Quests for RecordingQuests {
 
     fn complete(&mut self, quest: FormId, objective: i64, on: bool) -> Result<(), CallError> {
         self.completed.insert((quest, objective), on);
+        Ok(())
+    }
+
+    fn set_delay(&mut self, quest: FormId, seconds: f32) -> Result<(), CallError> {
+        self.delays.insert(quest, seconds);
         Ok(())
     }
 }

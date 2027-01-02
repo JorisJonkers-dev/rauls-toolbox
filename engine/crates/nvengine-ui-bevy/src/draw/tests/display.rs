@@ -135,3 +135,48 @@ fn the_direction_of_the_look_stands_below_the_mark() {
         assert!(far < 3.0, "{name}: {far}");
     }
 }
+
+#[test]
+fn a_band_that_stays_and_is_dressed_again_with_another_turning_moves_at_once() {
+    let mut laid = Laid::empty([1920, 1080]);
+    laid.shows(Some(plays()));
+    // The heading stands still: only the band is dressed again, as it is when the size of everything changes and the
+    // band keeps its boxes.
+    let heading = laid.app.world().resource::<Heading>().0;
+    let (band, turning) = {
+        let world = laid.app.world_mut();
+        let mut bands = world.query::<(Entity, &Turning)>();
+        bands
+            .iter(world)
+            .next()
+            .map(|(band, turning)| (band, *turning))
+            .expect("the compass has a band")
+    };
+    let other = Turning {
+        ahead: turning.ahead - 1.0,
+        ..turning
+    };
+    let place = other.ahead - heading.rem_euclid(1.0) * other.whole;
+    let place = if place > 0.0 {
+        place - other.whole
+    } else {
+        place
+    };
+    laid.app.world_mut().entity_mut(band).insert(other);
+    laid.settle();
+    let moved = match laid
+        .app
+        .world()
+        .get::<UiTransform>(band)
+        .expect("the band is there")
+        .translation
+        .x
+    {
+        bevy::ui::Val::Px(moved) => moved,
+        _ => f32::NAN,
+    };
+    assert!(
+        (moved - place).abs() < 0.01,
+        "the band stands at {moved} and not at {place}"
+    );
+}

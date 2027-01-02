@@ -82,6 +82,9 @@ pub struct Wrist {
     is_shown: bool,
     /// The row with the focus when it was drawn last.
     row: Option<NodeId>,
+    /// The row of the quest whose objectives the page shows while the focus is on one of them: the one whose row had
+    /// the focus last.
+    quest: Option<NodeId>,
     /// Since when the key is held, as long as nothing followed from it.
     held: Option<Duration>,
     /// Whether its light is on.
@@ -138,6 +141,7 @@ impl Wrist {
         self.is_shown = false;
         self.said = None;
         self.row = None;
+        self.quest = None;
         if to.is_none() {
             // Nobody keeps it any more, and it can be much.
             self.known = Known::default();
@@ -152,6 +156,13 @@ pub struct WithThing {
     pub key: String,
     /// What he wants.
     pub does: Does,
+}
+
+/// The player wants to follow the quest with this key.
+#[derive(Message, Debug, Clone, PartialEq, Eq)]
+pub struct WithQuest {
+    /// The key that whoever fills [`Known::quests`] gave it.
+    pub key: String,
 }
 
 /// What a player does with a thing in the list.
@@ -217,6 +228,7 @@ pub fn follow(
     game: Option<Res<'_, RunningGame>>,
     mut wrist: ResMut<'_, Wrist>,
     mut wants: MessageWriter<'_, WithThing>,
+    mut follows: MessageWriter<'_, WithQuest>,
 ) {
     if wrist.open.is_none() {
         answers.clear();
@@ -231,6 +243,9 @@ pub fn follow(
             Some(Wish::Use(key)) => {
                 let does = Does::Use;
                 wants.write(WithThing { key, does });
+            }
+            Some(Wish::Follow(key)) => {
+                follows.write(WithQuest { key });
             }
             None => {}
         }
@@ -248,6 +263,7 @@ pub fn follow(
             section,
             page,
             focus: wrist.row.as_ref(),
+            quest: wrist.quest.as_ref(),
             sort: wrist.sort,
             said: wrist.said.as_deref(),
             known: &wrist.known,
@@ -264,6 +280,13 @@ pub fn follow(
     let has_moved = is_on_top && menus.0.focus() != wrist.row.as_ref();
     if has_moved {
         wrist.row = menus.0.focus().cloned();
+        // While the focus is on an objective, the page goes on showing the objectives of the quest whose row had the
+        // focus last, so that the directions reach every one of them and lead back to its row.
+        if let Some(row) = menus.0.focus()
+            && wrist::quest_of(row).is_some()
+        {
+            wrist.quest = Some(row.clone());
+        }
         if !is_new {
             wrist.said = None;
         }

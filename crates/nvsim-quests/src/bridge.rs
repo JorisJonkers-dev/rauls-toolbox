@@ -12,6 +12,7 @@ use nvsim_script::capabilities::Quests;
 use crate::stores::progress::{
     QUESTS, has_mark, highest_stage, mark_objective, mark_quest, no_objective, no_stage, set_stage,
 };
+use crate::stores::scripts::set_delay;
 use crate::{Mark, ObjectiveMark, QuestEvent};
 
 /// The bridge of the capability `quests`: a script changes the quests with the same functions as a command, through the
@@ -92,6 +93,11 @@ impl<E: From<QuestEvent>> Quests for ScriptQuests<'_, '_, E> {
 
     fn complete(&mut self, quest: FormId, objective: i64, on: bool) -> Result<(), CallError> {
         self.mark(quest, objective, ObjectiveMark::Completed, on)
+    }
+
+    fn set_delay(&mut self, quest: FormId, seconds: f32) -> Result<(), CallError> {
+        let change = &mut self.0.borrow_mut();
+        set_delay(change, quest, seconds).map_err(told)
     }
 }
 

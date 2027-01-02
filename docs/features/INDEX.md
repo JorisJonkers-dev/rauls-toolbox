@@ -76,7 +76,7 @@ One line per page, sorted by title.
 - [The real-file lane](game-data-lane.md): see how far the engine gets with every file of your own games, and run every reader on them; you get counts and no content.
 - [The site of the project](site.md): see how far Raul and the Engine are, what comes next, how to use it all, a live demo and what there is to download, on a site that is built from this repository.
 - [The water of your game files in the engine](engine-water-of-the-files.md): lakes, rivers and ponds are where your game files put them, at their height and with their own colours, waves and mirror.
-- [The wrist computer](engine-wrist-computer.md): look at what you carry, how you are and where you are, drop things and light your way, in the wrist computer of your game or of a mod that changes it.
+- [The wrist computer](engine-wrist-computer.md): look at what you carry, how you are and where you are, follow one of your quests, drop things and light your way, in the wrist computer of your game or of a mod that changes it.
 - [Undo and the trash](undo-and-trash.md): undo the last change to an Instance with `raul instance undo`, and see or empty the trash that makes undo possible.
 - [Updating Raul](self-update.md): look for a newer Raul release, download and verify it, install it with a check and a way back (`raul update`).
 - [Upstream scan](upstream-scan.md): fetch a source project into a cache outside the repository, and sort its files into clear, review or excluded.

@@ -11,6 +11,8 @@ Role: `domain`. No file, no clock, no process. The rules are in [stages-and-obje
 | `src/stores/progress.rs` | How far every quest is, with `set_stage`, `mark_quest` and `mark_objective` |
 | `src/stores/waiting.rs` | The stages whose entries nobody has taken yet |
 | `src/stores/players.rs` | Who plays |
+| `src/stores/scripts.rs` | When the script of each quest runs next, and the delay that play set for it |
+| `src/game_mode.rs` | The system `quests.game_mode`: runs the block `GameMode` of the script of every quest that runs, once in its delay |
 | `src/results.rs` | The system `quests.results`: takes the entries of the stages that wait, and asks where the objectives lead |
 | `src/around.rs` | `Around`: what this domain and [`nvsim-dialogue`](../nvsim-dialogue/README.md) ask of the game around them |
 | `src/commands/`, `src/events/`, `src/rows/` | One file for each command, event and row |
@@ -58,7 +60,7 @@ Role: `domain`. No file, no clock, no process. The rules are in [stages-and-obje
 4. **A script of another kind** that sets a stage, such as that of a trap, finds its acting player itself and hands him over. `sender` gives him for a command.
 5. **`ask`, `global` and `reach`** are the answers for conditions. A function that nobody knows is `Unanswered::UnknownFunction`. The entry is then passed over, and the event `passed` says why.
 
-The script of the quest itself, which runs every few seconds while the quest does, is not here. `Progress::is_running` says when.
+The script of the quest itself is here: `src/stores/scripts.rs` keeps when each run falls and the delay that play set, and `QuestScripts` in `src/game_mode.rs` runs the block `GameMode` of every quest that runs, once in its delay, in the phase of the scripts, whether anybody is near or not, and not while the world rests. An engine answers `Around::run_quest_script` and `Around::ticks_per_second` for it, and `set_delay` in `src/stores/scripts.rs` changes the delay for play, as `SetQuestDelay` does when its row is built. When the first run falls and how the delay goes on after a stop or a rest is a `[hypothesis]`: the request `observation:quest-script-delay`.
 
 ## What a menu needs to show a journal
 

@@ -22,8 +22,9 @@ use crate::model::{Branch, MenuId, NodeId, Owner, UiAction, UiModel};
 use crate::moment::When;
 use crate::parts::{Look, bar, button, column, list, page, row, tabs, text};
 use crate::picture::{Is, Picture};
+use crate::places::Direction;
 use crate::stand_in::StandIns;
-use crate::texts::{Texts, short};
+use crate::texts::{Texts, short, whole};
 
 /// How its heading looks where the menu has no places of its own.
 const PICTURE: &Picture = &[("title", &[("look", Is::Word("title"))])];
@@ -223,6 +224,33 @@ pub struct Map {
     pub at: [f32; 2],
 }
 
+/// A quest on the list of the player: claim C28 of `specs/menus/wrist-computer.md`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Quest {
+    /// What sets this row apart from all others. Whoever has the quests chooses it.
+    pub key: String,
+    /// Its name.
+    pub name: String,
+    /// Whether it is bright in the list: it runs and is not over. One that is done or has failed is dark, and one that
+    /// is stopped and neither is dark too, which no claim says: `[hypothesis]`.
+    pub is_bright: bool,
+    /// Whether the player follows it. At most one is followed at a time: claim C27 of
+    /// `specs/quests/stages-and-objectives.md`.
+    pub is_followed: bool,
+    /// Its objectives, in their own order. Only the ones that are shown are in it: `[hypothesis]`, on the marks of
+    /// claim C22 of `specs/quests/stages-and-objectives.md`, with the request `quest-objective-states`.
+    pub objectives: Vec<Objective>,
+}
+
+/// Something that a quest asks of the player.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Objective {
+    /// What it says.
+    pub text: String,
+    /// Whether it is done.
+    pub is_done: bool,
+}
+
 /// What is known about the player. What nobody knows is left out.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Known {
@@ -256,6 +284,8 @@ pub struct Known {
     pub skills: Vec<Figure>,
     /// What he carries.
     pub things: Vec<Thing>,
+    /// The quests on his list.
+    pub quests: Vec<Quest>,
     /// The map of the world.
     pub map: Option<Map>,
 }
@@ -269,6 +299,9 @@ pub struct Wrist<'a> {
     pub page: Option<&'a NodeId>,
     /// The part with the focus. What stands beside the list is about it.
     pub focus: Option<&'a NodeId>,
+    /// The row of the quest whose objectives stand beside the list while the focus is on one of them: the one whose row
+    /// had the focus last. Whoever shows the menu remembers it, for the screen itself holds no state.
+    pub quest: Option<&'a NodeId>,
     /// By what the things are ordered.
     pub sort: Sort,
     /// A line about what the player just wanted.
@@ -288,6 +321,9 @@ pub enum Wish {
     Sort(Sort),
     /// To use, wear or hold the thing with this key.
     Use(String),
+    /// To follow the quest with this key: for Fallout 3 claim C31 of `specs/menus/wrist-computer.md`; for New Vegas
+    /// claim C32 there, a `[hypothesis]`.
+    Follow(String),
 }
 
 const CLOSE: &str = "wrist.close";
@@ -295,12 +331,17 @@ const TURN: &str = "wrist.section";
 const SORT: &str = "wrist.sort";
 const USE: &str = "wrist.use";
 const LOOK: &str = "wrist.look";
+const FOLLOW: &str = "wrist.follow";
 /// The names of the values of these actions.
 const TO: &str = "to";
 /// With this the name of a row begins that is a thing.
 const THING: &str = "thing ";
 /// The same for a number of the player.
 const FIGURE: &str = "figure ";
+/// The same for a quest.
+const QUEST: &str = "quest ";
+/// The same for an objective of a quest.
+const GOAL: &str = "goal ";
 
 impl Wish {
     /// What the player wanted with this answer of the host, or nothing when it is about another menu.
@@ -327,6 +368,7 @@ impl Wish {
                 all.find(|one| one.key() == to).map(Self::Sort)
             }
             USE => Some(Self::Use(to()?.to_owned())),
+            FOLLOW => Some(Self::Follow(to()?.to_owned())),
             _ => None,
         }
     }
@@ -338,6 +380,12 @@ pub fn thing_of(row: &NodeId) -> Option<&str> {
     row.as_str().strip_prefix(THING)
 }
 
+/// The key of the quest in this row, when it is one.
+#[must_use]
+pub fn quest_of(row: &NodeId) -> Option<&str> {
+    row.as_str().strip_prefix(QUEST)
+}
+
 /// A section as it is now.
 #[must_use]
 pub fn menu(texts: &Texts, wrist: &Wrist<'_>) -> UiModel {
@@ -345,7 +393,7 @@ pub fn menu(texts: &Texts, wrist: &Wrist<'_>) -> UiModel {
     let pages = match wrist.section {
         Section::Stats => stats(texts, known),
         Section::Items => items(texts, known, wrist.sort),
-        Section::Data => data(texts, known),
+        Section::Data => data(texts, wrist),
     };
     let pages = tabs("pages", pages);
     let pages = match wrist.page {
@@ -526,8 +574,9 @@ fn items(texts: &Texts, known: &Known, sort: Sort) -> Vec<Branch> {
     pages.to_vec()
 }
 
-fn data(texts: &Texts, known: &Known) -> Vec<Branch> {
+fn data(texts: &Texts, wrist: &Wrist<'_>) -> Vec<Branch> {
     let words = &texts.wrist;
+    let known = wrist.known;
     let not_yet = |name: &str, title: &str| page_of(name, title, Vec::new(), texts.not_built);
     let world = match &known.map {
         None => not_yet("world-map", words.world_map),
@@ -542,10 +591,94 @@ fn data(texts: &Texts, known: &Known) -> Vec<Branch> {
     vec![
         not_yet("local-map", words.local_map),
         world,
-        not_yet("quests", words.quests),
+        quests(texts, wrist),
         not_yet("notes", words.notes),
         not_yet("radio", words.radio),
     ]
+}
+
+/// The page of the quests: the list at the left, and the objectives of the one with the focus at the right. Claims C28
+/// and C31 of `specs/menus/wrist-computer.md`; for New Vegas claim C32 there, a `[hypothesis]`.
+fn quests(texts: &Texts, wrist: &Wrist<'_>) -> Branch {
+    let words = &texts.wrist;
+    let known = wrist.known;
+    // The running ones first, then the ones that are done or have failed: claim C28. The order within the two groups is
+    // the order in which they are given: `[hypothesis]`, with the request `quest-list-order`.
+    let mut all: Vec<_> = known.quests.iter().collect();
+    all.sort_by_key(|quest| !quest.is_bright);
+    let rows = all.into_iter().map(|quest| {
+        let does = UiAction::new(FOLLOW).with(TO, quest.key.as_str());
+        let mut row = button(&format!("{QUEST}{}", quest.key), &short(&quest.name), does);
+        // A small box marks the one that is followed: claim C28. What the mark looks like is ours: `[hypothesis]`,
+        // with the request `menu-quest-marks`.
+        if quest.is_followed {
+            row = row.noted("*");
+        }
+        // One that is done or has failed is dark: claim C28. How the darkness is shown is ours as well.
+        if !quest.is_bright {
+            row = row.known(&[["bright", "no"]]);
+        }
+        row
+    });
+    let rows: Vec<_> = rows.collect();
+    let quests = if rows.is_empty() {
+        list(
+            "list quests",
+            [text("none quests", Look::Quiet, words.nothing)],
+        )
+    } else {
+        list("list quests", rows)
+    };
+    // The objectives of the quest with the focus, the open ones at the top and the done ones at the bottom: claim C28.
+    // Within the two they keep their own order: `[hypothesis]`. While the focus is on one of the objectives, the page
+    // goes on showing those of the quest whose row had the focus last, so that the directions reach every one of them
+    // and lead back to its row. Each objective names that row as the part that the way back leads to, so that the way
+    // back reaches it in every arrangement and never the row of another quest. What shows when no quest has the focus
+    // and none is remembered is not said, so nothing shows: `[hypothesis]`.
+    let focus = wrist.focus.map_or_default(NodeId::as_str);
+    let row = match focus.strip_prefix(QUEST) {
+        Some(_) => focus,
+        None if focus.starts_with(GOAL) => wrist.quest.map_or_default(NodeId::as_str),
+        None => "",
+    };
+    let chosen = row
+        .strip_prefix(QUEST)
+        .and_then(|key| known.quests.iter().find(|quest| quest.key == key));
+    let objectives = chosen.map(|quest| {
+        // The row of the quest these objectives are of. Each objective names it as the part that the way back leads
+        // to, so that the way back reaches that row in every arrangement, and never another quest's row.
+        let owner = format!("{QUEST}{}", quest.key);
+        let mut open = Vec::new();
+        let mut done = Vec::new();
+        for (at, objective) in quest.objectives.iter().enumerate() {
+            let id = format!("{GOAL}{at}");
+            // The whole text, not a name cut to a line: an objective is read on, and what is long breaks into lines.
+            // The same text stands about the row, so all of it is read where the row itself is too narrow.
+            let text = whole(&objective.text);
+            let goal = crate::parts::goal(&id, &text, objective.is_done)
+                .about(&text)
+                .leads(Direction::Left, &owner);
+            if objective.is_done {
+                done.push(goal);
+            } else {
+                open.push(goal);
+            }
+        }
+        open.extend(done);
+        // Up from the first one leads back to the row as well; from the others up goes through the list.
+        if !open.is_empty() {
+            let first = open.remove(0).leads(Direction::Up, &owner);
+            open.insert(0, first);
+        }
+        // The id names the quest, because the place in a list is kept by the id of the list: the list of another
+        // quest begins at its top, and that of the same quest stays where it was.
+        list(&format!("list objectives {}", quest.key), open)
+    });
+    page(
+        "page quests",
+        words.quests,
+        [Some(quests), objectives].into_iter().flatten(),
+    )
 }
 
 /// What stands beside the list: about the row with the focus.

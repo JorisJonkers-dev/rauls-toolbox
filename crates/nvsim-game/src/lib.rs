@@ -53,11 +53,15 @@ pub use save::{Loaded, Loader};
 pub use simulation::{FromPlugins, NewGame, Setup, Simulation, StartError};
 pub use walls::{Floor, UnreadModels, Walls};
 
-/// Lets a player play: steer their own body, use what is in reach, and take part in conversations. Whoever starts the game
-/// gives that to everybody, and more only to the one who runs it.
+/// Lets a player play: steer their own body, use what is in reach, take part in conversations, and choose the quest
+/// they follow. Whoever starts the game gives that to everybody, and more only to the one who runs it.
 #[must_use]
 pub fn plays(grants: Grants, player: &CommandSource) -> Grants {
-    let own = [nvsim_actors::WRITE, nvsim_dialogue::WRITE];
+    let own = [
+        nvsim_actors::WRITE,
+        nvsim_dialogue::WRITE,
+        nvsim_quests::FOLLOW,
+    ];
     let give = |grants: Grants, permission| grants.with(player.clone(), permission);
     own.into_iter().fold(grants, give)
 }

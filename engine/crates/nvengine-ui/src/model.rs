@@ -8,6 +8,7 @@ use std::fmt;
 
 use nvsim_core::ModId;
 
+use crate::places::Direction;
 use crate::value::{Value, Values};
 
 macro_rules! name {
@@ -296,6 +297,21 @@ impl Branch {
         let facts = facts.as_flattened().iter();
         let facts: Vec<_> = facts.map(|fact| (*fact).to_owned()).collect();
         self.with(crate::parts::FACTS, facts)
+    }
+
+    /// The part with the name of the part that a direction leads to, when that is not where it
+    /// stands.
+    #[must_use]
+    pub fn leads(mut self, way: Direction, to: &str) -> Self {
+        let values = &mut self.first().kind.values;
+        let mut leads = match values.get(crate::parts::LEADS) {
+            Some(Value::Texts(texts)) => texts.clone(),
+            _ => Vec::new(),
+        };
+        leads.push(way.word().to_owned());
+        leads.push(to.to_owned());
+        values.set(crate::parts::LEADS, Value::Texts(leads));
+        self
     }
 
     /// The part with another text.

@@ -5,8 +5,8 @@
 #
 # Every row comes from the page of the public reference that its `source` names, read as a saved copy
 # (docs/source-archive.md), and says it in the words of this project. Where a page names a parameter only by
-# its type, the row gives it a plain name. No row has an opcode: the pages state none. No row has a body
-# yet.
+# its type, the row gives it a plain name. No row has an opcode: the pages state none. Only `SetQuestDelay` has a
+# body, in `crates/nvsim-quests/src/functions/vanilla_misc.rs`.
 
 origin = "vanilla"
 
@@ -36,6 +36,8 @@ params = [
 ]
 needs = ["quests"]
 effect = "writes"
+built = true
+since = 2
 
 [[function]]
 name = "GetWeaponAnimType"

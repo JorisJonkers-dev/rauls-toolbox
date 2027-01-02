@@ -42,8 +42,8 @@ pub struct Spins {
     pub share: f32,
 }
 
-/// Everything that turns. It is not in the boxes, because those are made anew when a menu gets another shape, and nothing may
-/// jump then.
+/// Everything that turns. It is not in the boxes, because those come and go as a menu changes its shape and as parts of
+/// it are made anew, and nothing may jump then.
 #[derive(Resource, Debug, Default)]
 // state: presentation
 pub struct Spinning {

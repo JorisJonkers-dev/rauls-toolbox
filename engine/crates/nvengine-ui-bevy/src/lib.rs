@@ -56,7 +56,7 @@ pub use loading::{Coming, DarkSystems, LoadingScreen, OwnScreen};
 pub use menus::{Answered, MenuSystems, Menus, MenusPlugin, ThemeOfMenus, open};
 pub use preview::OptionPreview;
 
-pub use wrist::{Does, WithThing, Wrist};
+pub use wrist::{Does, WithQuest, WithThing, Wrist};
 
 pub use settings::{
     CLEAR_COLOURS, COLOUR, CROSSHAIR, HINTS, LESS_MOTION, LOOK, MENU_FILES, SIZE, SPINNER,

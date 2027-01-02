@@ -162,6 +162,8 @@ impl Game {
         let plugins = Plugins::new(&[("Base.esm", &[], records)]);
         let mut kinds = FormKinds::new();
         nvsim_quests::forms::register(&mut kinds);
+        // The stores of nvsim-quests read the script that a quest names, so their forms are here too.
+        nvsim_quests::stores::scripts::register_script_forms(&mut kinds);
         nvsim_dialogue::forms::register(&mut kinds);
         let open = |plugin: &_| -> io::Result<_> { plugins.open(plugin) };
         let (table, problems) =

@@ -67,6 +67,17 @@ into = "#7"
 box = "some"
 rows.any = { template = "MM_ListTemplate", sets = { text = "string" } }
 
+# The objectives of the quest with the focus stand at the right (C28). That #13 is their tile follows from what the file
+# has it for; which template stands in it is not known, so this is a `[hypothesis]`, with the request `menu-quest-marks`.
+# The rows set only the text: nothing here reads that an objective is done, so in the file of the game a done one looks
+# like an open one and only the order differs (C28). How the file darkens it is not known: the same request.
+# The id of the list names the quest, because the place in a list is kept by its id, so the `*` takes every quest's list.
+[[list]]
+part = "list objectives*"
+into = "#13"
+box = "some"
+rows.any = { template = "MM_ListTemplate", sets = { text = "string" } }
+
 [[list]]
 part = "list notes"
 into = "#8"
@@ -173,7 +184,7 @@ name = "the way from the notes to the challenges"
 tile = "#18"
 
 [[absent]]
-name = "the text of a note and the objectives of a quest"
+name = "the text of a note"
 tile = "#13"
 
 [[absent]]

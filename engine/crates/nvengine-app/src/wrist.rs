@@ -22,8 +22,8 @@ use nvengine_places::light::carried;
 use nvengine_render::place::{LampState, SourceId};
 use nvengine_render::{CameraState, Place};
 use nvengine_ui::Texts;
-use nvengine_ui::screens::wrist::{Figure, Known, List, Map, Thing};
-use nvengine_ui_bevy::{Does, MenuSystems, Menus, Playing, WithThing, Wrist};
+use nvengine_ui::screens::wrist::{Figure, Known, List, Map, Objective, Quest, Thing};
+use nvengine_ui_bevy::{Does, MenuSystems, Menus, Playing, WithQuest, WithThing, Wrist};
 use nvengine_world::CameraSystems;
 use nvsim_actors::stores::players::{PLAYERS, body_of};
 use nvsim_actors::{ActorValue, CharacterId, FIRST, People};
@@ -31,6 +31,11 @@ use nvsim_core::{Stores, Tick};
 use nvsim_items::commands::{drop, look};
 use nvsim_items::stores::held::HELD;
 use nvsim_items::{Contents, ItemCommand};
+use nvsim_quests::commands::follow;
+use nvsim_quests::forms::quest::Quest as QuestForm;
+use nvsim_quests::stores::followed::FOLLOWED;
+use nvsim_quests::stores::progress::QUESTS;
+use nvsim_quests::{Mark, QuestCommand, Text};
 use nvsim_world::Space;
 use nvsim_world::stores::positions::POSITIONS;
 use nvsim_world::stores::spaces::{SPACES, space_of};
@@ -155,6 +160,7 @@ fn fill(
 /// Does what the player wants with a thing, as far as the simulation can.
 fn does(
     mut wants: MessageReader<'_, '_, WithThing>,
+    mut follows: MessageReader<'_, '_, WithQuest>,
     mut wrist: ResMut<'_, Wrist>,
     menus: Res<'_, Menus>,
     mut game: Option<ResMut<'_, RunningGame>>,
@@ -185,6 +191,28 @@ fn does(
                 send(game, next, ItemCommand::from(drop).into());
             }
         }
+    }
+    for WithQuest { key } in follows.read() {
+        let Some(game) = &mut game else { continue };
+        let stores = game.world().stores();
+        let Some(body) = body_of(stores.get(PLAYERS), FIRST) else {
+            continue;
+        };
+        // The quest with this key, when it is on the list now.
+        let quest = stores
+            .get(QUESTS)
+            .iter()
+            .find(|(id, progress)| {
+                progress.marks.has(Mark::Listed) && id.to_string() == key.as_str()
+            })
+            .map(|(id, _)| id);
+        let Some(quest) = quest else { continue };
+        let next = game.next_tick();
+        let command = follow::Command {
+            character: body,
+            quest: Some(quest),
+        };
+        send(game, next, QuestCommand::from(command).into());
     }
 }
 
@@ -340,6 +368,7 @@ impl<'a> Of<'a> {
             attributes: self.figures(ActorValue::STRENGTH, &ATTRIBUTES),
             skills: self.figures(ActorValue::BARTER, &SKILLS),
             things,
+            quests: self.quests(),
             map: keeps(last_map, whose, map),
         }
     }
@@ -416,6 +445,52 @@ impl<'a> Of<'a> {
                     .map(str::to_owned),
             })
         })
+    }
+
+    /// The quests on the list of the player, each with the objectives that are shown. Only a quest that is on the list
+    /// is shown: claim C24 of `specs/quests/stages-and-objectives.md` `[hypothesis]`, with the request
+    /// `quest-objective-states`. Of the objectives only the shown ones are listed, on the marks of claim C22 of the
+    /// same spec: `[hypothesis]`, with the same request. A quest without a name and an objective without a text are
+    /// left out, as a thing without a name is: a `[hypothesis]`.
+    fn quests(self) -> Vec<Quest> {
+        let stores = self.stores();
+        let forms = stores.forms();
+        let followed = stores.get(FOLLOWED).get(self.body).copied();
+        let said = |text: Option<&Text>| {
+            text.map(|text| text.as_str().trim().to_owned())
+                .filter(|text| !text.is_empty())
+        };
+        let all = stores.get(QUESTS).iter().filter_map(|(id, progress)| {
+            if !progress.marks.has(Mark::Listed) {
+                return None;
+            }
+            let form = forms.get::<QuestForm>(id)?;
+            let name = said(form.name.as_ref())?;
+            let objectives = progress
+                .objectives
+                .iter()
+                .filter_map(|(number, objective)| {
+                    if !objective.is_shown {
+                        return None;
+                    }
+                    let goal = form.objectives.get(number)?;
+                    let text = said(goal.text.as_ref())?;
+                    Some(Objective {
+                        text,
+                        is_done: objective.is_completed,
+                    })
+                });
+            Some(Quest {
+                key: id.to_string(),
+                name,
+                // Bright in the list: it runs and is not over, so one that is done or has failed is dark (claim C28 of
+                // `specs/menus/wrist-computer.md`). One that is stopped and neither is dark too: `[hypothesis]`.
+                is_bright: progress.is_running() && !progress.is_over(),
+                is_followed: followed == Some(id),
+                objectives: objectives.collect(),
+            })
+        });
+        all.collect()
     }
 
     /// Where the player is on the map of his worldspace, or on that of the one that has the map for it. In a room there is none.

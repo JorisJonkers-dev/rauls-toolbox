@@ -19,6 +19,7 @@ struct Opened {
     menu: MenuId,
     model: UiModel,
     focus: Option<NodeId>,
+    face: WhichFace,
 }
 
 impl Opened {
@@ -48,6 +49,7 @@ impl Opened {
             section,
             page: Some(&page),
             focus: focus.as_ref(),
+            quest: None,
             sort: Sort::Name,
             said: None,
             known,
@@ -60,10 +62,18 @@ impl Opened {
             menu: model.id.clone(),
             model,
             focus,
+            face: WhichFace::Files,
         }
     }
 
-    fn shows(&self, screen: [f32; 2]) -> Arrangement {
+    /// The face that is asked for, instead of the file.
+    fn with_face(mut self, face: WhichFace) -> Self {
+        self.files.choose(face);
+        self.face = face;
+        self
+    }
+
+    fn arrangement(&self, screen: [f32; 2]) -> Arrangement {
         let theme = GameLook::NewVegas.theme(DisplayColour::OfTheLook, false);
         let (scroll, keys) = (BTreeMap::new(), crate::Keys::new());
         let asked = Asked {
@@ -78,8 +88,14 @@ impl Opened {
             texts: &ENGLISH,
             keys: &keys,
         };
-        let all = self.files.arrange(&asked).unwrap();
-        assert!(all.is_of_a_file, "{:?}", self.files.notes());
+        self.files.arrange(&asked).unwrap()
+    }
+
+    fn shows(&self, screen: [f32; 2]) -> Arrangement {
+        let all = self.arrangement(screen);
+        if self.face == WhichFace::Files {
+            assert!(all.is_of_a_file, "{:?}", self.files.notes());
+        }
         all
     }
 }
@@ -247,6 +263,7 @@ fn the_directions_lead_over_the_names_to_the_sections_and_back_to_the_same_page(
             section: Section::Items,
             page: Some(&page),
             focus: None,
+            quest: None,
             sort: Sort::Name,
             said: None,
             known: &known,
@@ -299,6 +316,7 @@ fn below_the_name_of_every_page_are_the_sections() {
             section,
             page: Some(&id),
             focus: None,
+            quest: None,
             sort: Sort::Name,
             said: None,
             known: &known,
@@ -378,5 +396,94 @@ fn a_button_of_a_mod_among_the_names_of_the_pages_goes_beside_the_pages() {
             .map(|part| &part.id)
             .find(|id| id.as_str().starts_with(TILE));
         assert!(all.placed[ring.unwrap()].rect.width > 0.0);
+    }
+}
+
+/// Somebody with two made-up quests, one running and followed, one done.
+fn with_quests() -> Known {
+    let objective = |text: &str, is_done| wrist::Objective {
+        text: text.to_owned(),
+        is_done,
+    };
+    let quest = |key: &str, name: &str, is_bright, is_followed, objectives| wrist::Quest {
+        key: key.to_owned(),
+        name: name.to_owned(),
+        is_bright,
+        is_followed,
+        objectives,
+    };
+    let mut known = somebody();
+    known.quests = vec![
+        quest(
+            "1",
+            "Find the bell",
+            true,
+            true,
+            vec![
+                objective("Ring the bell", false),
+                objective("Leave the tower", true),
+            ],
+        ),
+        quest("2", "Open the door", false, false, vec![]),
+    ];
+    known
+}
+
+#[test]
+fn the_quests_and_the_objectives_of_the_one_with_the_focus_are_seen_in_both_arrangements() {
+    for (hand, list, beside) in [(Hand::Right, 560.0, 40.0), (Hand::Left, 40.0, 560.0)] {
+        let known = with_quests();
+        let open = Opened::knowing(
+            &known,
+            hand,
+            Section::Data,
+            ("page quests", Some("quest 1")),
+        );
+        let all = open.shows(WIDE);
+        let begins = left_of_the_slate(WIDE);
+        // The quests stand in the list of the file, and the objectives of the one with the focus beside them.
+        for name in ["Find the bell", "Open the door"] {
+            assert!(
+                (place(&all, name).left - (begins + list + 10.0)).abs() < 0.5,
+                "{name}"
+            );
+        }
+        for name in ["Ring the bell", "Leave the tower"] {
+            assert!(
+                (place(&all, name).left - (begins + beside + 10.0)).abs() < 0.5,
+                "{name}"
+            );
+        }
+    }
+}
+
+#[test]
+fn in_our_own_face_the_objectives_stand_beside_the_quests_and_the_dark_one_is_quiet() {
+    for hand in [Hand::Right, Hand::Left] {
+        let known = with_quests();
+        let open = Opened::knowing(
+            &known,
+            hand,
+            Section::Data,
+            ("page quests", Some("quest 1")),
+        )
+        .with_face(WhichFace::Ours);
+        let all = open.shows(WIDE);
+        let quests = &all.placed[&NodeId::from("list quests")];
+        let objectives = &all.placed[&NodeId::from("list objectives 1")];
+        // The objectives stand beside the list of the quests, at the same height: claim C28.
+        assert!(
+            objectives.rect.left > quests.rect.left,
+            "{quests:?} {objectives:?}"
+        );
+        assert!((objectives.rect.top - quests.rect.top).abs() < 0.5);
+        // One that is done is dark, and one that runs is not: claim C28. How dark a row looks is ours.
+        let dark = all.dress.get(&NodeId::from("quest 2")).unwrap();
+        assert!(dark.letters.is_some(), "{dark:?}");
+        assert!(!all.dress.contains_key(&NodeId::from("quest 1")));
+        // An objective that is done is dark as well, and an open one is not: claim C28.
+        let dark = all.dress.get(&NodeId::from("goal 1")).unwrap();
+        assert!(dark.letters.is_some(), "{dark:?}");
+        assert!(!all.dress.contains_key(&NodeId::from("goal 0")));
     }
 }

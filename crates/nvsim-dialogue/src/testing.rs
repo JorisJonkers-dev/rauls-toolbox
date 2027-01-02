@@ -325,6 +325,8 @@ impl Game {
         let plugins = Plugins::new(plugins);
         let mut kinds = FormKinds::new();
         nvsim_quests::forms::register(&mut kinds);
+        // The stores of nvsim-quests read the script that a quest names, so their forms are here too.
+        nvsim_quests::stores::scripts::register_script_forms(&mut kinds);
         crate::forms::register(&mut kinds);
         let (order, records) = (plugins.order(), plugins.records());
         let open = |plugin: &_| plugins.open(plugin);

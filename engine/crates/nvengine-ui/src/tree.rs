@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 use crate::model::{MenuId, NodeId, Owner, UiAction, UiModel};
-use crate::parts::{ABOUT, BESIDE, CHANGED, FACTS, Kind, LOCKED, NOTE, OFF, clean};
+use crate::parts::{ABOUT, BESIDE, CHANGED, FACTS, Kind, LEADS, LOCKED, NOTE, OFF, clean};
 use crate::value::{Value, Values};
 
 /// How much a menu can be. A stranger writes the menus of a mod, and none of them stops the engine.
@@ -147,6 +147,9 @@ pub struct Part {
     pub changed: bool,
     /// What else there is to know about it: names with their values.
     pub facts: Vec<[String; 2]>,
+    /// The part that a direction leads to, when that is not where it stands: for each way the
+    /// word of the direction and the name of the part.
+    pub leads: Vec<[String; 2]>,
     /// Whether it is left out where everything is below each other.
     pub beside: bool,
     /// Whether it cannot be used now, and nobody gets to it.
@@ -162,7 +165,8 @@ pub struct Part {
 }
 
 impl Part {
-    /// Whether it can have the focus. A text cannot, and neither can what is off.
+    /// Whether it can have the focus. A text cannot, and neither can what is off. Whether a goal can is
+    /// asked of the tree, which knows what it stands in: [`UiTree::is_used`].
     #[must_use]
     pub const fn is_used(&self) -> bool {
         !self.off
@@ -278,7 +282,8 @@ impl UiTree {
                 note: node.kind.values.text(NOTE).map(clean),
                 changed: node.kind.values.get(CHANGED) == Some(&Value::Bool(true)),
                 beside: node.kind.values.get(BESIDE) == Some(&Value::Bool(true)),
-                facts: facts(node.kind.values.get(FACTS)),
+                facts: pairs(node.kind.values.get(FACTS)),
+                leads: pairs(node.kind.values.get(LEADS)),
                 action: node.action.clone(),
                 parent,
                 children: Vec::new(),
@@ -384,10 +389,26 @@ impl UiTree {
             _ => true,
         }
     }
+
+    /// Whether the part at `at` can have the focus. A goal can when it stands in a list: a list scrolls, so
+    /// the directions alone reach every goal and move the list, and what has the focus is seen. In anything
+    /// else a goal cannot: what is not in a list does not scroll, so a goal that has no room would have the
+    /// focus without being seen.
+    #[must_use]
+    pub fn is_used(&self, at: usize) -> bool {
+        let part = &self.parts[at];
+        if let Kind::Goal { .. } = part.kind {
+            let in_a_list = part
+                .parent
+                .is_some_and(|parent| matches!(self.parts[parent].kind, Kind::List { .. }));
+            return !part.off && in_a_list;
+        }
+        part.is_used()
+    }
 }
 
 /// Names with their values, out of a list in which each name comes before its value.
-fn facts(value: Option<&Value>) -> Vec<[String; 2]> {
+fn pairs(value: Option<&Value>) -> Vec<[String; 2]> {
     let Some(Value::Texts(all)) = value else {
         return Vec::new();
     };
@@ -425,6 +446,7 @@ fn with_lists(parts: Vec<Part>) -> Vec<Part> {
             note: None,
             changed: false,
             facts: Vec::new(),
+            leads: Vec::new(),
             beside: false,
             off: part.off,
             locked: false,

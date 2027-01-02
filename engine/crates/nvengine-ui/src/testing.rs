@@ -118,8 +118,9 @@ impl Screen {
     /// The names of all parts that can be used, in the order of reading.
     pub fn usable(&self) -> Vec<String> {
         let shown = self.host.shown().unwrap();
-        let parts = shown.tree.parts().iter().filter(|part| part.is_used());
-        parts.map(|part| part.id.to_string()).collect()
+        let tree = shown.tree;
+        let parts = (0..tree.parts().len()).filter(|&at| tree.is_used(at));
+        parts.map(|at| tree.parts()[at].id.to_string()).collect()
     }
 
     /// Goes everywhere with the directions alone, and everywhere again with the mouse and its wheel. Each part has to be

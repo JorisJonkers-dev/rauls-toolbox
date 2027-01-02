@@ -46,7 +46,9 @@ pub use around::{Around, script_of};
 pub use body::{Body, BodyCtx, Recording};
 pub use commands::ScriptCommand;
 pub use event::ScriptEvent;
-pub use game_mode::{GameMode, STEPS_OF_A_TICK, runs_in_a_tick};
+pub use game_mode::{
+    GAME_MODE_ID, GameMode, STEPS_OF_A_TICK, quest_script, run_quest, runs_in_a_tick,
+};
 pub use once::run_once;
 pub use players::{Players, is_the_player};
 pub use section::ScriptSection;

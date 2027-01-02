@@ -38,8 +38,8 @@ notes = "Later. [documented] official manual page 10; specs/tweaks/settings-hud-
 [[item]]
 id = "quest_page"
 title = "List quests with their objectives and pick the followed one"
-status = "missing"
-notes = "First version. [documented] official manual page 10."
+status = "partial"
+notes = "First version. [documented] official manual page 10. Built: the quests on the list of the player, the running ones first, the objectives of the one with the focus with the open ones at the top, and one quest to follow, chosen by a click or a key, kept in the save for each player, with the done and failed ones and the objectives that are done dark in our own face. Missing: how the followed one is marked and the done ones are darkened in the file of the game, which is a [hypothesis] with the request menu-quest-marks, and the jump to the map at the target of the followed one."
 
 [[item]]
 id = "notes_page"

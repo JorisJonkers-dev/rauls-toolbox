@@ -195,15 +195,18 @@ impl Game {
         let plugins = Plugins::new(plugins);
         let mut kinds = FormKinds::new();
         crate::forms::register(&mut kinds);
+        // The scripts of the quests are read here too, so a test can give a quest one.
+        nvsim_script::forms::register(&mut kinds);
         let (order, records) = (plugins.order(), plugins.records());
         let open = |plugin: &_| plugins.open(plugin);
         let (table, problems) = FormTable::build(&kinds, order, records, schema(), open).unwrap();
         let table = Arc::new(table);
         let apply = |command: &QuestCommand, change: &mut Change<'_, _>| command.apply(change);
         let peers = [1, 2].map(|peer| CommandSource::Peer(PeerId(peer)));
-        let gate = peers
-            .into_iter()
-            .fold(Grants::new(), |gate, peer| gate.with(peer, crate::WRITE));
+        let gate = peers.into_iter().fold(Grants::new(), |gate, peer| {
+            gate.with(peer.clone(), crate::WRITE)
+                .with(peer, crate::FOLLOW)
+        });
         let gate = gate.with_everything(CommandSource::Lab);
         let systems: [Box<dyn SimSystem<QuestEvent>>; 1] = [Box::new(Quests(around))];
         let schedule = Schedule::new(systems).unwrap();
@@ -237,6 +240,11 @@ impl Game {
     /// The stores with which this game started.
     pub fn first_stores(&self) -> Stores {
         stores(&self.table)
+    }
+
+    /// The keys of the plugins of this game, for the sections of a save.
+    pub fn keys(&self) -> SessionKeys<'_> {
+        SessionKeys::new(self.plugins.order())
     }
 
     pub fn stores(&self) -> &Stores {

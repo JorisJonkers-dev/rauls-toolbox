@@ -366,7 +366,7 @@ Sets how many seconds pass between two runs of the script of a quest; 0 stands f
   - `questDelay` (`quest_delay` in Python, Ruby and Rust): `float`
 - **Returns:** `nothing`
 - **Permission:** `quests.write`
-- **Works:** **no**. It has no code behind it yet, and a call gives the error `NoBody`
+- **Works:** yes, since version 2 of the table
 - **From:** The game ([page](https://geckwiki.com/index.php?title=SetQuestDelay))
 
 ### SetQuestItem

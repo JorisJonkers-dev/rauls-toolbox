@@ -18,7 +18,7 @@ use bevy::camera::visibility::Visibility;
 use bevy::ecs::change_detection::DetectChanges;
 use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
-use bevy::ecs::query::Added;
+use bevy::ecs::query::Changed;
 use bevy::ecs::resource::Resource;
 use bevy::ecs::schedule::{IntoScheduleConfigs, ScheduleConfigs};
 use bevy::ecs::system::{Commands, Local, Query, Res, ScheduleSystem};
@@ -221,13 +221,14 @@ fn boxes_of(made: &Made, menus: &Menus) -> Vec<Piece> {
     wanted
 }
 
-/// Moves the compass.
+/// Moves the compass: when the player turns, and also when a band that stays is dressed again with another [`Turning`],
+/// which happens when the size of everything changes. A band that is only added begins here too.
 fn turn(
     heading: Res<'_, Heading>,
     mut bands: Query<'_, '_, (&Turning, &mut UiTransform)>,
-    new: Query<'_, '_, (), Added<Turning>>,
+    dressed: Query<'_, '_, (), Changed<Turning>>,
 ) {
-    if !heading.is_changed() && new.is_empty() {
+    if !heading.is_changed() && dressed.is_empty() {
         return;
     }
     for (band, mut transform) in &mut bands {
