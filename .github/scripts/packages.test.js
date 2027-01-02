@@ -164,17 +164,20 @@ test('no part of the engine of this repository is much above its share, and each
   if (!engine) {
     return;
   }
-  const parts = divide(engine.packages, 5).map((part) => ({
-    names: part,
-    weight: part.reduce((sum, name) => sum + weight(engine.packages.find((pkg) => pkg.name === name)), 0),
-  }));
   // A crate is never split, so the part of the heaviest one may weigh as much as that crate alone.
   const heaviest = Math.max(...engine.packages.map(weight));
-  const share = parts.reduce((sum, part) => sum + part.weight, 0) / parts.length;
-  const most = Math.max(...parts.map((part) => part.weight));
-  assert.ok(most <= Math.max(heaviest, share * 1.2), `the parts weigh ${JSON.stringify(parts)}`);
-  // A name from the table of the tests that draw in every part, as `drawn.sh part` asks for.
-  for (const part of parts) {
-    assert.ok(part.names.some((name) => DRAWN.has(name)), `the part of ${part.names} draws nothing`);
+  // As many parts as the queue has of it on Windows, and on macOS.
+  for (const count of [5, 2]) {
+    const parts = divide(engine.packages, count).map((part) => ({
+      names: part,
+      weight: part.reduce((sum, name) => sum + weight(engine.packages.find((pkg) => pkg.name === name)), 0),
+    }));
+    const share = parts.reduce((sum, part) => sum + part.weight, 0) / parts.length;
+    const most = Math.max(...parts.map((part) => part.weight));
+    assert.ok(most <= Math.max(heaviest, share * 1.2), `the parts weigh ${JSON.stringify(parts)}`);
+    // A name from the table of the tests that draw in every part, as `drawn.sh part` asks for.
+    for (const part of parts) {
+      assert.ok(part.names.some((name) => DRAWN.has(name)), `the part of ${part.names} draws nothing`);
+    }
   }
 });
