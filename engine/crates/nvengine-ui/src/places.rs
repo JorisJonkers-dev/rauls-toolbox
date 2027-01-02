@@ -99,6 +99,18 @@ pub enum Direction {
     Right,
 }
 
+impl Direction {
+    /// The word of it, as it stands in the value that names where a direction leads.
+    pub(crate) const fn word(self) -> &'static str {
+        match self {
+            Self::Up => "up",
+            Self::Down => "down",
+            Self::Left => "left",
+            Self::Right => "right",
+        }
+    }
+}
+
 /// Where the parts of the menu on top are, as the renderer put them.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Places {
@@ -212,6 +224,17 @@ impl Places {
     /// far it is scrolled away. When the renderer has not said yet where the parts are, it is the next
     /// one or the one before in the order of reading.
     pub(crate) fn next(&self, tree: &UiTree, from: usize, direction: Direction) -> Option<usize> {
+        // A part names the part that a direction leads to, when that is not where it stands.
+        let named = tree.parts()[from]
+            .leads
+            .iter()
+            .find(|[way, _]| way.as_str() == direction.word());
+        if let Some([_, to]) = named
+            && let Some(part) = tree.find(&NodeId::from(to.as_str()))
+            && usable(tree).any(|one| one == part)
+        {
+            return Some(part);
+        }
         let Some(mut start) = self.parts.get(&tree.parts()[from].id).copied() else {
             return match direction {
                 Direction::Down | Direction::Right => usable(tree).find(|&part| part > from),

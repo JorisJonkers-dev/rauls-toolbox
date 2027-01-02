@@ -985,7 +985,7 @@ into = "slate/lines"
 rows.any = { template = "row", sets = { text = "label/string" } }
 
 [[list]]
-part = "list objectives"
+part = "list objectives*"
 into = "slate/lines beside"
 rows.any = { template = "row", sets = { text = "label/string" } }
 

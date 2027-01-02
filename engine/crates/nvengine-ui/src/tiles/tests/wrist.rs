@@ -470,7 +470,7 @@ fn in_our_own_face_the_objectives_stand_beside_the_quests_and_the_dark_one_is_qu
         .with_face(WhichFace::Ours);
         let all = open.shows(WIDE);
         let quests = &all.placed[&NodeId::from("list quests")];
-        let objectives = &all.placed[&NodeId::from("list objectives")];
+        let objectives = &all.placed[&NodeId::from("list objectives 1")];
         // The objectives stand beside the list of the quests, at the same height: claim C28.
         assert!(
             objectives.rect.left > quests.rect.left,

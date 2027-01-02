@@ -505,3 +505,142 @@ fn a_click_on_an_objective_and_the_wheel_over_the_list() {
     assert!(!seen.contains(&texts[0]), "{seen}");
     assert_eq!(player.focused(), "goal 2");
 }
+
+/// Four quests, each with two objectives of its own, all open.
+fn with_four_quests() -> Known {
+    let quest = |key: &str, first: &str, second: &str| Quest {
+        key: key.to_owned(),
+        name: format!("Quest {key}"),
+        is_bright: true,
+        is_followed: false,
+        objectives: vec![
+            Objective {
+                text: first.to_owned(),
+                is_done: false,
+            },
+            Objective {
+                text: second.to_owned(),
+                is_done: false,
+            },
+        ],
+    };
+    Known {
+        quests: vec![
+            quest("1", "First of 1", "Second of 1"),
+            quest("2", "First of 2", "Second of 2"),
+            quest("3", "First of 3", "Second of 3"),
+            quest("4", "First of 4", "Second of 4"),
+        ],
+        ..Known::default()
+    }
+}
+
+/// Opens the page of the quests with this knowledge, in a look whose lists show this many lines.
+fn on_the_quests_page(player: &mut Player, known: Known, lines: usize) {
+    player.screen = PlainText::with_lists_of(lines);
+    player.key(KeyCode::Tab);
+    player.uses("section data");
+    player.wrist().known = known;
+    player.app.update();
+    for _ in 0..2 {
+        player.app.world_mut().resource_mut::<Menus>().0.turn(true);
+        player.app.update();
+    }
+}
+
+/// Points at the row whose line holds this text, so that it gets the focus.
+fn point_row(player: &mut Player, text: &str) {
+    let seen = player.sees();
+    let row = seen.lines().position(|line| line.contains(text)).unwrap();
+    let y = f32::from(u16::try_from(row).unwrap()) + 0.5;
+    player.mouse(Some([2.0, y]), false, 0.0);
+}
+
+/// The way back from an objective leads to the row of the quest that the objectives belong to,
+/// wherever that row stands: first, in the middle, or last. The objectives are entered with the
+/// mouse, because in this look they stand below the list of the quests; the way back is walked with
+/// the directions alone.
+#[test]
+fn the_way_back_leads_to_the_row_of_the_owner_wherever_it_stands() {
+    for owner in [1, 2, 4] {
+        let mut player = Player::new();
+        on_the_quests_page(&mut player, with_four_quests(), 12);
+        // The mouse on the row of the owner: its objectives come with the focus.
+        point_row(&mut player, &format!("Quest {owner}"));
+        assert_eq!(player.focused(), format!("quest {owner}"), "owner {owner}");
+        let seen = player.sees();
+        assert!(seen.contains(&format!("First of {owner}")), "{seen}");
+        // The mouse on the first objective, and down to the second one and back up.
+        point_row(&mut player, &format!("First of {owner}"));
+        assert_eq!(player.focused(), "goal 0", "owner {owner}");
+        player.steps(Direction::Down);
+        assert_eq!(player.focused(), "goal 1", "owner {owner}");
+        player.steps(Direction::Up);
+        assert_eq!(player.focused(), "goal 0", "owner {owner}");
+        // Up from the first objective goes back to the row of the owner, not to another quest.
+        player.steps(Direction::Up);
+        assert_eq!(player.focused(), format!("quest {owner}"), "owner {owner}");
+        // And to the left from an objective, back to the same row.
+        point_row(&mut player, &format!("First of {owner}"));
+        assert_eq!(player.focused(), "goal 0", "owner {owner}");
+        player.steps(Direction::Left);
+        assert_eq!(player.focused(), format!("quest {owner}"), "owner {owner}");
+    }
+}
+
+/// A list of another quest begins at its top, and that of the same quest stays where it was.
+#[test]
+fn another_quests_list_begins_at_its_top() {
+    let mut player = Player::new();
+    // Two quests, each with more objectives than fit in the list.
+    let objectives = |word: &str| {
+        (0..12)
+            .map(|at| Objective {
+                text: format!("{word} {at}."),
+                is_done: false,
+            })
+            .collect::<Vec<_>>()
+    };
+    let quest = |key: &str, name: &str, objectives: Vec<Objective>| Quest {
+        key: key.to_owned(),
+        name: name.to_owned(),
+        is_bright: true,
+        is_followed: false,
+        objectives,
+    };
+    on_the_quests_page(
+        &mut player,
+        Known {
+            quests: vec![
+                quest("1", "Open the door", objectives("Open it")),
+                quest("2", "Find the bell", objectives("Ring the bell")),
+            ],
+            ..Known::default()
+        },
+        5,
+    );
+    // Onto the row of the last quest, and the mouse on its first objective.
+    player.goes_to("quest 2");
+    point_row(&mut player, "Ring the bell 0.");
+    assert_eq!(player.focused(), "goal 0");
+    // The wheel over the list scrolls it to the bottom, and the focus stays where it was.
+    for _ in 0..3 {
+        player.mouse(None, false, 1.0);
+    }
+    let seen = player.sees();
+    assert!(seen.contains("[ ] Ring the bell 11."), "{seen}");
+    assert!(!seen.contains("[ ] Ring the bell 0."), "{seen}");
+    assert_eq!(player.focused(), "goal 0");
+    // The mouse on the row of the same quest: its list stays where it was.
+    point_row(&mut player, "Find the bell");
+    assert_eq!(player.focused(), "quest 2");
+    let seen = player.sees();
+    assert!(seen.contains("[ ] Ring the bell 11."), "{seen}");
+    assert!(!seen.contains("[ ] Ring the bell 0."), "{seen}");
+    // The mouse on the row of another quest: its list begins at its top.
+    point_row(&mut player, "Open the door");
+    assert_eq!(player.focused(), "quest 1");
+    let seen = player.sees();
+    assert!(seen.contains("[ ] Open it 0."), "{seen}");
+    assert!(!seen.contains("[ ] Open it 11."), "{seen}");
+}

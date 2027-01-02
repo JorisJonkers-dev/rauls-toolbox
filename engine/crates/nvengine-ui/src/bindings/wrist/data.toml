@@ -71,8 +71,9 @@ rows.any = { template = "MM_ListTemplate", sets = { text = "string" } }
 # has it for; which template stands in it is not known, so this is a `[hypothesis]`, with the request `menu-quest-marks`.
 # The rows set only the text: nothing here reads that an objective is done, so in the file of the game a done one looks
 # like an open one and only the order differs (C28). How the file darkens it is not known: the same request.
+# The id of the list names the quest, because the place in a list is kept by its id, so the `*` takes every quest's list.
 [[list]]
-part = "list objectives"
+part = "list objectives*"
 into = "#13"
 box = "some"
 rows.any = { template = "MM_ListTemplate", sets = { text = "string" } }

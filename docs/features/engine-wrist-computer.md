@@ -51,8 +51,9 @@ All of it works with the mouse alone, with the keys alone and with a controller 
 - **The page of the quests** lists the quests on your list, the running ones first, and the done and failed ones dark in our own
   pages. Beside the list stand the objectives of the quest whose row you are on, the open ones at the top and the done ones at the
   bottom. They stay while you walk over them, so that the directions reach every one of them, and the way back leads to the row of
-  that quest. One quest is followed: choose its row, by a click or a key, and it is kept in the save, for each player on his own. A save
-  from before is still read.
+  that quest. A list that you scroll stays where you put it while you stay with the same quest, and begins at its top when you take
+  another one. One quest is followed: choose its row, by a click or a key, and it is kept in the save, for each player on his own. A
+  save from before is still read.
 - **A new objective** of a quest gives a message on the display, and so does a quest that is completed.
 - **The world map** is the picture that the file of the land names, and the mark is where you are. A land without a map of its own shows
   that of the land that its record names, and in a house you see the last one.

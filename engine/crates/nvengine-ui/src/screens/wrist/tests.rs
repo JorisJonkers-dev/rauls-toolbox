@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 use super::*;
-use crate::places::Direction::{Down, Left, Right, Up};
+use crate::places::Direction::{self, Down, Left, Right, Up};
+use crate::places::{Places, Rect};
 use crate::testing::{Screen, as_text};
 use crate::texts::ENGLISH;
+use crate::{Limits, UiTree};
 
 fn thing(key: &str, list: List, name: &str) -> Thing {
     Thing {
@@ -671,4 +673,199 @@ fn pressing_a_quest_is_the_wish_to_follow_it() {
     assert_eq!(wish, Some(Wish::Follow("7".to_owned())));
     assert_eq!(quest_of(&screen.focus().into()), Some("7"));
     assert_eq!(quest_of(&"page quests".into()), None);
+}
+
+/// Four quests, each with two objectives of its own, all open.
+fn four_quests() -> Known {
+    let quests = (1..=4)
+        .map(|at| {
+            let objectives = [
+                (format!("First of {at}"), false),
+                (format!("Second of {at}"), false),
+            ];
+            let objectives: Vec<(&str, bool)> = objectives
+                .iter()
+                .map(|(text, done)| (text.as_str(), *done))
+                .collect();
+            quest(
+                &at.to_string(),
+                &format!("Quest {at}"),
+                true,
+                false,
+                &objectives,
+            )
+        })
+        .collect();
+    with_quests(quests)
+}
+
+/// Opens the page of the quests with the focus on the row of this quest, so that its objectives are
+/// in the menu, and walks to the last row of the quests and down into the objectives.
+fn into_the_objectives(screen: &mut Screen, owner: u8, known: &Known) {
+    let page = NodeId::from("page quests");
+    let row = NodeId::from(format!("quest {owner}"));
+    let wrist = Wrist {
+        page: Some(&page),
+        focus: Some(&row),
+        ..shown(Section::Data, known)
+    };
+    screen.show(menu(&ENGLISH, &wrist));
+    let mut steps = 0;
+    while screen.focus() != "page quests" {
+        screen.go(&[Right]);
+        steps += 1;
+        assert!(steps < 8, "{}", screen.sees());
+    }
+    while screen.focus() != "quest 4" {
+        let next = screen.go(&[Down]);
+        assert!(next.starts_with("quest "), "{next}");
+    }
+    let top = screen.go(&[Down]);
+    assert!(top.starts_with("goal "), "{top}");
+    assert!(
+        screen.sees().contains(&format!("First of {owner}")),
+        "{}",
+        screen.sees()
+    );
+}
+
+/// The way back to the left from an objective leads to the row of the quest that it belongs to,
+/// wherever that row stands: first, in the middle, or last.
+#[test]
+fn the_way_back_to_the_left_leads_to_the_row_of_the_quest() {
+    for owner in [1, 2, 4] {
+        let known = four_quests();
+        let mut screen = Screen::with_lists_of(12);
+        into_the_objectives(&mut screen, owner, &known);
+        let second = screen.go(&[Down]);
+        assert!(second.starts_with("goal "), "{second}");
+        assert_eq!(
+            screen.go(&[Left]),
+            format!("quest {owner}"),
+            "owner {owner}"
+        );
+    }
+}
+
+/// Up from the first objective leads back to the row of the quest that it belongs to, and never to
+/// another quest.
+#[test]
+fn up_from_the_first_objective_leads_back_to_the_row_of_the_quest() {
+    for owner in [1, 2, 4] {
+        let known = four_quests();
+        let mut screen = Screen::with_lists_of(12);
+        into_the_objectives(&mut screen, owner, &known);
+        assert_eq!(screen.go(&[Up]), format!("quest {owner}"), "owner {owner}");
+    }
+}
+
+/// Puts a part at this place in the hands of the one who asks where the parts are.
+fn put(places: &mut Places, id: &NodeId, left: f32, top: f32, wide: f32, high: f32) {
+    places.parts.insert(
+        id.clone(),
+        Rect {
+            left,
+            top,
+            width: wide,
+            height: high,
+        },
+    );
+}
+
+/// The way back leads to the row of the owner in every arrangement: the two lists side by side from
+/// the same top, and below one another. One objective of the owner is done, so that the first row of
+/// its list is not `goal 0`.
+#[test]
+fn the_way_back_leads_to_the_owner_in_every_arrangement() {
+    let known = with_quests(vec![
+        quest("1", "Quest 1", true, false, &[("One of 1", false)]),
+        quest("2", "Quest 2", true, false, &[("One of 2", false)]),
+        quest(
+            "3",
+            "Quest 3",
+            true,
+            false,
+            &[
+                ("Done of 3", true),
+                ("First of 3", false),
+                ("Second of 3", false),
+            ],
+        ),
+        quest("4", "Quest 4", true, false, &[("One of 4", false)]),
+    ]);
+    let page = NodeId::from("page quests");
+    let row = NodeId::from("quest 3");
+    let wrist = Wrist {
+        page: Some(&page),
+        focus: Some(&row),
+        ..shown(Section::Data, &known)
+    };
+    let tree = UiTree::check(&menu(&ENGLISH, &wrist), &Limits::OF_THE_ENGINE).unwrap();
+    let at = |id: &str| tree.find(&NodeId::from(id)).unwrap();
+    let quests_list = tree.find(&NodeId::from("list quests")).unwrap();
+    // The list of the objectives, whichever quest it shows.
+    let objectives_list = tree
+        .parts()
+        .iter()
+        .find(|part| part.id.as_str().starts_with("list objectives"))
+        .map(|part| part.id.clone())
+        .unwrap();
+    let rows = ["quest 1", "quest 2", "quest 3", "quest 4"].map(&at);
+    // The rows of the list of the objectives, in their order there: the open ones first, the done
+    // one last.
+    let goals = ["goal 1", "goal 2", "goal 0"].map(at);
+    for side_by_side in [true, false] {
+        let mut places = Places::new();
+        let (left, top) = if side_by_side {
+            (160.0, 0.0)
+        } else {
+            (0.0, 460.0)
+        };
+        let down = |at: usize| 100.0 * f32::from(u16::try_from(at).unwrap());
+        put(
+            &mut places,
+            &tree.parts()[quests_list].id,
+            0.0,
+            0.0,
+            100.0,
+            400.0,
+        );
+        put(&mut places, &objectives_list, left, top, 100.0, 300.0);
+        for (at, row) in rows.iter().enumerate() {
+            put(
+                &mut places,
+                &tree.parts()[*row].id,
+                0.0,
+                down(at),
+                100.0,
+                100.0,
+            );
+        }
+        for (at, goal) in goals.iter().enumerate() {
+            put(
+                &mut places,
+                &tree.parts()[*goal].id,
+                left,
+                top + down(at),
+                100.0,
+                100.0,
+            );
+        }
+        let next = |from: usize, way: Direction| {
+            places
+                .next(&tree, from, way)
+                .map(|part| tree.parts()[part].id.as_str())
+        };
+        // To the left, from every objective, back to the row of the owner.
+        for goal in goals {
+            assert_eq!(next(goal, Left), Some("quest 3"), "{side_by_side}");
+        }
+        // Up from the first row of the list goes back to the owner as well.
+        assert_eq!(next(goals[0], Up), Some("quest 3"), "{side_by_side}");
+        // Within the list the ways stay as they are.
+        assert_eq!(next(goals[0], Down), Some("goal 2"), "{side_by_side}");
+        assert_eq!(next(goals[1], Up), Some("goal 1"), "{side_by_side}");
+        assert_eq!(next(goals[1], Down), Some("goal 0"), "{side_by_side}");
+        assert_eq!(next(goals[2], Up), Some("goal 2"), "{side_by_side}");
+    }
 }

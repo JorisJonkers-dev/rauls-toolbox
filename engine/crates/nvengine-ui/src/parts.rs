@@ -33,6 +33,9 @@ pub const FACTS: &str = "facts";
 pub const BESIDE: &str = "beside";
 /// The value of the part that has the focus when the menu opens. Without one it is the first that can have it.
 pub const STARTS: &str = "starts";
+/// The value of a part that names the part that a direction leads to, when that is not where it
+/// stands. For each way two texts: the word of the direction, and the name of the part.
+pub const LEADS: &str = "leads";
 
 /// How a text looks.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]

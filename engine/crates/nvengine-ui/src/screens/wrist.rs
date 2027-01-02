@@ -22,6 +22,7 @@ use crate::model::{Branch, MenuId, NodeId, Owner, UiAction, UiModel};
 use crate::moment::When;
 use crate::parts::{Look, bar, button, column, list, page, row, tabs, text};
 use crate::picture::{Is, Picture};
+use crate::places::Direction;
 use crate::stand_in::StandIns;
 use crate::texts::{Texts, short, whole};
 
@@ -631,8 +632,9 @@ fn quests(texts: &Texts, wrist: &Wrist<'_>) -> Branch {
     // The objectives of the quest with the focus, the open ones at the top and the done ones at the bottom: claim C28.
     // Within the two they keep their own order: `[hypothesis]`. While the focus is on one of the objectives, the page
     // goes on showing those of the quest whose row had the focus last, so that the directions reach every one of them
-    // and lead back to its row. What shows when no quest has the focus and none is remembered is not said, so nothing
-    // shows: `[hypothesis]`.
+    // and lead back to its row. Each objective names that row as the part that the way back leads to, so that the way
+    // back reaches it in every arrangement and never the row of another quest. What shows when no quest has the focus
+    // and none is remembered is not said, so nothing shows: `[hypothesis]`.
     let focus = wrist.focus.map_or_default(NodeId::as_str);
     let row = match focus.strip_prefix(QUEST) {
         Some(_) => focus,
@@ -643,6 +645,9 @@ fn quests(texts: &Texts, wrist: &Wrist<'_>) -> Branch {
         .strip_prefix(QUEST)
         .and_then(|key| known.quests.iter().find(|quest| quest.key == key));
     let objectives = chosen.map(|quest| {
+        // The row of the quest these objectives are of. Each objective names it as the part that the way back leads
+        // to, so that the way back reaches that row in every arrangement, and never another quest's row.
+        let owner = format!("{QUEST}{}", quest.key);
         let mut open = Vec::new();
         let mut done = Vec::new();
         for (at, objective) in quest.objectives.iter().enumerate() {
@@ -650,7 +655,9 @@ fn quests(texts: &Texts, wrist: &Wrist<'_>) -> Branch {
             // The whole text, not a name cut to a line: an objective is read on, and what is long breaks into lines.
             // The same text stands about the row, so all of it is read where the row itself is too narrow.
             let text = whole(&objective.text);
-            let goal = crate::parts::goal(&id, &text, objective.is_done).about(&text);
+            let goal = crate::parts::goal(&id, &text, objective.is_done)
+                .about(&text)
+                .leads(Direction::Left, &owner);
             if objective.is_done {
                 done.push(goal);
             } else {
@@ -658,7 +665,14 @@ fn quests(texts: &Texts, wrist: &Wrist<'_>) -> Branch {
             }
         }
         open.extend(done);
-        list("list objectives", open)
+        // Up from the first one leads back to the row as well; from the others up goes through the list.
+        if !open.is_empty() {
+            let first = open.remove(0).leads(Direction::Up, &owner);
+            open.insert(0, first);
+        }
+        // The id names the quest, because the place in a list is kept by the id of the list: the list of another
+        // quest begins at its top, and that of the same quest stays where it was.
+        list(&format!("list objectives {}", quest.key), open)
     });
     page(
         "page quests",
