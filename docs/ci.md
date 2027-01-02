@@ -244,6 +244,11 @@ No machine of GitHub has a graphics card, so a fault that only a real card shows
 machine of your own the test takes the driver it finds. `VK_DRIVER_FILES` with the path of `lvp_icd.x86_64.json` picks the
 software driver of Mesa.
 
+On the Windows runners the shaders are built with the DXC of the Windows SDK when it has one: `.github/scripts/dxc.sh` finds
+the newest `dxcompiler.dll` and `dxil.dll` under the SDK, puts them on `PATH` and sets `WGPU_DX12_COMPILER` in every job that
+runs engine tests on Windows. When the SDK has no such pair, the tests go on with the old FXC and the script says so in one line.
+Measured on the seven slowest drawing tests (#936): 923 s with FXC, 376 s with the DXC of the SDK.
+
 ### What only the owner can change
 
 Nothing here is done. Each needs a setting of the repository, money, or a decision on what the queue may leave out.
@@ -516,6 +521,22 @@ alone and is filled together with it.
 
 It does not see a feature that is switched on in a manifest without a change of the lock file. And when it fails, the caches
 stay as they were. Both last until the next night at most.
+
+### When the files turn a week old
+
+rust-cache restores a cache whose name does not fit exactly, and then deletes what is older than a week from its build folders
+(`src/restore.ts` and `src/cleanup.ts` of version 2.9.3). A package of somebody else that was built once keeps its time from
+cache to cache. So a week after they were built, every run whose manifests or lock files differed from those of `main`
+compiled all of them again, although the cache was there and its log said "Restored". It began on 1 January 2027:
+
+| Engine tests, one part of three on Windows | Packages compiled | Of others | Build | Pull request |
+| --- | --- | --- | --- | --- |
+| 22:29 UTC, the name fits | 88 | 9 | 2 min 49 s | #930 |
+| 23:02 UTC, the name does not fit | 561 | 482 | 21 min 42 s | #925 |
+
+So each job that saves a cache ends with `.github/scripts/cache-age.sh`, which gives all files of the build folders the present
+time. It is one time for all of them, because Cargo builds a package again when something it depends on is newer. A cache that
+nothing changed for a week still has this fault once, until the next night.
 
 ### A cache that was never saved
 

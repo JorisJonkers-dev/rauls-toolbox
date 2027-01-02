@@ -348,6 +348,12 @@ jobs:
         with:
           tools: ${{ env.NEXTEST }}
           cache-key: ${{ matrix.slice.workspace }}
+      # As in the merge queue: the DXC of the Windows SDK for the tests that draw, in one place
+      # (.github/scripts/dxc.sh), and one line when the SDK has none.
+      - name: The DXC of the Windows SDK for the tests
+        if: env.AFFECTED == 'true' && matrix.os == 'windows-latest' && matrix.slice.workspace == 'engine'
+        working-directory: ${{ env.DIR }}
+        run: bash "$GITHUB_WORKSPACE/.github/scripts/dxc.sh"
       - name: Tests of the affected crates
         if: env.AFFECTED == 'true'
         working-directory: ${{ env.DIR }}

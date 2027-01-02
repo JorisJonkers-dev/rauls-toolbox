@@ -157,6 +157,14 @@ jobs:
           cache-key: ${{ matrix.slice.workspace }}
       - if: matrix.slice.workspace == 'engine'
         uses: ./.github/actions/graphics
+      # The tests that draw build their shaders with the compiler of DX12 that Bevy chooses, which is
+      # the old FXC unless the DXC of the Windows SDK is put where the test programs find it. dxc.sh
+      # does that in one place for every job that runs engine tests on Windows, and says in one line
+      # when the SDK has none.
+      - name: The DXC of the Windows SDK for the tests
+        if: matrix.os == 'windows-latest' && matrix.slice.workspace == 'engine'
+        working-directory: ${{ env.DIR }}
+        run: bash "$GITHUB_WORKSPACE/.github/scripts/dxc.sh"
       - name: Tests
         if: matrix.slice.workspace != 'window' && matrix.slice.workspace != 'python' && matrix.slice.workspace != 'front-end'
         working-directory: ${{ env.DIR }}
