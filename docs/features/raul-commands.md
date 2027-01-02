@@ -61,7 +61,7 @@ raul sort --dry-run                        # show how the Load order would be so
 raul verify --instance default             # confirm an Instance; exit 3 when it is not confirmed
 raul play --profile Made-Up --dry-run     # show how the game would be started
 raul play --stop                          # end the games that Raul started, from another terminal
-raul run "Mod Editor"                     # start a program on the merged Mods
+raul run "Mod Editor"                     # start a program on the merged mods
 raul config list                          # the game folders and the Instances
 raul version --json                       # {"raul", "development", "commit"}; `raul --version` prints one line
 raul-legacy run game --instance ~/inst    # play a Profile whose engine is nv-rs, on nv-rs
@@ -87,7 +87,7 @@ raul-legacy bench --quick                 # time a sort, the reading of plugins 
 - Ctrl-C asks the command to stop at its next safe point (exit 4). On Linux and macOS, SIGTERM and SIGHUP do the same. A second
   Ctrl-C ends the program at once, also with exit 4, and says that work may be left half done. A tool that it has started still
   gets the rest of its 5 seconds to end. The lock file and the journal of the
-  Instance stay as they are: the next command takes the lock over, and an undo puts back what was half changed.
+  Instance stay as they are: the next command takes the lock over, and an undo restores what was half changed.
 - Each run leaves a [log](run-logs.md). `--log-level <level>` says how much of it to show as well.
 - The settings (`config.toml`, which `raul config` shows and changes) give the game folders and the Instances. The Instance
   under `storage.root`, when that is set, has the name `default`. The others are in a list. `raul setup`, `raul instance init`

@@ -100,7 +100,7 @@ fn read(
                 "stage.mod-folder-missing",
                 Severity::Warning,
                 entry.name.clone(),
-                "listed in modlist.txt but has no folder in mods/; it is left out of the Staging tree",
+                "listed in modlist.txt but has no folder in mods/; it is left out of the prepared mods",
             ));
         }
     }

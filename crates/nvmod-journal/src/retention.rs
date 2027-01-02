@@ -501,10 +501,11 @@ pub(crate) fn gone(instance: &NvmodInstance, id: &str) -> String {
         |_| "old changes are removed with their trash".to_owned(),
         |policy| {
             format!(
-                "a change older than {} days is removed with its trash, except the newest {} of a Profile that exists",
-                policy.keep_days, policy.keep_entries
+                "a change older than {} is removed with its trash, except the newest {} of a Profile that exists",
+                nvmod_instance::plural(policy.keep_days, "day"),
+                policy.keep_entries
             )
         },
     );
-    format!("journal `{id}` is no longer kept and cannot be rolled back: {kept}")
+    format!("journal `{id}` is no longer kept and cannot be undone: {kept}")
 }

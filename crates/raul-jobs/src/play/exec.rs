@@ -40,7 +40,7 @@ pub struct ExecAddRequest {
     /// The program.
     pub binary: PathBuf,
     /// Its arguments as one text, with double quotes around words with a space. `%DATA%` is the folder of the merged
-    /// Mods, `%INSTANCE%` that of the Instance, and `%PROFILE%` the name of the Profile.
+    /// mods, `%INSTANCE%` that of the Instance, and `%PROFILE%` the name of the Profile.
     #[serde(default)]
     pub arguments: String,
     /// The folder to run it in. Without it, the program's own.
@@ -72,10 +72,10 @@ pub struct ExecEditRequest {
     /// Other arguments. An empty text takes them away.
     #[serde(default)]
     pub arguments: Option<String>,
-    /// Another folder to run it in. An empty text goes back to the program's own.
+    /// Another folder to run it in. With an empty text, the program runs in its own folder.
     #[serde(default)]
     pub working_directory: Option<PathBuf>,
-    /// Another Steam app id. 0 goes back to that of the game.
+    /// Another Steam app id. With 0, the game's app id is used.
     #[serde(default)]
     pub steam_app_id: Option<u32>,
     /// Leave the program out of the lists.

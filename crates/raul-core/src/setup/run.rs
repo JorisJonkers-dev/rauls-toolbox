@@ -259,9 +259,9 @@ fn execute(
                     step,
                     "install.install",
                     format!(
-                        "the installer of {} has {} questions the answers file does not answer",
+                        "the installer of {} has {} that the answers file does not answer",
                         file_name(archive),
-                        questions.len()
+                        nvmod_instance::plural(questions.len(), "question")
                     ),
                 )),
             }

@@ -189,8 +189,10 @@ impl Report {
             lines.push(format!("  {} <- {} ({state}{on_nv_rs})", p.dll, p.winner));
         }
         lines.push(format!(
-            "findings: {} error(s), {} warning(s), {} info",
-            self.summary.errors, self.summary.warnings, self.summary.info
+            "findings: {}, {}, {} info",
+            nvmod_core::plural(self.summary.errors, "error"),
+            nvmod_core::plural(self.summary.warnings, "warning"),
+            self.summary.info
         ));
         for f in &self.findings {
             lines.push(format!(
@@ -290,7 +292,7 @@ mod tests {
     fn the_text_of_an_empty_report_names_the_profile_and_counts_nothing() {
         assert_eq!(
             report(vec![], vec![]).to_text(),
-            "raul doctor: profile `P` of /inst\nplugins (0, 0 in the catalogue):\nfindings: 0 error(s), 0 warning(s), 0 info\n"
+            "raul doctor: profile `P` of /inst\nplugins (0, 0 in the catalogue):\nfindings: 0 errors, 0 warnings, 0 info\n"
         );
     }
 
@@ -357,7 +359,7 @@ mod tests {
         ];
         let text = report(vec![], findings).to_text();
         assert!(text.ends_with(
-            "findings: 1 error(s), 0 warning(s), 1 info\n  [error] S1: first (a.b)\n  [info] S2: second (c.d)\n"
+            "findings: 1 error, 0 warnings, 1 info\n  [error] S1: first (a.b)\n  [info] S2: second (c.d)\n"
         ));
     }
 }

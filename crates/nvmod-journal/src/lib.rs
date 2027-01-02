@@ -502,7 +502,7 @@ fn undo_ops(
                 }
                 if there(&from)? && !same_place(&from, &to) {
                     return Err(format!(
-                        "`{old}` is there again, so the old one, kept in `{new}`, was not put back; move or rename the new one and roll back again"
+                        "`{old}` is there again, so the old one, kept in `{new}`, was not restored; move or rename the new one and undo again"
                     ));
                 }
                 if let Some(parent) = from.parent() {
@@ -562,7 +562,7 @@ fn check_undo(entry: &Entry) -> Result<(), String> {
         }
     }
     if kind == KIND_INSTALL && !is_one_name(&journal.r#mod) {
-        return refuse(format!("`{}` is not the name of a Mod", journal.r#mod));
+        return refuse(format!("`{}` is not the name of a mod", journal.r#mod));
     }
     if kind != KIND_PROFILE && !is_one_name(&journal.profile) {
         return refuse(format!(
@@ -738,7 +738,7 @@ pub fn rollback(instance: &NvmodInstance) -> Result<RollbackReport, RollbackErro
         return undo_read(instance, id, journal);
     }
     Err(RollbackError::Refused(
-        "there is no install to roll back".to_owned(),
+        "there is no install to undo".to_owned(),
     ))
 }
 
@@ -848,7 +848,7 @@ pub fn rollback_profile(
         return undo_read(instance, id, journal);
     }
     Err(RollbackError::Refused(format!(
-        "there is no entry to roll back for profile `{profile}`"
+        "there is no change to undo for profile `{profile}`"
     )))
 }
 
@@ -925,7 +925,7 @@ pub fn redo(instance: &NvmodInstance, id: &str) -> Result<(), RollbackError> {
     let mut journal = read_journal(&path).map_err(RollbackError::Failed)?;
     if journal.status != "rolled-back" {
         return Err(RollbackError::Refused(format!(
-            "journal `{id}` is not rolled back"
+            "journal `{id}` is not undone"
         )));
     }
     "redone".clone_into(&mut journal.status);

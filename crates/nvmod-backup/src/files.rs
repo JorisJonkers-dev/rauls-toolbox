@@ -56,12 +56,12 @@ pub(crate) fn collect(
         }
         if entry.kind != Kind::File {
             return Err(format!(
-                "`{name}` is not a regular file; a snapshot never follows links"
+                "`{name}` is not a regular file; a backup never follows links"
             ));
         }
         if entry.len > MAX_FILE {
             return Err(format!(
-                "`{name}` is larger than {MAX_FILE} bytes; a snapshot holds text and INIs only"
+                "`{name}` is larger than {MAX_FILE} bytes; a backup holds only text and INI files"
             ));
         }
         out.push((name, profile_dir.join(&entry.name)));
@@ -92,7 +92,7 @@ fn walk_saves(
         .map_err(|e| e.to_string())?;
     if walked.truncated {
         return Err(format!(
-            "{}: the folders are nested too deep for a snapshot",
+            "{}: the folders are nested too deep for a backup",
             dir.display()
         ));
     }

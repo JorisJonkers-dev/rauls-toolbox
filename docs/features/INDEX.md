@@ -8,8 +8,8 @@ One line per page, sorted by title.
 - [A first walk with the engine](engine-first-walk.md): play a made-up village in one window: people who talk, a quest, things to take, day and night, a first screen, a pause, settings and a save (`cargo run -p nvengine-app --example first_walk`).
 - [A walk through a written town](engine-town-walk.md): open a written town or the folder of a game, walk through it, go from view to view, and write pictures with their numbers (`cargo run -p nvengine-app --example town_walk -- <folder>`).
 - [Asset groups and picks](asset-groups-and-picks.md): choose parts of mods per Profile (partly built).
-- [Backups of a profile](backups.md): snapshots of a Profile's lists and INIs, made by yourself or by Raul before a change, with restore and prune.
-- [Bug report bundle](bug-report.md): write one zip with the versions, system, folders, Mod and plugin lists, Doctor report and recent logs for a bug report, and see where to report it (`raul report bundle`, `raul report bug`).
+- [Backups of a profile](backups.md): backups of a Profile's lists and INIs, made by yourself or by Raul before a change, with restore and prune.
+- [Bug report bundle](bug-report.md): write one zip with the versions, system, folders, mod and plugin lists, Doctor report and recent logs for a bug report, and see where to report it (`raul report bundle`, `raul report bug`).
 - [Characters and their saves](characters-and-saves.md): every character you play in the engine has its own saves: load any of them from the main menu or the pause menu, save by key, let the game save at a door, name a save, and delete one or a whole character.
 - [Checking a launch plan with the engine](engine-check.md): ask the engine whether it can start a game from a launch plan, and which plugins or records it would leave out, with `nvengine check`.
 - [Checking generated LOD](lod-inspection.md): check a generated LOD folder against the game's formats and inspect single files with `raul lod verify`, `probe`, `landmarks`, `bands` and `heightmap`.
@@ -30,19 +30,20 @@ One line per page, sorted by title.
 - [Import from Mod Organizer 2](mo2-import.md): build a new Instance from one Mod Organizer 2 profile, and bring over its custom executables, without writing to the MO2 instance.
 - [Install Raul](install.md): download a package of a release for your system, unpack it, and run the program. The packages are not signed yet.
 - [Installer packages](installer-packages.md): install an MPI package with `raul ttw install`, in a safe order, with a check before the first write and a marker for an unfinished install.
-- [Installing a Mod from an archive](mod-install.md): install a Mod from a zip, 7z, rar or tar archive (or a folder) into a Profile, with FOMOD installers, and undo it.
+- [Installing a mod from an archive](mod-install.md): install a mod from a zip, 7z, rar or tar archive (or a folder) into a Profile, with FOMOD installers, and undo it.
 - [Installing Tale of Two Wastelands](ttw-install.md): install an MPI package such as Tale of Two Wastelands from the player's own game copies with `raul ttw`.
 - [Instances and profiles](profiles.md): make an Instance from a game copy, then make, list, copy, rename, delete and select its Profiles, and choose what it runs on.
 - [Ledger of ported pieces](ledger.md): record every piece taken from another project, and check the record against the repository.
 - [Load order sorting](load-order-sorting.md): sort the plugins of a Profile by the masterlist, with no limit on their number.
-- [Mod lists and Nexus collections](mod-lists-and-collections.md): read, plan, export, get and install a Mod list or a Nexus collection with `raul modlist`.
+- [Mod lists and Nexus collections](mod-lists-and-collections.md): read, plan, export, get and install a mod list or a Nexus collection with `raul modlist`.
 - [Names in an archive](archive-names.md): one rule spells the path of every file of a BSA archive, in every reader of `nvdata-bsa`, and `get_bsa_file_sizes` reads through the same reader.
-- [Overwrite and sweep](overwrite-folder.md): take what a program wrote into the Staging tree into the Overwrite folder, then keep it, give it to a Mod or delete it.
+- [Overwrite and sweep](overwrite-folder.md): take what a program wrote into the prepared mods into the Overwrite folder, then keep it, give it to a mod or delete it.
 - [People who are at their places](engine-people-on-places.md): a person whose task is at a chair, a bed or another piece of furniture sits or lies there from the moment that a game begins.
 - [People who look as their records say](engine-people.md): a person of a plugin has the face, the hair, the eyes, the clothes and the height of the records, in the engine.
-- [Pinned tools](pinned-tools.md): list, fetch, verify, trust and run the external tools and data files that `tools.lock.toml` pins, each checked by SHA-256, with `raul tools`; make the small add-on Mods of Raul with `raul addons`.
+- [Pinned tools](pinned-tools.md): list, download, verify, trust and run the external tools and data files that `tools.lock.toml` pins, each checked by SHA-256, with `raul tools`; make the small add-on mods of Raul with `raul addons`.
 - [Placing a profile for a launch](profile-launch.md): place a Profile in a Wine prefix before a launch, collect afterwards, edit its switches.
 - [Playing a mod in a test](playing-a-mod-in-a-test.md): play your own code mod in a small made-up world, tick by tick, without the game and without a window, and say what has to come out.
+- [Preparing the mods of a Profile](staging.md): prepare the mods of a Profile, the merged `Data` folder that the game sees, with `raul profile stage`.
 - [Previews of the graphics options](graphics-previews.md): see beside each option of the picture what it does, drawn by the engine itself, with the old value and the new one side by side.
 - [Raul's window](desktop-window.md): a window (`raul-desktop`) with the pages of Raul over the same jobs as the commands, to be built from source today: its pages work on your own Instance, from the first setup over the mods and the load order to LOD and playing.
 - [Reading textures](texture-reading.md): every kind of DDS texture that a pack for the two games can hold is read, with all its sizes and all six sides of a cube, by the tools and by the engine.
@@ -53,23 +54,22 @@ One line per page, sorted by title.
 - [Setting up an Instance in one run](setup-pipeline.md): make an Instance that is ready to play with `raul setup`, and go on after a stop or start again.
 - [Settings and keys of the engine](engine-settings.md): change what the new engine lets you choose, and which key does what; it keeps your choices in `engine-settings.toml`.
 - [Signing in to Steam or GOG](store-sign-in.md): show once that you own the game, with `raul account login` or on the Settings page of the window, so that the engine of this project starts it.
-- [Staging a profile](staging.md): build the merged `Data` folder of a Profile with `raul profile stage`.
 - [Synthetic worlds](synthetic-worlds.md): write a made-up game install, mod archives and an installer package to try the programs on by hand.
 - [The clickable design demo](front-end-demo.md): the Vue front end of Raul, built as a clickable demo with mock data: every page and dialog of the design is shown, and the sidebar, the dialogs and the gallery work, but the actions only partly do what the real app does.
-- [The conflicts view and the virtual Data tree](mod-conflicts-view.md): see which Mod wins each contested file of a Profile, and which Mod provides each path of the Data folder.
+- [The conflicts view and the virtual Data tree](mod-conflicts-view.md): see which mod wins each contested file of a Profile, and which mod provides each path of the Data folder.
 - [The demo town](demo-town.md): make Tamarisk Junction, a made-up desert town of the 1950s with its plugin, archive and views, from code alone (`cargo run -p nvdev-town -- write`).
 - [The display while you play](engine-display.md): see your health, your action points, a compass, a crosshair, what you can use and short messages while you play, in the display of your game or of a mod that changes it.
 - [The Doctor](doctor.md): check a base copy, an Instance or a Mod Organizer 2 folder for what is wrong, read only, and say it as findings with a severity and an id (`raul doctor`).
-- [The downloads library](downloads.md): list the archives in the downloads folder with their Mod Organizer 2 state, match them to Mods, install and tidy them.
+- [The downloads library](downloads.md): list the archives in the downloads folder with their Mod Organizer 2 state, match them to mods, install and tidy them.
 - [The far land in the engine](engine-far-land.md): behind the cells around you, the land, the buildings and the trees go on to the horizon.
 - [The films of the engine](engine-films.md): see the opening of the new engine, make a film of your own from pictures, words and a sound with one small text file, and end a film with two presses (`cargo run -p nvengine-video --example films`).
 - [The frame lab](engine-frame-lab.md): measure how fast the engine draws a town or your own game as it is played, and find what stutters or hangs (`cargo run --release -p nvengine-app --example frame_lab -- quick --town <folder>`).
 - [The loading screen](loading-screens.md): while a place loads you see a photograph, the name and the hour of the place, how far it is, a turning roulette wheel or one of eight other spinners, and hints that change every eight seconds.
 - [The menus of the engine](engine-menus.md): see the main menu, the pause menu, the settings and the loading screen of the new engine, go through them with a keyboard, a mouse or a controller, and see how the menu of a mod looks (`cargo run -p nvengine-ui-bevy --example menus`).
-- [The Mod list and its priority](mod-list-and-priority.md): list the Mods of a Profile, turn them on and off, move them, group them with separators, and manage their folders.
+- [The mod list and its priority](mod-list-and-priority.md): list the mods of a Profile, turn them on and off, move them, put them in groups, and manage their folders.
 - [The Nexus Mods key](nexus-key.md): save, check and remove the API key with which Raul asks Nexus Mods, with `raul account nexus-key` or on the Settings page of the window.
 - [The nvdata inspector](nvdata-inspector.md): look inside programs, DLLs and scripts with `raul inspect`; dump and verify plugin, archive and mesh files for mod authors (planned).
-- [The Python library](python-library.md): read plugins, a load order and the conflicts of two Mods from Python, with `import rauls_toolbox`, for people who write tools for mods.
+- [The Python library](python-library.md): read plugins, a load order and the conflicts of two mods from Python, with `import rauls_toolbox`, for people who write tools for mods.
 - [The Raul program and its commands](raul-commands.md): the commands of `raul`, the player's one program, and how they behave alike; and the small program that still drives the engine nv-rs.
 - [The Raul tool server](raul-mcp.md): `raul mcp` serves the jobs of the registry to an assistant over the Model Context Protocol, read and plan only, never a file path.
 - [The real sky](engine-sky.md): the engine shows the sun, the moon, the planets and the stars where they really stand at a date and a place, such as Las Vegas in October 2281.

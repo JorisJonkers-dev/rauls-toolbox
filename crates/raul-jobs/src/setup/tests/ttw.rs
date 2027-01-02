@@ -124,7 +124,7 @@ fn a_package_that_cannot_be_installed_is_refused_in_the_plan() {
     // The Mod of the package and an archive of its name.
     let why = refuse("mod", json!([archive(&world, "Tale of Two Wastelands")]));
     assert!(
-        why.contains("would become the Mod `Tale of Two Wastelands`"),
+        why.contains("would become the mod `Tale of Two Wastelands`"),
         "{why}"
     );
 }

@@ -9,6 +9,7 @@ pub mod games;
 mod index;
 mod model;
 mod paths;
+mod words;
 
 pub use finding::{Finding, ParseSeverityError, Severity};
 pub use games::Game;
@@ -19,3 +20,4 @@ pub use model::{
     load_instance, load_profile, profile_schema,
 };
 pub use paths::plain_path;
+pub use words::plural;

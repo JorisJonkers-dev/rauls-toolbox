@@ -81,7 +81,7 @@ impl fmt::Display for Error {
                 "{name} does not match its checksum; the download may be damaged. Try again."
             ),
             Self::SumsChanged => {
-                f.write_str("The checksum list changed while it was being fetched. Try again.")
+                f.write_str("The checksum list changed while it was being downloaded. Try again.")
             }
             Self::TooBig(name) => write!(f, "{name} is bigger than an update may be."),
             Self::Fetch(why) => write!(f, "The download failed: {why}"),
@@ -499,7 +499,7 @@ mod tests {
         ));
         assert!(
             f.asked.borrow().is_empty(),
-            "nothing is fetched for a release that is refused"
+            "nothing is downloaded for a release that is refused"
         );
     }
 

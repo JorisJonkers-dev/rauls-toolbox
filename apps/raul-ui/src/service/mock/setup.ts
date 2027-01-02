@@ -7,7 +7,7 @@ import type { Instance, Of, SetupRequest, World } from './world'
 import { refused } from './script'
 import { emptyProfile, FILE, instanceOf, isRefusal, unmade } from './world'
 
-const PINNED = 'by the LOOT rules that Raul pins, which are fetched first when they are not here'
+const PINNED = 'by the LOOT rules that Raul pins, which are downloaded first when they are not here'
 const GAME = '/games/New Vegas'
 
 /* The Instance that a setup makes: one of the settings, or a new one in a folder that no other Instance shares. */
@@ -41,7 +41,7 @@ function stepsFor(at: Instance, request: SetupRequest): [id: string, what: strin
           ['ttw', `install Tale of Two Wastelands from ${request.package}`] satisfies [string, string],
         ]
       : []),
-    ['stage', 'build the Staging tree, with the add-ons of Raul that go with the Mods'],
+    ['stage', 'prepare the mods of the Profile, with the add-ons of Raul that go with the mods'],
     ['sort', `sort the Load order ${PINNED}`],
     ['verify', `check the Instance, also ${PINNED}`],
   ]

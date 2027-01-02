@@ -33,7 +33,7 @@ impl FileResolver for NoResolver {
     }
 }
 
-/// Where one Mod stands.
+/// Where one mod stands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum State {
@@ -110,7 +110,7 @@ pub struct Item {
     pub acquire: Option<Acquire>,
 }
 
-/// How many Mods are in each state.
+/// How many mods are in each state.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct Counts {
     /// Present in the Instance.
@@ -138,7 +138,7 @@ impl Plan {
         self.items.iter().filter(|i| i.state == State::Missing)
     }
 
-    /// How many Mods are in each state.
+    /// How many mods are in each state.
     #[must_use]
     pub fn counts(&self) -> Counts {
         let n = |s: State| self.items.iter().filter(|i| i.state == s).count();

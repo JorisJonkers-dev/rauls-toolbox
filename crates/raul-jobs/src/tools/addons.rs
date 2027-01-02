@@ -135,7 +135,7 @@ pub(super) fn jobs(env: &Env, family: Family) -> Result<Family, SpecError> {
     let list = JobSpec::of::<AddonsRequest, AddonsReport>(
         &["addons", "list"],
         "List the add-ons of Raul and where each stands in a Profile.",
-        "Lists the small Mods that Raul can make on this machine for a plugin that needs one, with where each stands \
+        "Lists the small mods that Raul can make on this machine for a plugin that needs one, with where each stands \
          in the Profile. It reads only.",
         PAGE,
     )
@@ -144,7 +144,7 @@ pub(super) fn jobs(env: &Env, family: Family) -> Result<Family, SpecError> {
     let apply = JobSpec::of::<AddonsRequest, AddonsReport>(
         &["addons", "apply"],
         "Make and update the add-ons that a Profile needs.",
-        "Makes the Mod of each add-on whose plugin is active in the Profile, puts it in the Mod list and turns its \
+        "Makes the mod of each add-on whose plugin is active in the Profile, puts it in the mod list and turns its \
          plugin on; makes it again when that plugin changed, and turns it off when that plugin is not active any more. \
          One that you turned off stays off. The command shows which ones it would change and asks before it does; --yes \
          does not ask, and --dry-run changes nothing.",
@@ -156,7 +156,7 @@ pub(super) fn jobs(env: &Env, family: Family) -> Result<Family, SpecError> {
     Ok(family
         .group(
             &["addons"],
-            "The small Mods that Raul makes for a plugin that needs one.",
+            "The small mods that Raul makes for a plugin that needs one.",
         )
         .job(Arc::new(Entry::new(
             list,

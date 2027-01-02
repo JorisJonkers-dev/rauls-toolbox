@@ -82,7 +82,7 @@ pub fn load_config(instance: &NvmodInstance) -> Result<Config, Error> {
     };
     read.map_err(|why| {
         Error::Refused(format!(
-            "{}: {why}; so it is not known which snapshots to keep, and nothing was removed. Repair the file, or delete it to use the defaults",
+            "{}: {why}; so it is not known which backups to keep, and nothing was removed. Repair the file, or delete it to use the defaults",
             path.display()
         ))
     })
@@ -150,7 +150,7 @@ pub(crate) fn read_manifest(dir: &Path) -> Result<Manifest, Error> {
     let path = dir.join(MANIFEST);
     let text = fs::read_to_string(&path).map_err(|e| {
         Error::Corrupt(format!(
-            "the snapshot has no readable manifest ({})",
+            "the backup has no readable manifest ({})",
             io(&path, &e)
         ))
     })?;
@@ -264,7 +264,7 @@ pub fn verify(instance: &NvmodInstance, profile: &str, id: &str) -> Result<Manif
     for entry in &manifest.files {
         if files::unsafe_path(&entry.path) {
             return Err(Error::Corrupt(format!(
-                "the manifest names `{}`, which leaves the snapshot",
+                "the manifest names `{}`, which leaves the backup",
                 entry.path
             )));
         }
@@ -273,7 +273,7 @@ pub fn verify(instance: &NvmodInstance, profile: &str, id: &str) -> Result<Manif
             files::hash(&path).map_err(|why| Error::Corrupt(format!("{}: {why}", entry.path)))?;
         if size != entry.size || hash != entry.sha256 {
             return Err(Error::Corrupt(format!(
-                "`{}` differs from the manifest (the snapshot is damaged)",
+                "`{}` differs from the manifest (the backup is damaged)",
                 entry.path
             )));
         }
@@ -605,7 +605,7 @@ mod tests {
             .replace("modlist.txt", "../x");
         fs::write(dir.join(MANIFEST), text).unwrap();
         assert!(
-            matches!(verify(&s.instance, "Default", &m.id), Err(Error::Corrupt(why)) if why.contains("leaves the snapshot"))
+            matches!(verify(&s.instance, "Default", &m.id), Err(Error::Corrupt(why)) if why.contains("leaves the backup"))
         );
     }
 

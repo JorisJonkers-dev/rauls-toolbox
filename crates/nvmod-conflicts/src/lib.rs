@@ -305,9 +305,9 @@ fn without_generated(instance: &NvmodInstance, layers: Vec<Layer>) -> (Vec<Layer
                 excluded.push(Excluded {
                     name: layer.name.clone(),
                     reason: format!(
-                        "`{}` is a generated Mod ({} file(s)); its paths are not listed as conflicts",
+                        "`{}` is a generated mod ({}); its paths are not listed as conflicts",
                         layer.name,
-                        layer.files.len()
+                        nvmod_core::plural(layer.files.len(), "file")
                     ),
                 });
             }
@@ -399,7 +399,7 @@ impl Report {
         }
         if !self.mods.iter().any(|m| m.name == name) {
             return Err(ConflictError::Refused(format!(
-                "the profile `{}` has no enabled Mod `{name}`",
+                "the profile `{}` has no enabled mod `{name}`",
                 self.profile
             )));
         }

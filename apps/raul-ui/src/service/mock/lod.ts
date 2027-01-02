@@ -290,7 +290,7 @@ export function lodChanges(world: World): Changes {
     }),
     lod_settings_unset: setting(world, (lists, { key }) => Object.fromEntries(Object.entries(lists.lod.set).filter(([other]) => other !== key))),
     lod_settings_reset: setting(world, () => ({})),
-    lod_settings_undo: setting(world, (lists) => lists.lod.before ?? refused('there is no change to take back')),
+    lod_settings_undo: setting(world, (lists) => lists.lod.before ?? refused('there is no change to undo')),
     lod_generate: (request) => {
       let made = ''
       let current = false

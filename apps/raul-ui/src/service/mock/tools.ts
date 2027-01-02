@@ -26,7 +26,7 @@ const TOOLS: ToolsListOutcomeTool[] = [
     name: 'demo-masterlist',
     version: '2026.11',
     state: 'not-fetched',
-    detail: '`raul tools fetch demo-masterlist` fetches it',
+    detail: '`raul tools fetch demo-masterlist` downloads it',
   },
   {
     name: 'demo-packer',
@@ -152,8 +152,8 @@ export function toolChanges(world: World): Changes {
       return {
         changes: one.state === 'verified'
           ? []
-          : [`fetch ${one.name} ${one.version} from https://example.org/${one.name}`],
-        steps: ['Fetching it', 'Comparing it with its checksum'],
+          : [`download ${one.name} ${one.version} from https://example.org/${one.name}`],
+        steps: ['Downloading it', 'Comparing it with its checksum'],
         make: () => {
           world.fetched.push(one.name)
           return {
@@ -165,7 +165,7 @@ export function toolChanges(world: World): Changes {
               sha256: 'made up for this demo',
               checks: ['its checksum is the one of the lock file'],
             },
-            text: `fetched: ${one.name} ${one.version} is at ${path}`,
+            text: `downloaded: ${one.name} ${one.version} is at ${path}`,
           }
         },
       }

@@ -25,7 +25,7 @@ impl std::fmt::Display for NotStaged {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
             f,
-            "the Profile `{}` has no Staging tree, which the plugins are read from",
+            "the Profile `{}` has no prepared mods, which the plugins are read from",
             self.profile
         )
     }

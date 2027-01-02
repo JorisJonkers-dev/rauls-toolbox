@@ -278,7 +278,7 @@ fn later(root: &Path, profile: &str) -> Result<Vec<Entry>, Refusal> {
         return Err(refusal(
             "no_stable_point",
             format!(
-                "Profile {profile} has no stable point yet. Run a stability test that passes, then there is something to go back to."
+                "Profile {profile} has no stable point yet. Run a stability test that passes, and there is a point to restore."
             ),
         ));
     };
@@ -288,14 +288,14 @@ fn later(root: &Path, profile: &str) -> Result<Vec<Entry>, Refusal> {
             None => {
                 return Err(refusal(
                     "cannot_reach",
-                    "The change history no longer holds the stable point, so the setup cannot be taken back to it."
+                    "The change history no longer holds the stable point, so the setup cannot be restored to it."
                         .to_owned(),
                 ));
             }
             Some(e) if !in_force(e) => {
                 return Err(refusal(
                     "cannot_reach",
-                    "The changes that made the stable setup were undone since, so the history cannot take the setup back to it."
+                    "The changes that made the stable setup were undone since, so the history cannot restore the setup to it."
                         .to_owned(),
                 ));
             }
@@ -313,7 +313,7 @@ fn later(root: &Path, profile: &str) -> Result<Vec<Entry>, Refusal> {
         return Err(refusal(
             "other_profile",
             format!(
-                "Profile {} was changed since the stable point, and going back would undo that too. Undo it first, or go back by hand.",
+                "Profile {} was changed since the stable point, and restoring the setup would undo that too. Undo that change first, or restore the setup by hand.",
                 other.profile
             ),
         ));
@@ -356,7 +356,7 @@ pub fn go_back(root: &Path, profile: &str) -> Result<Reverted, Refusal> {
             return Err(refusal(
                 "failed",
                 format!(
-                    "The history changed while going back (expected {id}, undid {}); run it again.",
+                    "The history changed while the setup was being restored (expected {id}, undid {}); run it again.",
                     report.journal
                 ),
             ));

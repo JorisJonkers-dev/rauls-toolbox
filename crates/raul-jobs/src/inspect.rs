@@ -21,7 +21,7 @@ use serde_json::Value;
 
 use crate::env::Env;
 use crate::family::Family;
-use crate::instance::{WITH_PATHS, clean, json};
+use crate::instance::{WITH_PATHS, clean, json, plural};
 use crate::nvmod::{carry, not_staged};
 
 const PAGE: &str = "nvdata-inspector";
@@ -240,8 +240,10 @@ fn catalog_text(shown: &CatalogShown) -> String {
         .collect();
     lines.extend(shown.nv_rs.iter().map(|e| {
         format!(
-            "the installed nv-rs has {} of the {} commands of {}",
-            e.implemented, e.total, e.name
+            "the installed nv-rs has {} of the {} of {}",
+            e.implemented,
+            plural(e.total, "command"),
+            e.name
         )
     }));
     let unknown = shown.nv_rs_unknown.iter();
@@ -327,8 +329,10 @@ fn catalog(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
 fn usage_text(done: &NvseUsage) -> String {
     let usage = &done.usage;
     let mut lines = vec![format!(
-        "{} plugins of the Profile `{}` read, with {} compiled scripts",
-        usage.plugins_read, done.profile, usage.scripts
+        "{} of the Profile `{}` read, with {}",
+        plural(usage.plugins_read, "plugin"),
+        done.profile,
+        plural(usage.scripts, "compiled script")
     )];
     for not_read in &usage.plugins_not_read {
         lines.push(format!("not read: {}: {}", not_read.plugin, not_read.why));
@@ -361,7 +365,7 @@ fn usage_text(done: &NvseUsage) -> String {
     lines.join("\n")
 }
 
-/// The commands that the scripts of the active plugins in the Staging tree call.
+/// The commands that the scripts of the active plugins in the prepared mods call.
 fn usage_of(
     env: &Env,
     request: &NvseUsageRequest,
@@ -422,7 +426,7 @@ fn nvse_usage(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
         &["inspect", "nvse-usage"],
         "Say which commands of the script extenders the active plugins call.",
         "Counts the commands of the script extenders in the compiled scripts of the active plugins, with the plugins \
-         that call them. It reads the plugins from the Staging tree of the Profile. With --names, a list that you give, \
+         that call them. It reads the plugins from the prepared mods of the Profile. With --names, a list that you give, \
          a command is shown with its name, and with nv-rs in the Instance also whether that has it. A plugin that is \
          damaged, or that ends too early, is counted as far as it can be read, and named with the reason and the place. \
          It shows numbers and names only, never the text of a script.",

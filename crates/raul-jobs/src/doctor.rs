@@ -265,6 +265,7 @@ pub(crate) mod tests {
 
     use nvbase_jobs::NoProgress;
     use nvdata_testkit::PeBuilder;
+    use nvmod_instance::NotStaged;
     use nvmod_testkit::{Mo2Builder, ModSpec, snapshot};
     use raul_job::{ExitCode, Face, Format, render, run_guarded};
     use serde_json::{Value, json};
@@ -547,7 +548,8 @@ pub(crate) mod tests {
         assert!(done.text.contains(line), "{}", done.text);
         let counted = done.value["summary"]["warnings"].as_u64().unwrap();
         assert!(
-            done.text.contains(&format!("{counted} warning(s)")),
+            done.text
+                .contains(&crate::instance::plural(counted, "warning")),
             "{}",
             done.text
         );
@@ -574,16 +576,21 @@ pub(crate) mod tests {
         };
         let before = states(&world);
         assert_eq!(before.len(), 3);
-        // A sort reads the Staging tree, which is not there yet.
+        // A sort reads the prepared mods, which are not there yet.
         assert_eq!(before[1].0, "refused", "{before:?}");
-        let why = "the Profile `Default` has no Staging tree, which the plugins are read from; `raul profile stage` builds it";
+        let why = format!(
+            "{}; `raul profile stage` prepares them",
+            NotStaged {
+                profile: "Default".to_owned()
+            }
+        );
         assert_eq!(
             (&before[1], &before[2]),
             (&(json!("refused"), json!(why)), &before[1])
         );
         world.ok(&["profile", "stage"], json!({}));
         let after = states(&world);
-        assert_eq!(after[1], (json!("ready"), json!("3 plugin(s)")));
+        assert_eq!(after[1], (json!("ready"), json!("3 plugins")));
         assert_eq!(after[2].0, "ready", "{after:?}");
         assert_eq!(
             after[0],
@@ -596,10 +603,7 @@ pub(crate) mod tests {
         world.ok(&["engine", "use"], json!({"engine": "nvengine"}));
         assert_eq!(states(&world)[0].0, "not-checked");
         let text = look(&world, json!({})).text;
-        assert!(
-            text.contains("\n  raul sort: ready: 3 plugin(s)\n"),
-            "{text}"
-        );
+        assert!(text.contains("\n  raul sort: ready: 3 plugins\n"), "{text}");
     }
 
     #[test]

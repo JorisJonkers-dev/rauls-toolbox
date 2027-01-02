@@ -21,10 +21,10 @@ use serde::Serialize;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// The files the Mod will hold, and how the FOMOD was answered: the last event of a session.
+/// The files the mod will hold, and how the FOMOD was answered: the last event of a session.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct PlanEvent {
-    /// Files of the Mod, relative paths with `/`, sorted.
+    /// Files of the mod, relative paths with `/`, sorted.
     pub files: Vec<String>,
     /// Choices the installer made without asking.
     pub inferred: Vec<Inferred>,

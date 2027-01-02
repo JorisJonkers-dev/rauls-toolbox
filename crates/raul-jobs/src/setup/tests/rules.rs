@@ -59,7 +59,7 @@ fn the_plan_names_the_pinned_rules_and_the_run_fetches_them_before_its_first_ste
     let Outcome::Completed(plan) = job.plan(request, &mut NoProgress, &CancelToken::new()) else {
         panic!("no plan");
     };
-    assert_eq!(snapshot(&world.root()), before, "a plan fetches nothing");
+    assert_eq!(snapshot(&world.root()), before, "a plan downloads nothing");
     let line = plan.changes.last().unwrap();
     assert!(
         line.contains("the LOOT rules that Raul pins, version v1"),

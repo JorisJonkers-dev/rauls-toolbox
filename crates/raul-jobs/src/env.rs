@@ -206,7 +206,7 @@ impl Env {
     pub fn fetcher(&self) -> Result<&dyn Fetches, Failure> {
         self.fetcher
             .as_deref()
-            .ok_or_else(|| Failure::refused("this program fetches no files"))
+            .ok_or_else(|| Failure::refused("this program downloads no files"))
     }
 
     /// Where the API key of Nexus Mods is.
@@ -339,7 +339,7 @@ mod tests {
         let failure = env.engines().err().unwrap();
         assert!(failure.summary.contains("starts no engines"));
         let failure = env.fetcher().err().unwrap();
-        assert!(failure.summary.contains("fetches no files"));
+        assert!(failure.summary.contains("downloads no files"));
         let failure = env.nexus_keys().err().unwrap();
         assert!(failure.summary.contains("no place for a Nexus API key"));
     }

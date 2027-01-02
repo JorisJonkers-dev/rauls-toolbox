@@ -7,7 +7,7 @@ use raul_modlist::stack::LayerInfo;
 use schemars::JsonSchema;
 use serde::Serialize;
 
-/// Which way a Mod is got.
+/// Which way a mod is got.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum GetKind {
@@ -19,13 +19,13 @@ pub enum GetKind {
     Manual,
     /// A Component makes it from the game files of the person.
     Tool,
-    /// A Component makes it when the other Mods are in.
+    /// A Component makes it when the other mods are in.
     Generated,
     /// Raul makes it.
     Addon,
 }
 
-/// Where a Mod comes from.
+/// Where a mod comes from.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct Get {
     /// Which way it is got.
@@ -105,7 +105,7 @@ impl Get {
                 .unwrap_or("find it yourself; the list knows no page")
                 .to_owned(),
             GetKind::Tool => format!("{by} makes it from your own game files"),
-            GetKind::Generated => format!("{by} makes it when the other Mods are in"),
+            GetKind::Generated => format!("{by} makes it when the other mods are in"),
             GetKind::Addon => format!("Raul makes it (the add-on {by})"),
         };
         let file = self
@@ -117,7 +117,7 @@ impl Get {
     }
 }
 
-/// A Mod that a list takes out.
+/// A mod that a list takes out.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct ListTakesOut {
     /// Its name in the list below.
@@ -137,13 +137,13 @@ pub struct ListLayer {
     pub name: String,
     /// The lists that it is based on.
     pub based_on: Vec<String>,
-    /// How many Mods it adds.
+    /// How many mods it adds.
     pub adds: usize,
-    /// The Mods of the lists below that it says something else of, by their ids.
+    /// The mods of the lists below that it says something else of, by their ids.
     pub changes: Vec<String>,
-    /// How many Mods of the lists below it only gives another place.
+    /// How many mods of the lists below it only gives another place.
     pub moves: usize,
-    /// The Mods of the lists below that it takes out.
+    /// The mods of the lists below that it takes out.
     pub removes: Vec<ListTakesOut>,
 }
 
@@ -169,7 +169,10 @@ impl From<LayerInfo> for ListLayer {
 impl ListLayer {
     /// What it does, for a person.
     pub fn lines(&self) -> Vec<String> {
-        let mut does = vec![format!("adds {} Mods", self.adds)];
+        let mut does = vec![format!(
+            "adds {}",
+            crate::instance::plural(self.adds, "mod")
+        )];
         if !self.changes.is_empty() {
             does.push(format!("changes {}", self.changes.join(", ")));
         }

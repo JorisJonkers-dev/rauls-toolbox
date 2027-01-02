@@ -57,7 +57,7 @@ fn finding(name: &str, other: &OtherGame) -> Finding {
         values(other.own).name
     );
     if let Some(both) = other.in_both() {
-        text += ". A Mod for ";
+        text += ". A mod for ";
         text += both;
         text += " needs that in the Profile";
     }
@@ -119,7 +119,7 @@ mod tests {
                 assert!(
                     got[0]
                         .message
-                        .starts_with(&format!("the Mod is of {other}")),
+                        .starts_with(&format!("the mod is of {other}")),
                     "{}",
                     got[0].message
                 );

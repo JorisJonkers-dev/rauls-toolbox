@@ -140,7 +140,7 @@ export function profileChanges(world: World): Changes {
       if (isRefusal(at)) return at
       const last = at.history.at(-1)
       const changes = last
-        ? [`take back: ${last.about}`]
+        ? [`undo: ${last.about}`]
         : []
       return {
         changes,

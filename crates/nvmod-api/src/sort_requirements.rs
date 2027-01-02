@@ -166,14 +166,16 @@ fn built_in_note(plugin: &Plugin, caps: Option<&Capabilities>) -> String {
         .and_then(|id| caps.and_then(|c| c.extender(id)));
     match coverage {
         Some(c) if c.missing() == 0 => format!(
-            "{}: provided by the engine (built in on nv-rs), {} of {} commands implemented.",
-            plugin.name, c.implemented, c.total
-        ),
-        Some(c) => format!(
-            "{}: provided by the engine (built in on nv-rs), {} of {} commands implemented, {} missing.",
+            "{}: provided by the engine (built in on nv-rs), {} of {} implemented.",
             plugin.name,
             c.implemented,
-            c.total,
+            nvmod_core::plural(c.total, "command")
+        ),
+        Some(c) => format!(
+            "{}: provided by the engine (built in on nv-rs), {} of {} implemented, {} missing.",
+            plugin.name,
+            c.implemented,
+            nvmod_core::plural(c.total, "command"),
             c.missing()
         ),
         None => format!(

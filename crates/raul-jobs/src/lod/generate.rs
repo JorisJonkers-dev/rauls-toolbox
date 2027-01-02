@@ -170,7 +170,7 @@ fn says_a_setting(request: &LodGenerateIn) -> bool {
 pub struct Generated {
     /// The Profile. None for files.
     pub profile: Option<String>,
-    /// The Mod that holds the LOD. None for files.
+    /// The mod that holds the LOD. None for files.
     pub mod_name: Option<String>,
     /// The folder that holds the LOD. None for a Profile.
     pub folder: Option<PathBuf>,
@@ -214,20 +214,20 @@ impl Generated {
 
     fn text(&self) -> String {
         let place = match (&self.mod_name, &self.folder) {
-            (Some(name), _) => format!("the Mod `{name}`"),
+            (Some(name), _) => format!("the mod `{name}`"),
             (None, Some(folder)) => folder.display().to_string(),
             (None, None) => "the LOD".to_owned(),
         };
         let mut lines = vec![if self.up_to_date {
             format!(
-                "{place} is up to date: {} files, nothing was built",
-                self.files
+                "{place} is up to date: {}, nothing was built",
+                crate::instance::plural(self.files, "file")
             )
         } else {
             format!(
-                "wrote the LOD of {} to {place}: {} files",
+                "wrote the LOD of {} to {place}: {}",
                 worlds_text(&self.worlds),
-                self.files
+                crate::instance::plural(self.files, "file")
             )
         }];
         lines.extend(self.facts.iter().cloned());
@@ -321,18 +321,18 @@ struct ProfilePlan {
 impl ProfilePlan {
     fn lines(&self) -> Vec<String> {
         let mut lines = vec![format!(
-            "build the LOD of {} from {} plugins",
+            "build the LOD of {} from {}",
             worlds_text(&self.worlds),
-            self.plugins.len()
+            crate::instance::plural(self.plugins.len(), "plugin")
         )];
         lines.extend(self.estimate.as_ref().map(estimate_text));
         lines.extend(self.limit_lines.iter().cloned());
         lines.extend(self.left_out.iter().map(LeftOut::words));
         lines.push(if self.replaces {
-            format!("put it in the place of the Mod `{}`", self.mod_name)
+            format!("put it in the place of the mod `{}`", self.mod_name)
         } else {
             format!(
-                "add it as the Mod `{}`, above the other Mods",
+                "add it as the mod `{}`, above the other mods",
                 self.mod_name
             )
         });
@@ -656,11 +656,12 @@ fn plan_files(free: FreeSpace, asked: &LodGenerateIn) -> Result<Planned<FilesPla
     check_space(free, out, bytes)?;
     let mut changes = vec![
         format!(
-            "build the LOD of {} from {} plugins: {} worlds with {blocks} blocks of terrain, about {} MiB without \
+            "build the LOD of {} from {}: {} with {} of terrain, about {} MiB without \
              the objects and trees",
             worlds_text(&request.worlds),
-            request.plugins.len(),
-            worlds.len(),
+            crate::instance::plural(request.plugins.len(), "plugin"),
+            crate::instance::plural(worlds.len(), "world"),
+            crate::instance::plural(blocks, "block"),
             mib(bytes)
         ),
         format!("write it to {}", out.display()),
@@ -724,10 +725,10 @@ fn apply_files(
 }
 
 const HELP: &str = "Builds the distant land, water, objects and trees. For a Profile it reads the active plugins and \
-the Staging tree, builds what the LOD settings say (`raul lod settings`) and keeps the result as one Mod, `Generated \
+the prepared mods, builds what the LOD settings say (`raul lod settings`) and keeps the result as one mod, `Generated \
 LOD (<Profile>)`, which takes the place of the one before. For files it reads the plugins of --plugins and --plugin \
 from --data and writes to --out; no Instance is touched. It first shows what it will build and how much room that \
-takes, and refuses when there is not enough. A run can take long. It can be stopped, and then the Mod stays as it was and the next run \
+takes, and refuses when there is not enough. A run can take long. It can be stopped, and then the mod stays as it was and the next run \
 goes on with the blocks that are done. A second run with the same plugins and settings builds nothing.";
 
 /// `lod generate`.

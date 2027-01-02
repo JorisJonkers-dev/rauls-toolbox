@@ -17,6 +17,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{LodIn, PAGE, mib, opened, opened_staged, read};
 use crate::env::Env;
+use crate::instance::plural;
 
 /// What `lod request` and `lod estimate` are asked.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -56,9 +57,9 @@ impl LodRequest {
     fn text(&self) -> String {
         let mut lines = vec![
             format!(
-                "Profile `{}`: {} plugins, {}",
+                "Profile `{}`: {}, {}",
                 self.profile,
-                self.request.plugins.len(),
+                crate::instance::plural(self.request.plugins.len(), "plugin"),
                 worlds_text(&self.request.worlds)
             ),
             format!("  data:   {}", self.request.data_folder),
@@ -81,10 +82,10 @@ pub struct LodExpected {
 /// The size and the time in words.
 pub(super) fn estimate_text(estimate: &LodEstimate) -> String {
     format!(
-        "about {} MiB and {} min with {} workers",
+        "about {} MiB and {} min with {}",
         mib(estimate.output_bytes),
         estimate.minutes(),
-        estimate.threads
+        plural(estimate.threads, "worker")
     )
 }
 
@@ -159,7 +160,7 @@ fn mod_text(found: &GeneratedMod) -> String {
 fn mods_text(found: &LodMods) -> String {
     if found.mods.is_empty() {
         return format!(
-            "Profile `{}` has no generated LOD; `raul lod generate` makes the Mod `{}`",
+            "Profile `{}` has no generated LOD; `raul lod generate` makes the mod `{}`",
             found.profile, found.own_name
         );
     }
@@ -235,7 +236,7 @@ pub(super) fn jobs(env: &Env) -> Result<[Arc<dyn Job>; 4], SpecError> {
             env,
             &["lod", "request"],
             "Show what `lod generate` would ask the generator to build.",
-            "Shows the request that `raul lod generate` makes of the active plugins of a Profile, its Staging tree and \
+            "Shows the request that `raul lod generate` makes of the active plugins of a Profile, its prepared mods and \
              its LOD settings. The request is checked, and nothing is run or written. With --json it is the whole \
              request. A plugin with a missing master is left out, and is named.",
             LodRequest::text,
@@ -263,8 +264,8 @@ pub(super) fn jobs(env: &Env) -> Result<[Arc<dyn Job>; 4], SpecError> {
         reading(
             env,
             &["lod", "mods"],
-            "Show the generated LOD in the Mods of a Profile.",
-            "Lists the Mods of a Profile that hold generated LOD, with their place, when they were made and whether \
+            "Show the generated LOD in the mods of a Profile.",
+            "Lists the mods of a Profile that hold generated LOD, with their place, when they were made and whether \
              they are out of date.",
             mods_text,
             mods,

@@ -49,7 +49,7 @@ pub struct VersionUpdateRequest {
     pub instance: Option<String>,
     /// The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.
     pub profile: Option<String>,
-    /// Update the version also when it is the setup that was recorded as stable.
+    /// Update the version also when it is the setup that was marked as stable.
     pub replace_stable: bool,
 }
 
@@ -94,15 +94,15 @@ pub struct VersionLine {
     pub saved_at: i64,
     /// Whether the Profile is on it.
     pub current: bool,
-    /// Whether it has the Mods and plugins that were recorded as stable.
+    /// Whether it has the mods and plugins that were marked as stable.
     pub stable: bool,
-    /// How many Mods it lists.
+    /// How many mods it lists.
     pub mods: u64,
     /// How many of them are enabled.
     pub enabled: u64,
     /// How many plugins are active in it.
     pub plugins: u64,
-    /// The size of its snapshot in bytes.
+    /// The size of its backup in bytes.
     pub bytes: u64,
 }
 
@@ -140,7 +140,7 @@ fn told(why: &Refusal, wanted: &str) -> JobError {
             "the Profile is on the version `{wanted}`, so it is not deleted; go to another one first with \
              `raul profile versions revert <version>`"
         ),
-        "would_replace_stable" => "the version has the setup that was recorded as stable, and an update would replace it. \
+        "would_replace_stable" => "the version has the setup that was marked as stable, and an update would replace it. \
              Nothing was changed; `raul profile versions save <name>` keeps both, and --replace-stable updates it all \
              the same"
             .to_owned(),
@@ -235,7 +235,7 @@ fn list_text(list: &VersionsListed) -> String {
     }];
     lines.extend(list.versions.iter().map(|version| {
         format!(
-            "{} {}  saved {}  Mods {}/{}  plugins {}  {}{}",
+            "{} {}  saved {}  mods {}/{}  plugins {}  {}{}",
             if version.current { "*" } else { " " },
             version.name,
             time(version.saved_at),
@@ -258,9 +258,9 @@ fn list(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     let spec = JobSpec::of::<VersionsRequest, VersionsListed>(
         &["profile", "versions", "list"],
         "List the saved versions of a Profile.",
-        "Lists the versions of a Profile that were saved: when, how many Mods and plugins each has, and how large its \
-         snapshot is. A star marks the version that the Profile is on, and `stable` the one with the setup that was \
-         recorded as stable. The first line says whether the Profile changed since its version, and in which files. It \
+        "Lists the versions of a Profile that were saved: when, how many mods and plugins each has, and how large its \
+         backup is. A star marks the version that the Profile is on, and `stable` the one with the setup that was \
+         marked as stable. The first line says whether the Profile changed since its version, and in which files. It \
          reads only.",
         PAGE,
     )
@@ -283,7 +283,7 @@ struct Report {
     profile: String,
     /// The version that it is about.
     version: String,
-    /// The snapshot of that version, before the change.
+    /// The backup of that version, before the change.
     snapshot: Option<String>,
     /// The version that the Profile is on before the change.
     current: Option<String>,
@@ -295,13 +295,13 @@ struct Report {
     differences: Vec<FileDifference>,
     /// Mods that the version lists and the Instance no longer has.
     missing_mods: Vec<String>,
-    /// Whether the version has the setup that was recorded as stable.
+    /// Whether the version has the setup that was marked as stable.
     stable: bool,
-    /// The size of the snapshot of the version in bytes.
+    /// The size of the backup of the version in bytes.
     bytes: u64,
-    /// The snapshot of the state before the change, once it is made.
+    /// The backup of the state before the change, once it is made.
     before: Option<String>,
-    /// The files in the Staging tree, when it was built again.
+    /// The files in the prepared mods, when they were prepared again.
     staged_files: Option<usize>,
 }
 
@@ -340,7 +340,7 @@ impl Report {
         })
     }
 
-    /// Whether the Profile is the version already, so that there is nothing to go back to.
+    /// Whether the Profile is the version already, so that there is nothing to roll back to.
     fn is_there(&self) -> bool {
         self.differences.is_empty() && self.is_current
     }
@@ -379,8 +379,8 @@ fn save(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
         &["profile", "versions", "save"],
         "Save a Profile as a named version.",
         &format!(
-            "Keeps the Profile as it is now under a name: its Mod list, its Load order, its settings files and its \
-             switches, but no Mod and no saved game. The Profile is on that version then. A version stays until it is \
+            "Keeps the Profile as it is now under a name: its mod list, its Load order, its settings files and its \
+             switches, but no mod and no saved game. The Profile is on that version then. A version stays until it is \
              deleted; `raul backup prune` leaves it alone. {ASKS} Exit code 2 when the name is taken or not usable."
         ),
         PAGE,
@@ -419,8 +419,8 @@ fn update(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
         "Make the version of a Profile what the Profile is now.",
         &format!(
             "Changes the version that the Profile is on to the Profile as it is now. What the version was before is gone \
-             for good. A version with the setup that was recorded as stable is only updated to other Mods or plugins \
-             with --replace-stable, and its old snapshot stays. {ASKS} Exit code 2 when the Profile is on no version."
+             for good. A version with the setup that was marked as stable is only updated to other mods or plugins \
+             with --replace-stable, and its old backup stays. {ASKS} Exit code 2 when the Profile is on no version."
         ),
         PAGE,
     )
@@ -453,9 +453,9 @@ fn update(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
                     report.files(["added", "changed", "removed"])
                 ),
                 match &report.snapshot {
-                    Some(snapshot) if report.stable => format!(
-                        "it was the stable setup; the snapshot `{snapshot}` keeps that, and `raul backup restore` \
-                         brings it back"
+                    Some(backup) if report.stable => format!(
+                        "it was the stable setup; the backup `{backup}` keeps that, and `raul backup restore` \
+                         restores it"
                     ),
                     _ => "what the version was before is gone for good".to_owned(),
                 },
@@ -464,7 +464,7 @@ fn update(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     )
 }
 
-/// Takes the Profile back to `wanted`, or says what that would do.
+/// Restores the Profile to `wanted`, or says what that would do.
 fn go_back(versions: &ProfileVersions, wanted: &str, dry_run: bool) -> Result<Report, Refusal> {
     let plan = versions.plan(wanted)?;
     let mut report = Report::of(versions, &plan.version.name, Some(&plan.version))?;
@@ -483,34 +483,42 @@ fn back_shown(report: &Report) -> Shown {
     }
     let mut lines = vec![if report.differences.is_empty() {
         format!(
-            "go to the version `{}` of the Profile `{}`; every file is the same already",
+            "restore the version `{}` of the Profile `{}`; every file is the same already",
             report.version, report.profile
         )
     } else {
         format!(
-            "take the Profile `{}` back to the version `{}`: {}",
+            "restore the Profile `{}` to the version `{}`: {}",
             report.profile,
             report.version,
-            report.files(["removed", "put back", "brought back"])
+            report.files(["removed", "changed back", "restored"])
         )
     }];
     if !report.missing_mods.is_empty() {
         lines.push(format!(
-            "the Instance no longer has {} Mod(s) of this version, so they are missing: {}",
-            report.missing_mods.len(),
+            "the Instance no longer has {} of this version, so {} missing: {}",
+            crate::instance::plural(report.missing_mods.len(), "mod"),
+            if report.missing_mods.len() == 1 {
+                "it is"
+            } else {
+                "they are"
+            },
             report.missing_mods.join(", ")
         ));
     }
     lines.push(match &report.before {
         Some(before) => format!(
-            "the state before is the snapshot `{before}`; `raul backup restore {before}` brings it back, and the Profile \
+            "the state before is the backup `{before}`; `raul backup restore {before}` restores it, and the Profile \
              is then still on the version `{}`, with changes",
             report.version
         ),
-        None => "the state of now is kept as a new snapshot first".to_owned(),
+        None => "the state of now is kept as a new backup first".to_owned(),
     });
     if let Some(files) = report.staged_files {
-        lines.push(format!("the Staging tree was built again: {files} file(s)"));
+        lines.push(format!(
+            "the mods of the Profile were prepared again: {}",
+            crate::instance::plural(files, "file")
+        ));
     }
     report.shown(lines)
 }
@@ -519,11 +527,11 @@ fn back_shown(report: &Report) -> Shown {
 fn discard(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     let spec = JobSpec::of::<VersionsRequest, Changed>(
         &["profile", "versions", "discard"],
-        "Drop what changed in a Profile since its version.",
+        "Discard changes in a Profile since its version.",
         &format!(
-            "Puts the lists and the settings files of a Profile back as the version has them that the Profile is on. No \
-             Mod is changed or removed. The state of now is kept as a new snapshot first, so `raul backup restore` \
-             brings it back. {ASKS} Exit code 2 when the Profile is on no version, or while the game runs."
+            "Restores the lists and the settings files of a Profile to how the version that it is on has them. No \
+             mod is changed or removed. The state of now is kept as a new backup first, so `raul backup restore` \
+             restores it. {ASKS} Exit code 2 when the Profile is on no version, or while the game runs."
         ),
         PAGE,
     )
@@ -548,11 +556,11 @@ fn discard(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
 fn revert(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     let spec = JobSpec::of::<VersionRequest, Changed>(
         &["profile", "versions", "revert"],
-        "Take a Profile back to a saved version.",
+        "Restore a Profile to a saved version.",
         &format!(
             "Puts the lists and the settings files of a Profile back as a version has them, and the Profile is on that \
-             version then. No Mod is changed or removed; the command names the Mods of the version that the Instance no \
-             longer has. The state of now is kept as a new snapshot first, so `raul backup restore` brings it back. \
+             version then. No mod is changed or removed; the command names the mods of the version that the Instance no \
+             longer has. The state of now is kept as a new backup first, so `raul backup restore` restores it. \
              {ASKS} Exit code 2 when there is no such version, or while the game runs."
         ),
         PAGE,
@@ -579,7 +587,7 @@ fn delete(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
         &["profile", "versions", "delete"],
         "Delete a saved version of a Profile.",
         &format!(
-            "Deletes a version with its snapshot. It is gone for good. The Profile stays as it is, and the version that it \
+            "Deletes a version with its backup. It is gone for good. The Profile stays as it is, and the version that it \
              is on is refused. {ASKS}"
         ),
         PAGE,
@@ -604,13 +612,13 @@ fn delete(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
         },
         |report| {
             let mut lines = vec![format!(
-                "delete the version `{}` of the Profile `{}` for good, with its snapshot of {}",
+                "delete the version `{}` of the Profile `{}` for good, with its backup of {}",
                 report.version,
                 report.profile,
                 size(report.bytes)
             )];
             if report.stable {
-                lines.push("it has the setup that was recorded as stable".to_owned());
+                lines.push("it has the setup that was marked as stable".to_owned());
             }
             report.shown(lines)
         },

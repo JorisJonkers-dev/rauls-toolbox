@@ -3,12 +3,12 @@
 Summary: build a new Instance from one Mod Organizer 2 profile, and bring over its custom executables, without writing to the MO2 instance.
 
 `raul instance import-mo2` reads one Profile of a Mod Organizer 2 (MO2) instance and makes a new Instance from it: the
-Profile's lists, every Mod folder it names, and a Profile record. `raul exec import` reads the custom executables of an
+Profile's lists, every mod folder it names, and a Profile record. `raul exec import` reads the custom executables of an
 MO2 instance into the list of programs of an Instance. MO2 is only read.
 
 ## State
 
-Built. The import covers one Profile per run, its three list files and its Mod folders. What is left out is named in the
+Built. The import covers one Profile per run, its three list files and its mod folders. What is left out is named in the
 findings of each run (see "What happens" and the limits).
 
 ## How to use it
@@ -17,10 +17,10 @@ findings of each run (see "What happens" and the limits).
 raul doctor --mo2 ~/mo2/fnv --game ~/games/fnv                                    # first see what is wrong in it
 raul instance import-mo2 --instance main --folder ~/games/raul-main --mo2 ~/mo2/fnv --game ~/games/fnv --profile Default
 raul exec import ~/mo2/fnv                                                        # the custom executables
-raul profile stage                                                                # build the Staging tree
+raul profile stage                                                                # prepare the mods
 ```
 
-`raul doctor --mo2` finds more than the import refuses: damaged plugin files, one DLL in two Mods, missing requirements and
+`raul doctor --mo2` finds more than the import refuses: damaged plugin files, one DLL in two mods, missing requirements and
 conflicts of extender plugins ([The Doctor](doctor.md)). They are easier to put right in Mod Organizer 2, before the import.
 
 The new Instance goes to the folder of `--folder`, and its name and that folder go into the settings of Raul as the current
@@ -35,8 +35,8 @@ The plan looks like this:
 add the Instance `main` in /raul/main to the settings (/home/me/.config/raul/config.toml), as the current one
 import the Profile `Default` of the Mod Organizer 2 instance in /mo2/fnv into a new Instance `main` in /raul/main, for the
   Steam copy of the game in /games/fnv
-bring over 212 Mod folder(s) with 48211 file(s), 31.4 GiB (hard links where the disk allows it)
-the Mod list has 205 Mod(s), 190 enabled; the Load order has 143 plugin(s), 140 active
+import 212 mod folders with 48211 files, 31.4 GiB (hard links where the disk allows it)
+the mod list has 205 mods, 190 enabled; the Load order has 143 plugins, 140 active
 [info] settings.ini: a profile file nvmod does not use yet; it stays in the MO2 instance (import.profile-file-not-imported)
 [warning] Old Roads: listed in modlist.txt but has no folder in the MO2 mods folder; not imported (import.mod-folder-missing)
 ```
@@ -52,17 +52,17 @@ the Mod list has 205 Mod(s), 190 enabled; the Load order has 143 plugin(s), 140 
   The new Instance is one of that game ([Instances and profiles](profiles.md)).
 - Before you are asked, and before anything is written, the three lists are checked against each other. The import is refused
   (exit 2, nothing written) when `plugins.txt` or `loadorder.txt` is missing, a Plugin is active but not in `loadorder.txt`, the active
-  Plugins are in another order in the two files, or an active Plugin comes only from a disabled Mod. Each is one
+  Plugins are in another order in the two files, or an active Plugin comes only from a disabled mod. Each is one
   finding with a code such as `import.plugin-not-in-loadorder`; the refusal names the first eight.
-- The plan and the import read the Profile in the same way, so they agree. When the Profile or a Mod folder changed between
+- The plan and the import read the Profile in the same way, so they agree. When the Profile or a mod folder changed between
   the plan and the yes, the command refuses with "the plan is out of date" and writes nothing; run it again.
 - `modlist.txt`, `plugins.txt` and `loadorder.txt` are copied byte for byte, so `plugins.txt` keeps its Windows code
-  page. A `profile.json` record of the Mods and the Load order is written beside them. Every Mod folder the Profile lists
+  page. A `profile.json` record of the mods and the Load order is written beside them. Every mod folder the Profile lists
   is mirrored with hard links, or copied where a link cannot be made (`--copy` always copies). Symbolic links and special
-  files inside a Mod are not followed.
-- `categories.dat` is copied too, so the categories of the Mods keep their names
-  ([The Mod list](mod-list-and-priority.md)).
-- What is left out is reported as findings, not as failures, in the plan and in the outcome: a Mod listed with no folder (`import.mod-folder-missing`,
+  files inside a mod are not followed.
+- `categories.dat` is copied too, so the categories of the mods keep their names
+  ([The mod list](mod-list-and-priority.md)).
+- What is left out is reported as findings, not as failures, in the plan and in the outcome: a mod listed with no folder (`import.mod-folder-missing`,
   warning), a foreign entry of `modlist.txt` (`import.foreign-entry`), an MO2 Overwrite folder that holds files
   (`import.overwrite-not-imported`, warning), other files of the Profile folder, such as `settings.ini`
   (`import.profile-file-not-imported`), and paths of `ModOrganizer.ini` that do not map to this machine
@@ -77,10 +77,10 @@ the Mod list has 205 Mod(s), 190 enabled; the Load order has 143 plugin(s), 140 
 ## Limits and known faults
 
 - The plan says how large the files are, but not whether there is room for them: with `--copy`, or on another disk, the
-  files of every Mod take that much space again.
+  files of every mod take that much space again.
 - The Instance file records no selected Profile after an import; a command with no `--profile` works when the Instance
   has one Profile, and otherwise needs `raul profile select`.
-- The MO2 Overwrite folder is not copied: move its files into a Mod in MO2 first.
+- The MO2 Overwrite folder is not copied: move its files into a mod in MO2 first.
 - Only one Profile is imported per run.
 - Under Wine only `Z:` maps by default; a path on another drive is a finding and the entry is left out.
 - A SIGTERM or SIGINT during the import rolls the step back and exits 4.

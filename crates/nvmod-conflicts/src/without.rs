@@ -59,7 +59,7 @@ pub fn tree_without(
             .find(|layer| layer.kind == Kind::Mod && layer.name.eq_ignore_ascii_case(name));
         let Some(layer) = found else {
             return Err(ConflictError::Refused(format!(
-                "profile `{profile}` does not enable a Mod `{name}`"
+                "profile `{profile}` does not enable a mod `{name}`"
             )));
         };
         if !left_out.contains(&layer.name) {

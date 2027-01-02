@@ -434,9 +434,9 @@ impl fmt::Display for OtherGame {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let (game, own) = (values(self.game), values(self.own));
         if self.whole {
-            write!(f, "the Mod is of {} and not of {}: ", game.name, own.name)?;
+            write!(f, "the mod is of {} and not of {}: ", game.name, own.name)?;
         } else {
-            write!(f, "a part of the Mod is of {}: ", game.name)?;
+            write!(f, "a part of the mod is of {}: ", game.name)?;
         }
         let mut reasons = Vec::new();
         let mut needs = Vec::new();
@@ -458,7 +458,11 @@ impl fmt::Display for OtherGame {
         needs.truncate(NAMED);
         reasons.append(&mut needs);
         if more > 0 {
-            reasons.push(format!("{more} more plugin(s) need a file of it"));
+            let verb = if more == 1 { "needs" } else { "need" };
+            reasons.push(format!(
+                "{} {verb} a file of it",
+                crate::plural(more, "more plugin")
+            ));
         }
         if self.signs.contains(&Sign::Named) {
             reasons.push(format!("its meta.ini names {}", game.name));
@@ -756,9 +760,9 @@ mod tests {
         let whole = OtherGame::find(&whole, Game::NewVegas, &[]).unwrap();
         assert_eq!(
             whole.to_string(),
-            "the Mod is of Fallout 3 and not of Fallout: New Vegas: its folder `fose` is the one of FOSE, \
+            "the mod is of Fallout 3 and not of Fallout: New Vegas: its folder `fose` is the one of FOSE, \
              `A.esp` needs `Fallout3.esm`, `B.esp` needs `Fallout3.esm`, `C.esp` needs `Fallout3.esm`, \
-             2 more plugin(s) need a file of it, its meta.ini names Fallout 3"
+             2 more plugins need a file of it, its meta.ini names Fallout 3"
         );
         let part = content(
             &["A.esp", "B.esp"],
@@ -768,7 +772,7 @@ mod tests {
         let part = OtherGame::find(&part, Game::Fallout3, &[]).unwrap();
         assert_eq!(
             part.to_string(),
-            "a part of the Mod is of Fallout: New Vegas: `A.esp` needs `FalloutNV.esm`"
+            "a part of the mod is of Fallout: New Vegas: `A.esp` needs `FalloutNV.esm`"
         );
         assert_eq!(
             serde_json::to_value(&part).unwrap(),

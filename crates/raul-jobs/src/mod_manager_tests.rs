@@ -321,9 +321,9 @@ fn a_generated_mod_is_told_apart_and_is_in_no_conflict() {
     let done = conflicts(&world);
     assert_eq!(done.value["report"]["conflicts"], plain);
     assert_eq!(done.value["report"]["excluded"][0]["mod"], name);
-    assert_eq!(done.text.matches("generated Mod").count(), 1);
+    assert_eq!(done.text.matches("generated mod").count(), 1);
     let why = world.refused(&["mods", "conflicts"], json!({"only": name}));
-    assert!(why.contains("generated Mod"), "{why}");
+    assert!(why.contains("generated mod"), "{why}");
     let rows = world.ok(&["mods", "list"], json!({})).value["mods"].clone();
     assert_eq!(rows[0]["generated"], true);
     assert_ne!(rows[1]["generated"], true);

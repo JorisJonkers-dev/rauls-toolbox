@@ -3,13 +3,13 @@
 Summary: look for a newer Raul release, download and verify it, install it with a check and a way back (`raul update`).
 
 `raul update` replaces the running install with a newer release from the project's GitHub Releases
-(`JorisJonkers-dev/rauls-toolbox`, tags `raul-v<version>`). Nothing is fetched until a command asks for it, and
+(`JorisJonkers-dev/rauls-toolbox`, tags `raul-v<version>`). Nothing is downloaded until a command asks for it, and
 nothing that identifies you is sent.
 
 ## State
 
 Built.
-A local development build, made from a checkout, is never updated: its commands say so and fetch nothing.
+A local development build, made from a checkout, is never updated: its commands say so and download nothing.
 
 ## How to use it
 
@@ -17,8 +17,8 @@ A local development build, made from a checkout, is never updated: its commands 
 raul update check                         # every newer release, with what is new in it; reads the release list only
 raul update status                        # can this install update itself? what is downloaded or kept?
 raul update download                      # the newest release, or --tag 0.6.0; --allow-older for an older version
-raul update install                       # install what was downloaded, check it, go back if it fails
-raul update rollback                      # back to the version before the last update
+raul update install                       # install what was downloaded, check it, roll back if it fails
+raul update rollback                      # roll back to the version before the last update
 raul update auto on                       # the window's check at start; off until turned on
 raul update self-check                    # are the files of this program whole?
 ```
@@ -38,17 +38,17 @@ only shows. Every command takes `--json`. The window has all of them but `self-c
   `INSTALLED-FILES.sha256`, the list of its files; a package with only one of the programs, or without the list, is
   refused. The checksums of the packages are in `SHA256SUMS-linux`, `SHA256SUMS-windows` or `SHA256SUMS-macos`.
 - `install` puts the downloaded version in place, runs `update self-check` on the new `raul` to see that it starts and
-  works, and goes back at once if it does not. From the window it also asks the new `raul-desktop` for its version, to
-  see that it starts. `rollback` goes back to the version before the last update.
+  works, and rolls back at once if it does not. From the window it also asks the new `raul-desktop` for its version, to
+  see that it starts. `rollback` rolls back to the version before the last update.
 - A copy is updated by Raul when it is a folder you can write to that has `INSTALLED-FILES.sha256` beside the programs:
   the unpacked tarball or zip, on Linux, Windows and macOS. A copy made by the Windows installer or by `install.sh` has
   no such list, and neither has a macOS app bundle or an AppImage. Those, installs by Nix or a system package manager,
   and folders you cannot write to are not updated by Raul: it says why, naming the release page.
 - A power cut during the exchange of the files is ended by the next start of `raul` or of the window, whichever of the
-  two is there: the version before the update is put back.
-- A refused update command exits 2 with the reason, before anything is fetched. A download that does not match its checksums
+  two is there: the version before the update is restored.
+- A refused update command exits 2 with the reason, before anything is downloaded. A download that does not match its checksums
   exits 3, and an update that did not stay exits 4. A mistyped command is a usage error.
-- After an update, the first command or the first start of the window confirms the new version before it does anything else, or puts the old one back
+- After an update, the first command or the first start of the window confirms the new version before it does anything else, or restores the old one
   when files are missing or changed. It says nothing when all is well. When something is wrong it says so on standard
   error and in the [run log](run-logs.md), and the command goes on.
 - `self-check [--expect <version>]` is the check a new version runs on itself; it fails for another version than expected.
@@ -59,8 +59,8 @@ only shows. Every command takes `--json`. The window has all of them but `self-c
 
 - Only release builds update.
 - Two commands at the same moment, right after an update, can make the second one take the new version for one that did
-  not finish starting. It then puts the old version back; install the update again.
-- Downloads use `curl` (7.67 or newer), over HTTPS only; without `curl` a fetch fails. When the network fails it is tried
+  not finish starting. It then restores the old version; install the update again.
+- Downloads use `curl` (7.67 or newer), over HTTPS only; without `curl` a download fails. When the network fails it is tried
   again three times, and a file that was cut off goes on where it ended.
 - An update takes a lock file in the install's work folder. A lock left by a process that is known to be gone (the shared
   process check of `nvbase-process`, on Linux, macOS and Windows) is taken over. While its process runs, the update is

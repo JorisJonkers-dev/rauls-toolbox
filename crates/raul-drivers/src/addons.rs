@@ -60,7 +60,7 @@ pub struct Addon {
     pub id: String,
     /// Raised when what the add-on writes changes, so a Mod made by an older raul is made again.
     pub version: u32,
-    /// The Mod's folder name.
+    /// The mod's folder name.
     pub name: String,
     /// The plugin it writes.
     pub plugin: String,
@@ -90,15 +90,15 @@ pub fn known() -> Vec<Addon> {
 pub enum Status {
     /// The Profile does not have the trigger plugin active; nothing of the add-on is in it.
     NotNeeded,
-    /// The Mod is in place and made from the trigger plugin the Profile has.
+    /// The mod is in place and made from the trigger plugin the Profile has.
     UpToDate,
     /// Without `--dry-run` the add-on would be added or made again.
     OutOfDate,
-    /// This apply added the Mod to the Profile.
+    /// This apply added the mod to the Profile.
     Added,
-    /// This apply made the Mod again (a new trigger plugin or a new version of the add-on).
+    /// This apply made the mod again (a new trigger plugin or a new version of the add-on).
     Updated,
-    /// The player turned the Mod off or removed it after raul added it; it stays so.
+    /// The player turned the mod off or removed it after raul added it; it stays so.
     TurnedOff,
     /// The add-on could not be applied; `error` says why. The Profile is as it was.
     Failed,
@@ -111,7 +111,7 @@ pub struct AddonState {
     pub id: String,
     /// Its version.
     pub version: u32,
-    /// The Mod's folder name.
+    /// The mod's folder name.
     pub name: String,
     /// The plugin it writes.
     pub plugin: String,
@@ -121,7 +121,7 @@ pub struct AddonState {
     pub summary: String,
     /// Where it stands.
     pub status: Status,
-    /// Whether the Profile lists the Mod, and if so whether it enables it; `null` when it does not list it.
+    /// Whether the Profile lists the mod, and if so whether it enables it; `null` when it does not list it.
     pub enabled: Option<bool>,
     /// What this run changed, one sentence each; empty when nothing changed.
     pub changes: Vec<String>,
@@ -378,7 +378,7 @@ fn install(
         })?;
         // A replaced Mod keeps its old meta.ini: the marker is written into it.
         let dir = find_ci(&instance.root.join("mods"), &addon.name)
-            .ok_or("the add-on's Mod is not in the Instance after installing it")?;
+            .ok_or("the add-on's mod is not in the Instance after installing it")?;
         let kept = std::fs::read(dir.join("meta.ini")).ok();
         std::fs::write(
             dir.join("meta.ini"),
@@ -475,7 +475,7 @@ fn place(
     )
     .map_err(plugins_error)?;
     changes.push(format!(
-        "added the Mod `{}`{} and its plugin `{}` right after `{}`",
+        "added the mod `{}`{} and its plugin `{}` right after `{}`",
         addon.name,
         provider.map_or_else(String::new, |p| format!(" above `{p}`")),
         addon.plugin,
@@ -535,7 +535,7 @@ fn one(instance: &NvmodInstance, profile: &str, addon: &Addon, dry_run: bool) ->
                 return fail(state, why);
             }
             state.changes.push(format!(
-                "turned off the Mod `{}`: `{}` is not active any more; it comes back with it",
+                "turned off the mod `{}`: `{}` is not active any more; it comes back with it",
                 addon.name, addon.trigger_plugin
             ));
             state.enabled = Some(false);
@@ -562,7 +562,7 @@ fn one(instance: &NvmodInstance, profile: &str, addon: &Addon, dry_run: bool) ->
         return fail(
             state,
             format!(
-                "a Mod `{}` that raul did not make is in the Instance; rename it to let raul add its own",
+                "a mod `{}` that raul did not make is in the Instance; rename it to let raul add its own",
                 addon.name
             ),
         );
@@ -583,7 +583,7 @@ fn one(instance: &NvmodInstance, profile: &str, addon: &Addon, dry_run: bool) ->
             install(instance, profile, addon, &source, &marker)?;
             if !current && folder.is_some() {
                 state.changes.push(format!(
-                    "made the Mod `{}` again from this `{}`",
+                    "made the mod `{}` again from this `{}`",
                     addon.name, addon.trigger_plugin
                 ));
                 status = Status::Updated;
@@ -608,7 +608,7 @@ fn one(instance: &NvmodInstance, profile: &str, addon: &Addon, dry_run: bool) ->
             )
             .map_err(mods_error)?;
             state.changes.push(format!(
-                "turned the Mod `{}` on again: `{}` is active again",
+                "turned the mod `{}` on again: `{}` is active again",
                 addon.name, addon.trigger_plugin
             ));
             if status == Status::UpToDate {

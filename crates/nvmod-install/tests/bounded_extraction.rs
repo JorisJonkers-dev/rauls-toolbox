@@ -417,7 +417,7 @@ fn a_write_through_an_existing_link_out_of_the_destination_is_refused() {
     ZipBuilder::new().file("link/x.txt", b"x").write(&archive);
     refused(
         &extract(&archive, &out, Limits::default()),
-        "outside the Mod folder",
+        "outside the mod folder",
     );
     assert!(!outside.join("x.txt").exists());
 }

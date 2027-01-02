@@ -196,9 +196,7 @@ fn text(document: &SettingsDoc) -> String {
             }
             text.push_str("  * is set in the file of the Profile\n");
             if document.restore_point.is_some() {
-                text.push_str(
-                    "  `raul lod settings undo` brings back what the last reset removed\n",
-                );
+                text.push_str("  `raul lod settings undo` restores what the last reset removed\n");
             }
         }
     }
@@ -377,15 +375,15 @@ pub(super) fn jobs(env: &Env) -> Result<[Arc<dyn Job>; 5], SpecError> {
             "reset",
             "Give every LOD setting of a Profile its default again.",
             "Removes every setting of the generator from the file of the Profile. The leave to write inside a git \
-             working tree stays. The file as it was is kept, and `raul lod settings undo` puts it back.",
+             working tree stays. The file as it was is kept, and `raul lod settings undo` restores it.",
             &[],
             |_: &LodIn| Edit::Reset,
         )?,
         changing(
             env,
             "undo",
-            "Take back the last `lod settings reset`.",
-            "Puts the settings back that the last `raul lod settings reset` removed. It goes back one step, and a change \
+            "Undo the last `lod settings reset`.",
+            "Restores the settings that the last `raul lod settings reset` removed. It undoes one step, and a change \
              of a setting after the reset ends it.",
             &[],
             |_: &LodIn| Edit::Undo,

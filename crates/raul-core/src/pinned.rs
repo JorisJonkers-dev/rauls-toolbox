@@ -394,13 +394,13 @@ impl Fetch<'_> {
     pub fn file(&self, entry: &Entry) -> Result<PathBuf, PinnedError> {
         if entry.kind == Kind::Linked {
             return Err(PinnedError::Refused(format!(
-                "{} is linked into a program, not fetched",
+                "{} is linked into a program, not downloaded",
                 entry.name
             )));
         }
         if entry.attestation.is_some() {
             return Err(PinnedError::Refused(format!(
-                "{} pins a build attestation, which this raul does not check: it only fetches files pinned by checksum",
+                "{} pins a build attestation, which this raul does not check: it only downloads files pinned by checksum",
                 entry.name
             )));
         }
@@ -421,7 +421,7 @@ impl Fetch<'_> {
             return Ok(self.store.path(expected, &entry.name));
         }
         let url = &asset.url;
-        let failed = |why: String| PinnedError::Failed(format!("fetch failed: {why}"));
+        let failed = |why: String| PinnedError::Failed(format!("download failed: {why}"));
         let address = url.parse().map_err(|e| failed(format!("{url}: {e}")))?;
         let mut temp = self.store.temp(&entry.name).map_err(PinnedError::Failed)?;
         let retries = Retries {
@@ -485,7 +485,7 @@ pub fn masterlist_or_stored(
                 Some(file) => Ok(Masterlist {
                     file,
                     fallback_note: Some(format!(
-                        "The pinned masterlist could not be fetched ({why}) so this sort used the older masterlist \
+                        "The pinned masterlist could not be downloaded ({why}) so this sort used the older masterlist \
                          already stored on this machine. It may not know the newest mods."
                     )),
                 }),

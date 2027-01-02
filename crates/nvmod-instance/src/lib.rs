@@ -24,5 +24,6 @@ pub use launch::{DEFAULT_PROTON, LaunchEntry, LaunchPlan, launch_plan};
 pub use masters::base_masters_present;
 pub use nvmod_core::Storefront;
 pub use nvmod_core::games::{Game, GameValues, is_new_vegas, new_vegas, of_load_order, values};
+pub use nvmod_core::plural;
 pub use profile_name::check_profile_name;
 pub use storefront::{detect_storefront, find_ci, game_of, patched_by, steam_number};

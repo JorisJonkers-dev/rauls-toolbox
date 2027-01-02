@@ -205,7 +205,7 @@ impl Run<'_> {
                 .txn
                 .read(&saved)?
                 .ok_or_else(|| format!("the saved original {} is missing", saved.display()))?;
-            self.txn.write(&live, &bytes, "your own file put back")?;
+            self.txn.write(&live, &bytes, "your own file restored")?;
             self.txn.remove(&saved, "original no longer needed")?;
         } else {
             self.txn
@@ -607,7 +607,7 @@ fn execute(
                         .map_err(|e| match e {
                             nvmod_deploy::StageError::Refused(m)
                             | nvmod_deploy::StageError::Failed(m) => Error::Failed(format!(
-                                "the profile was placed but staging again failed: {m}"
+                                "the profile was placed, but preparing the mods again failed: {m}"
                             )),
                         })?;
                 report.staged_files = Some(staged.manifest.files);
@@ -619,7 +619,7 @@ fn execute(
             match (e, undo) {
                 (e, Ok(())) => Err(e),
                 (_, Err(why)) => Err(Error::Failed(format!(
-                    "{why}; the journal is kept and the next run puts it back"
+                    "{why}; the journal is kept, and the next run undoes the change"
                 ))),
             }
         }

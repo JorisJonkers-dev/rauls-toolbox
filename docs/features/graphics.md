@@ -106,7 +106,7 @@ is in the logs of a [bug report](bug-report.md) too.
 
 ## What happens
 
-- **The original look is always there.** No addition replaces a part of it, and you can go back to
+- **The original look is always there.** No addition replaces a part of it, and you can roll back to
   it in one step.
 - **The picture changes nothing in the game.** What a rule, a script or a save knows is the same
   with every look. With several players each has their own.

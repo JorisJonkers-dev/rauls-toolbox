@@ -264,7 +264,7 @@ pub fn install(
 /// to the version that is now being left.
 ///
 /// # Errors
-/// [`Error::NotHere`] or [`Error::Swap`] (including "there is no earlier version to go back to").
+/// [`Error::NotHere`] or [`Error::Swap`] (including "there is no earlier version to roll back to").
 pub fn rollback(layout: &Layout) -> Result<swap::Journal, Error> {
     let root = updatable(layout)?;
     let journal = swap::rollback(root).map_err(Error::Swap)?;
@@ -529,7 +529,7 @@ mod tests {
         download(&s, &l, TAG, "1.0.0", false).unwrap();
         let e = install(&l, &|_, _| Err("The new version did not start.".to_owned())).unwrap_err();
         assert!(
-            e.to_string().contains("went back to the old version"),
+            e.to_string().contains("rolled back to the old version"),
             "{e}"
         );
         assert_eq!(read(&t, "raul"), "raul 1");

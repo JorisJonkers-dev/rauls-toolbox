@@ -98,12 +98,12 @@ fn source_of(
         ));
     }
     if id.is_empty() || id.contains(['/', '\\']) || id.starts_with('.') {
-        return Err(Error::Refused(format!("`{id}` is not a snapshot id")));
+        return Err(Error::Refused(format!("`{id}` is not a backup id")));
     }
     let dir = backups_dir(instance, profile).join(id);
     if !dir.is_dir() {
         return Err(Error::Refused(format!(
-            "the profile has no snapshot `{id}` (see `raul backup list`)"
+            "the profile has no backup `{id}` (see `raul backup list`)"
         )));
     }
     let manifest = verify(instance, profile, id)?;
@@ -175,7 +175,7 @@ pub fn restore(
             .into_iter()
             .find(|s| s.source == "nvmod")
             .map(|s| s.id)
-            .ok_or_else(|| Error::Refused("the profile has no snapshot yet".to_owned()))?
+            .ok_or_else(|| Error::Refused("the profile has no backup yet".to_owned()))?
     } else {
         id.to_owned()
     };
@@ -220,9 +220,9 @@ pub fn restore(
             };
             let _ = write_journal(instance, profile, status, from, way_back);
             Err(Error::Failed(match back {
-                Ok(()) => format!("{why}; the profile was put back as it was"),
+                Ok(()) => format!("{why}; the profile was restored to how it was"),
                 Err(undo) => format!(
-                    "{why}; putting the profile back failed too ({undo}); restore the snapshot `{}`",
+                    "{why}; restoring the profile to how it was failed too ({undo}); restore the backup `{}`",
                     pre.id
                 ),
             }))
@@ -393,7 +393,7 @@ mod tests {
         let s = scratch();
         s.put("modlist.txt.2023_11_14_22_13_20", b"mo2 only");
         let error = restore(&s.instance, "Default", "latest", T0).unwrap_err();
-        assert!(matches!(&error, Error::Refused(why) if why.contains("no snapshot yet")));
+        assert!(matches!(&error, Error::Refused(why) if why.contains("no backup yet")));
     }
 
     #[test]
@@ -462,7 +462,7 @@ mod tests {
         fs::create_dir(s.profile().join("plugins.txt.2023_11_14_22_13_20")).unwrap();
         let error = restore(&s.instance, "Default", "mo2-2023_11_14_22_13_20", T0).unwrap_err();
         assert!(
-            matches!(&error, Error::Failed(why) if why.contains("the profile was put back as it was")),
+            matches!(&error, Error::Failed(why) if why.contains("the profile was restored to how it was")),
             "{error:?}"
         );
         assert_eq!(s.read("modlist.txt"), b"+Far\r\n");

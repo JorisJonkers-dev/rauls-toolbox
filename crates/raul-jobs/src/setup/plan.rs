@@ -98,11 +98,12 @@ fn removal(instance: &KnownInstance) -> Result<Planned<SetupPlan>, Failure> {
     let finished = journal.finished().to_vec();
     Ok(Planned {
         changes: vec![format!(
-            "remove the Instance `{}` in {} and everything in it: {} of {} steps of its setup were done",
+            "remove the Instance `{}` in {} and everything in it: {} of the {} of its setup {} done",
             instance.name,
             instance.folder.display(),
             finished.len(),
-            journal.list().len()
+            crate::instance::plural(journal.list().len(), "step"),
+            if finished.len() == 1 { "was" } else { "were" }
         )],
         data: SetupPlan {
             request: None,
@@ -222,11 +223,17 @@ fn resumed(
     let before = Before::of_instance(folder, request.profile.as_deref())
         .map_err(|error| failure_of(&error))?;
     let lines = vec![format!(
-        "go on with the setup of the Instance `{}` in {}: {} of {} steps are done and stay as they are ({})",
+        "go on with the setup of the Instance `{}` in {}: {} of {} {} done and {} ({})",
         instance.name,
         folder.display(),
         finished.len(),
-        journal.list().len(),
+        crate::instance::plural(journal.list().len(), "step"),
+        if finished.len() == 1 { "is" } else { "are" },
+        if finished.len() == 1 {
+            "stays as it is"
+        } else {
+            "stay as they are"
+        },
         finished.join(", ")
     )];
     let steps = Steps {
@@ -257,7 +264,7 @@ fn cut_off(
     );
     match next {
         Outcome::Completed(next) if next.cut_off => Err(refused(format!(
-            "a crash cut off the last change to the Instance `{}` ({} {}). Take it back with `raul instance undo --instance \
+            "a crash cut off the last change to the Instance `{}` ({} {}). Undo it with `raul instance undo --instance \
              {0}`, and go on then",
             instance.name, next.kind, next.r#mod
         ))),
@@ -313,7 +320,7 @@ impl Steps<'_> {
                 Step::Ttw => lines.extend(package.iter().flat_map(|p| p.lines.clone())),
                 Step::Mod(_) => lines.extend(mods.next().map(mod_line)),
                 Step::Stage => lines.push(format!(
-                    "build the Staging tree{}, with the add-ons of Raul that go with the Mods",
+                    "prepare the mods of the Profile{}, with the add-ons of Raul that go with the mods",
                     if request.copy { " of copies" } else { "" }
                 )),
                 Step::Sort => lines.push(format!("sort the Load order by {rules}")),
@@ -359,7 +366,7 @@ impl Steps<'_> {
                 source.fetcher()?;
             }
             return Ok(format!(
-                "the LOOT rules that Raul pins, version {}, which are fetched first when they are not here",
+                "the LOOT rules that Raul pins, version {}, which are downloaded first when they are not here",
                 pinned.version
             ));
         }
@@ -389,7 +396,7 @@ impl Steps<'_> {
         {
             return Err(if self.finished.is_empty() {
                 Failure::refused(format!(
-                    "there is a Mod `{MOD_NAME}` already, and Raul does not install over it"
+                    "there is a mod `{MOD_NAME}` already, and Raul does not install over it"
                 ))
             } else {
                 self.there_already(MOD_NAME)
@@ -436,8 +443,8 @@ impl Steps<'_> {
     /// the journal, or it is somebody else's.
     fn there_already(&self, name: &str) -> Failure {
         Failure::refused(format!(
-            "the next steps would install the Mod `{name}`, and the Instance `{0}` has one of that name. When the setup was \
-             cut off right after that install, `raul instance undo --instance {0}` takes it back; when the Mod is yours, \
+            "the next steps would install the mod `{name}`, and the Instance `{0}` has one of that name. When the setup was \
+             cut off right after that install, `raul instance undo --instance {0}` undoes it; when the mod is yours, \
              give it another name. Then go on with {1}",
             self.instance.name,
             command(self.instance, "resume")
@@ -484,7 +491,7 @@ impl Steps<'_> {
                 Err(self.there_already(&mod_name).into())
             }
             Err(Stopped::Twice(archive, mod_name)) => Err(refused(format!(
-                "{} would become the Mod `{mod_name}`, and there is one of that name before it. A Mod gets the name of its \
+                "{} would become the mod `{mod_name}`, and there is one of that name before it. A mod gets the name of its \
                  archive: give this file another name, or leave it out",
                 name(&archive)
             ))),
@@ -507,10 +514,10 @@ impl Steps<'_> {
 fn mod_line(tried: &Tried) -> String {
     let report = &tried.report;
     let mut line = format!(
-        "install the Mod `{}` from {}: {} file(s)",
+        "install the mod `{}` from {}: {}",
         report.r#mod,
         tried.archive.display(),
-        report.files.len()
+        crate::instance::plural(report.files.len(), "file")
     );
     if !report.plugins.is_empty() {
         let _ = write!(line, ", with {}", report.plugins.join(", "));
@@ -518,8 +525,8 @@ fn mod_line(tried: &Tried) -> String {
     if !report.inferred.is_empty() {
         let _ = write!(
             line,
-            "; its installer decides {} question(s) by itself",
-            report.inferred.len()
+            "; its installer decides {} by itself",
+            crate::instance::plural(report.inferred.len(), "question")
         );
     }
     line

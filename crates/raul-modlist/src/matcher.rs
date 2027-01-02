@@ -385,7 +385,11 @@ fn by_name(
             refused.entry(w).or_insert_with(|| Refusal {
                 id: want.id.clone(),
                 file: i,
-                why: format!("{} is {} bytes, the list says {size}", file.name, file.size),
+                why: format!(
+                    "{} is {}, the list says {size}",
+                    file.name,
+                    nvmod_core::plural(file.size, "byte")
+                ),
             });
         } else if let Some(wanted) = &want.md5 {
             match hashes.get(i) {

@@ -34,13 +34,13 @@ names_instance!(StableRequest);
 pub struct StableShown {
     /// The Profile.
     pub profile: String,
-    /// When it was recorded as stable, in seconds since 1970. None when it never was.
+    /// When it was marked as stable, in seconds since 1970. None when it never was.
     pub recorded_at: Option<u64>,
     /// The changes since, the newest first: what `profile stable revert` undoes.
     pub since: Vec<String>,
-    /// Whether the Mods and plugins of now are those of the stable point. None when that is not known.
+    /// Whether the mods and plugins of now are those of the stable point. None when that is not known.
     pub same_setup: Option<bool>,
-    /// Why the Profile cannot be taken back to it. None when it can.
+    /// Why the Profile cannot be restored to it. None when it can.
     pub problem: Option<String>,
 }
 
@@ -95,9 +95,9 @@ fn shown(folder: &Path, request: &StableRequest) -> Result<StableShown, JobError
 /// Why undoing the changes of the journal does not bring the stable setup back, when that is certain before.
 fn elsewhere(standing: &Standing) -> Option<String> {
     (standing.later.is_empty() && standing.same_setup == Some(false)).then(|| {
-        "the Mods or plugins are not those of the stable setup, and no change that can be undone came after it: a restored \
-         snapshot, a version or another program changed them. `raul backup list` and `raul profile versions list` show \
-         what can be brought back"
+        "the mods or plugins are not those of the stable setup, and no change that can be undone came after it: a restored \
+         backup, a version or another program changed them. `raul backup list` and `raul profile versions list` show \
+         what can be restored"
             .to_owned()
     })
 }
@@ -106,21 +106,21 @@ fn show_text(shown: &StableShown) -> String {
     let profile = &shown.profile;
     let Some(at) = shown.recorded_at else {
         return format!(
-            "the Profile `{profile}` has no stable point yet; when it runs well, `raul profile stable record` records it"
+            "the Profile `{profile}` has no stable point yet; when it runs well, `raul profile stable record` marks it"
         );
     };
     let mut lines = vec![format!(
-        "the Profile `{profile}` was recorded as stable at {}",
+        "the Profile `{profile}` was marked as stable at {}",
         time(at)
     )];
     if let Some(problem) = &shown.problem {
-        lines.push(format!("it cannot be taken back to that: {problem}"));
+        lines.push(format!("it cannot be restored to that: {problem}"));
     } else if shown.since.is_empty() {
         lines.push("nothing changed since".to_owned());
     } else {
         lines.push(format!(
-            "{} change(s) since; `raul profile stable revert` does this, the newest first:",
-            shown.since.len()
+            "{} since; `raul profile stable revert` does this, the newest first:",
+            crate::instance::plural(shown.since.len(), "change")
         ));
         lines.extend(shown.since.iter().map(|line| format!("  {line}")));
     }
@@ -131,9 +131,9 @@ fn show_text(shown: &StableShown) -> String {
 fn show(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     let spec = JobSpec::of::<StableRequest, StableShown>(
         &["profile", "stable", "show"],
-        "Show when a Profile was recorded as stable, and what changed since.",
-        "Shows the last time that `raul profile stable record` recorded a Profile as stable, and every change since that \
-         `raul profile stable revert` would undo. It says why when the Profile cannot be taken back. It reads only.",
+        "Show when a Profile was marked as stable, and what changed since.",
+        "Shows the last time that `raul profile stable record` marked a Profile as stable, and every change since that \
+         `raul profile stable revert` would undo. It says why when the Profile cannot be restored. It reads only.",
         PAGE,
     )
     .finish()?;
@@ -167,9 +167,9 @@ struct Recorded {
 fn record(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     let spec = JobSpec::of::<StableRequest, Changed>(
         &["profile", "stable", "record"],
-        "Record that a Profile is stable as it is now.",
+        "Mark a Profile as stable as it is now.",
         &format!(
-            "Remembers that the Profile runs well as it is now, so that `raul profile stable revert` can take it back to \
+            "Remembers that the Profile runs well as it is now, so that `raul profile stable revert` can restore it to \
              here. It takes your word for it and tests nothing. A Profile has one stable point: the one before is \
              forgotten. {ASKS}"
         ),
@@ -199,7 +199,7 @@ fn record(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
         },
         |recorded| {
             let mut lines = vec![format!(
-                "record the Profile `{}` as stable as it is now",
+                "mark the Profile `{}` as stable as it is now",
                 recorded.profile
             )];
             if let Some(at) = recorded.replaces {
@@ -221,7 +221,7 @@ fn record(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
 #[derive(Debug, Serialize)]
 struct Reverted {
     profile: String,
-    /// When the Profile was recorded as stable, in seconds since 1970.
+    /// When the Profile was marked as stable, in seconds since 1970.
     recorded_at: u64,
     /// The changes that are undone, by their entry in the journal.
     changes: Vec<String>,
@@ -238,11 +238,11 @@ struct Reverted {
 fn revert(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     let spec = JobSpec::of::<StableRequest, Changed>(
         &["profile", "stable", "revert"],
-        "Take a Profile back to where it was recorded as stable.",
+        "Restore a Profile to where it was marked as stable.",
         &format!(
-            "Undoes every change to the Instance since the Profile was recorded as stable, the newest first, as \
+            "Undoes every change to the Instance since the Profile was marked as stable, the newest first, as \
              `raul instance undo` does one at a time. An undone change can only be made again by hand. {ASKS} Exit code 2 \
-             when the Profile has no stable point, or cannot be taken back to it: a change since belongs to another \
+             when the Profile has no stable point, or cannot be restored to it: a change since belongs to another \
              Profile, or the history no longer reaches it."
         ),
         PAGE,
@@ -259,7 +259,7 @@ fn revert(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
             else {
                 return Err(refused(format!(
                     "the Profile `{profile}` has no stable point yet; when it runs well, `raul profile stable record` \
-                     records it"
+                     marks it"
                 )));
             };
             if let Some(why) = elsewhere(&standing) {
@@ -292,16 +292,16 @@ fn revert_shown(reverted: &Reverted) -> Shown {
     let mut lines = Vec::new();
     if !reverted.changes.is_empty() {
         lines.push(format!(
-            "take the Profile `{}` back to where it was recorded as stable at {}: {} change(s)",
+            "restore the Profile `{}` to where it was marked as stable at {}: {}",
             reverted.profile,
             time(reverted.recorded_at),
-            reverted.changes.len()
+            crate::instance::plural(reverted.changes.len(), "change")
         ));
         lines.extend(reverted.lines.iter().cloned());
         if reverted.done && reverted.same_setup == Some(false) {
             lines.push(
-                "the Mods or plugins are still not those of the stable setup: something beside the changes that can be undone \
-                 changed them, such as a restored snapshot"
+                "the mods or plugins are still not those of the stable setup: something beside the changes that can be undone \
+                 changed them, such as a restored backup"
                     .to_owned(),
             );
         }

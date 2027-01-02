@@ -80,11 +80,11 @@ impl fmt::Display for LibraryError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Unknown { name, known } if known.is_empty() => {
-                write!(f, "no Mod list is called `{name}`")
+                write!(f, "no mod list is called `{name}`")
             }
             Self::Unknown { name, known } => write!(
                 f,
-                "no Mod list is called `{name}` (known: {})",
+                "no mod list is called `{name}` (known: {})",
                 known.join(", ")
             ),
             Self::Unreadable(why) | Self::NotSaved(why) | Self::NotMoved(why) => f.write_str(why),
@@ -164,7 +164,7 @@ impl Library {
         let there = move_of(from, folder.join(format!("{name}.{ENDING}")))?;
         if there.replaces.is_some() {
             return Err(LibraryError::NotMoved(format!(
-                "there is a list called `{name}` again, so the deleted one is not put back; it stays in {}",
+                "there is a list called `{name}` again, so the deleted one is not restored; it stays in {}",
                 there.from.display()
             )));
         }
@@ -426,7 +426,7 @@ pub fn read_layer(path: &Path) -> Result<Layer, LibraryError> {
         .map_err(|error| unreadable(error.to_string()))?;
     if text.len() as u64 > MAX_BYTES {
         return Err(unreadable(format!(
-            "it is larger than {MAX_BYTES} bytes, so it is no Mod list"
+            "it is larger than {MAX_BYTES} bytes, so it is no mod list"
         )));
     }
     Layer::parse(&text).map_err(|error| unreadable(error.to_string()))

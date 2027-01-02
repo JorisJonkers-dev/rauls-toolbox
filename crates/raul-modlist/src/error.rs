@@ -20,10 +20,11 @@ pub enum Error {
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Error::Syntax(why) => write!(f, "the Mod list could not be read: {why}"),
+            Error::Syntax(why) => write!(f, "the mod list could not be read: {why}"),
             Error::Schema(why) | Error::Stack(why) => write!(f, "{why}"),
             Error::Invalid(problems) => {
-                write!(f, "the Mod list breaks {} rule(s):", problems.len())?;
+                let rules = nvmod_core::plural(problems.len(), "rule");
+                write!(f, "the mod list breaks {rules}:")?;
                 for p in problems {
                     write!(f, "\n  {p}")?;
                 }

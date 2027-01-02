@@ -35,7 +35,7 @@ fn the_three_subsets_are_carried_under_their_own_ids_and_say_what_they_are() {
             list.description.as_deref().is_some_and(|d| d.len() > 20),
             "{id} has no description"
         );
-        assert!(!list.mods.is_empty(), "{id} holds no Mods");
+        assert!(!list.mods.is_empty(), "{id} holds no mods");
     }
 }
 
@@ -106,7 +106,7 @@ fn a_subset_keeps_beautifuls_relative_order_of_the_mods_it_holds() {
         let positions: Vec<usize> = carried(id).mods.iter().map(|m| at(&m.id)).collect();
         assert!(
             positions.windows(2).all(|w| w[0] < w[1]),
-            "{id}: the Mods are not in Beautiful's order, so a later Mod would win other conflicts"
+            "{id}: the mods are not in Beautiful's order, so a later mod would win other conflicts"
         );
     }
 }

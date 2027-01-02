@@ -142,11 +142,11 @@ pub struct Report {
     pub status: &'static str,
     /// True for a dry run.
     pub dry_run: bool,
-    /// The Mod's folder name.
+    /// The mod's folder name.
     pub r#mod: String,
     /// The profile.
     pub profile: String,
-    /// Files of the Mod, relative paths with `/`, sorted.
+    /// Files of the mod, relative paths with `/`, sorted.
     pub files: Vec<String>,
     /// Plugins newly activated.
     pub plugins: Vec<String>,
@@ -227,7 +227,7 @@ fn mod_name(request: &Request) -> Result<String, String> {
         || name.starts_with(['+', '-', '*', '#'])
     {
         return Err(format!(
-            "`{name}` cannot be the name of a Mod folder; give one with --name"
+            "`{name}` cannot be the name of a mod folder; give one with --name"
         ));
     }
     Ok(name.to_owned())
@@ -515,7 +515,7 @@ fn check_reserved(plan: &Plan) -> Result<(), String> {
         lower == ".nvmod" || lower.starts_with(".nvmod/")
     }) {
         return Err(
-            "the archive installs into `.nvmod`, which nvmod keeps for its own records of a Mod"
+            "the archive installs into `.nvmod`, which nvmod keeps for its own records of a mod"
                 .to_owned(),
         );
     }
@@ -535,7 +535,7 @@ fn listed_entry(modlist: Option<&[u8]>, name: &str) -> Result<Option<(String, bo
     };
     if entry.kind == EntryKind::Separator || entry.state == ModState::Foreign {
         return Err(format!(
-            "`{}` in modlist.txt is not a Mod (a separator or an unmanaged entry)",
+            "`{}` in modlist.txt is not a mod (a group or an unmanaged entry)",
             entry.name
         ));
     }
@@ -602,7 +602,7 @@ pub fn install(request: &Request) -> Result<Report, InstallError> {
         match request.on_conflict {
             OnConflict::Refuse if folder.is_some() => {
                 return refuse(format!(
-                    "a Mod folder `{name}` already exists in the Instance (choose another name with --name, or --on-conflict replace|merge|rename)"
+                    "a mod folder `{name}` already exists in the Instance (choose another name with --name, or --on-conflict replace|merge|rename)"
                 ));
             }
             OnConflict::Refuse => {}

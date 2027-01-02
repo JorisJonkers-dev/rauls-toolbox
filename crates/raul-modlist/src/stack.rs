@@ -43,7 +43,7 @@ pub struct LayerInfo {
     pub name: String,
     /// The ids of the lists that it builds on.
     pub based_on: Vec<String>,
-    /// How many Mods it adds.
+    /// How many mods it adds.
     pub adds: usize,
     /// The Mods that it says something else about, by their ids.
     pub changes: Vec<String>,
@@ -53,7 +53,7 @@ pub struct LayerInfo {
     pub removes: Vec<TakenOut>,
 }
 
-/// A Mod that a list takes out.
+/// A mod that a list takes out.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TakenOut {
     /// Its id.
@@ -306,13 +306,13 @@ impl<'a> Builder<'a> {
             if path.contains(&id.as_str()) {
                 let circle: Vec<&str> = path.iter().copied().chain([id.as_str()]).collect();
                 return Err(Error::Stack(format!(
-                    "these Mod lists are based on each other in a circle: {}",
+                    "these mod lists are based on each other in a circle: {}",
                     circle.join(" -> ")
                 )));
             }
             let below = self.lists.get(id).ok_or_else(|| {
                 Error::Stack(format!(
-                    "the Mod list `{}` is based on `{id}`, and there is no list of that name here; `raul modlist import` brings \
+                    "the mod list `{}` is based on `{id}`, and there is no list of that name here; `raul modlist import` brings \
                      one in from a file",
                     layer.id
                 ))
@@ -336,7 +336,7 @@ impl<'a> Builder<'a> {
             && below != own
         {
             return Err(Error::Stack(format!(
-                "the Mod list `{}` is for {}, and what it is based on is for {}",
+                "the mod list `{}` is for {}, and what it is based on is for {}",
                 layer.id,
                 own.values().name,
                 below.values().name
@@ -452,7 +452,7 @@ impl<'a> Builder<'a> {
         if to.is_some() {
             row.places.push(layer.id.clone());
         } else {
-            self.not_below(layer, "puts a Mod behind", after);
+            self.not_below(layer, "puts a mod behind", after);
         }
         whole.rows.insert(to.unwrap_or(at), row);
     }
@@ -473,7 +473,7 @@ impl<'a> Builder<'a> {
 
     fn in_place_of(&mut self, layer: &Layer, id: &str, was: &str) {
         self.notes.push(format!(
-            "the list `{}` has the Mod `{id}` in the place of `{was}`, which has the same folder name",
+            "the list `{}` has the mod `{id}` in the place of `{was}`, which has the same folder name",
             layer.id
         ));
     }
@@ -525,7 +525,7 @@ impl<'a> Builder<'a> {
             for row in &mut whole.rows {
                 let is_gone = |id: &mut String| find(heads, id).is_none();
                 if let Some(id) = row.entry.group.take_if(is_gone) {
-                    self.not_below(layer, "puts a Mod under the heading", &id);
+                    self.not_below(layer, "puts a mod under the heading", &id);
                 }
             }
         }

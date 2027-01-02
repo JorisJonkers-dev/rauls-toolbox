@@ -49,7 +49,7 @@ The Instance in the folder of `storage.root` has the name `default`, and `raul i
   space. `--instance <name>` names another Instance, and `--json` gives the bytes. A folder that is not made yet is looked up
   by the nearest one above it. Exit 1 when the free space is not known, because the storage is not in the system's list.
 - `raul game space --game <folder>` says where a new Instance for that copy of the game goes when you do not choose. That is the
-  folder `raul-<name>` next to the copy: on the same storage the Staging trees can link its files, so they need no room twice.
+  folder `raul-<name>` next to the copy: on the same storage the prepared mods can link its files, so they need no room twice.
   When the folder above the copy is on another storage or belongs to a Mod Organizer 2 instance, it is `instances/<name>` in the data folder of
   Raul (`~/.local/share/raul` on Linux). The name is `main` unless you give one with `--instance`. A name or a folder that is taken gets a
   number, but a name that you gave and that the settings have is refused. Nothing is made; `raul setup` takes both ([one run](setup-pipeline.md)).
@@ -73,7 +73,7 @@ The Instance in the folder of `storage.root` has the name `default`, and `raul i
 - `raul game space --game` does not try whether it may write in the folder that it offers. When it may not, the setup stops in its
   first step and leaves nothing; choose another folder then.
 - Only one New Vegas version is marked supported. Fallout 3 copies are never marked.
-- There is no download of the game yet. [Signing in to a store](store-sign-in.md) shows that you own it and fetches nothing.
+- There is no download of the game yet. [Signing in to a store](store-sign-in.md) shows that you own it and downloads nothing.
 - Paths of the search come from the home folder and the environment of the process. The Windows places are read from the
   program-files variables.
 

@@ -15,11 +15,12 @@ fn a_restart_removes_what_the_run_made_and_the_next_setup_starts_again() {
         let before = snapshot(&world.root());
         stopped_after(&world, request.clone(), steps);
         let plan = world.plan(SETUP, restart());
+        let was = if steps == 1 { "was" } else { "were" };
         assert_eq!(
             lines(&world, &plan),
             [format!(
-                "remove the Instance `main` in <root>/instances/main and everything in it: {steps} of 8 steps of its \
-                 setup were done"
+                "remove the Instance `main` in <root>/instances/main and everything in it: {steps} of the 8 steps of its \
+                 setup {was} done"
             )]
         );
         let Outcome::Completed(done) = world.apply(SETUP, plan) else {

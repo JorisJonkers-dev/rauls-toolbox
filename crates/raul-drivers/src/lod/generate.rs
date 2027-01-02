@@ -94,7 +94,7 @@ pub(super) fn check_name(mods: &Path, name: &str) -> Result<(), String> {
         .find(|n| find_ci(mods, n).is_some() && !marker::is_generated(mods, n))
         .map_or(Ok(()), |taken| {
             Err(format!(
-                "a Mod named `{taken}` is in the Instance and is not generated LOD; rename or remove it, then generate \
+                "a mod named `{taken}` is in the Instance and is not generated LOD; rename or remove it, then generate \
                  again"
             ))
         })
@@ -146,7 +146,7 @@ fn fail(
 
 /// What a run that stopped before the swap says about the LOD Mod: lodwright builds in a staging folder next to the
 /// output and replaces the output only when it is finished, and the Mod is replaced from the output after that.
-const MOD_UNTOUCHED: &str = "the LOD Mod in the Instance was not touched";
+const MOD_UNTOUCHED: &str = "the LOD mod in the Instance was not touched";
 
 /// The request document of a Profile as the library's typed request.
 fn typed(request: &Value) -> Result<LodwrightRequest, String> {
@@ -291,7 +291,7 @@ fn replace_mod(
             Some(r) if !r.legacy => match rename(instance, profile, &previous, name) {
                 Ok(()) => why,
                 Err(e) => format!(
-                    "{why}; the old LOD Mod stays as `{previous}`, because renaming it back failed too: {e}"
+                    "{why}; the old LOD mod stays as `{previous}`, because renaming it back failed too: {e}"
                 ),
             },
             _ => why,
@@ -350,7 +350,7 @@ fn replace_mod(
         if let Err(why) = placed {
             let why = match remove(instance, profile, name) {
                 Ok(()) => why,
-                Err(e) => format!("{why}; removing the new LOD Mod failed too: {e}"),
+                Err(e) => format!("{why}; removing the new LOD mod failed too: {e}"),
             };
             return Err(undo(why));
         }
@@ -412,7 +412,7 @@ fn activate_stub(instance: &NvmodInstance, profile: &str, name: &str) -> Activat
             Ok(report) => out.changed |= report.status == "changed",
             Err(PluginsError::Refused(why) | PluginsError::Failed(why)) => {
                 out.warnings.push(format!(
-                    "the LOD Mod's plugin `{stub}` could not be made active and last in the Load order, so the game \
+                    "the LOD mod's plugin `{stub}` could not be enabled and put last in the Load order, so the game \
                      may not load the new far view: {why}"
                 ));
                 break;
@@ -457,14 +457,14 @@ fn drop_replaced(
             };
             if let Err(e) = done {
                 warnings.push(format!(
-                    "the new LOD Mod is in, but the old one, `{LEGACY_MOD_NAME}`, could not be turned off or removed: {e}; disable or remove it with `raul mods`"
+                    "the new LOD mod is in, but the old one, `{LEGACY_MOD_NAME}`, could not be turned off or removed: {e}; disable or remove it with `raul mods`"
                 ));
             }
         }
         Some(_) => {
             if let Err(e) = remove(instance, profile, previous) {
                 warnings.push(format!(
-                    "the new LOD Mod is in, but the old one, `{previous}`, could not be removed: {e}; remove it with `raul mods remove`"
+                    "the new LOD mod is in, but the old one, `{previous}`, could not be removed: {e}; remove it with `raul mods remove`"
                 ));
             }
         }
@@ -827,7 +827,7 @@ fn generate_stopped(
         return fail(r, Status::Failed, LodErrorCode::ToolFailed, None, why);
     }
     if stop.requested() {
-        let why = "cancelled before the Mod was replaced; nothing was added";
+        let why = "cancelled before the mod was replaced; nothing was added";
         return fail(r, Status::Cancelled, LodErrorCode::Cancelled, None, why);
     }
     let manifest = match read_manifest(&plan.output_dir) {
@@ -927,7 +927,7 @@ fn generate_stopped(
             done(r, true)
         }
         Err(why) if stop.requested() => {
-            let why = format!("cancelled while the Mod was replaced; it was rolled back ({why})");
+            let why = format!("cancelled while the mod was replaced; it was rolled back ({why})");
             fail(r, Status::Cancelled, LodErrorCode::Cancelled, None, why)
         }
         Err(why) => {

@@ -276,7 +276,7 @@ fn set_channel_and_rollback_swap_the_pointers() {
     assert_eq!(s.channel, Channel::Rolling);
     assert_eq!(
         rollback(dir.path()).unwrap_err(),
-        "there is no earlier engine to go back to"
+        "there is no earlier engine to roll back to"
     );
     write_pointer(
         dir.path(),

@@ -395,7 +395,7 @@ impl Ctx<'_> {
         }
         if !ambiguous.is_empty() {
             return refuse(format!(
-                "several Mods provide: {}; name one with --to, or move the files yourself",
+                "several mods provide: {}; name one with --to, or move the files yourself",
                 ambiguous.join("; ")
             ));
         }

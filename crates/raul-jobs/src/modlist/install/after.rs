@@ -18,12 +18,12 @@ use crate::env::Env;
 use crate::nvmod::carry;
 use crate::sort::Source;
 
-/// What came of putting the Mods into the groups of the list.
+/// What came of putting the mods into the groups of the list.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Grouped {
     /// How many groups were made.
     pub made: usize,
-    /// How many Mods got a place in one.
+    /// How many mods got a place in one.
     pub moved: usize,
 }
 
@@ -110,7 +110,7 @@ pub fn groups(
     let mut done = Grouped::default();
     for (at, step) in steps.into_iter().enumerate() {
         progress.report(&Event::new(
-            "putting the Mods into the groups of the list",
+            "putting the mods into the groups of the list",
             at as u64,
             total,
         ));

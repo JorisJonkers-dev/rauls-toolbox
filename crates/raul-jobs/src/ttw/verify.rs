@@ -190,10 +190,10 @@ fn text(found: &VerifyOutcome) -> String {
     }
     if let Some(stopped) = &found.unfinished {
         lines.push(format!(
-            "an install in {} stopped after {} files and {} archives; {} goes on with it",
+            "an install in {} stopped after {} and {}; {} goes on with it",
             stopped.place(),
-            stopped.files,
-            stopped.archives,
+            crate::instance::plural(stopped.files, "file"),
+            crate::instance::plural(stopped.archives, "archive"),
             if stopped.folder.is_some() {
                 "`raul ttw install` with `--folder` and `--resume`"
             } else {

@@ -74,7 +74,7 @@ pub(super) fn make(backup: Automatic) -> Result<Made, Failure> {
 
 /// The end of a job after its backup: the outcome names the backup, and so does a failure that left something changed.
 pub(super) fn ended(outcome: Outcome<Done, Failure>, made: &Made) -> Outcome<Done, Failure> {
-    let back = || format!("`raul backup restore {}` puts the lists back", made.id());
+    let back = || format!("`raul backup restore {}` restores the lists", made.id());
     match outcome {
         Outcome::Completed(mut done) => {
             done.text = format!("{}\n{}", done.text, back());
@@ -153,7 +153,7 @@ mod tests {
         };
         let made = backups(&world);
         assert_eq!(made.len(), 1);
-        let restore = format!("`raul backup restore {}` puts the lists back", made[0]);
+        let restore = format!("`raul backup restore {}` restores the lists", made[0]);
         assert!(done.text.ends_with(&restore), "{}", done.text);
         assert!(off(&world, "Alpha"));
         world.ok(&["backup", "restore"], json!({"id": made[0]}));
@@ -277,7 +277,7 @@ mod tests {
         let made = backups(&world);
         assert_eq!(made.len(), 1);
         let whole = format!(
-            "made up. `raul backup restore {}` puts the lists back",
+            "made up. `raul backup restore {}` restores the lists",
             made[0]
         );
         assert_eq!(failure.summary, whole);

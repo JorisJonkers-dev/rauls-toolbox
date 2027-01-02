@@ -30,37 +30,37 @@ pub struct EnableRequest {
     pub instance: Option<String>,
     /// The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.
     pub profile: Option<String>,
-    /// Switch the Mods off.
+    /// Disable the mods.
     pub off: bool,
 }
 
 names_list!(EnableRequest);
 names_instance!(EnableRequest);
 
-/// The Mods of a list that were switched on or off.
+/// The mods of a list that were enabled or disabled.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ListSwitched {
     /// The name of the list.
     pub list: String,
     /// The Profile.
     pub profile: String,
-    /// Whether the Mods are switched on now.
+    /// Whether the mods are enabled now.
     pub on: bool,
-    /// How many Mods of the list the Profile has.
+    /// How many mods of the list the Profile has.
     pub present: usize,
-    /// The Mods that were switched.
+    /// The mods that were changed.
     pub mods: Vec<String>,
-    /// The Mods that stay switched off, because the list has them off.
+    /// The mods that stay disabled, because the list has them off.
     pub kept_off: Vec<String>,
 }
 
 impl ListSwitched {
     fn line(&self) -> String {
         format!(
-            "switch {} Mod(s) of `{}` {} in the Profile `{}`: {}",
-            self.mods.len(),
+            "{} {} of `{}` in the Profile `{}`: {}",
+            if self.on { "enable" } else { "disable" },
+            crate::instance::plural(self.mods.len(), "mod"),
             self.list,
-            if self.on { "on" } else { "off" },
             self.profile,
             some_of(&self.mods)
         )
@@ -138,21 +138,31 @@ fn text(done: &ListSwitched) -> String {
     let state = if done.on { "on" } else { "off" };
     let mut lines = vec![if done.present == 0 {
         format!(
-            "the Profile `{}` has no Mod of `{}`, so there is nothing to change",
+            "the Profile `{}` has no mod of `{}`, so there is nothing to change",
             done.profile, done.list
         )
     } else if done.mods.is_empty() {
         format!(
-            "nothing to change: the Mods of `{}` in the Profile `{}` are {state} already",
+            "nothing to change: the mods of `{}` in the Profile `{}` are {state} already",
             done.list, done.profile
         )
     } else {
         format!("done: {}", done.line())
     }];
     if !done.kept_off.is_empty() {
+        let verb = if done.kept_off.len() == 1 {
+            "stays"
+        } else {
+            "stay"
+        };
+        let them = if done.kept_off.len() == 1 {
+            "it"
+        } else {
+            "them"
+        };
         lines.push(format!(
-            "{} Mod(s) stay off, because the list has them off; `raul mods enable` switches one on: {}",
-            done.kept_off.len(),
+            "{} {verb} off, because the list has {them} off; `raul mods enable` enables one: {}",
+            crate::instance::plural(done.kept_off.len(), "mod"),
             some_of(&done.kept_off)
         ));
     }
@@ -166,10 +176,10 @@ fn text(done: &ListSwitched) -> String {
 pub(super) fn enable(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     let spec = with_list(JobSpec::of::<EnableRequest, ListSwitched>(
         &["modlist", "enable"],
-        "Switch the Mods of a Mod list on or off together.",
-        "Switches on the Mods of a list that the Profile has, as one change; with --off it switches them off. A Mod that the \
-         list itself has switched off stays off. The Mods keep their place and their groups. It shows which Mods it would \
-         switch and asks first; --yes does not ask and --dry-run only shows. `raul instance undo` takes the change back.",
+        "Enable or disable the mods of a mod list together.",
+        "Enables the mods of a list that the Profile has, as one change; with --off it disables them. A mod that the \
+         list itself has disabled stays off. The mods keep their place and their groups. It shows which mods it would \
+         change and asks first; --yes does not ask and --dry-run only shows. `raul instance undo` undoes the change.",
         PAGE,
     ))
     .changes(true)
@@ -269,7 +279,7 @@ source = {{ type = "manual", file_name = "Delta.zip" }}
         let plan = world.plan(&ENABLE, asked(&world, true));
         assert_eq!(
             plan.changes,
-            ["switch 1 Mod(s) of `made-up` off in the Profile `Default`: Alpha"]
+            ["disable 1 mod of `made-up` in the Profile `Default`: Alpha"]
         );
         assert_eq!(
             states(&world),
@@ -288,7 +298,7 @@ source = {{ type = "manual", file_name = "Delta.zip" }}
         assert_eq!(
             states(&world),
             ["-Alpha", "+Beta", "-Gamma"],
-            "one undo takes all of it back"
+            "one undo undoes all of it"
         );
     }
 
@@ -300,15 +310,15 @@ source = {{ type = "manual", file_name = "Delta.zip" }}
         assert_eq!(done.value["mods"], json!([]));
         assert_eq!(
             done.text,
-            "nothing to change: the Mods of `made-up` in the Profile `Default` are on already\n\
-             1 Mod(s) stay off, because the list has them off; `raul mods enable` switches one on: Gamma"
+            "nothing to change: the mods of `made-up` in the Profile `Default` are on already\n\
+             1 mod stays off, because the list has it off; `raul mods enable` enables one: Gamma"
         );
         world.ok(&["profile", "create"], json!({"name": "Empty"}));
         let mut request = asked(&world, false);
         request["profile"] = "Empty".into();
         let done = world.ok(&ENABLE, request);
         assert!(
-            done.text.contains("has no Mod of `made-up`"),
+            done.text.contains("has no mod of `made-up`"),
             "{}",
             done.text
         );

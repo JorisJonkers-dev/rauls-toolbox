@@ -22,7 +22,7 @@ use crate::env::Env;
 use crate::instance::{Changed, Ran, Shown, changing, clean, json, reading};
 
 const ASKS: &str = "The command shows what it would change and asks first; --yes does not ask and --dry-run only \
-shows. `raul instance undo` takes the change back.";
+shows. `raul instance undo` undoes the change.";
 
 /// One file of Overwrite.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
@@ -31,14 +31,14 @@ pub struct OverwriteLine {
     pub path: String,
     /// Its size in bytes.
     pub size: u64,
-    /// The enabled Mods that have the same file, the highest priority first.
+    /// The enabled mods that have the same file, the highest priority first.
     pub also_in: Vec<String>,
 }
 
 /// What is in Overwrite.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct OverwriteListed {
-    /// The Profile whose Mods were looked at.
+    /// The Profile whose mods were looked at.
     pub profile: String,
     /// The files, sorted by path.
     pub files: Vec<OverwriteLine>,
@@ -63,7 +63,10 @@ fn listed_text(list: &OverwriteListed) -> String {
     if list.files.is_empty() {
         return "Overwrite is empty".to_owned();
     }
-    let mut lines = vec![format!("Overwrite has {} file(s)", list.files.len())];
+    let mut lines = vec![format!(
+        "Overwrite has {}",
+        crate::instance::plural(list.files.len(), "file")
+    )];
     lines.extend(list.files.iter().map(|file| {
         let also = if file.also_in.is_empty() {
             String::new()
@@ -79,9 +82,9 @@ fn listed_text(list: &OverwriteListed) -> String {
 pub(super) fn list(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     let spec = JobSpec::of::<OverwriteListRequest, OverwriteListed>(
         &["mods", "overwrite", "list"],
-        "List what programs wrote that no Mod owns.",
-        "Lists the files of the Overwrite folder, which lie over the files of every Mod, and for each the enabled Mods \
-         that have the same file. `raul mods overwrite sweep` puts there what a program wrote into the Staging tree. It \
+        "List what programs wrote that no mod owns.",
+        "Lists the files of the Overwrite folder, which lie over the files of every mod, and for each the enabled mods \
+         that have the same file. `raul mods overwrite sweep` puts there what a program wrote into the prepared mods. It \
          reads only.",
         OVERWRITE,
     )
@@ -115,21 +118,27 @@ fn change_shown(report: &Report) -> Shown {
     let mut lines = Vec::new();
     if !report.files.is_empty() {
         let (count, name) = (report.files.len(), &report.name);
+        let files = crate::instance::plural(count, "file");
         let detail = report.detail.as_deref().unwrap_or_default();
         lines.push(match report.action {
             "overwrite-create-mod" => {
-                format!("make the Mod `{name}` out of {count} file(s) of Overwrite, at the top of the Mod list")
+                format!(
+                    "make the mod `{name}` out of {files} of Overwrite, at the top of the mod list"
+                )
             }
-            "overwrite-move" => format!("move {count} file(s) out of Overwrite: {detail}"),
-            "overwrite-delete" => format!("move {count} file(s) of Overwrite to the trash"),
-            _ => format!("give {count} file(s) of Overwrite to the Mod that has them, {detail}"),
+            "overwrite-move" => format!("move {files} out of Overwrite: {detail}"),
+            "overwrite-delete" => format!("move {files} of Overwrite to the trash"),
+            _ => format!("give {files} of Overwrite to the mod that has them, {detail}"),
         });
         lines.push(format!("files: {}", some_of(&report.files)));
         if report.action == "overwrite-create-mod" && !detail.is_empty() {
             lines.push(detail.to_owned());
         }
         if let Some(files) = report.staged_files {
-            lines.push(format!("the Staging tree was built again: {files} file(s)"));
+            lines.push(format!(
+                "the mods of the Profile were prepared again: {}",
+                crate::instance::plural(files, "file")
+            ));
         }
     }
     Shown {
@@ -153,8 +162,8 @@ fn swept_shown(swept: &Swept) -> Shown {
         };
         if !report.files.is_empty() {
             lines.push(format!(
-                "take {} file(s) that a program wrote out of the Staging tree: {}",
-                report.files.len(),
+                "take {} that a program wrote out of the prepared mods: {}",
+                crate::instance::plural(report.files.len(), "file"),
                 some_of(&report.files)
             ));
         }
@@ -164,9 +173,9 @@ fn swept_shown(swept: &Swept) -> Shown {
         for (kind, says) in [
             (
                 "modified-in-place",
-                "changed inside a Mod by a program, and left as they are",
+                "changed inside a mod by a program, and left as they are",
             ),
-            ("deleted-by-program", "deleted by a program, and put back"),
+            ("deleted-by-program", "deleted by a program, and restored"),
         ] {
             let files = of(kind);
             if !files.is_empty() {
@@ -175,7 +184,7 @@ fn swept_shown(swept: &Swept) -> Shown {
         }
         if let Some(pattern) = &swept.protect {
             lines.push(format!(
-                "files that match `{pattern}` are copies in the Staging tree from now on"
+                "files that match `{pattern}` are copies in the prepared mods from now on"
             ));
         }
         if !lines.is_empty() {
@@ -224,9 +233,9 @@ fn apply(
 pub(super) fn create_mod(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     let spec = JobSpec::of::<OverwriteCreateModRequest, Changed>(
         &["mods", "overwrite", "create-mod"],
-        "Make a Mod out of files of Overwrite.",
+        "Make a mod out of files of Overwrite.",
         &format!(
-            "Makes a new, enabled Mod at the top of the Mod list and moves files of Overwrite into it: those that match a \
+            "Makes a new, enabled mod at the top of the mod list and moves files of Overwrite into it: those that match a \
              pattern, or all of them without one. Its plugins are listed as inactive. {ASKS}"
         ),
         OVERWRITE,
@@ -260,9 +269,9 @@ pub(super) fn create_mod(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
 pub(super) fn move_to(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     let spec = JobSpec::of::<OverwriteMoveRequest, Changed>(
         &["mods", "overwrite", "move"],
-        "Move a file or folder of Overwrite into a Mod.",
+        "Move a file or folder of Overwrite into a mod.",
         &format!(
-            "Moves a file or a folder of Overwrite into a Mod. It is refused, and nothing is moved, when the Mod has one \
+            "Moves a file or a folder of Overwrite into a mod. It is refused, and nothing is moved, when the mod has one \
              of the files already. {ASKS}"
         ),
         OVERWRITE,
@@ -327,10 +336,10 @@ pub(super) fn delete(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
 pub(super) fn sync(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     let spec = JobSpec::of::<OverwriteSyncRequest, Changed>(
         &["mods", "overwrite", "sync"],
-        "Give files of Overwrite to the Mod that has the same file.",
+        "Give files of Overwrite to the mod that has the same file.",
         &format!(
-            "Moves each file of Overwrite that one enabled Mod has too into that Mod, in the place of its own, which goes \
-             to the trash. When several Mods have a file it is refused and names them; --to says which Mod is meant. \
+            "Moves each file of Overwrite that one enabled mod has too into that mod, in the place of its own, which goes \
+             to the trash. When several mods have a file it is refused and names them; --to says which mod is meant. \
              {ASKS}"
         ),
         OVERWRITE,
@@ -361,10 +370,10 @@ pub(super) fn sync(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
 pub(super) fn sweep(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     let spec = JobSpec::of::<SweepRequest, Changed>(
         &["mods", "overwrite", "sweep"],
-        "Take what a program wrote out of the Staging tree.",
-        "Finds what programs did to the Staging tree since it was built. New and replaced files go to Overwrite, or to the \
-         Mod of --to, and the tree is built again, so every Mod has its own file back. A file that a program changed inside \
-         a Mod is named and left as it is; --protect makes copies of such files from now on. There is no undo, so that \
+        "Take what a program wrote out of the prepared mods.",
+        "Finds what programs did to the prepared mods since they were prepared. New and replaced files go to Overwrite, or to the \
+         mod of --to, and the mods are prepared again, so every mod has its own file again. A file that a program changed inside \
+         a mod is named and left as it is; --protect makes copies of such files from now on. There is no undo, so that \
          what a program wrote is never lost: decide about the files with the other commands of `raul mods overwrite`. The \
          command shows what it would change and asks first; --yes does not ask and --dry-run only shows.",
         OVERWRITE,

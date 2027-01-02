@@ -212,14 +212,14 @@ fn a_check_says_which_rules_the_order_breaks_and_changes_nothing() {
 }
 
 #[test]
-fn a_check_needs_a_staging_tree_and_a_masterlist_and_a_stopped_one_is_cancelled() {
+fn a_check_needs_prepared_mods_and_a_masterlist_and_a_stopped_one_is_cancelled() {
     let unstaged = Scratch::new(false);
     let run =
         |request: &CheckRequest, cancel: &CancelToken| check(request, &mut NoProgress, cancel);
     let error = run(&unstaged.check_request(), &CancelToken::new()).expect_err("refused");
     assert_eq!(error.kind, ErrorKind::Refused);
     assert!(
-        error.summary.contains("has no Staging tree"),
+        error.summary.contains("has no prepared mods"),
         "{}",
         error.summary
     );

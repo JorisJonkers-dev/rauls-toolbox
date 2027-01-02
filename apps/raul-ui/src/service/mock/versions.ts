@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 /* The made-up runs about the saved versions of a Profile and its stable point. Both are kept beside the Instance, so an undo of a change
-   does not take one back, as in the real one. */
+   does not undo one, as in the real one. */
 import type { ProfileVersionsListOutcomeFileDifference } from '../jobs.gen'
 import type { Failure } from '../types'
 import type { Change, Changes, Scripts } from './script'
 import type { Changed, Instance, Of, Profile, SavedVersion, StablePoint, World } from './world'
-import { sizeOf } from '../../parts/words'
+import { plural, sizeOf } from '../../parts/words'
 import { refused } from './script'
 import { doneText, instanceOf, isRefusal, keyOf, profileOf } from './world'
 
@@ -88,12 +88,14 @@ function goBack(world: World, found: Found, to: SavedVersion): { changes: string
       ? []
       : [
           changed.length
-            ? `take the Profile \`${lists.name}\` back to the version \`${to.name}\`: ${files(changed.map(({ file }) => ({ file, how: 'put back' })))}`
-            : `go to the version \`${to.name}\` of the Profile \`${lists.name}\`; every file is the same already`,
+            ? `restore the Profile \`${lists.name}\` to the version \`${to.name}\`: ${files(changed.map(({ file }) => ({ file, how: 'changed back' })))}`
+            : `restore the version \`${to.name}\` of the Profile \`${lists.name}\`; every file is the same already`,
           ...gone.length
-            ? [`the Instance no longer has ${gone.length} Mod(s) of this version, so they are missing: ${gone.join(', ')}`]
+            ? [`the Instance no longer has ${plural(gone.length, 'mod')} of this version, so ${gone.length === 1
+                ? 'it is'
+                : 'they are'} missing: ${gone.join(', ')}`]
             : [],
-          'the state of now is kept as a new snapshot first',
+          'the state of now is kept as a new backup first',
         ],
     make: () => {
       Object.assign(lists, structuredClone(to.holds))
@@ -150,8 +152,8 @@ export function versionReads(world: World): Scripts {
           problem: null,
         },
         text: point
-          ? `the Profile \`${lists.name}\` was recorded as stable; ${since(found).length} change(s) since`
-          : `the Profile \`${lists.name}\` has no stable point yet; when it runs well, \`raul profile stable record\` records it`,
+          ? `the Profile \`${lists.name}\` was marked as stable; ${plural(since(found).length, 'change')} since`
+          : `the Profile \`${lists.name}\` has no stable point yet; when it runs well, \`raul profile stable record\` marks it`,
         exit: 0,
       }
     },
@@ -188,7 +190,7 @@ export function versionChanges(world: World): Changes {
       const changed = differences(current.holds, lists)
       const stable = !!point && setupOf(current.holds) === point.setup
       if (stable && setupOf(lists) !== point.setup && !request.replace_stable) {
-        return refused('the version has the setup that was recorded as stable, and an update would replace it. Nothing was changed; '
+        return refused('the version has the setup that was marked as stable, and an update would replace it. Nothing was changed; '
           + '`raul profile versions save <name>` keeps both, and --replace-stable updates it all the same')
       }
       return {
@@ -196,7 +198,7 @@ export function versionChanges(world: World): Changes {
           ? [
               `change the version \`${current.name}\` of the Profile \`${lists.name}\` to what the Profile is now: ${files(changed)}`,
               stable
-                ? 'it was the stable setup; a snapshot keeps that, and `raul backup restore` brings it back'
+                ? 'it was the stable setup; a backup keeps that, and `raul backup restore` restores it'
                 : 'what the version was before is gone for good',
             ]
           : [],
@@ -229,7 +231,7 @@ export function versionChanges(world: World): Changes {
         return refused(`the Profile is on the version \`${gone.name}\`, so it is not deleted; go to another one first with \`raul profile versions revert <version>\``)
       }
       return {
-        changes: [`delete the version \`${gone.name}\` of the Profile \`${lists.name}\` for good, with its snapshot of ${sizeOf(bytesOf(gone))}`],
+        changes: [`delete the version \`${gone.name}\` of the Profile \`${lists.name}\` for good, with its backup of ${sizeOf(bytesOf(gone))}`],
         make: () => store(world, found, versions.filter((one) => one !== gone), current?.id ?? null),
       }
     }),
@@ -245,14 +247,14 @@ export function versionChanges(world: World): Changes {
     })),
     profile_stable_revert: (request) => change(world, request, (found) => {
       const { at, lists, point } = found
-      if (!point) return refused(`the Profile \`${lists.name}\` has no stable point yet; when it runs well, \`raul profile stable record\` records it`)
+      if (!point) return refused(`the Profile \`${lists.name}\` has no stable point yet; when it runs well, \`raul profile stable record\` marks it`)
       const undone = since(found)
       const before = at.history[point.changes]?.before
-      if (!before) return refused('nothing changed since the Profile was recorded as stable')
+      if (!before) return refused('nothing changed since the Profile was marked as stable')
       return {
         changes: [
-          `take the Profile \`${lists.name}\` back to where it was recorded as stable: ${undone.length} change(s)`,
-          ...undone.map((line) => `take back: ${line}`),
+          `restore the Profile \`${lists.name}\` to where it was marked as stable: ${plural(undone.length, 'change')}`,
+          ...undone.map((line) => `undo: ${line}`),
           'an undone change can only be made again by hand',
         ],
         make: () => {

@@ -41,7 +41,7 @@ fn a_saved_list_is_deleted_after_a_plan_and_comes_back() {
     let plan = world.plan(DELETE, json!({"list": "tiny"}));
     assert_eq!(
         plan.changes,
-        ["delete the saved list `tiny` (`Made up`, 0 Mods)"]
+        ["delete the saved list `tiny` (`Made up`, 0 mods)"]
     );
     assert!(has(&world, "tiny"), "a plan deletes nothing");
     let done = world.ok(DELETE, json!({"list": "tiny"}));
@@ -53,13 +53,9 @@ fn a_saved_list_is_deleted_after_a_plan_and_comes_back() {
     assert!(!has(&world, "tiny"));
     let lists = world.ok(LIST, json!({}));
     assert_eq!(lists.value["deleted"], json!(["tiny"]));
-    assert!(
-        lists.text.ends_with("brings one back: tiny"),
-        "{}",
-        lists.text
-    );
+    assert!(lists.text.ends_with("restores one: tiny"), "{}", lists.text);
     let plan = world.plan(RESTORE, json!({"list": "tiny"}));
-    assert_eq!(plan.changes, ["put the deleted list `tiny` back"]);
+    assert_eq!(plan.changes, ["restore the deleted list `tiny`"]);
     world.ok(RESTORE, json!({"list": "tiny"}));
     assert!(has(&world, "tiny"));
 }
@@ -74,7 +70,7 @@ fn what_cannot_go_or_come_back_is_refused_and_says_why() {
     );
     assert_eq!(
         world.refused(DELETE, json!({"list": "nope"})),
-        "no Mod list is called `nope` (known: made-up)"
+        "no mod list is called `nope` (known: made-up)"
     );
     saved(&world, "tiny");
     world.ok(DELETE, json!({"list": "tiny"}));

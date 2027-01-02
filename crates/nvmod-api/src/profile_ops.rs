@@ -40,9 +40,9 @@ pub struct ProfileRow {
     pub name: String,
     /// Whether this is the active Profile.
     pub selected: bool,
-    /// Mods listed and enabled in `modlist.txt` (separators and foreign entries are not counted).
+    /// Mods listed and enabled in `modlist.txt` (groups and foreign entries are not counted).
     pub mods_enabled: usize,
-    /// Mods listed in `modlist.txt`, enabled or not (separators and foreign entries are not counted).
+    /// Mods listed in `modlist.txt`, enabled or not (groups and foreign entries are not counted).
     pub mods_total: usize,
     /// Plugins in `plugins.txt`: the active ones.
     pub plugins_active: usize,

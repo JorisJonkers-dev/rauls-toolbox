@@ -26,10 +26,10 @@ pub struct NexusRequest {
     /// The address of the collection: `https://www.nexusmods.com/newvegas/collections/<name>`, with `/revisions/<n>`
     /// for one revision.
     pub link: String,
-    /// Save it as a Mod list, so the other commands take its name.
+    /// Save it as a mod list, so the other commands take its name.
     #[serde(default)]
     pub save: bool,
-    /// Switch on the Mods that the collection calls optional too, as a list beside the other one.
+    /// Switch on the mods that the collection calls optional too, as a list beside the other one.
     #[serde(default)]
     pub all_enabled: bool,
 }
@@ -37,11 +37,11 @@ pub struct NexusRequest {
 /// A file of a collection.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct NexusFile {
-    /// The number of the Mod on Nexus Mods, as text.
+    /// The number of the mod on Nexus Mods, as text.
     pub mod_id: String,
     /// The number of the file, as text.
     pub file_id: String,
-    /// The name of the Mod.
+    /// The name of the mod.
     pub r#mod: String,
     /// The name of the archive.
     pub name: String,
@@ -49,14 +49,14 @@ pub struct NexusFile {
     pub size: u64,
     /// Its version.
     pub version: String,
-    /// Whether the collection calls it optional. An optional Mod is switched off in the list.
+    /// Whether the collection calls it optional. An optional mod is switched off in the list.
     pub optional: bool,
 }
 
 /// A collection of Nexus Mods.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct NexusCollection {
-    /// The name that it has as a Mod list.
+    /// The name that it has as a mod list.
     pub id: String,
     /// The name for a person.
     pub name: String,
@@ -135,10 +135,10 @@ fn plan(env: &Env, request: &NexusRequest) -> Result<Plan, Failure> {
 
 fn text(shown: &NexusCollection) -> String {
     let mut lines = vec![format!(
-        "{}, revision {}: {} Mods, {}",
+        "{}, revision {}: {}, {}",
         shown.name,
         shown.revision,
-        shown.files.len(),
+        crate::instance::plural(shown.files.len(), "mod"),
         size(shown.total_size)
     )];
     if shown.ttw {
@@ -166,10 +166,10 @@ fn text(shown: &NexusCollection) -> String {
 pub(super) fn nexus(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     let spec = JobSpec::of::<NexusRequest, NexusCollection>(
         &["modlist", "nexus"],
-        "Read a collection of Nexus Mods as a Mod list.",
-        "Asks Nexus Mods what a New Vegas collection holds and shows it. With --save the collection becomes a Mod list on \
+        "Read a collection of Nexus Mods as a mod list.",
+        "Asks Nexus Mods what a New Vegas collection holds and shows it. With --save the collection becomes a mod list on \
          this machine, which the other `raul modlist` commands take by its name; that is shown first and asks, --yes does \
-         not ask and --dry-run only shows. No file of a Mod is downloaded. An API key is not needed; when you saved one \
+         not ask and --dry-run only shows. No file of a mod is downloaded. An API key is not needed; when you saved one \
          (`raul account nexus-key set`), it is sent along.",
         PAGE,
     )

@@ -36,7 +36,7 @@ pub struct BundleRequest {
     pub instance: Option<String>,
     /// The name of the Profile. Without it, the active Profile of the Instance, or the only one it has.
     pub profile: Option<String>,
-    /// Write a stable word in the place of every Mod and plugin name.
+    /// Write a stable word in the place of every mod and plugin name.
     pub hide_names: bool,
     /// The file to write. Without it, `raul-report.zip` in the current folder.
     pub out: Option<PathBuf>,
@@ -58,7 +58,7 @@ pub struct BundleItem {
 pub struct Bundle {
     /// The zip.
     pub file: String,
-    /// Whether the names of Mods and plugins are replaced.
+    /// Whether the names of mods and plugins are replaced.
     pub hide_names: bool,
     /// The files in it.
     pub items: Vec<BundleItem>,
@@ -112,10 +112,10 @@ impl BugReport {
         let steps = [
             "write down what you did, what happened and what you expected",
             "run `raul report bundle` for a file with the versions, the lists of an Instance and the last logs; with \
-             --hide-names it has no names of Mods",
+             --hide-names it has no names of mods",
             "look through that file, and leave out what you do not want to share",
             "open the address below in a browser and fill in the form; add the file there if you want to",
-            "never add game files, saves, files of a Mod or pictures of the game",
+            "never add game files, saves, files of a mod or pictures of the game",
         ];
         Self {
             steps: steps.map(str::to_owned).to_vec(),
@@ -232,7 +232,7 @@ fn items(
     if let Some(instance) = instance {
         let asked = json!({"instance": instance.name, "profile": request.profile});
         for (name, what, job) in [
-            ("mods.json", "the Mods of the Profile", &sources.mods),
+            ("mods.json", "the mods of the Profile", &sources.mods),
             (
                 "plugins.json",
                 "the plugins in Load order",
@@ -325,11 +325,11 @@ fn as_planned(planned: &Bundle, now: &Bundle) -> bool {
 }
 
 const BUNDLE_HELP: &str = "Writes one zip with what others need to help you: the versions, the settings of Raul, the \
-Mods and plugins of the Profile, what the Doctor found, and the logs of the last five runs, the last megabyte of each. \
+mods and plugins of the Profile, what the Doctor found, and the logs of the last five runs, the last megabyte of each. \
 The command first shows every file that goes in with its size, and asks; --yes does not ask and --dry-run only shows. \
-Nothing is sent. No file of the game or of a Mod goes in. The home folder is written as ~, the name of your account is \
+Nothing is sent. No file of the game or of a mod goes in. The home folder is written as ~, the name of your account is \
 taken out of paths, and so are the Nexus key and what looks like a password. With --hide-names a word stands in for each \
-Mod and plugin. A file that is there already is not replaced: exit code 2.";
+mod and plugin. A file that is there already is not replaced: exit code 2.";
 
 const BUG_HELP: &str = "Says how to report a bug, step by step, with the address of the form and what the form asks \
 for. It opens no browser, writes nothing and sends nothing.";

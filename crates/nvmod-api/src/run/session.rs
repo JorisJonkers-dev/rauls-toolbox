@@ -148,7 +148,9 @@ fn stage(
         Err(StageError::Failed(why)) => Err(JobError::new(
             ErrorKind::Failed,
             PREPARE,
-            format!("the Staging tree was not built, and the old one is still there: {why}"),
+            format!(
+                "the mods of the Profile could not be prepared, and those prepared before are unchanged: {why}"
+            ),
         )),
     }
 }

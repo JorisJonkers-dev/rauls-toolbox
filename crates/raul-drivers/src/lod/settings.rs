@@ -71,7 +71,7 @@ pub mod catalogue {
     /// The generator refused the settings for a reason the options do not check themselves.
     pub const REJECTED: &str = "The LOD generator does not accept these settings.";
     /// [`super::undo`] without a restore point.
-    pub const NOTHING_TO_UNDO: &str = "There is no restore point to go back to.";
+    pub const NOTHING_TO_UNDO: &str = "There is no restore point, so there is nothing to undo.";
     /// The file could not be written.
     pub const WRITE_FAILED: &str = "The LOD settings could not be saved.";
 
@@ -217,7 +217,7 @@ pub mod catalogue {
     /// Pack the generated LOD into one archive.
     pub const PACK: &str = "Pack the generated LOD into one archive";
     /// Packing, explained.
-    pub const PACK_HELP: &str = "On by default. The next generate ends by writing the LOD into one archive (a .bsa file) and a small Plugin of the same name that registers it, in place of the loose files; the LOD Mod then holds the archive, the Plugin, an empty .override file and no loose files. The game loads its own archives first, and of two archives with the same file the first one wins. That comes from public documentation and is not verified in the game. The JIP LN plugin reads the .override file and lets the new archive win. Without JIP LN you may still see the original distant land; the Doctor warns about it. Install JIP LN then, or turn packing off. The Plugin takes one of the game's 255 plugin slots and stays on in the Load order, or the game does not open the archive and uses its own distant land; it needs the game's first Plugin (normally FalloutNV.esm) to be present. Turning this off applies at the next generate, which builds the loose files again.";
+    pub const PACK_HELP: &str = "On by default. The next generate ends by writing the LOD into one archive (a .bsa file) and a small Plugin of the same name that registers it, in place of the loose files; the LOD mod then holds the archive, the Plugin, an empty .override file and no loose files. The game loads its own archives first, and of two archives with the same file the first one wins. That comes from public documentation and is not verified in the game. The JIP LN plugin reads the .override file and lets the new archive win. Without JIP LN you may still see the original distant land; the Doctor warns about it. Install JIP LN then, or turn packing off. The Plugin takes one of the game's 255 plugin slots and stays on in the Load order, or the game does not open the archive and uses its own distant land; it needs the game's first Plugin (normally FalloutNV.esm) to be present. Turning this off applies at the next generate, which builds the loose files again.";
     /// Drop faces under the terrain.
     pub const DROP_UNDER_TERRAIN: &str = "Leave out object faces under the land";
     /// Drop faces under the terrain, explained.
@@ -233,7 +233,7 @@ pub mod catalogue {
     /// Far shapes from full models.
     pub const FAR_SHAPES: &str = "Make far shapes for objects without one";
     /// Far shapes from full models, explained.
-    pub const FAR_SHAPES_HELP: &str = "Off by default. Objects that are marked as visible from far but have no far model are left out of the far view; on draws them with a simplified copy of their full model. A far model that a Mod brings is always used instead. The LOD gets larger and takes longer to build.";
+    pub const FAR_SHAPES_HELP: &str = "Off by default. Objects that are marked as visible from far but have no far model are left out of the far view; on draws them with a simplified copy of their full model. A far model that a mod brings is always used instead. The LOD gets larger and takes longer to build.";
     /// The share of the triangles of a far shape.
     pub const FAR_SHAPE_KEEP: &str = "How much of a model its far shape keeps";
     /// The share of the triangles, explained.
@@ -1001,7 +1001,7 @@ pub struct SettingsDoc {
     /// Every option with its value after the command (unchanged after a refusal); empty when the settings cannot be
     /// read.
     pub options: Vec<OptionState>,
-    /// The restore point Undo goes back to, or `null`.
+    /// The restore point that Undo restores, or `null`.
     pub restore_point: Option<PathBuf>,
     /// What the settings allow but would quietly build nothing or fail on: unknown worlds, inactive plugins in the
     /// inclusion rules, rules that leave no object. Never a refusal.

@@ -142,7 +142,7 @@ impl Toolbox {
         let ToolEntry { name, version, .. } = entry;
         match self.state(entry) {
             ToolState::Linked { .. } => Err(refused(format!(
-                "{name} is part of this program and is not fetched"
+                "{name} is part of this program and is not downloaded"
             ))),
             ToolState::NoAsset { platform } => Err(refused(format!(
                 "{name} {version} has no file for this machine ({platform})"
@@ -255,7 +255,7 @@ impl Toolbox {
             ToolState::Corrupt { sha256, found } => Err(AcquireError::Verification(format!(
                 "the stored file of {name} {version} has SHA-256 {found}, expected {sha256}"
             ))),
-            _ => Err(refused(format!("{name} {version} is not fetched yet"))),
+            _ => Err(refused(format!("{name} {version} is not downloaded yet"))),
         }
     }
 }
@@ -334,7 +334,7 @@ mod tests {
             ("part", "part of this program"),
             ("loose", "no pinned checksum"),
             ("far", "no file for this machine"),
-            ("pinned", "not fetched yet"),
+            ("pinned", "not downloaded yet"),
             ("none", "it pins: part, pinned, loose, far"),
         ] {
             let error = toolbox.program(name).unwrap_err();

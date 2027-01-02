@@ -38,7 +38,7 @@ const FINDINGS: DoctorOutcomeFindingOut[] = [
     code: 'game.no-backup',
     severity: 'info',
     subject: 'game folder',
-    message: 'There is no copy of the game folder. Make one to go back to.',
+    message: 'There is no copy of the game folder. Make one that you can restore.',
   },
 ]
 /* how the tools beside the game and the Mods of the Instance Trial stand with nvengine, as the real report has it, the most serious first */
@@ -160,7 +160,7 @@ function sortable(world: World, of: Of): DoctorOutcomeCommandReady {
         says: no.failure.summary,
         first: no.failure.first ?? null,
       }
-    : { command, state: 'ready', says: '143 plugin(s)' }
+    : { command, state: 'ready', says: '143 plugins' }
 }
 
 function* doctor(world: World, request: RequestOf<'doctor'>): Generator<Step, End<OutcomeOf<'doctor'>>, void> {

@@ -3,7 +3,7 @@
 Summary: install an MPI package such as Tale of Two Wastelands from the player's own game copies with `raul ttw`.
 
 An installer package (an `.mpi` file) makes new game files out of the player's own copies of the games it names. `raul ttw
-install` adds these files to an Instance as one Mod, or writes them into a folder. The package and the games are the
+install` adds these files to an Instance as one mod, or writes them into a folder. The package and the games are the
 player's; none is in this repository. For the package format see [installer-packages.md](installer-packages.md).
 
 ## State
@@ -33,7 +33,7 @@ raul ttw extract ~/Downloads/made-up-package.mpi ~/unpacked     # every file of 
 
 When there is no copy or more than one, the command says so and asks for the folder.
 
-- `--folder` writes the files into a new or empty folder as they are. No Mod is made and no Instance is touched. A folder
+- `--folder` writes the files into a new or empty folder as they are. No mod is made and no Instance is touched. A folder
   with other files is refused, and so is one inside a game or an Instance. `raul ttw verify --folder` looks for an
   install that stopped there: go on with it with `--resume`, or choose another folder.
 - `--location 'NAME=PATH'` gives a folder or an archive that a package asks for by name. `raul ttw inspect` lists the
@@ -46,7 +46,7 @@ When there is no copy or more than one, the command says so and asks for the fol
   what becomes of an earlier install that stopped. A yes starts it. When something of that changed in between, the plan is
   refused and nothing is done.
 - It refuses with exit 2, before anything is written: an Instance or a Profile that is not known, a game copy that is
-  missing, a Mod of that name already in the Instance, a file that is no package, a package that needs something that was
+  missing, a mod of that name already in the Instance, a file that is no package, a package that needs something that was
   not named, and a feature or a version that Raul does not support. Exit 3 is a damaged package or a game copy that is not
   the expected one, and exit 4 a failed or stopped install.
 - `raul ttw verify` reads only names. It ends with exit 3 when a main file of a game is missing, no copy can be chosen, or
@@ -54,8 +54,8 @@ When there is no copy or more than one, the command says so and asks for the fol
   installs anything.
 - `raul ttw extract` makes a new folder and leaves none behind when it stops early.
 - A download is unpacked first, after a check of the free space: the unpacked size and about 40 GiB for the install.
-- For an Instance the files are made under `<instance>/.raul/ttw` and then added as the Mod `Tale of Two Wastelands`, with
-  its plugins enabled in the Profile. On success the work folder is removed. A step of adding the Mod that fails is rolled
+- For an Instance the files are made under `<instance>/.raul/ttw` and then added as the mod `Tale of Two Wastelands`, with
+  its plugins enabled in the Profile. On success the work folder is removed. A step of adding the mod that fails is rolled
   back.
 - A run that stopped or failed keeps its files and says so; the same command with `--resume` goes on. A journal beside the
   files (`.ttwright-journal.json`) says which files and archives are written; a journal of another package or of other game

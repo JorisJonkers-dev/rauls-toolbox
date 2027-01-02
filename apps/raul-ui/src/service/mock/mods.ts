@@ -438,7 +438,7 @@ export function modChanges(world: World): Changes {
         if (from.from === one.name) from.from = null
       }
       followMods(at, lists)
-      return [`move the Mod \`${one.name}\` to the trash`]
+      return [`uninstall the mod \`${one.name}\` (it goes to the trash)`]
     }),
     mods_rename: onProfile(world, (lists, { name, to }, at) => {
       const one = entryOf(lists, name)
@@ -458,27 +458,27 @@ export function modChanges(world: World): Changes {
       return [`rename the Mod \`${name}\` to \`${to}\``]
     }),
     mods_separator_add: onProfile(world, (lists, request) => {
-      if (lists.mods.some((one) => one.name === request.label + END)) return refused(`there is a separator \`${request.label}\` already`)
+      if (lists.mods.some((one) => one.name === request.label + END)) return refused(`there is a group \`${request.label}\` already`)
       const at = placeOf(lists.mods, request)
       if (typeof at !== 'number') return at
       lists.mods.splice(at, 0, { name: request.label + END, on: false, separator: true })
-      return [`add the separator \`${request.label}\``]
+      return [`create the group \`${request.label}\``]
     }),
     mods_separator_rename: onProfile(world, (lists, request) => {
       const one = entryOf(lists, request.label + END)
       if (isRefusal(one)) return one
       one.name = request.to + END
-      return [`rename the separator \`${request.label}\` to \`${request.to}\``]
+      return [`rename the group \`${request.label}\` to \`${request.to}\``]
     }),
     mods_separator_remove: onProfile(world, (lists, request) => {
       const one = entryOf(lists, request.label + END)
       if (isRefusal(one)) return one
       lists.mods = lists.mods.filter((entry) => entry !== one)
-      return [`remove the separator \`${request.label}\``]
+      return [`delete the group \`${request.label}\``]
     }),
     mods_separator_move: onProfile(world, (lists, request) => {
       const group = groupOf(lists.mods, request.label)
-      if (!group.length) return refused(`there is no separator \`${request.label}\``)
+      if (!group.length) return refused(`there is no group \`${request.label}\``)
       const lines = move(lists, group, {
         before: request.before
           ? groupOf(lists.mods, request.before)[0]?.name ?? ''
@@ -491,7 +491,7 @@ export function modChanges(world: World): Changes {
       })
       return isRefusal(lines) || !lines.length
         ? lines
-        : [`move the separator \`${request.label}\` with its group`, ...lines]
+        : [`move the group \`${request.label}\` with its mods`, ...lines]
     }),
     mods_downloads_install: onProfile(world, (lists, request, at) => {
       const from = downloadOf(at, request.archive)
@@ -521,7 +521,7 @@ export function modChanges(world: World): Changes {
           ...chosenFiles(from, all),
         ].sort(),
       }
-      return [`install again the Mod \`${request.name}\` with other answers`]
+      return [`reinstall the mod \`${request.name}\` with other answers`]
     }),
     mods_downloads_hide: changing(world, (at, request) => {
       const one = downloadOf(at, request.archive)

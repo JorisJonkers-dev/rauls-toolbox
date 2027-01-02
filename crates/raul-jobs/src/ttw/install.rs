@@ -35,11 +35,11 @@ pub(crate) struct InstallRequest {
     /// The name of the Instance to install into. Without it, the current Instance.
     #[serde(default)]
     pub instance: Option<String>,
-    /// The name of the Profile to enable the Mod in. Without it, the active Profile of the Instance, or the only one
+    /// The name of the Profile to enable the mod in. Without it, the active Profile of the Instance, or the only one
     /// it has.
     #[serde(default)]
     pub profile: Option<String>,
-    /// Install into this folder instead of an Instance. It gets the files as they are, and no Mod is made. The folder is
+    /// Install into this folder instead of an Instance. It gets the files as they are, and no mod is made. The folder is
     /// new or empty.
     #[serde(default)]
     pub folder: Option<PathBuf>,
@@ -84,9 +84,9 @@ pub(super) struct InstallPlan {
 pub(super) struct InstallOutcome {
     /// The Instance. None for an install into a folder.
     pub instance: Option<String>,
-    /// The Profile that the Mod is enabled in. None when it is in no Profile yet.
+    /// The Profile that the mod is enabled in. None when it is in no Profile yet.
     pub profile: Option<String>,
-    /// The Mod. None for an install into a folder.
+    /// The mod. None for an install into a folder.
     pub mod_name: Option<String>,
     /// The folder that has the files. None for an install into an Instance.
     pub folder: Option<PathBuf>,
@@ -155,14 +155,15 @@ fn changes(
     let mut lines = Vec::new();
     match (stopped, request.resume) {
         (Some(stopped), true) => lines.push(format!(
-            "go on with the install that stopped after {} files and {} archives",
-            stopped.files, stopped.archives
+            "go on with the install that stopped after {} and {}",
+            crate::instance::plural(stopped.files, "file"),
+            crate::instance::plural(stopped.archives, "archive")
         )),
         (Some(stopped), false) => lines.push(format!(
-            "remove what an install that stopped has made, {} files and {} archives, and start again (--resume goes on \
+            "remove what an install that stopped has made, {} and {}, and start again (--resume goes on \
              with it instead)",
-            stopped.files,
-            stopped.archives
+            crate::instance::plural(stopped.files, "file"),
+            crate::instance::plural(stopped.archives, "archive")
         )),
         (None, _) => {}
     }
@@ -207,17 +208,17 @@ fn changes(
     });
     lines.push(match (&request.folder, &checked.profile) {
         (Some(folder), _) => format!(
-            "write them to {} as they are; no Mod is made",
+            "write them to {} as they are; no mod is made",
             std::path::absolute(folder)
                 .as_deref()
                 .unwrap_or(folder)
                 .display()
         ),
         (None, Some(profile)) => format!(
-            "add them as the Mod `{MOD_NAME}`, enable it and its plugins in the Profile `{profile}`, and sort the Load \
+            "add them as the mod `{MOD_NAME}`, enable it and its plugins in the Profile `{profile}`, and sort the Load \
              order"
         ),
-        (None, None) => format!("add them as the Mod `{MOD_NAME}`, enabled in no Profile yet"),
+        (None, None) => format!("add them as the mod `{MOD_NAME}`, enabled in no Profile yet"),
     });
     lines
 }
@@ -346,7 +347,7 @@ fn words(phase: &str) -> &str {
         "checks" => "checking the game copies",
         "assets" => "making the files",
         "post_install" => "finishing the files",
-        "add_mod" => "adding the Mod",
+        "add_mod" => "adding the mod",
         other => other,
     }
 }
@@ -442,31 +443,31 @@ fn text(done: &InstallOutcome) -> String {
     let instance = done.instance.as_deref().unwrap_or_default();
     let mut lines = vec![match (&done.folder, &done.profile) {
         (Some(folder), _) => format!(
-            "{title}{version} is installed in {}: {} files",
+            "{title}{version} is installed in {}: {}",
             folder.display(),
-            done.files
+            crate::instance::plural(done.files, "file")
         ),
         (None, Some(profile)) => format!(
-            "{title}{version} is installed in the Instance `{instance}` and enabled in the Profile `{profile}`: {} \
-             files, {} plugins",
-            done.files,
-            done.plugins.len()
+            "{title}{version} is installed in the Instance `{instance}` and enabled in the Profile `{profile}`: {}, \
+             {}",
+            crate::instance::plural(done.files, "file"),
+            crate::instance::plural(done.plugins.len(), "plugin")
         ),
         (None, None) => format!(
-            "{title}{version} is installed in the Instance `{instance}`: {} files. It is enabled in no Profile yet",
-            done.files
+            "{title}{version} is installed in the Instance `{instance}`: {}. It is enabled in no Profile yet",
+            crate::instance::plural(done.files, "file")
         ),
     }];
     lines.extend(done.warnings.iter().map(|why| format!("warning: {why}")));
     lines.join("\n")
 }
 
-const HELP: &str = "Installs a package of Tale of Two Wastelands into an Instance as one Mod, from your own copies of \
+const HELP: &str = "Installs a package of Tale of Two Wastelands into an Instance as one mod, from your own copies of \
 Fallout 3 and Fallout: New Vegas, which it only reads. With --folder the files go into that folder instead, and no \
 Instance is touched. The package is the .mpi file, or the download that holds it. \
 Before it starts it shows what it will do; --dry-run stops there. It takes from minutes to an hour and needs tens of \
 gigabytes of free space while it runs. When it is stopped or fails halfway, --resume goes on with it. The exit code \
-is 0 when the Mod is installed, 2 when the install is refused before it changes anything, 3 when the package or a game \
+is 0 when the mod is installed, 2 when the install is refused before it changes anything, 3 when the package or a game \
 copy is damaged or not the expected one, and 4 when it failed or was stopped.";
 
 /// `ttw install`: a package becomes a Mod.
@@ -477,7 +478,7 @@ copy is damaged or not the expected one, and 4 when it failed or was stopped.";
 pub(super) fn install(env: &Env) -> Result<Arc<dyn Job>, SpecError> {
     let spec = JobSpec::of::<InstallRequest, InstallOutcome>(
         &["ttw", "install"],
-        "Install Tale of Two Wastelands into an Instance as a Mod, or into a folder.",
+        "Install Tale of Two Wastelands into an Instance as a mod, or into a folder.",
         HELP,
         "ttw-install",
     )

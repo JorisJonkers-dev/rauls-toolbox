@@ -29,7 +29,7 @@ use crate::nvmod::carry;
 /// How a person wants the list installed.
 #[derive(Debug, Clone, Copy)]
 pub struct How<'a> {
-    /// Only this Mod of the list, by its id.
+    /// Only this mod of the list, by its id.
     pub only: Option<&'a str>,
     /// Install that Mod again when it is there.
     pub again: bool,
@@ -101,13 +101,13 @@ pub struct Todo {
     pub done_before: Option<(String, bool)>,
     /// The Mods to install, in this order.
     pub steps: Vec<Step>,
-    /// The Mods whose folder is there although the Profile does not list it. Nobody said that it is the list's.
+    /// The mods whose folder is there although the Profile does not list it. Nobody said that it is the list's.
     pub left: Vec<NotGot>,
-    /// The Mods without an archive.
+    /// The mods without an archive.
     pub missing: Vec<NotGot>,
-    /// The Mods that something else makes.
+    /// The mods that something else makes.
     pub elsewhere: Vec<NotGot>,
-    /// How many Mods of the list the Profile has.
+    /// How many mods of the list the Profile has.
     pub present: usize,
     /// What comes when the Mods are in.
     pub after: After,
@@ -356,7 +356,7 @@ pub fn look(
     };
     if !todo.changes() && !todo.picks.set.is_empty() {
         todo.by_hand.push(format!(
-            "the list picks the Mods that win these groups of files, and the Profile does not have the picks; `raul picks \
+            "the list picks the mods that win these groups of files, and the Profile does not have the picks; `raul picks \
              set` sets one: {}",
             todo.picks.set.join(", ")
         ));
@@ -381,7 +381,7 @@ fn maker(source: &Source) -> Option<String> {
     match source {
         Source::Tool { .. } => Some("`raul ttw install` makes it".to_owned()),
         Source::Generated { .. } => {
-            Some("`raul lod generate` makes it when the other Mods are in".to_owned())
+            Some("`raul lod generate` makes it when the other mods are in".to_owned())
         }
         Source::Addon { id } => Some(format!("it is the add-on `{id}`")),
         Source::Nexus { .. } | Source::Url { .. } | Source::Manual { .. } => None,
@@ -428,8 +428,8 @@ fn by_hand(scope: &Scope) -> Vec<String> {
     let hides: Vec<String> = hides.map(|entry| entry.name.clone()).collect();
     if !hides.is_empty() {
         says.push(format!(
-            "the list hides files of {} Mod(s), and they are not hidden; `raul mods hide` hides one: {}",
-            hides.len(),
+            "the list hides files of {}, and they are not hidden; `raul mods hide` hides one: {}",
+            crate::instance::plural(hides.len(), "mod"),
             crate::packages::some_of(&hides)
         ));
     }
@@ -456,7 +456,7 @@ impl Todo {
             .collect();
         (!counted.is_empty()).then(|| {
             format!(
-                "of them, the lists that this one is based on bring {}",
+                "of them, the lists that this one is based on add {}",
                 counted.join(", ")
             )
         })
@@ -484,7 +484,7 @@ impl Todo {
         }
         if let Some((name, true)) = &self.done_before {
             lines.push(format!(
-                "switch the Mod `{name}` off, as the list says; the last run stopped before that"
+                "switch the mod `{name}` off, as the list says; the last run stopped before that"
             ));
         }
         let named = |wanted: &dyn Fn(&Step) -> bool| {
@@ -495,8 +495,8 @@ impl Todo {
         let new = named(&|step| !step.replaces);
         if !new.is_empty() {
             lines.push(format!(
-                "install {} Mod(s) into the Profile `{}`, in the order of the list: {}",
-                new.len(),
+                "install {} into the Profile `{}`, in the order of the list: {}",
+                crate::instance::plural(new.len(), "mod"),
                 self.profile,
                 some_of(&new)
             ));
@@ -508,7 +508,7 @@ impl Todo {
             .filter(|step| step.goes() && step.replaces)
         {
             lines.push(format!(
-                "install the Mod `{}` again; the files that it has now go to the trash",
+                "reinstall the mod `{}`; the files that it has now go to the trash",
                 step.name
             ));
         }
@@ -537,7 +537,7 @@ impl Todo {
         }
         if self.changes() && !self.picks.set.is_empty() {
             lines.push(format!(
-                "let the Mods that the list picks win these groups of files: {}",
+                "let the mods that the list picks win these groups of files: {}",
                 self.picks.set.join(", ")
             ));
         }
@@ -571,7 +571,7 @@ impl Todo {
         }));
         if !self.picks.kept.is_empty() {
             notes.push(format!(
-                "your own picks stay for these groups of files, where the list picks another Mod: {}",
+                "your own picks stay for these groups of files, where the list picks another mod: {}",
                 self.picks.kept.join(", ")
             ));
         }
@@ -584,10 +584,12 @@ impl Todo {
         let names: Vec<String> = self.missing.iter().map(|gone| gone.name.clone()).collect();
         (!names.is_empty()).then(|| {
             format!(
-                "{} Mod(s) have no archive in {}, and `raul modlist fetch {}` gets them: {}",
-                names.len(),
+                "{} {} no archive in {}, and `raul modlist fetch {}` gets {}: {}",
+                crate::instance::plural(names.len(), "mod"),
+                if names.len() == 1 { "has" } else { "have" },
                 self.downloads,
                 self.called,
+                if names.len() == 1 { "it" } else { "them" },
                 crate::packages::some_of(&names)
             )
         })
@@ -608,18 +610,18 @@ impl Todo {
 pub fn put_back(undo: &NextUndo) -> String {
     match undo.kind.as_str() {
         "install" => format!(
-            "take the Mod `{}` out again, whose install was cut off before its end",
+            "take the mod `{}` out again, whose install was cut off before its end",
             undo.r#mod
         ),
         _ if !undo.r#mod.is_empty() => format!(
-            "put the Mod `{}` back as it was; its last change was cut off before its end",
+            "restore the mod `{}` as it was; its last change was cut off before its end",
             undo.r#mod
         ),
         _ if undo.profile.is_empty() => {
-            "put the Instance back as it was before its last change, which was cut off before its end".to_owned()
+            "restore the Instance as it was before its last change, which was cut off before its end".to_owned()
         }
         _ => format!(
-            "put the Profile `{}` back as it was before its last change, which was cut off before its end",
+            "restore the Profile `{}` as it was before its last change, which was cut off before its end",
             undo.profile
         ),
     }
@@ -642,7 +644,7 @@ mod tests {
         };
         assert_eq!(
             put_back(&undo),
-            "put the Mod `Roads` back as it was; its last change was cut off before its end"
+            "restore the mod `Roads` as it was; its last change was cut off before its end"
         );
     }
 }

@@ -28,7 +28,7 @@ pub struct SortCheckIn {
     pub instance: Option<String>,
     /// The name of the Profile to check. Without it, the active Profile of the Instance, or the only one it has.
     pub profile: Option<String>,
-    /// A masterlist file to check with. Without it, the one that this Raul pins, fetched when it is not here yet.
+    /// A masterlist file to check with. Without it, the one that this Raul pins, downloaded when it is not here yet.
     pub masterlist: Option<PathBuf>,
     /// Count a broken rule of the groups as a problem too.
     pub strict_groups: bool,
@@ -194,7 +194,7 @@ const HELP: &str = "Says what the rules of the masterlist say about a Load order
 plugin, the rules that the order breaks, the plugins that are not installed, and which masterlist said it. For a plugin with \
 a message it lists its pages and the Bash Tags of its description too; --json has them for every plugin. It changes no \
 Load order. The pinned \
-masterlist, that of the game of the Instance, is fetched when it is not on this machine yet. It checks a Profile, which must have a Staging tree, or the \
+masterlist, that of the game of the Instance, is downloaded when it is not on this machine yet. It checks a Profile, which must have prepared mods, or the \
 files of a Load order with --plugins, --data and --masterlist. The exit code is 0 when no rule is broken, 1 when one is, 2 when it cannot be checked. With \
 --strict-groups a broken rule of the groups counts too.";
 
