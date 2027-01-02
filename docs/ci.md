@@ -489,11 +489,27 @@ Measured on one Linux machine, in seconds of processor time, with the packages o
   compiler or a race, because the checks for overflow and `debug_assert!` are the same in both builds and `unsafe` is
   forbidden. Two crates may use it: `ttwright-media` stays optimised, and `raul-testkit` only sets variables before a test
   program starts. In the queue Linux still tests the optimised build, and the nightly run does on every system.
-- **Eight more crates stay optimised**, such as `loot-core` and `lodwright-gen`. They calculate much, and without
-  optimisation the longest test took 90 seconds instead of 21. A new crate of that kind belongs in the list in `packages.js`.
+- **Ten more crates stay optimised**, such as `loot-core` and `lodwright-gen`. They calculate much, and without
+  optimisation the longest test took 90 seconds instead of 21. The tests of the made-up town took 433 s on Linux without
+  optimisation and 156 s with `nvdev-town` and `nvdev-materials` optimised. A new crate of that kind belongs in the list
+  in `packages.js`.
 - **The caches stay the same.** The settings name our crates one by one. The engine and the window take theirs from
   `crates/`, and Cargo counts those as dependencies, which it would optimise fully. The packages of others keep their
   settings, and after each measurement above Cargo had compiled none of them again.
+
+### Every part asks for the same features
+
+The Cargo cache holds what the whole workspace asks of the packages of others. A part that names only some of our crates
+asks for less, and Cargo builds what the cache does not hold again. In the [run of #944](https://github.com/JorisJonkers-dev/rauls-toolbox/actions/runs/53256319472)
+four of the five engine parts on Windows built about 152 packages of others again, 15 to 21 minutes each, where the fifth
+built one, in 1 min 49 s. Without `nvengine-codemod-wasm` seven small packages (`syn`, `hashbrown`, `smallvec`, `bumpalo`,
+`toml_datetime`, `windows-sys`, `bevy`) lose a feature, and everything above them is built again, with all of Bevy. So
+every part that is not the whole workspace names that crate as well, and nextest leaves its tests out with
+`-E !package(=nvengine-codemod-wasm)`: they run only in the part that holds it. Cargo's own setting,
+`resolver.feature-unification`, would do the same, but 1.100.1 has it only behind `-Z`, and the pinned toolchain is
+stable. When a part builds packages of others again, compare the plans: `cargo +nightly -Z unstable-options build
+--unit-graph --locked` with the `-p` of the part, and the same command with `--workspace`, and diff the packages they
+name. `--unit-graph` is unstable, so it needs the nightly channel.
 
 ### When dependencies change
 
