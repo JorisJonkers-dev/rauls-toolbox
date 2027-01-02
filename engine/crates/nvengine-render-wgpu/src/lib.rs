@@ -52,7 +52,11 @@ use nvengine_render::Renderer;
 use nvengine_wgpu_seam::SeamPlugins;
 
 pub use adapter::adapter;
+#[doc(hidden)]
+pub use adapter::{request_adapter, with_disabled_features};
 pub use backend::WgpuBackend;
+#[doc(hidden)]
+pub use blocks::renderer_with;
 pub use flow::{draw_after_the_game, draw_beside_the_game};
 pub use light::{LAMP_SHADOWS, NATURAL_SHADING, SOFT_UNDER_CLOUDS};
 pub use picture::Picture;
@@ -88,47 +92,62 @@ pub struct WgpuPlugins(pub Target);
 
 impl PluginGroup for WgpuPlugins {
     fn build(self) -> PluginGroupBuilder {
-        let (window, exit_condition) = match &self.0 {
-            Target::Window(window) => (Some((**window).clone()), ExitCondition::OnAllClosed),
-            Target::Memory { .. } => (None, ExitCondition::DontExit),
-        };
-        let mut tasks = TaskPoolOptions::default();
-        if window.is_none() {
-            // A check waits for the shaders, and with some drivers that is most of its time. So every
-            // core compiles them.
-            tasks.async_compute.max_threads = usize::MAX;
-            tasks.async_compute.percent = 1.0;
-            // Bevy gives the systems the threads that are left, which would be a single one. They get as many as they have
-            // beside a window, so a frame takes as long as it does there.
-            tasks.compute.min_threads = available_parallelism().div_ceil(2);
-        }
-        let has_window = window.is_some();
-        let group = PluginGroupBuilder::start::<Self>()
-            .add(TaskPoolPlugin {
-                task_pool_options: tasks,
-            })
-            .add(FrameCountPlugin)
-            .add(TransformPlugin)
-            .add(WindowPlugin {
-                primary_window: window,
-                exit_condition,
-                ..WindowPlugin::default()
-            })
-            .add(blocks::renderer())
-            // Takes the drawing out of the app at the very end, so every other plugin finds it.
-            .add(PipelinedRenderingPlugin)
-            .add(CameraPlugin)
-            .add(LightPlugin)
-            .add(CorePipelinePlugin)
-            .add(PbrPlugin::default())
-            .add_group(SeamPlugins)
-            .add(BackendPlugin(self.0));
-        if has_window {
-            group
-        } else {
-            // A picture is of the frame that was just played. Whoever measures frames switches it on.
-            group.disable::<PipelinedRenderingPlugin>()
-        }
+        build_with_renderer(self.0, blocks::renderer())
+    }
+}
+
+/// Builds the same plugin group as [`WgpuPlugins`] but with a renderer made
+/// from other settings of the card. Used by drawing tests that simulate a card.
+#[doc(hidden)]
+#[must_use]
+pub fn wgpu_plugins_with_renderer(
+    target: Target,
+    renderer: bevy::render::RenderPlugin,
+) -> PluginGroupBuilder {
+    build_with_renderer(target, renderer)
+}
+
+fn build_with_renderer(target: Target, renderer: bevy::render::RenderPlugin) -> PluginGroupBuilder {
+    let (window, exit_condition) = match &target {
+        Target::Window(window) => (Some((**window).clone()), ExitCondition::OnAllClosed),
+        Target::Memory { .. } => (None, ExitCondition::DontExit),
+    };
+    let mut tasks = TaskPoolOptions::default();
+    if window.is_none() {
+        // A check waits for the shaders, and with some drivers that is most of its time. So every
+        // core compiles them.
+        tasks.async_compute.max_threads = usize::MAX;
+        tasks.async_compute.percent = 1.0;
+        // Bevy gives the systems the threads that are left, which would be a single one. They get as many as they have
+        // beside a window, so a frame takes as long as it does there.
+        tasks.compute.min_threads = available_parallelism().div_ceil(2);
+    }
+    let has_window = window.is_some();
+    let group = PluginGroupBuilder::start::<WgpuPlugins>()
+        .add(TaskPoolPlugin {
+            task_pool_options: tasks,
+        })
+        .add(FrameCountPlugin)
+        .add(TransformPlugin)
+        .add(WindowPlugin {
+            primary_window: window,
+            exit_condition,
+            ..WindowPlugin::default()
+        })
+        .add(renderer)
+        // Takes the drawing out of the app at the very end, so every other plugin finds it.
+        .add(PipelinedRenderingPlugin)
+        .add(CameraPlugin)
+        .add(LightPlugin)
+        .add(CorePipelinePlugin)
+        .add(PbrPlugin::default())
+        .add_group(SeamPlugins)
+        .add(BackendPlugin(target));
+    if has_window {
+        group
+    } else {
+        // A picture is of the frame that was just played. Whoever measures frames switches it on.
+        group.disable::<PipelinedRenderingPlugin>()
     }
 }
 

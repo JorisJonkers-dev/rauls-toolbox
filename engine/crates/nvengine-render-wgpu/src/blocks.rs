@@ -20,12 +20,18 @@ const LARGEST: u64 = 256 * MIB;
 
 /// The renderer of Bevy with these blocks.
 pub fn renderer() -> RenderPlugin {
+    renderer_with(crate::adapter::settings())
+}
+
+/// The renderer of Bevy with these blocks and these settings of the card.
+#[must_use]
+pub fn renderer_with(base: WgpuSettings) -> RenderPlugin {
     let memory_hints = MemoryHints::Manual {
         suballocated_device_memory_block_size: FIRST..LARGEST,
     };
     let settings = WgpuSettings {
         memory_hints,
-        ..WgpuSettings::default()
+        ..base
     };
     RenderPlugin {
         render_creation: RenderCreation::Automatic(Box::new(settings)),
