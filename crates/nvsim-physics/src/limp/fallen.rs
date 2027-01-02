@@ -354,3 +354,42 @@ fn three(input: &mut SectionReader<'_>) -> Result<[f32; 3], SaveError> {
         Err(input.wrong(format!("{all:?} is no place of a body")))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A body with one part, whose turn is no turn at all.
+    fn body(origin: [f32; 3], at: [f32; 3]) -> Fallen {
+        let part = Part {
+            at,
+            turn: [0.0, 0.0, 0.0, 1.0],
+            speed: [0.0; 3],
+            spin: [0.0; 3],
+        };
+        Fallen {
+            origin,
+            parts: vec![part],
+            ..Fallen::default()
+        }
+    }
+
+    #[test]
+    fn the_origin_follows_a_part_that_is_far_and_nothing_moves_beside_it() {
+        // A part far from the origin pulls the origin after it, and the body stays where it is in the world.
+        let mut far = body([0.0; 3], [300.0, -300.0, 0.0]);
+        far.follow();
+        assert_eq!(far.origin, [300.0, -300.0, 0.0]);
+        assert_eq!(far.parts[0].at, [0.0, 0.0, 0.0]);
+        // Exactly as far as the edge is not far: nothing moves.
+        let mut edge = body([0.0; 3], [256.0, 0.0, 0.0]);
+        edge.follow();
+        assert_eq!(edge.origin, [0.0; 3]);
+        assert_eq!(edge.parts[0].at, [256.0, 0.0, 0.0]);
+        // Near, nothing moves either.
+        let mut near = body([0.0; 3], [100.0, 0.0, 0.0]);
+        near.follow();
+        assert_eq!(near.origin, [0.0; 3]);
+        assert_eq!(near.parts[0].at, [100.0, 0.0, 0.0]);
+    }
+}

@@ -172,3 +172,57 @@ fn place(fallen: &Fallen, limbs: &Limbs) -> Option<[f32; 3]> {
     let [x, y, z] = fallen.origin;
     Some([x + first.at[0], y + first.at[1], z + low])
 }
+
+#[cfg(test)]
+mod tests {
+    use parry3d::math::{Matrix, Pose};
+
+    use super::super::fallen::Part;
+    use super::super::limbs::{Ball, Limb};
+    use super::*;
+
+    /// A part with this one ball, at rest where it stands.
+    fn limb(ball: Ball) -> Limb {
+        Limb {
+            bone: String::new(),
+            rest: Pose::IDENTITY,
+            middle: Vector::ZERO,
+            light: 1.0,
+            turns: Matrix::IDENTITY,
+            balls: vec![ball],
+            reach: 0.0,
+            friction: 1.0,
+            slows: [0.0; 2],
+        }
+    }
+
+    #[test]
+    fn the_place_of_a_body_is_under_its_first_part_and_as_low_as_its_lowest_ball() {
+        // The origin is at (10, 20, 30) and the first part at (1, 2, 3) from it. Its one ball hangs
+        // 1 below the middle of the part and has a radius of 0.5, so the lowest point of the body
+        // is at 3 - 1 - 0.5 = 1.5 from the origin, and the place is (11, 22, 31.5).
+        let fallen = Fallen {
+            origin: [10.0, 20.0, 30.0],
+            parts: vec![Part {
+                at: [1.0, 2.0, 3.0],
+                turn: [0.0, 0.0, 0.0, 1.0],
+                speed: [0.0; 3],
+                spin: [0.0; 3],
+            }],
+            ..Fallen::default()
+        };
+        let limbs = Limbs {
+            parts: vec![limb(Ball {
+                at: Vector::new(0.0, 0.0, -1.0),
+                radius: 0.5,
+            })],
+            joints: Vec::new(),
+            apart: Vec::new(),
+            starts: vec![0],
+            weight: 1.0,
+            tips: Vector::ZERO,
+            sunk: 0.0,
+        };
+        assert_eq!(place(&fallen, &limbs), Some([11.0, 22.0, 31.5]));
+    }
+}

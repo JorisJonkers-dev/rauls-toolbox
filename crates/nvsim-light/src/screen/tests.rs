@@ -248,3 +248,47 @@ fn a_room_and_a_worldspace_name_a_look_and_one_can_take_that_of_its_parent() {
     assert_eq!([of(0x40), of(0x41), of(0x42)], expected);
     assert_eq!(of(0x43), None);
 }
+
+/// A look with numbers, a tint and a fade that are all their own.
+fn tinted_and_faded() -> Look {
+    Look {
+        numbers: [0.5; NUMBERS],
+        tint: Cover {
+            colour: [0.1, 0.2, 0.3],
+            share: 0.4,
+        },
+        fade: Cover {
+            colour: [0.5, 0.25, 1.0],
+            share: 0.75,
+        },
+    }
+}
+
+#[test]
+fn a_change_that_brings_no_fade_leaves_the_fade_as_it_was() {
+    assert_eq!(
+        tinted_and_faded().changed(&[Change::NONE]),
+        tinted_and_faded()
+    );
+}
+
+#[test]
+fn a_change_with_a_fade_lays_its_colour_on_the_picture() {
+    let change = Change {
+        fade: Cover {
+            colour: [1.0, 0.0, 0.0],
+            share: 0.5,
+        },
+        ..Change::NONE
+    };
+    let changed = tinted_and_faded().changed(&[change]);
+    assert_eq!(
+        changed.fade,
+        Cover {
+            colour: [1.0, 0.0, 0.0],
+            share: 0.5,
+        }
+    );
+    assert_eq!(changed.tint, tinted_and_faded().tint);
+    assert_eq!(changed.numbers, tinted_and_faded().numbers);
+}

@@ -123,3 +123,70 @@ impl Sharding for FallenBodies {
         Fallen::read(input, *keys)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use nvsim_save::{SaveFile, SaveHeader};
+    use nvsim_testkit::Plugins;
+
+    use super::super::fallen::{Begins, Hit, Part};
+    use super::*;
+
+    /// A section of the tests that writes and reads one fallen body as [`FallenBodies`] does.
+    struct OneFallen;
+
+    impl SaveSection for OneFallen {
+        type State = Fallen;
+        const ID: SectionId = SectionId::new("fallen-one");
+        const VERSION: u32 = 1;
+        const CAN_START_EMPTY: bool = true;
+
+        fn write(
+            fallen: &Fallen,
+            keys: &SessionKeys<'_>,
+            out: &mut SectionWriter,
+        ) -> Result<(), SaveError> {
+            FallenBodies::write(fallen, keys, out)
+        }
+
+        fn read(
+            input: &mut SectionReader<'_>,
+            keys: &SessionKeys<'_>,
+        ) -> Result<Fallen, SaveError> {
+            FallenBodies::read(input, keys)
+        }
+    }
+
+    #[test]
+    fn a_fallen_body_comes_back_as_it_was_written() {
+        let fallen = Fallen {
+            origin: [10.0, 20.0, 30.0],
+            parts: vec![Part {
+                at: [1.0, 2.0, 3.0],
+                turn: [0.0, 0.0, 0.0, 1.0],
+                speed: [0.5, -0.25, 2.0],
+                spin: [0.125, 0.0, -0.5],
+            }],
+            begins: Some(Begins {
+                speed: [1.0, 2.0, 3.0],
+                hit: Hit {
+                    push: [4.0, 5.0, 6.0],
+                    place: Some([7.0, 8.0, 9.0]),
+                },
+            }),
+            held: 3,
+            calm: 2,
+            rests: false,
+            off: None,
+        };
+        let plugins = Plugins::new(&[("Base.esm", &[], &[])]);
+        let keys = SessionKeys::new(plugins.order());
+        let header = SaveHeader::new(plugins.order().iter().cloned().collect(), 0);
+        let mut file = SaveFile::new(header);
+        file.put::<OneFallen>(&fallen, &keys).unwrap();
+        let bytes = file.to_bytes().unwrap();
+        let file = SaveFile::read(&bytes).unwrap();
+        let back = file.get::<OneFallen>(&keys).unwrap().unwrap();
+        assert_eq!(back, fallen);
+    }
+}

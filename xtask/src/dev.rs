@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! `cargo xtask dev`: one-step setup of a fresh clone: tools, git hooks, projections.
+//! `cargo xtask dev`: one-step setup of a fresh clone: git hooks, tools, projections.
 
 use std::path::{Path, PathBuf};
 use std::process::Command as Process;
@@ -26,7 +26,7 @@ pub struct DevArgs {
 
 #[derive(Debug, Subcommand)]
 enum Command {
-    /// Install the pinned tools, the git hooks and the agent projections.
+    /// Install the git hooks, the pinned tools and the agent projections.
     Setup {
         /// Change nothing; report what is and is not set up.
         #[arg(long)]
@@ -194,23 +194,44 @@ fn report(root: &Path) -> Result<()> {
     Ok(())
 }
 
-fn setup(root: &Path) -> Result<()> {
-    if has_tool("mise", &["--version"]) {
-        for args in [&["trust"][..], &["install"]] {
-            let status = Process::new("mise")
-                .current_dir(root)
-                .args(args)
-                .status()
-                .context("cannot run mise")?;
-            if !status.success() {
-                bail!("`mise {}` failed", args.join(" "));
-            }
+/// One step of the setup.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Step {
+    Hooks,
+    Tools,
+    Projections,
+}
+
+impl Step {
+    /// What the step sets up, as a failure names it.
+    fn name(self) -> &'static str {
+        match self {
+            Self::Hooks => "git hooks",
+            Self::Tools => "pinned tools",
+            Self::Projections => "agent projections",
         }
-    } else {
-        println!(
-            "mise is not installed: skipping the pinned tools. See mise.toml for what is needed."
-        );
     }
+}
+
+/// The steps in their order. The git hooks need no tool of mise and come first, so that a tool
+/// that cannot be fetched does not leave a clone without them.
+const STEPS: [Step; 3] = [Step::Hooks, Step::Tools, Step::Projections];
+
+/// Runs every step, also after one has failed, and then fails with the names of those that did.
+fn run_steps(mut run: impl FnMut(Step) -> Result<()>) -> Result<()> {
+    let mut failed = Vec::new();
+    for step in STEPS {
+        if let Err(error) = run(step) {
+            failed.push(format!("{}: {error:#}", step.name()));
+        }
+    }
+    if !failed.is_empty() {
+        bail!("the setup is not complete\n{}", failed.join("\n"));
+    }
+    Ok(())
+}
+
+fn setup_hooks(root: &Path) -> Result<()> {
     let hooks = hooks_dir(root)?;
     for line in install_hooks(&hooks)? {
         println!("git hook {line}");
@@ -221,11 +242,43 @@ fn setup(root: &Path) -> Result<()> {
             hooks.display()
         );
     }
+    Ok(())
+}
+
+fn setup_tools(root: &Path) -> Result<()> {
+    if !has_tool("mise", &["--version"]) {
+        println!(
+            "mise is not installed: skipping the pinned tools. See mise.toml for what is needed."
+        );
+        return Ok(());
+    }
+    for args in [&["trust"][..], &["install"]] {
+        let status = Process::new("mise")
+            .current_dir(root)
+            .args(args)
+            .status()
+            .context("cannot run mise")?;
+        if !status.success() {
+            bail!("`mise {}` failed", args.join(" "));
+        }
+    }
+    Ok(())
+}
+
+fn setup_projections(root: &Path) -> Result<()> {
     let profile = crate::hook::profile_name();
     for path in agents::sync_into(root, root, &profile)? {
         println!("wrote {path}");
     }
     Ok(())
+}
+
+fn setup(root: &Path) -> Result<()> {
+    run_steps(|step| match step {
+        Step::Hooks => setup_hooks(root),
+        Step::Tools => setup_tools(root),
+        Step::Projections => setup_projections(root),
+    })
 }
 
 /// Runs `cargo xtask dev`.
@@ -242,6 +295,25 @@ mod tests {
 
     fn read(dir: &TestDir, name: &str) -> String {
         std::fs::read_to_string(dir.path().join(name)).unwrap()
+    }
+
+    #[test]
+    fn the_hooks_come_first_and_a_failed_step_stops_none_and_is_named() {
+        let mut ran = Vec::new();
+        let error = run_steps(|step| {
+            ran.push(step);
+            match step {
+                Step::Tools => bail!("`mise install` failed"),
+                Step::Hooks | Step::Projections => Ok(()),
+            }
+        })
+        .unwrap_err();
+        assert_eq!(ran, [Step::Hooks, Step::Tools, Step::Projections]);
+        assert_eq!(
+            error.to_string(),
+            "the setup is not complete\npinned tools: `mise install` failed"
+        );
+        assert!(run_steps(|_| Ok(())).is_ok());
     }
 
     #[test]

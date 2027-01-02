@@ -5,13 +5,13 @@
 use nvdata_testkit::plugin_file::RecordSpec;
 use nvsim_actors::Walk;
 use nvsim_conditions::Unanswered;
-use nvsim_testkit::id;
+use nvsim_testkit::{id, placed};
 
 use super::*;
 use crate::doing::Now;
 use crate::events::{chosen, done, gave_up};
 use crate::made::game::{
-    Chair, Fixed, Game, HALL, KIND_OF_MARK, Order, RING, SITTING, SLEEPING, place, town,
+    BEHIND, Chair, Fixed, Game, HALL, KIND_OF_MARK, Order, RING, SITTING, SLEEPING, place, town,
 };
 use crate::made::people::{
     PATROL, TRAVEL, TaskSpec, WANDER, condition, furniture, idle, linked, person,
@@ -341,4 +341,52 @@ fn whoever_is_taken_from_his_chair_walks_back_to_it() {
         game.tick();
     }
     assert_eq!(game.seat(ANN), Some(seat(1, RIGHT)));
+}
+
+/// Somebody on a patrol over the chair and the marker behind it, where one waits these seconds.
+fn round(seconds: f32, at: Spot) -> Game {
+    let seat = Chair {
+        patrol: Some((BEHIND, seconds)),
+        ..chair()
+    };
+    let mut ann = linked(placed(ANN, BASE, [0.0; 3]), CHAIR);
+    ann.sig = *b"ACHR";
+    let task = TaskSpec::new(PATROL, (6, 0, 0)).record(TASK);
+    let records: &[RecordSpec] = &[task, ann, person(BASE, &[TASK]), furniture(SEAT, 3)];
+    let fixed = Fixed {
+        chairs: vec![seat],
+        ..Fixed::default()
+    };
+    town(&[(ANN, BASE, at)], records, fixed)
+}
+
+#[test]
+fn nobody_sits_on_a_chair_he_only_passes_and_nobody_waits_at() {
+    // The round is the chair and the marker behind it, and nobody waits at either. He walks
+    // from the one to the other and back, and sits down nowhere: not at once, and not when he
+    // comes to a marker.
+    let mut game = round(0.0, place(HALL, 500.0, 300.0));
+    let behind = place(HALL, 900.0, 512.0);
+    let mut reached = false;
+    for _ in 0..1500 {
+        game.tick();
+        assert!(game.seat(ANN).is_none(), "he sits in tick {}", game.now());
+        if !reached {
+            let at = game.at(ANN);
+            reached = length(point(at.at), point(behind.at)) < 20.0;
+        }
+    }
+    assert!(reached, "he never walks to the marker behind the chair");
+}
+
+#[test]
+fn on_a_patrol_somebody_sits_at_the_chair_where_he_waits() {
+    // He begins near the marker behind the chair, where nobody waits, walks there, and then
+    // back to the chair, where he waits 5 seconds. Coming there he sits down.
+    let mut game = round(5.0, place(HALL, 900.0, 400.0));
+    let sat = (0..2000).any(|_| {
+        game.tick();
+        game.seat(ANN).is_some()
+    });
+    assert!(sat, "he never sits at the chair where he waits");
 }

@@ -93,3 +93,49 @@ fn back(piece: &Piece<'_>, from: Vector, to: Vector, radius: f32) -> Option<Vect
     }
     None
 }
+
+#[cfg(test)]
+mod tests {
+    use parry3d::shape::Segment;
+
+    use super::*;
+
+    /// A round piece whose line is one point at the zero, without a skin: a ball of nothing.
+    fn point() -> Piece<'static> {
+        Piece::Round(Segment::new(Vector::ZERO, Vector::ZERO), 0.0)
+    }
+
+    #[test]
+    fn a_wall_too_steep_gives_no_room_and_one_that_is_not_gives_the_way_back() {
+        // A ball of 3 whose middle is at (1.732_050_8, 0, 1) from a point at the zero touches it: the
+        // way out is (0.866_025_4, 0, 0.5), whose upward share is exactly 0.5, so the wall is not too
+        // steep, and the way back is its level part, 1 long: (0.866_025_4, 0, 0).
+        let piece = point();
+        let found = back(
+            &piece,
+            Vector::new(1.732_050_8, 0.0, 1.0),
+            Vector::new(1.732_050_8, 0.0, 2.0),
+            3.0,
+        );
+        assert_eq!(found, Some(Vector::new(0.866_025_4, 0.0, 0.0)));
+        // A ball straight above the point is met by a way out that faces straight up: too steep, so
+        // there is no room.
+        let piece = point();
+        let found = back(
+            &piece,
+            Vector::new(0.0, 0.0, 1.0),
+            Vector::new(0.0, 0.0, 2.0),
+            3.0,
+        );
+        assert_eq!(found, None);
+        // A ball that touches nothing on its way gives no room either.
+        let piece = point();
+        let found = back(
+            &piece,
+            Vector::new(10.0, 0.0, 0.0),
+            Vector::new(10.0, 0.0, 1.0),
+            0.5,
+        );
+        assert_eq!(found, None);
+    }
+}
