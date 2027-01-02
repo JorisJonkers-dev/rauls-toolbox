@@ -289,8 +289,9 @@ impl<A> Decide<A> {
     }
 
     /// Whether the reference that a task needs is there, and why not when it is not. A task without one has a place in
-    /// any case, except one to eat, to sleep or to use something: that goes only to a piece of furniture, claims C32 and
-    /// C33 of `specs/actors/tasks-of-a-person.md`.
+    /// any case, except one to eat, to sleep or to use something: that goes only to a piece of furniture with a mark
+    /// that can be used, claims C32 and C33 of `specs/actors/tasks-of-a-person.md`. A reference that is switched off is
+    /// nowhere for every task, as `docs/features/engine-people-on-places.md` says.
     fn has_place<E>(
         &self,
         change: &Change<'_, E>,
@@ -311,14 +312,28 @@ impl<A> Decide<A> {
         let Some(mark) = mark else {
             return Err(WhyNot::Nowhere);
         };
-        if to_a_piece && furniture_of(forms, mark).is_none() {
-            return Err(WhyNot::NoFurniture);
-        }
-        if to_a_piece && !self.around.is_on(change, mark) {
+        let piece = if to_a_piece {
+            let Some(piece) = furniture_of(forms, mark) else {
+                return Err(WhyNot::NoFurniture);
+            };
+            Some(piece)
+        } else {
+            None
+        };
+        if !self.around.is_on(change, mark) {
             return Err(WhyNot::Nowhere);
         }
         if self.around.spot(change, mark).is_none() {
             return Err(WhyNot::Nowhere);
+        }
+        if let Some(piece) = piece {
+            // A piece without a mark that can be used, no model that can be read or all of its marks switched off, is
+            // left out with its reason, as a place that is no piece is. One whose marks are all taken is not: he gives
+            // up there and tries again.
+            let marks = self.around.marks(change, mark);
+            if !marks.iter().enumerate().any(|(at, _)| piece.uses(at)) {
+                return Err(WhyNot::NoMark);
+            }
         }
         Ok(())
     }
@@ -393,8 +408,9 @@ impl<A> Decide<A> {
             _ => None,
         };
         // A piece that is switched off stands where it stood, but nobody sits on it: claim C32 of
-        // `specs/actors/tasks-of-a-person.md`.
-        let named = named.filter(|id| !to_a_piece || self.around.is_on(change, *id));
+        // `specs/actors/tasks-of-a-person.md` for a task to eat, to sleep or to use something, and
+        // `docs/features/engine-people-on-places.md` for every task.
+        let named = named.filter(|id| self.around.is_on(change, *id));
         if let Some(next) = named.and_then(|id| self.next_on(change, person, id, is_new)) {
             return next;
         }
@@ -456,8 +472,9 @@ impl<A> Decide<A> {
         );
         let stays = doing.mark.is_some_and(|(before, _)| before == mark);
         doing.mark = Some((mark, back));
-        // Nobody sits down on a chair that he only passes.
+        // Nobody sits down on a chair that he only passes, or on a piece that is switched off.
         if (round.marks().len() == 1 || waits_at(forms, mark) > 0)
+            && self.around.is_on(change, mark)
             && let Some(next) = self.next_on(change, person, mark, is_new)
         {
             return next;

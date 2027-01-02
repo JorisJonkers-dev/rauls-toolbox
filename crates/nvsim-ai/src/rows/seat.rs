@@ -13,7 +13,7 @@ use crate::stores::seats::SEATS;
 
 /// Somebody who sits, lies or leans, by the reference that is his body. Where he is and how he is turned is in his
 /// `PersonRow`, as for everybody. Whoever has no row here is on his feet.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct SeatRow {
     /// The place.
     pub seat: Seat,

@@ -36,6 +36,12 @@ pub const SAME_FLOOR: f64 = 16.0;
 /// where one rests is less than 80 units, and whoever was put farther away by a script does not sit there any more.
 pub const SEAT: f64 = 128.0;
 
+/// By how much a mark of a piece of furniture can be from where it was when somebody took it, and still count as the
+/// same place. Physics can nudge a piece by a unit, and two meshes seldom fit to the last bit, so a nudge must not make
+/// somebody stand up and sit down again; the distance is less than a step of a stair, so a piece that is raised,
+/// lowered or shifted by a hundred units counts as moved.
+pub const MOVED: f64 = 16.0;
+
 /// How much a step costs on ordinary ground, on preferred ground and in water.
 ///
 /// A cost is a length times one of these. So a person takes preferred ground when the way over it is no more than a third

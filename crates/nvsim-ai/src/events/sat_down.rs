@@ -8,7 +8,7 @@ use crate::idles::PoseLeftOut;
 use crate::seat::Seat;
 
 /// Somebody sits, lies or leans from now on, because his task is there.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Event {
     /// Who.
     pub person: FormId,

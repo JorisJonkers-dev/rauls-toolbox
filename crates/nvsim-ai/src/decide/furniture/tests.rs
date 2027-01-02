@@ -6,6 +6,7 @@ use nvdata_testkit::plugin_file::RecordSpec;
 use nvsim_actors::Walk;
 use nvsim_conditions::Unanswered;
 use nvsim_testkit::{id, placed};
+use nvsim_world::Space;
 
 use super::*;
 use crate::doing::Now;
@@ -29,9 +30,13 @@ const CHAIR: u32 = 0x48;
 const SEAT: u32 = 0x49;
 /// The poses: that of somebody on a chair, and the two ways to sit down on one.
 const RESTS: u32 = 0x82;
-/// The numbers of the marks at the two sides of the chair.
+/// The numbers of the marks at the two sides of the chair, and where they are in the hall.
 const LEFT: u8 = 11;
 const RIGHT: u8 = 12;
+const LEFT_AT: [f32; 2] = [460.0, 200.0];
+const RIGHT_AT: [f32; 2] = [564.0, 200.0];
+/// Where the third mark of [`wide`] is, behind the chair.
+const WIDE_AT: [f32; 2] = [512.0, 280.0];
 
 /// The tree for chairs: who rests, and who comes from the left or from the right. Nothing in it knows any other mark, and
 /// before the pose stands one of which nobody can say whether it is his.
@@ -73,10 +78,7 @@ fn poses() -> Vec<RecordSpec> {
 
 /// A chair in the middle of the south of the hall. One sits down on it from the west and from the east.
 fn chair() -> Chair {
-    let marks = vec![
-        (LEFT, [460.0, 200.0], 0x4000),
-        (RIGHT, [564.0, 200.0], 0xc000),
-    ];
+    let marks = vec![(LEFT, LEFT_AT, 0x4000), (RIGHT, RIGHT_AT, 0xc000)];
     Chair {
         id: CHAIR,
         base: SEAT,
@@ -114,7 +116,7 @@ fn sits() -> RecordSpec {
     TaskSpec::new(TRAVEL, (0, CHAIR, 0)).record(TASK)
 }
 
-fn seat(mark: u8, kind: u8) -> Seat {
+fn seat(mark: u8, kind: u8, at: [f32; 2]) -> Seat {
     Seat {
         furniture: id(0, CHAIR),
         mark,
@@ -122,6 +124,7 @@ fn seat(mark: u8, kind: u8) -> Seat {
         lies: false,
         act: Act::Stays,
         pose: Some(id(0, RESTS)),
+        mark_at: Some(place(HALL, at[0], at[1])),
     }
 }
 
@@ -168,7 +171,7 @@ fn stands_still(game: &Game, person: u32) -> bool {
 fn whoever_is_new_begins_on_the_nearest_mark_of_his_chair() {
     let at = place(HALL, 900.0, 900.0);
     let mut game = game(&[sits()], &[(ANN, at)], chair(), 0x4000_0003);
-    let seat = seat(1, RIGHT);
+    let seat = seat(1, RIGHT, RIGHT_AT);
     assert_eq!(game.tick(), [chosen(ANN), sat_down(ANN, seat)]);
     // In the middle of the chair, and with his back to it.
     let middle = place(HALL, 512.0, 200.0);
@@ -203,7 +206,7 @@ fn whoever_comes_later_walks_to_the_mark_and_sits_down_there() {
     }
     // He went to the side from which he came.
     assert!(nearest <= ARRIVED + 3.0, "{nearest}");
-    assert_eq!(game.seat(ANN), Some(seat(0, LEFT)));
+    assert_eq!(game.seat(ANN), Some(seat(0, LEFT, LEFT_AT)));
     assert_eq!(game.at(ANN), place(HALL, 512.0, 200.0));
     // For the next task he gets up where he sat down, and walks from there.
     game.tell(Order::Hour(12.0));
@@ -236,7 +239,7 @@ fn a_mark_is_for_one_person_and_the_next_one_stays_where_he_is() {
     let gave_up = gave_up::Event { person, task, why };
     let expected = [
         chosen(ANN),
-        sat_down(ANN, seat(0, LEFT)),
+        sat_down(ANN, seat(0, LEFT, LEFT_AT)),
         chosen(BEN),
         gave_up.into(),
     ];
@@ -247,7 +250,7 @@ fn a_mark_is_for_one_person_and_the_next_one_stays_where_he_is() {
     for _ in 0..1200 {
         game.tick();
     }
-    assert_eq!(game.seat(BEN), Some(seat(0, LEFT)));
+    assert_eq!(game.seat(BEN), Some(seat(0, LEFT, LEFT_AT)));
 }
 
 #[test]
@@ -342,7 +345,7 @@ fn whoever_is_taken_from_his_chair_walks_back_to_it() {
     for _ in 0..1200 {
         game.tick();
     }
-    assert_eq!(game.seat(ANN), Some(seat(1, RIGHT)));
+    assert_eq!(game.seat(ANN), Some(seat(1, RIGHT, RIGHT_AT)));
 }
 
 /// Somebody on a patrol over the chair and the marker behind it, where one waits these seconds.
@@ -403,9 +406,9 @@ const FIRST_TASK: u32 = 0x90;
 fn wide() -> Chair {
     Chair {
         marks: vec![
-            (LEFT, [460.0, 200.0], 0x4000),
-            (RIGHT, [564.0, 200.0], 0xc000),
-            (LEFT, [512.0, 280.0], 0x4000),
+            (LEFT, LEFT_AT, 0x4000),
+            (RIGHT, RIGHT_AT, 0xc000),
+            (LEFT, WIDE_AT, 0x4000),
         ],
         ..chair()
     }
@@ -477,16 +480,16 @@ fn one_of_each_of_the_three_kinds_is_on_a_mark_after_the_first_tick() {
     let mut game = village(&people, fixed(wide()), 0x4000_0007);
     let expected = [
         chose(ANN, FIRST_TASK, Vec::new()),
-        sat_down(ANN, seat(0, LEFT)),
+        sat_down(ANN, seat(0, LEFT, LEFT_AT)),
         chose(BEN, FIRST_TASK + 0x10, Vec::new()),
-        sat_down(BEN, seat(1, RIGHT)),
+        sat_down(BEN, seat(1, RIGHT, RIGHT_AT)),
         chose(CID, FIRST_TASK + 0x20, Vec::new()),
-        sat_down(CID, seat(2, LEFT)),
+        sat_down(CID, seat(2, LEFT, WIDE_AT)),
     ];
     assert_eq!(game.tick(), expected);
-    assert_eq!(game.seat(ANN), Some(seat(0, LEFT)));
-    assert_eq!(game.seat(BEN), Some(seat(1, RIGHT)));
-    assert_eq!(game.seat(CID), Some(seat(2, LEFT)));
+    assert_eq!(game.seat(ANN), Some(seat(0, LEFT, LEFT_AT)));
+    assert_eq!(game.seat(BEN), Some(seat(1, RIGHT, RIGHT_AT)));
+    assert_eq!(game.seat(CID), Some(seat(2, LEFT, WIDE_AT)));
 }
 
 #[test]
@@ -515,7 +518,7 @@ fn through_a_whole_day_each_of_the_three_kinds_keeps_its_hours() {
     let mut game = village(&people, fixed(wide()), 0x4000_0007);
     // At midnight ANN is new and his hour is one of his, so he is on the mark at once. The others stand.
     game.tick();
-    assert_eq!(game.seat(ANN), Some(seat(0, LEFT)));
+    assert_eq!(game.seat(ANN), Some(seat(0, LEFT, LEFT_AT)));
     assert_eq!((game.seat(BEN), game.seat(CID)), (None, None));
     // At nine CID's task begins and ANN's hours are over.
     game.tell(Order::Hour(9.0));
@@ -528,7 +531,7 @@ fn through_a_whole_day_each_of_the_three_kinds_keeps_its_hours() {
         game.seat(CID).is_some()
     });
     assert!(sat, "he never sits down at nine");
-    assert_eq!(game.seat(CID), Some(seat(2, LEFT)));
+    assert_eq!(game.seat(CID), Some(seat(2, LEFT, WIDE_AT)));
     assert_eq!(game.seat(BEN), None);
     // At twelve BEN eats, and CID's two hours are over.
     game.tell(Order::Hour(12.0));
@@ -541,7 +544,7 @@ fn through_a_whole_day_each_of_the_three_kinds_keeps_its_hours() {
         game.seat(BEN).is_some()
     });
     assert!(sat, "he never sits down at twelve");
-    assert_eq!(game.seat(BEN), Some(seat(1, RIGHT)));
+    assert_eq!(game.seat(BEN), Some(seat(1, RIGHT, RIGHT_AT)));
     // At thirteen BEN's hour is over, and nobody sits.
     game.tell(Order::Hour(13.0));
     for _ in 0..CHOICE + 60 {
@@ -558,7 +561,7 @@ fn through_a_whole_day_each_of_the_three_kinds_keeps_its_hours() {
         game.seat(ANN).is_some()
     });
     assert!(sat, "he never sits down at 22");
-    assert_eq!(game.seat(ANN), Some(seat(0, LEFT)));
+    assert_eq!(game.seat(ANN), Some(seat(0, LEFT, LEFT_AT)));
     game.tell(Order::Hour(6.0));
     for _ in 0..CHOICE + 60 {
         game.tick();
@@ -570,7 +573,7 @@ fn through_a_whole_day_each_of_the_three_kinds_keeps_its_hours() {
 fn two_who_sleep_on_one_bed_and_the_second_takes_it_when_the_first_gets_up() {
     // One mark, and bit 31 says that it is a bed. ANN sleeps at midnight for one hour, BEN at any time.
     let bed = Chair {
-        marks: vec![(LEFT, [460.0, 200.0], 0x4000)],
+        marks: vec![(LEFT, LEFT_AT, 0x4000)],
         ..chair()
     };
     let at = |x, y| place(HALL, x, y);
@@ -592,7 +595,7 @@ fn two_who_sleep_on_one_bed_and_the_second_takes_it_when_the_first_gets_up() {
     let lies = Seat {
         lies: true,
         pose: None,
-        ..seat(0, LEFT)
+        ..seat(0, LEFT, LEFT_AT)
     };
     let why = Why::NoMark(id(0, CHAIR), WhyNoMark::Taken);
     let expected = [
@@ -677,7 +680,7 @@ fn a_radius_of_two_hundred_does_not_keep_him_from_the_mark() {
         game.seat(ANN).is_some()
     });
     assert!(sat, "he never comes back to the mark");
-    assert_eq!(game.seat(ANN), Some(seat(1, RIGHT)));
+    assert_eq!(game.seat(ANN), Some(seat(1, RIGHT, RIGHT_AT)));
 }
 
 #[test]
@@ -732,44 +735,80 @@ fn a_sleep_whose_place_is_the_linked_reference_goes_to_the_piece() {
         game.tick(),
         [
             chose(ANN, FIRST_TASK, Vec::new()),
-            sat_down(ANN, seat(0, LEFT))
+            sat_down(ANN, seat(0, LEFT, LEFT_AT))
         ]
     );
-    assert_eq!(game.seat(ANN), Some(seat(0, LEFT)));
+    assert_eq!(game.seat(ANN), Some(seat(0, LEFT, LEFT_AT)));
 }
 
 #[test]
-fn a_piece_without_a_mark_is_told_for_these_kinds() {
+fn a_piece_without_a_mark_that_can_be_used_is_left_out_with_that_reason() {
+    // No model with marks, or all of them switched off: the task is left out, and the next one is taken. A journey to
+    // the same piece goes on as it did, and gives up there: `a_chair_without_a_mark_is_told_and_nobody_goes_there`.
+    let rest = TaskSpec::new(WANDER, (2, 0, 0));
     let at = place(HALL, 100.0, 100.0);
     let bare = Chair {
         marks: Vec::new(),
         ..chair()
     };
     for (piece, marks) in [(bare, 0x4000_0003), (chair(), 0x4000_0000)] {
-        let people = [(ANN, at, &[TaskSpec::new(SLEEP, (0, CHAIR, 0))][..])];
+        let people = [(ANN, at, &[TaskSpec::new(SLEEP, (0, CHAIR, 0)), rest][..])];
         let mut game = village(&people, fixed(piece), marks);
-        let why = Why::NoMark(id(0, CHAIR), WhyNoMark::None);
-        assert_eq!(
-            game.tick(),
-            [
-                chose(ANN, FIRST_TASK, Vec::new()),
-                gave_up_at(ANN, FIRST_TASK, why),
-            ]
-        );
+        let left = LeftOut {
+            task: id(0, FIRST_TASK),
+            why: WhyNot::NoMark,
+        };
+        assert_eq!(game.tick(), [chose(ANN, FIRST_TASK + 1, vec![left])]);
         assert_eq!(game.seat(ANN), None);
+        assert!(stands_at(&game, ANN, at));
     }
 }
 
 #[test]
 fn a_piece_that_is_switched_off_is_left_out_with_that_reason() {
+    // For the three kinds that go to a piece, and for a journey to one: the task is not taken while the piece is off,
+    // and the next one is.
     let rest = TaskSpec::new(WANDER, (2, 0, 0));
     let at = place(HALL, 100.0, 100.0);
-    let people = [(ANN, at, &[TaskSpec::new(SLEEP, (0, CHAIR, 0)), rest][..])];
+    for kind in [SLEEP, EAT, USE_ITEM_AT, TRAVEL] {
+        let people = [(ANN, at, &[TaskSpec::new(kind, (0, CHAIR, 0)), rest][..])];
+        let with_off = Fixed {
+            off: [CHAIR].into(),
+            ..fixed(chair())
+        };
+        let mut game = village(&people, with_off, 0x4000_0003);
+        let left = LeftOut {
+            task: id(0, FIRST_TASK),
+            why: WhyNot::Nowhere,
+        };
+        assert_eq!(
+            game.tick(),
+            [chose(ANN, FIRST_TASK + 1, vec![left])],
+            "{kind}"
+        );
+        assert_eq!(game.seat(ANN), None, "{kind}");
+        assert!(stands_at(&game, ANN, at), "{kind}");
+    }
+    // A patrol whose linked reference is the piece that is off is left out as well.
+    let mut ann = linked(placed(ANN, BASE, [0.0; 3]), CHAIR);
+    ann.sig = *b"ACHR";
+    let patrol = TaskSpec::new(PATROL, (6, 0, 0)).record(FIRST_TASK);
+    let rest = TaskSpec::new(WANDER, (2, 0, 0)).record(FIRST_TASK + 1);
+    let records: Vec<_> = [
+        patrol,
+        rest,
+        ann,
+        person(BASE, &[FIRST_TASK, FIRST_TASK + 1]),
+        furniture(SEAT, 0x4000_0003),
+    ]
+    .into_iter()
+    .chain(poses())
+    .collect();
     let with_off = Fixed {
         off: [CHAIR].into(),
         ..fixed(chair())
     };
-    let mut game = village(&people, with_off, 0x4000_0003);
+    let mut game = town(&[(ANN, BASE, at)], &records, with_off);
     let left = LeftOut {
         task: id(0, FIRST_TASK),
         why: WhyNot::Nowhere,
@@ -777,4 +816,52 @@ fn a_piece_that_is_switched_off_is_left_out_with_that_reason() {
     assert_eq!(game.tick(), [chose(ANN, FIRST_TASK + 1, vec![left])]);
     assert_eq!(game.seat(ANN), None);
     assert!(stands_at(&game, ANN, at));
+}
+
+#[test]
+fn a_mark_counts_as_moved_only_when_it_is_not_where_it_was_taken() {
+    let spot = |at: [f32; 3]| Spot {
+        space: Space::Inside(id(0, HALL)),
+        at,
+    };
+    let mark = |at: [f32; 3]| Mark {
+        kind: LEFT,
+        spot: spot(at),
+        look: 0,
+    };
+    let seat = |mark_at: Option<Spot>| Seat {
+        furniture: id(0, CHAIR),
+        mark: 0,
+        kind: LEFT,
+        lies: false,
+        act: Act::Stays,
+        pose: None,
+        mark_at,
+    };
+    let was = [LEFT_AT[0], LEFT_AT[1], 0.0];
+    // A save from before version 2 kept no place, and that is no move, wherever the mark is now.
+    assert!(!moved(&seat(None), &mark([900.0, 900.0, 0.0])));
+    // The same place, and a nudge of a unit, are no move.
+    assert!(!moved(&seat(Some(spot(was))), &mark(was)));
+    assert!(!moved(
+        &seat(Some(spot(was))),
+        &mark([was[0] + 1.0, was[1], was[2]])
+    ));
+    // A hundred units up, down or aside are a move.
+    for at in [
+        [was[0], was[1], was[2] + 100.0],
+        [was[0], was[1], was[2] - 100.0],
+        [was[0] + 100.0, was[1], was[2]],
+    ] {
+        assert!(moved(&seat(Some(spot(was))), &mark(at)), "{at:?}");
+    }
+    // Another space is a move, however near the mark is.
+    let elsewhere = Mark {
+        spot: Spot {
+            space: Space::World(id(0, 1)),
+            at: was,
+        },
+        ..mark(was)
+    };
+    assert!(moved(&seat(Some(spot(was))), &elsewhere));
 }

@@ -13,7 +13,7 @@ use nvsim_actors::commands::join;
 use nvsim_actors::rows::person::PersonRow;
 use nvsim_actors::{ActorCommand, CharacterId};
 use nvsim_ai::stores::tasks::TASKS;
-use nvsim_ai::{Act, SeatRow};
+use nvsim_ai::{Act, Seat, SeatRow};
 use nvsim_core::{PeerId, Precision, Tick};
 use nvsim_testkit::looks::{GarmentSpec, garment};
 use nvsim_testkit::records::healthy;
@@ -262,8 +262,11 @@ fn played_with(kind: u8, radius: u32, more: &[Vec<u8>]) -> Simulation {
     played_inner(kind, radius, more, &[])
 }
 
-/// The seat that the tests expect on the chair.
-fn on_the_chair() -> SeatRow {
+/// Where the mark of the chair is while the chair stands where the room puts it.
+const MARK_AT: [f32; 3] = [440.0, 200.0, 16.0];
+
+/// The seat that the tests expect on the chair, whose mark was at this place when she took it.
+fn on_the_chair(mark_at: [f32; 3]) -> SeatRow {
     let seat = Seat {
         furniture: id(0, CHAIR),
         mark: 0,
@@ -271,6 +274,10 @@ fn on_the_chair() -> SeatRow {
         lies: false,
         act: Act::Stays,
         pose: Some(id(0, RESTS)),
+        mark_at: Some(Spot {
+            space: Space::Inside(id(0, ROOM)),
+            at: mark_at,
+        }),
     };
     SeatRow {
         seat,
@@ -326,6 +333,10 @@ fn somebody_is_on_the_mark_of_a_chair_after_the_way_of_the_animation_and_stays_t
         lies: false,
         act: Act::Stays,
         pose: Some(id(0, RESTS)),
+        mark_at: Some(Spot {
+            space: Space::Inside(id(0, ROOM)),
+            at: MARK_AT,
+        }),
     };
     let expected = SeatRow {
         seat,
@@ -504,7 +515,7 @@ fn each_of_the_three_kinds_is_on_the_mark_when_the_cell_loads() {
         let game = played_with(kind, radius, &[]);
         assert_eq!(
             seats(&game),
-            [(id(0, ANN), on_the_chair())],
+            [(id(0, ANN), on_the_chair(MARK_AT))],
             "{kind} {radius}"
         );
         // The same place as with a journey: 60 to the west of the chair, and the way 50 ahead and 10 to the right.
@@ -527,7 +538,7 @@ fn each_of_the_three_kinds_is_on_the_mark_after_a_save_and_a_load() {
             let hash = |game: &Simulation| game.sim().world().hash(Precision::Exact);
             assert_eq!(hash(&game), hash(&loaded), "{kind} {radius}");
         }
-        assert_eq!(seats(&loaded), [(id(0, ANN), on_the_chair())]);
+        assert_eq!(seats(&loaded), [(id(0, ANN), on_the_chair(MARK_AT))]);
     }
 }
 
@@ -598,9 +609,73 @@ fn a_piece_that_is_moved_before_the_cell_loads_is_found_there() {
     comes_near(&mut game);
     lab::send(&mut game, 2, lab::moved(id(0, CHAIR), [200.0, 700.0, 8.0]));
     game.sim_mut().run(3, |_| {});
-    assert_eq!(seats(&game), [(id(0, ANN), on_the_chair())]);
+    // The mark followed the chair: it was 60 to the west of it, and 8 above its foot, when she took it.
+    assert_eq!(
+        seats(&game),
+        [(id(0, ANN), on_the_chair([140.0, 700.0, 16.0]))]
+    );
     let wanted = [200.0 - 60.0 + 50.0, 700.0 - 10.0, 8.0 + 8.0];
     near(row(&game).position.xyz(), wanted);
+}
+
+#[test]
+fn a_piece_moved_by_a_hundred_units_lets_her_get_up() {
+    // Up, down and aside by a hundred units, and aside by three hundred and ninety: more than a nudge, so at the next
+    // look she gets up, and the mark is free. A journey to the piece does the same as a sleep at it.
+    for (kind, to) in [
+        (4, [500.0, 200.0, 108.0]),
+        (4, [500.0, 200.0, -92.0]),
+        (4, [600.0, 200.0, 8.0]),
+        (6, [600.0, 200.0, 8.0]),
+        (4, [890.0, 200.0, 8.0]),
+    ] {
+        let mut game = played_with(kind, 0, &[]);
+        assert_eq!(seats(&game).len(), 1, "{kind} {to:?}");
+        lab::send(&mut game, 2, lab::moved(id(0, CHAIR), to));
+        let up = (0..400).any(|_| {
+            game.sim_mut().run(1, |_| {});
+            seats(&game).is_empty()
+        });
+        assert!(
+            up,
+            "she sits in the air after the chair was moved to {to:?}"
+        );
+    }
+}
+
+#[test]
+fn a_piece_nudged_by_a_unit_lets_her_keep_sitting() {
+    // Physics can nudge a piece by a unit, and that is no move: she keeps sitting through looks and new choices, and
+    // the seat still says where the mark was when she took it, so she never stood up and sat down again.
+    let mut game = played_with(4, 0, &[]);
+    lab::send(&mut game, 2, lab::moved(id(0, CHAIR), [501.0, 200.0, 8.0]));
+    for _ in 0..400 {
+        game.sim_mut().run(1, |_| {});
+        assert_eq!(seats(&game).len(), 1, "she gets up for a nudge of a unit");
+    }
+    assert_eq!(seats(&game), [(id(0, ANN), on_the_chair(MARK_AT))]);
+}
+
+#[test]
+fn a_piece_moved_after_a_save_and_a_load_does_the_same_in_both() {
+    // The same move in a game and in one that was saved and loaded before it: both do the same, tick for tick, and
+    // their hashes stay equal. A hundred units aside lets her up in both, a nudge of a unit in neither.
+    for (to, sits) in [([600.0, 200.0, 8.0], false), ([501.0, 200.0, 8.0], true)] {
+        let mut game = played_with(4, 0, &[]);
+        let save = game.save().unwrap();
+        let mut loaded = game_with(4, 0, &[]);
+        loaded.load(save).unwrap();
+        lab::send(&mut game, 2, lab::moved(id(0, CHAIR), to));
+        lab::send(&mut loaded, 2, lab::moved(id(0, CHAIR), to));
+        for _ in 0..400 {
+            game.sim_mut().run(1, |_| {});
+            loaded.sim_mut().run(1, |_| {});
+            let hash = |game: &Simulation| game.sim().world().hash(Precision::Exact);
+            assert_eq!(hash(&game), hash(&loaded), "{to:?}");
+        }
+        assert_eq!(seats(&game).is_empty(), !sits, "{to:?}");
+        assert_eq!(seats(&loaded), seats(&game), "{to:?}");
+    }
 }
 
 #[test]

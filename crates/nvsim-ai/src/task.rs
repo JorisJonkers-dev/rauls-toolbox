@@ -99,6 +99,9 @@ pub enum WhyNot {
     /// A task to eat, to sleep or to use something is taken only when its place is a piece of furniture,
     /// and this one is not: claim C33 of `specs/actors/tasks-of-a-person.md`.
     NoFurniture,
+    /// A task to eat, to sleep or to use something is taken only when its piece has a mark that can be used, and this
+    /// one has none: no model that can be read, or all of its marks are switched off.
+    NoMark,
     /// The reference that is its place is not there: its plugin is gone, the person has no linked reference,
     /// or it is switched off.
     Nowhere,
@@ -113,7 +116,7 @@ pub enum WhyNot {
 ///
 /// A task that nobody can do yet is left out by its name, and the next one is asked. A person then does something that comes
 /// later in his list, which is better than nothing and can be told apart from it. `has_place` says why a task whose turn it
-/// was is not taken, when its place is nowhere or no piece of furniture.
+/// was is not taken, when its place is nowhere, no piece of furniture, or a piece without a mark that can be used.
 pub fn choose<'t>(
     list: &[FormId],
     task: impl Fn(FormId) -> Option<&'t Task>,

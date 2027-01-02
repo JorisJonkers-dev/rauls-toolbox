@@ -34,7 +34,9 @@ with other conditions.
 - **Who is new is there at once.** At the first moment in which a player is near, he is on the mark. Later he walks to his place and is on it
   when he has come to it.
 - **One mark is for one person.** The nearest free mark counts that the record of the piece switches on.
-- **When no mark is free**, or the piece has none, he stays where the plugin has put him, and looks again after ten seconds.
+- **When no mark is free**, he stays where the plugin has put him, and looks again after ten seconds. A task to sleep, to eat or to use
+  something whose piece has no mark that can be used — no model that can be read, or all of its marks switched off — is left out, with its
+  reason; a journey to such a piece gives up and looks again, as when no mark is free.
 - **The pose** is the first one of the plugins whose conditions hold. A condition that the engine cannot answer counts as "no".
 - **Without a pose** he stands at the mark. So does everybody who should lean on a wall: the files ask for the step of his task there,
   and no page that can be read says what its numbers mean.
@@ -46,7 +48,8 @@ with other conditions.
   reference, ends on a free mark of it like a travel does: at once when the cell loads, whatever the radius the task names, and one
   person to each mark. When the task ends, by its hours or by a condition, he gets up, the mark is free and the next task begins.
 - **A piece that is switched off** is left alone: the task is not taken while it is off, and somebody on it gets up.
-- **A piece that was moved** is found at its new place. Moved while somebody is on it, he gets up.
+- **A piece that was moved** is found at its new place. Moved while somebody is on it, he gets up when its mark is more than 16 units from
+  where it was when he took it; a nudge of a unit, which physics can give the piece, is no move and leaves him sitting.
 - **Two people and one bed**: the second gives up, with the reason that the mark is taken, and takes the bed when the first gets up.
 - **A place that is no piece of furniture** is left out, with its reason.
 
