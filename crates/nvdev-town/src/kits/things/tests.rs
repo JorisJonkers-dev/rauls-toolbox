@@ -8,7 +8,9 @@ use std::f32::consts::{FRAC_PI_2, PI};
 
 use super::kit;
 use super::place::{FRONT, around_a_house, house, is_loose, turned_by};
-use crate::kit::{Frame, Holds, Kind, Lot, MODULE, Map, Name, Piece, Space, State, Town, With, turned};
+use crate::kit::{
+    Frame, Holds, Kind, Lot, MODULE, Map, Name, Piece, Space, State, Town, With, turned,
+};
 use crate::kits::houses::plans::porch_of;
 use crate::tools::{Point, dot, plus, real};
 use crate::write::{Put, Turn};
@@ -316,7 +318,11 @@ fn sand_lies_against_the_outer_edge_of_what_the_wind_comes_to() {
         around_a_house(&map, &mut town, on, &lot, plan);
         let mut drifts = 0;
         let mut at_the_porch = 0;
-        for put in town.puts().iter().filter(|put| put.piece.piece == "drift_2") {
+        for put in town
+            .puts()
+            .iter()
+            .filter(|put| put.piece.piece == "drift_2")
+        {
             drifts += 1;
             // Where it lies in the frame of the lot.
             let [x, _, z] = turned([put.at[0], put.at[1], put.at[2]], -yaw);
@@ -342,7 +348,11 @@ fn sand_lies_against_the_outer_edge_of_what_the_wind_comes_to() {
         assert!(drifts > 0, "{word}: no drift against the house");
         // Plan A has a porch over part of its front only, so one drift lies against it and one against the wall.
         if word == "west" {
-            assert_eq!([drifts, at_the_porch], [2, 1], "{word}: drifts and those at the porch");
+            assert_eq!(
+                [drifts, at_the_porch],
+                [2, 1],
+                "{word}: drifts and those at the porch"
+            );
         }
     }
 }

@@ -444,7 +444,10 @@ fn around_the_house(place: &mut Place, lot: &Lot, plan: char) {
     // The wind comes to the front wall, where a porch may stand before it.
     let to_the_front = wx.abs() <= wz.abs() && wz < 0.0;
     let (middle, span) = if wx.abs() > wz.abs() {
-        ([wx.signum() * half, FRONT.midpoint(back)], 0.5 * (back - FRONT))
+        (
+            [wx.signum() * half, FRONT.midpoint(back)],
+            0.5 * (back - FRONT),
+        )
     } else {
         ([0.0, if to_the_front { FRONT } else { back }], half)
     };

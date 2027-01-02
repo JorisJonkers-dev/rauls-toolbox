@@ -345,5 +345,8 @@ fn stones_grow_at_the_foot_of_a_cliff_and_thin_with_the_distance() {
     let (foot, mid, far, flat) = (mean("foot"), mean("mid"), mean("far"), mean("flat"));
     // Denser at the foot of a cliff than on the flat land, and thinner with the distance from the cliff.
     assert!(foot > flat, "foot {foot:.3} against flat {flat:.3}");
-    assert!(foot > mid && mid > far, "foot {foot:.3}, mid {mid:.3}, far {far:.3}");
+    assert!(
+        foot > mid && mid > far,
+        "foot {foot:.3}, mid {mid:.3}, far {far:.3}"
+    );
 }

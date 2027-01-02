@@ -194,7 +194,11 @@ pub(super) fn beyond(map: &Map, [middle_x, middle_z]: [f32; 2]) -> Seen {
     let flat = ranges.triangles.len();
 
     // Three ranges, the farther one higher, with the fog of the weather before each.
-    for (far, high, seed) in [(1900.0, 150.0, 411), (2700.0, 290.0, 412), (3500.0, 430.0, 413)] {
+    for (far, high, seed) in [
+        (1900.0, 150.0, 411),
+        (2700.0, 290.0, 412),
+        (3500.0, 430.0, 413),
+    ] {
         const POINTS: u16 = 320;
         let first = ranges.at.len();
         for row in 0..4_u8 {
