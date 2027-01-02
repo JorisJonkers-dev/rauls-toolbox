@@ -176,3 +176,35 @@ fn neither_a_player_nor_somebody_without_health_falls() {
     let waits = fallen(&game, FAR).unwrap();
     assert!(waits.parts.is_empty(), "{waits:?}");
 }
+
+/// Whoever dies while the world rests falls when it goes on. The system that sees it stands still then, and a command can
+/// take the last health all the same, because `Players` goes on.
+#[test]
+fn whoever_dies_during_a_rest_falls_when_it_ends() {
+    let pause = |on| nvsim_time::TimeCommand::from(nvsim_time::commands::pause::Command { on });
+    for rests in [3, 70] {
+        let mut game = game();
+        // A first hurt, so that the values of this one are in the store at all.
+        hurts(&mut game, of(BEN), 40.0);
+        game.ticks(2);
+        assert_eq!(fallen(&game, BEN), None, "they are only hurt");
+        game.lab(pause(true));
+        // The last health goes during the rest, by a command, which `Players` applies.
+        game.send(nvsim_core::CommandSource::Lab, {
+            ActorCommand::from(change_value::Command {
+                person: of(BEN),
+                value: ActorValue::HEALTH.code(),
+                what: ValueChange::Damage(1000.0),
+                by: None,
+            })
+        });
+        game.ticks(rests);
+        assert_eq!(fallen(&game, BEN), None, "nobody falls during a rest");
+        game.lab(pause(false));
+        game.ticks(2);
+        assert!(
+            fallen(&game, BEN).is_some(),
+            "after a rest of {rests} ticks nobody fell"
+        );
+    }
+}

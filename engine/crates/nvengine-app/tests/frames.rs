@@ -86,6 +86,19 @@ fn a_long_tick_is_named_as_one() {
     assert!(stutter.above >= 200.0, "{stutter}");
 }
 
+/// A tick made slow by 20 ms on purpose (#765). The ticks run in the frame today, so the frame that holds the tick is
+/// late by the time it takes, and the picture stands still for as long; no thread takes the ticks out of the frame yet.
+/// The watch names the cause, and the frames around it are not judged: another one may stand still for longer when the
+/// machine is busy.
+#[test]
+fn a_tick_of_20_ms_makes_its_own_frame_late() {
+    const SLOW: Duration = Duration::from_millis(20);
+    let stutter = worst("slow-tick", Stage::Step, || std::thread::sleep(SLOW));
+    assert_eq!(stutter.cause, Cause::Ticks, "{stutter}");
+    // The frame took at least half of the planted time above the usual, whatever the machine did meanwhile.
+    assert!(stutter.above >= 10.0, "{stutter}");
+}
+
 #[test]
 fn a_wait_outside_of_the_ticks_is_one_of_the_main_world() {
     let stutter = worst("wait", Stage::Present, || std::thread::sleep(LONG));

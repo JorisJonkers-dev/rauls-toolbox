@@ -320,6 +320,38 @@ mod tests {
         assert_eq!(events(&one_frame), events(&many_frames));
     }
 
+    /// The same commands at 20, 60 and 500 frames in a second give the same state after every tick (#765).
+    #[test]
+    fn the_same_commands_at_20_60_and_500_frames_in_a_second_give_the_same_state() {
+        let queue = |sim: &mut Sim| {
+            for tick in 1..=60 {
+                sim.queue(from(CommandSource::Input, tick, tick, Order::Add(1, 1)))
+                    .unwrap();
+            }
+        };
+        // One second of wall time at each rate: 20 frames of 50 ms, 60 of a sixtieth, 500 of 2 ms.
+        let rates = [
+            (20, Duration::from_millis(50)),
+            (60, TICK),
+            (500, Duration::from_millis(2)),
+        ];
+        let mut all = Vec::new();
+        for (frames, wall) in rates {
+            let mut sim = sim();
+            queue(&mut sim);
+            let mut follower = Follower::new();
+            let mut ticks = 0;
+            for _ in 0..frames {
+                ticks += sim.advance(wall, |stepped| follower.each(stepped)).ticks;
+            }
+            assert_eq!(ticks, 60, "{frames} frames of {wall:?}");
+            all.push(follower.hashes);
+        }
+        assert_eq!(all[0].len(), 60);
+        assert_eq!(all[0], all[1], "20 and 60 frames in a second");
+        assert_eq!(all[1], all[2], "60 and 500 frames in a second");
+    }
+
     #[test]
     fn a_frame_that_is_too_long_makes_only_as_many_ticks_as_the_clock_allows() {
         let mut sim = sim();
