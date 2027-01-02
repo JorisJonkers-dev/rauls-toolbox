@@ -397,7 +397,7 @@ function install(at: Instance, lists: Profile, from: Download, name: string, hol
       : 'install'} the mod \`${name}\` from \`${from.file}\``,
     `${plural(holds.files.length, 'file')}, enabled in the Profile \`${lists.name}\``,
     ...(holds.plugin
-      ? [`enable: ${holds.plugin}`]
+      ? [`activate, at the end of the Load order: ${holds.plugin}`]
       : []),
   ]
 }

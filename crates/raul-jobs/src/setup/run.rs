@@ -292,12 +292,12 @@ pub(super) fn text(done: &SetupOutcome) -> String {
                 )
             }),
     );
-    // The engine of the game is there with the game. nv-rs is a program of its own, which the setup does not get.
+    // The engine of the game is there with the game. nv-rs is a program of its own, which the setup does not download.
     let is_for_nv_rs = done.steps.iter().any(|one| one.step == Step::Target.id());
     lines.push(if passes {
         let engine = if is_for_nv_rs {
             format!(
-                "`raul engine update --instance {name}` gets its engine `nv-rs` when that is not on this computer yet, "
+                "`raul engine update --instance {name}` downloads its engine `nv-rs` when that is not on this computer yet, "
             )
         } else {
             String::new()
