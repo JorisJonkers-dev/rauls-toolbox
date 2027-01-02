@@ -468,4 +468,14 @@ mod tests {
         assert_eq!(petals(1, [0.5, 0.0], 0.09), 8);
         assert_eq!(petals(0, [0.0, 0.25], 0.02), 8);
     }
+
+    #[test]
+    fn a_stem_has_six_leaves_beside_it() {
+        for n in 0..6_u8 {
+            let v = (f32::from(n) + 0.5) / 6.0;
+            let side = if n % 2 == 0 { 0.05 } else { -0.05 };
+            let [green, _] = print(0.5 + 0.30 * wave(v) + side, v);
+            assert!(green > 0.9, "leaf {n}: {green}");
+        }
+    }
 }
