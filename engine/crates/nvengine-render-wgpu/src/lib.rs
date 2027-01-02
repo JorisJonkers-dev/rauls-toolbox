@@ -49,7 +49,7 @@ use bevy::tasks::available_parallelism;
 use bevy::transform::TransformPlugin;
 use bevy::window::{ExitCondition, Window, WindowPlugin};
 use nvengine_render::Renderer;
-use nvengine_wgpu_seam::SeamPlugin;
+use nvengine_wgpu_seam::SeamPlugins;
 
 pub use adapter::adapter;
 pub use backend::WgpuBackend;
@@ -121,7 +121,7 @@ impl PluginGroup for WgpuPlugins {
             .add(LightPlugin)
             .add(CorePipelinePlugin)
             .add(PbrPlugin::default())
-            .add(SeamPlugin)
+            .add_group(SeamPlugins)
             .add(BackendPlugin(self.0));
         if has_window {
             group

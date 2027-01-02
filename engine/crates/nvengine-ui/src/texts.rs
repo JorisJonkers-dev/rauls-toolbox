@@ -257,6 +257,8 @@ pub struct Texts {
     /// Before the name of another option without which this one does nothing.
     pub requires: &'static str,
     pub gpu_time: &'static str,
+    /// The time that the effect costs which this switch turns on, on the page of settings.
+    pub effect_time: &'static str,
     /// With the word `time`.
     pub milliseconds: &'static str,
     pub gpu_memory: &'static str,
@@ -516,6 +518,7 @@ pub const ENGLISH: Texts = Texts {
     from_to: "{before} to {after}",
     requires: "Requires",
     gpu_time: "GPU time of the preview",
+    effect_time: "Time on the graphics card",
     milliseconds: "{time} ms",
     gpu_memory: "Video memory",
     megabytes: "{size} MB",

@@ -50,7 +50,7 @@ pub const SPECULAR: SettingKey<bool> = SettingKey::new("graphics.specular");
 
 /// What of a material is drawn beyond a plain picture.
 // `every_asset` of `nvengine-systest` counts with the same list.
-const DRAWN: [Feature; 9] = [
+const DRAWN: [Feature; 10] = [
     Feature::Directions,
     Feature::Gloss,
     Feature::Glow,
@@ -59,6 +59,7 @@ const DRAWN: [Feature; 9] = [
     Feature::Mixture,
     Feature::CutAndMixture,
     Feature::ViewFade,
+    Feature::Decal,
     // The mesh has them so.
     Feature::VertexNoAlpha,
 ];
@@ -96,6 +97,8 @@ pub struct InPlace {
     walls: Handle<ShaderBuffer>,
     /// Its light comes from the place: see [`outside`].
     from_outside: bool,
+    /// It lies on something else at the same place and is pulled towards the eye, so that it does not flicker.
+    decal: bool,
 }
 
 /// What the graphics card gets of an [`InPlace`]. How the textures of the file are read stands in the bindings of the base.
@@ -225,6 +228,7 @@ pub struct SurfaceKey {
     is_shaded: bool,
     has_bumps: bool,
     from_outside: bool,
+    is_decal: bool,
     mixing: Mixing,
 }
 
@@ -235,6 +239,7 @@ impl SurfaceKey {
             is_shaded: false,
             has_bumps: image(part, TextureRole::Direction).is_some(),
             from_outside: part.material.glow.from_outside,
+            is_decal: part.material.decal.is_some(),
             mixing: Mixing::of(part),
         }
     }
@@ -246,8 +251,26 @@ impl From<&InPlace> for SurfaceKey {
             is_shaded: material.shade.is_some(),
             has_bumps: material.directions.is_some(),
             from_outside: material.from_outside,
+            is_decal: material.decal,
             mixing: material.mixing,
         }
+    }
+}
+
+/// How far a decal is pulled towards the eye, in the steps of the depth of the card and in its slope, so that it wins
+/// against what it lies on at the same place and does not flicker: claim C48 of `specs/nif/surfaces.md`, a `[hypothesis]`.
+const DECAL_BIAS: DepthBiasState = DepthBiasState {
+    constant: 8,
+    slope_scale: 2.0,
+    clamp: 0.0,
+};
+
+/// Gives a decal the bias of [`DECAL_BIAS`]. A part without one keeps the bias that Bevy gave it.
+fn decal_bias(key: &SurfaceKey, descriptor: &mut RenderPipelineDescriptor) {
+    if key.is_decal
+        && let Some(depth) = &mut descriptor.depth_stencil
+    {
+        depth.bias = DECAL_BIAS;
     }
 }
 
@@ -282,6 +305,7 @@ impl MaterialExtension for InPlace {
                 fragment.shader_defs.push(word("BUMPS"));
                 normals::draw_with(descriptor, &SHADER);
             }
+            decal_bias(&key, descriptor);
             return Ok(());
         }
         fragment
@@ -309,6 +333,7 @@ impl MaterialExtension for InPlace {
         {
             depth.bias = DepthBiasState::default();
         }
+        decal_bias(&key, descriptor);
         mixture::draw(descriptor, mesh_key);
         normals::work_out(descriptor);
         Ok(())
@@ -419,6 +444,7 @@ pub fn in_place(base: StandardMaterial, values: &ViewBuffer) -> SurfaceMaterial 
             roofs: ROOFS,
             walls: WALLS,
             from_outside: false,
+            decal: false,
         },
     }
 }
@@ -520,5 +546,6 @@ pub fn of_part(part: &Part, values: &ViewBuffer) -> SurfaceMaterial {
     surface.extension.gloss = gloss;
     surface.extension.mixing = Mixing::of(part);
     surface.extension.from_outside = part.material.glow.from_outside;
+    surface.extension.decal = part.material.decal.is_some();
     surface
 }

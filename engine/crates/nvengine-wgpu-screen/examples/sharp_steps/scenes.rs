@@ -44,7 +44,11 @@ impl Scene {
         } else {
             &Street
         };
-        let mut game = MadeUp::new(size, place, looks);
+        // The example measures, so it asks the card for the times of its passes; a program of a player does not.
+        let mut game = MadeUp::new(size, place, |app| {
+            looks(app);
+            app.add_plugins(nvengine_wgpu_screen::PassTimesPlugin);
+        });
         match self {
             Self::CrowdedCell => crowd(&mut game),
             Self::DayInAMinute => land(&mut game),

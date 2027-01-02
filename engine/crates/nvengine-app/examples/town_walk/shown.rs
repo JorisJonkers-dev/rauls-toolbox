@@ -20,7 +20,7 @@ use nvengine_app::{LetFallPlugin, Play, play};
 use nvengine_assets::{
     Animation, EngineAsset, FaceColours, FaceShapes, Loads, Model, Skeleton, SkinnedModel,
 };
-use nvengine_looks::{LOOK, Look, LooksPlugins, QUALITY, Quality};
+use nvengine_looks::{LOOK, Look, QUALITY, Quality};
 use nvengine_loop::RunningGame;
 use nvengine_places::far::FarLand;
 use nvengine_render_wgpu::{Picture, Target};
@@ -29,7 +29,6 @@ use nvengine_ui::screens::start;
 use nvengine_ui::{Owner, UiRequest};
 use nvengine_ui_bevy::Menus;
 use nvengine_wgpu_particles::Effects;
-use nvengine_wgpu_screen::ScreenPlugins;
 use nvengine_wgpu_screen::eye::AdaptsAtOnce;
 use nvsim_core::Grants;
 
@@ -55,9 +54,7 @@ const PATIENCE: usize = 60;
 pub fn program(game: Play, target: Target) -> App {
     let base = game.enters.base;
     let mut app = play(game, Some(target));
-    // The engine does not list these two yet (#649).
-    app.add_plugins((LooksPlugins, ScreenPlugins))
-        .add_plugins((GuidePlugin, TourPlugin, LetFallPlugin))
+    app.add_plugins((GuidePlugin, TourPlugin, LetFallPlugin))
         .insert_resource(Guide::new(base));
     app
 }

@@ -12,6 +12,7 @@ use bevy::input::keyboard::{Key, KeyCode, KeyboardInput};
 use bevy::time::TimeUpdateStrategy;
 use nvdata_testkit::TempDir;
 use nvengine_input::InputPlugins;
+use nvengine_looks::{Cost, Costs};
 use nvengine_loop::{LoopPlugins, RunningGame};
 use nvengine_settings::{SettingValue, SettingsFile, SettingsPlugins, use_file};
 use nvengine_testkit::MadeUpWorld;
@@ -320,6 +321,7 @@ fn a_settings_page_that_somebody_opens_changes_like_that_of_the_pause_menu() {
         nvengine_ui::Game::NewVegas,
         None,
         false,
+        None,
         &OptionPreview::default(),
     );
     open(&mut played.app.world_mut().resource_mut::<Menus>(), page);
@@ -330,4 +332,69 @@ fn a_settings_page_that_somebody_opens_changes_like_that_of_the_pause_menu() {
     settings.set(SIZE.name(), size).unwrap();
     played.app.update();
     assert!(played.sees().contains("  Menu size: 150"));
+}
+
+/// What the page of settings says beside the switch of an effect: the time that it costs on the graphics card, or that
+/// nothing measured it. Without [`Costs`] it says nothing.
+#[test]
+fn beside_the_switch_of_an_effect_is_what_it_costs_on_the_card() {
+    let folder = TempDir::new("menus-costs");
+    let played = Played::new(&folder);
+    let mut costs = Costs::default();
+    costs.set(
+        "air",
+        [(SIZE.name(), Cost::Measured(Duration::from_micros(420)))],
+    );
+    let page = |costs: Option<&Costs>| {
+        let settings = played.app.world().resource::<Settings>();
+        settings_page::menu(
+            settings,
+            &nvengine_ui::ENGLISH,
+            nvengine_ui::Game::NewVegas,
+            None,
+            false,
+            costs,
+            &OptionPreview::default(),
+        )
+    };
+    // The page says the time beside the switch, in the words that [`Cost`] gives, and nothing when it was not measured
+    // yet or the effect is off.
+    let mut unmeasured = costs.clone();
+    unmeasured.set("air", [(SIZE.name(), Cost::NotMeasured)]);
+    for (costs, want) in [
+        (Some(&costs), "0.42 ms"),
+        (Some(&unmeasured), "not measured"),
+    ] {
+        let model = page(costs);
+        let said: Vec<String> = model
+            .nodes
+            .iter()
+            .filter(|node| {
+                node.id.as_str() == nvengine_ui::screens::settings::name_of_part(SIZE.name())
+            })
+            .flat_map(
+                |node| match node.kind.values.get(nvengine_ui::parts::FACTS) {
+                    Some(nvengine_ui::Value::Texts(all)) => all.clone(),
+                    _ => Vec::new(),
+                },
+            )
+            .collect();
+        assert!(
+            said.contains(&nvengine_ui::ENGLISH.effect_time.to_owned())
+                && said.contains(&want.to_owned()),
+            "the facts of the size say {said:?}, and not {want}"
+        );
+    }
+    // Without the costs nothing is said.
+    let said = page(None)
+        .nodes
+        .iter()
+        .flat_map(
+            |node| match node.kind.values.get(nvengine_ui::parts::FACTS) {
+                Some(nvengine_ui::Value::Texts(all)) => all.clone(),
+                _ => Vec::new(),
+            },
+        )
+        .any(|fact| fact == nvengine_ui::ENGLISH.effect_time);
+    assert!(!said, "the page says a time without costs");
 }

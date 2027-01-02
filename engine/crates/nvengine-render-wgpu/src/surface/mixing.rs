@@ -192,13 +192,17 @@ pub const fn is_mixed(material: &SurfaceMaterial) -> bool {
     )
 }
 
-/// Whether a part throws a shadow: light does not, and nor does a shadow that is painted.
+/// Whether a part throws a shadow: light does not, and nor does a shadow that is painted, nor a decal. A decal lies flat
+/// on something that throws the shadow already, and the bias that pulls it towards the eye would pull it towards the
+/// light in the map of the shadows, so that it threw its own shape onto what it lies on. It is left out of that map,
+/// which saves its draws.
 pub fn throws_a_shadow(part: &Part) -> bool {
     let mixture = part
         .material
         .mixture
         .map(|mixture| [mixture.own, mixture.behind]);
-    !mixture.is_some_and(|factors| part.look.unlit || adds(factors) || multiplies(factors))
+    part.material.decal.is_none()
+        && !mixture.is_some_and(|factors| part.look.unlit || adds(factors) || multiplies(factors))
 }
 
 #[cfg(test)]

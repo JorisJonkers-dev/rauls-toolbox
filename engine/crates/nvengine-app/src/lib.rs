@@ -41,7 +41,7 @@ pub use arrive::Journey;
 pub use beside::{BesidePlugins, Front, InFront, LetFallPlugin, Notes, USE};
 pub use names::Names;
 pub use one_thread::OneThreadPlugin;
-pub use play::{Enters, GamePlugins, Play, Starts, play};
+pub use play::{Enters, GamePlugins, Play, Starts, play, play_without_the_looks};
 
 /// Every plugin group of the engine, in the order they are added.
 ///

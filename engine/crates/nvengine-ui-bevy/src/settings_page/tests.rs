@@ -61,6 +61,7 @@ fn tree(settings: &Settings, refused: Option<&Refused>, game_runs: bool) -> UiTr
         Game::NewVegas,
         refused,
         game_runs,
+        None,
         &OptionPreview::default(),
     );
     // What the engine itself opens has more room than a mod gets, and the page needs none of it.
@@ -299,7 +300,15 @@ fn seen() -> (Settings, OptionPreview) {
 }
 
 fn page(settings: &Settings, preview: &OptionPreview) -> UiTree {
-    let menu = menu(settings, &ENGLISH, Game::NewVegas, None, false, preview);
+    let menu = menu(
+        settings,
+        &ENGLISH,
+        Game::NewVegas,
+        None,
+        false,
+        None,
+        preview,
+    );
     UiTree::check(&menu, &Limits::OF_A_MOD).unwrap()
 }
 

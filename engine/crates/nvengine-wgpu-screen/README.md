@@ -56,7 +56,9 @@ What is shared stays out of it:
 
 ## What an effect costs
 
-The graphics card writes down the time at the beginning and at the end of a pass, and Bevy hands it over some frames later. This crate takes the average of the last 120 times for each pass that is drawn now, and `Costs` of [nvengine-looks](../nvengine-looks) has it by the folder and by the setting. The page of settings can show it with `Costs::beside`. After a change, such as another step of quality, the average has the new value after 120 frames at the latest.
+The graphics card writes down the time at the beginning and at the end of a pass, and Bevy hands it over some frames later. This crate takes the average of the last 120 times for each pass that is drawn now, and `Costs` of [nvengine-looks](../nvengine-looks) has it by the folder and by the setting. The page of settings can show it with `Costs::beside`. After a change, such as another step of quality, the average has the new value after 120 frames at the latest: a time from before the change does not count, because a pass that stays the same may be drawn another way now.
+
+No two effects draw a pass of the same name while both are on, because a time is known by the name alone. The program refuses it and names both, which is a fault in the code of a folder.
 
 | Shown | Means |
 | --- | --- |

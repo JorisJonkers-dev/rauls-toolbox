@@ -27,7 +27,11 @@ pub fn is_asked() -> bool {
 }
 
 pub fn day_in_a_minute() {
-    let mut made_up = MadeUp::new(SIZE, &Village, looks);
+    // A bench asks the card for the times of its passes; a program of a player does not, because they cost a little.
+    let mut made_up = MadeUp::new(SIZE, &Village, |app| {
+        looks(app);
+        app.add_plugins(nvengine_wgpu_screen::PassTimesPlugin);
+    });
     let frame = TimeUpdateStrategy::ManualDuration(Duration::from_secs(1) / 60);
     made_up.app.insert_resource(frame);
     let on = || SettingValue::Bool(true);

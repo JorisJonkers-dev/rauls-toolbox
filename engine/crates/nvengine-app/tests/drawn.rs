@@ -18,6 +18,8 @@ mod glass;
 mod hands;
 #[path = "drawn/lamp.rs"]
 mod lamp;
+#[path = "drawn/looks.rs"]
+mod looks;
 #[path = "drawn/materials.rs"]
 mod materials;
 #[path = "../examples/first_walk/saltwell.rs"]
@@ -56,6 +58,14 @@ const DRAWN: &[Test] = &[
     (
         "a_pane_is_seen_from_its_front_alone_and_in_the_water_too",
         glass::over_water,
+    ),
+    (
+        "the_original_look_is_the_picture_without_the_looks",
+        looks::the_original_look_is_the_picture_without_the_looks,
+    ),
+    (
+        "the_key_shows_the_other_look_and_changes_no_setting",
+        looks::the_key_shows_the_other_look_and_changes_no_setting,
     ),
 ];
 const LEFT_OUT: &[Test] = &[("all_left_out_because_there_is_no_graphics_driver", say_why)];

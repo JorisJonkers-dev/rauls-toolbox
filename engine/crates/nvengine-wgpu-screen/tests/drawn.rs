@@ -16,6 +16,7 @@ use std::process::ExitCode;
 
 use bevy::anti_alias::fxaa::{Fxaa, FxaaPlugin};
 use bevy::app::{App, Update};
+use bevy::diagnostic::DiagnosticsStore;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::query::With;
 use bevy::ecs::schedule::IntoScheduleConfigs;
@@ -27,7 +28,7 @@ use nvengine_looks::{Cost, Costs, LOOK, Line, Look, Looks, add_line};
 use nvengine_render_wgpu::{Picture, adapter};
 use nvengine_settings::{SettingDef, SettingKey, SettingValue, Settings, declare};
 use nvengine_testkit::places::Street;
-use nvengine_wgpu_screen::{Effect, add_folder};
+use nvengine_wgpu_screen::{Effect, PassTimesPlugin, add_folder};
 use nvengine_wgpu_seam::{CameraNeeds, PartSystems, SceneCamera};
 
 use made_up::{MadeUp, looks};
@@ -41,6 +42,10 @@ const OF_THE_CRATE: &[(&str, fn())] = &[
         original,
     ),
     ("drawn::a_folder_is_timed_by_its_name_while_it_is_on", timed),
+    (
+        "drawn::the_card_writes_a_time_down_only_when_a_program_asks_for_it",
+        asked_for_or_not,
+    ),
 ];
 
 const LEFT_OUT: &str = "all_left_out_because_there_is_no_graphics_driver";
@@ -145,6 +150,8 @@ fn timed() {
     let mut made_up = MadeUp::new(SIZE, &Street, |app| {
         looks(app);
         folder(app);
+        // This test is the one that asks for the times.
+        app.add_plugins(PassTimesPlugin);
     });
     let cost = |made_up: &MadeUp| {
         let costs = made_up.app.world().resource::<Costs>();
@@ -186,6 +193,59 @@ fn timed() {
     made_up.app.world_mut().resource_mut::<Looks>().switch();
     assert_eq!(differ(&made_up.picture(), &plain), 0);
     assert_eq!(cost(&made_up), None);
+}
+
+/// Without [`PassTimesPlugin`] the card writes no time down, also not while an effect is on: nothing is measured unless a
+/// program asks for it, because it costs a little in every frame. With it there is one.
+fn asked_for_or_not() {
+    let mut made_up = MadeUp::new(SIZE, &Street, |app| {
+        looks(app);
+        folder(app);
+    });
+    made_up.app.world_mut().resource_mut::<Looks>().switch();
+    let is_written_down = |made_up: &MadeUp| {
+        let store = made_up.app.world().resource::<DiagnosticsStore>();
+        store.iter().any(|of_a_pass| {
+            let path = of_a_pass.path().as_str();
+            path.starts_with("render/")
+                && path.ends_with("/elapsed_gpu")
+                && of_a_pass.measurement().is_some()
+        })
+    };
+    for _ in 0..20 {
+        let _ = made_up.picture();
+    }
+    assert!(
+        !is_written_down(&made_up),
+        "a time was written down without anybody asking for it"
+    );
+
+    let mut asked = MadeUp::new(SIZE, &Street, |app| {
+        looks(app);
+        folder(app);
+        app.add_plugins(PassTimesPlugin);
+    });
+    asked.app.world_mut().resource_mut::<Looks>().switch();
+    let device = asked
+        .app
+        .sub_app(RenderApp)
+        .world()
+        .resource::<RenderDevice>();
+    let has_a_clock = device
+        .features()
+        .contains(WgpuFeatures::TIMESTAMP_QUERY | WgpuFeatures::TIMESTAMP_QUERY_INSIDE_ENCODERS)
+        && !cfg!(target_os = "macos");
+    for _ in 0..100 {
+        if is_written_down(&asked) {
+            break;
+        }
+        let _ = asked.picture();
+    }
+    assert_eq!(
+        is_written_down(&asked),
+        has_a_clock,
+        "the card writes a time down while it draws only when it has a clock"
+    );
 }
 
 /// The part of the interface of Rust's test programs that a test runner uses.
