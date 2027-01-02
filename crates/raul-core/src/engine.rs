@@ -5,8 +5,9 @@
 //! that names the active and the previous one), chooses what the channel offers, and installs and goes back to an
 //! engine. Every network and program call goes through a trait, so the tests run with no network and no engine.
 //!
-//! The engine's own GitHub Releases are the source (`nv-rs`). Stable offers only the engines in [`TESTED`] (the list
-//! this Toolbox release was tested with, ADR-0026 decision 3); Rolling offers the newest release.
+//! Two engine products are managed, each with its own releases, tag prefix, program name and store ([`Product`]).
+//! Stable offers only the engines in [`TESTED`] (the list this Toolbox release was tested with, ADR-0026 decision 3);
+//! Rolling offers the newest release.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -17,12 +18,74 @@ use semver::Version;
 use serde::{Deserialize, Serialize};
 
 use crate::selfupdate::extract::{self, Limits};
-use crate::selfupdate::fetch::{get, text, words};
+use crate::selfupdate::fetch::{get, release_pages, text, words};
 use crate::selfupdate::verify;
 
-/// Where the engine's releases are listed.
-pub const RELEASES_URL: &str =
-    "https://api.github.com/repos/JorisJonkers-dev/nv-rs/releases?per_page=20";
+/// An engine product whose releases the store installs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Product {
+    /// The older engine, from `JorisJonkers-dev/nv-rs` (tags `v<version>`).
+    NvRs,
+    /// The engine of this repository, from `JorisJonkers-dev/rauls-toolbox` (tags `nvengine-v<version>`).
+    NvEngine,
+}
+
+impl Product {
+    /// The repository whose releases are read.
+    #[must_use]
+    pub fn repo(self) -> &'static str {
+        match self {
+            Self::NvRs => "JorisJonkers-dev/nv-rs",
+            Self::NvEngine => "JorisJonkers-dev/rauls-toolbox",
+        }
+    }
+
+    /// The prefix of the release tag; the version follows it.
+    #[must_use]
+    pub fn tag_prefix(self) -> &'static str {
+        match self {
+            Self::NvRs => "v",
+            Self::NvEngine => "nvengine-v",
+        }
+    }
+
+    /// The program inside an engine archive.
+    #[must_use]
+    pub fn program(self) -> &'static str {
+        match self {
+            Self::NvRs => "nv-rs-engine",
+            Self::NvEngine => "nvengine",
+        }
+    }
+
+    /// How many leading folders of a name in the archive are dropped: an nvengine archive holds one folder,
+    /// `nvengine-<version>-<system>-<arch>/`; an nv-rs archive holds its program at the top.
+    fn strip(self) -> usize {
+        match self {
+            Self::NvRs => 0,
+            Self::NvEngine => 1,
+        }
+    }
+
+    /// The address of the release list.
+    #[must_use]
+    pub fn releases_url(self) -> String {
+        format!(
+            "https://api.github.com/repos/{}/releases?per_page=50",
+            self.repo()
+        )
+    }
+
+    /// The store folder under the data folder.
+    #[must_use]
+    pub fn store_dir(self) -> &'static str {
+        match self {
+            Self::NvRs => "engine",
+            Self::NvEngine => "engines/nvengine",
+        }
+    }
+}
 
 /// The engine versions this Toolbox release was tested with (ADR-0026 decision 3). Stable offers only these. Each
 /// Toolbox release carries its own list; nothing is tested yet, so Stable offers no engine until one is added.
@@ -36,9 +99,6 @@ pub const CONTRACT: &str = "raul-engine";
 
 /// The capability ids the launcher needs from an engine. An engine without one of them is not offered.
 pub const REQUIRED_CAPABILITIES: &[&str] = &["describe", "check", "play"];
-
-/// The program inside an engine archive.
-pub const PROGRAM: &str = "nv-rs-engine";
 
 /// The pointer file in the engine store.
 pub const POINTER_FILE: &str = "active.json";
@@ -131,7 +191,7 @@ pub enum Kind {
 /// The `engine` member of the describe document.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EngineDoc {
-    /// The engine's name (`nv-rs`).
+    /// The engine's name (`nv-rs` or `nvengine`).
     pub name: String,
     /// The release version.
     pub version: String,
@@ -195,7 +255,7 @@ pub fn compatible(d: &Describe) -> Result<(), String> {
 /// One downloadable engine release for this system.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Candidate {
-    /// The version, without a leading `v`.
+    /// The version, without the tag prefix.
     pub version: String,
     /// How the release is marked, from its archive's name.
     pub kind: Kind,
@@ -205,9 +265,10 @@ pub struct Candidate {
     pub archive_name: String,
     /// The archive's address.
     pub archive_url: String,
-    /// The address of the `SHA256SUMS` that lists the archive.
+    /// The address of the `SHA256SUMS-<system>` that lists the archive.
     pub sums_url: String,
-    /// The address of the release's `release-manifest.json`, which carries what is new, when it is published.
+    /// The address of the release's `release-manifest.json`, which carries what is new, when it is published. An
+    /// nv-rs release has one; an nvengine release has none.
     pub manifest_url: Option<String>,
 }
 
@@ -243,6 +304,8 @@ struct GithubRelease {
     #[serde(default)]
     draft: bool,
     #[serde(default)]
+    prerelease: bool,
+    #[serde(default)]
     html_url: String,
     #[serde(default)]
     assets: Vec<GithubAsset>,
@@ -254,19 +317,63 @@ struct GithubAsset {
     browser_download_url: String,
 }
 
-/// The engine releases in `releases_json` (the GitHub Releases list) that have an archive for `system`, newest first.
-/// A dev or preview archive is marked by its name. A release whose tag is not a version is skipped.
+/// The engine releases of `product` in `releases_json` (the GitHub Releases list) that have an archive for `system`,
+/// newest first. Only tags with the product's prefix (`v` for nv-rs, `nvengine-v` for nvengine) are read; other
+/// products' releases, drafts and tags that are not a version are skipped. A dev or preview archive is marked by its
+/// name. For nvengine, every file must be at the release's own download address ([`verify::address_of`]); a release
+/// with a file anywhere else is skipped. nv-rs keeps the address the release page gives.
 ///
 /// # Errors
 /// When `releases_json` is not that list.
-pub fn candidates(releases_json: &str, system: &str) -> Result<Vec<Candidate>, String> {
+pub fn candidates(
+    releases_json: &str,
+    system: &str,
+    product: Product,
+) -> Result<Vec<Candidate>, String> {
+    candidates_and_skips(releases_json, system, product).map(|(all, _)| all)
+}
+
+/// [`candidates`], and whether a release was skipped because a file of it lies at another address than the
+/// release's own ([`verify::address_of`]); such a release is not used.
+///
+/// # Errors
+/// When `releases_json` is not that list.
+fn candidates_and_skips(
+    releases_json: &str,
+    system: &str,
+    product: Product,
+) -> Result<(Vec<Candidate>, bool), String> {
     let releases: Vec<GithubRelease> =
         serde_json::from_str(releases_json).map_err(|e| format!("engine release list: {e}"))?;
+    let prefix = product.tag_prefix();
     let mut out: Vec<(Version, Candidate)> = Vec::new();
+    let mut skipped_elsewhere = false;
     for r in releases.into_iter().filter(|r| !r.draft) {
-        let Ok(version) = Version::parse(r.tag_name.trim_start_matches('v')) else {
+        let Some(version_text) = r.tag_name.strip_prefix(prefix) else {
             continue;
         };
+        // For nv-rs the prefix is `v`: a tag `nvengine-v1.0.0` must not read as nv-rs version `nvengine-v1.0.0`.
+        if product == Product::NvRs
+            && !version_text
+                .chars()
+                .next()
+                .is_some_and(|c| c.is_ascii_digit())
+        {
+            continue;
+        }
+        let Ok(version) = Version::parse(version_text) else {
+            continue;
+        };
+        // For our own engine, every file must be at this release's own address; one anywhere else refuses the
+        // release. nv-rs keeps the address the release page gives.
+        if product == Product::NvEngine
+            && r.assets.iter().any(|a| {
+                a.browser_download_url != verify::address_of(product.repo(), &r.tag_name, &a.name)
+            })
+        {
+            skipped_elsewhere = true;
+            continue;
+        }
         let archive = archive_of(&r.assets, system);
         let sums = r
             .assets
@@ -276,13 +383,22 @@ pub fn candidates(releases_json: &str, system: &str) -> Result<Vec<Candidate>, S
         let (Some(archive), Some(sums)) = (archive, sums) else {
             continue;
         };
+        // For nvengine the addresses are pinned to the release's own; for nv-rs the page's are kept.
+        let url_of = |asset: &GithubAsset| {
+            if product == Product::NvEngine {
+                verify::address_of(product.repo(), &r.tag_name, &asset.name)
+            } else {
+                asset.browser_download_url.clone()
+            }
+        };
         let manifest_url = r
             .assets
             .iter()
             .find(|a| a.name == "release-manifest.json")
-            .map(|a| a.browser_download_url.clone());
+            .map(url_of);
         let lower = archive.name.to_ascii_lowercase();
-        let kind = if lower.contains("preview") {
+        let marked = r.prerelease && product == Product::NvEngine;
+        let kind = if marked || lower.contains("preview") {
             Kind::Preview
         } else if lower.contains("dev") {
             Kind::Dev
@@ -296,14 +412,14 @@ pub fn candidates(releases_json: &str, system: &str) -> Result<Vec<Candidate>, S
                 kind,
                 page: r.html_url,
                 archive_name: archive.name.clone(),
-                archive_url: archive.browser_download_url.clone(),
-                sums_url: sums.browser_download_url.clone(),
+                archive_url: url_of(archive),
+                sums_url: url_of(sums),
                 manifest_url,
             },
         ));
     }
     out.sort_by(|a, b| b.0.cmp(&a.0));
-    Ok(out.into_iter().map(|(_, c)| c).collect())
+    Ok((out.into_iter().map(|(_, c)| c).collect(), skipped_elsewhere))
 }
 
 /// The newest candidate the channel may offer: on Stable only a `release` whose version is in `tested`; on Rolling
@@ -540,7 +656,7 @@ impl Probe for Program {
     fn describe(&self, binary: &Path) -> Result<Describe, String> {
         let args = [std::ffi::OsString::from("describe"), "--json".into()];
         let out = Runner::default()
-            .run(&Call::new(PROGRAM, binary, &args))
+            .run(&Call::new(PROGRAM_NAME, binary, &args))
             .map_err(|e| e.to_string())?;
         serde_json::from_slice(&out.stdout)
             .map_err(|e| format!("the engine did not describe itself: {e}"))
@@ -554,7 +670,7 @@ impl Probe for Program {
             "--json".into(),
         ];
         let out = Runner::default()
-            .run(&Call::new(PROGRAM, binary, &args))
+            .run(&Call::new(PROGRAM_NAME, binary, &args))
             .map_err(|e| format!("the engine check did not run: {e}"))?;
         let doc: serde_json::Value = serde_json::from_slice(&out.stdout)
             .map_err(|e| format!("the engine check did not answer: {e}"))?;
@@ -565,6 +681,9 @@ impl Probe for Program {
         Ok(())
     }
 }
+
+/// The program name used in runner calls; the product's own name is in the archive.
+const PROGRAM_NAME: &str = "engine";
 
 /// A step of an update, for the person's progress line.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -644,10 +763,156 @@ pub fn wanted(
     system: &str,
     tested: &[&str],
     to: Option<&str>,
+    product: Product,
 ) -> Result<Candidate, UpdateError> {
     let channel = read_pointer(root)?.channel;
-    let all = candidates(&read(fetcher, RELEASES_URL)?, system)?;
+    let found = |all: &[Candidate]| match to {
+        Some(version) => all.iter().any(|c| c.version == version),
+        None => offered(all, channel, tested).is_some(),
+    };
+    // Stable offers nothing when nothing is tested, so there is nothing to look further for.
+    let hopeless = channel == Channel::Stable && tested.is_empty();
+    let (all, _) = listed(fetcher, system, product, &|all| hopeless || found(all))?;
     choose(&all, channel, tested, to)
+}
+
+/// The releases of `product`, from as many pages of the list as it takes until `found` holds for one of them,
+/// and whether a release was skipped because a file of it lies at another address than the release's own.
+fn listed(
+    fetcher: &dyn Fetcher,
+    system: &str,
+    product: Product,
+    found: &dyn Fn(&[Candidate]) -> bool,
+) -> Result<(Vec<Candidate>, bool), UpdateError> {
+    let list = release_pages(fetcher, &product.releases_url(), MAX_TEXT_BYTES, &|page| {
+        candidates(page, system, product).is_ok_and(|all| found(&all))
+    })
+    .map_err(words)?;
+    Ok(candidates_and_skips(&list, system, product)?)
+}
+
+/// The newest release of `product` that is for players, or the one named by `to`. It changes nothing.
+///
+/// # Errors
+/// [`UpdateError::NotOffered`] when there is none for this system — and says so when a release was found whose
+/// files do not lie where they belong, for that one is not used —, [`UpdateError::Failed`] when the list cannot
+/// be read.
+pub fn newest(
+    fetcher: &dyn Fetcher,
+    system: &str,
+    to: Option<&str>,
+    product: Product,
+) -> Result<Candidate, UpdateError> {
+    let fits = |c: &Candidate| {
+        to.map_or_else(
+            || c.kind == Kind::Release && !c.version.contains('-'),
+            |version| c.version == version,
+        )
+    };
+    let (all, skipped_elsewhere) = listed(fetcher, system, product, &|all| all.iter().any(fits))?;
+    all.into_iter().find(fits).ok_or_else(|| {
+        UpdateError::NotOffered(match (to, skipped_elsewhere) {
+            (Some(version), true) => format!(
+                "engine {version} is not offered: a release was found whose files do not lie where they \
+                 belong, and it is not used"
+            ),
+            (Some(version), false) => format!("engine {version} is not published for this system"),
+            (None, true) => {
+                "a release of the engine was found whose files do not lie where they belong, and it is not used"
+                    .to_owned()
+            }
+            (None, false) => "no release of the engine is published for this system".to_owned(),
+        })
+    })
+}
+
+/// Installs the release that [`newest`] gives and makes it the active one, for an engine that has no channel and no
+/// check of an Instance (nvengine). The archive is checked against its line in `SHA256SUMS-<system>` and unpacked,
+/// and the program must say, through `version_of`, that it is the version of the release. On any failure the engine
+/// that was active stays.
+///
+/// # Errors
+/// As [`install`].
+pub fn install_release(
+    root: &Path,
+    fetcher: &dyn Fetcher,
+    system: &str,
+    to: Option<&str>,
+    version_of: &dyn Fn(&Path) -> Result<String, String>,
+    progress: &mut dyn FnMut(Progress),
+    product: Product,
+) -> Result<Installed, UpdateError> {
+    sweep(root);
+    let pointer = read_pointer(root)?;
+    let chosen = newest(fetcher, system, to, product)?;
+    let said = |binary: &Path| {
+        let said = version_of(binary)?;
+        if said == chosen.version {
+            Ok(())
+        } else {
+            Err(UpdateError::Bad(format!(
+                "the archive is engine {} but says {said}",
+                chosen.version
+            )))
+        }
+    };
+    let reused = installed(root).contains(&chosen.version);
+    if let Some(binary) = find_program(&root.join(&chosen.version), product) {
+        said(&binary)?;
+    } else {
+        stage_and_place(root, &chosen, fetcher, product, progress, &|binary, _| {
+            said(binary)
+        })?;
+    }
+    if pointer.active.as_deref() == Some(chosen.version.as_str()) {
+        return Ok(Installed {
+            active: chosen.version,
+            previous: pointer.previous,
+            reused,
+        });
+    }
+    switch(root, chosen.version, reused, progress)
+}
+
+/// What an unpacked engine must pass before it is put in the store.
+type Accept<'a> = dyn Fn(&Path, &mut dyn FnMut(Progress)) -> Result<(), UpdateError> + 'a;
+
+/// [`install_into`] with a staging folder that is emptied before and after.
+fn stage_and_place(
+    root: &Path,
+    chosen: &Candidate,
+    fetcher: &dyn Fetcher,
+    product: Product,
+    progress: &mut dyn FnMut(Progress),
+    accept: &Accept<'_>,
+) -> Result<(), UpdateError> {
+    let stage = root.join(format!(".staging-{}", chosen.version));
+    let _ = fs::remove_dir_all(&stage);
+    let result = install_into(&stage, root, chosen, fetcher, progress, product, accept);
+    let _ = fs::remove_dir_all(&stage);
+    result
+}
+
+/// Makes the installed engine `version` the active one.
+fn switch(
+    root: &Path,
+    version: String,
+    reused: bool,
+    progress: &mut dyn FnMut(Progress),
+) -> Result<Installed, UpdateError> {
+    progress(Progress {
+        phase: "switch",
+        message: format!("Making engine {version} the active one"),
+    });
+    // Read again: the download takes a while, and the channel may have been set meanwhile.
+    let mut pointer = read_pointer(root)?;
+    pointer.previous = pointer.active.replace(version.clone());
+    write_pointer(root, &pointer)?;
+    Ok(Installed {
+        active: version,
+        previous: pointer.previous,
+        reused,
+    })
 }
 
 /// What is new in the engine `chosen`. The notes are optional: a manifest that is not there or cannot be read has none.
@@ -675,16 +940,19 @@ pub fn update(
     instance: Option<&Path>,
     to: Option<&str>,
     progress: &mut dyn FnMut(Progress),
+    product: Product,
 ) -> Result<Installed, String> {
-    install(root, fetcher, probe, system, tested, instance, to, progress)
-        .map_err(|error| error.to_string())
+    install(
+        root, fetcher, probe, system, tested, instance, to, progress, product,
+    )
+    .map_err(|error| error.to_string())
 }
 
 /// Installs the newest engine the channel offers (or the one named by `to`) next to the active one and makes it
-/// active. The archive is checked against its `SHA256SUMS` line, unpacked into a staging folder, asked to describe
-/// itself and to run its own install check against `instance`, and refused (and removed) if either fails. Only then
-/// does the pointer switch, and the switch takes effect at the next play. The previous engine stays active on any
-/// failure.
+/// active. The archive is checked against its `SHA256SUMS-<system>` line, unpacked into a staging folder, asked to
+/// describe itself and to run its own install check against `instance`, and refused (and removed) if either fails.
+/// Only then does the pointer switch, and the switch takes effect at the next play. The previous engine stays active
+/// on any failure.
 ///
 /// # Errors
 /// The plain words of why nothing was installed. The store is left as it was. Without an `instance` nothing is
@@ -699,6 +967,7 @@ pub fn install(
     instance: Option<&Path>,
     to: Option<&str>,
     progress: &mut dyn FnMut(Progress),
+    product: Product,
 ) -> Result<Installed, UpdateError> {
     let instance = instance.ok_or_else(|| {
         "the engine check runs against an Instance, and there is none; `raul instance init` makes one"
@@ -710,7 +979,7 @@ pub fn install(
         phase: "download",
         message: "Looking for the engine".to_owned(),
     });
-    let chosen = wanted(root, fetcher, system, tested, to)?;
+    let chosen = wanted(root, fetcher, system, tested, to, product)?;
     if pointer.active.as_deref() == Some(chosen.version.as_str()) {
         return Ok(Installed {
             active: chosen.version,
@@ -724,29 +993,44 @@ pub fn install(
             phase: "check",
             message: format!("Checking engine {} before it runs", chosen.version),
         });
-        let binary = find_program(&root.join(&chosen.version))
-            .ok_or_else(|| format!("engine {} has no {PROGRAM} program", chosen.version))?;
+        let binary = find_program(&root.join(&chosen.version), product).ok_or_else(|| {
+            format!(
+                "engine {} has no {} program",
+                chosen.version,
+                product.program()
+            )
+        })?;
         probe.check(&binary, instance)?;
     } else {
-        let stage = root.join(format!(".staging-{}", chosen.version));
-        let _ = fs::remove_dir_all(&stage);
-        let result = install_into(&stage, root, &chosen, fetcher, probe, instance, progress);
-        let _ = fs::remove_dir_all(&stage);
-        result?;
+        stage_and_place(
+            root,
+            &chosen,
+            fetcher,
+            product,
+            progress,
+            &|binary, progress| {
+                progress(Progress {
+                    phase: "check",
+                    message: "Asking the engine what it is".to_owned(),
+                });
+                let described = probe.describe(binary)?;
+                compatible(&described).map_err(UpdateError::Bad)?;
+                if described.engine.version != chosen.version {
+                    return Err(UpdateError::Bad(format!(
+                        "the archive is engine {} but says {}",
+                        chosen.version, described.engine.version
+                    )));
+                }
+                progress(Progress {
+                    phase: "check",
+                    message: "Running the engine's own check on the Instance".to_owned(),
+                });
+                probe.check(binary, instance)?;
+                Ok(())
+            },
+        )?;
     }
-    progress(Progress {
-        phase: "switch",
-        message: format!("Making engine {} the active one", chosen.version),
-    });
-    // Read again: the download takes a while, and the channel may have been set meanwhile.
-    let mut pointer = read_pointer(root)?;
-    pointer.previous = pointer.active.replace(chosen.version.clone());
-    write_pointer(root, &pointer)?;
-    Ok(Installed {
-        active: chosen.version,
-        previous: pointer.previous,
-        reused,
-    })
+    switch(root, chosen.version, reused, progress)
 }
 
 fn install_into(
@@ -754,9 +1038,9 @@ fn install_into(
     root: &Path,
     chosen: &Candidate,
     fetcher: &dyn Fetcher,
-    probe: &dyn Probe,
-    instance: &Path,
     progress: &mut dyn FnMut(Progress),
+    product: Product,
+    accept: &Accept<'_>,
 ) -> Result<(), UpdateError> {
     fs::create_dir_all(stage)
         .map_err(|e| format!("{} cannot be made ({})", stage.display(), e.kind()))?;
@@ -799,34 +1083,19 @@ fn install_into(
     });
     let unpacked = stage.join("unpacked");
     if chosen.archive_name.to_ascii_lowercase().ends_with(".zip") {
-        extract::extract_zip(&archive, &unpacked, 0, Limits::default())
+        extract::extract_zip(&archive, &unpacked, product.strip(), Limits::default())
     } else {
-        extract::extract_tar_gz(&archive, &unpacked, 0, Limits::default())
+        extract::extract_tar_gz(&archive, &unpacked, product.strip(), Limits::default())
     }
     .map_err(|e| UpdateError::Bad(e.to_string()))?;
-    let binary = find_program(&unpacked).ok_or_else(|| {
+    let binary = find_program(&unpacked, product).ok_or_else(|| {
         UpdateError::Bad(format!(
-            "engine {} has no {PROGRAM} program",
-            chosen.version
+            "engine {} has no {} program",
+            chosen.version,
+            product.program()
         ))
     })?;
-    progress(Progress {
-        phase: "check",
-        message: "Asking the engine what it is".to_owned(),
-    });
-    let described = probe.describe(&binary)?;
-    compatible(&described).map_err(UpdateError::Bad)?;
-    if described.engine.version != chosen.version {
-        return Err(UpdateError::Bad(format!(
-            "the archive is engine {} but says {}",
-            chosen.version, described.engine.version
-        )));
-    }
-    progress(Progress {
-        phase: "check",
-        message: "Running the engine's own check on the Instance".to_owned(),
-    });
-    probe.check(&binary, instance)?;
+    accept(&binary, progress)?;
     fs::create_dir_all(root)
         .map_err(|e| format!("{} cannot be made ({})", root.display(), e.kind()))?;
     let dest = root.join(&chosen.version);
@@ -835,27 +1104,36 @@ fn install_into(
     Ok(())
 }
 
-/// The program in an unpacked archive. It sits at the top of the archive, so the engine runs from
-/// `<store>/<version>/nv-rs-engine` (`nv-rs-engine.exe` in a Windows archive).
-fn find_program(unpacked: &Path) -> Option<PathBuf> {
-    [PROGRAM, "nv-rs-engine.exe"]
+/// The program of an unpacked engine. It sits at the top of what was unpacked, so the engine runs from
+/// `<store>/<version>/<program>` (`<program>.exe` in a Windows archive).
+fn find_program(unpacked: &Path, product: Product) -> Option<PathBuf> {
+    let name = product.program();
+    [name.to_owned(), format!("{name}.exe")]
         .iter()
-        .map(|name| unpacked.join(name))
+        .map(|n| unpacked.join(n))
         .find(|p| p.is_file())
 }
 
-/// Where the program of nvengine is looked for: `engines/nvengine/nvengine` (`nvengine.exe` on Windows) in the data
-/// folder `data`. There is no release of it yet, so nothing puts it there but a person who built it.
+/// Where the program of nvengine is looked for: the store `engines/nvengine` under the data folder, with the old
+/// hand-built path `engines/nvengine/nvengine` as a fallback. There was no release of it before, so a person who
+/// built it put it at the old path.
 #[must_use]
 pub fn nvengine_program(data: &Path) -> PathBuf {
+    let store = store(data, Product::NvEngine);
+    if let Ok(pointer) = read_pointer(&store)
+        && let Some(version) = pointer.active
+        && let Some(program) = find_program(&store.join(version), Product::NvEngine)
+    {
+        return program;
+    }
     let name = format!("nvengine{}", std::env::consts::EXE_SUFFIX);
     data.join("engines").join("nvengine").join(name)
 }
 
-/// The store of the nv-rs engines under the data folder `data`.
+/// The store of the engine `product` under the data folder `data`.
 #[must_use]
-pub fn store(data: &Path) -> PathBuf {
-    data.join("engine")
+pub fn store(data: &Path, product: Product) -> PathBuf {
+    data.join(product.store_dir())
 }
 
 /// The program of the active nv-rs engine in the store under the data folder `data`. None when no version is active, or
@@ -864,9 +1142,9 @@ pub fn store(data: &Path) -> PathBuf {
 /// # Errors
 /// When the pointer file cannot be read.
 pub fn nv_rs_program(data: &Path) -> Result<Option<PathBuf>, String> {
-    let store = store(data);
+    let store = store(data, Product::NvRs);
     let active = read_pointer(&store)?.active;
-    Ok(active.and_then(|version| find_program(&store.join(version))))
+    Ok(active.and_then(|version| find_program(&store.join(version), Product::NvRs)))
 }
 
 #[cfg(test)]

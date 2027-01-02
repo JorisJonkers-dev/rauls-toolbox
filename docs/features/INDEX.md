@@ -18,7 +18,7 @@ One line per page, sorted by title.
 - [Damaged files](damaged-files.md): what the readers of game files, plugins, saves, textures, meshes and lists do with a file that is damaged, cut off or made to do harm.
 - [Development lab](lab.md): commands (`cargo xtask lab`) and tools for contributors that make synthetic plugins and check an engine, keeping results outside the repository.
 - [Editing the Plugin list by hand](plugin-order.md): list the Plugins of a Profile, turn them on and off, move one, or hold one at a place in the Load order.
-- [Engines, saved versions and stable points](engines-and-versions.md): save and restore versions of a Profile and mark a stable point (`raul profile versions`, `raul profile stable`); get, change and remove versions of the engine nv-rs (`raul engine update`, `rollback`, `remove`, `channel`).
+- [Engines, saved versions and stable points](engines-and-versions.md): save and restore versions of a Profile and mark a stable point (`raul profile versions`, `raul profile stable`); get, change and remove versions of the engine nv-rs (`raul engine update`, `rollback`, `remove`, `channel`) and get nvengine (`raul engine install`).
 - [Feature catalogues](feature-catalogues.md): list what each program must do, tag the tests that prove it, and count how far each product is.
 - [Finding the game and the Toolbox settings](game-discovery.md): find the game copies on this machine, check the free space, and keep the folders Raul needs (`raul game find`, `raul game space`, `raul config`).
 - [Fire, smoke and dust in the engine](engine-particles.md): camp fires burn, chimneys smoke and dust hangs in the light, as the files of the game or of a mod say.

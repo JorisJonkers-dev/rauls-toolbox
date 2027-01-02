@@ -1,6 +1,6 @@
 # Engines, saved versions and stable points
 
-Summary: save and restore versions of a Profile and mark a stable point (`raul profile versions`, `raul profile stable`); get, change and remove versions of the engine nv-rs (`raul engine update`, `rollback`, `remove`, `channel`).
+Summary: save and restore versions of a Profile and mark a stable point (`raul profile versions`, `raul profile stable`); get, change and remove versions of the engine nv-rs (`raul engine update`, `rollback`, `remove`, `channel`) and get nvengine (`raul engine install`).
 
 Five small features that keep a setup recoverable. `raul profile versions` saves a Profile as a named version and puts one
 back. `raul profile stable` notes that a Profile runs well as it is, and goes back to there. `raul engine` gets a newer version
@@ -15,6 +15,20 @@ The stable channel offers no version of nv-rs yet: the list of versions tested w
 the rolling channel finds one. A `raul` that was built from a checkout is offered none. The stability test that
 records a stable point by itself needs the scene library and does not run in this build ([raul-commands.md](raul-commands.md)),
 so for now you say yourself when a Profile runs well.
+
+nv-rs, the older engine, keeps its releases in its own repository (`JorisJonkers-dev/nv-rs`, tags `v<version>`), and
+`raul engine update` manages it as before. nvengine, the engine of this repository, has its releases in
+`JorisJonkers-dev/rauls-toolbox` (tags `nvengine-v<version>`):
+
+```sh
+raul engine install nvengine                        # the newest release; --to <version> gets that one
+```
+
+It checks the download against the `SHA256SUMS-<system>` of the release, unpacks it into its own folder and asks the
+program for its version before it is used. There is no channel and no check of an Instance for it, `rollback` and
+`remove` are for nv-rs only, and nvengine cannot start a game yet. An engine that you built yourself at
+`engines/nvengine/nvengine` is used until a release is installed. `raul engine use` chooses the engine of an Instance;
+installing one changes no choice.
 
 ## How to use it
 
@@ -33,6 +47,7 @@ raul profile stable revert                          # undoes those changes
 raul engine status --check                          # the versions on this machine, and which one an update gets
 raul engine channel rolling                         # or stable: which releases an update takes
 raul engine update                                  # the newest one; --to <version> gets that one
+raul engine install nvengine                        # get nvengine, the engine of this repository
 raul engine rollback                                # the version before; again to come back
 raul engine remove 0.27.0                           # deletes one that nothing uses
 ```
@@ -47,10 +62,10 @@ active Profile. One that changes something shows what it would do and asks `Go o
   one that runs and the one before it. They are for the whole machine: every Instance that is played with nv-rs uses the one
   that runs, and the plan names those Instances. `raul engine use` says per Instance whether it is played with nv-rs at all.
 - `raul engine update` reads the list of releases, and shows which version it would get. After a yes it downloads the
-  archive, checks it against the `SHA256SUMS` of its release, unpacks it next to the others, asks it what it is (it must
-  serve the `raul-engine/1` contract with `describe`, `check` and `play`), and lets it check the Instance of `--instance`,
-  or the current one. Only then is it the one that runs, from the next start. When anything fails, nothing is installed and
-  the version before still runs. A version that is on this machine already is checked and not downloaded.
+  archive, checks it against the `SHA256SUMS-<system>` of its release, unpacks it next to the others, asks it what it is
+  (it must serve the `raul-engine/1` contract with `describe`, `check` and `play`), and lets it check the Instance of
+  `--instance`, or the current one. Only then is it the one that runs, from the next start. When anything fails, nothing
+  is installed and the version before still runs. A version that is on this machine already is checked and not downloaded.
 - `raul engine rollback` swaps the version that runs with the one before it. `raul engine remove` deletes a version. The one
   that runs and the one that a rollback goes back to are kept: it refuses, and names the Instances that are played with it.
 - `update`, `rollback` and `remove` refuse while a game or another command works on any of your Instances, because the
@@ -70,8 +85,8 @@ active Profile. One that changes something shows what it would do and asks `Go o
   the old snapshot then stays among the backups. `delete` refuses the version that the Profile is on.
 - Stable point: `record` notes the newest change in the history that is not undone, and which Mods and plugins are on.
   `revert` undoes every change after it, newest first, with the same undo as `raul instance undo`. It refuses in plain words
-  when there is no point, when the change it stands on was undone since or is no longer kept, or when a later change belongs
-  to another Profile. `show` lists the changes that going back undoes, or says why it cannot be done. The file is
+  when there is no point, when the change it stands on was undone since or is no longer kept, or when a later change belongs to
+  another Profile. `show` lists the changes that going back undoes, or says why it cannot be done. The file is
   `<instance>/.raul/stable-points.json`.
 - A restored snapshot, `discard` and `versions revert` are no changes of the history. When only such a thing changed the setup
   since the stable point, `stable revert` has nothing to undo; it says so and refuses, and names where to look instead.

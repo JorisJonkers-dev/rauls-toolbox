@@ -325,6 +325,7 @@ fn main() -> ExitCode {
         }
     };
     let session = log::start(&machine::env());
+    machine::settle_update();
     let code = run(only, folder.join("size.json"));
     // A program that a run had started was asked to end, and must not go on writing into an Instance that nobody holds.
     machine::programs_ended(STOP_GRACE + Duration::from_secs(1));

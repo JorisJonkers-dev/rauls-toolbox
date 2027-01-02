@@ -23,11 +23,13 @@ use raul_core::selfupdate::{Running, swap};
 /// command.
 fn settled(args: &[OsString]) -> Option<String> {
     // The commands of `raul update` judge the update themselves, and the new version must not confirm itself while the
-    // old one still asks whether it works. For any other command with this word, the next start settles it.
+    // old one still asks whether it works: they only undo an exchange that was cut off. For any other command with this
+    // word, the next start does the rest.
+    let running = Running::this_program(raul_core::build_info::VERSION);
     if args.iter().skip(1).any(|word| word == "update") {
-        return None;
+        return told(running.recover());
     }
-    told(Running::this_program(raul_core::build_info::VERSION).settle())
+    told(running.settle())
 }
 
 fn told(settled: Result<Startup, swap::Error>) -> Option<String> {

@@ -32,7 +32,7 @@ pub struct Report {
 
 /// Run the checks for the install in `root`, as the program that runs there (`running` is its version).
 /// `expect` is the version the update was meant to bring, when the caller knows it. `require_list` is whether this
-/// install has a list of its files at all (a folder install does; an `AppImage` is one file and has none).
+/// install has a list of its files at all (a folder install does).
 #[must_use]
 pub fn run_in_process(
     root: &Path,
@@ -124,6 +124,27 @@ pub fn run_child(program: &Path, expect: &str) -> Result<(), String> {
             .first()
             .cloned()
             .unwrap_or_else(|| "The new version did not pass its check.".to_owned()))
+    }
+}
+
+/// Whether the window `program` starts: asked for its version, it ends without an error.
+///
+/// # Errors
+/// One plain line when it does not.
+pub fn starts(program: &Path) -> Result<(), String> {
+    let args = [std::ffi::OsString::from("--version")];
+    let runner = Runner {
+        timeout: TIMEOUT,
+        max_output: 1024 * 1024,
+        ..Runner::default()
+    };
+    let out = runner
+        .run_any(&Call::new("raul-desktop", program, &args))
+        .map_err(|_| "The new window did not start.".to_owned())?;
+    if out.exit_code == 0 {
+        Ok(())
+    } else {
+        Err("The new window did not start.".to_owned())
     }
 }
 

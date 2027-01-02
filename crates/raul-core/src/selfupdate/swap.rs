@@ -47,6 +47,10 @@ pub struct Journal {
     pub to: String,
     /// The files of the unit and whether each had an installed copy.
     pub files: Vec<Entry>,
+    /// While [`State::Swapping`]: no installed file differs from the old version, and the folder of the previous
+    /// version is not to be read for this swap. Only the version set aside may have to be given back.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub untouched: bool,
 }
 
 /// One file of the unit.
@@ -151,34 +155,49 @@ fn checked(path: &str) -> Result<PathBuf, Error> {
     }
 }
 
+/// The journal recorded at `file`, if one is there.
+///
+/// # Errors
+/// [`Error::Io`] when the file exists and cannot be read or understood.
+fn read_journal(file: &Path) -> Result<Option<Journal>, Error> {
+    match std::fs::read_to_string(file) {
+        Ok(text) => serde_json::from_str(&text)
+            .map(Some)
+            .map_err(|e| Error::Io(format!("{}: {e}", file.display()))),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(io(file, &e)),
+    }
+}
+
 /// The journal of the install at `root`, if one is recorded.
 ///
 /// # Errors
 /// [`Error::Io`] when the journal exists and cannot be read or understood.
 pub fn journal(root: &Path) -> Result<Option<Journal>, Error> {
-    let file = journal_file(root);
-    match std::fs::read_to_string(&file) {
-        Ok(text) => serde_json::from_str(&text)
-            .map(Some)
-            .map_err(|e| Error::Io(format!("{}: {e}", file.display()))),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(e) => Err(io(&file, &e)),
-    }
+    read_journal(&journal_file(root))
 }
 
-fn write_journal(root: &Path, journal: &Journal) -> Result<(), Error> {
-    let file = journal_file(root);
+/// Write `journal` to `file` as every journal is written: a file beside it, written and synced, renamed
+/// over it, the folder synced. A power cut leaves the earlier content or none, never half a file.
+///
+/// # Errors
+/// [`Error::Io`] when the file cannot be written.
+fn write_journal_file(file: &Path, journal: &Journal) -> Result<(), Error> {
     let text = serde_json::to_string_pretty(journal).map_err(|e| Error::Io(e.to_string()))?;
     let temporary = file.with_extension("json.new");
     let written = (|| {
         let mut f = std::fs::File::create(&temporary)?;
         std::io::Write::write_all(&mut f, text.as_bytes())?;
         f.sync_all()?;
-        std::fs::rename(&temporary, &file)?;
+        std::fs::rename(&temporary, file)?;
         file.parent().map(sync_dir);
         Ok::<(), std::io::Error>(())
     })();
-    written.map_err(|e| io(&file, &e))
+    written.map_err(|e| io(file, &e))
+}
+
+fn write_journal(root: &Path, journal: &Journal) -> Result<(), Error> {
+    write_journal_file(&journal_file(root), journal)
 }
 
 /// Whether `path` is a regular file. A link, even to a file, and a folder are not.
@@ -332,7 +351,7 @@ pub fn apply_retiring(
 }
 
 /// [`apply_retiring`] that stops dead after `renames` renames, as a crash would, leaving the journal as it stands.
-fn apply_until(
+pub(crate) fn apply_until(
     root: &Path,
     files: &[String],
     retired: &[String],
@@ -382,24 +401,46 @@ fn apply_until(
             retired: true,
         });
     }
+    let previous = previous_dir(root);
+    let aside = aside_dir(root);
+    let old_journal = old_journal_file(root);
+    // A leftover of an earlier swap that finished: it goes before the journal says that `aside` is this swap's.
+    if present(&aside) {
+        std::fs::remove_dir_all(&aside).map_err(|e| io(&aside, &e))?;
+    }
+    let _ = std::fs::remove_file(&old_journal);
+    // Save the journal of the update before this one until the swap finishes: a power cut after the new
+    // journal is written and before `previous` is set aside must not lose the description of what `previous/`
+    // holds, or `raul update rollback` would say there is nothing to go back to. Read it before the new
+    // journal is written, which overwrites it.
+    let before = journal(root)
+        .ok()
+        .flatten()
+        .filter(|j| present(&previous) && matches!(j.state, State::Swapped | State::Confirmed));
+    if let Some(before) = before {
+        // Written as every journal is written, before the new one: a power cut during the write leaves the
+        // earlier file or none, never half a one that `recover` could put over a good journal.
+        write_journal_file(&old_journal, &before)?;
+    }
     let mut journal = Journal {
         state: State::Swapping,
         from: from.to_owned(),
         to: to.to_owned(),
         files: entries,
+        untouched: true,
     };
     // The journal comes first. The version kept from an earlier update is set aside, not deleted, until this swap has
     // finished, so an interrupted swap leaves that rollback target in place.
     write_journal(root, &journal)?;
-    let previous = previous_dir(root);
-    let aside = aside_dir(root);
-    if present(&aside) {
-        std::fs::remove_dir_all(&aside).map_err(|e| io(&aside, &e))?;
-    }
-    if present(&previous) {
-        std::fs::rename(&previous, &aside).map_err(|e| io(&previous, &e))?;
-    }
     let mut done = 0usize;
+    if present(&previous) {
+        stop_after(&mut done, renames)?;
+        std::fs::rename(&previous, &aside).map_err(|e| io(&previous, &e))?;
+        stop_after(&mut done, renames)?;
+    }
+    // From here on the previous folder holds files of this swap only.
+    journal.untouched = false;
+    write_journal(root, &journal)?;
     let result = (|| {
         for entry in &journal.files {
             let relative = checked(&entry.path)?;
@@ -418,7 +459,7 @@ fn apply_until(
     if let Err(e) = result {
         // A real failure puts the files back at once; a stop (a crash in a test) leaves the journal for `recover`.
         if renames == usize::MAX {
-            let _ = restore(root, &journal);
+            let _ = restore(root, &mut journal);
             journal.state = State::RolledBack;
             let _ = write_journal(root, &journal);
         }
@@ -427,11 +468,25 @@ fn apply_until(
     journal.state = State::Swapped;
     write_journal(root, &journal)?;
     let _ = std::fs::remove_dir_all(&aside);
+    let _ = std::fs::remove_file(&old_journal);
     Ok(())
 }
 
 fn aside_dir(root: &Path) -> PathBuf {
     root.join(WORK).join("previous.old")
+}
+
+/// The saved journal of the update before the one running: kept until the swap finishes, so a power cut after
+/// the new journal is written and before `previous` is set aside does not lose the description of what
+/// `previous/` holds.
+fn old_journal_file(root: &Path) -> PathBuf {
+    root.join(WORK).join("journal.json.old")
+}
+
+/// A saved journal that [`recover`] found damaged: set aside under this name, so it is kept for a person to
+/// see and never takes the place of a good journal.
+fn damaged_journal_file(root: &Path) -> PathBuf {
+    root.join(WORK).join("journal.json.damaged")
 }
 
 /// Count one rename; in a test, stop dead when `limit` renames are done.
@@ -448,23 +503,37 @@ fn stop_after(done: &mut usize, limit: usize) -> Result<(), Error> {
 }
 
 /// Put every file of `journal` back to the version it had before the swap.
-fn restore(root: &Path, journal: &Journal) -> Result<(), Error> {
+fn restore(root: &Path, journal: &mut Journal) -> Result<(), Error> {
+    restore_steps(root, journal, usize::MAX)
+}
+
+/// [`restore`] that stops dead after `renames` renames, as a crash would.
+fn restore_steps(root: &Path, journal: &mut Journal, renames: usize) -> Result<(), Error> {
     let previous = previous_dir(root);
     let new = staging_dir(root);
-    for entry in journal.files.iter().rev() {
-        let relative = checked(&entry.path)?;
-        let installed = root.join(&relative);
-        let kept = previous.join(&relative);
-        if plain_file(&kept) {
-            // The old file was moved away: whatever stands in its place is the new one.
-            if plain_file(&installed) {
+    let mut done = 0usize;
+    if !journal.untouched {
+        for entry in journal.files.iter().rev() {
+            let relative = checked(&entry.path)?;
+            let installed = root.join(&relative);
+            let kept = previous.join(&relative);
+            if plain_file(&kept) {
+                // The old file was moved away: whatever stands in its place is the new one.
+                if plain_file(&installed) {
+                    stop_after(&mut done, renames)?;
+                    mv(&installed, &new.join(&relative))?;
+                }
+                stop_after(&mut done, renames)?;
+                mv(&kept, &installed)?;
+            } else if !entry.had_old && plain_file(&installed) {
+                // A file the new version added.
+                stop_after(&mut done, renames)?;
                 mv(&installed, &new.join(&relative))?;
             }
-            mv(&kept, &installed)?;
-        } else if !entry.had_old && plain_file(&installed) {
-            // A file the new version added.
-            mv(&installed, &new.join(&relative))?;
         }
+        // Said before the version set aside comes back: a second repair must not take its files for this swap's.
+        journal.untouched = true;
+        write_journal(root, journal)?;
     }
     // What this swap set aside is the rollback target of the update before it: give it back.
     let aside = aside_dir(root);
@@ -472,9 +541,20 @@ fn restore(root: &Path, journal: &Journal) -> Result<(), Error> {
         if present(&previous) {
             std::fs::remove_dir_all(&previous).map_err(|e| io(&previous, &e))?;
         }
+        stop_after(&mut done, renames)?;
         std::fs::rename(&aside, &previous).map_err(|e| io(&aside, &e))?;
     }
     Ok(())
+}
+
+/// A repair of an interrupted swap that is itself cut off after `renames` renames.
+#[cfg(test)]
+pub(crate) fn recover_until(root: &Path, renames: usize) {
+    if let Ok(Some(mut j)) = journal(root)
+        && j.state == State::Swapping
+    {
+        let _ = restore_steps(root, &mut j, renames);
+    }
 }
 
 /// Settle what an interrupted run left: a swap that was running is undone, so the install is entirely the old version.
@@ -491,7 +571,26 @@ pub fn recover(root: &Path) -> Result<Option<Journal>, Error> {
         return Ok(None);
     };
     if j.state == State::Swapping {
-        restore(root, &j)?;
+        restore(root, &mut j)?;
+        // If the journal of the update before this one was saved, put it back: the interrupted swap is
+        // undone, and the description of what `previous/` holds must survive it. Put it back only when it
+        // can be read; a damaged one (a power cut during its write) is set aside and never takes the place
+        // of a good journal, or every later update, rollback and start would fail on it.
+        let old = old_journal_file(root);
+        if present(&old) {
+            match read_journal(&old) {
+                Ok(Some(_)) => {
+                    std::fs::rename(&old, journal_file(root)).map_err(|e| io(&old, &e))?;
+                    return journal(root);
+                }
+                Ok(None) => {}
+                Err(_) => {
+                    let damaged = damaged_journal_file(root);
+                    let _ = std::fs::remove_file(&damaged);
+                    let _ = std::fs::rename(&old, &damaged);
+                }
+            }
+        }
         j.state = State::RolledBack;
         write_journal(root, &j)?;
     }
@@ -528,8 +627,9 @@ pub fn rollback(root: &Path) -> Result<Journal, Error> {
     }
     // Journal first, so a crash in the middle is repaired by `recover` to the old version.
     j.state = State::Swapping;
+    j.untouched = false;
     write_journal(root, &j)?;
-    restore(root, &j)?;
+    restore(root, &mut j)?;
     j.state = State::RolledBack;
     write_journal(root, &j)?;
     Ok(j)
@@ -963,5 +1063,116 @@ mod tests {
             std::fs::read_to_string(kept.join("raul")).unwrap(),
             "raul 1"
         );
+    }
+
+    #[test]
+    fn a_power_cut_after_the_journal_write_keeps_the_way_back() {
+        // A first update (1 -> 2) is finished; a second (2 -> 3) is cut after its journal is
+        // written and before `previous` is set aside. Recovery must put the first update's journal
+        // back, so `rollback` still goes to 1.
+        let t = install();
+        apply(t.path(), &names(), "1.0.0", "2.0.0").unwrap();
+        confirm(t.path()).unwrap();
+        let new = staging_dir(t.path());
+        write_file(&new, "raul", b"raul 3");
+        write_file(&new, "components/ttwright-rs/bin/ttwright", b"tool 3");
+        write_file(&new, "NEW-IN-2", b"added 3");
+        // Stop after the journal write, before the rename of `previous` to `aside`.
+        let _ = apply_until(t.path(), &names(), &[], "2.0.0", "3.0.0", 0);
+        let j = recover(t.path()).unwrap().unwrap();
+        assert_eq!(
+            (j.state, j.from.as_str(), j.to.as_str()),
+            (State::Confirmed, "1.0.0", "2.0.0"),
+            "the journal of the first update is back"
+        );
+        assert_eq!(read(&t, "raul").as_deref(), Some("raul 2"));
+        // The way back to 1 still works.
+        rollback(t.path()).unwrap();
+        all_old(&t);
+    }
+
+    /// An install where a first update (1 -> 2) finished and confirmed, and a second (2 -> 3) was cut after
+    /// `renames` renames: the journal says `swapping` and the first update's journal was saved beside it.
+    fn cut_second_update(renames: usize) -> TempDir {
+        let t = install();
+        apply(t.path(), &names(), "1.0.0", "2.0.0").unwrap();
+        confirm(t.path()).unwrap();
+        let new = staging_dir(t.path());
+        write_file(&new, "raul", b"raul 3");
+        write_file(&new, "components/ttwright-rs/bin/ttwright", b"tool 3");
+        write_file(&new, "NEW-IN-2", b"added 3");
+        let _ = apply_until(t.path(), &names(), &[], "2.0.0", "3.0.0", renames);
+        t
+    }
+
+    /// What a damaged saved journal leaves: the interrupted swap is undone, the good journal is not
+    /// replaced, the damaged one is set aside, and later updates and rollbacks work.
+    fn damaged_saved_journal_is_set_aside(t: &TempDir, bytes: &[u8]) {
+        std::fs::write(old_journal_file(t.path()), bytes).unwrap();
+        let j = recover(t.path()).unwrap().unwrap();
+        assert_eq!(j.state, State::RolledBack, "the interrupted swap is undone");
+        assert!(journal(t.path()).is_ok(), "the good journal still reads");
+        assert!(
+            !old_journal_file(t.path()).exists(),
+            "the damaged one is not kept as the saved journal"
+        );
+        assert_eq!(
+            std::fs::read(damaged_journal_file(t.path())).unwrap(),
+            bytes,
+            "the damaged one is set aside under its own name"
+        );
+        assert_eq!(read(t, "raul").as_deref(), Some("raul 2"));
+    }
+
+    #[test]
+    fn a_saved_journal_cut_in_the_middle_of_its_write_never_replaces_a_good_one() {
+        let t = cut_second_update(0);
+        // What a power cut during the write leaves on disk: half a file.
+        damaged_saved_journal_is_set_aside(&t, b"{\"state\":\"confirmed\",\"from\":\"1.0.0\"");
+        // Every later command works: an update and a rollback run after the repair.
+        let new = staging_dir(t.path());
+        write_file(&new, "raul", b"raul 3");
+        write_file(&new, "components/ttwright-rs/bin/ttwright", b"tool 3");
+        write_file(&new, "NEW-IN-2", b"added 3");
+        apply(t.path(), &names(), "2.0.0", "3.0.0").unwrap();
+        rollback(t.path()).unwrap();
+        assert_eq!(read(&t, "raul").as_deref(), Some("raul 2"));
+    }
+
+    #[test]
+    fn an_empty_saved_journal_never_replaces_a_good_one() {
+        let t = cut_second_update(0);
+        damaged_saved_journal_is_set_aside(&t, b"");
+    }
+
+    #[test]
+    fn a_damaged_saved_journal_never_replaces_a_good_one() {
+        let t = cut_second_update(0);
+        // Not even UTF-8, let alone a journal.
+        damaged_saved_journal_is_set_aside(&t, &[0xff, 0xfe, b'{', 0x00]);
+    }
+
+    #[test]
+    fn a_saved_journal_that_stayed_from_an_update_that_ended_well_is_put_back() {
+        // The first update (1 -> 2) ended well; the second (2 -> 3) is cut in the middle of its renames.
+        // Its saved journal is whole, so recovery puts it back and the way back to 1 works.
+        let t = cut_second_update(3);
+        let j = recover(t.path()).unwrap().unwrap();
+        assert_eq!(
+            (j.state, j.from.as_str(), j.to.as_str()),
+            (State::Confirmed, "1.0.0", "2.0.0"),
+            "the journal of the first update is back"
+        );
+        assert!(
+            !old_journal_file(t.path()).exists(),
+            "it was put back, not kept"
+        );
+        assert!(
+            !damaged_journal_file(t.path()).exists(),
+            "a whole one is not set aside"
+        );
+        assert_eq!(read(&t, "raul").as_deref(), Some("raul 2"));
+        rollback(t.path()).unwrap();
+        all_old(&t);
     }
 }

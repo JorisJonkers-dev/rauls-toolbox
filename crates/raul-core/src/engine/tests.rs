@@ -9,7 +9,7 @@ fn the_programs_of_the_engines_are_found_under_the_data_folder() {
     let at = nvengine_program(data);
     assert!(at.starts_with(data.join("engines")), "{}", at.display());
     assert_eq!(nv_rs_program(data), Ok(None));
-    let store = data.join("engine");
+    let store = store(data, Product::NvRs);
     let pointer = Pointer {
         active: Some("1.2.0".to_owned()),
         ..Pointer::default()
@@ -17,10 +17,10 @@ fn the_programs_of_the_engines_are_found_under_the_data_folder() {
     write_pointer(&store, &pointer).unwrap();
     assert_eq!(nv_rs_program(data), Ok(None), "the version is gone");
     fs::create_dir_all(store.join("1.2.0")).unwrap();
-    fs::write(store.join("1.2.0").join(PROGRAM), b"x").unwrap();
+    fs::write(store.join("1.2.0").join(Product::NvRs.program()), b"x").unwrap();
     assert_eq!(
         nv_rs_program(data),
-        Ok(Some(store.join("1.2.0").join(PROGRAM)))
+        Ok(Some(store.join("1.2.0").join(Product::NvRs.program())))
     );
     fs::write(store.join(POINTER_FILE), "{").unwrap();
     assert!(nv_rs_program(data).is_err());
@@ -32,21 +32,44 @@ use std::cell::RefCell;
 use std::collections::BTreeMap;
 
 const SYSTEM: &str = "linux";
+const PRODUCT: Product = Product::NvEngine;
 
+/// The download address of `name` in the release tagged `tag` of `product`, as [`verify::address_of`] pins it.
+fn url(product: Product, tag: &str, name: &str) -> String {
+    verify::address_of(product.repo(), tag, name)
+}
+
+/// A release list of `JorisJonkers-dev/rauls-toolbox`: nvengine releases beside raul releases, which are skipped.
 const LIST: &str = r#"[
-  {"tag_name":"v0.28.0","draft":false,"html_url":"https://example.invalid/r/0.28.0","assets":[
-    {"name":"nv-rs-linux-x86_64-dev.tar.gz","browser_download_url":"https://example.invalid/a28dev.tgz"},
-    {"name":"SHA256SUMS","browser_download_url":"https://example.invalid/s28"}]},
-  {"tag_name":"v0.27.0","draft":false,"html_url":"https://example.invalid/r/0.27.0","assets":[
-    {"name":"nv-rs-linux-x86_64.tar.gz","browser_download_url":"https://example.invalid/a27.tgz"},
-    {"name":"SHA256SUMS-linux","browser_download_url":"https://example.invalid/s27"}]},
-  {"tag_name":"v0.26.0","draft":true,"html_url":"","assets":[]},
+  {"tag_name":"nvengine-v0.28.0","draft":false,"html_url":"https://example.invalid/r/0.28.0","assets":[
+    {"name":"nvengine-0.28.0-linux-x86_64-dev.tar.gz","browser_download_url":"https://github.com/JorisJonkers-dev/rauls-toolbox/releases/download/nvengine-v0.28.0/nvengine-0.28.0-linux-x86_64-dev.tar.gz"},
+    {"name":"SHA256SUMS-linux","browser_download_url":"https://github.com/JorisJonkers-dev/rauls-toolbox/releases/download/nvengine-v0.28.0/SHA256SUMS-linux"}]},
+  {"tag_name":"raul-v0.29.0","draft":false,"html_url":"https://example.invalid/r/raul29","assets":[
+    {"name":"raul-0.29.0-linux-x86_64.tar.gz","browser_download_url":"https://github.com/JorisJonkers-dev/rauls-toolbox/releases/download/raul-v0.29.0/raul-0.29.0-linux-x86_64.tar.gz"},
+    {"name":"SHA256SUMS-linux","browser_download_url":"https://github.com/JorisJonkers-dev/rauls-toolbox/releases/download/raul-v0.29.0/SHA256SUMS-linux"}]},
+  {"tag_name":"nvengine-v0.27.0","draft":false,"html_url":"https://example.invalid/r/0.27.0","assets":[
+    {"name":"nvengine-0.27.0-linux-x86_64.tar.gz","browser_download_url":"https://github.com/JorisJonkers-dev/rauls-toolbox/releases/download/nvengine-v0.27.0/nvengine-0.27.0-linux-x86_64.tar.gz"},
+    {"name":"SHA256SUMS-linux","browser_download_url":"https://github.com/JorisJonkers-dev/rauls-toolbox/releases/download/nvengine-v0.27.0/SHA256SUMS-linux"}]},
+  {"tag_name":"nvengine-v0.26.0","draft":true,"html_url":"","assets":[]},
   {"tag_name":"nightly","draft":false,"html_url":"","assets":[]}
+]"#;
+
+/// The same list as nv-rs reads it: only its own `v<version>` tags count.
+const LIST_NVRS: &str = r#"[
+  {"tag_name":"v0.28.0","draft":false,"html_url":"https://example.invalid/r/0.28.0","assets":[
+    {"name":"nv-rs-linux-x86_64-dev.tar.gz","browser_download_url":"https://github.com/JorisJonkers-dev/nv-rs/releases/download/v0.28.0/nv-rs-linux-x86_64-dev.tar.gz"},
+    {"name":"SHA256SUMS","browser_download_url":"https://github.com/JorisJonkers-dev/nv-rs/releases/download/v0.28.0/SHA256SUMS"}]},
+  {"tag_name":"v0.27.0","draft":false,"html_url":"https://example.invalid/r/0.27.0","assets":[
+    {"name":"nv-rs-linux-x86_64.tar.gz","browser_download_url":"https://github.com/JorisJonkers-dev/nv-rs/releases/download/v0.27.0/nv-rs-linux-x86_64.tar.gz"},
+    {"name":"SHA256SUMS-linux","browser_download_url":"https://github.com/JorisJonkers-dev/nv-rs/releases/download/v0.27.0/SHA256SUMS-linux"}]},
+  {"tag_name":"nvengine-v0.29.0","draft":false,"html_url":"https://example.invalid/r/eng","assets":[
+    {"name":"nvengine-0.29.0-linux-x86_64.tar.gz","browser_download_url":"https://github.com/JorisJonkers-dev/rauls-toolbox/releases/download/nvengine-v0.29.0/nvengine-0.29.0-linux-x86_64.tar.gz"},
+    {"name":"SHA256SUMS-linux","browser_download_url":"https://github.com/JorisJonkers-dev/rauls-toolbox/releases/download/nvengine-v0.29.0/SHA256SUMS-linux"}]}
 ]"#;
 
 fn describe_json(version: &str, caps: &str) -> String {
     format!(
-        r#"{{"contract":"raul-engine","contract_majors":[1],"engine":{{"name":"nv-rs","version":"{version}","kind":"release","channels":["stable","rolling"],"target":"x86_64-unknown-linux-gnu","release_notes":["Tells when the LOD is out of date"],"future":1}},"capabilities":{caps},"unknown":true}}"#
+        r#"{{"contract":"raul-engine","contract_majors":[1],"engine":{{"name":"nvengine","version":"{version}","kind":"release","channels":["stable","rolling"],"target":"x86_64-unknown-linux-gnu","release_notes":["Tells when the LOD is out of date"],"future":1}},"capabilities":{caps},"unknown":true}}"#
     )
 }
 
@@ -55,14 +78,49 @@ fn good_describe(version: &str) -> Describe {
 }
 
 #[test]
-fn candidates_are_newest_first_for_the_system_and_skip_drafts_and_non_versions() {
-    let all = candidates(LIST, "linux").unwrap();
+fn candidates_are_newest_first_for_the_system_and_skip_drafts_non_versions_and_other_products() {
+    let all = candidates(LIST, "linux", PRODUCT).unwrap();
     let versions: Vec<&str> = all.iter().map(|c| c.version.as_str()).collect();
-    assert_eq!(versions, ["0.28.0", "0.27.0"]);
+    assert_eq!(
+        versions,
+        ["0.28.0", "0.27.0"],
+        "the raul release is skipped"
+    );
     assert_eq!(all[0].kind, Kind::Dev);
     assert_eq!(all[1].kind, Kind::Release);
-    assert_eq!(all[1].sums_url, "https://example.invalid/s27");
-    assert_eq!(candidates(LIST, "windows").unwrap(), Vec::new());
+    assert_eq!(
+        all[1].sums_url,
+        url(PRODUCT, "nvengine-v0.27.0", "SHA256SUMS-linux")
+    );
+    assert_eq!(candidates(LIST, "windows", PRODUCT).unwrap(), Vec::new());
+}
+
+#[test]
+fn a_release_with_a_file_at_another_address_is_skipped() {
+    let wrong = LIST.replace(
+        "https://github.com/JorisJonkers-dev/rauls-toolbox/releases/download/nvengine-v0.27.0/nvengine-0.27.0-linux-x86_64.tar.gz",
+        "https://evil.example/nvengine-0.27.0-linux-x86_64.tar.gz",
+    );
+    let all = candidates(&wrong, "linux", PRODUCT).unwrap();
+    let versions: Vec<&str> = all.iter().map(|c| c.version.as_str()).collect();
+    assert_eq!(
+        versions,
+        ["0.28.0"],
+        "the release with the wrong address is skipped"
+    );
+}
+
+#[test]
+fn nv_rs_reads_only_its_own_tags() {
+    let all = candidates(LIST_NVRS, "linux", Product::NvRs).unwrap();
+    let versions: Vec<&str> = all.iter().map(|c| c.version.as_str()).collect();
+    assert_eq!(
+        versions,
+        ["0.28.0", "0.27.0"],
+        "the nvengine release is skipped"
+    );
+    assert_eq!(all[0].kind, Kind::Dev);
+    assert_eq!(all[1].kind, Kind::Release);
 }
 
 #[test]
@@ -81,22 +139,25 @@ fn the_manifest_notes_are_read_and_a_manifest_without_them_has_none() {
             .contains("engine release manifest")
     );
     let with = r#"[{"tag_name":"v0.27.0","draft":false,"html_url":"","assets":[
-        {"name":"nv-rs-linux-x86_64.tar.gz","browser_download_url":"https://example.invalid/a"},
-        {"name":"SHA256SUMS","browser_download_url":"https://example.invalid/s"},
-        {"name":"release-manifest.json","browser_download_url":"https://example.invalid/m"}]}]"#;
+        {"name":"nv-rs-linux-x86_64.tar.gz","browser_download_url":"https://github.com/JorisJonkers-dev/nv-rs/releases/download/v0.27.0/nv-rs-linux-x86_64.tar.gz"},
+        {"name":"SHA256SUMS","browser_download_url":"https://github.com/JorisJonkers-dev/nv-rs/releases/download/v0.27.0/SHA256SUMS"},
+        {"name":"release-manifest.json","browser_download_url":"https://github.com/JorisJonkers-dev/nv-rs/releases/download/v0.27.0/release-manifest.json"}]}]"#;
     assert_eq!(
-        candidates(with, "linux").unwrap()[0]
+        candidates(with, "linux", Product::NvRs).unwrap()[0]
             .manifest_url
             .as_deref(),
-        Some("https://example.invalid/m")
+        Some(url(Product::NvRs, "v0.27.0", "release-manifest.json").as_str())
     );
-    assert_eq!(candidates(LIST, "linux").unwrap()[0].manifest_url, None);
+    assert_eq!(
+        candidates(LIST, "linux", PRODUCT).unwrap()[0].manifest_url,
+        None
+    );
 }
 
 #[test]
 fn a_list_that_is_not_json_is_refused() {
     assert!(
-        candidates("{", "linux")
+        candidates("{", "linux", PRODUCT)
             .unwrap_err()
             .contains("engine release list")
     );
@@ -104,7 +165,7 @@ fn a_list_that_is_not_json_is_refused() {
 
 #[test]
 fn stable_offers_only_a_tested_release_and_rolling_the_newest() {
-    let all = candidates(LIST, "linux").unwrap();
+    let all = candidates(LIST, "linux", PRODUCT).unwrap();
     assert_eq!(
         offered(&all, Channel::Stable, &["0.27.0"]).unwrap().version,
         "0.27.0"
@@ -269,16 +330,41 @@ impl Probe for FakeProbe {
     }
 }
 
-/// A tar.gz that holds the program at its top.
-fn archive(program_body: &[u8]) -> Vec<u8> {
+/// A tar.gz as the release of `product` holds it. The one of nvengine has one folder, made by the packaging scripts,
+/// with the program, its texts and the list of its files; the one of nv-rs has the program at its top.
+fn archive(program_body: &[u8], product: Product) -> Vec<u8> {
     let mut builder = tar::Builder::new(Vec::new());
-    let mut header = tar::Header::new_gnu();
-    header.set_size(program_body.len() as u64);
-    header.set_mode(0o755);
-    header.set_cksum();
-    builder
-        .append_data(&mut header, PROGRAM, program_body)
-        .unwrap();
+    let mut add = |name: &str, body: &[u8], mode: u32| {
+        let mut header = tar::Header::new_gnu();
+        header.set_size(body.len() as u64);
+        header.set_mode(mode);
+        header.set_cksum();
+        builder.append_data(&mut header, name, body).unwrap();
+    };
+    match product {
+        Product::NvRs => add(product.program(), program_body, 0o755),
+        Product::NvEngine => {
+            use std::fmt::Write as _;
+            let top = "nvengine-0.27.0-linux-x86_64";
+            let mut list = String::new();
+            for (name, body) in [
+                ("LICENSE.txt", &b"licence"[..]),
+                ("OWNERSHIP.md", b"ownership"),
+                ("README.txt", b"read me"),
+                ("THIRD-PARTY.txt", b"others"),
+                ("install.sh", b"#!/bin/sh\n"),
+                ("nvengine", program_body),
+            ] {
+                add(&format!("{top}/{name}"), body, 0o755);
+                let _ = writeln!(list, "{}  {name}", sha(body));
+            }
+            add(
+                &format!("{top}/INSTALLED-FILES.sha256"),
+                list.as_bytes(),
+                0o644,
+            );
+        }
+    }
     let tar_bytes = builder.into_inner().unwrap();
     let mut enc = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
     std::io::Write::write_all(&mut enc, &tar_bytes).unwrap();
@@ -298,10 +384,17 @@ fn sha(bytes: &[u8]) -> String {
 
 fn net_with(archive_bytes: Vec<u8>, sums_text: String) -> FakeNet {
     let files = BTreeMap::from([
-        (RELEASES_URL.to_owned(), LIST.into()),
-        ("https://example.invalid/a27.tgz".to_owned(), archive_bytes),
+        (PRODUCT.releases_url(), LIST.into()),
         (
-            "https://example.invalid/s27".to_owned(),
+            url(
+                PRODUCT,
+                "nvengine-v0.27.0",
+                "nvengine-0.27.0-linux-x86_64.tar.gz",
+            ),
+            archive_bytes,
+        ),
+        (
+            url(PRODUCT, "nvengine-v0.27.0", "SHA256SUMS-linux"),
             sums_text.into_bytes(),
         ),
     ]);
@@ -319,9 +412,19 @@ fn run_update(
     to: Option<&str>,
 ) -> Result<Installed, String> {
     let mut seen = Vec::new();
-    let r = update(root, net, probe, SYSTEM, tested, Some(root), to, &mut |p| {
-        seen.push(p.phase);
-    });
+    let r = update(
+        root,
+        net,
+        probe,
+        SYSTEM,
+        tested,
+        Some(root),
+        to,
+        &mut |p| {
+            seen.push(p.phase);
+        },
+        PRODUCT,
+    );
     assert!(seen.contains(&"download"));
     r
 }
@@ -329,8 +432,8 @@ fn run_update(
 #[test]
 fn update_installs_a_tested_release_checks_it_and_switches_to_it() {
     let dir = TempDir::new("engine");
-    let bytes = archive(b"#!/bin/sh\n");
-    let sums = format!("{}  nv-rs-linux-x86_64.tar.gz\n", sha(&bytes));
+    let bytes = archive(b"#!/bin/sh\n", PRODUCT);
+    let sums = format!("{}  nvengine-0.27.0-linux-x86_64.tar.gz\n", sha(&bytes));
     let net = net_with(bytes, sums);
     let probe = FakeProbe(Ok(good_describe("0.27.0")), Ok(()));
     // No pointer file: Stable, and the tested 0.27.0 release is the one offered.
@@ -342,7 +445,7 @@ fn update_installs_a_tested_release_checks_it_and_switches_to_it() {
         read_pointer(dir.path()).unwrap().active.as_deref(),
         Some("0.27.0")
     );
-    assert!(dir.path().join("0.27.0").join(PROGRAM).is_file());
+    assert!(dir.path().join("0.27.0").join(PRODUCT.program()).is_file());
     assert!(
         !dir.path().join(".staging-0.27.0").exists(),
         "the staging folder is removed"
@@ -358,10 +461,10 @@ fn update_installs_a_tested_release_checks_it_and_switches_to_it() {
 #[test]
 fn update_refuses_a_checksum_that_does_not_match_and_leaves_the_store_alone() {
     let dir = TempDir::new("engine");
-    let bytes = archive(b"program");
+    let bytes = archive(b"program", PRODUCT);
     let net = net_with(
         bytes,
-        format!("{}  nv-rs-linux-x86_64.tar.gz\n", "0".repeat(64)),
+        format!("{}  nvengine-0.27.0-linux-x86_64.tar.gz\n", "0".repeat(64)),
     );
     let probe = FakeProbe(Ok(good_describe("0.27.0")), Ok(()));
     let err = run_update(dir.path(), &net, &probe, &["0.27.0"], None).unwrap_err();
@@ -375,13 +478,18 @@ fn update_refuses_a_checksum_that_does_not_match_and_leaves_the_store_alone() {
 fn a_name_of_the_release_page_leads_no_file_out_of_the_folder() {
     let dir = TempDir::new("engine");
     let root = dir.path().join("store");
-    let bytes = archive(b"program");
+    let bytes = archive(b"program", PRODUCT);
     let mut net = net_with(
         bytes.clone(),
         format!("{}  ../../linux.tar.gz\n", sha(&bytes)),
     );
-    let list = LIST.replace("nv-rs-linux-x86_64.tar.gz", "../../linux.tar.gz");
-    net.files.insert(RELEASES_URL.to_owned(), list.into());
+    let list = LIST.replace("nvengine-0.27.0-linux-x86_64.tar.gz", "../../linux.tar.gz");
+    net.files.insert(PRODUCT.releases_url(), list.into());
+    // The pinned address of the renamed asset answers too.
+    net.files.insert(
+        url(PRODUCT, "nvengine-v0.27.0", "../../linux.tar.gz"),
+        bytes.clone(),
+    );
     let probe = FakeProbe(Ok(good_describe("0.27.0")), Ok(()));
     run_update(&root, &net, &probe, &["0.27.0"], None).unwrap();
     let names = |folder: &Path| {
@@ -408,8 +516,8 @@ fn a_channel_that_is_set_while_an_update_runs_is_kept() {
     }
     let dir = TempDir::new("engine");
     let root = dir.path();
-    let bytes = archive(b"program");
-    let sums = format!("{}  nv-rs-linux-x86_64.tar.gz\n", sha(&bytes));
+    let bytes = archive(b"program", PRODUCT);
+    let sums = format!("{}  nvengine-0.27.0-linux-x86_64.tar.gz\n", sha(&bytes));
     let net = net_with(bytes, sums);
     let probe = Sets(root, FakeProbe(Ok(good_describe("0.27.0")), Ok(())));
     let tested = &["0.27.0"];
@@ -422,6 +530,7 @@ fn a_channel_that_is_set_while_an_update_runs_is_kept() {
         Some(root),
         None,
         &mut |_| {},
+        PRODUCT,
     )
     .unwrap();
     assert_eq!(status(root).unwrap().channel, Channel::Rolling);
@@ -431,16 +540,19 @@ fn a_channel_that_is_set_while_an_update_runs_is_kept() {
 fn what_is_wanted_has_its_notes_and_an_error_has_its_kind() {
     let dir = TempDir::new("engine");
     let mut net = net_with(b"program".to_vec(), format!("{}  other\n", "0".repeat(64)));
-    let manifest = r#""assets":[{"name":"release-manifest.json","browser_download_url":"https://example.invalid/m27"},"#;
+    let manifest_url = url(PRODUCT, "nvengine-v0.27.0", "release-manifest.json");
+    let manifest = format!(
+        r#""assets":[{{"name":"release-manifest.json","browser_download_url":"{manifest_url}"}},"#
+    );
     let list = LIST.replace(r#"0.27.0","assets":["#, &format!("0.27.0\",{manifest}"));
-    net.files.insert(RELEASES_URL.to_owned(), list.into());
-    let ask = |net: &FakeNet, tested: &[&str]| wanted(dir.path(), net, SYSTEM, tested, None);
+    net.files.insert(PRODUCT.releases_url(), list.into());
+    let ask =
+        |net: &FakeNet, tested: &[&str]| wanted(dir.path(), net, SYSTEM, tested, None, PRODUCT);
     let chosen = ask(&net, &["0.27.0"]).unwrap();
     assert_eq!(chosen.version, "0.27.0");
     assert_eq!(notes(&net, &chosen), Vec::<String>::new(), "no manifest");
     let new = r#"{"release_notes":["Made up"]}"#;
-    net.files
-        .insert("https://example.invalid/m27".to_owned(), new.into());
+    net.files.insert(manifest_url, new.into());
     assert_eq!(notes(&net, &chosen), ["Made up"]);
     assert!(matches!(ask(&net, &[]), Err(UpdateError::NotOffered(_))));
     let root = dir.path();
@@ -456,19 +568,20 @@ fn what_is_wanted_has_its_notes_and_an_error_has_its_kind() {
             Some(root),
             None,
             &mut |_| {},
+            PRODUCT,
         )
     };
     let bad = get(&net).unwrap_err();
     assert!(matches!(bad, UpdateError::Bad(_)), "{bad:?}");
-    net.files.remove(RELEASES_URL);
+    net.files.remove(&PRODUCT.releases_url());
     assert!(matches!(get(&net), Err(UpdateError::Failed(_))));
 }
 
 #[test]
 fn update_refuses_an_engine_that_fails_the_describe_check() {
     let dir = TempDir::new("engine");
-    let bytes = archive(b"program");
-    let sums = format!("{}  nv-rs-linux-x86_64.tar.gz\n", sha(&bytes));
+    let bytes = archive(b"program", PRODUCT);
+    let sums = format!("{}  nvengine-0.27.0-linux-x86_64.tar.gz\n", sha(&bytes));
     let net = net_with(bytes, sums);
     let probe = FakeProbe(Ok(good_describe("0.99.0")), Ok(()));
     let err = run_update(dir.path(), &net, &probe, &["0.27.0"], None).unwrap_err();
@@ -513,8 +626,8 @@ fn an_empty_stable_channel_says_that_no_build_has_been_tested_and_that_rolling_e
 #[test]
 fn update_reports_a_probe_that_cannot_answer_and_a_release_list_it_cannot_read() {
     let dir = TempDir::new("engine");
-    let bytes = archive(b"program");
-    let sums = format!("{}  nv-rs-linux-x86_64.tar.gz\n", sha(&bytes));
+    let bytes = archive(b"program", PRODUCT);
+    let sums = format!("{}  nvengine-0.27.0-linux-x86_64.tar.gz\n", sha(&bytes));
     let net = net_with(bytes, sums);
     let probe = FakeProbe(
         Err("the engine did not describe itself: eof".into()),
@@ -539,22 +652,25 @@ fn update_reports_a_probe_that_cannot_answer_and_a_release_list_it_cannot_read()
 #[test]
 fn find_program_looks_only_at_the_top_of_the_archive() {
     let dir = TempDir::new("engine");
-    assert!(find_program(dir.path()).is_none());
+    assert!(find_program(dir.path(), PRODUCT).is_none());
     fs::create_dir_all(dir.path().join("inner")).unwrap();
-    fs::write(dir.path().join("inner").join(PROGRAM), "x").unwrap();
+    fs::write(dir.path().join("inner").join(PRODUCT.program()), "x").unwrap();
     assert!(
-        find_program(dir.path()).is_none(),
+        find_program(dir.path(), PRODUCT).is_none(),
         "a program one folder down is not the engine"
     );
-    fs::write(dir.path().join(PROGRAM), "x").unwrap();
-    assert_eq!(find_program(dir.path()), Some(dir.path().join(PROGRAM)));
+    fs::write(dir.path().join(PRODUCT.program()), "x").unwrap();
+    assert_eq!(
+        find_program(dir.path(), PRODUCT),
+        Some(dir.path().join(PRODUCT.program()))
+    );
 }
 
 const LIST_WINDOWS: &str = r#"[
-  {"tag_name":"v0.28.0","draft":false,"html_url":"https://example.invalid/r/w28","assets":[
-    {"name":"nv-rs-windows-x86_64-preview.zip","browser_download_url":"https://example.invalid/w28.zip"},
-    {"name":"nv-rs-windows-x64-setup.exe","browser_download_url":"https://example.invalid/w28.exe"},
-    {"name":"SHA256SUMS-windows","browser_download_url":"https://example.invalid/sw28"}]}
+  {"tag_name":"nvengine-v0.28.0","draft":false,"html_url":"https://example.invalid/r/w28","assets":[
+    {"name":"nvengine-0.28.0-windows-x86_64-preview.zip","browser_download_url":"https://github.com/JorisJonkers-dev/rauls-toolbox/releases/download/nvengine-v0.28.0/nvengine-0.28.0-windows-x86_64-preview.zip"},
+    {"name":"nvengine-0.28.0-windows-x86_64.exe","browser_download_url":"https://github.com/JorisJonkers-dev/rauls-toolbox/releases/download/nvengine-v0.28.0/nvengine-0.28.0-windows-x86_64.exe"},
+    {"name":"SHA256SUMS-windows","browser_download_url":"https://github.com/JorisJonkers-dev/rauls-toolbox/releases/download/nvengine-v0.28.0/SHA256SUMS-windows"}]}
 ]"#;
 
 /// A zip that holds `entries` (name and body) as they are, so a test can give it a path that leaves the folder.
@@ -572,10 +688,17 @@ fn zip_archive(entries: &[(&str, &[u8])]) -> Vec<u8> {
 fn windows_net(archive_bytes: Vec<u8>, sums_text: String) -> FakeNet {
     FakeNet {
         files: BTreeMap::from([
-            (RELEASES_URL.to_owned(), LIST_WINDOWS.into()),
-            ("https://example.invalid/w28.zip".to_owned(), archive_bytes),
+            (PRODUCT.releases_url(), LIST_WINDOWS.into()),
             (
-                "https://example.invalid/sw28".to_owned(),
+                url(
+                    PRODUCT,
+                    "nvengine-v0.28.0",
+                    "nvengine-0.28.0-windows-x86_64-preview.zip",
+                ),
+                archive_bytes,
+            ),
+            (
+                url(PRODUCT, "nvengine-v0.28.0", "SHA256SUMS-windows"),
                 sums_text.into_bytes(),
             ),
         ]),
@@ -585,11 +708,17 @@ fn windows_net(archive_bytes: Vec<u8>, sums_text: String) -> FakeNet {
 
 #[test]
 fn a_windows_system_is_offered_its_zip_archive_with_its_kind() {
-    let all = candidates(LIST_WINDOWS, "windows").unwrap();
+    let all = candidates(LIST_WINDOWS, "windows", PRODUCT).unwrap();
     assert_eq!(all.len(), 1);
-    assert_eq!(all[0].archive_name, "nv-rs-windows-x86_64-preview.zip");
+    assert_eq!(
+        all[0].archive_name,
+        "nvengine-0.28.0-windows-x86_64-preview.zip"
+    );
     assert_eq!(all[0].kind, Kind::Preview);
-    assert_eq!(all[0].sums_url, "https://example.invalid/sw28");
+    assert_eq!(
+        all[0].sums_url,
+        url(PRODUCT, "nvengine-v0.28.0", "SHA256SUMS-windows")
+    );
     assert_eq!(
         offered(&all, Channel::Stable, &["0.28.0"]),
         None,
@@ -600,8 +729,11 @@ fn a_windows_system_is_offered_its_zip_archive_with_its_kind() {
 #[test]
 fn update_unpacks_a_windows_zip_and_the_program_runs_from_it() {
     let dir = TempDir::new("engine");
-    let bytes = zip_archive(&[("nv-rs-engine.exe", b"exe body")]);
-    let sums = format!("{}  nv-rs-windows-x86_64-preview.zip\n", sha(&bytes));
+    let bytes = zip_archive(&[("nvengine-0.28.0-windows-x86_64/nvengine.exe", b"exe body")]);
+    let sums = format!(
+        "{}  nvengine-0.28.0-windows-x86_64-preview.zip\n",
+        sha(&bytes)
+    );
     let net = windows_net(bytes, sums);
     let probe = FakeProbe(Ok(good_describe("0.28.0")), Ok(()));
     let got = update(
@@ -613,10 +745,11 @@ fn update_unpacks_a_windows_zip_and_the_program_runs_from_it() {
         Some(dir.path()),
         Some("0.28.0"),
         &mut |_| {},
+        PRODUCT,
     )
     .unwrap();
     assert_eq!(got.active, "0.28.0");
-    assert!(dir.path().join("0.28.0").join("nv-rs-engine.exe").is_file());
+    assert!(dir.path().join("0.28.0").join("nvengine.exe").is_file());
     assert!(!dir.path().join(".staging-0.28.0").exists());
 }
 
@@ -624,7 +757,10 @@ fn update_unpacks_a_windows_zip_and_the_program_runs_from_it() {
 fn a_zip_with_a_path_that_leaves_the_folder_is_refused_and_nothing_is_kept() {
     let dir = TempDir::new("engine");
     let bytes = zip_archive(&[("../escape.exe", b"x")]);
-    let sums = format!("{}  nv-rs-windows-x86_64-preview.zip\n", sha(&bytes));
+    let sums = format!(
+        "{}  nvengine-0.28.0-windows-x86_64-preview.zip\n",
+        sha(&bytes)
+    );
     let net = windows_net(bytes, sums);
     let probe = FakeProbe(Ok(good_describe("0.28.0")), Ok(()));
     let err = update(
@@ -636,6 +772,7 @@ fn a_zip_with_a_path_that_leaves_the_folder_is_refused_and_nothing_is_kept() {
         Some(dir.path()),
         Some("0.28.0"),
         &mut |_| {},
+        PRODUCT,
     )
     .unwrap_err();
     assert!(err.contains("not allowed"), "{err}");
@@ -653,8 +790,8 @@ fn a_failed_engine_check_keeps_the_previous_engine_and_says_why() {
         previous: None,
     };
     write_pointer(dir.path(), &previous).unwrap();
-    let bytes = archive(b"program");
-    let sums = format!("{}  nv-rs-linux-x86_64.tar.gz\n", sha(&bytes));
+    let bytes = archive(b"program", PRODUCT);
+    let sums = format!("{}  nvengine-0.27.0-linux-x86_64.tar.gz\n", sha(&bytes));
     let net = net_with(bytes, sums);
     let probe = FakeProbe(
         Ok(good_describe("0.27.0")),
@@ -670,7 +807,7 @@ fn a_failed_engine_check_keeps_the_previous_engine_and_says_why() {
 fn an_engine_already_installed_is_checked_before_it_becomes_the_active_one() {
     let dir = TempDir::new("engine");
     fs::create_dir_all(dir.path().join("0.27.0")).unwrap();
-    fs::write(dir.path().join("0.27.0").join(PROGRAM), "x").unwrap();
+    fs::write(dir.path().join("0.27.0").join(PRODUCT.program()), "x").unwrap();
     let net = net_with(Vec::new(), String::new());
     let probe = FakeProbe(
         Ok(good_describe("0.27.0")),
@@ -699,6 +836,7 @@ fn an_update_needs_an_instance_to_check_against_and_downloads_nothing_without_on
         None,
         None,
         &mut |_| {},
+        PRODUCT,
     )
     .unwrap_err();
     assert!(err.contains("`raul instance init`"), "{err}");
@@ -719,10 +857,10 @@ fn the_status_names_the_engine_built_in_with_its_real_version() {
 #[test]
 fn find_program_takes_the_windows_program_name_too() {
     let dir = TempDir::new("engine");
-    fs::write(dir.path().join("nv-rs-engine.exe"), "x").unwrap();
+    fs::write(dir.path().join("nvengine.exe"), "x").unwrap();
     assert_eq!(
-        find_program(dir.path()),
-        Some(dir.path().join("nv-rs-engine.exe"))
+        find_program(dir.path(), PRODUCT),
+        Some(dir.path().join("nvengine.exe"))
     );
 }
 
@@ -731,7 +869,7 @@ fn script(dir: &Path, name: &str, body: &str) -> PathBuf {
     use std::os::unix::fs::PermissionsExt;
     let folder = dir.join(name);
     fs::create_dir_all(&folder).unwrap();
-    let path = folder.join(PROGRAM);
+    let path = folder.join(PRODUCT.program());
     fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
     fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
     path
@@ -777,4 +915,95 @@ fn the_program_describes_itself_through_the_same_call_shape() {
     let described = Program.describe(&path).unwrap();
     assert_eq!(described.engine.version, "0.27.0");
     assert!(compatible(&described).is_ok());
+}
+
+/// A full page of the shared release list that holds releases of Raul only.
+fn page_of_raul() -> String {
+    let releases: Vec<serde_json::Value> = (0..crate::selfupdate::fetch::PER_PAGE)
+        .map(|i| serde_json::json!({"tag_name": format!("raul-v1.{i}.0")}))
+        .collect();
+    serde_json::to_string(&releases).unwrap()
+}
+
+#[test]
+fn a_release_of_the_engine_is_looked_for_page_by_page_and_no_further() {
+    let second = format!("{}&page=2", PRODUCT.releases_url());
+    let net = FakeNet {
+        files: BTreeMap::from([
+            (PRODUCT.releases_url(), page_of_raul().into_bytes()),
+            (second.clone(), LIST.into()),
+        ]),
+        asked: RefCell::new(Vec::new()),
+    };
+    let found = newest(&net, SYSTEM, None, PRODUCT).unwrap();
+    assert_eq!(found.version, "0.27.0", "the dev build is not for players");
+    assert_eq!(*net.asked.borrow(), [PRODUCT.releases_url(), second]);
+}
+
+#[test]
+fn a_release_whose_files_lie_elsewhere_is_said_to_be_found_and_not_used() {
+    // The release of 0.27.0 has its files at another address than the release's own, so it is skipped; the
+    // dev build of 0.28.0 is not for players.
+    let wrong = LIST.replace(
+        "https://github.com/JorisJonkers-dev/rauls-toolbox/releases/download/nvengine-v0.27.0/",
+        "https://evil.example/",
+    );
+    let net = |list: &str| FakeNet {
+        files: BTreeMap::from([(PRODUCT.releases_url(), list.as_bytes().to_vec())]),
+        asked: RefCell::new(Vec::new()),
+    };
+    let said = newest(&net(&wrong), SYSTEM, None, PRODUCT)
+        .unwrap_err()
+        .to_string();
+    assert!(
+        said.contains(
+            "a release of the engine was found whose files do not lie where they belong, and it is not used"
+        ),
+        "{said}"
+    );
+    assert!(
+        !said.contains("no release of the engine is published"),
+        "{said}"
+    );
+    let said = newest(&net(&wrong), SYSTEM, Some("0.27.0"), PRODUCT)
+        .unwrap_err()
+        .to_string();
+    assert!(said.contains("engine 0.27.0 is not offered"), "{said}");
+    assert!(said.contains("do not lie where they belong"), "{said}");
+    // When no release was skipped, the old words stay.
+    assert_eq!(
+        newest(&net("[]"), SYSTEM, None, PRODUCT).unwrap_err(),
+        UpdateError::NotOffered("no release of the engine is published for this system".to_owned())
+    );
+    assert_eq!(
+        newest(&net("[]"), SYSTEM, Some("0.27.0"), PRODUCT).unwrap_err(),
+        UpdateError::NotOffered("engine 0.27.0 is not published for this system".to_owned())
+    );
+}
+
+#[test]
+fn a_release_is_installed_without_a_channel_when_the_program_says_its_version() {
+    let dir = TempDir::new("engine-release");
+    let bytes = archive(b"#!/bin/sh\n", PRODUCT);
+    let sums = format!("{}  nvengine-0.27.0-linux-x86_64.tar.gz\n", sha(&bytes));
+    let net = net_with(bytes, sums);
+    let install = |says: &str| {
+        install_release(
+            dir.path(),
+            &net,
+            SYSTEM,
+            None,
+            &|_| Ok(says.to_owned()),
+            &mut |_| {},
+            PRODUCT,
+        )
+    };
+    let wrong = install("0.1.0").unwrap_err();
+    assert!(matches!(wrong, UpdateError::Bad(_)), "{wrong}");
+    assert_eq!(installed(dir.path()), Vec::<String>::new());
+    assert_eq!(read_pointer(dir.path()).unwrap().active, None);
+    let got = install("0.27.0").unwrap();
+    assert_eq!((got.active.as_str(), got.reused), ("0.27.0", false));
+    assert!(dir.path().join("0.27.0").join(PRODUCT.program()).is_file());
+    assert!(install("0.27.0").unwrap().reused);
 }

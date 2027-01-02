@@ -2,7 +2,8 @@
 
 //! The versions of nv-rs on this machine: which one runs, which one is kept to go back to, and which releases an
 //! update takes. Every Instance that is played with nv-rs uses the same one. The store and its rules are in
-//! `raul_core::engine`; this is what the person asks and is told.
+//! `raul_core::engine`; this is what the person asks and is told. `engine install` also gets nvengine, which has no
+//! channel and no check of an Instance yet.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -15,7 +16,7 @@ use raul_job::{ChangingEntry, Face, Faces, Job, JobSpec, Planned, SpecError};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::{EngineName, chosen};
+use super::{EngineName, ask, chosen};
 use crate::env::Env;
 use crate::family::Family;
 use crate::instance::clean;
@@ -29,7 +30,7 @@ pub(super) const PERSON: Faces = Faces::only(Face::Cli).with(Face::Window);
 const OUT_OF_DATE: &str = "the plan is out of date: the versions of nv-rs on this machine changed since it was made. \
                            Nothing was done; make the plan again";
 
-/// Where the releases of nv-rs come from, for this build.
+/// Where the releases of the engine come from, for this build.
 #[derive(Clone)]
 pub(super) struct Releases {
     /// Whether this build was made from a checkout. It is offered none.
@@ -40,6 +41,8 @@ pub(super) struct Releases {
     pub tested: &'static [&'static str],
     /// Asks a version what it is, and lets it check an Instance.
     pub probe: Arc<dyn Probe + Send + Sync>,
+    /// The engine product whose releases are read. nv-rs stays the one the commands manage, as before.
+    pub product: engine::Product,
 }
 
 impl Releases {
@@ -50,6 +53,7 @@ impl Releases {
             system: engine::system_marker(),
             tested: engine::TESTED,
             probe: Arc::new(engine::Program),
+            product: engine::Product::NvRs,
         }
     }
 }
@@ -122,7 +126,8 @@ pub struct EngineOffer {
     pub version: String,
     /// What it is.
     pub build: EngineBuild,
-    /// What is new in it, one line for each change.
+    /// What is new in it, one line for each change, from the manifest of the nv-rs release. Only nv-rs is offered
+    /// here; `engine install` of nvengine shows no notes yet.
     pub notes: Vec<String>,
 }
 
@@ -228,12 +233,12 @@ struct Wanted {
     players: Vec<String>,
 }
 
-/// The folder of the versions.
+/// The folder of the versions. The commands of this file manage nv-rs, as before.
 fn store(env: &Env) -> Result<PathBuf, Failure> {
     let data = env.data.as_ref().ok_or_else(|| {
         Failure::refused("this machine has no folder where Raul keeps the engines")
     })?;
-    Ok(engine::store(data))
+    Ok(engine::store(data, engine::Product::NvRs))
 }
 
 fn state(env: &Env) -> Result<Status, Failure> {
@@ -320,6 +325,7 @@ pub(super) fn versions(
                 releases.system,
                 releases.tested,
                 None,
+                releases.product,
             );
             match wanted {
                 Ok(candidate) => (
@@ -585,6 +591,7 @@ fn update(env: &Env, releases: &Releases) -> Result<Arc<dyn Job>, SpecError> {
                 releases.system,
                 releases.tested,
                 to,
+                releases.product,
             )
             .map_err(|error| failure(&error))?;
             let wanted = Wanted {
@@ -626,12 +633,160 @@ fn update(env: &Env, releases: &Releases) -> Result<Arc<dyn Job>, SpecError> {
                 Some(&instance.folder),
                 Some(&wanted.version),
                 &mut |step| progress.report(&Event::new(step.message, 0, 0)),
+                releases.product,
             );
             installed
                 .map(|installed| done(!installed.reused))
                 .map_err(|error| failure(&error))
         },
         updated_text,
+    ))
+}
+
+/// What `engine install` is asked.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct EngineInstallRequest {
+    /// The engine to get: `nvengine`. nv-rs comes with `engine update`.
+    pub engine: EngineName,
+    /// The version to get, such as 0.2.0. Without it, the newest release.
+    #[serde(default)]
+    pub to: Option<String>,
+}
+
+/// What `engine install` did.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct EngineInstalled {
+    /// The version of nvengine that is used now.
+    pub version: String,
+    /// The version that was used before.
+    pub before: Option<String>,
+    /// Whether it was downloaded. It was not when it was here already.
+    pub downloaded: bool,
+}
+
+/// What `engine install` is about to get.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+struct Fetched {
+    version: String,
+    before: Option<String>,
+    here: bool,
+}
+
+impl Fetched {
+    fn changes(&self) -> Vec<String> {
+        let version = &self.version;
+        if self.before.as_ref() == Some(version) {
+            return Vec::new();
+        }
+        vec![if self.here {
+            format!("use nvengine {version}, which is on this machine")
+        } else {
+            format!("download nvengine {version}, check it against its checksum, and use it")
+        }]
+    }
+}
+
+/// The folder of the versions of nvengine.
+fn nvengine_store(env: &Env) -> Result<PathBuf, Failure> {
+    let data = env.data.as_ref().ok_or_else(|| {
+        Failure::refused("this machine has no folder where Raul keeps the engines")
+    })?;
+    Ok(engine::store(data, engine::Product::NvEngine))
+}
+
+/// Why nvengine did not come.
+fn not_installed(error: &UpdateError) -> Failure {
+    match error {
+        UpdateError::NotOffered(why) => Failure::refused(format!("{why}. Nothing was downloaded")),
+        UpdateError::Bad(why) => Failure::corrupt(format!("{why}. Nothing was installed")),
+        UpdateError::Failed(why) => Failure::failed(format!("nvengine was not installed: {why}")),
+    }
+}
+
+/// `engine install`.
+fn install(env: &Env, releases: &Releases) -> Result<Arc<dyn Job>, SpecError> {
+    let spec = JobSpec::of::<EngineInstallRequest, EngineInstalled>(
+        &["engine", "install"],
+        "Get the engine nvengine.",
+        "Gets the newest release of nvengine, or the one that --to names, checks it against the checksum of its release, \
+         asks it for its version and keeps it for `raul engine use nvengine`. nvengine cannot start a game yet. nv-rs, \
+         which comes with `raul engine update`, is not changed. The command asks first; --yes does not ask, and \
+         --dry-run only shows. Exit code 2 when there is no release for this system, 3 when the download is damaged.",
+        PAGE,
+    )
+    .positional("engine")
+    .faces(PERSON)
+    .changes(true)
+    .finish()?;
+    let command = spec.command();
+    let (planning, applying) = (
+        (env.clone(), releases.clone()),
+        (env.clone(), releases.clone()),
+    );
+    Ok(changing(
+        spec,
+        move |request: &EngineInstallRequest, _| {
+            let (env, releases) = &planning;
+            if request.engine != EngineName::NvEngine {
+                return Err(Failure::invalid(
+                    "only nvengine is installed this way; `raul engine update` gets nv-rs",
+                ));
+            }
+            if releases.development {
+                return Err(Failure::refused(
+                    "this raul was built from a checkout, so it is offered no release of nvengine",
+                ));
+            }
+            all_free(env)?;
+            let store = nvengine_store(env)?;
+            let found = engine::newest(
+                env.fetcher()?,
+                releases.system,
+                request.to.as_deref().map(version_of),
+                engine::Product::NvEngine,
+            )
+            .map_err(|error| not_installed(&error))?;
+            let status = engine::status(&store).map_err(Failure::failed)?;
+            let fetched = Fetched {
+                here: status.installed.contains(&found.version),
+                version: found.version,
+                before: status.active,
+            };
+            Ok(Planned {
+                changes: fetched.changes(),
+                data: fetched,
+            })
+        },
+        move |_: EngineInstallRequest, fetched: Fetched, progress, _| {
+            let (env, releases) = &applying;
+            let _held = hold_all(env, &command)?;
+            let store = nvengine_store(env)?;
+            if engine::status(&store).map_err(Failure::failed)?.active != fetched.before {
+                return Err(Failure::refused(OUT_OF_DATE));
+            }
+            let installed = engine::install_release(
+                &store,
+                env.fetcher()?,
+                releases.system,
+                Some(&fetched.version),
+                &|program| ask(env, program).map(|(_, description)| description.engine_version),
+                &mut |step| progress.report(&Event::new(step.message, 0, 0)),
+                engine::Product::NvEngine,
+            )
+            .map_err(|error| not_installed(&error))?;
+            Ok(EngineInstalled {
+                version: installed.active,
+                before: fetched.before,
+                downloaded: !installed.reused,
+            })
+        },
+        |done| {
+            format!(
+                "nvengine {} is on this machine; `raul engine use nvengine` chooses it for an Instance",
+                done.version
+            )
+        },
     ))
 }
 
@@ -801,6 +956,7 @@ pub(super) fn jobs(env: &Env, releases: &Releases) -> Result<Family, SpecError> 
     Ok(Family::new()
         .job(channel(env)?)
         .job(update(env, releases)?)
+        .job(install(env, releases)?)
         .job(rollback(env)?)
         .job(remove(env)?))
 }
