@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# The features of the shade that a test shows (docs/testing.md). The tests that draw are named in the rows themselves.
+test	covers
+engine/crates/nvengine-wgpu-screen/src/shade/mod.rs::the_words_give_the_steps_of_bevy_and_off_gives_none	rendering.lighting.ambient_occlusion
+engine/crates/nvengine-wgpu-screen/src/shade/mod.rs::the_camera_has_the_shade_only_while_it_is_on_and_can_draw_it	rendering.lighting.ambient_occlusion
+engine/crates/nvengine-wgpu-screen/src/shade/mod.rs::no_shade_is_put_on_a_camera_that_cannot_draw_it	rendering.lighting.ambient_occlusion
+engine/crates/nvengine-wgpu-screen/src/shade/mod.rs::no_shade_is_drawn_while_the_world_is_smaller_than_the_window	rendering.lighting.ambient_occlusion
+engine/crates/nvengine-wgpu-screen/src/shade/mod.rs::the_pass_is_named_only_while_the_shade_is_on_and_no_samples_are_asked	rendering.lighting.ambient_occlusion
+engine/crates/nvengine-wgpu-screen/src/shade/mod.rs::the_folder_is_added_under_its_name	rendering.lighting.ambient_occlusion
+engine/crates/nvengine-wgpu-screen/src/shade/mod.rs::the_enhanced_look_gives_off_low_low_and_highest_by_step	rendering.lighting.ambient_occlusion
+engine/crates/nvengine-wgpu-screen/src/shade/mod.rs::the_card_is_asked_the_same_question_for_the_camera_and_the_effect	rendering.lighting.ambient_occlusion

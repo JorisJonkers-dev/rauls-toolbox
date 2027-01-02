@@ -29,7 +29,8 @@ use nvengine_wgpu_seam::{CameraNeeds, PartSystems, SceneCamera};
 
 use crate::Effect;
 
-const ANTI_ALIASING: SettingKey<String> = SettingKey::new("graphics.anti-aliasing");
+/// The switch of the smoothing of edges, shared with the folders that read it.
+pub const ANTI_ALIASING: SettingKey<String> = SettingKey::new("graphics.anti-aliasing");
 
 const OFF: &str = "off";
 const FXAA: &str = "fxaa";
@@ -37,6 +38,7 @@ const SMAA: &str = "smaa";
 const VALUES: [&str; 6] = [OFF, FXAA, SMAA, "msaa-2x", "msaa-4x", "msaa-8x"];
 
 /// How many samples of each pixel the settings ask for.
+#[must_use]
 pub fn asked(settings: &Settings) -> u32 {
     let chosen = settings.get(ANTI_ALIASING);
     let samples = chosen
@@ -47,6 +49,7 @@ pub fn asked(settings: &Settings) -> u32 {
         .unwrap_or(1)
 }
 
+/// Adds the setting, its line for the two looks, and the systems.
 pub fn add(app: &mut App) -> Effect {
     let about = "FXAA and SMAA smooth the edges in the finished picture, and SMAA keeps more of the fine lines. MSAA leaves \
                  textures as sharp as they are, and costs more the more there is to see.";

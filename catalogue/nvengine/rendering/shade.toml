@@ -9,4 +9,4 @@ notes = "What each row is for, its package, its cost and its test: docs/design/g
 id = "contact_shadows"
 title = "Shades the small gap where a thing touches the ground or a wall"
 status = "missing"
-notes = "Bevy: short rays through the picture of the depths, for each light that asks for it [documented] Bevy 0.20.1 documentation, ContactShadows. Ours: beside rendering.lighting.ambient_occlusion, which darkens corners. Needs: rendering.lighting.sunlight."
+notes = "Bevy: short rays through the picture of the depths, for each light that asks for it [documented] Bevy 0.20.1 documentation, ContactShadows. Ours: beside rendering.lighting.ambient_occlusion, which darkens corners. Needs: rendering.lighting.sunlight. Open in #608: Bevy draws contact shadows only inside the lighting of its own material, and no shader of the engine calls that lighting, so they would shade no floor and no wall. Their rays are also jittered anew in every frame, which crawls without the smoothing over time that #610 brings."

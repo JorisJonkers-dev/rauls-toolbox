@@ -12,12 +12,13 @@ use bevy::ecs::component::Component;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::query::{Has, With};
 use bevy::ecs::system::{Commands, EntityCommands, Query, Res};
+use bevy::render::renderer::RenderDevice;
 use nvengine_render::Scene;
 use nvengine_settings::Settings;
 use nvengine_wgpu_seam::{CameraNeeds, SceneCamera};
 
 use crate::image_space;
-use crate::measure::Folders;
+use crate::measure::{Asks, Folders};
 
 /// What the camera has only for the effects.
 #[derive(Component, Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -38,6 +39,7 @@ type Camera = (
 /// needs. What somebody else put on the camera stays, and so does what a part asks for in the resource [`CameraNeeds`].
 #[allow(
     clippy::needless_pass_by_value,
+    clippy::too_many_arguments,
     reason = "Bevy hands a system its parameters by value"
 )]
 pub fn lend(
@@ -46,6 +48,8 @@ pub fn lend(
     folders: Res<'_, Folders>,
     settings: Res<'_, Settings>,
     asked: Res<'_, CameraNeeds>,
+    asks: Res<'_, Asks>,
+    device: Option<Res<'_, RenderDevice>>,
     scene: Option<Res<'_, Scene>>,
 ) {
     let CameraNeeds {
@@ -53,7 +57,7 @@ pub fn lend(
         brighter_than_white,
         normals,
         movement,
-    } = folders.need(&settings);
+    } = folders.need(&settings, &asks, device.as_deref());
     let brighter_than_white =
         brighter_than_white || scene.is_some_and(|scene| image_space::needs(&scene));
     for (camera, lent, has_depths, is_hdr, has_normals, has_movement) in &cameras {
@@ -140,7 +144,9 @@ mod tests {
         };
         add_folder(&mut app, "eye", vec![glow]);
         add_folder(&mut app, "air", vec![rays]);
-        app.init_resource::<CameraNeeds>().add_systems(Update, lend);
+        app.init_resource::<CameraNeeds>()
+            .init_resource::<Asks>()
+            .add_systems(Update, lend);
         app
     }
 

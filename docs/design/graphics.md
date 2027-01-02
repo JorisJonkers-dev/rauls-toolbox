@@ -66,7 +66,7 @@ finest.
 | Inner picture | 67 %, scaled up | 77 %, scaled up | 100 % | 100 % |
 | Glow, adapting, tones | on | on | on | on |
 | God rays | on the screen | on the screen | and light in fog, 32 steps | 64 steps |
-| Shade in corners | off | low | high | highest |
+| Shade in corners | off | low | low | highest |
 | Shade at contact | off | off | on | on |
 | Lamps with a shadow | 0 | 2 | 4 | 8 |
 | Light of lamps ends on walls | on | on | on | on |
@@ -75,6 +75,10 @@ finest.
 | Reflections | off | off | on the screen | on the screen; in water by #657 |
 | Aim, card of the middle class at 1920 by 1080 | 8.3 ms | 8.3 ms | 13.3 ms | 16.6 ms |
 | Aim, small machine at 1280 by 800 | 16.6 ms | not meant | not meant | not meant |
+
+`High` gives the shade in corners `low` rather than `high`, because it is the step a new installation starts at and `high`
+costs 0.37 to 0.50 ms there on a Radeon RX 7900 XTX at 1920 by 1080 in the crowded cell, two runs, against 0.17 ms for
+`low`: the default stays below the quarter of a millisecond that #608 asks only with `low`.
 
 The steps of `Original` are those of [original-places.md](original-places.md#limits): its table is
 the budget of this look, and its presets take things away in the order that the page gives.

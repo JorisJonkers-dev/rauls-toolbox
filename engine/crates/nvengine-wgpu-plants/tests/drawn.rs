@@ -12,6 +12,8 @@
 mod grass;
 #[path = "drawn/meadow.rs"]
 mod meadow;
+#[path = "drawn/shade.rs"]
+mod shade;
 #[path = "drawn/trees.rs"]
 mod trees;
 #[path = "drawn/wind.rs"]
@@ -84,6 +86,22 @@ const TESTS: &[(&str, fn())] = &[
     (
         "drawn::light_comes_through_leaves_when_it_is_wanted",
         trees::against_the_sun,
+    ),
+    (
+        "drawn::grass_takes_the_shade_of_a_corner_and_not_of_a_lamp",
+        shade::in_a_corner_and_not_under_a_lamp,
+    ),
+    (
+        "drawn::open_ground_is_no_darker_than_the_flat_ground",
+        shade::open_ground,
+    ),
+    (
+        "drawn::nothing_crawls_when_the_camera_moves_or_the_wind_blows",
+        shade::nothing_crawls,
+    ),
+    (
+        "drawn::a_card_whose_file_says_up_is_no_darker_on_open_ground",
+        shade::a_card_whose_file_says_up,
     ),
 ];
 

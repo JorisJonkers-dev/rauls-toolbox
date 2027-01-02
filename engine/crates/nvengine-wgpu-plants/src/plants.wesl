@@ -15,6 +15,12 @@ import bevy_pbr::render::{
     view_transformations::{position_world_to_clip, position_world_to_view},
 };
 import bevy_render::maths::PI;
+// The shade in the corners, which Bevy's passes work out from the depths and the normals. A plant writes both, so it has it as
+// the ground does; what is blended writes no depth and has none.
+@if(SCREEN_SPACE_AMBIENT_OCCLUSION)
+import bevy_pbr::render::mesh_view_bindings::screen_space_ambient_occlusion_texture;
+@if(SCREEN_SPACE_AMBIENT_OCCLUSION)
+import bevy_pbr::ssao::utils::ssao_multibounce;
 import nvengine_wgpu_plants::stand::{Corner, kind, leaf, standing, values};
 import nvengine_wgpu_seam::{
     light::{OfLamps, of_lamps_alone}, numbers::{POWER, by_power}, own_light::{brightest, mark_of_lamps}, place::{Pixel, in_place},
@@ -70,6 +76,13 @@ fn fragment(in: Passed) -> Drawn {
     surface.N = normalize(mix(side, surface.world_normal, kind.form.w));
     surface.flags = mesh[in.instance].flags;
     surface.material.base_color = vec4(colour, 1.0);
+    // The shade in the corners, as the ground has it: of what a surface gives back, only the light around is darkened, never
+    // the light of a lamp. The curve is Bevy's own, so that a plant and the ground agree on how dark a corner is.
+    @if(SCREEN_SPACE_AMBIENT_OCCLUSION) {
+        let at = vec2<i32>(in.position.xy - view.viewport.xy);
+        let found = textureLoad(screen_space_ambient_occlusion_texture, at, 0i).r;
+        surface.diffuse_occlusion = ssao_multibounce(found, colour);
+    }
 
     let view_z = position_world_to_view(in.place).z;
     // The lamps come first, as in `lit`: the other way round Mesa's software driver crashes in a surface with holes.
@@ -79,12 +92,17 @@ fn fragment(in: Passed) -> Drawn {
     var hue = lamps.hue;
     if hue > 0.0 {
         // Of the sun the lamps know nothing.
-        let others = lamps.light + colour * values.around.rgb;
+        let others = lamps.light + colour * values.around.rgb * surface.diffuse_occlusion;
         hue *= pow(brightest(others) / max(brightest(others + sun), 1e-6), 1.0 / POWER);
     }
     // Little light comes down to the foot between the others.
     let open = mix(1.0 - kind.look.z, 1.0, smoothstep(0.0, 0.8, in.colour.a));
-    let pixel = Pixel(light * view.exposure * open, colour * open, in.place, hue);
+    let pixel = Pixel(
+        light * view.exposure * open,
+        colour * open * surface.diffuse_occlusion,
+        in.place,
+        hue,
+    );
 
     var out: Drawn;
     @if(SEVERAL_SAMPLES)
@@ -119,8 +137,9 @@ fn of_sun(surface: PbrInput, view_z: f32, crown_reach: f32) -> vec3<f32> {
     // The green and the yellow of a leaf come through, and the blue stays in it.
     let deep = colour * mix(vec3(1.0), colour / brightest, 0.7);
     let has_shadows = (surface.flags & MESH_FLAGS_SHADOW_RECEIVER_BIT) != 0u;
-    // Plants have one look into the map of the sun for the light of clouds too.
-    let of_clouds = colour * values.above.rgb * (0.5 + 0.5 * surface.N.y) * PI;
+    // Plants have one look into the map of the sun for the light of clouds too. The shade in the corners darkens it, as it
+    // does on the ground.
+    let of_clouds = colour * values.above.rgb * (0.5 + 0.5 * surface.N.y) * PI * surface.diffuse_occlusion;
     var sum = vec3(0.0);
     for (var id = 0u; id < lights.n_directional_lights; id++) {
         let sun = &lights.directional_lights[id];
