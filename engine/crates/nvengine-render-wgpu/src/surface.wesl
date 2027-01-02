@@ -73,6 +73,13 @@ struct Own {
     mirror: vec4<f32>,
 }
 
+/// The three rows of an [`Own`] as they are on the card. Their number is left open on purpose: a card with lists puts a
+/// small buffer in the place of a material that is gone, with room for one row. Were the three rows asked for here, the
+/// card would refuse everything that is drawn with the list from then on.
+struct OwnRows {
+    rows: array<vec4<f32>>,
+}
+
 @if(BINDLESS) {
 /// Where the values of a material are in the list.
 struct Numbers {
@@ -95,7 +102,7 @@ struct Numbers {
 @group(constants::MATERIAL_BIND_GROUP) @binding(101) var<storage> values: binding_array<ViewValues>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(102) var<storage> all_found: array<Found>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(103) var<storage> all_roofs: binding_array<Roofs>;
-@group(constants::MATERIAL_BIND_GROUP) @binding(105) var<storage> all_own: binding_array<Own>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(105) var<storage> all_own: binding_array<OwnRows>;
 }
 @else {
 @group(constants::MATERIAL_BIND_GROUP) @binding(50) var<storage> values: ViewValues;
@@ -106,7 +113,7 @@ struct Numbers {
 @group(constants::MATERIAL_BIND_GROUP) @binding(55) var directions: texture_2d_array<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(56) var glow: texture_2d_array<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(57) var<storage> roofs: Roofs;
-@group(constants::MATERIAL_BIND_GROUP) @binding(59) var<storage> own_buffer: Own;
+@group(constants::MATERIAL_BIND_GROUP) @binding(59) var<storage> own_buffer: OwnRows;
 @group(constants::MATERIAL_BIND_GROUP) @binding(60) var surroundings: texture_2d_array<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(61) var surroundings_sampler: sampler;
 @group(constants::MATERIAL_BIND_GROUP) @binding(62) var mirror_mask: texture_2d_array<f32>;
@@ -128,10 +135,13 @@ fn found_of(in: VertexOutput) -> Found {
 
 /// What moves the texture of this material and how strongly it mirrors its surroundings.
 fn own_of(in: VertexOutput) -> Own {
-    @if(BINDLESS)
-    return all_own[numbers[material_of(in)].own];
-    @else
-    return own_buffer;
+    @if(BINDLESS) {
+        let at = numbers[material_of(in)].own;
+        return Own(all_own[at].rows[0], all_own[at].rows[1], all_own[at].rows[2]);
+    }
+    @else {
+        return Own(own_buffer.rows[0], own_buffer.rows[1], own_buffer.rows[2]);
+    }
 }
 
 @if(VERTEX_UVS_A)

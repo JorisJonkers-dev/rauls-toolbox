@@ -55,6 +55,8 @@ use super::{Shown, area, green};
 /// The slot of the plugin, and what is in it.
 const SLOT: u32 = 6;
 const ROOM: u32 = 1;
+/// A room with nothing but the tiles whose texture moves, which has a file of its own.
+const NEXT_ROOM: u32 = 2;
 const LEANING: u32 = 0x10;
 const MATERIALS: u32 = 0x11;
 const DECALS: u32 = 0x12;
@@ -63,6 +65,7 @@ const MIRRORS: u32 = 0x14;
 const TURNING: u32 = 0x15;
 const LEVELLED: u32 = 0x16;
 const SHADOW: u32 = 0x17;
+const NEXT: u32 = 0x18;
 
 /// How far it is from one tile to the next in metres, and half of the side of one.
 const STEP: f32 = 1.0;
@@ -764,6 +767,7 @@ pub fn plugin() -> PluginFile {
         object(TURNING).sub(b"MODL", b"made\\turning.nif\0"),
         object(LEVELLED).sub(b"MODL", b"made\\levelled.nif\0"),
         object(SHADOW).sub(b"MODL", b"made\\shadow.nif\0"),
+        object(NEXT).sub(b"MODL", b"made\\next.nif\0"),
     ];
     let things = vec![
         thing(0x100, LEANING, SHEET, [0.0; 3], 1.0),
@@ -776,14 +780,18 @@ pub fn plugin() -> PluginFile {
         thing(0x107, LEVELLED, LEVELLED_AT, [0.0; 3], 1.0),
         thing(0x108, SHADOW, SHADOW_AT, [0.0; 3], 1.0),
     ];
-    let room = RecordSpec::new(b"CELL", ROOM).sub(b"DATA", &[1]);
+    let next = vec![thing(0x109, NEXT, MOVING_AT, [0.0; 3], 1.0)];
+    let cells = [(ROOM, things), (NEXT_ROOM, next)].map(|(room, things)| {
+        let room = RecordSpec::new(b"CELL", room).sub(b"DATA", &[1]);
+        CellSpec::new(room, things)
+    });
     PluginFile::new()
         .group(
             models
                 .into_iter()
                 .fold(GroupSpec::top(b"STAT"), GroupSpec::record),
         )
-        .group(inner_cells(vec![CellSpec::new(room, things)]))
+        .group(inner_cells(cells.into()))
 }
 
 /// The models, for the archive of the world.
@@ -851,6 +859,7 @@ pub fn files() -> Vec<(String, Vec<u8>)> {
         model("materials", different.chain(mixed).collect()),
         model("decals", marks()),
         model("moving", moving()),
+        model("next", moving()),
         model("mirrors", mirror_tiles()),
         model("turning", turning_tiles()),
         model("levelled", levelled_tile()),
@@ -1433,6 +1442,30 @@ pub fn moving_textures(shown: &mut Shown) {
         }
         assert!(crossed >= 2, "only {crossed} places cross the middle");
     });
+}
+
+/// Somebody goes from a room into the next and back, and both have textures that move. What was in the room that is left goes
+/// from the card after the things of the next one are there, so its place in the lists of the card stands empty, and the
+/// second time that is the last place of them. The card finds only the small buffer there that stands in for what is gone.
+pub fn to_the_next_room_and_back(shown: &mut Shown) {
+    let camera = CameraState {
+        place: MOVING_AT + Vec3::new(1.0, 3.5, 0.0),
+        rotation: Quat::from_rotation_x(-FRAC_PI_2),
+        field_of_view: 0.7,
+    };
+    let at = MOVING_AT + Vec3::X * (0.2 * 2.0 - 1.0) * HALF;
+    for way in 0..3 {
+        for space in [room(), Space::Inside(id(SLOT, NEXT_ROOM))] {
+            in_the_dark(shown, space, camera, |shown| {
+                // What was left is gone some frames later.
+                for _ in 0..8 {
+                    shown.app.update();
+                }
+                let light = light_at(&shown.picture(), &camera, at);
+                assert!(light.x > light.z + 0.1, "{space:?} the time {way}: {light}");
+            });
+        }
+    }
 }
 
 /// A part that mirrors its surroundings shows their picture in the way that its surface reflects the eye, by the strength

@@ -645,11 +645,13 @@ mod tests {
         }
     }
 
-    /// Every effect that the build found, with every switch set so that its effect draws: no two of them may draw a pass
-    /// of the same name, because a time is known by the name alone. This is the one place that refuses it, so that a
-    /// fault in the code of a folder is found before it can stop the game of a player.
+    /// Every effect that the build found: no two folders may draw a pass of the same name, because a time is known by the
+    /// name alone. One effect can switch another one off, as a smaller picture does with the shade in corners, so they are
+    /// never all on together: each is switched on by itself, and the names of all are compared. Two effects of one folder
+    /// can share a pass when they are never on at the same time, so those are only asked for what is on together. This is
+    /// the one place that refuses it, so that a fault in the code of a folder is found before the game of a player shows it.
     #[test]
-    fn no_two_effects_that_are_on_together_draw_a_pass_of_the_same_name() {
+    fn no_two_folders_draw_a_pass_of_the_same_name() {
         // The folders bring plugins of their own, such as bloom, which need what the engine brings.
         let mut app = App::new();
         app.add_plugins((
@@ -658,46 +660,36 @@ mod tests {
             nvengine_assets::AssetPlugins,
         ));
         app.add_plugins(crate::ScreenPlugin);
-        // Every effect on: the first value of its switch under which it draws something.
-        let switches: Vec<_> = app
-            .world()
-            .resource::<Folders>()
-            .0
-            .iter()
-            .flat_map(|(_, effects)| effects.iter().map(|watched| watched.effect))
-            .map(|effect| (effect.switch, effect.passes))
-            .collect();
-        for (switch, passes) in switches {
-            let is_on = |settings: &mut Settings, value: &SettingValue| {
-                settings
-                    .set(switch, value.clone())
-                    .is_ok_and(|_| passes(settings).is_some())
-            };
-            let def = app
-                .world()
-                .resource::<Settings>()
-                .defs()
-                .get(switch)
-                .cloned();
-            let Some(def) = def else {
-                continue;
-            };
-            let mut settings = app.world_mut().resource_mut::<Settings>();
-            for value in values_to_try(&def) {
-                if is_on(&mut settings, &value) {
-                    break;
+        let world = app.world();
+        let (begin, asks) = (world.resource::<Settings>(), world.resource::<Asks>());
+        let (folders, asked) = (
+            world.resource::<Folders>(),
+            *world.resource::<CameraNeeds>(),
+        );
+        // The pass and the folder that draws it.
+        let mut owner: BTreeMap<&str, &str> = BTreeMap::new();
+        for (folder, effects) in &folders.0 {
+            for Watched { effect, .. } in effects {
+                let def = begin.defs().get(effect.switch);
+                let def = def.unwrap_or_else(|| panic!("no setting `{}`", effect.switch));
+                // The first value of its switch under which it draws something, with everything else as it is.
+                let on = values_to_try(def).into_iter().find_map(|value| {
+                    let mut settings = begin.clone();
+                    settings.set(effect.switch, value).ok()?;
+                    Some(((effect.passes)(&settings)?, settings))
+                });
+                let (drawn, settings) =
+                    on.unwrap_or_else(|| panic!("`{}` never draws", effect.switch));
+                for pass in drawn.iter().chain(asks.of(effect.switch).for_needs) {
+                    let other = owner.insert(pass, folder).unwrap_or(folder);
+                    assert_eq!(other, *folder, "both draw a pass `{pass}`");
                 }
+                let besides = folders.besides(&settings, asks, None, asked);
+                let refused = folders.the_same_name_twice(&settings, asks, None, &besides);
+                assert!(refused.is_none(), "{refused:?}");
             }
         }
-        let settings = app.world().resource::<Settings>().clone();
-        let folders = app.world().resource::<Folders>();
-        let (asks, asked) = (
-            app.world().resource::<Asks>(),
-            *app.world().resource::<CameraNeeds>(),
-        );
-        let besides = folders.besides(&settings, asks, None, asked);
-        let refused = folders.the_same_name_twice(&settings, asks, None, &besides);
-        assert!(refused.is_none(), "two effects draw one pass: {refused:?}");
+        assert!(owner.contains_key("ssao"), "{owner:?}");
     }
 
     /// Every value that a setting can take, the least work first, so that a test finds one under which an effect draws.

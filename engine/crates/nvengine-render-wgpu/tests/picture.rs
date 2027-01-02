@@ -330,6 +330,10 @@ fn surface_steps() {
             surfaces::moving_textures,
         ),
         (
+            "somebody goes into the next room and back, and both have textures that move",
+            surfaces::to_the_next_room_and_back,
+        ),
+        (
             "a thing mirrors its surroundings as its file says",
             surfaces::mirrors,
         ),
