@@ -277,6 +277,7 @@ fn whoever_falls_off_a_chair_goes_on_from_the_pose_in_which_he_sat() {
             lies: false,
             act: Act::Stays,
             pose: None,
+            mark_at: None,
         },
         file: Some(SITS.into()),
     };

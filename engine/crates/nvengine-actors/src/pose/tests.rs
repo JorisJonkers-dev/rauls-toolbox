@@ -630,6 +630,7 @@ fn whoever_sits_rests_in_the_animation_of_his_seat_until_he_gets_up() {
             lies: false,
             act: Act::Stays,
             pose: None,
+            mark_at: None,
         };
         let file = file.map(Into::into);
         (id, SeatRow { seat, file })
