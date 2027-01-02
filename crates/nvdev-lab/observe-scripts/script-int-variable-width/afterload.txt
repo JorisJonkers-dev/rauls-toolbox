@@ -1,0 +1,42 @@
+; observe-scripts/script-int-variable-width/afterload.txt
+;
+; Watchdog for the request script-int-variable-width (#31). The quest script registers it
+; for the event LoadGame before it saves and loads (SetEventHandler; handlers survive a
+; load, specs/script/xnvse-events-1.md C2). LoadGame passes the save file name as its one
+; argument (specs/script/xnvse-events-2.md C22), so the function declares one string
+; parameter (xnvse-events-1.md C5: a handler must declare the parameters its event passes).
+;
+; After a load, the quest script's block runs again and prints the rows after the load.
+; If the script that xNVSE compiled at run time did not survive the load -- whether that
+; happens is an open question of specs/script/xnvse-scripts-and-variables.md -- no block
+; runs and nothing would print. This handler then prints the survival row with survived=0
+; and ends the run, so the reader can say "not decided" instead of waiting on a silent
+; game. When the script did survive, the quest variable obsPhase reads 3 (the value the
+; block saved before loading) and the handler stays silent.
+;
+; The quest is built from the place of its plugin and its object index with GetModIndex
+; and BuildRef and tested with IsFormValid, never named by its editor id (see boot.txt).
+; GetVariable reads a quest variable by name with the quest held by the variable as owner
+; (specs/script/xnvse-scripts-and-variables.md C27, C28).
+
+Begin Function {string_var saveName}
+
+	let int nPlace := GetModIndex "ObserveIntWidth.esp"
+	let ref fQuest := BuildRef nPlace 2048
+	let int nQuestOk := IsFormValid fQuest
+	let float nPhase := 0
+	if nQuestOk == 1
+		let nPhase := GetVariable "obsPhase" fQuest
+	endif
+
+	if nQuestOk == 0
+		PrintToConsole "observe script-int-variable-width survival survived=0"
+		PrintToConsole "done script-int-variable-width start=play"
+		Con_QuitGame
+	elseif nPhase != 3
+		PrintToConsole "observe script-int-variable-width survival survived=0"
+		PrintToConsole "done script-int-variable-width start=play"
+		Con_QuitGame
+	endif
+
+End

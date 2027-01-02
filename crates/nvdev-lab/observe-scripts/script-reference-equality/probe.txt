@@ -1,0 +1,225 @@
+; observe-scripts/script-reference-equality/probe.txt
+;
+; The probe of the request script-reference-equality (#32). The console line in
+; START-HERE compiles this file at run time and calls it:
+;
+;   Call (CompileScript "script-reference-equality/probe.txt") "observe32-place01.txt" "place-01"
+;
+; The first argument is the name of the console output file (Con_SCOF, specs/script/
+; xnvse-debugging.md C9); the second is the name of the start, which the end marker
+; carries. The probe reads the place of the test plugin with GetModIndex
+; (crates/nvdata-script/catalogue/xnvse_extender_and_plugins.toml) and prints it on
+; every line, so one text serves all three starts.
+;
+; The person moves the player into the cell of the test plugin first (the START-HERE
+; page names the console command), so the references are loaded: %i inserts eight
+; zeros for a reference that is not loaded (specs/script/xnvse-string-formatting.md,
+; the claim on the letter i).
+;
+; No form is named by its editor id in this text: an editor id of a plugin is not
+; known to a text compiled at run time, and a text that names a form that is not
+; loaded may not compile at all (see the Inputs of the request). Every form is built
+; from the place of the plugin and its object index with BuildRef (the index in
+; decimal) and tested with IsFormValid before anything else is done with it
+; (crates/nvdata-script/catalogue/xnvse_extender_and_plugins.toml,
+; xnvse_references.toml). A form that is not there gives a calibration row with
+; found=0; when any of the twelve is missing, the probe prints the end marker and
+; ends the game, because the pairs below would not be the pairs of the table.
+;
+; Per pair of the eleven references, each also paired with itself, in three forms:
+;   form 0  two ref variables out of the array of the built references, tested with
+;           the equal operator in an if, with the not-equal operator in an if, and
+;           with GetIsReference
+;   form 1  a ref variable out of the array against a form built with BuildRef in the
+;           pair's own assignment (the object indexes stand in a second array)
+;   form 2  a ref variable out of the array against the base form built with BuildRef
+;           above; the line carries the id of that base form in the key base
+; The comparisons stand in plain if statements, the way the request asks for them;
+; whether the extender's compiler turns them into the original comparison is
+; [hypothesis] and is part of what the first run shows.
+;
+; The loops walk the array of the eleven references (Ar_List, Ar_Size, the subscript
+; in square brackets inside let: specs/script/xnvse-arrays-1.md, xnvse-arrays-2.md).
+; Every variable is declared once, at its first use, and only assigned after that
+; (specs/script/language-variables-and-values.md C3). Row 00 of the table Expected
+; (three references of the base game) is not covered: see the Inputs of the request.
+
+Begin Function {string_var fileName}{string_var startName}
+
+	Con_SCOF fileName
+
+	let int nPlace := GetModIndex "ObserveRefEquality.esp"
+
+	; the twelve forms, built from the place and the object index, each tested
+	let ref r800 := BuildRef nPlace 2048
+	let int v800 := IsFormValid r800
+	let ref r801 := BuildRef nPlace 2049
+	let int v801 := IsFormValid r801
+	let ref r802 := BuildRef nPlace 2050
+	let int v802 := IsFormValid r802
+	let ref r803 := BuildRef nPlace 2051
+	let int v803 := IsFormValid r803
+	let ref r804 := BuildRef nPlace 2052
+	let int v804 := IsFormValid r804
+	let ref r808 := BuildRef nPlace 2056
+	let int v808 := IsFormValid r808
+	let ref r810 := BuildRef nPlace 2064
+	let int v810 := IsFormValid r810
+	let ref r840 := BuildRef nPlace 2112
+	let int v840 := IsFormValid r840
+	let ref r880 := BuildRef nPlace 2176
+	let int v880 := IsFormValid r880
+	let ref r8C0 := BuildRef nPlace 2240
+	let int v8C0 := IsFormValid r8C0
+	let ref r900 := BuildRef nPlace 2304
+	let int v900 := IsFormValid r900
+	let ref rA00 := BuildRef nPlace 2560
+	let int vA00 := IsFormValid rA00
+
+	; calibration: whether each form is there, and its id as it is in play
+	if v800 == 1
+		PrintToConsole "observe script-reference-equality cal place=%.0f idx=0 found=%.0f id=%i" nPlace v800 r800
+	else
+		PrintToConsole "observe script-reference-equality cal place=%.0f idx=0 found=%.0f id=00000000" nPlace v800
+	endif
+	if v801 == 1
+		PrintToConsole "observe script-reference-equality cal place=%.0f idx=1 found=%.0f id=%i" nPlace v801 r801
+	else
+		PrintToConsole "observe script-reference-equality cal place=%.0f idx=1 found=%.0f id=00000000" nPlace v801
+	endif
+	if v802 == 1
+		PrintToConsole "observe script-reference-equality cal place=%.0f idx=2 found=%.0f id=%i" nPlace v802 r802
+	else
+		PrintToConsole "observe script-reference-equality cal place=%.0f idx=2 found=%.0f id=00000000" nPlace v802
+	endif
+	if v803 == 1
+		PrintToConsole "observe script-reference-equality cal place=%.0f idx=3 found=%.0f id=%i" nPlace v803 r803
+	else
+		PrintToConsole "observe script-reference-equality cal place=%.0f idx=3 found=%.0f id=00000000" nPlace v803
+	endif
+	if v804 == 1
+		PrintToConsole "observe script-reference-equality cal place=%.0f idx=4 found=%.0f id=%i" nPlace v804 r804
+	else
+		PrintToConsole "observe script-reference-equality cal place=%.0f idx=4 found=%.0f id=00000000" nPlace v804
+	endif
+	if v808 == 1
+		PrintToConsole "observe script-reference-equality cal place=%.0f idx=5 found=%.0f id=%i" nPlace v808 r808
+	else
+		PrintToConsole "observe script-reference-equality cal place=%.0f idx=5 found=%.0f id=00000000" nPlace v808
+	endif
+	if v810 == 1
+		PrintToConsole "observe script-reference-equality cal place=%.0f idx=6 found=%.0f id=%i" nPlace v810 r810
+	else
+		PrintToConsole "observe script-reference-equality cal place=%.0f idx=6 found=%.0f id=00000000" nPlace v810
+	endif
+	if v840 == 1
+		PrintToConsole "observe script-reference-equality cal place=%.0f idx=7 found=%.0f id=%i" nPlace v840 r840
+	else
+		PrintToConsole "observe script-reference-equality cal place=%.0f idx=7 found=%.0f id=00000000" nPlace v840
+	endif
+	if v880 == 1
+		PrintToConsole "observe script-reference-equality cal place=%.0f idx=8 found=%.0f id=%i" nPlace v880 r880
+	else
+		PrintToConsole "observe script-reference-equality cal place=%.0f idx=8 found=%.0f id=00000000" nPlace v880
+	endif
+	if v8C0 == 1
+		PrintToConsole "observe script-reference-equality cal place=%.0f idx=9 found=%.0f id=%i" nPlace v8C0 r8C0
+	else
+		PrintToConsole "observe script-reference-equality cal place=%.0f idx=9 found=%.0f id=00000000" nPlace v8C0
+	endif
+	if v900 == 1
+		PrintToConsole "observe script-reference-equality cal place=%.0f idx=10 found=%.0f id=%i" nPlace v900 r900
+	else
+		PrintToConsole "observe script-reference-equality cal place=%.0f idx=10 found=%.0f id=00000000" nPlace v900
+	endif
+	if vA00 == 1
+		PrintToConsole "observe script-reference-equality cal place=%.0f idx=11 found=%.0f id=%i" nPlace vA00 rA00
+	else
+		PrintToConsole "observe script-reference-equality cal place=%.0f idx=11 found=%.0f id=00000000" nPlace vA00
+	endif
+
+	; when one of the twelve is not there, the pairs below are not the pairs of the
+	; table: print the end marker and end the game, and print nothing after it
+	let int nSum := v800 + v801 + v802 + v803 + v804 + v808 + v810 + v840 + v880 + v8C0 + v900 + vA00
+	if nSum != 12
+		PrintToConsole "done script-reference-equality start=%z" startName
+		Con_QuitGame
+	endif
+
+	if nSum == 12
+		; the array of the references and the array of their object indexes
+		let array_var refs := Ar_List r800 r801 r802 r803 r804 r808 r810 r840 r880 r8C0 r900
+		let array_var idxs := Ar_List 2048 2049 2050 2051 2052 2056 2064 2112 2176 2240 2304
+		let int nCount := Ar_Size refs
+		let int i := 0
+		let int j := 0
+		let ref rA := r800
+		let ref rB := r800
+		let ref rB1 := r800
+		let int nIdxB := 0
+		let int nEq := 0
+		let int nNe := 0
+		let int nIs := 0
+		let int nEq1 := 0
+		let int nNe1 := 0
+		let int nIs1 := 0
+		let int nEq2 := 0
+		let int nNe2 := 0
+		let int nIs2 := 0
+
+		while i < nCount
+			let j := i
+			while j < nCount
+				let rA := refs[i]
+				let rB := refs[j]
+
+				; form 0: two variables out of the array
+				let nEq := 0
+				if rA == rB
+					let nEq := 1
+				endif
+				let nNe := 0
+				if rA != rB
+					let nNe := 1
+				endif
+				let nIs := rA.GetIsReference rB
+				PrintToConsole "observe script-reference-equality pair place=%.0f first=%i second=%i form=0 equal_operator=%.0f unequal_operator=%.0f get_is_reference=%.0f" nPlace rA rB nEq nNe nIs
+
+				; form 1: a variable out of the array against a form built in this
+				; pair's own assignment
+				let nIdxB := idxs[j]
+				let rB1 := BuildRef nPlace nIdxB
+				let nEq1 := 0
+				if rA == rB1
+					let nEq1 := 1
+				endif
+				let nNe1 := 0
+				if rA != rB1
+					let nNe1 := 1
+				endif
+				let nIs1 := rA.GetIsReference rB1
+				PrintToConsole "observe script-reference-equality pair place=%.0f first=%i second=%i form=1 equal_operator=%.0f unequal_operator=%.0f get_is_reference=%.0f" nPlace rA rB1 nEq1 nNe1 nIs1
+
+				; form 2: a variable out of the array against the base form built
+				; above; base carries the id of that base form as it is in play
+				let nEq2 := 0
+				if rA == rA00
+					let nEq2 := 1
+				endif
+				let nNe2 := 0
+				if rA != rA00
+					let nNe2 := 1
+				endif
+				let nIs2 := rA.GetIsReference rA00
+				PrintToConsole "observe script-reference-equality pair place=%.0f first=%i second=%i form=2 base=%i equal_operator=%.0f unequal_operator=%.0f get_is_reference=%.0f" nPlace rA rB rA00 nEq2 nNe2 nIs2
+
+				let j := j + 1
+			loop
+			let i := i + 1
+		loop
+
+		PrintToConsole "done script-reference-equality start=%z" startName
+		Con_QuitGame
+	endif
+
+End

@@ -1,0 +1,529 @@
+; observe-scripts/script-int-variable-width/quest.txt
+;
+; The quest script of the request script-int-variable-width (#31). xNVSE compiles this
+; file at run time (CompileScript, specs/script/xnvse-scripts-and-variables.md C20 to
+; C23); boot.txt attaches it to the quest with SetScript and starts the quest with
+; StartQuest. The block runs in play, once per frame or per quest delay.
+;
+; The file begins with a script-name line and holds a GameMode block, not a Function
+; block. C23 says such a file prints an error that the function block was not found,
+; although the script may still compile. That it compiles to a script form that
+; SetScript can attach and that the quest then runs is [hypothesis] and is the point the
+; first run confirms; if it fails, the request stays open (see the Inputs of the
+; request and the pull request text).
+;
+; No form is named by its editor id in this text: an editor id of a plugin is not known
+; to a text compiled at run time (specs/script/jip-script-runner.md C7 says the opposite
+; for a neighbour of it), and a text that names a form that is not loaded may not compile
+; at all. The quest is built from the place of its plugin and its object index with
+; GetModIndex and BuildRef and tested with IsFormValid at the first run; the boot row
+; prints the result, and when the quest is not there the script prints the end marker
+; and ends the game (see boot.txt, which tests the same form before attaching).
+;
+; The probe, per number of the list and per kind of store (let, then set):
+;   phase 1  store the number in the int variable obsInt, once with a let statement
+;            of the extender and once with a set statement of the original
+;            (specs/script/language-variables-and-values.md C5), and print the in-play
+;            row: the variable read directly and through GetVariable (C27, C28 of
+;            xnvse-scripts-and-variables.md), with the quest held by the variable as
+;            owner
+;   phase 2  register the LoadGame watchdog (afterload.txt), save (Con_Save), then
+;            change the variable and a mark of its own to known other values and print
+;            them as a guard row, then load (Con_LoadGame, specs/script/xnvse-
+;            debugging.md C28, C29). Only what comes back from the save can pass:
+;            the mark was saved as 0 and stands at 1 when no load happened
+;   phase 3  after the load, print the survival row once, then the same var row again
+;            (after_load=1) with the mark read back; when the mark is not 0 the load
+;            did not happen: print the end marker and end the game, so the reader says
+;            not decided instead of taking the in-memory values for saved ones
+; The state lives in the quest variables, so it survives the save and the load if
+; the script does. The bit rows print once per whole number, in the let pass, in
+; play (LogicalAnd, crates/nvdata-script/catalogue/xnvse_math_and_bits.toml).
+;
+; Numbers print with %.1f and whole numbers with %.0f (specs/script/
+; xnvse-string-formatting.md: a point, a count of decimals and the letter f). The
+; calibration rows hand each literal straight to PrintToConsole, so the reader can
+; see whether the print path keeps the number exact; a number that does not come back
+; exactly is left out of the answer with its rows, and the verdict says which. One
+; phase runs per frame; the if/elseif chain lets exactly one branch run. The end
+; marker names the start: done script-int-variable-width start=play.
+
+scriptname ObserveIntWidthQuestScript
+
+int obsStarted
+int obsPhase
+int obsIdx
+int obsStored
+int obsRegistered
+int obsSurvPrint
+int obsMark
+int obsInt
+int nSrc
+int nVar
+int nPlaceQ
+int nQuestOk
+float nGv
+ref fQuest
+ref hHandler
+
+Begin GameMode
+
+	if obsStarted == 0
+		set obsStarted to 1
+
+		; the quest, built from the place of its plugin and its object index, tested
+		; before anything is done with it; the boot row prints the result
+		let nPlaceQ := GetModIndex "ObserveIntWidth.esp"
+		let fQuest := BuildRef nPlaceQ 2048
+		let nQuestOk := IsFormValid fQuest
+		PrintToConsole "observe script-int-variable-width boot quest_found=%.0f" nQuestOk
+
+		if nQuestOk == 1
+
+			; calibration: each number of the list straight to the print path
+			PrintToConsole "observe script-int-variable-width cal idx=0 calibration_read=%.1f" 16777216
+			PrintToConsole "observe script-int-variable-width cal idx=1 calibration_read=%.1f" 16777217
+			PrintToConsole "observe script-int-variable-width cal idx=2 calibration_read=%.1f" 2147483647
+			PrintToConsole "observe script-int-variable-width cal idx=3 calibration_read=%.1f" 2147483648
+			PrintToConsole "observe script-int-variable-width cal idx=4 calibration_read=%.1f" 4294967295
+			PrintToConsole "observe script-int-variable-width cal idx=5 calibration_read=%.1f" 4294967296
+			PrintToConsole "observe script-int-variable-width cal idx=6 calibration_read=%.1f" 4294967297
+			PrintToConsole "observe script-int-variable-width cal idx=7 calibration_read=%.1f" 9007199254740991
+			PrintToConsole "observe script-int-variable-width cal idx=8 calibration_read=%.1f" 9007199254740992
+			PrintToConsole "observe script-int-variable-width cal idx=9 calibration_read=%.1f" -16777216
+			PrintToConsole "observe script-int-variable-width cal idx=10 calibration_read=%.1f" -16777217
+			PrintToConsole "observe script-int-variable-width cal idx=11 calibration_read=%.1f" -2147483647
+			PrintToConsole "observe script-int-variable-width cal idx=12 calibration_read=%.1f" -2147483648
+			PrintToConsole "observe script-int-variable-width cal idx=13 calibration_read=%.1f" 0.5
+
+			set obsPhase to 1
+			set obsIdx to 0
+			set obsStored to 0
+		else
+			PrintToConsole "done script-int-variable-width start=play"
+			Con_QuitGame
+		endif
+
+	elseif obsPhase == 1
+
+		; store the number and print the in-play row; the chain selects the literal
+		if obsIdx == 0
+			if obsStored == 0
+				let obsInt := 16777216
+			else
+				set obsInt to 16777216
+			endif
+			let nGv := GetVariable "obsInt" fQuest
+			PrintToConsole "observe script-int-variable-width var idx=0 stored_by=%.0f after_load=0 number=%.1f variable_read=%.1f get_variable_read=%.1f" obsStored 16777216 obsInt nGv
+			if obsStored == 0
+				let nSrc := LogicalAnd 16777216 1
+				let nVar := LogicalAnd obsInt 1
+				PrintToConsole "observe script-int-variable-width bit idx=0 bit=0 bit_from_source=%.0f bit_from_variable=%.0f" nSrc nVar
+				let nSrc := LogicalAnd 16777216 8388608
+				let nVar := LogicalAnd obsInt 8388608
+				PrintToConsole "observe script-int-variable-width bit idx=0 bit=23 bit_from_source=%.0f bit_from_variable=%.0f" nSrc nVar
+				let nSrc := LogicalAnd 16777216 16777216
+				let nVar := LogicalAnd obsInt 16777216
+				PrintToConsole "observe script-int-variable-width bit idx=0 bit=24 bit_from_source=%.0f bit_from_variable=%.0f" nSrc nVar
+				let nSrc := LogicalAnd 16777216 2147483648
+				let nVar := LogicalAnd obsInt 2147483648
+				PrintToConsole "observe script-int-variable-width bit idx=0 bit=31 bit_from_source=%.0f bit_from_variable=%.0f" nSrc nVar
+			endif
+
+		elseif obsIdx == 1
+			if obsStored == 0
+				let obsInt := 16777217
+			else
+				set obsInt to 16777217
+			endif
+			let nGv := GetVariable "obsInt" fQuest
+			PrintToConsole "observe script-int-variable-width var idx=1 stored_by=%.0f after_load=0 number=%.1f variable_read=%.1f get_variable_read=%.1f" obsStored 16777217 obsInt nGv
+			if obsStored == 0
+				let nSrc := LogicalAnd 16777217 1
+				let nVar := LogicalAnd obsInt 1
+				PrintToConsole "observe script-int-variable-width bit idx=1 bit=0 bit_from_source=%.0f bit_from_variable=%.0f" nSrc nVar
+				let nSrc := LogicalAnd 16777217 8388608
+				let nVar := LogicalAnd obsInt 8388608
+				PrintToConsole "observe script-int-variable-width bit idx=1 bit=23 bit_from_source=%.0f bit_from_variable=%.0f" nSrc nVar
+				let nSrc := LogicalAnd 16777217 16777216
+				let nVar := LogicalAnd obsInt 16777216
+				PrintToConsole "observe script-int-variable-width bit idx=1 bit=24 bit_from_source=%.0f bit_from_variable=%.0f" nSrc nVar
+				let nSrc := LogicalAnd 16777217 2147483648
+				let nVar := LogicalAnd obsInt 2147483648
+				PrintToConsole "observe script-int-variable-width bit idx=1 bit=31 bit_from_source=%.0f bit_from_variable=%.0f" nSrc nVar
+			endif
+
+		elseif obsIdx == 2
+			if obsStored == 0
+				let obsInt := 2147483647
+			else
+				set obsInt to 2147483647
+			endif
+			let nGv := GetVariable "obsInt" fQuest
+			PrintToConsole "observe script-int-variable-width var idx=2 stored_by=%.0f after_load=0 number=%.1f variable_read=%.1f get_variable_read=%.1f" obsStored 2147483647 obsInt nGv
+			if obsStored == 0
+				let nSrc := LogicalAnd 2147483647 1
+				let nVar := LogicalAnd obsInt 1
+				PrintToConsole "observe script-int-variable-width bit idx=2 bit=0 bit_from_source=%.0f bit_from_variable=%.0f" nSrc nVar
+				let nSrc := LogicalAnd 2147483647 8388608
+				let nVar := LogicalAnd obsInt 8388608
+				PrintToConsole "observe script-int-variable-width bit idx=2 bit=23 bit_from_source=%.0f bit_from_variable=%.0f" nSrc nVar
+				let nSrc := LogicalAnd 2147483647 16777216
+				let nVar := LogicalAnd obsInt 16777216
+				PrintToConsole "observe script-int-variable-width bit idx=2 bit=24 bit_from_source=%.0f bit_from_variable=%.0f" nSrc nVar
+				let nSrc := LogicalAnd 2147483647 2147483648
+				let nVar := LogicalAnd obsInt 2147483648
+				PrintToConsole "observe script-int-variable-width bit idx=2 bit=31 bit_from_source=%.0f bit_from_variable=%.0f" nSrc nVar
+			endif
+
+		elseif obsIdx == 3
+			if obsStored == 0
+				let obsInt := 2147483648
+			else
+				set obsInt to 2147483648
+			endif
+			let nGv := GetVariable "obsInt" fQuest
+			PrintToConsole "observe script-int-variable-width var idx=3 stored_by=%.0f after_load=0 number=%.1f variable_read=%.1f get_variable_read=%.1f" obsStored 2147483648 obsInt nGv
+			if obsStored == 0
+				let nSrc := LogicalAnd 2147483648 1
+				let nVar := LogicalAnd obsInt 1
+				PrintToConsole "observe script-int-variable-width bit idx=3 bit=0 bit_from_source=%.0f bit_from_variable=%.0f" nSrc nVar
+				let nSrc := LogicalAnd 2147483648 8388608
+				let nVar := LogicalAnd obsInt 8388608
+				PrintToConsole "observe script-int-variable-width bit idx=3 bit=23 bit_from_source=%.0f bit_from_variable=%.0f" nSrc nVar
+				let nSrc := LogicalAnd 2147483648 16777216
+				let nVar := LogicalAnd obsInt 16777216
+				PrintToConsole "observe script-int-variable-width bit idx=3 bit=24 bit_from_source=%.0f bit_from_variable=%.0f" nSrc nVar
+				let nSrc := LogicalAnd 2147483648 2147483648
+				let nVar := LogicalAnd obsInt 2147483648
+				PrintToConsole "observe script-int-variable-width bit idx=3 bit=31 bit_from_source=%.0f bit_from_variable=%.0f" nSrc nVar
+			endif
+
+		elseif obsIdx == 4
+			if obsStored == 0
+				let obsInt := 4294967295
+			else
+				set obsInt to 4294967295
+			endif
+			let nGv := GetVariable "obsInt" fQuest
+			PrintToConsole "observe script-int-variable-width var idx=4 stored_by=%.0f after_load=0 number=%.1f variable_read=%.1f get_variable_read=%.1f" obsStored 4294967295 obsInt nGv
+			if obsStored == 0
+				let nSrc := LogicalAnd 4294967295 1
+				let nVar := LogicalAnd obsInt 1
+				PrintToConsole "observe script-int-variable-width bit idx=4 bit=0 bit_from_source=%.0f bit_from_variable=%.0f" nSrc nVar
+				let nSrc := LogicalAnd 4294967295 8388608
+				let nVar := LogicalAnd obsInt 8388608
+				PrintToConsole "observe script-int-variable-width bit idx=4 bit=23 bit_from_source=%.0f bit_from_variable=%.0f" nSrc nVar
+				let nSrc := LogicalAnd 4294967295 16777216
+				let nVar := LogicalAnd obsInt 16777216
+				PrintToConsole "observe script-int-variable-width bit idx=4 bit=24 bit_from_source=%.0f bit_from_variable=%.0f" nSrc nVar
+				let nSrc := LogicalAnd 4294967295 2147483648
+				let nVar := LogicalAnd obsInt 2147483648
+				PrintToConsole "observe script-int-variable-width bit idx=4 bit=31 bit_from_source=%.0f bit_from_variable=%.0f" nSrc nVar
+			endif
+
+		elseif obsIdx == 5
+			if obsStored == 0
+				let obsInt := 4294967296
+			else
+				set obsInt to 4294967296
+			endif
+			let nGv := GetVariable "obsInt" fQuest
+			PrintToConsole "observe script-int-variable-width var idx=5 stored_by=%.0f after_load=0 number=%.1f variable_read=%.1f get_variable_read=%.1f" obsStored 4294967296 obsInt nGv
+			if obsStored == 0
+				let nSrc := LogicalAnd 4294967296 1
+				let nVar := LogicalAnd obsInt 1
+				PrintToConsole "observe script-int-variable-width bit idx=5 bit=0 bit_from_source=%.0f bit_from_variable=%.0f" nSrc nVar
+				let nSrc := LogicalAnd 4294967296 8388608
+				let nVar := LogicalAnd obsInt 8388608
+				PrintToConsole "observe script-int-variable-width bit idx=5 bit=23 bit_from_source=%.0f bit_from_variable=%.0f" nSrc nVar
+				let nSrc := LogicalAnd 4294967296 16777216
+				let nVar := LogicalAnd obsInt 16777216
+				PrintToConsole "observe script-int-variable-width bit idx=5 bit=24 bit_from_source=%.0f bit_from_variable=%.0f" nSrc nVar
+				let nSrc := LogicalAnd 4294967296 2147483648
+				let nVar := LogicalAnd obsInt 2147483648
+				PrintToConsole "observe script-int-variable-width bit idx=5 bit=31 bit_from_source=%.0f bit_from_variable=%.0f" nSrc nVar
+			endif
+
+		elseif obsIdx == 6
+			if obsStored == 0
+				let obsInt := 4294967297
+			else
+				set obsInt to 4294967297
+			endif
+			let nGv := GetVariable "obsInt" fQuest
+			PrintToConsole "observe script-int-variable-width var idx=6 stored_by=%.0f after_load=0 number=%.1f variable_read=%.1f get_variable_read=%.1f" obsStored 4294967297 obsInt nGv
+			if obsStored == 0
+				let nSrc := LogicalAnd 4294967297 1
+				let nVar := LogicalAnd obsInt 1
+				PrintToConsole "observe script-int-variable-width bit idx=6 bit=0 bit_from_source=%.0f bit_from_variable=%.0f" nSrc nVar
+				let nSrc := LogicalAnd 4294967297 8388608
+				let nVar := LogicalAnd obsInt 8388608
+				PrintToConsole "observe script-int-variable-width bit idx=6 bit=23 bit_from_source=%.0f bit_from_variable=%.0f" nSrc nVar
+				let nSrc := LogicalAnd 4294967297 16777216
+				let nVar := LogicalAnd obsInt 16777216
+				PrintToConsole "observe script-int-variable-width bit idx=6 bit=24 bit_from_source=%.0f bit_from_variable=%.0f" nSrc nVar
+				let nSrc := LogicalAnd 4294967297 2147483648
+				let nVar := LogicalAnd obsInt 2147483648
+				PrintToConsole "observe script-int-variable-width bit idx=6 bit=31 bit_from_source=%.0f bit_from_variable=%.0f" nSrc nVar
+			endif
+
+		elseif obsIdx == 7
+			if obsStored == 0
+				let obsInt := 9007199254740991
+			else
+				set obsInt to 9007199254740991
+			endif
+			let nGv := GetVariable "obsInt" fQuest
+			PrintToConsole "observe script-int-variable-width var idx=7 stored_by=%.0f after_load=0 number=%.1f variable_read=%.1f get_variable_read=%.1f" obsStored 9007199254740991 obsInt nGv
+			if obsStored == 0
+				let nSrc := LogicalAnd 9007199254740991 1
+				let nVar := LogicalAnd obsInt 1
+				PrintToConsole "observe script-int-variable-width bit idx=7 bit=0 bit_from_source=%.0f bit_from_variable=%.0f" nSrc nVar
+				let nSrc := LogicalAnd 9007199254740991 8388608
+				let nVar := LogicalAnd obsInt 8388608
+				PrintToConsole "observe script-int-variable-width bit idx=7 bit=23 bit_from_source=%.0f bit_from_variable=%.0f" nSrc nVar
+				let nSrc := LogicalAnd 9007199254740991 16777216
+				let nVar := LogicalAnd obsInt 16777216
+				PrintToConsole "observe script-int-variable-width bit idx=7 bit=24 bit_from_source=%.0f bit_from_variable=%.0f" nSrc nVar
+				let nSrc := LogicalAnd 9007199254740991 2147483648
+				let nVar := LogicalAnd obsInt 2147483648
+				PrintToConsole "observe script-int-variable-width bit idx=7 bit=31 bit_from_source=%.0f bit_from_variable=%.0f" nSrc nVar
+			endif
+
+		elseif obsIdx == 8
+			if obsStored == 0
+				let obsInt := 9007199254740992
+			else
+				set obsInt to 9007199254740992
+			endif
+			let nGv := GetVariable "obsInt" fQuest
+			PrintToConsole "observe script-int-variable-width var idx=8 stored_by=%.0f after_load=0 number=%.1f variable_read=%.1f get_variable_read=%.1f" obsStored 9007199254740992 obsInt nGv
+			if obsStored == 0
+				let nSrc := LogicalAnd 9007199254740992 1
+				let nVar := LogicalAnd obsInt 1
+				PrintToConsole "observe script-int-variable-width bit idx=8 bit=0 bit_from_source=%.0f bit_from_variable=%.0f" nSrc nVar
+				let nSrc := LogicalAnd 9007199254740992 8388608
+				let nVar := LogicalAnd obsInt 8388608
+				PrintToConsole "observe script-int-variable-width bit idx=8 bit=23 bit_from_source=%.0f bit_from_variable=%.0f" nSrc nVar
+				let nSrc := LogicalAnd 9007199254740992 16777216
+				let nVar := LogicalAnd obsInt 16777216
+				PrintToConsole "observe script-int-variable-width bit idx=8 bit=24 bit_from_source=%.0f bit_from_variable=%.0f" nSrc nVar
+				let nSrc := LogicalAnd 9007199254740992 2147483648
+				let nVar := LogicalAnd obsInt 2147483648
+				PrintToConsole "observe script-int-variable-width bit idx=8 bit=31 bit_from_source=%.0f bit_from_variable=%.0f" nSrc nVar
+			endif
+
+		elseif obsIdx == 9
+			if obsStored == 0
+				let obsInt := -16777216
+			else
+				set obsInt to -16777216
+			endif
+			let nGv := GetVariable "obsInt" fQuest
+			PrintToConsole "observe script-int-variable-width var idx=9 stored_by=%.0f after_load=0 number=%.1f variable_read=%.1f get_variable_read=%.1f" obsStored -16777216 obsInt nGv
+			if obsStored == 0
+				let nSrc := LogicalAnd -16777216 1
+				let nVar := LogicalAnd obsInt 1
+				PrintToConsole "observe script-int-variable-width bit idx=9 bit=0 bit_from_source=%.0f bit_from_variable=%.0f" nSrc nVar
+				let nSrc := LogicalAnd -16777216 8388608
+				let nVar := LogicalAnd obsInt 8388608
+				PrintToConsole "observe script-int-variable-width bit idx=9 bit=23 bit_from_source=%.0f bit_from_variable=%.0f" nSrc nVar
+				let nSrc := LogicalAnd -16777216 16777216
+				let nVar := LogicalAnd obsInt 16777216
+				PrintToConsole "observe script-int-variable-width bit idx=9 bit=24 bit_from_source=%.0f bit_from_variable=%.0f" nSrc nVar
+				let nSrc := LogicalAnd -16777216 2147483648
+				let nVar := LogicalAnd obsInt 2147483648
+				PrintToConsole "observe script-int-variable-width bit idx=9 bit=31 bit_from_source=%.0f bit_from_variable=%.0f" nSrc nVar
+			endif
+
+		elseif obsIdx == 10
+			if obsStored == 0
+				let obsInt := -16777217
+			else
+				set obsInt to -16777217
+			endif
+			let nGv := GetVariable "obsInt" fQuest
+			PrintToConsole "observe script-int-variable-width var idx=10 stored_by=%.0f after_load=0 number=%.1f variable_read=%.1f get_variable_read=%.1f" obsStored -16777217 obsInt nGv
+			if obsStored == 0
+				let nSrc := LogicalAnd -16777217 1
+				let nVar := LogicalAnd obsInt 1
+				PrintToConsole "observe script-int-variable-width bit idx=10 bit=0 bit_from_source=%.0f bit_from_variable=%.0f" nSrc nVar
+				let nSrc := LogicalAnd -16777217 8388608
+				let nVar := LogicalAnd obsInt 8388608
+				PrintToConsole "observe script-int-variable-width bit idx=10 bit=23 bit_from_source=%.0f bit_from_variable=%.0f" nSrc nVar
+				let nSrc := LogicalAnd -16777217 16777216
+				let nVar := LogicalAnd obsInt 16777216
+				PrintToConsole "observe script-int-variable-width bit idx=10 bit=24 bit_from_source=%.0f bit_from_variable=%.0f" nSrc nVar
+				let nSrc := LogicalAnd -16777217 2147483648
+				let nVar := LogicalAnd obsInt 2147483648
+				PrintToConsole "observe script-int-variable-width bit idx=10 bit=31 bit_from_source=%.0f bit_from_variable=%.0f" nSrc nVar
+			endif
+
+		elseif obsIdx == 11
+			if obsStored == 0
+				let obsInt := -2147483647
+			else
+				set obsInt to -2147483647
+			endif
+			let nGv := GetVariable "obsInt" fQuest
+			PrintToConsole "observe script-int-variable-width var idx=11 stored_by=%.0f after_load=0 number=%.1f variable_read=%.1f get_variable_read=%.1f" obsStored -2147483647 obsInt nGv
+			if obsStored == 0
+				let nSrc := LogicalAnd -2147483647 1
+				let nVar := LogicalAnd obsInt 1
+				PrintToConsole "observe script-int-variable-width bit idx=11 bit=0 bit_from_source=%.0f bit_from_variable=%.0f" nSrc nVar
+				let nSrc := LogicalAnd -2147483647 8388608
+				let nVar := LogicalAnd obsInt 8388608
+				PrintToConsole "observe script-int-variable-width bit idx=11 bit=23 bit_from_source=%.0f bit_from_variable=%.0f" nSrc nVar
+				let nSrc := LogicalAnd -2147483647 16777216
+				let nVar := LogicalAnd obsInt 16777216
+				PrintToConsole "observe script-int-variable-width bit idx=11 bit=24 bit_from_source=%.0f bit_from_variable=%.0f" nSrc nVar
+				let nSrc := LogicalAnd -2147483647 2147483648
+				let nVar := LogicalAnd obsInt 2147483648
+				PrintToConsole "observe script-int-variable-width bit idx=11 bit=31 bit_from_source=%.0f bit_from_variable=%.0f" nSrc nVar
+			endif
+
+		elseif obsIdx == 12
+			if obsStored == 0
+				let obsInt := -2147483648
+			else
+				set obsInt to -2147483648
+			endif
+			let nGv := GetVariable "obsInt" fQuest
+			PrintToConsole "observe script-int-variable-width var idx=12 stored_by=%.0f after_load=0 number=%.1f variable_read=%.1f get_variable_read=%.1f" obsStored -2147483648 obsInt nGv
+			if obsStored == 0
+				let nSrc := LogicalAnd -2147483648 1
+				let nVar := LogicalAnd obsInt 1
+				PrintToConsole "observe script-int-variable-width bit idx=12 bit=0 bit_from_source=%.0f bit_from_variable=%.0f" nSrc nVar
+				let nSrc := LogicalAnd -2147483648 8388608
+				let nVar := LogicalAnd obsInt 8388608
+				PrintToConsole "observe script-int-variable-width bit idx=12 bit=23 bit_from_source=%.0f bit_from_variable=%.0f" nSrc nVar
+				let nSrc := LogicalAnd -2147483648 16777216
+				let nVar := LogicalAnd obsInt 16777216
+				PrintToConsole "observe script-int-variable-width bit idx=12 bit=24 bit_from_source=%.0f bit_from_variable=%.0f" nSrc nVar
+				let nSrc := LogicalAnd -2147483648 2147483648
+				let nVar := LogicalAnd obsInt 2147483648
+				PrintToConsole "observe script-int-variable-width bit idx=12 bit=31 bit_from_source=%.0f bit_from_variable=%.0f" nSrc nVar
+			endif
+
+		elseif obsIdx == 13
+			if obsStored == 0
+				let obsInt := 0.5
+			else
+				set obsInt to 0.5
+			endif
+			let nGv := GetVariable "obsInt" fQuest
+			PrintToConsole "observe script-int-variable-width var idx=13 stored_by=%.0f after_load=0 number=%.1f variable_read=%.1f get_variable_read=%.1f" obsStored 0.5 obsInt nGv
+
+		endif
+
+		set obsPhase to 2
+
+	elseif obsPhase == 2
+
+		if obsRegistered == 0
+			let hHandler := CompileScript "script-int-variable-width/afterload.txt"
+			SetEventHandler "LoadGame" hHandler
+			set obsRegistered to 1
+		endif
+
+		; the phase is saved as 3, so the block resumes after the load at phase 3
+		set obsPhase to 3
+		Con_Save "observe31"
+
+		; after the save: change the variable and the mark to known other values and
+		; print them as a guard row, then load. The mark was saved as 0; only a load
+		; brings it back as 0, so the rows after the load carry it
+		set obsInt to -1
+		set obsMark to 1
+		PrintToConsole "observe script-int-variable-width guard idx=%.0f stored_by=%.0f mark=%.0f variable_read=%.1f" obsIdx obsStored obsMark obsInt
+		Con_LoadGame "observe31"
+
+	elseif obsPhase == 3
+
+		if obsSurvPrint == 0
+			PrintToConsole "observe script-int-variable-width survival survived=1"
+			set obsSurvPrint to 1
+		endif
+
+		; the row after the load: the same number, read again, with the mark read back
+		if obsIdx == 0
+			let nGv := GetVariable "obsInt" fQuest
+			PrintToConsole "observe script-int-variable-width var idx=0 stored_by=%.0f after_load=1 number=%.1f variable_read=%.1f get_variable_read=%.1f mark=%.0f" obsStored 16777216 obsInt nGv obsMark
+
+		elseif obsIdx == 1
+			let nGv := GetVariable "obsInt" fQuest
+			PrintToConsole "observe script-int-variable-width var idx=1 stored_by=%.0f after_load=1 number=%.1f variable_read=%.1f get_variable_read=%.1f mark=%.0f" obsStored 16777217 obsInt nGv obsMark
+
+		elseif obsIdx == 2
+			let nGv := GetVariable "obsInt" fQuest
+			PrintToConsole "observe script-int-variable-width var idx=2 stored_by=%.0f after_load=1 number=%.1f variable_read=%.1f get_variable_read=%.1f mark=%.0f" obsStored 2147483647 obsInt nGv obsMark
+
+		elseif obsIdx == 3
+			let nGv := GetVariable "obsInt" fQuest
+			PrintToConsole "observe script-int-variable-width var idx=3 stored_by=%.0f after_load=1 number=%.1f variable_read=%.1f get_variable_read=%.1f mark=%.0f" obsStored 2147483648 obsInt nGv obsMark
+
+		elseif obsIdx == 4
+			let nGv := GetVariable "obsInt" fQuest
+			PrintToConsole "observe script-int-variable-width var idx=4 stored_by=%.0f after_load=1 number=%.1f variable_read=%.1f get_variable_read=%.1f mark=%.0f" obsStored 4294967295 obsInt nGv obsMark
+
+		elseif obsIdx == 5
+			let nGv := GetVariable "obsInt" fQuest
+			PrintToConsole "observe script-int-variable-width var idx=5 stored_by=%.0f after_load=1 number=%.1f variable_read=%.1f get_variable_read=%.1f mark=%.0f" obsStored 4294967296 obsInt nGv obsMark
+
+		elseif obsIdx == 6
+			let nGv := GetVariable "obsInt" fQuest
+			PrintToConsole "observe script-int-variable-width var idx=6 stored_by=%.0f after_load=1 number=%.1f variable_read=%.1f get_variable_read=%.1f mark=%.0f" obsStored 4294967297 obsInt nGv obsMark
+
+		elseif obsIdx == 7
+			let nGv := GetVariable "obsInt" fQuest
+			PrintToConsole "observe script-int-variable-width var idx=7 stored_by=%.0f after_load=1 number=%.1f variable_read=%.1f get_variable_read=%.1f mark=%.0f" obsStored 9007199254740991 obsInt nGv obsMark
+
+		elseif obsIdx == 8
+			let nGv := GetVariable "obsInt" fQuest
+			PrintToConsole "observe script-int-variable-width var idx=8 stored_by=%.0f after_load=1 number=%.1f variable_read=%.1f get_variable_read=%.1f mark=%.0f" obsStored 9007199254740992 obsInt nGv obsMark
+
+		elseif obsIdx == 9
+			let nGv := GetVariable "obsInt" fQuest
+			PrintToConsole "observe script-int-variable-width var idx=9 stored_by=%.0f after_load=1 number=%.1f variable_read=%.1f get_variable_read=%.1f mark=%.0f" obsStored -16777216 obsInt nGv obsMark
+
+		elseif obsIdx == 10
+			let nGv := GetVariable "obsInt" fQuest
+			PrintToConsole "observe script-int-variable-width var idx=10 stored_by=%.0f after_load=1 number=%.1f variable_read=%.1f get_variable_read=%.1f mark=%.0f" obsStored -16777217 obsInt nGv obsMark
+
+		elseif obsIdx == 11
+			let nGv := GetVariable "obsInt" fQuest
+			PrintToConsole "observe script-int-variable-width var idx=11 stored_by=%.0f after_load=1 number=%.1f variable_read=%.1f get_variable_read=%.1f mark=%.0f" obsStored -2147483647 obsInt nGv obsMark
+
+		elseif obsIdx == 12
+			let nGv := GetVariable "obsInt" fQuest
+			PrintToConsole "observe script-int-variable-width var idx=12 stored_by=%.0f after_load=1 number=%.1f variable_read=%.1f get_variable_read=%.1f mark=%.0f" obsStored -2147483648 obsInt nGv obsMark
+
+		elseif obsIdx == 13
+			let nGv := GetVariable "obsInt" fQuest
+			PrintToConsole "observe script-int-variable-width var idx=13 stored_by=%.0f after_load=1 number=%.1f variable_read=%.1f get_variable_read=%.1f mark=%.0f" obsStored 0.5 obsInt nGv obsMark
+
+		endif
+
+		; the mark tells whether the load happened: saved as 0, set to 1 after the save.
+		; When it is not 0, no load happened and the values in memory are not saved
+		; ones: print the end marker and end the game, so the reader says not decided
+		if obsMark != 0
+			PrintToConsole "done script-int-variable-width start=play"
+			Con_QuitGame
+		else
+			if obsIdx < 13
+				set obsIdx to obsIdx + 1
+			elseif obsStored == 0
+				set obsStored to 1
+				set obsIdx to 0
+			else
+				PrintToConsole "done script-int-variable-width start=play"
+				Con_QuitGame
+			endif
+			set obsPhase to 1
+		endif
+
+	endif
+
+End

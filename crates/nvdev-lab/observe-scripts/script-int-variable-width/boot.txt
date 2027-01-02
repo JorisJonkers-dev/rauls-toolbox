@@ -1,0 +1,61 @@
+; observe-scripts/script-int-variable-width/boot.txt
+;
+; Boot for the request script-int-variable-width (#31). xNVSE compiles this file at run
+; time (CompileScript, specs/script/xnvse-scripts-and-variables.md C20 to C23) and the
+; console line in START-HERE calls it:
+;
+;   Call (CompileScript "script-int-variable-width/boot.txt") "observe31.txt"
+;
+; The one argument is the name of the console output file (Con_SCOF, specs/script/
+; xnvse-debugging.md C9): every line the probe prints lands in that file, in the game's
+; installation folder.
+;
+; No form is named by its editor id in this text: an editor id of a plugin is not known
+; to a text compiled at run time (specs/script/jip-script-runner.md C7 says the opposite
+; for a neighbour of it), and a text that names a form that is not loaded may not compile
+; at all. The quest is built from the place of its plugin and its object index with
+; GetModIndex and BuildRef and tested with IsFormValid before anything is done with it
+; (specs/script/xnvse-identity-and-load-order.md C24 to C26, xnvse-debugging.md C18). When
+; it is not there, this file prints the boot row with quest_found=0, the end marker and
+; ends the game; when it is there, quest.txt prints the boot row with quest_found=1 at its
+; first run.
+;
+; What this file does, and the page that says each step works:
+;   Con_SCOF fileName            names the console output file (xnvse-debugging.md C9)
+;   CompileScript "...quest.txt" compiles the quest script from its text file (C20 to C23);
+;                                a file with a script-name line prints an error that the
+;                                function block was not found, although the script may still
+;                                compile (C23) -- this is the point the first run confirms
+;   SetScript fQuestScript fQuest attaches the compiled script to the quest form held by
+;                                the variable (C3 to C6 of xnvse-scripts-and-variables.md:
+;                                SetScript takes a script form and an optional base form
+;                                and is called safe for quests); the argument order for a
+;                                quest owner is not stated on the page and is marked
+;                                [hypothesis]
+;   StartQuest fQuest            starts the quest held by the variable, so its GameMode
+;                                block runs in play (specs/script/language-script-types-
+;                                and-blocks.md: a quest is started with StartQuest; params
+;                                from crates/nvdata-script/catalogue/vanilla_quests.toml)
+;
+; The file must not begin with a script-name line (C23). It holds one Function block with
+; one string parameter (specs/script/xnvse-events-3.md C1, C2).
+
+Begin Function {string_var fileName}
+
+	Con_SCOF fileName
+
+	let int nPlace := GetModIndex "ObserveIntWidth.esp"
+	let ref fQuest := BuildRef nPlace 2048
+	let int nQuestOk := IsFormValid fQuest
+
+	if nQuestOk == 0
+		PrintToConsole "observe script-int-variable-width boot quest_found=0"
+		PrintToConsole "done script-int-variable-width start=play"
+		Con_QuitGame
+	else
+		let ref fQuestScript := CompileScript "script-int-variable-width/quest.txt"
+		SetScript fQuestScript fQuest
+		StartQuest fQuest
+	endif
+
+End
