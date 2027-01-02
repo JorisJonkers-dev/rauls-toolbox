@@ -154,7 +154,7 @@ What makes a placed reference a mark on the maps of the wrist computer, which fi
 - date: 2027-01-02
 - by: porter
 - confidence: low
-- falsified-by: A mark with the flag Visible that is switched on when the game starts and is not known until a player comes near, or one that is switched on later with nobody near and is known at once.
+- falsified-by: A mark with the flag Visible that is switched on when the game starts and is not known until a player comes near, one without it that is known from the start, or one that is switched on later with nobody near and is known at once.
 
 ## Open questions
 
